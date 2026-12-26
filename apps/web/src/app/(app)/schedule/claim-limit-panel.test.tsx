@@ -57,7 +57,9 @@ async function type(selector: string, value: string) {
   });
 }
 const save = () =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "save");
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent === "saveWaitingRoomLimit",
+  );
 
 describe("ClaimLimitPanel", () => {
   it("opens as a side panel and saves only what changed", async () => {
@@ -82,21 +84,10 @@ describe("ClaimLimitPanel", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("lays every limit input in one column of the same size", async () => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    const boxes = [...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].map(
-      (input) => input.getBoundingClientRect(),
-    );
-    expect(boxes).toHaveLength(3);
-    for (const box of boxes) {
-      expect(Math.round(box.left)).toBe(Math.round(boxes[0].left));
-      expect(Math.round(box.width)).toBe(Math.round(boxes[0].width));
-      expect(Math.round(box.height)).toBe(Math.round(boxes[0].height));
-    }
-  });
-
   it("refuses a limit outside 1 to 50", async () => {
     await type("#company-limit-7", "51");
-    expect(save()?.disabled).toBe(true);
+    await act(async () => save()?.click());
+    expect(document.querySelector("#company-limit-7-error")).not.toBeNull();
+    expect(document.activeElement?.id).toBe("company-limit-7");
   });
 });

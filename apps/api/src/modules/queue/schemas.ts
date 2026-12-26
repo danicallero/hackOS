@@ -30,9 +30,15 @@ const roomTexts = {
     .describe("Location per language, with precedence over `location` (H29, H50)."),
 };
 
+const roomEnterprise = positiveInt
+  .nullable()
+  .optional()
+  .describe("The enterprise the room belongs to, or null for none. Left out, it stays (H46).");
+
 export const createRoomBody = z
   .object({
     ...roomTexts,
+    enterpriseId: roomEnterprise,
   })
   .refine((room) => room.name !== undefined || room.nameI18n !== undefined, {
     message: "A room needs a name",
@@ -41,7 +47,7 @@ export const createRoomBody = z
 
 export const updateRoomBody = z.object({
   ...roomTexts,
-  status: z.enum(["active", "paused"]).optional(),
+  enterpriseId: roomEnterprise,
 });
 
 export const assignRoomEnterpriseBody = z.object({
@@ -63,11 +69,14 @@ export const mergeQueueGroupsBody = z.object({
   challengeIds: z.array(positiveInt).min(2),
   displayName: z.string().min(1).max(120),
 });
+/** H46. Not coerced: a null must never become 0, which stops the calls. */
+const waitingCapacity = z.number().int().min(0);
+
 export const updateQueueGroupBody = z
   .object({
     displayName: z.string().min(1).max(120).optional(),
     criteria: questionnaireSchema.optional(),
-    maxInWaitingArea: z.coerce.number().int().min(1).nullable().optional(),
+    maxInWaitingArea: waitingCapacity.optional(),
   })
   .refine(
     (body) =>
@@ -84,15 +93,18 @@ export const queueGroupRoomsBody = z.object({
 });
 
 export const roomQueueStateBody = z.object({
-  maxInWaitingArea: z.coerce.number().int().min(1).optional(),
+  /** null: the queue's value. */
+  maxInWaitingArea: waitingCapacity.nullable(),
 });
 
 export const queueSettingsBody = z.object({
-  handoffBufferMinutes: z.coerce.number().int().min(0).optional(),
+  /** H30. Not coerced: a null must never become 0, which turns the rest off. */
+  handoffBufferMinutes: z.number().int().min(0).max(60).optional(),
   scheduleStartAt: z.coerce.date().optional().nullable(),
   scheduleEndAt: z.coerce.date().optional().nullable(),
+  /** H20: null, from the creation of the project. */
+  wishOpensAt: z.coerce.date().optional().nullable(),
   preCallNotificationEtaMinutes: z.coerce.number().int().min(0).max(240).optional(),
-  requeuePromptDefault: z.enum(["top", "bottom", "ask"]).optional(),
   // H34, #203
   calledTooLongThresholdMinutes: z.coerce.number().int().min(1).max(240).optional(),
 });
@@ -118,6 +130,8 @@ export const manualCallBody = z.object({
   targetStatus: z.enum(["called", "in_room"]),
   roomId: positiveInt,
   reason: z.string().optional(),
+  /** H30: absent from clients of a release without the warning, which could not confirm it. */
+  restConfirmed: z.boolean().optional(),
 });
 
 // H44: validated against the panel definition in upsertAttemptReview.
@@ -194,3 +208,5 @@ export const tvConfigBody = z
     language: z.enum(["es", "gl", "en"]).nullable(),
   })
   .strict();
+
+export const redrawBody = z.object({ drawId: z.number().int().positive().nullable() });

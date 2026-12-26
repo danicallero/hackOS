@@ -14,7 +14,6 @@ const enterprise = (id: number, name: string, overrides = {}) => ({
   position: id,
   visibility: "visible",
   available_from: null,
-  director_id: null,
   stand_scannable: false,
   created_at: "2026-01-01T00:00:00.000Z",
   ...overrides,
@@ -42,7 +41,7 @@ test("dragging an enterprise by keyboard saves the tier's order (H45)", async ({
   await handle.press("Space");
   await keyboardDragReady(page);
   await handle.press("ArrowUp");
-  await expect(page.getByText(/moved over droppable area 1\b/)).toBeAttached();
+  await expect(page.getByText("Position 1 of 2")).toBeAttached();
   await handle.press("Space");
   await expect.poll(() => orders).toEqual([{ ids: [2, 1], priority: 1 }]);
 });

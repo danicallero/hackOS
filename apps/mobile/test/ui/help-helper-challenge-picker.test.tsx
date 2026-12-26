@@ -16,9 +16,10 @@ const mockProfile = {
 };
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack }) }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/lib/help-desk", () => ({
-  helpMutation: (...args: unknown[]) => mockHelpMutation(...args),
+jest.mock("@/lib/api", () => ({ ApiError: class extends Error {} }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockHelpMutation(...args),
 }));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: () => ({
@@ -49,17 +50,6 @@ jest.mock("@/theme/colors", () => ({
 jest.mock("@/components/searchable-picker", () => ({
   NO_EXTENT: { lead: 0, results: 0 },
   SearchLead: require("react").createContext(() => {}),
-  CheckRow: ({
-    label,
-    selected,
-    onPress,
-  }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-  }) => (
-    <MockPressable accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} />
-  ),
   SearchablePickerSheet: ({
     children,
     onConfirm,
@@ -75,6 +65,7 @@ jest.mock("@/components/searchable-picker", () => ({
 }));
 
 import { HelperChallengePickerScreen } from "@/components/help-desk/helper-challenge-picker-screen";
+import { currentError } from "@/lib/error-toast";
 import { renderMobile } from "./render";
 
 const selected = (label: string) => screen.getByLabelText(label).props.accessibilityState.selected;
@@ -89,7 +80,7 @@ describe("helper challenge alerts picker (H61)", () => {
   it("shows the saved choice and closes without a request when nothing changed", async () => {
     await renderMobile(<HelperChallengePickerScreen />);
     expect(selected("Best Use of AI")).toBe(true);
-    expect(selected("helpAlertsAll")).toBe(false);
+    expect(selected("helpDeskAlertAll")).toBe(false);
 
     await fireEvent.press(screen.getByLabelText("confirm"));
     expect(mockHelpMutation).not.toHaveBeenCalled();
@@ -116,12 +107,12 @@ describe("helper challenge alerts picker (H61)", () => {
   it("clears every challenge with All requests and stays open when the save fails", async () => {
     mockHelpMutation.mockRejectedValueOnce(new Error("save failed"));
     await renderMobile(<HelperChallengePickerScreen />);
-    await fireEvent.press(screen.getByLabelText("helpAlertsAll"));
-    expect(selected("helpAlertsAll")).toBe(true);
+    await fireEvent.press(screen.getByLabelText("helpDeskAlertAll"));
+    expect(selected("helpDeskAlertAll")).toBe(true);
     expect(selected("Best Use of AI")).toBe(false);
 
     await fireEvent.press(screen.getByLabelText("confirm"));
-    expect(await screen.findByText("save failed")).toBeTruthy();
+    await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
     expect(mockHelpMutation.mock.calls[0][1]).toMatchObject({ challengeIds: [] });
     expect(mockBack).not.toHaveBeenCalled();
   });

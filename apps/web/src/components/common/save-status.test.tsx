@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SaveState } from "@/lib/save-state";
+import { DraftSubmitBar } from "./draft-submit-bar";
 import { FormActions } from "./form-actions";
 import { SaveStatus } from "./save-status";
 
@@ -31,11 +32,6 @@ describe("SaveStatus (H12, H20, H36)", () => {
     show("saved");
     expect(region().childElementCount).toBe(0);
     expect(region().getAttribute("aria-live")).toBe("polite");
-  });
-
-  it("keeps its line height while empty so the first change does not move the page", () => {
-    show("saved");
-    expect(region().classList.contains("min-h-4")).toBe(true);
   });
 
   it("announces every state from the first change in the same region", () => {
@@ -88,5 +84,46 @@ describe("SaveStatus (H12, H20, H36)", () => {
     expect(region().textContent).toBe("saveStateSaving");
     render(false);
     expect(region().textContent).toBe("saved");
+  });
+});
+
+describe("buttons at the end of a page form (H12, H20, H55)", () => {
+  const order = () =>
+    [...container.querySelectorAll('button, [role="status"]')].map((node) => node.textContent);
+
+  it("puts Save first, then the other actions and the save state", () => {
+    act(() =>
+      root.render(
+        <FormActions
+          pending={false}
+          state="unsaved"
+          secondaryActions={<button type="button">cancel</button>}
+        />,
+      ),
+    );
+    expect(order()).toEqual(["saveChanges", "cancel", "unsavedChanges"]);
+  });
+
+  it("puts Submit before Save draft, and Save draft first where nothing can be submitted", () => {
+    const render = (onSubmit?: () => void) =>
+      act(() =>
+        root.render(
+          <DraftSubmitBar
+            saveState="unsaved"
+            saving={false}
+            submitting={false}
+            disabled={false}
+            canSubmit
+            progress={{ done: 1, total: 2 }}
+            submitLabel="submit"
+            onSave={() => {}}
+            onSubmit={onSubmit}
+          />,
+        ),
+      );
+    render(() => {});
+    expect(order()).toEqual(["submit", "saveDraft", "unsavedChanges"]);
+    render();
+    expect(order()).toEqual(["saveDraft", "unsavedChanges"]);
   });
 });

@@ -245,13 +245,10 @@ of inventing them, and treat "at rest" and "scrolled" as separate checks.
 Reuse `fixedScrollHeaderOptions` in `lib/screen-header-options.ts` for a fixed
 section title. The accepted composition is a transparent native stack header,
 `headerLargeTitle: false`, `headerBlurEffect: "none"` and
-`scrollEdgeEffects: { top: "soft" }`, with no opaque `headerStyle`. Put the
-visible `screenTitleElement` in a leading `Stack.Toolbar.View` with
-`hidesSharedBackground`; keep the native navigation title populated but
-transparent. The shared helper sizes its hidden native title to 1 pt,
-so it does not compete with the visible title and the controls. Keep
-that detail when reproducing this exact header; do not change the visible
-`SCREEN_TITLE` typography.
+`scrollEdgeEffects: { top: "soft" }`, with no opaque `headerStyle`. The
+visible title is drawn by the page (`TitledPage`); the native
+navigation title stays populated for Back, and the shared helper draws an
+empty view in its place so a screen reader finds one heading.
 
 Use the same options in the route layout and screen; a static opaque layout
 can contradict the screen. Apply the root options via `navigation.setOptions`
@@ -260,10 +257,10 @@ a full-height page container, use automatic content inset adjustment for lists,
 and allow the content to pass underneath the native bar. Transparent sheets
 need the measured header height added to content padding explicitly.
 
-For multiselect filters use Schedule's actual `FilterMenu` (persistent SwiftUI
-toggles), including a Clear filters item when active. Keep it in its own native
-toolbar view with the shared background hidden and a fixed spacer before the
-other actions. Do not squeeze it beside a segmented control or replace it
+For multiselect filters use Schedule's filter: `{ filter }` in `HeaderActions`,
+including a Clear filters item when active. In a native bar it is a native menu,
+never `FilterMenu` in a toolbar view, which iOS 27 drops when the bar runs out of
+room (#1989). Do not squeeze it beside a segmented control or replace it
 with a menu that closes or resets focus after each selection.
 
 Do not substitute a permanent or scroll-toggled system material for the soft
@@ -309,11 +306,15 @@ Animating a native surface that contains Liquid Glass controls.
 ### Lesson
 UIKit's visual effect views rely on full ancestor opacity and an unmasked
 ancestor hierarchy. A transition can remove the visible material even when
-the controls still use the shared GlassView component.
+the controls still use the shared GlassView component. Unifying a control can
+remove it too: a solid tint or a press effect of ours hides the material and
+replaces the system's own reaction.
 
 ### Action
 Animate geometry with full ancestor opacity. Apply any fades to independent
-layers outside the visual effect view's ancestry.
+layers outside the visual effect view's ancestry. When joining copies of a
+control, never swap Liquid Glass for a fill or for a press effect of ours: the
+system moves and lights it.
 
 ### Validation
 Record the transition on Liquid Glass iOS and inspect the controls at rest
@@ -692,3 +693,35 @@ to size or layout also needs an explicit check of each style value.
 ### Exceptions
 A single-line chrome label inside a fixed-size control (listed in
 `scripts/check-font-shrink.mjs`), never one that sits in a row.
+
+## [R59] A redesign deletes the screen it replaces, and captures follow a person's path
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-24
+
+### Trigger
+Redesigning a screen, or taking screenshots of one for a PR.
+
+### Mistake
+The wallet moved to a dark overlay opened from Account, but the old page stayed
+as a route "for deep links" that nothing linked to, and as a second layout inside
+the new one. Weeks later its screenshots went into a PR, because the capture
+opened the route by URL instead of pressing the Ticket button.
+
+### Lesson
+A route kept "just in case" is an old design still in the app. A URL opens
+screens no person can reach, so a capture taken that way proves nothing about
+what people see.
+
+### Action
+Remove the old route, layout, copy, tests and docs in the same change as the
+redesign. For screenshots, sign in and press what a person presses.
+
+### Validation
+`apps/mobile/test/routes-have-an-entry.test.ts` fails when no code opens a
+route. Its exception list only shrinks.
+
+### Exceptions
+Routes the system opens from outside (`+native-intent`, `+not-found`).

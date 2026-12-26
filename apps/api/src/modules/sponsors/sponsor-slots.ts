@@ -17,11 +17,7 @@ import {
   translationsFrom,
   writeSlotContent,
 } from "../logistics/schedule.js";
-import {
-  copySlotToActivity,
-  recordActivityVersion,
-  unplaceActivity,
-} from "../logistics/sponsor-activity-sync.js";
+import { copySlotToActivity, unplaceActivity } from "../logistics/sponsor-activity-sync.js";
 import { listEnterprises } from "./service.js";
 
 const DEFAULT_CLAIM_LIMIT = 1;
@@ -70,11 +66,13 @@ export async function getEnterpriseClaimLimit(
 }
 
 /** Slots staff gave the company do not count towards its cap. */
+const COUNTS_AS_CLAIM = `COALESCE((slot_template->>'staffAssigned')::boolean, false) = false`;
+
 async function countClaims(db: PoolClient | typeof pool, enterpriseId: number): Promise<number> {
   const { rows } = await db.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM schedule
       WHERE claimed_enterprise_id = $1 AND event_key = current_edition()
-        AND COALESCE((slot_template->>'staffAssigned')::boolean, false) = false`,
+        AND ${COUNTS_AS_CLAIM}`,
     [enterpriseId],
   );
   return rows[0]?.n ?? 0;
@@ -178,7 +176,8 @@ export async function listActivities(enterpriseId: number) {
 
 /**
  * H71: speakers travel as names, never as accounts. Excluding only `viewing` exposes nothing a
- * representative could not already read.
+ * representative could not already read. A talk without a slot is a draft, private to its company
+ * and the organisation (H69).
  */
 export async function listOtherCompanyActivities(userId: number, viewing?: number) {
   const { rows: own } = await pool.query<{ enterprise_id: number }>(
@@ -191,7 +190,9 @@ export async function listOtherCompanyActivities(userId: number, viewing?: numbe
       .map((row) => [Number(row.id), String(row.name)] as const)
       .filter(([id]) => !mine.has(id)),
   );
-  const activities = await readActivities([...others.keys()]);
+  const activities = (await readActivities([...others.keys()])).filter(
+    (activity) => activity.scheduleId !== null,
+  );
   return {
     activities: activities.map(({ enterpriseId, speakers, guestSpeakers, ...activity }) => ({
       ...activity,
@@ -278,39 +279,79 @@ async function readReferences() {
   }));
 }
 
+interface TalkCompany {
+  id: number;
+  name: string;
+  representatives: { userId: number; name: string }[];
+  claimsLeft: number;
+  talksLeft: number;
+}
+
+async function readTalkCompanies(enterpriseIds: number[]): Promise<TalkCompany[]> {
+  const { rows } = await pool.query<TalkCompany>(
+    `SELECT e.id, e.name,
+            GREATEST(0, COALESCE(e.slot_claim_limit, $2) - (
+              SELECT count(*) FROM schedule s
+               WHERE s.claimed_enterprise_id = e.id AND s.event_key = current_edition()
+                 AND ${COUNTS_AS_CLAIM}))::int AS "claimsLeft",
+            GREATEST(0, COALESCE(e.slot_claim_limit, $2) + (
+              SELECT count(*) FROM schedule s
+               WHERE s.claimed_enterprise_id = e.id AND s.event_key = current_edition()
+                 AND NOT (${COUNTS_AS_CLAIM})) - (
+              SELECT count(*) FROM sponsor_activities a
+               WHERE a.enterprise_id = e.id AND a.event_key = current_edition()))::int AS "talksLeft",
+            COALESCE((
+              SELECT jsonb_agg(jsonb_build_object('userId', r.id, 'name', r.name)
+                               ORDER BY r.name, r.id)
+                FROM (SELECT u.id,
+                             COALESCE(NULLIF(concat_ws(' ', u.name, u.surname), ''), u.email) AS name
+                        FROM sponsors sp
+                        JOIN users u ON u.id = sp.user_id
+                         AND u.account_state = 'active'
+                       WHERE sp.enterprise_id = e.id) r), '[]'::jsonb) AS representatives
+       FROM enterprises e
+      WHERE e.id = ANY($1::int[])
+      ORDER BY e.name, e.id`,
+    [enterpriseIds, await getClaimLimit()],
+  );
+  return rows;
+}
+
 /** H68 */
 export async function listSlotsForEnterprise(enterpriseId: number) {
-  const slots = await readSlots((holderId) => holderId === null || holderId === enterpriseId);
-  const { rows: representatives } = await pool.query<{ userId: number; name: string }>(
-    `SELECT u.id AS "userId", COALESCE(NULLIF(concat_ws(' ', u.name, u.surname), ''), u.email) AS name
-       FROM sponsors s
-       JOIN users u ON u.id = s.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL
-      WHERE s.enterprise_id = $1
-      ORDER BY name, u.id`,
-    [enterpriseId],
-  );
+  const [slots, references, companies] = await Promise.all([
+    readSlots((holderId) => holderId === null || holderId === enterpriseId),
+    readReferences(),
+    readTalkCompanies([enterpriseId]),
+  ]);
   return {
-    representatives,
-    claimsLeft: Math.max(
-      0,
-      (await getEnterpriseClaimLimit(pool, enterpriseId)) - (await countClaims(pool, enterpriseId)),
-    ),
-    references: await readReferences(),
+    representatives: companies[0]?.representatives ?? [],
+    claimsLeft: companies[0]?.claimsLeft ?? 0,
+    talksLeft: companies[0]?.talksLeft ?? 0,
+    references,
     slots,
   };
 }
 
 /** H68, H69 */
-export async function listSponsorProgramme(actorId: number) {
+export async function listSponsorProgramme(
+  actorId: number,
+  { editsTalks, assignsSlots }: { editsTalks: boolean; assignsSlots: boolean },
+) {
   const enterprises = new Map(
     (await listEnterprises(actorId)).map((row) => [Number(row.id), String(row.name)]),
   );
-  const [slots, references, activities] = await Promise.all([
+  const [slots, references, activities, companies] = await Promise.all([
     readSlots((holderId) => holderId === null || enterprises.has(holderId)),
     readReferences(),
     readActivities([...enterprises.keys()]),
+    editsTalks ? readTalkCompanies([...enterprises.keys()]) : [],
   ]);
   return {
+    companies: companies.map((company) => ({
+      ...company,
+      claimsLeft: assignsSlots ? null : company.claimsLeft,
+    })),
     references,
     slots,
     activities: activities.map(({ enterpriseId, ...activity }) => ({
@@ -383,7 +424,7 @@ async function assertOwnSpeakers(
   if (!requested?.length) return;
   const { rows } = await client.query<{ user_id: number }>(
     `SELECT s.user_id FROM sponsors s
-       JOIN users u ON u.id = s.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL
+       JOIN users u ON u.id = s.user_id AND u.account_state = 'active'
       WHERE s.enterprise_id = $1`,
     [enterpriseId],
   );
@@ -419,7 +460,7 @@ async function placeActivity(
       WHERE id = $1 AND NOT slot_template ? 'content'`,
     [scheduleId],
   );
-  await unplaceActivity(client, actorId, scheduleId);
+  const displaced = await unplaceActivity(client, scheduleId);
   await writeSlotContent(client, scheduleId, {
     title: activity.title,
     description: activity.description,
@@ -434,13 +475,13 @@ async function placeActivity(
     activityId,
     scheduleId,
   ]);
-  await copySlotToActivity(client, actorId, scheduleId);
-  await recordActivityVersion(client, actorId, activityId, "place");
+  await copySlotToActivity(client, scheduleId);
   await audit(client, {
     actorId,
     entityType: "schedule",
     entityId: scheduleId,
     action: "slot_place",
+    ...(displaced === null ? {} : { before: { activityId: displaced } }),
     after: { enterpriseId, activityId },
   });
 }
@@ -505,11 +546,12 @@ export async function claimSlot(
   enterpriseId: number,
   scheduleId: number,
   activityId?: number,
+  staffAssigned = false,
 ) {
   await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
     const slot = await lockSlot(client, scheduleId);
-    await claimLocked(client, actorId, enterpriseId, slot);
+    await claimLocked(client, actorId, enterpriseId, slot, { staffAssigned });
     if (activityId !== undefined)
       await placeActivity(client, actorId, enterpriseId, slot, activityId);
   });
@@ -541,7 +583,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
     linkedBefore: boolean;
     content?: Parameters<typeof writeSlotContent>[2];
   };
-  await unplaceActivity(client, actorId, scheduleId);
+  const activityId = await unplaceActivity(client, scheduleId);
   if (template.content) await writeSlotContent(client, scheduleId, template.content);
   if (!template.linkedBefore)
     await client.query(
@@ -557,7 +599,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
     entityType: "schedule",
     entityId: scheduleId,
     action: "slot_release",
-    before: { enterpriseId: holder },
+    before: { enterpriseId: holder, ...(activityId === null ? {} : { activityId }) },
   });
 }
 
@@ -712,12 +754,33 @@ export async function assignSlot(
   return { id: scheduleId };
 }
 
+/** A company has as many talks as slots it can hold: its cap plus those staff gave it (H68). */
+async function assertWithinTalkLimit(client: PoolClient, enterpriseId: number) {
+  const limit = await getEnterpriseClaimLimit(client, enterpriseId);
+  const { rows } = await client.query<{ talks: number; given: number }>(
+    `SELECT (SELECT count(*)::int FROM sponsor_activities
+              WHERE enterprise_id = $1 AND event_key = current_edition()) AS talks,
+            (SELECT count(*)::int FROM schedule
+              WHERE claimed_enterprise_id = $1 AND event_key = current_edition()
+                AND NOT (${COUNTS_AS_CLAIM})) AS given`,
+    [enterpriseId],
+  );
+  const { talks, given } = rows[0] as { talks: number; given: number };
+  if (talks > limit + given)
+    throw new ConflictError("The company already has as many activities as slots it can hold", {
+      code: ERROR_REASONS.SPONSOR_ACTIVITY_LIMIT,
+      claimLimit: limit,
+    });
+}
+
 export async function createActivity(
   actorId: number,
   enterpriseId: number,
-  input: ActivityFields & { title: string },
+  input: ActivityFields & { title: string; titleLanguage?: Language },
+  staffAssigned = false,
 ) {
-  const language = await getUserLanguage(actorId);
+  // H50: released clients say nothing, so their account language is assumed.
+  const language = input.titleLanguage ?? (await getUserLanguage(actorId));
   const id = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
     const slot = input.scheduleId === undefined ? null : await lockSlot(client, input.scheduleId);
@@ -738,7 +801,6 @@ export async function createActivity(
       ],
     );
     const activity = rows[0] as ActivityRow;
-    await recordActivityVersion(client, actorId, activity.id, "create");
     await audit(client, {
       actorId,
       entityType: "sponsor_activity",
@@ -747,9 +809,10 @@ export async function createActivity(
       after: activity,
     });
     if (slot) {
-      await claimLocked(client, actorId, enterpriseId, slot);
+      await claimLocked(client, actorId, enterpriseId, slot, { staffAssigned });
       await placeActivity(client, actorId, enterpriseId, slot, activity.id);
     }
+    await assertWithinTalkLimit(client, enterpriseId);
     return activity.id;
   });
   if (input.scheduleId !== undefined) await broadcastSlot(input.scheduleId);
@@ -761,6 +824,7 @@ export async function updateActivity(
   enterpriseId: number,
   activityId: number,
   { scheduleId, ...patch }: ActivityFields,
+  staffAssigned = false,
 ) {
   const changed = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
@@ -793,7 +857,7 @@ export async function updateActivity(
         [...(retitled ? ["title" as const] : []), ...(redescribed ? ["description" as const] : [])],
       );
     } else {
-      const { rowCount } = await client.query(
+      await client.query(
         `UPDATE sponsor_activities
             SET title = $2, description = $3, type = $4, guest_speakers = $5,
                 speaker_user_ids = $6, title_i18n = $7, description_i18n = $8
@@ -811,16 +875,20 @@ export async function updateActivity(
           redescribed ? {} : before.description_i18n,
         ],
       );
-      if (rowCount) await recordActivityVersion(client, actorId, activityId, "edit");
     }
 
     if (target) {
-      // A swap leaves the count unchanged, so the cap does not apply.
+      // A swap leaves the count unchanged, so the cap does not apply and the slot stays as counted.
       const template = current?.slot_template as { staffAssigned?: boolean } | undefined;
-      await claimLocked(client, actorId, enterpriseId, target, {
-        staffAssigned: template?.staffAssigned ?? false,
-        limited: !current,
-      });
+      await claimLocked(
+        client,
+        actorId,
+        enterpriseId,
+        target,
+        current
+          ? { staffAssigned: template?.staffAssigned ?? false, limited: false }
+          : { staffAssigned },
+      );
       await placeActivity(client, actorId, enterpriseId, target, activityId);
     }
     const after = await lockActivity(client, enterpriseId, activityId);
@@ -901,7 +969,6 @@ export const sponsorActivityTexts: LocalizedContentSource = {
           WHERE id = $1 RETURNING *`,
         [before.id, column("title"), column("description")],
       );
-      await recordActivityVersion(client, actorId, before.id, "edit");
       await audit(client, {
         actorId,
         entityType: "sponsor_activity",

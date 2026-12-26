@@ -225,6 +225,21 @@ it("rejects reusing a catalog for two project fields without changing the saved 
   expect(read.json().template).toEqual([field]);
 });
 
+it("keeps the stored sections when a save leaves them out (#2037)", async () => {
+  const save = (payload: object) =>
+    app.inject({ method: "PUT", url: "/api/projects/form", headers: asUser(staff), payload });
+  const sections = [{ key: "stack", title: { en: "Stack", es: "Stack", gl: "Stack" } }];
+  const grouped = { ...field, section_key: "stack" };
+  const first = await save({ template: [grouped], sections });
+  expect(first.statusCode, first.body).toBe(200);
+
+  const kept = await save({ template: [{ ...grouped, required: true }] });
+  expect(kept.statusCode, kept.body).toBe(200);
+  expect(kept.json().sections).toEqual(first.json().sections);
+  expect((await save({ template: [{ ...field, section_key: "gone" }] })).statusCode).toBe(400);
+  expect((await save({ template: [field], sections: [] })).json().sections).toEqual([]);
+});
+
 it("requires explicit field-library deletion and cascades every value atomically (H11/H16)", async () => {
   await propose("React");
   const save = (ack?: string[]) =>
@@ -425,4 +440,87 @@ it("retiring a required application library keeps existing drafts submittable (H
     payload: { responses: {} },
   });
   expect(submitted.statusCode, submitted.body).toBe(200);
+});
+
+const library = () =>
+  app.inject({
+    method: "GET",
+    url: `/api/projects/form/libraries/${libraryId}/manage`,
+    headers: asUser(staff),
+  });
+const usage = async () =>
+  Object.fromEntries(
+    (await library())
+      .json()
+      .items.map((item: { name: string; usage: number }) => [item.name, item.usage]),
+  );
+
+it("counts the working answers a merge moves and collapses repeated ones (H16/H53)", async () => {
+  const [react, js, reactjs] = [
+    (await propose("React")).json(),
+    (await propose("ReactJS")).json(),
+    (await propose("React.js")).json(),
+  ];
+  await pool.query(
+    "INSERT INTO editions (event_key, name, status) VALUES ('old', 'Old', 'active')",
+  );
+  await pool.query(
+    `INSERT INTO repos (name, responses, event_key) VALUES
+       ('Archived', '{"tech":["ReactJS"]}', 'old'),
+       ('Both', '{"tech":["React","ReactJS","React.js"]}', current_edition()),
+       ('One', '{"tech":["ReactJS"]}', current_edition()),
+       ('Text', '{"tech":"ReactJS"}', current_edition())`,
+  );
+  await closeOld();
+  expect(await usage()).toEqual({ React: 1, ReactJS: 2, "React.js": 1 });
+  expect(
+    (
+      await app.inject({
+        method: "GET",
+        url: `/api/projects/form/libraries/${libraryId}/manage`,
+        headers: asUser(owner),
+      })
+    ).statusCode,
+  ).toBe(403);
+
+  const merged = await manage({ merge: { sourceIds: [js.id, reactjs.id], targetId: react.id } });
+  expect(merged.statusCode, merged.body).toBe(200);
+  expect(await usage()).toEqual({ React: 2 });
+  const { rows } = await pool.query(
+    "SELECT name, responses->'tech' AS tech FROM repos WHERE name <> 'Text' ORDER BY name",
+  );
+  expect(rows).toEqual([
+    { name: "Archived", tech: ["ReactJS"] },
+    { name: "Both", tech: ["React"] },
+    { name: "One", tech: ["React"] },
+  ]);
+  const audits = await pool.query("SELECT 1 FROM audit_log WHERE action = 'curate'");
+  expect(audits.rowCount).toBe(1);
+});
+
+it("refuses a merge into one of its sources or with a value that is gone (H16)", async () => {
+  const [a, b] = [(await propose("A")).json(), (await propose("B")).json()];
+  const same = await manage({ merge: { sourceIds: [a.id, b.id], targetId: a.id } });
+  expect(same.statusCode).toBe(400);
+  expect(same.json().error.details.code).toBe("library_merge_target_selected");
+  const gone = await manage({ merge: { sourceIds: [b.id, 999999], targetId: a.id } });
+  expect(gone.statusCode).toBe(404);
+  expect(gone.json().error.details.code).toBe("library_value_not_found");
+  expect((await manage({ merge: { sourceIds: [], targetId: a.id } })).statusCode).toBe(400);
+  expect(await usage()).toEqual({ A: 0, B: 0 });
+});
+
+it("leaves one winner when overlapping merges race (H16)", async () => {
+  const [a, b, c] = [
+    (await propose("A")).json(),
+    (await propose("B")).json(),
+    (await propose("C")).json(),
+  ];
+  await pool.query(`INSERT INTO repos (name, responses) VALUES ('Race', '{"tech":["B","C"]}')`);
+  const results = await Promise.all([
+    manage({ merge: { sourceIds: [b.id, c.id], targetId: a.id } }),
+    manage({ merge: { sourceIds: [c.id, a.id], targetId: b.id } }),
+  ]);
+  expect(results.map((result) => result.statusCode).sort()).toEqual([200, 404]);
+  expect(Object.values(await usage())).toEqual([1]);
 });

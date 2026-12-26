@@ -72,10 +72,10 @@ describe("EditableOwnersCell", () => {
       setter?.call(input, "Luis");
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const add = [...document.querySelectorAll("button")].filter(
-      (b) => b.textContent === "addAction",
-    )[1];
-    await click(add);
+    const add = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "addNameAction",
+    );
+    await click(add ?? null);
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(input?.value).toBe("Luis");
     cleanup();
@@ -84,7 +84,7 @@ describe("EditableOwnersCell", () => {
   it("reports a failed remove", async () => {
     vi.mocked(logisticsApi.removeScheduleOwner).mockRejectedValue(new Error("boom"));
     const cleanup = await openCell();
-    await click(document.querySelector('[aria-label="remove"]'));
+    await click(document.querySelector('[aria-label^="removeItemLabel"]'));
     expect(toast.error).toHaveBeenCalledTimes(1);
     cleanup();
   });

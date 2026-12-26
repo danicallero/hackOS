@@ -6,31 +6,25 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
 import { RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import {
-  assignRoomEnterprise,
   createRoom,
   deleteRoom,
-  getRoomAssignments,
   listEnterprises,
   listRooms,
   type Room,
-  type RoomAssignments,
-  removeRoomEnterprise,
   updateRoom,
 } from "@/lib/queue";
 import { useSessionContext } from "@/lib/session";
@@ -45,165 +39,68 @@ export function RoomManagement({
   embedded?: boolean;
   actionHost?: HTMLDivElement | null;
 }) {
-  const _isMobile = useIsMobile();
   const { t, language } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [assignments, setAssignments] = useState<Record<number, RoomAssignments | null>>({});
   const [enterprises, setEnterprises] = useState<EnterpriseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const hasLoadedRef = useRef(false);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
-  const [roomDetailsError, setRoomDetailsError] = useState<unknown>(null);
   const panelTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [panelMode, setPanelMode] = useState<"create" | "edit" | null>(null);
-  const panel = useOverlayPresence(panelMode);
+  const [editing, setEditing] = useState<{ room: Room | null } | null>(null);
+  const panel = useOverlayPresence(editing);
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
+  const deletion = useOverlayPresence(roomToDelete);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const selectedRoom = useMemo(
-    () => rooms.find((room) => room.id === selectedRoomId) ?? null,
-    [rooms, selectedRoomId],
-  );
-  const selectedRoomAssignments = selectedRoom ? (assignments[selectedRoom.id] ?? null) : null;
-
   const load = useCallback(async () => {
-    if (!canAdmin) {
-      setLoading(false);
-      return;
-    }
-    if (!hasLoadedRef.current) setLoading(true);
-    setLoadError(null);
+    if (!canAdmin) return;
     try {
       const [roomRows, enterpriseRows] = await Promise.all([listRooms(), listEnterprises()]);
       hasLoadedRef.current = true;
+      setLoadError(null);
       setRooms(roomRows);
       setEnterprises(enterpriseRows);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setLoadError(null);
-        setRooms([]);
-      } else {
-        const message = apiErrorText(err, t, t("couldNotLoadRoomAdminData"));
-        setLoadError(err);
-        toast.error(message, t("rooms"));
-      }
+      if (hasLoadedRef.current)
+        toast.error(apiErrorText(err, t, t("couldNotLoadRoomAdminData")), t("rooms"));
+      else setLoadError(err);
     } finally {
       setLoading(false);
     }
   }, [canAdmin, t]);
 
-  const loadRoomDetails = useCallback(
-    async (roomId: number) => {
-      setRoomDetailsError(null);
-      try {
-        const roomAssignments = await getRoomAssignments(roomId);
-        setAssignments((current) => ({ ...current, [roomId]: roomAssignments }));
-      } catch (err) {
-        const message = apiErrorText(err, t, t("couldNotLoadRoomDetails"));
-        setRoomDetailsError(err);
-        toast.error(message, t("rooms"));
-      }
-    },
-    [t],
-  );
-
   useEffect(() => {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (panelMode !== "edit" || selectedRoomId === null) return;
-    void loadRoomDetails(selectedRoomId);
-  }, [loadRoomDetails, panelMode, selectedRoomId]);
-
-  // A live refresh should never reset the editor's in-progress name/location.
-  const editingRef = useRef(false);
-  useEffect(() => {
-    editingRef.current = panelMode === "edit";
-  }, [panelMode]);
-
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
     [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
-    () => (editingRef.current ? undefined : load()),
+    load,
   );
 
-  const openCreatePanel = (trigger: HTMLButtonElement) => {
-    panelTriggerRef.current = trigger;
-    setSelectedRoomId(null);
-    setRoomDetailsError(null);
-    setPanelMode("create");
+  const openPanel = (room: Room | null, trigger: Element | null) => {
+    panelTriggerRef.current = trigger instanceof HTMLButtonElement ? trigger : null;
+    setEditing({ room });
   };
 
-  const openEditPanel = (roomId: number) => {
-    panelTriggerRef.current =
-      document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
-    setSelectedRoomId(roomId);
-    setRoomDetailsError(null);
-    setPanelMode("edit");
-  };
-
-  const closePanel = () => {
-    setPanelMode(null);
-    setSelectedRoomId(null);
-    setRoomDetailsError(null);
-  };
-
-  const submitRoomPanel = async (values: RoomFormValues) => {
-    if (panelMode === "create") {
-      const created = await createRoom({ nameI18n: values.name, locationI18n: values.location });
-      let assignmentError: string | null = null;
-      if (values.enterpriseId) {
-        try {
-          await assignRoomEnterprise(created.id, Number(values.enterpriseId));
-        } catch (err) {
-          assignmentError = apiErrorText(err, t, t("couldNotAssignEnterprise"));
-        }
-      }
-      toast.success(t("roomCreated"), { compactTitle: t("createRoom") });
-      closePanel();
-      await load();
-      if (assignmentError) toast.error(assignmentError, t("toastAssignCompany"));
-      return;
-    }
-
-    if (!selectedRoom) return;
-    const updated = await updateRoom(selectedRoom.id, {
-      nameI18n: values.name,
-      locationI18n: values.location,
+  const saveRoom = async (room: Room | null, { name, location, enterpriseId }: RoomFormValues) => {
+    const chosen = enterpriseId ? Number(enterpriseId) : null;
+    const body = {
+      nameI18n: name,
+      locationI18n: location,
+      ...(chosen !== (room?.enterprise_id ?? null) && { enterpriseId: chosen }),
+    };
+    if (room) await updateRoom(room.id, body);
+    else await createRoom(body);
+    toast.success(t(room ? "roomUpdated" : "roomCreated"), {
+      compactTitle: t(room ? "saveRoom" : "createRoom"),
     });
-    setRooms((current) =>
-      current.map((room) => (room.id === selectedRoom.id ? { ...room, ...updated } : room)),
-    );
-    toast.success(t("roomUpdated"), { compactTitle: t("saveRoom") });
-    closePanel();
-  };
-
-  const assignEnterprise = async (room: Room, enterpriseId: number | null) => {
-    if (enterpriseId === null) await removeRoomEnterprise(room.id);
-    else await assignRoomEnterprise(room.id, enterpriseId);
-    const enterprise = enterprises.find((item) => item.id === enterpriseId);
-    setRooms((current) =>
-      current.map((item) =>
-        item.id === room.id
-          ? { ...item, enterprise_id: enterpriseId, enterprise_name: enterprise?.name ?? null }
-          : item,
-      ),
-    );
-    setAssignments((current) => ({ ...current, [room.id]: null }));
-    if (selectedRoomId === room.id) await loadRoomDetails(room.id);
-  };
-
-  const setRoomEnterprise = async (enterpriseId: number) => {
-    if (selectedRoom) await assignEnterprise(selectedRoom, enterpriseId);
-  };
-
-  const clearRoomEnterprise = async () => {
-    if (selectedRoom) await assignEnterprise(selectedRoom, null);
+    setEditing(null);
+    void load();
   };
 
   const removeRoom = async () => {
@@ -213,11 +110,6 @@ export function RoomManagement({
     try {
       await deleteRoom(roomToDelete.id);
       setRooms((current) => current.filter((room) => room.id !== roomToDelete.id));
-      setAssignments((current) => {
-        const next = { ...current };
-        delete next[roomToDelete.id];
-        return next;
-      });
       setRoomToDelete(null);
       toast.success(t("roomDeleted"), { compactTitle: t("deleteRoom") });
     } catch (err) {
@@ -230,7 +122,7 @@ export function RoomManagement({
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
   const createAction = (
-    <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
+    <Button onClick={(event) => openPanel(null, event.currentTarget)}>
       <PlusIcon className="size-4" aria-hidden="true" />
       {t("createRoom")}
     </Button>
@@ -238,36 +130,32 @@ export function RoomManagement({
 
   return (
     // docs/ui-standard.md §1, T1s: no search.
-    <PageLayout width="reading">
+    <PageLayout width="workspace">
       {embedded ? (
         actionHost && createPortal(createAction, actionHost)
       ) : (
         <PageHeader title={t("roomConfigurationTitle")} primaryAction={createAction} />
       )}
 
-      <div className="space-y-4">
-        <RoomsTable
-          rooms={rooms}
-          loading={loading && !hasLoadedRef.current}
-          error={loadError}
-          onRetry={() => void load()}
-          emptyTitle={t("noRoomsConfigured")}
-          emptyAction={null}
-          onOpenEdit={openEditPanel}
-          onOpenDelete={(room) => {
-            setDeleteError(null);
-            setRoomToDelete(room);
-          }}
-        />
-      </div>
+      <RoomsTable
+        rooms={rooms}
+        loading={loading}
+        error={loadError}
+        onRetry={load}
+        onOpenEdit={(room) => openPanel(room, document.activeElement)}
+        onOpenDelete={(room) => {
+          setDeleteError(null);
+          setRoomToDelete(room);
+        }}
+      />
 
       <AlertModal
-        open={roomToDelete !== null}
+        open={deletion.open}
         onOpenChange={(open) => {
           if (!open) setRoomToDelete(null);
         }}
         title={t("deleteRoomQuestion", {
-          room: roomToDelete ? resolveRoom(roomToDelete, language).name : "",
+          room: deletion.value ? resolveRoom(deletion.value, language).name : "",
         })}
         description={t("deleteRoomDesc")}
         cancelLabel={t("cancel")}
@@ -276,23 +164,17 @@ export function RoomManagement({
         pending={deleting}
         onConfirm={() => void removeRoom()}
       >
-        {deleteError && <FieldError className="pb-0">{deleteError}</FieldError>}
+        {deleteError && <ContextualError message={deleteError} />}
       </AlertModal>
 
       {panel.value && (
         <RoomFormPanel
           key={panel.key}
           open={panel.open}
-          mode={panel.value}
-          room={selectedRoom}
-          assignments={selectedRoomAssignments}
+          room={panel.value.room}
           enterprises={enterprises}
-          detailsError={roomDetailsError}
-          onRetryDetails={() => {
-            if (selectedRoom) void loadRoomDetails(selectedRoom.id);
-          }}
           onOpenChange={(open) => {
-            if (!open) closePanel();
+            if (!open) setEditing(null);
           }}
           onCloseAutoFocus={(event) => {
             if (panelTriggerRef.current?.isConnected) {
@@ -300,9 +182,7 @@ export function RoomManagement({
               panelTriggerRef.current.focus();
             }
           }}
-          onSubmit={submitRoomPanel}
-          onSetEnterprise={setRoomEnterprise}
-          onClearEnterprise={clearRoomEnterprise}
+          onSubmit={(values) => saveRoom(panel.value?.room ?? null, values)}
         />
       )}
     </PageLayout>

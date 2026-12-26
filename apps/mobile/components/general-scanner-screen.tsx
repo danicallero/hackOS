@@ -2,22 +2,20 @@ import { EVENTS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BackHandler, useWindowDimensions, View } from "react-native";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { safeBack } from "@/components/navigation";
-import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-stack";
-import { PanePlaceholder } from "@/components/pane-placeholder";
+import { BarRow, barItemsRoom } from "@/components/page-title";
+import { PanePeopleStack } from "@/components/pane-people-stack";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
-import { ScannerErrorCard } from "@/components/scanner-error-card";
+import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
-import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
+import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { apiFetch } from "@/lib/api";
-import { errorText } from "@/lib/api-error-reason";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -47,19 +45,20 @@ import {
 } from "@/lib/scanner-group-filter";
 import { scannerQueueHealth } from "@/lib/scanner-state";
 import type { ScannerPerson } from "@/lib/scanner-types";
-import { screenTitleElement } from "@/lib/screen-header-options";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
-import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
+import { toError } from "@/lib/to-error";
 import { useScannerSync } from "@/lib/use-scanner";
 import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useBookCrease } from "@/theme/fold-region";
-import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { resolveListPaneWidth } from "@/theme/pane-width";
-import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
-import { zIndex } from "@/theme/tokens";
-import { listDetailLayout } from "@/theme/window-size";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useReadingColumn } from "@/theme/layout-participant";
+import type { StatBlockLayout } from "@/theme/layout-screens";
+import { twoPaneBandHeight } from "@/theme/screen-title";
+import { space } from "@/theme/tokens";
+
+/** The queue's state is a word in a wide pane, not a symbol. */
+const STATUS_LABEL_ROOM = 100;
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -73,19 +72,16 @@ export function GeneralScannerScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const glassAvailable = isRealLiquidGlassAvailable();
-  const { gutter } = useOperatorLayout(null);
-  const [barHeight, setBarHeight] = useState(48);
+  const [drawnItems, setDrawnItems] = useState<number | null>(null);
   // The reader sits at the same place in the tree at every width, so a fold or rotation never
   // remounts it.
-  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
-  const crease = useBookCrease();
-  const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
-  const twoPane = paneLayout.enabled;
-  const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
-  const listPaneStyle = useAnimatedPaneWidth(listWidth);
+  const { fontScale } = useWindowDimensions();
+  const panes = useTwoPane();
+  const { enabled: twoPane, native: nativePane, listWidth } = panes;
+  const statusLabelled = statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale));
   const detailBand = twoPaneBandHeight(fontScale);
+  const column = useReadingColumn({ pane: panes.pane });
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
   const [selection, setSelection] = useState<ScanSelection | null>(null);
   const params = useLocalSearchParams<{
@@ -104,11 +100,6 @@ export function GeneralScannerScreen() {
   // above the layout branch, so a fold or rotation neither remounts the camera nor closes it.
   const [peopleOpen, setPeopleOpen] = useState(false);
   const back = backAction(twoPane, peopleOpen, selection);
-  // The finder covers the whole pane, the title line included, so the pane's title steps aside.
-  const finderCovering = twoPane && peopleOpen;
-  // iOS two-pane: the scanner pane is its own native stack (title, role filter and sync status in
-  // ITS bar, the finder pushed over it), so the route's header and toolbars step aside.
-  const nativePane = NATIVE_PANE_STACK && twoPane;
   useFocusEffect(
     useCallback(() => {
       if (back === "system") return undefined;
@@ -155,7 +146,7 @@ export function GeneralScannerScreen() {
   const loadPeople = useCallback(() => {
     void listScannerPeople()
       .then(setPeople)
-      .catch((cause) => setError(errorText(cause, t, t("requestError"))));
+      .catch((cause) => setError(apiErrorText(cause, t, t("requestError"))));
   }, [t]);
 
   useEffect(() => loadPeople(), [loadPeople]);
@@ -173,7 +164,7 @@ export function GeneralScannerScreen() {
           return true;
         })
         .catch((cause) => {
-          setStatsError(cause instanceof Error ? cause : new Error(String(cause)));
+          setStatsError(toError(cause));
           return false;
           // The last server counts are kept; the local-roster fallback in `stats` covers only when
           // there are none.
@@ -183,12 +174,12 @@ export function GeneralScannerScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadRoleStats();
+      void loadRoleStats();
       return undefined;
     }, [loadRoleStats]),
   );
   useEffect(() => {
-    if (sync.lastSync) loadRoleStats();
+    if (sync.lastSync) void loadRoleStats();
   }, [loadRoleStats, sync.lastSync]);
   // Any device's accreditation/presence/activity scan pushes here, so the
   // tiles update within a second of another operator's scan instead of
@@ -206,7 +197,6 @@ export function GeneralScannerScreen() {
       EVENTS.LOGISTICS_ACCREDITED,
       EVENTS.LOGISTICS_PRESENCE_SCAN,
       EVENTS.LOGISTICS_ACTIVITY_SCAN,
-      EVENTS.LOGISTICS_MEAL_SCAN_BATCH,
     ];
     const unsubscribes = [
       ...events.map((event) => subscribeToServerEvent(event, loadRoleStats, "logistics")),
@@ -279,9 +269,7 @@ export function GeneralScannerScreen() {
     [router, sync.serverSnapshot, t, twoPane],
   );
 
-  const [queueOpen, setQueueOpen] = useState(false);
-  const queueHealth = scannerQueueHealth(sync.queue);
-  const hasAttention = queueHealth.attention > 0;
+  const queueHealth = scannerQueueHealth(sync.queue, sync.localError);
   const roleFilter = useScannerRoleFilterMenu({
     options: roleOptions,
     groups,
@@ -289,154 +277,106 @@ export function GeneralScannerScreen() {
     onClear: clearGroups,
   });
   const queueStatus = (
-    <ScannerQueueStatus
+    <ScannerQueueButton
       queue={sync.queue}
-      syncing={sync.syncing}
-      onSync={() => void sync.sync()}
-      onRetry={() => void sync.retryFailed()}
-      onRetryOne={(id) => void sync.retryOne(id)}
-      onDelete={(id) => void sync.discardScan(id)}
-      clockSkewMs={sync.clockSkewMs}
-      fillWidth={false}
-      nativeToolbar={glassAvailable && !nativePane}
-      toolbarAccessory={glassAvailable && !nativePane ? roleFilter.menu : undefined}
-      triggerless={nativePane}
-      open={nativePane ? queueOpen : undefined}
-      onOpenChange={nativePane ? setQueueOpen : undefined}
+      localError={sync.localError}
+      nativeToolbar={glassAvailable}
+      filter={roleFilter}
     />
   );
-  const title = (
-    <Text
-      accessibilityRole="header"
-      // Beside the fixed-size native toolbar items the title is capped; in the in-page row it
-      // wraps and pushes the content down.
-      maxFontSizeMultiplier={glassAvailable ? CHROME_MAX_FONT_SIZE_MULTIPLIER : undefined}
-      style={{ color: colors.label, flexShrink: 1, ...SCREEN_TITLE }}
-    >
-      {t("tabScan")}
-    </Text>
-  );
-
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <Stack.Screen options={{ headerShown: glassAvailable && !nativePane, headerTitle: "" }} />
-      {nativePane ? (
+      <Stack.Screen
+        options={{
+          ...fixedScrollHeaderOptions(t("tabScan")),
+          headerShown: glassAvailable && !nativePane,
+        }}
+      />
+      {nativePane ? null : glassAvailable ? (
         queueStatus
-      ) : glassAvailable ? (
-        <>
-          <Stack.Toolbar placement="left">
-            {finderCovering ? null : (
-              <Stack.Toolbar.View hidesSharedBackground>
-                {screenTitleElement(t("tabScan"), { inPane: false })}
-              </Stack.Toolbar.View>
-            )}
-          </Stack.Toolbar>
-          {queueStatus}
-        </>
       ) : (
-        <View
-          pointerEvents="box-none"
-          onLayout={(e) => setBarHeight(Math.max(48, e.nativeEvent.layout.height))}
-          style={{
-            position: "absolute",
-            top: insets.top,
-            left: gutter,
-            ...(twoPane ? { width: listWidth - 2 * gutter } : { right: gutter }),
-            minHeight: 48,
-            alignItems: "center",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            zIndex: zIndex.scannerControl,
-          }}
-        >
-          {finderCovering ? <View /> : title}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            {roleFilter.menu}
+        <BarRow column={column} width={twoPane ? listWidth : undefined}>
+          <View />
+          <View
+            onLayout={({ nativeEvent }) => setDrawnItems(nativeEvent.layout.width)}
+            style={{ flexDirection: "row", gap: space.sm }}
+          >
+            <FilterMenu {...roleFilter} />
             {queueStatus}
           </View>
-        </View>
+        </BarRow>
       )}
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Animated.View
-          style={[
-            {
-              flex: twoPane ? 0 : 1,
-              // The finder slides in from this pane's right edge and must not spill over the detail.
-              overflow: "hidden",
-            },
-            twoPane ? listPaneStyle : null,
+      <TwoPane
+        layout={panes}
+        // The finder slides in from the list pane's right edge.
+        clipList
+        placeholder={{
+          art: "scan",
+          body: t("panePlaceholderScanBody"),
+          icon: "qrcode.viewfinder",
+          title: t("panePlaceholderScanTitle"),
+        }}
+        detail={
+          selection ? (
+            <PersonOperationsScreen
+              key={selectionKey(selection)}
+              embedded
+              focusLogId={selection.focusLogId}
+              focusSource={selection.focusSource}
+              topInset={detailBand}
+              userId={selection.userId}
+            />
+          ) : null
+        }
+      >
+        <PanePeopleStack
+          enabled={twoPane}
+          onClose={() => setPeopleOpen(false)}
+          onSelect={selectFromFinder}
+          open={peopleOpen}
+          rootHeaderRight={[
+            filterMenuBarItem(roleFilter),
+            queueStatusBarItem({
+              health: queueHealth,
+              label: queueHealth.needsAttention
+                ? t("scannerStateAttention")
+                : t("scannerStateReady"),
+              onPress: () => router.push("/scan/sync-queue"),
+              showLabel: statusLabelled,
+            }),
           ]}
+          rootTitle={t("tabScan")}
         >
-          <PanePeopleStack
-            backLabel={t("tabScan")}
-            enabled={twoPane}
-            onClose={() => setPeopleOpen(false)}
-            onSelect={selectFromFinder}
-            open={peopleOpen}
-            rootHeaderRight={[
-              roleFilter.barItem,
-              queueStatusBarItem({
-                health: queueHealth,
-                label: hasAttention ? t("scannerStateAttention") : t("scannerStateReady"),
-                onPress: () => setQueueOpen(true),
-                showLabel: statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale)),
-              }),
-            ]}
-            rootTitle={t("tabScan")}
-          >
-            <View style={{ flex: 1, marginTop: nativePane ? 0 : insets.top + barHeight + 8 }}>
-              <QrCamera
-                surfaceHeader={(layout) => (
+          <View style={{ flex: 1 }}>
+            <QrCamera
+              surface={{
+                title: t("tabScan"),
+                column,
+                barEnd:
+                  drawnItems ??
+                  barItemsRoom(2, glassAvailable ? "native" : "drawn") +
+                    (nativePane && statusLabelled ? STATUS_LABEL_ROOM : 0),
+                header: (layout) => (
                   <>
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
                     <ScannerGroupStatistics stats={stats} layout={layout.stats} />
-                    {error ? (
-                      <ScannerErrorCard message={error} onDismiss={() => setError(null)} />
-                    ) : null}
                   </>
-                )}
-                onOpenPeople={() =>
-                  peopleDestination(twoPane) === "overlay"
-                    ? setPeopleOpen(true)
-                    : router.push("/scan/people")
-                }
-                nfcFirst
-                hint={null}
-                onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
-                onValue={(value) => void resolve(value)}
-              />
-            </View>
-          </PanePeopleStack>
-        </Animated.View>
-        {twoPane ? (
-          <View
-            style={{
-              borderLeftColor: colors.separator,
-              borderLeftWidth: StyleSheet.hairlineWidth,
-              flex: 1,
-              // The crease stays page colour; the hairline and the detail start after it.
-              marginLeft: paneLayout.gutter,
-            }}
-          >
-            {selection ? (
-              <PersonOperationsScreen
-                key={selectionKey(selection)}
-                embedded
-                focusLogId={selection.focusLogId}
-                focusSource={selection.focusSource}
-                topInset={detailBand}
-                userId={selection.userId}
-              />
-            ) : (
-              <PanePlaceholder
-                body={t("panePlaceholderScanBody")}
-                icon="qrcode.viewfinder"
-                title={t("panePlaceholderScanTitle")}
-              />
-            )}
+                ),
+                error,
+                onDismissError: () => setError(null),
+              }}
+              onOpenPeople={() =>
+                peopleDestination(twoPane) === "overlay"
+                  ? setPeopleOpen(true)
+                  : router.push("/scan/people")
+              }
+              hint={null}
+              onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
+              onValue={(value) => void resolve(value)}
+            />
           </View>
-        ) : null}
-      </View>
+        </PanePeopleStack>
+      </TwoPane>
     </View>
   );
 }
@@ -454,7 +394,7 @@ function useScannerRoleFilterMenu({
   onClear: () => void;
 }) {
   const { t } = useLocale();
-  const rows = [
+  const items = [
     { id: "all", label: t("roleAll"), icon: ROLE_FILTER_ALL_ICON, selected: groups.length === 0 },
     ...options.map((option) => ({
       id: `role:${option.value}`,
@@ -470,21 +410,10 @@ function useScannerRoleFilterMenu({
   };
 
   return {
-    menu: (
-      <FilterMenu
-        colorScheme="auto"
-        accessibilityLabel={t("scannerFilterGroups")}
-        active={groups.length > 0}
-        items={rows}
-        onSelect={select}
-      />
-    ),
-    barItem: filterMenuBarItem({
-      accessibilityLabel: t("scannerFilterGroups"),
-      active: groups.length > 0,
-      onSelect: select,
-      rows,
-    }),
+    accessibilityLabel: t("scannerFilterGroups"),
+    active: groups.length > 0,
+    items,
+    onSelect: select,
   };
 }
 
@@ -502,7 +431,7 @@ function ScannerGroupStatistics({
       primary={{ label: t("scannerAccredited"), value: stats.accredited }}
       secondary={[
         { label: t("scannerStatConfirmed"), value: stats.confirmed },
-        { label: t("scannerInside"), value: stats.inside },
+        { label: t("insideVenue"), value: stats.inside },
       ]}
     />
   );

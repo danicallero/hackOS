@@ -6,6 +6,8 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -117,7 +119,7 @@ export function DangerZone() {
         return;
       }
       if (eligibility.reauthenticationRequired && !reauthenticationPassword) {
-        setReauthenticationError(t("accountRemovalPasswordRequired"));
+        setReauthenticationError(t("currentPasswordRequired"));
         setPending(false);
         return;
       }
@@ -151,7 +153,7 @@ export function DangerZone() {
         progress?.status === "pending_exit"
           ? action === "anonymize"
             ? t("accountAnonymizePendingExit")
-            : t("accountRemovalPendingExit")
+            : t("accountRemovalPending")
           : progress
             ? t("accountRemovalPending")
             : undefined,
@@ -178,17 +180,15 @@ export function DangerZone() {
       ) {
         setPinError(t("accountRemovalPinInvalid"));
       } else if (apiErrorReason(error) === "removal_reauthentication_required") {
-        setReauthenticationError(t("accountRemovalPasswordRequired"));
+        setReauthenticationError(t("currentPasswordRequired"));
       } else if (apiErrorReason(error) === "removal_reauthentication_invalid") {
-        setReauthenticationError(t("accountRemovalPasswordInvalid"));
+        setReauthenticationError(t("currentPasswordIncorrect"));
       } else {
         toast.error(apiErrorText(error, t, t("couldNotRemoveAccount")), t("toastCloseAccount"));
       }
       setPending(false);
     }
   }
-
-  const canConfirm = eligibility !== null;
 
   return (
     <div className="space-y-3">
@@ -198,14 +198,11 @@ export function DangerZone() {
         <div className="space-y-2">
           <p className="text-muted-foreground text-pretty text-sm">{t("deleteMyAccountDesc")}</p>
           {eligibility.requiresVenueExit && (
-            <FieldError className="pb-0 text-pretty">{t("accountRemovalExitRequired")}</FieldError>
+            <Alert variant="warning" role="status">
+              {t("accountRemovalExitRequired")}
+            </Alert>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="text-destructive"
-            onClick={() => setConfirmOpen(true)}
-          >
+          <Button type="button" variant="outline" onClick={() => setConfirmOpen(true)}>
             {t("deleteMyAccount")}
           </Button>
         </div>
@@ -215,25 +212,21 @@ export function DangerZone() {
             {t("accountAnonymizeDescription")}
           </p>
           {eligibility.activeEventConsequences && (
-            <FieldError className="pb-0 text-pretty">{t("accountAnonymizeActiveEvent")}</FieldError>
+            <Alert variant="warning" role="status">
+              {t("accountAnonymizeActiveEvent")}
+            </Alert>
           )}
           {eligibility.requiresVenueExit && (
-            <FieldError className="pb-0 text-pretty">
+            <Alert variant="warning" role="status">
               {t("accountAnonymizeExitRequired")}
-            </FieldError>
+            </Alert>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="text-destructive"
-            disabled={!canConfirm}
-            onClick={() => setConfirmOpen(true)}
-          >
+          <Button type="button" variant="outline" onClick={() => setConfirmOpen(true)}>
             {t("accountAnonymizeAction")}
           </Button>
         </div>
       ) : (
-        <FieldError className="pb-0 text-pretty">{t("removalEligibilityUnavailable")}</FieldError>
+        <ContextualError message={t("removalEligibilityUnavailable")} />
       )}
       {eligibility && (
         <AlertModal
@@ -278,11 +271,12 @@ export function DangerZone() {
                   <p className="text-muted-foreground text-sm">
                     {t("accountRemovalPasswordDescription")}
                   </p>
-                  <Label htmlFor="account-removal-current-password">
+                  <Label htmlFor="account-removal-current-password" required>
                     {t("accountRemovalPasswordLabel")}
                   </Label>
                   <Input
                     id="account-removal-current-password"
+                    aria-required
                     aria-describedby={
                       reauthenticationError ? "account-removal-current-password-error" : undefined
                     }
@@ -298,7 +292,7 @@ export function DangerZone() {
                     value={reauthenticationPassword}
                   />
                   {reauthenticationError ? (
-                    <FieldError id="account-removal-current-password-error" className="pb-0">
+                    <FieldError id="account-removal-current-password-error">
                       {reauthenticationError}
                     </FieldError>
                   ) : null}
@@ -314,11 +308,12 @@ export function DangerZone() {
                   </p>
                   {pinSent ? (
                     <div className="space-y-2">
-                      <Label htmlFor="account-removal-security-pin">
+                      <Label htmlFor="account-removal-security-pin" required>
                         {t("accountRemovalPinLabel")}
                       </Label>
                       <Input
                         id="account-removal-security-pin"
+                        aria-required
                         aria-describedby={
                           pinError ? "account-removal-security-pin-error" : undefined
                         }
@@ -335,9 +330,7 @@ export function DangerZone() {
                         value={securityPin}
                       />
                       {pinError ? (
-                        <FieldError id="account-removal-security-pin-error" className="pb-0">
-                          {pinError}
-                        </FieldError>
+                        <FieldError id="account-removal-security-pin-error">{pinError}</FieldError>
                       ) : null}
                     </div>
                   ) : null}

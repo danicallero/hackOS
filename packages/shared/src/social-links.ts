@@ -24,3 +24,45 @@ export function urlForHandle(input: string, prefix: string): string {
   const handle = handleOf(input, prefix);
   return handle ? `https://${prefix}${handle}` : "";
 }
+
+/** The address the server stores for a typed link, or null when it is not a public https one. */
+export function socialUrlOf(input: string): string | null {
+  const value = input.trim();
+  if (!value || value.length > 200) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
+    const valid =
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.hostname.includes(".") &&
+      url.href.length <= 300;
+    return valid ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+interface TypedLink<Kind extends string = string> {
+  kind: Kind;
+  url: string;
+}
+
+/** What a save sends: GitHub comes from the linked account, and an empty row is only a field. */
+export function savedSocials<Kind extends string>(links: readonly TypedLink<Kind>[]) {
+  return links
+    .filter((link) => link.kind !== "github" && link.url.trim())
+    .map(({ kind, url }) => ({ kind, url: url.trim() }));
+}
+
+/** Typed links the server would refuse: not a public https address, or the same one twice. */
+export function invalidSocialIds(links: readonly (TypedLink & { id: string })[]): string[] {
+  const seen = new Set<string>();
+  return links.flatMap((link) => {
+    if (link.kind === "github" || !link.url.trim()) return [];
+    const url = socialUrlOf(link.url);
+    if (url === null || seen.has(url)) return [link.id];
+    seen.add(url);
+    return [];
+  });
+}

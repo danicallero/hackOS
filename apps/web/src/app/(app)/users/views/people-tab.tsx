@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
+import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
+import { PersonCell } from "@/components/common/person-cell";
 import { RangePager } from "@/components/common/range-pager";
 import { StatusBadge } from "@/components/common/status-badge";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -60,13 +60,13 @@ export function PeopleTab() {
       id: "user",
       header: t("columnUser"),
       cell: (row) => (
-        <span className="flex min-w-0 items-center gap-3">
-          <UserAvatar name={fullName(row)} userId={row.userId} image={row.photoUrl} decorative />
-          <span className="min-w-0">
-            <span className="block truncate font-medium">{fullName(row)}</span>
-            {row.email && <span {...ROW_META}>{row.email}</span>}
-          </span>
-        </span>
+        <PersonCell
+          userId={row.userId}
+          name={fullName(row)}
+          image={row.photoUrl}
+          enlarge="nested"
+          meta={row.email}
+        />
       ),
     },
     { id: "role", header: t("columnRole"), attribute: (row) => row.role, cell: (row) => row.role },
@@ -86,6 +86,7 @@ export function PeopleTab() {
         }}
       />
       <DataTable
+        label={t("users")}
         hideConstantColumns
         columns={columns}
         data={people}
@@ -101,9 +102,9 @@ export function PeopleTab() {
         skeletonMeta
         loading={loading && page === null}
         error={
-          error ? { title: t("couldNotLoadPeople"), cause: error, onRetry: reload } : undefined
+          error ? { title: t("couldNotLoadDirectory"), cause: error, onRetry: reload } : undefined
         }
-        empty={{ title: t("noPeopleYet"), art: "people" }}
+        empty={{ title: t("noPeopleYet"), art: "contacts" }}
       />
       <RangePager offset={offset} pageSize={PAGE_SIZE} total={total} onOffsetChange={setOffset} />
     </div>

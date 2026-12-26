@@ -37,7 +37,7 @@ describe("schedule table preferences", () => {
   it("reports a failed account read", async () => {
     vi.mocked(uiPrefsApi.get).mockRejectedValue(new Error("offline"));
     await act(async () => root.render(<Harness />));
-    expect(toast.error).toHaveBeenCalledWith("couldNotLoadPreferencesToast", "columnsAction");
+    expect(toast.error).toHaveBeenCalledWith("couldNotLoadPreferences", "columnsLabel");
   });
 
   it("reports a failed account write", async () => {
@@ -45,6 +45,6 @@ describe("schedule table preferences", () => {
     vi.mocked(uiPrefsApi.set).mockRejectedValue(new Error("offline"));
     await act(async () => root.render(<Harness />));
     await act(async () => table[1](table[0]));
-    expect(toast.error).toHaveBeenCalledWith("couldNotSavePreference", "columnsAction");
+    expect(toast.error).toHaveBeenCalledWith("couldNotSavePreference", "columnsLabel");
   });
 });

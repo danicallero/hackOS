@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { I18nText } from "@/lib/i18n";
+import type { I18nText, Translate } from "@/lib/i18n";
 import type { RsvpKind } from "@/lib/rsvp";
 import type { Language } from "@/lib/types";
 
@@ -137,6 +137,11 @@ export function personAttendanceHref(userId: number): string {
   return `/users/${userId}?tab=attendance`;
 }
 
+/** #1083. */
+export function personCertificatesHref(userId: number): string {
+  return `/users/${userId}?tab=certificates`;
+}
+
 export interface PresenceTimelineData {
   person: { name: string | null; surname: string | null };
   certaintyWindowMinutes: number;
@@ -254,6 +259,14 @@ export interface ScannableActivity {
   repeats: number;
 }
 
+/** H25-H27: people counted once across activities. */
+export interface ScannableSummary {
+  people: number;
+  activityPeople: number;
+  accredited: number;
+  accreditedPeople: number;
+}
+
 export type { ScheduleAudience };
 /** Either `userId` or `freeTextName`, never both. */
 export interface ScheduleOwner {
@@ -349,8 +362,8 @@ export interface ScheduleInput {
   /** Replace-all; order is display order. */
   speakerUserIds?: number[];
   enterpriseIds?: number[];
-  /** For a single-language entry not in the editor's own language. */
-  titleLanguage?: Language;
+  /** H50: what the text is written in, never left for the API to guess. */
+  titleLanguage: Language;
   rsvp?: { enabled: boolean; kinds: RsvpKind[]; roleIds?: number[] };
   /** H69. */
   guestSpeakers?: string[];
@@ -360,9 +373,21 @@ export interface ScheduleInput {
   sponsorReference?: boolean;
 }
 
+type Untitled = { title?: undefined; description?: undefined; titleLanguage?: undefined };
+/** H50: a new text always says its language. */
+export type SchedulePatch = Partial<Omit<ScheduleInput, keyof Untitled>> &
+  (Pick<ScheduleInput, keyof Untitled> | Untitled) & {
+    location?: string | null;
+    translations?: ScheduleTranslationChanges;
+  };
+
 export type { ScheduleTranslations } from "@hackos/shared/schedule-form";
 
-import type { ScheduleAudience, ScheduleTranslations } from "@hackos/shared/schedule-form";
+import type {
+  ScheduleAudience,
+  ScheduleTranslationChanges,
+  ScheduleTranslations,
+} from "@hackos/shared/schedule-form";
 
 /** H50. */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
@@ -432,9 +457,12 @@ export const logisticsApi = {
   staffScanRanking: () =>
     api.get<{ items: StaffScanRankingRow[] }>("/api/logistics/stats/by-staff"),
   scannableActivities: (category?: "meal" | "activity") =>
-    api.get<{ items: ScannableActivity[] }>("/api/activities/scannable", {
-      query: category ? { category } : undefined,
-    }),
+    api.get<{ items: ScannableActivity[]; summary: ScannableSummary }>(
+      "/api/activities/scannable",
+      {
+        query: category ? { category } : undefined,
+      },
+    ),
   /** Omits cookies to match the endpoint's `*` CORS contract. */
   publicSchedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/public/activities"),
   // H59: viewer's audience permissions; TV stays on the public projection.
@@ -443,7 +471,7 @@ export const logisticsApi = {
   schedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/schedule"),
   createSchedule: (body: ScheduleInput) =>
     api.post<PublicScheduleItem>("/api/schedule", { ...body }),
-  updateSchedule: (id: number, body: Partial<ScheduleInput> & { location?: string | null }) =>
+  updateSchedule: (id: number, body: SchedulePatch) =>
     api.patch<PublicScheduleItem>(`/api/schedule/${id}`, { ...body }),
   deleteSchedule: (id: number) => api.delete<{ deleted: true }>(`/api/schedule/${id}`),
   saveScheduleTranslations: (id: number, translations: ScheduleTranslations) =>
@@ -490,9 +518,10 @@ export const uiPrefsApi = {
 
 export function personName(
   card: Pick<PersonCard, "name" | "surname"> & { userId?: number },
+  t: Translate,
 ): string {
   return (
     [card.name, card.surname].filter(Boolean).join(" ") ||
-    (card.userId == null ? "Unknown user" : `User #${card.userId}`)
+    (card.userId == null ? t("unknownPerson") : t("userNumberFallback", { id: card.userId }))
   );
 }

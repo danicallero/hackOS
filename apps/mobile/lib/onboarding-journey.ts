@@ -4,10 +4,13 @@ import type {
   ResolvedOnboardingStep,
 } from "@hackos/shared/onboarding";
 import { apiFetch } from "./api";
+import { dietaryDraftFromMe, isDietaryAnswered } from "./dietary";
+import { jsonBody } from "./json-body";
 import { openedAtDestination } from "./launch-destination";
 import { fetchNetworkingProfile, type NetworkingProfile } from "./networking-profile";
+import { NOTIFICATION_ONBOARDING_PATH } from "./notification-onboarding";
 import { type DeviceStep, readDeviceSteps } from "./onboarding-device";
-import { dietaryDraftFromMe, isDietaryAnswered, isScannerPath } from "./profile-tasks";
+import { isScannerPath } from "./scanner-path";
 import { registerSignOutListener } from "./sign-out-events";
 import type { Me } from "./types";
 
@@ -48,8 +51,7 @@ export const readOnboarding = (signal?: AbortSignal) =>
 export const decideStep = (step: OnboardingStep, action: OnboardingAction) =>
   apiFetch<unknown>(`/api/me/onboarding/${step}`, {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action }),
+    ...jsonBody({ action }),
   });
 
 /** What this phone and the public profile add to the server's journey. */
@@ -106,7 +108,10 @@ export function journeySteps(
       !(profile?.directoryVisible || profile?.consentedAt || profile?.onboardingCompletedAt),
     mentor_profile: open("mentor_profile"),
     rsvp: open("rsvp"),
-    notifications: !local.answered.includes("notifications"),
+    // Asked on each phone, also when answered elsewhere, but only where the edition has the step.
+    notifications:
+      journey.steps.some((item) => item.step === "notifications") &&
+      !local.answered.includes("notifications"),
   };
   return JOURNEY_STEPS.filter((step) => owed[step]);
 }
@@ -126,6 +131,10 @@ export function markOnboardingHandled(userId: number): void {
 export function resetOnboardingHandled(): void {
   handledUserIds.clear();
 }
+
+/** Account's own pages for what the journey asks: whoever opens one is already answering. */
+export const isAnswerPath = (pathname: string) =>
+  pathname === "/others/rsvps" || pathname === "/others/dietary";
 
 export function shouldPresentOnboarding({
   me,
@@ -148,8 +157,8 @@ export function shouldPresentOnboarding({
   if (!me || offline || !navigationReady || sessionPending || !foreground) return false;
   if (!me.hasEventAccess || me.accountState !== "active" || steps.length === 0) return false;
   if (handledUserIds.has(me.id) || openedAtDestination()) return false;
-  if (pathname === "/" || pathname === ONBOARDING_PATH) return false;
-  return !isScannerPath(pathname);
+  if ([ONBOARDING_PATH, NOTIFICATION_ONBOARDING_PATH, "/"].includes(pathname)) return false;
+  return !isScannerPath(pathname) && !isAnswerPath(pathname);
 }
 
 /**

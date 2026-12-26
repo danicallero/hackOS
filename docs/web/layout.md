@@ -5,8 +5,8 @@ Part of the [web conventions](../../apps/web/README.md).
 ## Page canvas and headers
 
 `PageLayout` is the authenticated page canvas: `content` (1280 px), `reading`
-(896 px) for focused form/text workflows, and `workspace` only for genuinely
-wide operational data. Users, application management and user/enterprise detail
+(896 px) for focused form/text workflows, and `workspace` (the whole page) for
+tables, inboxes and lists of rows, however short. User and enterprise detail
 use the 1280 px content canvas. Event settings and profile use the 1280 px content canvas; compact Libraries
 catalogs use the 896 px reading canvas. The reading canvas starts on the content
 canvas's left edge; nothing is centred. A full route does not
@@ -29,7 +29,6 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `ShortcutTooltip` (label + chip on hover/focus, sets `aria-keyshortcuts`) or
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
 never a hand-written string. Rules: `docs/design-web.md` § Keyboard shortcuts.
-`PageToolbar` is a labeled region for specialized search/filter/view controls.
 `RadioGroup`/`RadioOption` (ui/radio-group) is the single-answer choice: plain, inline or card options; no raw radios.
 
 ## Shared route headers

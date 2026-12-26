@@ -13,11 +13,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "button-primary",
+        warning: "button-warning",
         destructive: "button-destructive",
         outline: "button-outline",
-        secondary: "button-secondary",
         ghost: "button-ghost",
-        link: "button-link",
+        link: "button-link border-0",
       },
       size: {
         default: "h-control px-5 py-2 has-[>svg:first-child]:pl-4",
@@ -26,8 +26,23 @@ const buttonVariants = cva(
         icon: "size-control",
         "icon-xs": "size-control-xs [&_svg:not([class*='size-'])]:size-3",
       },
+      flush: { start: "", end: "" },
+      /** Only its icon shows on phones: the label takes `max-sm:sr-only`. */
+      iconOnly: {
+        phone: "max-sm:w-control max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0",
+      },
     },
     compoundVariants: [
+      // The label or glyph meets the edge: the margin gives back the padding and the border. On phones
+      // both fit the page's margin, or the page would scroll sideways.
+      { flush: "start", size: "default", class: "-ms-[calc(--spacing(5)+1px)] has-[>svg:first-child]:-ms-[calc(--spacing(4)+1px)] max-sm:ps-3 max-sm:has-[>svg:first-child]:pl-3 max-sm:-ms-[calc(--spacing(3)+1px)] max-sm:has-[>svg:first-child]:-ms-[calc(--spacing(3)+1px)]" },
+      { flush: "start", size: "xs", class: "-ms-[calc(--spacing(3)+1px)] has-[>svg:first-child]:-ms-[calc(--spacing(2.5)+1px)]" },
+      { flush: "start", size: "icon", class: "-ms-[calc((var(--control-height-default)-1rem)/2)]" },
+      { flush: "start", size: "icon-xs", class: "-ms-[calc((var(--control-height-inline)-0.75rem)/2)]" },
+      { flush: "end", size: "default", class: "-me-[calc(--spacing(5)+1px)] max-sm:pe-3 max-sm:-me-[calc(--spacing(3)+1px)]" },
+      { flush: "end", size: "xs", class: "-me-[calc(--spacing(3)+1px)]" },
+      { flush: "end", size: "icon", class: "-me-[calc((var(--control-height-default)-1rem)/2)]" },
+      { flush: "end", size: "icon-xs", class: "-me-[calc((var(--control-height-inline)-0.75rem)/2)]" },
       // A link is text: no horizontal padding to cancel per call site.
       { variant: "link", size: ["default", "xs", "lg"], class: "px-0 has-[>svg:first-child]:pl-0" },
     ],
@@ -42,6 +57,8 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  flush,
+  iconOnly,
   asChild = false,
   title,
   loading = false,
@@ -77,7 +94,7 @@ function Button({
       data-size={size}
       data-loading={loading || undefined}
       title={title ?? (props["data-tooltip-trigger" as keyof typeof props] === undefined ? labelTitle : undefined)}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, flush, iconOnly, className }))}
       {...props}
       disabled={asChild ? undefined : disabled || loading}
       aria-disabled={asChild && unavailable ? true : props["aria-disabled"]}

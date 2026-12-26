@@ -98,7 +98,7 @@ it("exports the current list without personal data and offers waitlist", async (
 
   await act(async () =>
     userEvent.click(
-      getByRole(document.body, "switch", { name: /applicationExportWithoutPersonalData/ }),
+      getByRole(document.body, "checkbox", { name: /applicationExportWithoutPersonalData/ }),
     ),
   );
   const email = document.getElementById(

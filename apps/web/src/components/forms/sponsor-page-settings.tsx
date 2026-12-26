@@ -3,9 +3,10 @@
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,8 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
+import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -103,14 +104,23 @@ export function SponsorPageSettings({
       </DropdownMenu>
       <Modal
         open={editing}
-        onOpenChange={(open) => {
-          if (!pending) setEditing(open);
-        }}
+        pending={pending}
+        onOpenChange={setEditing}
         title={t("sponsorPageEditInstructions")}
         footer={
-          <Button type="button" onClick={save} loading={pending}>
-            {t("save")}
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setEditing(false)}
+            >
+              {t("cancel")}
+            </Button>
+            <Button type="button" onClick={save} loading={pending}>
+              {t("saveInstructions")}
+            </Button>
+          </>
         }
       >
         <div className="space-y-2 p-1">
@@ -121,9 +131,7 @@ export function SponsorPageSettings({
             onChange={setDraft}
           />
           <div className="space-y-2 pt-3">
-            <label htmlFor={`${page}-due-on`} className="type-label">
-              {t("sponsorPageDueOn")}
-            </label>
+            <Label htmlFor={`${page}-due-on`}>{t("sponsorPageDueOn")}</Label>
             <DateTimeInput
               id={`${page}-due-on`}
               type="date"
@@ -133,9 +141,7 @@ export function SponsorPageSettings({
             />
           </div>
           {error ? (
-            <FieldError className="pb-0">
-              {apiErrorText(error, t, t("sponsorPageSaveError"))}
-            </FieldError>
+            <ContextualError message={apiErrorText(error, t, t("sponsorPageSaveError"))} />
           ) : null}
         </div>
       </Modal>

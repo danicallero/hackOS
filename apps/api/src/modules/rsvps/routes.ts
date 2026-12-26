@@ -6,6 +6,7 @@ import { z } from "zod";
 import { pool } from "../../db/pool.js";
 import {
   getRequestAuthorizationContext,
+  requireAnyCapability,
   requireAuth,
   requireCapability,
 } from "../../lib/capabilities.js";
@@ -15,13 +16,13 @@ import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { withPhotoUrls } from "../directory/photo-links.js";
 import { groups } from "./people.routes.js";
-import { getRsvps, submitRsvps, toRsvpItem } from "./service.js";
+import { getRsvps, getRsvpsForStaff, submitRsvps, toRsvpItem, toStaffRsvpItem } from "./service.js";
 import { getRsvpSettings, putRsvpSettings } from "./settings.js";
 import { dietaryOverview, rsvpSummaries } from "./summary.js";
 
 const i18nSchema = z.record(z.string(), z.string().max(2000));
 
-export const rsvpItemSchema = z.object({
+const rsvpItemSchema = z.object({
   activityId: z.number(),
   name: z.string(),
   description: z.string().nullable(),
@@ -33,6 +34,9 @@ export const rsvpItemSchema = z.object({
   isMeal: z.boolean(),
 });
 const itemsResponse = z.object({ items: z.array(rsvpItemSchema) });
+const staffItemsResponse = z.object({
+  items: z.array(rsvpItemSchema.extend({ passDue: z.boolean() })),
+});
 
 export const rsvpAnswersBody = z
   .object({
@@ -77,7 +81,7 @@ const settingsBody = z
   .object({
     enabled: z.boolean(),
     kinds: z.array(z.enum(ATTENDANCE_KINDS)).max(4),
-    roleIds: z.array(z.number().int().positive()).max(100).default([]),
+    roleIds: z.array(z.number().int().positive()).max(100).optional(),
     nameI18n: i18nSchema.nullable(),
     descriptionI18n: i18nSchema.nullable(),
     rsvpDate: z.string().datetime({ offset: true }).nullable(),
@@ -86,6 +90,7 @@ const settingsBody = z
   .strict();
 
 const settingsResponse = settingsBody.omit({ rsvpDate: true, closesAt: true }).extend({
+  roleIds: z.array(z.number()),
   activityId: z.number(),
   scheduleId: z.number(),
   isMeal: z.boolean(),
@@ -137,16 +142,11 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
           "Replaces the RSVP configuration for the current event key, audited in the same transaction. " +
           "An enabled RSVP needs at least one kind. Meal activities can never ask " +
           "participants (400 `rsvp_participants_excluded`). Stored answers are never changed, and narrowing `kinds` only " +
-          "stops asking and counting the excluded kinds. `roleIds` must be existing publicly visible roles (400 `rsvp_role_invalid`); holding any of them is enough, and someone with no attendance classification is never asked. Enabled settings need `kinds` or `roleIds` (400 `rsvp_kinds_required`). Accepts `Idempotency-Key`. Broadcasts `logistics.rsvp.updated`. Requires schedule:manage.",
+          "stops asking and counting the excluded kinds. `roleIds` must be existing publicly visible roles (400 `rsvp_role_invalid`); holding any of them is enough, and someone with no attendance classification is never asked. Leaving `roleIds` out keeps the stored ones. Enabled settings need `kinds` or `roleIds` (400 `rsvp_kinds_required`). Accepts `Idempotency-Key`. Broadcasts `logistics.rsvp.updated`. Requires schedule:manage.",
         response: { 200: settingsResponse },
       },
     },
-    async (req) =>
-      putRsvpSettings(req.userId as number, req.params.id, {
-        ...req.body,
-        kinds: req.body.kinds,
-        roleIds: req.body.roleIds,
-      }),
+    async (req) => putRsvpSettings(req.userId as number, req.params.id, req.body),
   );
 
   api.get(
@@ -194,19 +194,24 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
   api.get(
     "/api/users/:id/rsvps",
     {
-      preHandler: requireCapability(CAPABILITIES.MEAL_PLANS_MANAGE),
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.MEAL_PLANS_MANAGE }),
+      preHandler: requireAnyCapability(CAPABILITIES.USERS_READ, CAPABILITIES.MEAL_PLANS_MANAGE),
+      config: routeAccess({
+        kind: "capability",
+        anyOf: [CAPABILITIES.USERS_READ, CAPABILITIES.MEAL_PLANS_MANAGE],
+      }),
       schema: {
         params: idParam,
         summary: "Get a user's RSVPs",
         description:
-          "Staff view of the RSVPs offered to a user, same shape and eligibility as GET /api/me/rsvps. Requires meal-plans:manage.",
-        response: { 200: itemsResponse },
+          "Staff view of the RSVPs offered to a user, participants included: the items and eligibility of GET /api/me/rsvps, " +
+          "named in the reader's language, plus `passDue`: the activity has ended and is one people are scanned at, so a " +
+          "missing pass in GET /api/users/:id/activity means nobody scanned them. Requires users:read or meal-plans:manage.",
+        response: { 200: staffItemsResponse },
       },
     },
     async (req) => {
       await assertFixtureSubjectScope(pool, req.userId as number, req.params.id);
-      return { items: await getRsvps(pool, req.params.id) };
+      return { items: await getRsvpsForStaff(pool, req.params.id, req.userId as number) };
     },
   );
 
@@ -223,8 +228,8 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
           "Staff correction. Same body, rules and errors as PUT /api/me/rsvps (locked items stay closed, participants never " +
           "get meals); partial writes leave the omitted items untouched. Writes one `rsvp.updated` audit " +
           "row with the attending activity ids before and after, in the same transaction. Accepts `Idempotency-Key`. " +
-          "Requires meal-plans:manage.",
-        response: { 200: itemsResponse },
+          "Returns the same shape as GET. Requires meal-plans:manage.",
+        response: { 200: staffItemsResponse },
       },
     },
     async (req) => {
@@ -232,7 +237,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
       const { items } = await submitRsvps(req.params.id, req.body.answers, {
         actorId: req.userId as number,
       });
-      return { items: items.map(toRsvpItem) };
+      return { items: items.map(toStaffRsvpItem) };
     },
   );
 
@@ -267,7 +272,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
         querystring: z.object(optionalPageQuery),
         summary: "All dietary restrictions",
         description:
-          "Global catering view: every current attendee (active, non-anonymized, with a current attendance kind) who declared " +
+          "Global catering view: every current attendee (active, with a current attendance kind) who declared " +
           "food intolerances or dietary notes, with kind, publicly visible roles, enterprises, intolerance labels and the free-text notes, plus " +
           "totals, everyone considered per kind (`peopleByKind`) and the count for every catalog intolerance, including " +
           "those nobody declared (`byIntolerance`, n = 0). Carries per-person dietary data, so it needs the meal-plans:export " +

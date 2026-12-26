@@ -1,18 +1,7 @@
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiFetch } from "./api";
-import { haptic } from "./haptics";
-import { useMeContext } from "./me-context";
-import {
-  emitNotificationPreferenceChange,
-  subscribeToNotificationPreferenceChanges,
-} from "./notification-events";
-import {
-  type NotificationChannel,
-  type NotificationPreferences,
-  withNotificationOverrides,
-} from "./notification-preferences";
-import { useCachedApi } from "./use-cached-api";
+import { useCallback, useEffect, useMemo } from "react";
+import type { NotificationChannel } from "./notification-preferences";
+import { usePreferenceWrites } from "./use-preference-writes";
 
 const VALID_CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
 
@@ -21,47 +10,19 @@ export function validChannels(channels: NotificationChannel[]): NotificationChan
   return channels.filter((channel) => VALID_CHANNELS.includes(channel));
 }
 
-function savePreferences(
-  preferences: Array<{ category: string; channel: NotificationChannel; enabled: boolean }>,
-) {
-  return apiFetch<NotificationPreferences>("/api/me/notification-preferences", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ preferences }),
-  });
-}
-
 /**
  * H51: per-category, per-channel notification preferences with optimistic
- * toggles. Stays in sync with toggles made on other screens (the schedule
- * bell, reminder lists) through the preference-change channel (#626).
+ * toggles.
  */
 export function useNotificationPreferences() {
-  const { me } = useMeContext();
-  const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<Error | null>(null);
-  const actionRetry = useRef<(() => Promise<void>) | null>(null);
-
-  const fetchPreferences = useCallback(
-    () => apiFetch<NotificationPreferences>("/api/me/notification-preferences"),
-    [],
+  const { prefs, loading, error, staleSince, load, current, save, savingKey } = usePreferenceWrites(
+    "notification-preferences",
+    "changesNotSaved",
   );
-  const {
-    data: prefs,
-    loading,
-    error,
-    staleSince,
-    load,
-    setData,
-  } = useCachedApi(`user:${me?.id ?? "unknown"}:notification-preferences`, fetchPreferences, {
-    enabled: me !== null,
-  });
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => subscribeToNotificationPreferenceChanges((next) => setData(next)), [setData]);
 
   // Older cached payloads lack the device fields: assume a device, so email stays an opt-in.
   const channelState = useMemo(
@@ -93,45 +54,15 @@ export function useNotificationPreferences() {
     [channelState],
   );
 
-  // A menu that stays open takes several changes in a row: each applies on top of the last and
-  // they are saved one after another, so a later response never undoes an earlier choice.
-  const latest = useRef(prefs);
-  latest.current = prefs;
-  const queue = useRef<Promise<void>>(Promise.resolve());
-
-  function setChannels(
+  async function setChannels(
     category: string,
     changes: Array<{ channel: NotificationChannel; enabled: boolean }>,
   ): Promise<void> {
-    const current = latest.current;
-    if (!current || !changes.length) return Promise.resolve();
-    const overrides = changes.map((change) => ({ category, ...change }));
-    actionRetry.current = () => setChannels(category, changes);
-    setActionError(null);
-    // Optimistic: flip instantly, reconcile with the server in the
-    // background — only revert if the request actually fails.
-    const next = withNotificationOverrides(current, overrides);
-    latest.current = next;
-    setData(next);
-    void haptic("selection");
-    const run = queue.current.then(async () => {
-      setSavingKey(`${category}:${changes[0]?.channel}`);
-      try {
-        const saved = await savePreferences(overrides);
-        if (latest.current === next) {
-          setData(saved);
-          emitNotificationPreferenceChange(saved);
-        }
-      } catch (cause) {
-        latest.current = current;
-        setData(current);
-        setActionError(cause instanceof Error ? cause : new Error("Failed to save preference"));
-      } finally {
-        setSavingKey(null);
-      }
-    });
-    queue.current = run;
-    return run;
+    if (!current() || !changes.length) return;
+    await save(
+      `${category}:${changes[0].channel}`,
+      changes.map((change) => ({ category, ...change })),
+    );
   }
 
   function toggle(category: string, channel: NotificationChannel, enabled: boolean) {
@@ -150,9 +81,5 @@ export function useNotificationPreferences() {
     toggle,
     setChannels,
     savingKey,
-    actionError,
-    retry: () => {
-      if (actionRetry.current) void actionRetry.current();
-    },
   };
 }

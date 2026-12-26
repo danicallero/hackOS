@@ -5,6 +5,7 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { GLOBAL_ADMIN_SQL } from "../../lib/edition.js";
+import { type EventSettings, lockEventSettings, readEventSettings } from "../../lib/event-info.js";
 import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { broadcast } from "../../lib/sse.js";
 import {
@@ -23,8 +24,8 @@ import { cancelPendingEventReminder } from "../reminders/event-reminders.js";
 import { propagateEventConfigChange } from "./propagate.js";
 
 /**
- * docs/multi-edition-plan.md §3-§4, H53. `event_config` holds the current edition's live settings,
- * so activation snapshots and restores them. People's data is never copied, and closing notifies
+ * docs/multi-edition-plan.md §3-§4, H53. each edition keeps its own settings in its row, so
+ * changing edition only moves `is_current`. People's data is never copied, and closing notifies
  * nobody.
  */
 
@@ -37,8 +38,7 @@ interface EditionRow {
   is_current: boolean;
 }
 
-const EDITION_COLUMNS = `e.event_key, e.name, e.status, e.starts_at, e.ends_at,
-  e.event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS is_current`;
+const EDITION_COLUMNS = `e.event_key, e.name, e.status, e.starts_at, e.ends_at, e.is_current`;
 
 function toSummary(row: EditionRow): EditionSummary {
   return {
@@ -65,7 +65,7 @@ export async function myEditions(userId: number): Promise<MyEditionsResponse> {
   const { rows } = await pool.query<EditionRow>(
     `SELECT ${EDITION_COLUMNS}
        FROM editions e
-      WHERE e.event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default')
+      WHERE e.is_current
          OR ${GLOBAL_ADMIN_SQL}
          OR (e.status <> 'draft' AND EXISTS (
               SELECT 1 FROM edition_participation p WHERE p.user_id = $1 AND p.event_key = e.event_key))
@@ -115,28 +115,37 @@ export interface EditionInput {
   endsAt?: string | null;
 }
 
-/** H45/H52: same lock as PUT /api/event, so settings edits and edition switches serialize. */
-async function lockEventSettings(client: pg.PoolClient): Promise<void> {
-  await client.query("SELECT pg_advisory_xact_lock(603, 1)");
-}
-
 function assertWindow(startsAt: Date | string | null, endsAt: Date | string | null): void {
   if (startsAt !== null && endsAt !== null && new Date(endsAt) <= new Date(startsAt)) {
     throw new BadRequestError("endsAt must be after startsAt");
   }
 }
 
+/**
+ * H45: rules a new edition copies from the current one. What describes a single event (dates, venue,
+ * Wi-Fi, tagline, texts on the pass, onboarding) starts empty.
+ */
+const COPIED_RULES = `timezone, tv_language, pass_field_labels, pass_field_visibility,
+  presence_certainty_window_minutes, require_sponsor_shirt_size, require_sponsor_dietary,
+  require_staff_shirt_size, require_staff_dietary, shirt_sizes, meal_plan_cutoff_hours,
+  helpdesk_event_access_only, project_draft_visibility, project_gallery_audience,
+  project_max_team_size, project_github_required`;
+
+/** False when the key is taken. */
+async function insertDraftEdition(client: pg.PoolClient, input: EditionInput): Promise<boolean> {
+  const { rowCount } = await client.query(
+    `INSERT INTO editions (event_key, name, starts_at, ends_at, status, ${COPIED_RULES})
+     SELECT $1, $2, $3, $4, 'draft', ${COPIED_RULES} FROM editions WHERE is_current
+     ON CONFLICT (event_key) DO NOTHING`,
+    [input.eventKey, input.name.trim(), input.startsAt ?? null, input.endsAt ?? null],
+  );
+  return rowCount === 1;
+}
+
 export async function createEdition(actorId: number, input: EditionInput): Promise<EditionSummary> {
   assertWindow(input.startsAt ?? null, input.endsAt ?? null);
   const created = await withTransaction(async (client) => {
-    const { rows } = await client.query<{ event_key: string }>(
-      `INSERT INTO editions (event_key, name, starts_at, ends_at, status)
-       VALUES ($1, $2, $3, $4, 'draft')
-       ON CONFLICT (event_key) DO NOTHING
-       RETURNING event_key`,
-      [input.eventKey, input.name.trim(), input.startsAt ?? null, input.endsAt ?? null],
-    );
-    if (!rows[0]) {
+    if (!(await insertDraftEdition(client, input))) {
       throw new ConflictError("An edition with this key already exists", {
         edition: input.eventKey,
       });
@@ -161,10 +170,13 @@ export interface EditionPatch {
   endsAt?: string | null;
 }
 
-/**
- * The current edition's name and dates live in event_config and are mirrored to the catalog by
- * trigger.
- */
+type EventIdentity = Pick<EventSettings, "name" | "event_starts_at" | "event_ends_at">;
+
+async function readEventIdentity(client: pg.PoolClient): Promise<EventIdentity> {
+  const { name, event_starts_at, event_ends_at } = await readEventSettings(client, "current");
+  return { name, event_starts_at, event_ends_at };
+}
+
 export async function updateEdition(
   actorId: number,
   eventKey: string,
@@ -174,24 +186,20 @@ export async function updateEdition(
     await lockEventSettings(client);
     const before = await lockEdition(client, eventKey);
     if (before.status === "closed") throw new EditionClosedError(eventKey);
-    const current = before.is_current ? await readEventIdentity(client) : null;
-    const name = patch.name?.trim() ?? (current ? current.name : before.name);
-    const startsAt =
-      patch.startsAt !== undefined
-        ? patch.startsAt
-        : current
-          ? current.event_starts_at
-          : before.starts_at;
-    const endsAt =
-      patch.endsAt !== undefined ? patch.endsAt : current ? current.event_ends_at : before.ends_at;
+    const identity = before.is_current ? await readEventIdentity(client) : null;
+    const startsAt = patch.startsAt !== undefined ? patch.startsAt : before.starts_at;
+    const endsAt = patch.endsAt !== undefined ? patch.endsAt : before.ends_at;
     assertWindow(startsAt, endsAt);
+    await client.query(
+      `UPDATE editions
+          SET name = COALESCE($2, name), name_is_placeholder = name_is_placeholder AND $2 IS NULL,
+              starts_at = $3, ends_at = $4
+        WHERE event_key = $1`,
+      [eventKey, patch.name?.trim() ?? null, startsAt, endsAt],
+    );
     let config: { before: EventIdentity; after: EventIdentity } | null = null;
-    if (current) {
-      await client.query(
-        "UPDATE event_config SET name = $1, event_starts_at = $2, event_ends_at = $3 WHERE id = 1",
-        [name, startsAt, endsAt],
-      );
-      config = { before: current, after: (await readEventIdentity(client)) as EventIdentity };
+    if (identity) {
+      config = { before: identity, after: await readEventIdentity(client) };
       await audit(client, {
         actorId,
         entityType: "event_config",
@@ -204,11 +212,6 @@ export async function updateEdition(
         before: config.before,
         after: config.after,
       });
-    } else {
-      await client.query(
-        "UPDATE editions SET name = $2, starts_at = $3, ends_at = $4 WHERE event_key = $1",
-        [eventKey, name, startsAt, endsAt],
-      );
     }
     const after = await readEdition(client, eventKey);
     await audit(client, {
@@ -222,21 +225,14 @@ export async function updateEdition(
     });
     return { edition: after, config };
   });
-  if (config) await propagateEventConfigChange({ ...config.before }, { ...config.after });
+  if (config) await propagateCurrentSettings(config.before, config.after);
   return edition;
 }
 
-interface EventIdentity {
-  name: string | null;
-  event_starts_at: Date | null;
-  event_ends_at: Date | null;
-}
-
-async function readEventIdentity(client: pg.PoolClient): Promise<EventIdentity | null> {
-  const { rows } = await client.query<EventIdentity>(
-    "SELECT name, event_starts_at, event_ends_at FROM event_config WHERE id = 1 FOR UPDATE",
-  );
-  return rows[0] ?? null;
+/** Wallet passes, Live Activities, and the cached public event and TV data. */
+async function propagateCurrentSettings(before: object, after: object): Promise<void> {
+  await propagateEventConfigChange(before, after);
+  await broadcast(SSE_TOPICS.CONTENT, EVENTS.DOMAIN_CHANGED, {});
 }
 
 /** Idempotent. Also used by the legacy `eventKey` field of PUT /api/event. */
@@ -244,7 +240,7 @@ export async function activateEditionInTransaction(
   client: pg.PoolClient,
   actorId: number | null,
   eventKey: string,
-): Promise<{ edition: EditionSummary; changed: boolean }> {
+): Promise<{ edition: EditionSummary; previous: EventSettings; changed: boolean }> {
   // Re-entrant per transaction: PUT /api/event already holds it.
   await lockEventSettings(client);
   const target = await lockEdition(client, eventKey);
@@ -253,59 +249,43 @@ export async function activateEditionInTransaction(
       edition: eventKey,
     });
   }
-  const { rows: configRows } = await client.query<{ event_key: string }>(
-    "SELECT event_key FROM event_config WHERE id = 1 FOR UPDATE",
-  );
-  const previous = configRows[0]?.event_key ?? null;
-  if (previous === eventKey && target.status === "active") {
-    return { edition: toSummary(target), changed: false };
+  const previous = await readEventSettings(client, "current");
+  if (target.is_current && target.status === "active") {
+    return { edition: toSummary(target), previous, changed: false };
   }
-  await client.query("UPDATE editions SET status = 'active' WHERE event_key = $1", [eventKey]);
-  if (previous !== null && previous !== eventKey) {
-    // The Wi-Fi password is a credential, so it is not kept in history.
+  if (!target.is_current) {
+    // H42: the Wi-Fi password is a credential, so it is not kept once the event is over.
     await client.query(
-      `UPDATE editions
-          SET settings_snapshot = (SELECT to_jsonb(ec) - 'wifi_password' FROM event_config ec WHERE ec.id = 1)
-        WHERE event_key = $1`,
-      [previous],
-    );
-    // H53: RSVP settings and forms need no restore because they are keyed by edition.
-    await client.query(
-      `UPDATE event_config
-          SET event_key = $1, name = $2, event_starts_at = $3, event_ends_at = $4,
-              hacking_starts_at = saved.hacking_starts_at, hacking_ends_at = saved.hacking_ends_at,
-              show_start_countdown = COALESCE(saved.show_start_countdown, false),
-              presence_auto_entry_at = saved.presence_auto_entry_at,
-              project_drafts_open_at = saved.project_drafts_open_at,
-              project_submissions_close_at = saved.project_submissions_close_at,
-              project_gallery_opens_at = saved.project_gallery_opens_at,
-              onboarding_config = COALESCE(saved.onboarding_config, '{}'::jsonb),
-              onboarding_revision = event_config.onboarding_revision + 1
-         FROM editions e
-         CROSS JOIN LATERAL jsonb_populate_record(NULL::event_config, e.settings_snapshot) saved
-        WHERE event_config.id = 1 AND e.event_key = $1`,
-      [eventKey, target.name, target.starts_at, target.ends_at],
+      "UPDATE editions SET is_current = false, wifi_password = NULL WHERE is_current",
     );
     // The previous edition's pending pre-event email belongs to that event.
     await cancelPendingEventReminder(client, actorId);
   }
+  await client.query(
+    "UPDATE editions SET status = 'active', is_current = true WHERE event_key = $1",
+    [eventKey],
+  );
   const edition = await readEdition(client, eventKey);
   await audit(client, {
     actorId,
     entityType: "edition",
     entityId: eventKey,
     action: "activated",
-    before: { current: previous, status: target.status },
+    before: { current: previous.event_key, status: target.status },
     after: edition,
   });
-  return { edition, changed: true };
+  return { edition, previous, changed: true };
 }
 
 export async function activateEdition(actorId: number, eventKey: string): Promise<EditionSummary> {
-  const { edition, changed } = await withTransaction((client) =>
-    activateEditionInTransaction(client, actorId, eventKey),
-  );
-  if (changed) await announce(edition);
+  const { edition, previous, changed, settings } = await withTransaction(async (client) => ({
+    ...(await activateEditionInTransaction(client, actorId, eventKey)),
+    settings: await readEventSettings(client, "current"),
+  }));
+  if (changed) {
+    await announce(edition);
+    await propagateCurrentSettings(previous, settings);
+  }
   return edition;
 }
 
@@ -422,6 +402,7 @@ async function cancelPendingQueue(client: pg.PoolClient, actorId: number, eventK
        SELECT id, status::text AS previous FROM queue_entries
         WHERE event_key = $1
           AND status IN ('waiting', 'called', 'returned_to_queue', 'in_room', 'presenting')
+        ORDER BY id
         FOR UPDATE
      ), updated AS (
        UPDATE queue_entries qe
@@ -514,6 +495,13 @@ async function applyClosingEffects(
       WHERE event_key = $1 AND submission_status = 'draft'`,
     [eventKey],
   );
+  // Room state before entries, the order call_next locks them in (H29).
+  const rooms = await client.query(
+    `UPDATE room_queue_state rqs SET is_paused = true
+       FROM rooms r WHERE r.id = rqs.room_id AND r.event_key = $1 AND NOT rqs.is_paused
+     RETURNING rqs.room_id`,
+    [eventKey],
+  );
   const queueRows = await cancelPendingQueue(client, actorId, eventKey);
   const sessions = await client.query(
     `UPDATE judging_session js SET ended_at = now()
@@ -526,13 +514,6 @@ async function applyClosingEffects(
       WHERE qe.id = l.queue_entry_id AND qe.event_key = $1`,
     [eventKey],
   );
-  const rooms = await client.query(
-    `UPDATE room_queue_state rqs SET is_paused = true
-       FROM rooms r WHERE r.id = rqs.room_id AND r.event_key = $1 AND NOT rqs.is_paused
-     RETURNING rqs.room_id`,
-    [eventKey],
-  );
-  await client.query("UPDATE rooms SET status = 'paused' WHERE event_key = $1", [eventKey]);
   const { requests, recipients } = await cancelOpenHelpRequests(client, eventKey);
   // H62/H67
   const helpWindowsClosed = await endWindowsAndDropFuture(
@@ -573,6 +554,7 @@ async function applyClosingEffects(
 /** Final states of queues, submissions and help requests stay, and nothing is re-notified. */
 export async function reopenEdition(actorId: number, eventKey: string): Promise<EditionSummary> {
   const result = await withTransaction(async (client) => {
+    await lockEventSettings(client);
     const target = await lockEdition(client, eventKey);
     if (target.status !== "closed") return { edition: toSummary(target), changed: false };
     await client.query(
@@ -622,10 +604,6 @@ export async function changeCurrentEditionKey(
       return;
     }
   }
-  await client.query(
-    `INSERT INTO editions (event_key, name, status) VALUES ($1, $1, 'draft')
-     ON CONFLICT (event_key) DO NOTHING`,
-    [nextKey],
-  );
+  await insertDraftEdition(client, { eventKey: nextKey, name: nextKey });
   await activateEditionInTransaction(client, actorId, nextKey);
 }

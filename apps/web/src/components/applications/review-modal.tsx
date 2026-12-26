@@ -6,13 +6,10 @@ import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
-import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useEffect, useRef, useState } from "react";
 import { exportAnswers } from "@/components/applications/answers-export";
 import {
@@ -44,17 +41,15 @@ import { ReviewViewMenu, useReviewView } from "@/components/applications/review-
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
+import { MoreMenu } from "@/components/common/more-menu";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type FieldValue, templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
@@ -80,6 +75,7 @@ import {
 } from "@/lib/applications";
 import { openCompanionWindow, useCompanionWindowPreference } from "@/lib/companion-window";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { readLocal, writeLocal } from "@/lib/local-storage";
 import { useCan, useMe } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Intolerance, Language } from "@/lib/types";
@@ -116,7 +112,7 @@ function ReviewStatus({
   );
 }
 
-function StatusPillsRow({
+function ReviewStatusRow({
   response,
   st,
   returnOnSend,
@@ -136,19 +132,19 @@ function StatusPillsRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-xs", className)}>
+    <div
+      className={cn("flex flex-wrap items-center gap-x-2 gap-y-2 text-xs sm:gap-x-3", className)}
+    >
       {fmtScore(response.avg_score) && (
         <span className="text-muted-foreground shrink-0 tabular-nums">
           {t("reviewAverageScore", { score: fmtScore(response.avg_score) })}
         </span>
       )}
       {reviewedByMe && (
-        <span
-          className="inline-flex shrink-0 items-center gap-1 text-muted-foreground"
-          title={t("reviewedByYou")}
-        >
-          <CheckCircleIcon className="size-3.5 text-success" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
+        <span title={t("reviewedByYou")} className="inline-flex shrink-0">
+          <StatusBadge tone="success" className="text-xs">
+            <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
+          </StatusBadge>
         </span>
       )}
       {canRevealReviews && response.review_count > 0 && (
@@ -156,7 +152,8 @@ function StatusPillsRow({
           type="button"
           size="xs"
           variant="ghost"
-          className="ms-auto sm:ms-0"
+          flush="end"
+          className="ms-auto sm:mx-0"
           onClick={onShowReviews}
         >
           {t("viewReviews", { count: response.review_count })}
@@ -201,7 +198,7 @@ export function ReviewModal({
   reviewHiddenFields?: string[];
   onStandardViewSaved?: () => void;
   onClose: () => void;
-  onChanged: () => void | Promise<void>;
+  onChanged: () => unknown;
   workspace?: ApplicationWorkspace;
   onDecisionStatusChange?: (status: ResponseRow["status"]) => void;
   /** Omit where there is no list to page through. */
@@ -220,6 +217,10 @@ export function ReviewModal({
   const lang = (me?.language ?? "es") as Language;
   const onChangedRef = useRef(onChanged);
   onChangedRef.current = onChanged;
+  // The reviewer can move to the next applicant while a save is on its way (H13).
+  const shownIdRef = useRef(response.id);
+  shownIdRef.current = response.id;
+  const stillShown = () => shownIdRef.current === response.id;
 
   const [staffNotes, setStaffNotes] = useState(response.staff_notes ?? "");
   const [savingNotes, setSavingNotes] = useState(false);
@@ -264,7 +265,7 @@ export function ReviewModal({
   const [editValues, setEditValues] = useState<Record<string, unknown>>(response.responses);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [savingEdit, setSavingEdit] = useState(false);
-  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | null>(null);
+  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | "decline" | null>(null);
   const [rejectionReason, setRejectionReason] = useState(response.rejection_reason ?? null);
   const [savingReason, setSavingReason] = useState(false);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
@@ -315,7 +316,7 @@ export function ReviewModal({
   }, [open]);
 
   useEffect(() => {
-    const savedSide = window.localStorage.getItem(FILE_VIEWER_SIDE_STORAGE_KEY);
+    const savedSide = readLocal(FILE_VIEWER_SIDE_STORAGE_KEY);
     if (savedSide === "left" || savedSide === "right") {
       // Read after mount to avoid a hydration mismatch.
       setFileViewerSide(savedSide);
@@ -382,13 +383,13 @@ export function ReviewModal({
   }, [response.id, me?.id, canReview]);
 
   function updateModalStatus(status: ResponseRow["status"]) {
-    setModalStatus(status);
+    if (stillShown()) setModalStatus(status);
     onDecisionStatusChange?.(status);
   }
 
   function changeFileViewerSide(side: FileViewerSide) {
     setFileViewerSide(side);
-    window.localStorage.setItem(FILE_VIEWER_SIDE_STORAGE_KEY, side);
+    writeLocal(FILE_VIEWER_SIDE_STORAGE_KEY, side);
   }
 
   // The popup autosaves on its own; this tab only mirrors it, so the two never PUT the same row.
@@ -468,12 +469,12 @@ export function ReviewModal({
     try {
       await api.put(`/api/responses/${response.id}`, { responses: editValues });
       await onChanged();
-      setEditing(false);
+      if (stillShown()) setEditing(false);
       toast.success(t("answersUpdated"), { compactTitle: t("saveAnswers") });
     } catch (err) {
       const nextErrors = fieldErrorsFromApi(err, t, answerFields, lang);
-      setEditErrors(nextErrors);
-      const firstInvalid = answerFields.find((field) => nextErrors[field.key]);
+      if (stillShown()) setEditErrors(nextErrors);
+      const firstInvalid = stillShown() && answerFields.find((field) => nextErrors[field.key]);
       if (firstInvalid) {
         requestAnimationFrame(() => {
           document.getElementById(templateFieldId(firstInvalid.key, applicationId))?.focus();
@@ -485,7 +486,7 @@ export function ReviewModal({
         ...(summary || serverMessage
           ? {
               description: [serverMessage, summary].filter(Boolean).join("\n"),
-              ...(summary ? { duration: 12_000, autopilot: { expand: 0, collapse: 0 } } : {}),
+              ...(summary ? { autopilot: { expand: 0, collapse: 0 } } : {}),
             }
           : undefined),
         compactTitle: t("saveAnswers"),
@@ -505,12 +506,12 @@ export function ReviewModal({
       await fn();
       if (options.nextStatus) {
         updateModalStatus(options.nextStatus);
-        setReturnOnSend(options.nextReturnOnSend ?? false);
+        if (stillShown()) setReturnOnSend(options.nextReturnOnSend ?? false);
       }
       if (options.refresh !== false) await onChanged();
       if (options.notify) options.notify();
       else toast.success(label, { compactTitle: t("toastDecisions") });
-      return true;
+      return stillShown();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailed")), t("toastDecisions"));
       return false;
@@ -539,7 +540,7 @@ export function ReviewModal({
     try {
       const reason = value.trim() || null;
       await api.patch(`/api/responses/${response.id}/rejection-reason`, { reason });
-      setRejectionReason(reason);
+      if (stillShown()) setRejectionReason(reason);
       await onChanged();
       toast.success(t("rejectionReasonSaved"), { compactTitle: t("toastDecisions") });
     } catch (err) {
@@ -598,13 +599,15 @@ export function ReviewModal({
       () => toast.error(t("couldNotCopyResponseLink")),
     );
   };
-  // Both email the applicant at once with no undo, so they are confirmed in place (H13).
+  // None can be undone from here, so they are confirmed in place (H13, H15).
   const pendingConfirmation =
     confirming === "revoke" && (st === "accepted" || st === "confirmed")
       ? "revoke"
       : confirming === "reaccept" && (st === "rejected" || st === "declined" || st === "expired")
         ? "reaccept"
-        : null;
+        : confirming === "decline" && canOverride && st === "accepted"
+          ? "decline"
+          : null;
   const decisionMenu = canDecide ? (
     <DecisionMenu
       status={st}
@@ -620,6 +623,10 @@ export function ReviewModal({
       onRequestReaccept={() => {
         setReviewPage("application");
         setConfirming("reaccept");
+      }}
+      onRequestDecline={() => {
+        setReviewPage("application");
+        setConfirming("decline");
       }}
       onAccepted={showApplicantAcceptedToast}
       waves={decisionWaves}
@@ -664,13 +671,7 @@ export function ReviewModal({
   function showApplicantAcceptedToast() {
     toast.action(t("applicantAccepted"), {
       compactTitle: t("toastAcceptApplicant"),
-      duration: 8_000,
-      action: {
-        label: t("undo"),
-        onClick: () => {
-          void undoAcceptance();
-        },
-      },
+      undo: () => void undoAcceptance(),
     });
   }
   async function undoAcceptance() {
@@ -755,58 +756,48 @@ export function ReviewModal({
                 loading={savingEdit}
                 onClick={() => void saveEdit()}
               >
-                <FloppyDiskIcon aria-hidden="true" />
                 {t("saveAnswers")}
               </Button>
             )}
-            <DropdownMenu dir="ltr">
-              <DropdownMenuTrigger asChild>
-                <IconButton type="button" variant="ghost" label={t("moreActions")}>
-                  <DotsThreeIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onSelect={copyResponseLink}>
-                  <LinkIcon aria-hidden="true" />
-                  {t("copyResponseLink")}
+            <MoreMenu variant="ghost" menuClassName="min-w-52">
+              <DropdownMenuItem onSelect={copyResponseLink}>
+                <LinkIcon aria-hidden="true" />
+                {t("copyResponseLink")}
+              </DropdownMenuItem>
+              {showEditAction && !editing && (
+                <DropdownMenuItem onSelect={startEdit}>
+                  <PencilSimpleIcon aria-hidden="true" />
+                  {t("editAnswers")}
                 </DropdownMenuItem>
-                {showEditAction && !editing && (
-                  <DropdownMenuItem onSelect={startEdit}>
-                    <PencilIcon aria-hidden="true" />
-                    {t("editAnswers")}
-                  </DropdownMenuItem>
-                )}
-                {showExportAction && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void exportAnswers(response, answerFields, answerValues, lang, t)
-                    }
-                  >
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("exportAnswers")}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t("viewMenuLabel")}</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  checked={viewAll || editing}
-                  disabled={editing}
-                  onCheckedChange={(checked) => setViewAll(checked === true)}
+              )}
+              {showExportAction && (
+                <DropdownMenuItem
+                  onSelect={() => void exportAnswers(response, answerFields, answerValues, lang, t)}
                 >
-                  {t("viewAllDetails")}
-                </DropdownMenuCheckboxItem>
-                <ReviewViewMenu
-                  groups={groupApplicationFields(answerFields, answerSections)}
-                  hidden={reviewView.hidden}
-                  customized={reviewView.customized}
-                  lang={lang}
-                  disabled={editing}
-                  onChange={reviewView.setHidden}
-                  onSaveStandard={canManage ? saveStandardView : undefined}
-                  savingStandard={savingStandardView}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <DownloadSimpleIcon aria-hidden="true" />
+                  {t("exportAnswers")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("viewMenuLabel")}</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={viewAll || editing}
+                disabled={editing}
+                onCheckedChange={(checked) => setViewAll(checked === true)}
+              >
+                {t("viewAllDetails")}
+              </DropdownMenuCheckboxItem>
+              <ReviewViewMenu
+                groups={groupApplicationFields(answerFields, answerSections)}
+                hidden={reviewView.hidden}
+                customized={reviewView.customized}
+                lang={lang}
+                disabled={editing}
+                onChange={reviewView.setHidden}
+                onSaveStandard={canManage ? saveStandardView : undefined}
+                savingStandard={savingStandardView}
+              />
+            </MoreMenu>
             <div className="ms-auto flex shrink-0 items-center gap-(--space-related) sm:hidden">
               <ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />
             </div>
@@ -855,6 +846,24 @@ export function ReviewModal({
                   }}
                 />
               )}
+              {pendingConfirmation === "decline" && (
+                <InlineConfirm
+                  title={t("declineOverride")}
+                  description={t("declineOverrideWarning")}
+                  cancelLabel={t("cancel")}
+                  confirmLabel={t("declinePlace")}
+                  destructive
+                  pending={busy}
+                  onCancel={() => setConfirming(null)}
+                  onConfirm={() => {
+                    void run(
+                      t("spotDeclined"),
+                      () => api.post(`/api/responses/${response.id}/decline`),
+                      { refresh: false, nextStatus: "declined" },
+                    ).then((done) => done && setConfirming(null));
+                  }}
+                />
+              )}
               {pendingConfirmation === "reaccept" && (
                 <InlineConfirm
                   title={t("reaccept")}
@@ -886,7 +895,7 @@ export function ReviewModal({
           ) : (
             <>
               <div className="border-border border-b pb-3">
-                <StatusPillsRow
+                <ReviewStatusRow
                   response={response}
                   st={st}
                   returnOnSend={returnOnSend}
@@ -900,7 +909,7 @@ export function ReviewModal({
               <PreviousRejections rejections={response.previous_rejections ?? []} />
 
               {files.length > 0 && (
-                <div className="grid gap-(--page-section-gap) 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                <div className="grid gap-x-(--column-gap) gap-y-(--space-within-section) 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                   <section
                     className={cn(
                       "hidden min-w-0 space-y-4 lg:-ml-1 lg:block lg:max-h-[68vh] lg:overflow-y-auto lg:px-1",
@@ -993,6 +1002,7 @@ export function ReviewModal({
               {(st === "rejected_internal" || st === "rejected") &&
                 (rejectionReason || (canDecide && st === "rejected_internal")) && (
                   <RejectionReasonCard
+                    key={response.id}
                     reason={rejectionReason ?? ""}
                     editable={canDecide && st === "rejected_internal"}
                     language={response.user_language}

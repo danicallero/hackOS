@@ -2,28 +2,22 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type Challenge, textForDisplay } from "@/lib/challenges";
+import { type Challenge, canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
@@ -68,12 +62,12 @@ export default function ChallengeDetailPage() {
   if (!validId || shownError || !challenge) {
     return (
       <PageState
-        art={notFound ? "lost" : "warning"}
+        art={notFound ? "lost" : "unplugged"}
         title={t(notFound ? "challengeNotFoundTitle" : "couldNotLoadChallenge")}
         description={errorMsg || t("challengeNotLoadedDesc")}
         back={{ href: backHref, label: t("challenges") }}
         error={shownError}
-        onRetry={notFound ? undefined : () => void refetch()}
+        onRetry={notFound ? undefined : () => refetch()}
       />
     );
   }
@@ -85,6 +79,10 @@ export default function ChallengeDetailPage() {
       challenge={challenge}
       canAdmin={canAdmin}
       canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
+      canOpenQueue={canAccessSponsorWorkspace(
+        canAny(CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.SPONSORS_MANAGE),
+        Boolean(me?.isSponsorRep),
+      )}
       showJudgingRecord={canAny(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep)}
       onSaved={() => refetch()}
       renderHeader={({ preview, menuItems }) => (
@@ -118,26 +116,15 @@ export default function ChallengeDetailPage() {
                   />
                 )}
                 {(menuItems || canAlert) && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <IconButton
-                        label={t("moreActions")}
-                        variant="outline"
-                        className={menuItems ? undefined : "md:hidden"}
-                      >
-                        <DotsThreeIcon aria-hidden="true" />
-                      </IconButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {canAlert && (
-                        <DropdownMenuItem className="md:hidden" onSelect={() => setAlertOpen(true)}>
-                          <MegaphoneIcon aria-hidden="true" />
-                          {t("sendChallengeAlert")}
-                        </DropdownMenuItem>
-                      )}
-                      {menuItems}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <MoreMenu className={menuItems ? undefined : "md:hidden"}>
+                    {canAlert && (
+                      <DropdownMenuItem className="md:hidden" onSelect={() => setAlertOpen(true)}>
+                        <MegaphoneIcon aria-hidden="true" />
+                        {t("sendChallengeAlert")}
+                      </DropdownMenuItem>
+                    )}
+                    {menuItems}
+                  </MoreMenu>
                 )}
               </>
             }

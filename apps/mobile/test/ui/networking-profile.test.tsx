@@ -1,10 +1,19 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor as waitForSoon,
+  within,
+} from "@testing-library/react-native";
 import { Alert, StyleSheet } from "react-native";
+
+/** Edits save themselves a moment after the last one. */
+const waitFor = (check: () => void) => waitForSoon(check, { timeout: 4000 });
 
 const mockApiFetch = jest.fn();
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-let mockParams: { from?: string } = {};
+const mockRouter = { push: mockPush, back: mockBack };
 const mockPickDocument = jest.fn();
 const mockHeaderOptions = jest.fn();
 const mockDraftGuard = jest.fn();
@@ -50,10 +59,9 @@ jest.mock("expo-file-system", () => ({
   },
 }));
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useIsFocused: () => true,
-  useRouter: () => ({ push: mockPush, back: mockBack }),
+  useRouter: () => mockRouter,
 }));
 // The help desk section (H61) has its own requests and tests; here it stays out of the call counts.
 jest.mock("@/components/help-desk/helper-profile-section", () => ({
@@ -78,7 +86,7 @@ jest.mock("@/components/cv-viewer", () => ({
   useCvViewer: () => ({ open: jest.fn(), opening: false, viewer: null }),
 }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
 jest.mock("@/components/native-ui", () => {
@@ -88,11 +96,22 @@ jest.mock("@/components/native-ui", () => {
     ReactLib.createElement(Native.View, null, children);
   return {
     AppSwitch: (props: object) => ReactLib.createElement(Native.Switch, props),
-    SWITCH_IN_ROW_STYLE: {},
-    ActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    ActionButton: ({
+      accessibilityLabel,
+      label,
+      onPress,
+    }: {
+      accessibilityLabel?: string;
+      label: string;
+      onPress: () => void;
+    }) =>
       ReactLib.createElement(
         Native.Pressable,
-        { accessibilityLabel: label, accessibilityRole: "button", onPress },
+        {
+          accessibilityLabel: accessibilityLabel ?? label,
+          accessibilityRole: "button",
+          onPress,
+        },
         ReactLib.createElement(Native.Text, null, label),
       ),
     FloatingGlassButton: ({
@@ -203,8 +222,8 @@ jest.mock("@/lib/github", () => ({
 }));
 
 import { IMMERSIVE_HEADER_BAND } from "@/components/form-card";
-import { NetworkingInvite } from "@/components/networking-invite";
 import NetworkingProfileScreen from "@/components/networking-profile-screen";
+import { pressed } from "@/theme/tokens";
 import NetworkingProfileRoute from "../../app/networking-profile";
 import { renderMobile } from "./render";
 
@@ -252,6 +271,9 @@ const withApplicationCv = {
   cv: { filename: "app.pdf", source: "application" as const },
 };
 
+const tileOpacity = (name: string) =>
+  opacityOf(within(screen.getByRole("button", { name })).getByTestId("tile-surface"));
+
 function opacityOf(element: { props: { style?: unknown } }): number | undefined {
   return (StyleSheet.flatten(element.props.style as object) as { opacity?: number })?.opacity;
 }
@@ -267,46 +289,21 @@ beforeEach(() => {
   mockPickDocument.mockReset();
 });
 
-describe("NetworkingInvite after confirming a spot (H15)", () => {
-  it("explains the profile and opens the editor when it was never created", async () => {
-    mockApiFetch.mockResolvedValue(profile);
-    await renderMobile(<NetworkingInvite />);
-    expect(await screen.findByText("networkingInvite")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "networkingInviteAction" }));
-    expect(mockPush).toHaveBeenCalledWith("/networking-profile");
-  });
-
-  it("stays out of the way once the profile has been created", async () => {
-    mockApiFetch.mockResolvedValue({ ...profile, consentedAt: "2026-10-10T10:00:00.000Z" });
-    await renderMobile(<NetworkingInvite />);
-    await waitFor(() => expect(mockApiFetch).toHaveBeenCalled());
-    expect(screen.queryByText("networkingInvite")).toBeNull();
-  });
-
-  it("hides when the profile cannot be read", async () => {
-    mockApiFetch.mockRejectedValue(new Error("403"));
-    await renderMobile(<NetworkingInvite />);
-    await waitFor(() => expect(mockApiFetch).toHaveBeenCalled());
-    expect(screen.queryByText("networkingInvite")).toBeNull();
-  });
-});
-
 describe("NetworkingProfileScreen", () => {
   it("starts in edit mode while nothing is shared, with the photo control", async () => {
     mockApiFetch.mockResolvedValueOnce(profile);
     await renderMobile(<NetworkingProfileScreen />);
     expect(await screen.findByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
-    expect(screen.getByLabelText("networkingHeadline")).toBeTruthy();
-    expect(screen.getByRole("switch", { name: /^networkingShowProject/ })).toBeTruthy();
+    expect(screen.getByLabelText("publicProfileHeadlineWork")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: /^publicProfileShowProject/ })).toBeTruthy();
   });
 
   it("asks someone who is not competing what they do, with no project to show", async () => {
     mockAttendance = "sponsor";
     mockApiFetch.mockResolvedValueOnce(profile);
     await renderMobile(<NetworkingProfileScreen />);
-    expect(await screen.findByLabelText("networkingHeadlineWork")).toBeTruthy();
-    expect(screen.queryByLabelText("networkingHeadline")).toBeNull();
-    expect(screen.queryByRole("switch", { name: /^networkingShowProject/ })).toBeNull();
+    expect(await screen.findByLabelText("publicProfileHeadlineWork")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: /^publicProfileShowProject/ })).toBeNull();
     mockAttendance = null;
   });
 
@@ -317,19 +314,18 @@ describe("NetworkingProfileScreen", () => {
       preview: { ...withUploadedCv.preview, cvUrl: null },
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     const eye = screen.getByRole("switch", { name: /^directoryCv, / });
     expect(eye.props.accessibilityState.checked).toBe(true);
-    expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(1);
+    expect(tileOpacity("directoryCv")).toBe(1);
 
     await fireEvent.press(eye);
     expect(
       screen.getByRole("switch", { name: /^directoryCv, / }).props.accessibilityState.checked,
     ).toBe(false);
-    expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(0.4);
+    expect(tileOpacity("directoryCv")).toBe(pressed.disabledOpacity);
 
-    await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), " Rovers ");
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
+    await fireEvent.changeText(screen.getByLabelText("publicProfileHeadlineWork"), " Rovers ");
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     const [path, init] = mockApiFetch.mock.calls[1];
     expect(path).toBe("/api/me/public-profile");
@@ -338,7 +334,7 @@ describe("NetworkingProfileScreen", () => {
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({ shareCv: false, headline: "Rovers", directoryVisible: true });
     expect(body.socials).toEqual([]);
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
   it("adds a link alongside linked GitHub, saves it and keeps editing the stored one (#935)", async () => {
@@ -353,7 +349,7 @@ describe("NetworkingProfileScreen", () => {
         preview: { ...shared.preview, socials: [link, github] },
       });
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     await fireEvent.press(screen.getByRole("button", { name: "networkingLinkAdd" }));
     expect(screen.getByLabelText("networkingLinkUrl 1")).toBeTruthy();
     await fireEvent.changeText(
@@ -365,13 +361,11 @@ describe("NetworkingProfileScreen", () => {
     expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe("ada");
     await fireEvent.changeText(screen.getByLabelText("networkingLinkUrl 1"), "@lovelace");
     await fireEvent.press(screen.getByRole("menuitem", { name: "LinkedIn" }));
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).socials).toEqual([
       { kind: "linkedin", url: "https://linkedin.com/in/lovelace" },
     ]);
-    await screen.findByLabelText("networkingHeadline");
-    expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe(link.url);
+    expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe("lovelace");
     await fireEvent.press(screen.getByRole("menuitem", { name: "remove" }));
     expect(screen.queryByLabelText("networkingLinkUrl 1")).toBeNull();
   });
@@ -380,11 +374,10 @@ describe("NetworkingProfileScreen", () => {
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
     mockApiFetch.mockResolvedValueOnce(shared).mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     expect(await screen.findByText("ada")).toBeTruthy();
     await fireEvent.press(screen.getByRole("switch", { name: /^networkingShowGithub, / }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).showGithub).toBe(false);
   });
@@ -393,12 +386,12 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     mockLinkGithubAccount.mockResolvedValue(true);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
     await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
     expect(await screen.findByRole("button", { name: "GitHub, ada" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingGithubRelink" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "githubLinkAnother" }));
     expect(mockLinkGithubAccount).toHaveBeenLastCalledWith(true);
   });
 
@@ -406,7 +399,7 @@ describe("NetworkingProfileScreen", () => {
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
     mockApiFetch.mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     expect(await screen.findByText("ada")).toBeTruthy();
     await fireEvent.press(screen.getByRole("menuitem", { name: "networkingGithubHide" }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
@@ -419,7 +412,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     mockLinkGithubAccount.mockResolvedValue(true);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     await fireEvent.press(await screen.findByRole("button", { name: "networkingLinkAdd" }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "GitHub" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
@@ -431,7 +424,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     mockLinkGithubAccount.mockRejectedValue(new Error("denied"));
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
     await waitFor(() =>
@@ -446,9 +439,8 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(profile).mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
     await fireEvent.press(await screen.findByRole("button", { name: "networkingLinkAdd" }));
-    await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Robots");
+    await fireEvent.changeText(screen.getByLabelText("publicProfileHeadlineWork"), "Robots");
     expect(screen.getByLabelText("networkingLinkUrl 1")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).socials).toEqual([]);
   });
@@ -470,9 +462,11 @@ describe("NetworkingProfileScreen", () => {
       screen.getByLabelText("networkingLinkUrl 1"),
       "http://invalid.example",
     );
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe("http://invalid.example");
+    // The address the server would refuse stays on its row, marked, and does not hold back the rest.
+    expect(screen.getByText("networkingLinkInvalid")).toBeTruthy();
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).socials).toHaveLength(5);
     // The sixth row's menu: its Remove is the last one rendered.
     await fireEvent.press(screen.getAllByRole("menuitem", { name: "remove" }).at(-1)!);
     expect(screen.getByRole("button", { name: "networkingLinkAdd" })).toBeTruthy();
@@ -481,7 +475,7 @@ describe("NetworkingProfileScreen", () => {
   it("keeps hidden photo and surname on screen while editing", async () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     const photoEye = screen.getByRole("switch", { name: /^networkingShowPhoto, / });
     expect(photoEye.props.accessibilityState.checked).toBe(false);
     expect(screen.getByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
@@ -493,22 +487,20 @@ describe("NetworkingProfileScreen", () => {
   it("opens the photo's eye after an upload and keeps the rest as a draft (#934)", async () => {
     mockApiFetch.mockResolvedValue(profile);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     const eye = () => screen.getByRole("switch", { name: /^networkingShowPhoto, / });
-    const save = () => screen.getByRole("button", { name: "save" });
 
     await act(async () => mockPhotoEditor?.onShown());
     expect(eye().props.accessibilityState.checked).toBe(true);
     // Already stored with the upload: nothing is left to save, and nothing else was shared.
-    expect(save().props.accessibilityState?.disabled).toBe(true);
-    expect(screen.getByLabelText("networkingShare").props.value).toBe(false);
+    expect(screen.getByLabelText(/^publicProfileVisible, /).props.value).toBe(false);
     expect(mockApiFetch).toHaveBeenCalledTimes(1);
 
-    await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Rovers");
     await act(async () => mockPhotoEditor?.onBusyChange(true));
-    expect(save().props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText("publicProfileHeadlineWork"), "Rovers");
+    // The save waits for the upload, and so does leaving.
+    expect(mockDraftGuard).toHaveBeenLastCalledWith(false, true);
     await act(async () => mockPhotoEditor?.onBusyChange(false));
-    await fireEvent.press(save());
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(JSON.parse(mockApiFetch.mock.calls[1][1].body)).toMatchObject({
       directoryVisible: false,
@@ -517,30 +509,90 @@ describe("NetworkingProfileScreen", () => {
     });
   });
 
-  it("explains the headline and where to be found with an example each", async () => {
-    mockApiFetch.mockResolvedValueOnce(profile);
-    await renderMobile(<NetworkingProfileScreen />);
-    expect(await screen.findByText("networkingHeadline")).toBeTruthy();
-    expect(screen.getByPlaceholderText("networkingHeadlinePlaceholder")).toBeTruthy();
-    expect(screen.getByText("networkingLocation")).toBeTruthy();
-    expect(screen.getByPlaceholderText("networkingLocationPlaceholder")).toBeTruthy();
-    expect(screen.getByText("networkingLocationHint")).toBeTruthy();
+  describe.each(["participant", "sponsor"])("fields to fill in, for a %s", (attendance) => {
+    beforeEach(() => {
+      mockAttendance = attendance;
+    });
+    afterEach(() => {
+      mockAttendance = null;
+    });
+
+    it("asks in the field itself, with no label, example or hint around it", async () => {
+      mockApiFetch.mockResolvedValueOnce(profile);
+      await renderMobile(<NetworkingProfileScreen />);
+      const headline = await screen.findByLabelText("publicProfileHeadlineWork");
+      expect(headline.props.placeholder).toBe("publicProfileHeadlineWork");
+      expect(screen.getByLabelText("publicProfileLocation").props.placeholder).toBe(
+        "publicProfileLocation",
+      );
+      expect(screen.getByLabelText("networkingBio").props.placeholder).toBe("networkingBioPrompt");
+      expect(screen.queryByText("publicProfileHeadlineWork")).toBeNull();
+      expect(screen.queryByText("publicProfileLocation")).toBeNull();
+      expect(screen.queryByPlaceholderText(/Placeholder$/)).toBeNull();
+    });
+
+    it("keeps each field's name once it is filled in", async () => {
+      mockApiFetch.mockResolvedValueOnce({
+        ...shared,
+        headline: "Robots",
+        bio: "Rovers",
+        locationNote: "Table 12",
+      });
+      await renderMobile(<NetworkingProfileScreen />);
+      const headline = await screen.findByLabelText("publicProfileHeadlineWork");
+      expect(headline.props.value).toBe("Robots");
+      expect(screen.getByLabelText("networkingBio").props.value).toBe("Rovers");
+      expect(screen.getByLabelText("publicProfileLocation").props.value).toBe("Table 12");
+    });
   });
 
-  it("discards edits with the close button", async () => {
-    mockApiFetch.mockResolvedValueOnce(shared);
+  it("keeps the headline and the location in one paragraph, and the bio as written", async () => {
+    mockApiFetch.mockResolvedValue(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
-    await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Other");
-    await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
+    const headline = await screen.findByLabelText("publicProfileHeadlineWork");
+    await fireEvent.changeText(headline, "Robots\nand rovers");
+    await fireEvent.changeText(screen.getByLabelText("publicProfileLocation"), "Table 12\nHall");
+    await fireEvent.changeText(screen.getByLabelText("networkingBio"), "One\nTwo");
+    expect(headline.props.value).toBe("Robots and rovers");
+    expect(screen.getByLabelText("publicProfileLocation").props.value).toBe("Table 12 Hall");
+    expect(screen.getByLabelText("networkingBio").props.value).toBe("One\nTwo");
+  });
+
+  it("closing at once keeps what was just typed", async () => {
+    mockApiFetch.mockResolvedValueOnce(shared).mockResolvedValueOnce(shared);
+    await renderMobile(<NetworkingProfileScreen />);
+    await fireEvent.changeText(await screen.findByLabelText("publicProfileHeadlineWork"), "Other");
+    await fireEvent.press(screen.getByRole("button", { name: "close" }));
     expect(mockBack).toHaveBeenCalled();
-    expect(mockApiFetch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).headline).toBe("Other");
+  });
+
+  it("keeps what is typed while a save is on its way, and saves it after", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mockApiFetch
+      .mockResolvedValueOnce(shared)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ ...shared, headline: "Second" });
+    await renderMobile(<NetworkingProfileScreen />);
+    const headline = await screen.findByLabelText("publicProfileHeadlineWork");
+    await fireEvent.changeText(headline, "First");
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
+    await fireEvent.changeText(headline, "Second");
+    await act(async () => answer({ ...shared, headline: "First" }));
+    expect(screen.getByLabelText("publicProfileHeadlineWork").props.value).toBe("Second");
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(3));
+    expect(JSON.parse(mockApiFetch.mock.calls[2][1].body).headline).toBe("Second");
   });
 
   it("offers no upload or removal for a CV from the application", async () => {
     mockApiFetch.mockResolvedValueOnce(withApplicationCv);
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     expect(screen.getByRole("switch", { name: /^directoryCv, / })).toBeTruthy();
     expect(screen.queryByText("networkingCvUpload")).toBeNull();
     expect(screen.queryByText("networkingCvReplace")).toBeNull();
@@ -560,7 +612,7 @@ describe("NetworkingProfileScreen", () => {
       ],
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     expect(screen.queryByRole("switch", { name: /^directoryCv, / })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvUpload" }));
 
@@ -574,7 +626,6 @@ describe("NetworkingProfileScreen", () => {
     expect(eye.props.accessibilityState.checked).toBe(false);
 
     await fireEvent.press(eye);
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(3));
     expect(JSON.parse(mockApiFetch.mock.calls[2][1].body)).toMatchObject({ shareCv: true });
     expect(await screen.findByRole("button", { name: "directoryCv" })).toBeTruthy();
@@ -587,7 +638,7 @@ describe("NetworkingProfileScreen", () => {
       assets: [{ uri: "file:///a.png", name: "a.png", mimeType: "image/png", size: 10 }],
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvUpload" }));
     await waitFor(() => expect(mockPickDocument).toHaveBeenCalled());
     expect(mockApiFetch).toHaveBeenCalledTimes(1);
@@ -604,7 +655,7 @@ describe("NetworkingProfileScreen", () => {
       assets: [{ uri: "file:///new.pdf", name: "new.pdf", mimeType: "application/pdf", size: 5 }],
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await screen.findByLabelText("networkingHeadline");
+    await screen.findByLabelText("publicProfileHeadlineWork");
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvReplace" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(mockApiFetch.mock.calls[1][1].method).toBe("POST");
@@ -627,7 +678,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     mockApiFetch.mockResolvedValue(shared);
     await renderMobile(<NetworkingProfileRoute />, { insets: { top: 47 } });
     const chromeTop = 47 + 18;
-    const close = await screen.findByRole("button", { name: "cancel" });
+    const close = await screen.findByRole("button", { name: "close" });
     expect(StyleSheet.flatten(close.props.style).top).toBe(chromeTop);
     expect(screen.getByRole("header", { name: "networkingTitle" })).toBeTruthy();
     expect(
@@ -637,15 +688,13 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     ).toBe(chromeTop + IMMERSIVE_HEADER_BAND);
   });
 
-  test("guards unsaved edits against closing, and not after they are saved", async () => {
-    mockApiFetch
-      .mockResolvedValueOnce(shared)
-      .mockResolvedValueOnce({ ...shared, headline: "Other" });
+  test("has no checkmark and never asks to discard: edits are saved, not pending", async () => {
+    mockApiFetch.mockResolvedValue(shared);
     await renderMobile(<NetworkingProfileRoute />);
-    await fireEvent.changeText(await screen.findByLabelText("networkingHeadline"), "Other");
-    expect(mockDraftGuard).toHaveBeenLastCalledWith(true, false);
-    await fireEvent.press(screen.getByRole("button", { name: "save" }));
-    await waitFor(() => expect(mockDraftGuard).toHaveBeenLastCalledWith(false, false));
+    await fireEvent.changeText(await screen.findByLabelText("publicProfileHeadlineWork"), "Other");
+    expect(screen.queryByRole("button", { name: "save" })).toBeNull();
+    expect(mockDraftGuard.mock.calls.some(([dirty]) => dirty)).toBe(false);
+    expect(mockDraftGuard).toHaveBeenLastCalledWith(false, false);
   });
 
   test("previews the pending card in the scanned profile screen, without saving it", async () => {
@@ -658,12 +707,12 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
   test("previewing has an exit that returns to the editor with edits intact", async () => {
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     await renderMobile(<NetworkingProfileRoute />);
-    await fireEvent.changeText(await screen.findByLabelText("networkingHeadline"), "Rovers");
+    await fireEvent.changeText(await screen.findByLabelText("publicProfileHeadlineWork"), "Rovers");
     await fireEvent.press(screen.getByRole("button", { name: "networkingPreview" }));
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "networkingPreviewExit" }));
     await waitFor(() => expect(screen.queryByTestId("scanned-profile")).toBeNull());
-    expect(screen.getByLabelText("networkingHeadline").props.value).toBe("Rovers");
+    expect(screen.getByLabelText("publicProfileHeadlineWork").props.value).toBe("Rovers");
   });
   const hidden = { ...shared, directoryVisible: false };
   const saved = () => mockApiFetch.mock.calls.filter(([, init]) => init?.method === "PUT");
@@ -672,91 +721,72 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
   };
 
-  test("from onboarding, the checkmark alone shares, after its consent", async () => {
-    mockParams = { from: "onboarding" };
-    mockApiFetch.mockResolvedValue(hidden);
+  test("switching sharing on asks first and applies at once", async () => {
+    mockApiFetch.mockImplementation(async (_path, init) =>
+      init?.method === "PUT" ? shared : hidden,
+    );
     const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     try {
       await renderMobile(<NetworkingProfileRoute />);
-      const toggle = await screen.findByRole("switch", { name: "networkingShare" });
-      expect(toggle.props.value).toBe(true);
-      expect(screen.getByText("networkingShareOnConfirm")).toBeTruthy();
-      expect(screen.getAllByRole("button", { name: "networkingShareAction" })).toHaveLength(1);
-      await fireEvent.press(screen.getByRole("button", { name: "networkingShareAction" }));
+      const toggle = () => screen.getByRole("switch", { name: /^publicProfileVisible, / });
+      expect(
+        await screen.findByRole("switch", { name: "publicProfileVisible, networkingNotShared" }),
+      ).toBeTruthy();
+      await fireEvent(toggle(), "valueChange", true);
       expect(ask.mock.calls[0][1]).toBe("networkingAudience");
       expect(saved()).toHaveLength(0);
       await answer(ask, "networkingShareAction");
-      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(
+          screen.getByRole("switch", { name: "publicProfileVisible, networkingShared" }),
+        ).toBeTruthy(),
+      );
       expect(JSON.parse(saved()[0][1].body).directoryVisible).toBe(true);
+      expect(toggle().props.value).toBe(true);
+      expect(mockBack).not.toHaveBeenCalled();
     } finally {
       ask.mockRestore();
-      mockParams = {};
     }
   });
 
-  test("from onboarding, switching sharing off saves hidden without asking", async () => {
-    mockParams = { from: "onboarding" };
+  test("not confirming leaves the profile unshared; an edit alone never shares it", async () => {
     mockApiFetch.mockResolvedValue(hidden);
     const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     try {
       await renderMobile(<NetworkingProfileRoute />);
-      await fireEvent(
-        await screen.findByRole("switch", { name: "networkingShare" }),
-        "valueChange",
+      const toggle = await screen.findByRole("switch", { name: /^publicProfileVisible, / });
+      await fireEvent(toggle, "valueChange", true);
+      expect(screen.getByRole("switch", { name: /^publicProfileVisible, / }).props.value).toBe(
         false,
       );
-      expect(screen.getByText("networkingNotShared")).toBeTruthy();
-      await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Rovers");
-      await fireEvent.press(screen.getByRole("button", { name: "save" }));
-      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
-      expect(ask).not.toHaveBeenCalled();
+      await fireEvent.changeText(screen.getByLabelText("publicProfileHeadlineWork"), "Rovers");
+      await waitFor(() => expect(saved()).toHaveLength(1));
       expect(JSON.parse(saved()[0][1].body)).toMatchObject({
         directoryVisible: false,
         headline: "Rovers",
       });
     } finally {
       ask.mockRestore();
-      mockParams = {};
     }
   });
 
-  test("the switch neither asks nor saves; canceling the consent keeps the edits", async () => {
-    mockApiFetch.mockResolvedValue(hidden);
+  test("stopping never asks, and a failure puts the switch back", async () => {
+    mockApiFetch.mockImplementation(async (_path, init) => {
+      if (init?.method === "PUT") throw new Error("offline");
+      return shared;
+    });
     const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     try {
       await renderMobile(<NetworkingProfileRoute />);
-      const toggle = await screen.findByRole("switch", { name: "networkingShare" });
-      expect(toggle.props.value).toBe(false);
-      await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Rovers");
-      await fireEvent(toggle, "valueChange", true);
-      expect(ask).not.toHaveBeenCalled();
-      await fireEvent.press(screen.getByRole("button", { name: "networkingShareAction" }));
-      await answer(ask, "cancel");
-      expect(saved()).toHaveLength(0);
-      expect(mockBack).not.toHaveBeenCalled();
-      expect(screen.getByLabelText("networkingHeadline").props.value).toBe("Rovers");
-      expect(screen.getByRole("switch", { name: "networkingShare" }).props.value).toBe(true);
-    } finally {
-      ask.mockRestore();
-    }
-  });
-
-  test("stopping sharing is announced and saved straight through", async () => {
-    mockApiFetch.mockResolvedValue(shared);
-    const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    try {
-      await renderMobile(<NetworkingProfileRoute />);
-      expect(await screen.findByText("networkingShared")).toBeTruthy();
-      await fireEvent(
-        screen.getByRole("switch", { name: "networkingShare" }),
-        "valueChange",
-        false,
-      );
-      expect(screen.getByText("networkingStopOnConfirm")).toBeTruthy();
-      await fireEvent.press(screen.getByRole("button", { name: "save" }));
-      await waitFor(() => expect(mockBack).toHaveBeenCalled());
-      expect(ask).not.toHaveBeenCalled();
+      const toggle = () => screen.getByRole("switch", { name: /^publicProfileVisible, / });
+      expect(
+        await screen.findByRole("switch", { name: "publicProfileVisible, networkingShared" }),
+      ).toBeTruthy();
+      await fireEvent(toggle(), "valueChange", false);
+      await waitFor(() => expect(saved()).toHaveLength(1));
       expect(JSON.parse(saved()[0][1].body).directoryVisible).toBe(false);
+      await waitFor(() => expect(toggle().props.value).toBe(true));
+      expect(ask).not.toHaveBeenCalled();
     } finally {
       ask.mockRestore();
     }

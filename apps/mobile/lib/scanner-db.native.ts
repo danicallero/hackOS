@@ -497,18 +497,6 @@ export async function applyScannerSnapshot(
       ? ++rosterGeneration
       : rosterGeneration;
   if (ownerUserId !== undefined) rosterOwnerUserId = ownerUserId;
-  // Better Fetch can revive ISO timestamps as Date instances on native
-  // clients, even though the wire schema is typed as a string. SQLite only
-  // needs the canonical text form, so normalize both runtime shapes before
-  // the NOT NULL metadata write.
-  const rawGeneratedAt: unknown = snapshot.generatedAt;
-  const generatedAt =
-    typeof rawGeneratedAt === "string"
-      ? rawGeneratedAt
-      : rawGeneratedAt instanceof Date && !Number.isNaN(rawGeneratedAt.getTime())
-        ? rawGeneratedAt.toISOString()
-        : null;
-  if (!generatedAt) throw new Error("Scanner snapshot is missing generatedAt");
   // Persist the complete encrypted snapshot through the same durable KV
   // substrate as Schedule before touching the disposable SQLite index.
   await saveRosterBackup(snapshot);
@@ -560,7 +548,7 @@ export async function applyScannerSnapshot(
       `INSERT INTO scanner_metadata (key, value)
         VALUES ('last_sync', ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      generatedAt,
+      snapshot.generatedAt,
     );
   });
   const key = await getRosterKey();
@@ -786,7 +774,8 @@ export async function findPersonByBadge(
     return { person: result.row ? await personFromRow(result.row) : null, revoked: result.revoked };
   }
   const backup = await loadRosterBackup();
-  if (backup?.revokedBadgeIds?.includes(badgeId)) return { person: null, revoked: true };
+  if (backup && revokedBadgesFromSnapshot(backup).includes(badgeId))
+    return { person: null, revoked: true };
   return {
     person: backup?.people.find((person) => person.badgeId === badgeId) ?? null,
     revoked: false,
@@ -1043,6 +1032,29 @@ async function countRejection(database: SQLite.SQLiteDatabase, id: string): Prom
   );
 }
 
+async function recordSyncError(
+  database: SQLite.SQLiteDatabase,
+  {
+    id,
+    message,
+    ownerUserId,
+    type,
+  }: { id: string; message: string; ownerUserId: number; type: ScannerSyncErrorEntry["type"] },
+): Promise<void> {
+  await database.runAsync(
+    `INSERT INTO scanner_sync_errors
+      (scan_id, created_by_user_id, kind, error_type, message, occurred_at)
+     SELECT id, created_by_user_id, kind, ?, ?, ?
+       FROM pending_scans
+      WHERE id = ? AND created_by_user_id = ?`,
+    type,
+    message,
+    new Date().toISOString(),
+    id,
+    ownerUserId,
+  );
+}
+
 export async function failScan(id: string, message: string, ownerUserId: number): Promise<void> {
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
@@ -1057,17 +1069,7 @@ export async function failScan(id: string, message: string, ownerUserId: number)
     );
     if (result.changes === 0) return;
     await countRejection(database, id);
-    await database.runAsync(
-      `INSERT INTO scanner_sync_errors
-        (scan_id, created_by_user_id, kind, error_type, message, occurred_at)
-       SELECT id, created_by_user_id, kind, 'rejected', ?, ?
-         FROM pending_scans
-        WHERE id = ? AND created_by_user_id = ?`,
-      message,
-      new Date().toISOString(),
-      id,
-      ownerUserId,
-    );
+    await recordSyncError(database, { id, message, ownerUserId, type: "rejected" });
   });
 }
 
@@ -1088,17 +1090,7 @@ export async function noteRetryableError(
       message,
     );
     if (result.changes === 0) return;
-    await database.runAsync(
-      `INSERT INTO scanner_sync_errors
-        (scan_id, created_by_user_id, kind, error_type, message, occurred_at)
-       SELECT id, created_by_user_id, kind, 'retryable', ?, ?
-         FROM pending_scans
-        WHERE id = ? AND created_by_user_id = ?`,
-      message,
-      new Date().toISOString(),
-      id,
-      ownerUserId,
-    );
+    await recordSyncError(database, { id, message, ownerUserId, type: "retryable" });
   });
 }
 
@@ -1157,6 +1149,26 @@ export async function retryScan(id: string, ownerUserId: number): Promise<void> 
 export async function deleteScan(id: string, ownerUserId: number): Promise<void> {
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
+    await database.runAsync(
+      `DELETE FROM pending_scans WHERE id = ? AND created_by_user_id = ?`,
+      id,
+      ownerUserId,
+    );
+  });
+}
+
+/**
+ * H54: the person or their badge is gone, so nothing about them may stay on the device. The history
+ * keeps what kind of scan it was, when and why, so the operator still learns that it did not count.
+ */
+export async function forgetRejectedScan(
+  id: string,
+  message: string,
+  ownerUserId: number,
+): Promise<void> {
+  const database = await queueDb(ownerUserId);
+  await withSerializedTransaction(queueChainRef, database, async () => {
+    await recordSyncError(database, { id, message, ownerUserId, type: "rejected" });
     await database.runAsync(
       `DELETE FROM pending_scans WHERE id = ? AND created_by_user_id = ?`,
       id,

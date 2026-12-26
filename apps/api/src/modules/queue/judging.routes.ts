@@ -4,20 +4,23 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
 import { getRequestAuthorizationContext, requireCapability } from "../../lib/capabilities.js";
+import { sendCsv } from "../../lib/csv.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { subscribe } from "../../lib/sse.js";
+import { readablePhotoUrls } from "../directory/photo-links.js";
 import { actor } from "./actor.js";
 import { broadcastReviewChanged } from "./broadcast.js";
 import {
+  requireAllQueuesExport,
   requireChallengeExport,
   requireChallengeJudgeOrCapability,
   requireEntryJudgeOrCapability,
   requireReviewEntryAccess,
   requireReviewScopeAccess,
 } from "./contextual-access.js";
-import { exportEvaluationsCsv, exportQueueCsv } from "./exports.js";
+import { exportAllQueuesCsv, exportEvaluationsCsv, exportQueueCsv } from "./exports.js";
 import {
   getAttemptReview,
   joinJudgingSession,
@@ -306,11 +309,22 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "List active judging sessions",
-        description: "Judges currently present on the team's evaluation (H36).",
+        description:
+          "Judges currently present on the team's evaluation (H36). `photoUrl` is null unless the caller may read that photo (GET /api/users/:id/photo).",
         params: entryIdParam,
       },
     },
-    async (req) => listActiveJudgingSessions(req.params.entryId),
+    async (req) => {
+      const sessions = await listActiveJudgingSessions(req.params.entryId);
+      const photos = await readablePhotoUrls(
+        getRequestAuthorizationContext(req),
+        sessions.map((session) => session.judge_id),
+      );
+      return sessions.map((session) => ({
+        ...session,
+        photoUrl: photos.get(session.judge_id) ?? null,
+      }));
+    },
   );
 
   // H37: review existence lets the UI open the evaluation instead of creating a second one.
@@ -367,6 +381,28 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       );
       return exportQueueCsv(req.params.challengeId, await isSyntheticOperator(pool, req.userId!));
     },
+  );
+
+  // H40
+  typed.get(
+    "/api/queue/export/queues.csv",
+    {
+      preHandler: requireAllQueuesExport,
+      config: {
+        routeAccessPolicy: { kind: "contextual", policy: "all-queues-export" },
+      },
+      schema: {
+        summary: "Export every queue as CSV",
+        description:
+          "One CSV with every queue of the edition, as a paper fallback: queue, room (the assigned one, or every room that may call the team), position, project, status and estimated call time in the event's time zone. One row per team and queue. Needs the judging export plus queue administration or project reading, the grants that already open every challenge's export (H40).",
+      },
+    },
+    async (req, reply) =>
+      sendCsv(
+        reply,
+        "queues.csv",
+        await exportAllQueuesCsv(await isSyntheticOperator(pool, req.userId!)),
+      ),
   );
 
   typed.get(

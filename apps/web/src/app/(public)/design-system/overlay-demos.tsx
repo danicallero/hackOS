@@ -1,14 +1,14 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
+import type { ComponentProps, ReactNode } from "react";
 import { useId, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
-import { FormActions } from "@/components/common/form-actions";
-import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
-import { SaveStatus } from "@/components/common/save-status";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,165 +24,225 @@ import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard"
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
+import { EDITOR_SIZES, MODAL_SIZES } from "./doc-props";
+import { useDemoRequest } from "./use-demo-request";
 
-export function DecisionModal() {
+export function RenameModal() {
   const { t } = useLocale();
+  const id = useId();
   const [open, setOpen] = useState(false);
+  const [name, setName] = useState(t("designSystemSampleRoom"));
+  const [pending, save] = useDemoRequest();
   return (
     <Modal
       size="sm"
       open={open}
+      pending={pending}
       onOpenChange={setOpen}
-      title={t("surfaceDecision")}
-      trigger={<Button variant="outline">{t("surfaceOpenDecision")}</Button>}
+      title={t("designSystemSampleRename")}
+      trigger={<Button variant="outline">{t("designSystemSampleRename")}</Button>}
       footer={
         <>
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => setOpen(false)}>{t("close")}</Button>
+          <SubmitButton form={id} pending={pending}>
+            {t("designSystemSampleRename")}
+          </SubmitButton>
         </>
       }
-    />
+    >
+      <form
+        noValidate
+        id={id}
+        className="space-y-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = String(new FormData(event.currentTarget).get("name"));
+          void save(() => {
+            setName(next);
+            setOpen(false);
+          });
+        }}
+      >
+        <Label htmlFor={`${id}-name`}>{t("name")}</Label>
+        <Input id={`${id}-name`} name="name" defaultValue={name} required />
+      </form>
+    </Modal>
   );
 }
 
-export function ConfirmationModal() {
+export function ModalSizes() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <ActionGroup>
+      {MODAL_SIZES.map((size) => (
+        <Modal
+          key={size}
+          size={size}
+          open={open === size}
+          onOpenChange={(next) => setOpen(next ? size : null)}
+          title={size}
+          trigger={<Button variant="outline">{size}</Button>}
+          footer={<Button onClick={() => setOpen(null)}>{t("close")}</Button>}
+        />
+      ))}
+    </ActionGroup>
+  );
+}
+
+type ConfirmProps = Partial<ComponentProps<typeof AlertModal>>;
+
+export function DeleteConfirmation({ label, ...props }: ConfirmProps & { label: string }) {
   const { t } = useLocale();
   return (
     <AlertModal
-      title={t("surfaceDecision")}
-      description={t("surfaceDecisionHelp")}
-      trigger={<Button variant="outline">{t("surfaceOpenConfirmation")}</Button>}
+      title={t("designSystemSampleDeleteTitle")}
+      description={t("designSystemSampleDeleteBody")}
+      trigger={<Button variant="outline">{label}</Button>}
       cancelLabel={t("cancel")}
-      confirmLabel={t("surfaceConfirmDecision")}
+      confirmLabel={t("designSystemSampleDeleteConfirm")}
+      destructive
       autoClose
-      onConfirm={() => toast.info(t("surfaceDecisionHelp"))}
+      onConfirm={() => toast.success(t("designSystemSampleDeleted"))}
+      {...props}
     />
   );
 }
 
-export function InlineConfirmationDemo() {
+export function SendConfirmation() {
+  const { t } = useLocale();
+  return (
+    <AlertModal
+      title={t("designSystemSampleSendTitle")}
+      description={t("designSystemSampleSendBody")}
+      trigger={<Button variant="outline">{t("designSystemSampleSendConfirm")}</Button>}
+      cancelLabel={t("cancel")}
+      confirmLabel={t("designSystemSampleSendConfirm")}
+      autoClose
+      onConfirm={() => toast.success(t("designSystemSampleSent"))}
+    />
+  );
+}
+
+export function PendingConfirmation() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
-  if (!open) {
-    return (
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        {t("surfaceOpenInlineConfirmation")}
-      </Button>
-    );
-  }
+  const [pending, setPending] = useState(false);
   return (
-    <InlineConfirm
-      className="max-w-md"
-      title={t("surfaceDecision")}
-      description={t("surfaceDecisionHelp")}
-      cancelLabel={t("cancel")}
-      confirmLabel={t("surfaceConfirmDecision")}
-      onCancel={() => setOpen(false)}
+    <DeleteConfirmation
+      label="pending"
+      open={open}
+      onOpenChange={setOpen}
+      autoClose={false}
+      pending={pending}
       onConfirm={() => {
-        setOpen(false);
-        toast.info(t("surfaceDecisionHelp"));
+        setPending(true);
+        window.setTimeout(() => {
+          setPending(false);
+          setOpen(false);
+          toast.success(t("designSystemSampleDeleted"));
+        }, 1500);
       }}
     />
   );
 }
 
+type PanelProps = ComponentProps<typeof SidePanelEditor>;
+
 export function EditorPreview({
   open,
   onOpenChange,
-}: {
-  open: boolean;
+  title,
+  above,
+  onSave,
+  children,
+  ...panel
+}: Omit<PanelProps, "onOpenChange" | "footer" | "trigger" | "title" | "children"> & {
+  title?: string;
+  children?: ReactNode;
   onOpenChange: (open: boolean) => void;
+  onSave?: (data: FormData) => void;
+  above?: ReactNode;
 }) {
   const { t } = useLocale();
   const formId = useId();
   const [state, setState] = useState<SaveState>("saved");
-  const [size, setSize] = useState<"default" | "wide" | "expanded">("default");
   async function changeOpen(next: boolean) {
-    if (state === "saving") return;
     if (!next && !(await confirmDiscardUnsavedChanges(state === "unsaved"))) return;
     setState("saved");
     onOpenChange(next);
   }
   return (
     <SidePanelEditor
+      {...panel}
       open={open}
+      pending={state === "saving"}
+      dirty={state === "unsaved"}
       onOpenChange={changeOpen}
-      title={t("surfaceOpenEditor")}
-      size={size}
+      title={title ?? t("editProject")}
       footer={
-        <FormActions
-          pending={state === "saving"}
-          state={state}
-          form={formId}
-          secondaryActions={
-            <Button
-              variant="outline"
-              disabled={state === "saving"}
-              onClick={() => changeOpen(false)}
-            >
-              {t("cancel")}
-            </Button>
-          }
-        />
+        <SubmitButton form={formId} pending={state === "saving"}>
+          {t("saveChanges")}
+        </SubmitButton>
       }
     >
-      <div className="mb-6 space-y-2">
-        <Label htmlFor={`${formId}-size`}>{t("surfaceEditorWidth")}</Label>
-        <Select value={size} onValueChange={(value) => setSize(value as typeof size)}>
-          <SelectTrigger id={`${formId}-size`} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="default">512 px</SelectItem>
-            <SelectItem value="wide">672 px</SelectItem>
-            <SelectItem value="expanded">896 px</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      {above}
       <form
+        noValidate
         id={formId}
+        className="space-y-4"
         onChange={() => setState("unsaved")}
         onSubmit={(event) => {
           event.preventDefault();
+          const data = new FormData(event.currentTarget);
           setState("saving");
           window.setTimeout(() => {
             setState("saved");
+            onSave?.(data);
+            onOpenChange(false);
             toast.success(t("surfacePreviewSaved"));
           }, 650);
         }}
       >
-        <div className="space-y-4">
-          <EditorField label="surfacePreviewName" value="Open Campus" />
-          <EditorField
-            label="surfacePreviewDescription"
-            value={t("surfaceProjectSummary")}
-            multiline
-          />
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <EditorField
-              label="surfaceRepository"
-              value="https://github.com/example/open-campus"
-              type="url"
-            />
-            <EditorField label="surfaceDemo" value="https://open-campus.example.com" type="url" />
-          </div>
-          <EditorField label="notesLabel" multiline />
-        </div>
+        {children ?? <ProjectFields />}
       </form>
     </SidePanelEditor>
   );
 }
 
-function EditorField({
+function ProjectFields() {
+  const { t } = useLocale();
+  return (
+    <>
+      <EditorField label="surfacePreviewName" value="Open Campus" />
+      <EditorField label="surfacePreviewDescription" value={t("surfaceProjectSummary")} multiline />
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <EditorField
+          label="surfaceRepository"
+          value="https://github.com/example/open-campus"
+          type="url"
+        />
+        <EditorField label="surfaceDemo" value="https://open-campus.example.com" type="url" />
+      </div>
+      <EditorField label="notesLabel" multiline />
+    </>
+  );
+}
+
+export function EditorField({
   label,
   value = "",
   type = "text",
   multiline = false,
+  name,
+  required,
 }: {
   label: MessageKey;
   value?: string;
+  name?: string;
+  required?: boolean;
   type?: ComponentProps<typeof Input>["type"];
   multiline?: boolean;
 }) {
@@ -194,59 +254,90 @@ function EditorField({
       {multiline ? (
         <Textarea id={id} defaultValue={value} rows={6} />
       ) : (
-        <Input id={id} type={type} defaultValue={value} />
+        <Input id={id} name={name} type={type} defaultValue={value} required={required} />
       )}
     </div>
   );
 }
 
-export function ToastDemo() {
-  const { t } = useLocale();
-  const [noticeVisible, setNoticeVisible] = useState(true);
-  return (
-    <div className="space-y-(--space-within-section)">
-      <ActionGroup>
-        {(["unsaved", "saving", "error"] as const).map((state) => (
-          <SaveStatus key={state} state={state} />
-        ))}
-      </ActionGroup>
-      {noticeVisible && (
-        <p data-preview-notice className="text-sm">
-          {t("surfaceDecisionHelp")}
-        </p>
-      )}
-      <Button
-        variant="outline"
-        disabled={!noticeVisible}
-        onClick={() => {
-          setNoticeVisible(false);
-          toast.success(t("surfacePreviewSaved"), {
-            description: t("surfaceDecisionHelp"),
-            action: {
-              label: t("undo"),
-              onClick: () => {
-                setNoticeVisible(true);
-                toast.info(t("surfaceUndoNotice"));
-              },
-            },
-          });
-        }}
-      >
-        {t("surfaceActionToast")}
-      </Button>
-    </div>
-  );
-}
+const EDITOR_PIXELS = { default: 512, wide: 672, expanded: 896 } as const;
 
 export function EditorTrigger() {
   const { t } = useLocale();
+  const id = useId();
   const [open, setOpen] = useState(false);
+  const [size, setSize] = useState<(typeof EDITOR_SIZES)[number]>("default");
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        {t("surfaceOpenEditor")}
+        {t("editProject")}
       </Button>
-      <EditorPreview open={open} onOpenChange={setOpen} />
+      <EditorPreview
+        open={open}
+        onOpenChange={setOpen}
+        size={size}
+        above={
+          <div className="mb-6 space-y-2">
+            <Label htmlFor={id}>{t("surfaceEditorWidth")}</Label>
+            <Select value={size} onValueChange={(value) => setSize(value as typeof size)}>
+              <SelectTrigger id={id} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EDITOR_SIZES.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {EDITOR_PIXELS[option]} px
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+      />
     </>
+  );
+}
+
+export function EditorVariants() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState<"icon" | "back" | "fitContent" | null>(null);
+  const [subview, setSubview] = useState(false);
+  const panel = (id: typeof open) => ({
+    open: open === id,
+    onOpenChange: (next: boolean) => {
+      setOpen(next ? id : null);
+      setSubview(false);
+    },
+  });
+  return (
+    <ActionGroup>
+      {(["icon", "back", "fitContent"] as const).map((id) => (
+        <Button key={id} variant="outline" onClick={() => setOpen(id)}>
+          {id}
+        </Button>
+      ))}
+      <SidePanelEditor {...panel("icon")} icon={UsersIcon} title={t("designSystemSampleTeam")}>
+        <PropertyList title={t("propertiesTitle")} fold={false}>
+          <Property label={t("name")}>Open Campus</Property>
+          <Property label={t("designSystemSampleTeam")}>Ada Lovelace, Grace Hopper</Property>
+        </PropertyList>
+      </SidePanelEditor>
+      <SidePanelEditor
+        {...panel("back")}
+        title={subview ? t("notesLabel") : t("editProject")}
+        back={subview ? { onClick: () => setSubview(false), label: t("editProject") } : undefined}
+      >
+        {subview ? (
+          <Textarea aria-label={t("notesLabel")} rows={6} />
+        ) : (
+          <Button variant="outline" onClick={() => setSubview(true)}>
+            {t("notesLabel")}
+          </Button>
+        )}
+      </SidePanelEditor>
+      <SidePanelEditor {...panel("fitContent")} fitContent title={t("designSystemSampleRename")}>
+        <EditorField label="name" value={t("designSystemSampleRoom")} />
+      </SidePanelEditor>
+    </ActionGroup>
   );
 }

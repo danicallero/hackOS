@@ -6,6 +6,7 @@ import { CompanyMark } from "@/components/common/company-mark";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { KeyFacts } from "@/components/common/record-layout";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import type { PublicChallenge } from "./public-types";
 
@@ -56,6 +57,7 @@ export function ChallengeRecordHeader({
           name={enterprise.name}
           logoUrl={enterprise.logoUrl}
           logoNegativeUrl={enterprise.logoNegativeUrl}
+          size="header"
         />
       }
       title={title}
@@ -116,10 +118,11 @@ export function PrizeList({
   compact?: boolean;
 }) {
   return (
-    <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border/60"}>
-      {prizes.map((prize) => (
+    <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border"}>
+      {prizes.map((prize, index) => (
         <li
-          key={prize.name}
+          // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
+          key={index}
           className={compact ? "min-w-0" : "flex min-h-10 items-center py-2 text-sm"}
         >
           {prize.link ? (
@@ -131,6 +134,7 @@ export function PrizeList({
             >
               {prize.name}
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <NewTabNote />
             </a>
           ) : (
             <span className="wrap-anywhere">{prize.name}</span>
@@ -144,23 +148,19 @@ export function PrizeList({
 /** Paragraphs split on blank lines; runs of "- " lines become a bulleted list. */
 function Lines({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/).map((block) => block.split("\n").filter(Boolean));
-  const textClass = "text-sm leading-relaxed";
   return (
     <div className="space-y-4">
       {blocks.map((lines) => {
         const key = lines.join("|");
         const bullets = lines.every((line) => /^\s*[-•]\s+/.test(line));
         return bullets ? (
-          <ul
-            key={key}
-            className={`list-disc space-y-(--space-related) pl-5 text-pretty ${textClass}`}
-          >
+          <ul key={key} className="list-disc space-y-(--space-related) pl-5 text-pretty text-sm">
             {lines.map((line) => (
               <li key={line}>{line.replace(/^\s*[-•]\s+/, "")}</li>
             ))}
           </ul>
         ) : (
-          <p key={key} className={`whitespace-pre-line text-pretty ${textClass}`}>
+          <p key={key} className="whitespace-pre-line text-pretty text-sm">
             {lines.join("\n")}
           </p>
         );

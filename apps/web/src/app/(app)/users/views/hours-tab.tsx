@@ -58,7 +58,7 @@ export function HoursTab({
       id: "user",
       header: t("columnUser"),
       sortValue: (row) => `${row.surname ?? ""} ${row.name ?? ""}`.trim().toLowerCase(),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (row) => <PersonName row={row} />,
     },
     {
@@ -94,6 +94,7 @@ export function HoursTab({
         }
       />
       <DataTable
+        label={t("presenceHoursTab")}
         columns={columns}
         data={filtered}
         getRowId={(row) => String(row.userId)}

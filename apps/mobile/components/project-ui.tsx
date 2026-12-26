@@ -1,23 +1,28 @@
-import type { ReactNode } from "react";
-import { type ColorValue, Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useMemo } from "react";
+import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
-import { type Ink, PAGE_INK, useInk } from "@/components/form-ink";
-import { GlassView } from "@/components/glass-view";
+import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
+import { Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
+import { QueuePlaceLine } from "@/components/queue-place";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
+import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
-import type { ProjectFile, StateTone } from "@/lib/projects";
+import { useLocale } from "@/lib/i18n";
+import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
+import { rowShare } from "@/theme/row-share";
 
 /** Heights grow with Dynamic Type. */
 export function NavRow({
@@ -27,7 +32,6 @@ export function NavRow({
   icon,
   leading,
   onPress,
-  accessibilityLabel,
   chevron = true,
   disabled = false,
   destructive = false,
@@ -38,17 +42,17 @@ export function NavRow({
   icon?: SymbolViewProps["name"];
   leading?: ReactNode;
   onPress: () => void;
-  accessibilityLabel?: string;
   chevron?: boolean;
   disabled?: boolean;
   destructive?: boolean;
 }) {
   const ink = useInk();
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <PressableFeedback
       feedback="row"
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? [title, ...lines, value].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, ...lines, value].filter(Boolean).join(", ")}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -66,28 +70,38 @@ export function NavRow({
       {icon && !leading ? (
         <SymbolView
           name={icon}
-          tintColor={destructive ? colors.destructive : colors.accent}
+          tintColor={destructive ? ink.destructive : ink.action}
           size={22}
           accessible={false}
         />
       ) : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ alignItems: "baseline", flexDirection: "row", gap: 12 }}>
+        <View
+          style={
+            stacked
+              ? { gap: space.hair }
+              : { alignItems: "baseline", flexDirection: "row", gap: 12 }
+          }
+        >
           {/* As Settings: the label keeps its line, a long value truncates beside it. */}
           <Text
-            numberOfLines={value ? 1 : undefined}
+            numberOfLines={value && !stacked ? 1 : undefined}
             style={[
               type.body,
-              { color: destructive ? colors.destructive : ink.label },
-              value ? { flexShrink: 0 } : { flex: 1 },
+              { color: destructive ? ink.destructive : ink.label },
+              value && !stacked ? { flexShrink: 0 } : rowShare(!stacked),
             ]}
           >
             {title}
           </Text>
           {value ? (
             <Text
-              numberOfLines={1}
-              style={[type.subhead, { color: ink.secondaryLabel, flex: 1, textAlign: "right" }]}
+              numberOfLines={stacked ? undefined : 1}
+              style={[
+                type.subhead,
+                { color: ink.secondaryLabel },
+                stacked ? null : { ...rowShare(true), textAlign: "right" },
+              ]}
             >
               {value}
             </Text>
@@ -126,23 +140,26 @@ export function FieldRow({
   const ink = useInk();
   return (
     <View style={{ gap: 4, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 }}>
-      <View style={{ flexDirection: "row", gap: 8, justifyContent: "space-between" }}>
+      <TitleLine
+        align="flex-start"
+        trailing={
+          required ? (
+            <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
+              {required}
+            </Text>
+          ) : null
+        }
+      >
         <Text
           style={{
             color: ink.secondaryLabel,
-            flexShrink: 1,
             fontSize: type.footnote.fontSize,
             fontWeight: "600",
           }}
         >
           {label}
         </Text>
-        {required ? (
-          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-            {required}
-          </Text>
-        ) : null}
-      </View>
+      </TitleLine>
       {children}
       {hint ? (
         <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>{hint}</Text>
@@ -151,154 +168,15 @@ export function FieldRow({
   );
 }
 
-export function RowButton({
-  label,
-  onPress,
-  disabled = false,
-  destructive = false,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-}) {
-  return (
-    <PressableFeedback
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ justifyContent: "center", minHeight: MIN_TARGET, paddingHorizontal: space.xxs }}
-    >
-      <Text style={[type.headline, { color: destructive ? colors.destructive : colors.accent }]}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
+export function WashInk({ children }: { children: ReactNode }) {
+  const scheme = useColorScheme();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the colours resolve per scheme, so the ink is rebuilt when it changes.
+  const ink = useMemo<Ink>(() => {
+    const card = washSurface ?? colors.surface;
+    return { ...washInk(), secondaryLabel: colors.label, card, row: card };
+  }, [scheme]);
+  return <InkContext.Provider value={ink}>{children}</InkContext.Provider>;
 }
-
-/** `prominent` is for the screen's one primary action. */
-export function GlassButton({
-  label,
-  onPress,
-  disabled = false,
-  busy = false,
-  prominent = false,
-  style,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-  prominent?: boolean;
-  style?: object;
-}) {
-  const inactive = disabled || busy;
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive={!inactive}
-      tintColor={prominent ? colors.accent : undefined}
-      style={[
-        { borderCurve: "continuous", borderRadius: radius.full, opacity: disabled ? 0.45 : 1 },
-        style,
-      ]}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: inactive, busy }}
-        disabled={inactive}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 8,
-          justifyContent: "center",
-          minHeight: 52,
-          paddingHorizontal: 20,
-        }}
-      >
-        {busy ? (
-          <AppActivityIndicator color={prominent ? colors.primaryActionText : colors.accent} />
-        ) : null}
-        <Text
-          style={{
-            color: prominent ? colors.primaryActionText : colors.accent,
-            fontSize: type.body.fontSize,
-            fontWeight: "600",
-          }}
-        >
-          {label}
-        </Text>
-      </Pressable>
-    </GlassView>
-  );
-}
-
-export function CircleButton({
-  icon,
-  label,
-  onPress,
-  disabled = false,
-  prominent = false,
-  filled = false,
-  size = 44,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  prominent?: boolean;
-  filled?: boolean;
-  size?: number;
-}) {
-  const active = prominent && !disabled;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      hitSlop={6}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        // H55: Android bars have no glass platter behind their items, so the circle is drawn.
-        // On Android `elevatedSurface` is the page's own color, so the circle would not show.
-        backgroundColor: active
-          ? colors.accent
-          : process.env.EXPO_OS === "android"
-            ? colors.surface
-            : filled
-              ? colors.elevatedSurface
-              : undefined,
-        borderRadius: size / 2,
-        height: size,
-        justifyContent: "center",
-        width: size,
-      }}
-    >
-      <SymbolView
-        name={icon}
-        tintColor={
-          active ? colors.primaryActionText : disabled ? colors.tertiaryLabel : colors.label
-        }
-        size={size > 36 ? 19 : 16}
-        weight="semibold"
-        accessible={false}
-      />
-    </Pressable>
-  );
-}
-
-export const WASH_INK: Ink = {
-  ...PAGE_INK,
-  secondaryLabel: colors.label,
-  card: washSurface ?? colors.surface,
-  row: washSurface ?? colors.surface,
-};
 
 export function firstPhotoUri(files?: ProjectFile[]) {
   const first = files?.find((file) => file.mimeType.startsWith("image/"));
@@ -307,6 +185,7 @@ export function firstPhotoUri(files?: ProjectFile[]) {
 
 /** `test/ui/project-contrast.test.ts` holds its text contrast. */
 export function projectMeshType(tone: StateTone | undefined) {
+  if (tone === "gold") return "ceremony";
   return tone === "success" ? "games" : "talk";
 }
 export const PROJECT_MESH_STRENGTH = 0.75;
@@ -330,6 +209,7 @@ export function ProjectMeshHero({ tone }: { tone?: StateTone }) {
   const dark = useColorScheme() === "dark";
   return (
     <View
+      testID="project-hero"
       pointerEvents="none"
       style={{
         left: 0,
@@ -354,8 +234,10 @@ function toneColor(tone: StateTone) {
       return colors.accent;
     case "destructive":
       return colors.destructive;
+    case "gold":
+      return colors.gold;
     default:
-      return colors.tertiaryLabel;
+      return colors.washTertiaryLabel;
   }
 }
 
@@ -370,55 +252,39 @@ function toneTextColor(tone: StateTone) {
       return colors.interactiveText;
     case "destructive":
       return colors.destructiveText;
+    case "gold":
+      return colors.onGoldSurface;
     default:
-      return colors.secondaryLabel;
+      return colors.washSecondaryLabel;
   }
 }
 
-export const TONE_SURFACE: Record<StateTone, { background: ColorValue; ink: ColorValue }> = {
-  neutral: { background: colors.surface, ink: colors.label },
-  success: { background: colors.successSurface, ink: colors.onSuccessSurface },
-  warning: { background: colors.warningSurface, ink: colors.onWarningSurface },
-  accent: { background: colors.accentSurface, ink: colors.onAccentSurface },
-  destructive: { background: colors.destructiveSurface, ink: colors.onDestructiveSurface },
-};
+export function toneSurface(tone: StateTone): { background: ColorValue; ink: ColorValue } {
+  switch (tone) {
+    case "success":
+      return { background: colors.successSurface, ink: colors.onSuccessSurface };
+    case "warning":
+      return { background: colors.warningSurface, ink: colors.onWarningSurface };
+    case "accent":
+      return { background: colors.accentSurface, ink: colors.onAccentSurface };
+    case "destructive":
+      return { background: colors.destructiveSurface, ink: colors.onDestructiveSurface };
+    case "gold":
+      return { background: colors.goldSurface, ink: colors.onGoldSurface };
+    default:
+      return { background: colors.surface, ink: colors.label };
+  }
+}
 
 export function StateMark({
   label,
   tone,
   size = "footnote",
-  capsule = false,
-  strong = false,
 }: {
   label: string;
   tone: StateTone;
   size?: "footnote" | "subhead";
-  capsule?: boolean;
-  strong?: boolean;
 }) {
-  if (capsule) {
-    const surface = TONE_SURFACE[tone];
-    return (
-      <View
-        style={{
-          alignSelf: "flex-start",
-          backgroundColor: surface.background,
-          borderCurve: "continuous",
-          borderColor: colors.background,
-          borderRadius: radius.full,
-          borderWidth: 2,
-          flexDirection: "row",
-          gap: space.xs,
-          paddingHorizontal: space.sm,
-          paddingVertical: space.hair,
-        }}
-      >
-        <Text numberOfLines={1} style={[type.caption, { color: surface.ink, fontWeight: "600" }]}>
-          {label}
-        </Text>
-      </View>
-    );
-  }
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       <View
@@ -435,9 +301,8 @@ export function StateMark({
         style={[
           type[size],
           {
-            color: strong ? colors.label : colors.secondaryLabel,
+            color: colors.washSecondaryLabel,
             flexShrink: 1,
-            fontWeight: strong ? "600" : type[size].fontWeight,
           },
         ]}
       >
@@ -469,111 +334,31 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
         <SymbolView
           name="lock.fill"
           size={12}
-          tintColor={colors.secondaryLabel}
+          tintColor={colors.washSecondaryLabel}
           accessible={false}
         />
       ) : null}
-      <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
+      <Text numberOfLines={1} style={[type.footnote, { color: colors.washSecondaryLabel }]}>
         {label}
       </Text>
     </View>
   );
 }
 
-export function GroupHeader({ primary, secondary }: { primary: string; secondary?: string }) {
-  const ink = useInk();
-  return (
-    <Text accessibilityRole="header" style={[type.headline, { color: ink.label }]}>
-      {primary}
-      {secondary ? (
-        <Text style={{ color: ink.secondaryLabel, fontWeight: "400" }}>{` / ${secondary}`}</Text>
-      ) : null}
-    </Text>
-  );
-}
-
-export function OpenSection({
-  title,
-  footer,
-  children,
-}: {
-  title?: string;
-  footer?: string;
-  children: ReactNode;
-}) {
+export function OpenSection({ title, children }: { title?: string; children: ReactNode }) {
   const ink = useInk();
   return (
     <View style={{ gap: space.xs }}>
       {title ? (
         <View style={{ gap: space.xs }}>
           <SectionTitle color={ink.secondaryLabel}>{title}</SectionTitle>
-          <View style={{ backgroundColor: ink.separator, height: 0.5 }} />
+          <Separator inset={0} />
         </View>
       ) : null}
       {/* Rows pad themselves by one margin; pulling them out by it puts their text on the page margin with the title. */}
       <View style={{ marginHorizontal: -space.lg }}>{children}</View>
-      {footer ? <Text style={[type.footnote, { color: ink.secondaryLabel }]}>{footer}</Text> : null}
     </View>
   );
-}
-
-export function ActionTile({
-  icon,
-  leading,
-  label,
-  accessibilityLabel,
-  primary = false,
-  disabled = false,
-  busy = false,
-  onPress,
-}: {
-  icon: SymbolViewProps["name"];
-  leading?: ReactNode;
-  label: string;
-  accessibilityLabel?: string;
-  primary?: boolean;
-  disabled?: boolean;
-  busy?: boolean;
-  onPress: () => void;
-}) {
-  const inactive = disabled || busy;
-  const foreground = primary ? colors.background : colors.label;
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: inactive, busy }}
-      disabled={inactive}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: primary ? colors.label : (washSurface ?? colors.surface),
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flex: 1,
-        gap: space.xs,
-        justifyContent: "center",
-        minHeight: 72,
-        opacity: disabled ? 0.45 : 1,
-        paddingHorizontal: space.sm,
-        paddingVertical: space.md,
-      }}
-    >
-      {busy ? (
-        <AppActivityIndicator color={foreground} />
-      ) : (
-        (leading ?? <SymbolView name={icon} size={22} tintColor={foreground} accessible={false} />)
-      )}
-      <Text numberOfLines={1} style={[type.footnote, { color: foreground, fontWeight: "600" }]}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
-export function ActionTiles({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
 }
 
 export const PROJECT_TILE = 72;
@@ -614,7 +399,7 @@ const BADGE_RING = 3;
 
 /** Labels are one short word. */
 export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) {
-  const surface = TONE_SURFACE[tone];
+  const surface = toneSurface(tone);
   return (
     <View
       style={{
@@ -637,12 +422,21 @@ export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) 
             paddingVertical: space.xxs,
           }}
         >
-          <Text style={[type.caption, { color: surface.ink, fontWeight: "600" }]}>{label}</Text>
+          <Text
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+            style={[type.caption, { color: surface.ink, fontWeight: "600" }]}
+          >
+            {label}
+          </Text>
         </View>
       </View>
     </View>
   );
 }
+
+const WIN_FRAME = 3;
+const WIN_MEDAL = 32;
+const WIN_MEDAL_DROP = 6;
 
 /** Fixed by `pickProjectFace` so every list shows the same face. */
 export function ProjectThumb({
@@ -652,6 +446,7 @@ export function ProjectThumb({
   sponsor,
   size = PROJECT_TILE,
   badge,
+  won = false,
 }: {
   name: string;
   challengeTitle?: string;
@@ -659,10 +454,32 @@ export function ProjectThumb({
   sponsor?: { logoUrl: string | null; logoNegativeUrl?: string | null } | null;
   size?: number;
   badge?: { label: string; tone: StateTone };
+  /** H60: a winner wears its medal instead of a capsule. */
+  won?: boolean;
 }) {
   const dark = useColorScheme() === "dark";
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
+  if (won) {
+    const inner = size - WIN_FRAME * 2;
+    return (
+      <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
+        <GoldFrame width={size} height={size} radius={radius.control} thickness={WIN_FRAME}>
+          {face === "logo" && sponsor ? (
+            <Logo profile={sponsor} dark={dark} muted={false} size={inner} flat />
+          ) : (
+            <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
+          )}
+        </GoldFrame>
+        <View
+          pointerEvents="none"
+          style={{ bottom: -WIN_MEDAL_DROP, position: "absolute", right: -WIN_MEDAL_DROP }}
+        >
+          <WinnerMedal size={WIN_MEDAL} />
+        </View>
+      </View>
+    );
+  }
   return (
     <Badged badge={badge} size={size}>
       {face === "logo" && sponsor ? (
@@ -734,52 +551,28 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
   );
 }
 
-function QuietLine({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
+function QuietLine({
+  icon,
+  text,
+  tone,
+}: {
+  icon: SymbolViewProps["name"];
+  text: string;
+  tone?: StateTone;
+}) {
   const ink = useInk();
+  const color = tone ? toneTextColor(tone) : ink.secondaryLabel;
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <SymbolView name={icon} size={18} tintColor={ink.secondaryLabel} accessible={false} />
+      <SymbolView name={icon} size={18} tintColor={color} accessible={false} />
       <Text
-        numberOfLines={1}
+        numberOfLines={stacked ? undefined : 1}
         ellipsizeMode="tail"
-        style={[type.subhead, { color: ink.secondaryLabel, flex: 1 }]}
+        style={[type.subhead, { color, flex: 1, fontWeight: tone ? "600" : "400" }]}
       >
         {text}
       </Text>
-    </View>
-  );
-}
-
-function QuietEntries({ entries }: { entries: { icon: SymbolViewProps["name"]; text: string }[] }) {
-  const ink = useInk();
-  return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs, overflow: "hidden" }}>
-      {entries.map((entry, index) => (
-        <View
-          // biome-ignore lint/suspicious/noArrayIndexKey: entries repeat the same text across queues
-          key={index}
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            flexShrink: index === 0 ? 0 : 1,
-            gap: space.xs,
-          }}
-        >
-          <SymbolView
-            name={entry.icon}
-            size={18}
-            tintColor={ink.secondaryLabel}
-            accessible={false}
-          />
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={[type.subhead, { color: ink.secondaryLabel, flexShrink: 1 }]}
-          >
-            {index < entries.length - 1 ? `${entry.text},` : entry.text}
-          </Text>
-        </View>
-      ))}
     </View>
   );
 }
@@ -789,15 +582,21 @@ export function ProjectRow({
   leading,
   meta = [],
   titleLines = 1,
-  status,
+  queues = [],
   subtitle,
+  subtitleTone,
+  label,
   onPress,
 }: {
   name: string;
   leading?: ReactNode;
   subtitle?: string;
   meta?: MetaSegment[];
-  status?: { icon: SymbolViewProps["name"]; text: string }[];
+  queues?: { id: number; title: string; label: string; place: QueuePlace }[];
+  /** Said, not drawn: what the picture shows. */
+  label?: string;
+  /** Gold for a prize won (H60). */
+  subtitleTone?: StateTone;
   /** A name written by a person may run to two lines. */
   titleLines?: number;
   onPress: () => void;
@@ -810,9 +609,10 @@ export function ProjectRow({
       accessibilityRole="button"
       accessibilityLabel={[
         name,
+        label,
         subtitle,
         ...meta.map((segment) => segment.text),
-        ...(status ?? []).map((entry) => entry.text),
+        ...queues.map((queue) => `${queue.title}, ${queue.label}`),
       ]
         .filter(Boolean)
         .join(", ")}
@@ -830,9 +630,11 @@ export function ProjectRow({
         <Text numberOfLines={titleLines} style={[type.headline, { color: ink.label }]}>
           {name}
         </Text>
-        {subtitle ? <QuietLine icon="trophy" text={subtitle} /> : null}
+        {queues.map((queue) => (
+          <QueuePlaceLine key={queue.id} place={queue.place} title={queue.title} />
+        ))}
+        {subtitle ? <QuietLine icon="trophy" text={subtitle} tone={subtitleTone} /> : null}
         {meta.length ? <MetaSegments segments={meta} /> : null}
-        {status?.length ? <QuietEntries entries={status} /> : null}
       </View>
     </PressableFeedback>
   );
@@ -881,13 +683,18 @@ export function TeamStack({
 }: {
   members: { userId: number; name: string | null; photoUrl?: string | null }[];
 }) {
-  const shown = members.slice(0, 4);
-  const extra = members.length - shown.length;
-  const names = members.map((member) => member.name?.split(" ")[0] ?? "?").join(", ");
+  const { t } = useLocale();
+  // H18: members without a public profile have no name; the count must not hide one who has it.
+  const team = [...members].sort((a, b) => Number(!a.name) - Number(!b.name));
+  const shown = team.slice(0, 4);
+  const extra = team.length - shown.length;
+  const namesOf = (people: typeof members) =>
+    people.flatMap((member) => member.name?.split(" ")[0] || []).join(", ");
+  const written = [namesOf(shown), extra > 0 ? `+${extra}` : ""].filter(Boolean).join(" ");
   return (
     <View
       accessible
-      accessibilityLabel={names}
+      accessibilityLabel={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
       style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
     >
       <View style={{ flexDirection: "row" }}>
@@ -910,15 +717,11 @@ export function TeamStack({
           </View>
         ))}
       </View>
-      {extra > 0 ? (
-        <Text style={[type.footnote, { color: colors.secondaryLabel }]}>+{extra}</Text>
+      {written ? (
+        <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
+          {written}
+        </Text>
       ) : null}
-      <Text
-        numberOfLines={1}
-        style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}
-      >
-        {names}
-      </Text>
     </View>
   );
 }

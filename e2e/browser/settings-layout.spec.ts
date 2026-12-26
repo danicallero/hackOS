@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -166,15 +167,15 @@ test("a field's error never shifts the field beside it (H3)", async ({ page }) =
     .getByRole("navigation", { name: webEn.sections, exact: true })
     .getByRole("link", { name: webEn.accountTitle, exact: true })
     .click();
-  await page.getByRole("button", { name: "Update password", exact: true }).click();
-  await page.getByLabel("New password", { exact: true }).fill("first-secret");
-  await page.getByLabel("Confirm password", { exact: true }).fill("other-secret");
-  await page.getByLabel("Confirm password", { exact: true }).blur();
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
+  await page.getByLabel(/^New password/).fill("first-secret");
+  await page.getByLabel(/^Confirm password/).fill("other-secret");
+  await page.getByLabel(/^Confirm password/).blur();
   await expect(page.getByText(webEn.passwordsDontMatch)).toBeVisible();
   const tops = await Promise.all(
     ["New password", "Confirm password"].map(async (label) => ({
-      label: (await page.getByText(label, { exact: true }).boundingBox())?.y,
-      input: (await page.getByLabel(label, { exact: true }).boundingBox())?.y,
+      label: (await page.locator("label").filter({ hasText: label }).boundingBox())?.y,
+      input: (await page.getByLabel(new RegExp(`^${label}`)).boundingBox())?.y,
     })),
   );
   // The dialog's entry zoom can leave sub-pixel differences between the two columns.
@@ -193,13 +194,13 @@ test("opens password fields on demand and clears dismissed secrets", async ({ pa
     .getByRole("navigation", { name: webEn.sections, exact: true })
     .getByRole("link", { name: webEn.accountTitle, exact: true })
     .click();
-  await expect(page.getByLabel("Current password", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Update password", exact: true }).click();
-  await page.getByLabel("Current password", { exact: true }).fill("discard-this-secret");
+  await expect(page.getByLabel(/^Current password/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
+  await page.getByLabel(/^Current password/).fill("discard-this-secret");
   await page.screenshot({ path: `artifacts/settings/password-${test.info().project.name}.png` });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Update password", exact: true }).click();
-  await expect(page.getByLabel("Current password", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
+  await expect(page.getByLabel(/^Current password/)).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.screenshot({
@@ -317,9 +318,9 @@ for (const tab of [
         expect(Math.abs(labels[0] - labels[1])).toBeLessThanOrEqual(1);
       }
       await panel.getByLabel("Network name", { exact: true }).fill("HackUDC guests");
-      await expect(page.getByRole("button", { name: webEn.saveChanges, exact: true })).toHaveCount(
-        1,
-      );
+      await expect(
+        page.getByRole("button", { name: commonEn.saveChanges, exact: true }),
+      ).toHaveCount(1);
     }
     if (tab === "wallet") {
       await panel.getByRole("button", { name: webEn.walletAdvancedFieldsToggle }).click();
@@ -332,15 +333,15 @@ for (const tab of [
     if (tab === "dates") {
       await panel.getByRole("button", { name: "Project submissions close" }).click();
       await panel.getByText("Choose date and time", { exact: true }).click();
-      await expect(panel.locator("input[type=time]")).toHaveValue("09:00");
+      await expect(
+        panel.getByRole("textbox", { name: "Project submissions close, time" }),
+      ).toHaveValue("09:00");
     }
     if (tab === "notifications") {
       await panel
-        .getByRole("button", { name: new RegExp(`^${webEn.liveActivityKindDeadline}`) })
+        .getByRole("button", { name: new RegExp(`^${commonEn.liveActivityKindDeadline}`) })
         .click();
-      await expect(
-        panel.getByLabel(webEn.liveActivityTimingDeadlineClosing, { exact: true }),
-      ).toHaveValue("15");
+      await expect(panel.getByLabel(webEn.liveActivityTimingDeadlineClosing)).toHaveValue("15");
     }
     if (tab === "presence") {
       await expect(panel.getByText(webEn.certaintyWindowDesc)).toBeVisible();
@@ -366,11 +367,11 @@ for (const [tab, inputLabel] of [
     await expect(cookies).toBeVisible();
     await cookies.locator("button").first().click();
     const panel = page.getByRole("main").last();
-    const input = panel.getByLabel(inputLabel, { exact: true }).first();
+    const input = panel.getByRole("textbox", { name: new RegExp(`^${inputLabel}`) }).first();
     await expect(input).toBeVisible();
     await input.fill("Edited caption");
     const saveBar = page.locator("[data-contextual-save-bar]");
-    await expect(saveBar.getByRole("status")).toHaveText(webEn.unsavedChanges);
+    await expect(saveBar).toContainText(webEn.unsavedChanges);
     const walletRequest =
       tab === "wallet"
         ? page.waitForRequest(
@@ -389,7 +390,7 @@ for (const [tab, inputLabel] of [
     if (tab === "venue") expect(body.venueName).toBe("Edited caption");
     if (tab === "wallet") expect(body.passFieldLabels.participant).toBe("Edited caption");
     await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(
-      webEn.saved,
+      commonEn.saved,
     );
     await expect(saveBar).toHaveCount(0);
   });
@@ -401,7 +402,7 @@ test("Wallet appearance saves both resources on Enter through its category owner
   await page.goto("/settings/event?tab=wallet");
   await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const input = page.getByLabel("Website link", { exact: true });
+  const input = page.getByRole("textbox", { name: /^Website link/ });
   await input.fill("https://example.com/new");
   await expect(page.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(1);
   const runtime = page.waitForRequest(
@@ -534,7 +535,7 @@ test("expands a message and keeps deletion behind confirmation", async ({ page }
     path: `artifacts/settings/message-open-${test.info().project.name}.png`,
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete message", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
 });
 
@@ -566,7 +567,7 @@ test("queue administrator edits judging timings without reading private event se
     page.getByRole("heading", { name: webEn.notificationsAutomationTitle, exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Judging alerts", exact: true })).toBeVisible();
-  await page.getByLabel(webEn.judgingPreCallMinutes, { exact: true }).fill("20");
+  await page.getByLabel(webEn.judgingPreCallMinutes).fill("20");
   expect(eventReads).toBe(0);
   const write = page.waitForRequest(
     (request) =>
@@ -580,7 +581,7 @@ test("queue administrator edits judging timings without reading private event se
   expect(eventReads).toBe(0);
 });
 
-test("Wallet keeps edits and shows a retry after a partial save failure", async ({ page }) => {
+test("Wallet keeps edits and saves again after a partial save failure", async ({ page }) => {
   let fail = true;
   await page.route("**/api/event", async (route) => {
     if (route.request().method() !== "PUT" || !fail) return route.fallback();
@@ -595,7 +596,7 @@ test("Wallet keeps edits and shows a retry after a partial save failure", async 
   const caption = page.getByLabel("Caption on the pass", { exact: true }).first();
   await caption.fill("Unsaved attendee caption");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const website = page.getByLabel("Website link", { exact: true });
+  const website = page.getByRole("textbox", { name: /^Website link/ });
   await website.fill("https://example.com/changed");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(website).toBeDisabled();
@@ -603,8 +604,10 @@ test("Wallet keeps edits and shows a retry after a partial save failure", async 
   await page.getByRole("tab", { name: "Fields", exact: true }).click();
   await expect(caption).toHaveValue("Unsaved attendee caption");
   fail = false;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("main").last().getByRole("alert")).toHaveCount(0);
-  await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(webEn.saved);
+  await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(
+    commonEn.saved,
+  );
   await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
 });

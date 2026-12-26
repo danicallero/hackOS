@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -97,7 +98,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   await cookies.locator("button").first().click();
   await page.getByRole("button", { name: webEn.certificateIssueConfigured, exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: webEn.certificateType, exact: true }).click();
+  await dialog.getByRole("combobox", { name: webEn.certificateType }).click();
   await page.getByRole("option", { name: "Speaker", exact: true }).click();
   await dialog.getByRole("checkbox", { name: webEn.certificateGuestRecipient }).click();
   await dialog.getByRole("textbox", { name: webEn.certificateRecipientName }).fill("Grace Hopper");
@@ -125,7 +126,11 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   await expect(page.getByText("Grace Hopper", { exact: true })).toHaveCount(0);
   await search.fill("Compilers");
   await expect(page.getByText("Grace Hopper", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: webEn.certificateDownload, exact: true }).click();
+  const guestDownload = page.getByRole("button", {
+    name: webEn.certificateDownloadOf.replace("{name}", "Grace Hopper"),
+    exact: true,
+  });
+  await guestDownload.click();
   await expect.poll(() => downloads).toBe(1);
   await page.screenshot({
     path: `artifacts/settings/certificate-guest-register-${test.info().project.name}.png`,
@@ -141,20 +146,18 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
         .filter({ hasText: "Grace Hopper" })
         .getByRole("button", { name: webEn.moreActions, exact: true });
   await menu.click();
-  await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
+  await page.getByRole("menuitem", { name: webEn.certificateRevokeTitle, exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: webEn.reasonLabel })
     .fill("Wrong talk");
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: webEn.certificateRevoke, exact: true })
+    .getByRole("button", { name: webEn.certificateRevokeTitle, exact: true })
     .click();
   await expect.poll(() => revokeBody).toEqual({ reason: "Wrong talk" });
   await expect(page.getByText(webEn.certificateRevoked, { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: webEn.certificateDownload, exact: true }),
-  ).toHaveCount(0);
+  await expect(guestDownload).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -194,19 +197,17 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
   await dialog
     .getByRole("textbox", { name: webEn.certificateDocumentText })
     .fill("{recipient} presented {activity}.");
-  await dialog.getByRole("checkbox", { name: webEn.certificateAllowGuests }).click();
-  await dialog.getByRole("checkbox", { name: webEn.certificateRequiresTalk }).click();
+  await dialog.getByText(webEn.certificateAllowGuests, { exact: true }).click();
+  await dialog.getByText(webEn.certificateRequiresTalk, { exact: true }).click();
   await expect(dialog.getByRole("checkbox", { name: webEn.certificateSelfService })).toBeDisabled();
-  await dialog
-    .getByRole("combobox", { name: webEn.certificateIdentificationPolicy, exact: true })
-    .click();
+  await dialog.getByRole("combobox", { name: webEn.certificateIdentificationPolicy }).click();
   await page.getByRole("option", { name: webEn.certificateIdRequired, exact: true }).click();
   await page.screenshot({
     path: `artifacts/settings/certificate-type-editor-${test.info().project.name}.png`,
     fullPage: true,
     animations: "disabled",
   });
-  await dialog.getByRole("button", { name: webEn.saveChanges, exact: true }).click();
+  await dialog.getByRole("button", { name: commonEn.saveChanges, exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(saved).toMatchObject({
     revision: 1,
@@ -318,13 +319,16 @@ test("downloads the predefined accepted spot certificate without any attendance 
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
   const row = page.getByRole("listitem").filter({ hasText: "Accepted spot" });
-  const download = row.getByRole("button", { name: webEn.certificateDownload, exact: true });
+  const download = row.getByRole("button", {
+    name: `${webEn.certificateDownload} Accepted spot`,
+    exact: true,
+  });
   await expect(download).toBeEnabled();
   await download.click();
   await expect.poll(() => request).toEqual({ typeId: 4, locale: "en", refresh: false });
   await expect.poll(() => downloaded).toBe(1);
   await expect(
-    row.getByRole("button", { name: webEn.certificateDownload, exact: true }),
+    row.getByRole("button", { name: `${webEn.certificateDownload} Accepted spot`, exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: `artifacts/settings/certificate-accepted-spot-${test.info().project.name}.png`,

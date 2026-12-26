@@ -215,7 +215,7 @@ describe("room view (H41)", () => {
     expect(tv.json()[0].active.status).toBe("presenting");
   });
 
-  it("counts only waiting teams for the displayed position — a called team never inflates it, nor shows one itself", async () => {
+  it("numbers the called teams first, then the queue, on every staff view (H29, H41)", async () => {
     const { roomView, queueGroupQueue } = await import("../../src/modules/queue/reads.js");
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 2 });
@@ -247,9 +247,10 @@ describe("room view (H41)", () => {
 
     const view = await roomView(roomId);
     expect(view.called).toHaveLength(1);
-    expect(view.called[0].position).toBeNull();
+    expect(view.called[0]?.position).toBe(1);
+    expect(view.firstWaitingPosition).toBe(2);
     expect(view.next.map((e: { repo_id: number; position: number | null }) => e.position)).toEqual([
-      1, 2,
+      2, 3,
     ]);
     expect(view.next.map((e: { repo_id: number }) => e.repo_id)).toEqual([waitingLow, waitingHigh]);
 
@@ -260,17 +261,18 @@ describe("room view (H41)", () => {
         e.position,
       ]),
     );
-    expect(byRepo.get(waitingLow)).toBe(1);
-    expect(byRepo.get(called)).toBeNull();
-    expect(byRepo.get(waitingHigh)).toBe(2);
+    expect(group.firstWaitingPosition).toBe(2);
+    expect(byRepo.get(called)).toBe(1);
+    expect(byRepo.get(waitingLow)).toBe(2);
+    expect(byRepo.get(waitingHigh)).toBe(3);
   });
 });
 
 describe("repo challenges list (staff team search)", () => {
-  it("shows the same waiting-only rank as every other surface, null once called", async () => {
+  it("shows the same position as every other surface, also once called (H29)", async () => {
     const { repoChallenges } = await import("../../src/modules/queue/reads.js");
     const challengeId = await createChallenge();
-    const roomId = await createRoom();
+    const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
     const { pool } = await import("../../src/db/pool.js");
 
@@ -287,7 +289,17 @@ describe("repo challenges list (staff team search)", () => {
 
     const rows = await repoChallenges(behindCalled);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ entry_id: behindId, status: "waiting", position: 2 });
+    expect(rows[0]).toMatchObject({
+      entry_id: behindId,
+      status: "waiting",
+      position: 3,
+      eta_minutes: 20,
+    });
+    expect((await repoChallenges(aheadOfCalled))[0]).toMatchObject({
+      status: "called",
+      position: 1,
+      eta_minutes: null,
+    });
   });
 });
 
@@ -314,7 +326,7 @@ describe("participant view (H38)", () => {
   it("shows status, position and ETA for each challenge of my repos", async () => {
     const me = await createUser();
     const challengeId = await createChallenge();
-    const roomId = await createRoom();
+    const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
 
     const { repoId: ahead } = await createRepoWithTeam();
@@ -328,7 +340,7 @@ describe("participant view (H38)", () => {
     expect(body).toHaveLength(1);
     expect(body[0].status).toBe("waiting");
     expect(body[0].position).toBe(2); // one team ahead
-    expect(body[0].etaMinutes).toBe(20); // 2 slots x 10 min / 1 room
+    expect(body[0].etaMinutes).toBe(10); // The free room calls the team ahead now, this one a slot later.
     expect(res.statusCode).toBe(200);
 
     const anon = await app.inject({ method: "GET", url: "/api/queue/me" });
@@ -700,7 +712,7 @@ describe("TV mode (H42)", () => {
 });
 
 describe("TV display language (H42)", () => {
-  it("defaults to null, PATCH requires TV_CONTROL, persists in event_config and broadcasts on tv", async () => {
+  it("defaults to null, PATCH requires TV_CONTROL, persists it and broadcasts on tv", async () => {
     const initial = await app.inject({ method: "GET", url: "/api/tv/config" }); // Public.
     expect(initial.statusCode).toBe(200);
     expect(initial.json()).toMatchObject({ language: null });

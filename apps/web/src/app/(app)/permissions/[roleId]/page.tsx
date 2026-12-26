@@ -45,7 +45,7 @@ function RoleRecord() {
         title={t("rolesTitle")}
         description={apiErrorText(data.loadError, t, t("couldNotLoadRoles"))}
         error={data.loadError}
-        onRetry={() => void data.load()}
+        onRetry={() => data.load()}
       />
     );
   if (!role) return <PageState art="lost" title={t("roleNotFound")} />;
@@ -59,6 +59,7 @@ function RoleRecord() {
       onSaveDetails={(patch) => data.saveDetails(role, patch)}
       onSaveCapabilities={(caps) => data.saveCapabilities(role.id, caps)}
       onAddMember={(userId, user) => data.addMember(role.id, userId, user)}
+      onAddFromRole={(sourceRoleId) => data.addFromRole(role.id, sourceRoleId)}
       onRemoveMember={(userId) => data.removeMember(role.id, userId)}
       onRemoveMembers={(userIds) => data.removeMembers(role.id, userIds)}
       onDelete={async () => {
@@ -66,10 +67,7 @@ function RoleRecord() {
           await data.remove(role.id);
           toast.success(t("roleDeleted", { name: role.name }), {
             compactTitle: t("deleteRole"),
-            ...(deletingRoleIsReversible(role) && {
-              duration: 6_000,
-              action: { label: t("undo"), onClick: () => void restore(role.id) },
-            }),
+            undo: deletingRoleIsReversible(role) ? () => void restore(role.id) : undefined,
           });
           router.push("/permissions");
         } catch (err) {

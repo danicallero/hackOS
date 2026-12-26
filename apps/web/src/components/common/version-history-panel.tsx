@@ -7,12 +7,12 @@ import { EmptyState } from "@/components/common/empty-state";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
-export interface VersionHistoryChange {
+interface VersionHistoryChange {
   field: string;
   before: string | null;
   after: string | null;
@@ -45,7 +45,7 @@ export function VersionHistoryPanel({
   entries: VersionHistoryEntry[] | null;
   loading: boolean;
   error?: unknown;
-  onRetry?: () => void;
+  onRetry?: () => Promise<unknown>;
   onRestore: (entry: VersionHistoryEntry, idempotencyKey: string) => Promise<void>;
   description: string;
   restoreWarning?: string;
@@ -102,7 +102,6 @@ export function VersionHistoryPanel({
     <SidePanelEditor
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
         setOpen(next);
         if (!next) {
           setSelected(null);
@@ -115,6 +114,7 @@ export function VersionHistoryPanel({
         event.preventDefault();
         cancelRestore();
       }}
+      pending={pending}
       title={t("versionHistory")}
       description={restoreWarning}
       trigger={trigger}
@@ -123,28 +123,25 @@ export function VersionHistoryPanel({
       {error ? (
         <LoadFailure title={t("couldNotLoadVersions")} error={error} onRetry={onRetry} />
       ) : loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={3} meta trailing />
+        </SkeletonRegion>
       ) : !entries?.length ? (
-        <EmptyState art="history" title={t("noVersionsYetTitle")} />
+        <EmptyState art="clock" title={t("noVersionsYetTitle")} />
       ) : (
         <ol className="divide-border divide-y">
           {entries.map((entry) => (
             <li key={entry.id} className="space-y-2 py-4 first:pt-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="min-w-0 break-words type-label">{entry.title}</p>
-                <time
-                  className="text-muted-foreground text-xs tabular-nums"
-                  dateTime={entry.createdAt}
-                >
+                <time className="type-meta tabular-nums" dateTime={entry.createdAt}>
                   {formatEventDate(entry.createdAt, language, "dateTime")}
                 </time>
               </div>
-              <p className="text-muted-foreground text-xs">
-                {entry.author || t("editedBySystemLabel")}
-              </p>
-              {entry.note && <p className="text-xs font-medium">{entry.note}</p>}
+              <p className="type-meta">{entry.author || t("editedBySystemLabel")}</p>
+              {entry.note && <p className="type-label">{entry.note}</p>}
               {entry.initial ? (
-                <p className="text-muted-foreground text-xs">{t("initialVersionLabel")}</p>
+                <p className="type-meta">{t("initialVersionLabel")}</p>
               ) : entry.changes.length ? (
                 <dl className="space-y-2">
                   {entry.changes.map((change) => (
@@ -169,7 +166,7 @@ export function VersionHistoryPanel({
                     title={t("restoreVersionTitle")}
                     description={description}
                     cancelLabel={t("cancel")}
-                    confirmLabel={t("restore")}
+                    confirmLabel={t("restoreVersion")}
                     pending={pending}
                     onCancel={cancelRestore}
                     onConfirm={() => void restore()}
@@ -193,7 +190,7 @@ export function VersionHistoryPanel({
                       setSelected(entry);
                     }}
                   >
-                    {t("restore")}
+                    {t("restoreVersion")}
                     <span className="sr-only">
                       {" "}
                       {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}

@@ -221,6 +221,12 @@ and keeps a snapshot of what was submitted; I can still change the project
 until editing closes, and when it closes the last submitted version is the one
 that counts. On mobile this lives in a My Projects tab together with my queue
 status (H38).
+We can also say roughly when we would like to be judged: at the start, around
+the middle or at the end, with the approximate hours, which come from how many
+teams are in our challenges. In several challenges they are those of our first
+presentation. It is a wish, not a promise, and any member can change it from
+the moment the organization sets until the places are drawn (H29), even after
+submitting.
 
 **H21. Correct projects, teams and challenges, even live**
 As a queue operator or administrator I want to create a project on a team's
@@ -322,12 +328,19 @@ while the room is active; I can call beyond the quota if needed. Room and
 queue state live in the database; every change is pushed to open screens
 instantly.
 
+Generating the queues draws the places of all of them together. The draw is
+random, never alphabetical, by id or by submission time, and it leaves a rest
+between two presentations of the same people, avoids long waits and tries to
+give each team the time it asked for, in that order. When too many want the
+same time, chance decides. I see how it went and can draw again until the first
+call; after that nobody moves and teams added later go to the end.
+
 **H30. Never two rooms at once**
 As the organization we want a hard guarantee that a team is never called if any
 of its members is already called, in room or presenting elsewhere (happens with
 teams entering multiple challenges). The system skips that entry and resumes
 later: "call next" calls the next available without the occupied team losing
-its queue position.
+its turn; it stays first among those waiting, behind the teams at the door.
 
 **H31. Notify to enter**
 As a judge I want to press "let them in" and have the team receive a mobile
@@ -375,8 +388,9 @@ team and challenge is never created.
 
 **H38. Follow my queue status as a participant**
 As a participant I want to see, for each challenge I'm entered in, my status,
-position and estimated time; receive a heads-up when a few minutes remain and a
-clear notification when called ("go wait at room X").
+position (1 is the next team to enter, counting those at the door) and estimated
+time until the call; receive a heads-up when a few minutes remain and a clear
+notification when called ("go wait at room X").
 
 **H39. Room pace**
 As an operator I want to set desired minutes per team and have the system

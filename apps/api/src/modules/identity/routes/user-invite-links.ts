@@ -23,6 +23,7 @@ import {
   lockRoleGraph,
   requireInviteRoleAuthority,
   roleIdsGrantCapability,
+  rolesOutsideInviteAuthority,
 } from "../invite-role-authority.js";
 import {
   inviteLinkIsExpired,
@@ -77,6 +78,11 @@ const userInviteLinkResponse = inviteLinkResponse.extend({
 
 type UserInviteLinkResponse = z.infer<typeof userInviteLinkResponse>;
 
+const listedUserInviteLink = userInviteLinkResponse.extend({
+  token: z.string().nullable(),
+  url: z.string().nullable(),
+});
+
 function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
   return {
     ...serializeInviteLink(row),
@@ -89,7 +95,11 @@ function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
   };
 }
 
-async function listLinks(sponsorOnly: boolean): Promise<UserInviteLinkResponse[]> {
+async function listLinks(
+  actorId: number,
+  sponsorOnly: boolean,
+): Promise<z.infer<typeof listedUserInviteLink>[]> {
+  const outside = new Set(await rolesOutsideInviteAuthority(pool, actorId));
   const { rows } = await pool.query(
     `SELECT l.id, l.token, l.kind, l.enterprise_id, e.name AS enterprise_name,
             l.application_id, a.name AS application_name,
@@ -120,7 +130,13 @@ async function listLinks(sponsorOnly: boolean): Promise<UserInviteLinkResponse[]
       ORDER BY l.created_at DESC`,
     [sponsorOnly],
   );
-  return rows.map((row: Record<string, unknown>) => toResponse(row));
+  return rows.map((row: Record<string, unknown>) => {
+    const link = toResponse(row);
+    const manageable = sponsorOnly
+      ? link.roleIds.length === 0
+      : !link.roleIds.some((roleId) => outside.has(roleId));
+    return manageable ? link : { ...link, token: null, url: null };
+  });
 }
 
 /** H8, H43, #929 */
@@ -200,13 +216,13 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
       preHandler: manage,
       config: policy,
       schema: {
-        response: { 200: z.array(userInviteLinkResponse) },
+        response: { 200: z.array(listedUserInviteLink) },
         summary: "List reusable user invite links",
         description:
-          "Lists reusable account-creation links for staff, sponsors, or participants with their limits, status, and redemptions. Sponsor managers without invites:manage see only sponsor links (H10, H43).",
+          "Lists reusable account-creation links for staff, sponsors, or participants with their limits, status, and redemptions. Sponsor managers without invites:manage see only sponsor links. `token` and `url` are null on a link whose roles the caller could not have assigned (H8, H10, H43).",
       },
     },
-    async (req) => listLinks(await sponsorOnlyCaller(req)),
+    async (req) => listLinks(req.userId as number, await sponsorOnlyCaller(req)),
   );
 
   api.post(
@@ -267,11 +283,11 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         let enterprise: { id: number; name: string } | undefined;
         if (enterpriseId !== undefined) {
           const { rows } = await client.query(
-            `SELECT id, name FROM enterprises WHERE id = $1 FOR SHARE`,
+            `SELECT id, name FROM enterprises WHERE id = $1 AND event_key = current_edition() FOR SHARE`,
             [enterpriseId],
           );
           enterprise = rows[0] as { id: number; name: string } | undefined;
-          if (!enterprise) throw new NotFoundError("Enterprise not found", { enterpriseId });
+          if (!enterprise) throw new NotFoundError("Company not found", { enterpriseId });
         }
 
         const applicationName = await requireLinkApplication(client, kind, applicationId);
@@ -343,7 +359,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         response: { 200: userInviteLinkResponse },
         summary: "Edit an unused reusable user invite link",
         description:
-          "Changes a reusable invite link's grants, limit, and expiry only before its first redemption and while it is active. Every pre-assigned role must sit below the caller's highest role and grant only capabilities the caller holds (H8, H10, #777).",
+          "Changes a reusable invite link's grants, limit, and expiry only before its first redemption and while it is active. Every pre-assigned role, both the link's current ones and the new ones, must sit below the caller's highest role and grant only capabilities the caller holds (H8, H10, #777).",
       },
     },
     async (req) => {
@@ -375,6 +391,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             id: req.params.id,
           });
         }
+        await requireInviteRoleAuthority(client, req.userId as number, link.role_ids);
         const wildcardAuthorized = await requireInviteRoleAuthority(
           client,
           req.userId as number,
@@ -387,11 +404,10 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         let enterpriseName: string | null = null;
         if (enterpriseId !== null) {
           const enterprise = await client.query(
-            `SELECT name FROM enterprises WHERE id = $1 FOR SHARE`,
+            `SELECT name FROM enterprises WHERE id = $1 AND event_key = current_edition() FOR SHARE`,
             [enterpriseId],
           );
-          if (!enterprise.rows[0])
-            throw new NotFoundError("Enterprise not found", { enterpriseId });
+          if (!enterprise.rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
           enterpriseName = (enterprise.rows[0] as { name: string }).name;
         }
         const applicationName = await requireLinkApplication(client, kind, applicationId);

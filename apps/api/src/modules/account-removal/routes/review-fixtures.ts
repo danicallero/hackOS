@@ -228,7 +228,7 @@ async function configureFixtureQueue(
     [`Review fixture ${generation}`],
   );
   const enterpriseId = enterprise.rows[0]?.id;
-  if (!enterpriseId) throw new Error("Review fixture enterprise was not created");
+  if (!enterpriseId) throw new Error("Review fixture company was not created");
 
   const sponsor = await client.query<{ id: number }>(
     `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id`,
@@ -355,11 +355,9 @@ async function configureFixtureExplorer(
       roomId,
       groupId,
     ]);
-    await client.query(
-      `INSERT INTO room_queue_state (room_id, is_paused, started_at)
-       VALUES ($1, false, clock_timestamp() - interval '1 hour')`,
-      [roomId],
-    );
+    await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, false)`, [
+      roomId,
+    ]);
     return roomId;
   };
   const roomA = await room("Review room A", "Ground floor (review)", sharedGroup);

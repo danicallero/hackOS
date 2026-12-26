@@ -8,15 +8,16 @@ import {
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DisclosureButton } from "@/components/common/disclosure-button";
+import { Dot } from "@/components/common/dot";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -25,7 +26,7 @@ import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { Dot } from "@/components/common/status-dot";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -34,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -52,6 +54,7 @@ import {
   STATIC_CATEGORIES,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
@@ -104,11 +107,11 @@ const HIDDEN_PAYLOAD_KEYS = new Set([
   "language",
 ]);
 
-function messageSubject(item: InboxItem, t: Translate): string {
+function messageSubject(item: InboxItem, t: Translate, language: Language): string {
   return (
     payloadField(item.payload, "subject") ??
     payloadField(item.payload, "title") ??
-    categoryLabel(item.category, [], t)
+    categoryLabel(item.category, [], t, language)
   );
 }
 
@@ -133,6 +136,7 @@ function categoryLabel(
   category: string,
   scheduleItems: PublicScheduleItem[],
   t: Translate,
+  language: Language,
 ): string {
   const labels = categoryLabelMap(t);
   if (labels[category]) return labels[category];
@@ -143,7 +147,9 @@ function categoryLabel(
   if (category.startsWith("schedule:")) {
     const id = Number(category.slice("schedule:".length));
     const item = scheduleItems.find((i) => i.id === id);
-    return item ? t("activityLabel", { title: item.title }) : t("activityUnavailable", { id });
+    return item
+      ? t("activityLabel", { title: resolveScheduleText(item, language).title })
+      : t("activityUnavailable", { id });
   }
   return category;
 }
@@ -185,7 +191,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       await notificationsApi.markInboxRead(item.id);
       held.hold({ ...item, read_at: new Date().toISOString() });
       notifyNotificationsRead();
-      refetch();
+      void refetch();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotMarkRead")), t("toastMarkRead"));
     }
@@ -210,7 +216,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       notifyNotificationsRead();
       held.release(item.id);
       setDeleting(null);
-      refetch();
+      void refetch();
     } catch (err) {
       const message = apiErrorText(err, t, t("couldNotDeleteNotification"));
       setDeleteError(message);
@@ -234,10 +240,10 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       ) : items.length === 0 ? (
         <EmptyState art="inbox" title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
-        <ul className="-mx-3 divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {items.map((item) => {
             const unread = !item.read_at;
-            const subject = messageSubject(item, t);
+            const subject = messageSubject(item, t, language);
             const body = payloadField(item.payload, "body");
             const helpRequestId =
               item.category === "helpdesk" && item.payload && typeof item.payload === "object"
@@ -253,57 +259,58 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
             const isOpen = expanded.has(item.id);
             return (
               <li key={item.id}>
-                <PlainButton
-                  type="button"
-                  onClick={() => toggleExpanded(item)}
-                  aria-expanded={isOpen}
-                  aria-controls={`message-${item.id}`}
-                  className="button-interaction flex w-full items-start gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                >
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                      <h2
-                        className={cn(
-                          "min-w-0 wrap-break-word text-sm",
-                          unread ? "font-semibold" : "font-medium",
-                        )}
-                      >
-                        {subject}
-                        {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
-                      </h2>
-                      <time
-                        dateTime={item.created_at}
-                        className="shrink-0 text-muted-foreground text-xs tabular-nums"
-                      >
-                        {formatEventDate(item.created_at, language, "dateTime")}
-                      </time>
+                <div className="list-row">
+                  <PlainButton
+                    type="button"
+                    onClick={() => toggleExpanded(item)}
+                    aria-expanded={isOpen}
+                    aria-controls={`message-${item.id}`}
+                    className="row-target flex w-full items-start gap-3 py-3 text-left"
+                  >
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                        <h2
+                          className={cn(
+                            "min-w-0 wrap-break-word",
+                            unread ? "type-subheading" : "type-row-title",
+                          )}
+                        >
+                          {subject}
+                          {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
+                        </h2>
+                        <time
+                          dateTime={item.created_at}
+                          className="shrink-0 type-meta tabular-nums"
+                        >
+                          {formatEventDate(item.created_at, language, "dateTime")}
+                        </time>
+                      </div>
+                      {body && !isOpen && (
+                        <p className="line-clamp-2 text-muted-foreground text-sm">{body}</p>
+                      )}
                     </div>
-                    {body && !isOpen && (
-                      <p className="line-clamp-2 text-muted-foreground text-sm">{body}</p>
+                    {isOpen ? (
+                      <CaretUpIcon
+                        className="mt-1 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                    ) : (
+                      <CaretDownIcon
+                        className="mt-1 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
                     )}
-                  </div>
-                  {isOpen ? (
-                    <CaretUpIcon
-                      className="mt-1 size-4 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                  ) : (
-                    <CaretDownIcon
-                      className="mt-1 size-4 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                  )}
-                </PlainButton>
+                  </PlainButton>
+                </div>
 
                 {isOpen && (
-                  <div id={`message-${item.id}`} className="mx-3 space-y-(--page-section-gap) pb-4">
-                    {body && (
-                      <p className="whitespace-pre-line wrap-break-word text-sm leading-relaxed">
-                        {body}
-                      </p>
-                    )}
+                  <div
+                    id={`message-${item.id}`}
+                    className="space-y-(--space-within-section) px-(--row-inset) pb-4"
+                  >
+                    {body && <p className="whitespace-pre-line wrap-break-word text-sm">{body}</p>}
                     {details.length > 0 && (
-                      <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <dl className="grid max-w-xl gap-x-(--space-within-section) gap-y-2 border-t border-border pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
                           <div key={d.key} className="contents">
                             <dt className="text-muted-foreground">{d.key}</dt>
@@ -314,23 +321,19 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       {helpLink && (
-                        <Button asChild variant="outline">
-                          <Link href={helpLink}>{t("helpDeskViewRequest")}</Link>
-                        </Button>
+                        <LinkButton variant="outline" href={helpLink}>
+                          {t("helpDeskInboxRequest")}
+                        </LinkButton>
                       )}
                       <Button
-                        variant="ghost"
-                        className={cn(
-                          "text-muted-foreground hover:text-destructive",
-                          !helpLink && "-ms-3.5",
-                        )}
+                        variant="outline"
                         onClick={() => {
                           setDeleteError(null);
                           setDeleting(item);
                         }}
                       >
                         <TrashIcon className="size-4" aria-hidden="true" />
-                        {t("deleteAction")}
+                        {t("toastDeleteMessage")}
                       </Button>
                     </div>
                   </div>
@@ -353,7 +356,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
               setDeleting(null);
             }
           }}
-          title={t("deleteThisNotification", { subject: messageSubject(deleted, t) })}
+          title={t("deleteThisNotification", { subject: messageSubject(deleted, t, language) })}
           description={t("deleteNotificationDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
@@ -399,7 +402,7 @@ export function PreferencesTab() {
     } catch (err) {
       setLoadError(err);
       toast.error(
-        apiErrorText(err, t, t("couldNotLoadPreferencesToast")),
+        apiErrorText(err, t, t("couldNotLoadPreferences")),
         t("toastNotificationSettings"),
       );
     } finally {
@@ -514,10 +517,10 @@ export function PreferencesTab() {
   if (!prefs) {
     return (
       <PageState
-        title={t("couldNotLoadPreferencesTitle")}
+        title={t("couldNotLoadPreferences")}
         description={apiErrorText(loadError, t, t("couldNotLoadPreferencesDesc"))}
         error={loadError}
-        onRetry={() => void load()}
+        onRetry={() => load()}
       />
     );
   }
@@ -557,19 +560,19 @@ export function PreferencesTab() {
   const rows: { category: string; label: string; mandatory?: boolean }[] = [
     ...prefs.mandatoryCategories.map((category) => ({
       category,
-      label: categoryLabel(category, scheduleItems, t),
+      label: categoryLabel(category, scheduleItems, t, language),
       mandatory: true,
     })),
     ...STATIC_CATEGORIES.map((category) => ({
       category,
-      label: categoryLabel(category, scheduleItems, t),
+      label: categoryLabel(category, scheduleItems, t, language),
     })),
   ];
 
   return (
     <div className="space-y-(--page-section-gap)">
       <PageSection prominent title={t("notificationChannels")}>
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {rows.map((row) => {
             const enabledChannels = prefs.channels.filter((channel) =>
               enabledFor(row.category, channel),
@@ -589,9 +592,7 @@ export function PreferencesTab() {
               >
                 <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
                   <p className="type-label">{row.label}</p>
-                  {row.mandatory && (
-                    <span className="text-xs text-muted-foreground">{t("alwaysOn")}</span>
-                  )}
+                  {row.mandatory && <span className="type-meta">{t("alwaysOn")}</span>}
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -659,7 +660,7 @@ export function PreferencesTab() {
                     value=""
                     getId={(item) => item.id}
                     getLabel={(item) =>
-                      `${item.title} — ${formatEventDate(item.startsAt, language, "dateTime")}`
+                      `${resolveScheduleText(item, language).title} — ${formatEventDate(item.startsAt, language, "dateTime")}`
                     }
                     onChange={(id) => void addReminder(id)}
                     disabled={busy || pendingRemovalCount > 0}
@@ -688,23 +689,18 @@ export function PreferencesTab() {
             </div>
           )}
           {pendingRemovalCount > 0 && (
-            <div
-              className="bg-muted flex items-center gap-2 rounded-control border px-3 py-2 text-sm"
-              role="status"
-              aria-live="polite"
-            >
-              <Spinner className="size-4" />
+            <Alert icon={<Spinner />}>
               <span className="tabular-nums">
                 {t("reminderRemovalProgress", { count: pendingRemovalCount })}
               </span>
-            </div>
+            </Alert>
           )}
           {enabledReminderCategories.length === 0 ? (
-            <EmptyState art="bell" inline title={t("noActiveReminders")} />
+            <EmptyState art="schedule" inline title={t("noActiveReminders")} />
           ) : (
             <ul className="divide-border divide-y">
               {enabledReminderCategories.map((category) => {
-                const label = categoryLabel(category, scheduleItems, t);
+                const label = categoryLabel(category, scheduleItems, t, language);
                 const removalState = removalStates[category];
                 return (
                   <li
@@ -721,13 +717,14 @@ export function PreferencesTab() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {(removalState === "queued" || removalState === "removing") && (
-                        <span className="text-muted-foreground inline-flex items-center gap-(--space-related) text-xs">
+                        <span className="inline-flex items-center gap-(--space-related) type-meta">
                           <Spinner className="size-3.5" />
                           {t(removalState === "queued" ? "removalQueued" : "removingReminder")}
                         </span>
                       )}
                       <Button
                         variant="ghost"
+                        size="xs"
                         disabled={busy || removalState === "queued" || removalState === "removing"}
                         onClick={() => enqueueReminderRemoval(category, prefs.channels)}
                         loading={busy}

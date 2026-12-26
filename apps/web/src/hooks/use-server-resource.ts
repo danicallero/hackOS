@@ -8,9 +8,12 @@ import {
   type ServerStateKey,
   serverStateEpoch,
   subscribeServerStateEpoch,
+  subscribeServerStateLanguage,
   subscribeServerStateWrites,
   writeServerState,
 } from "@/lib/server-state";
+
+const notReading = async () => ({ error: null });
 
 type Result<T> = { stamp: string; data: T | null; error: unknown };
 
@@ -21,13 +24,20 @@ type Result<T> = { stamp: string; data: T | null; error: unknown };
 export function useServerResource<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
-  { enabled = true }: { enabled?: boolean } = {},
+  {
+    enabled = true,
+    namedByAccount = false,
+  }: {
+    enabled?: boolean;
+    /** H50: the API writes its names in the account's language, so a change reads it again. */
+    namedByAccount?: boolean;
+  } = {},
 ): {
   data: T | null;
   error: unknown;
   loading: boolean;
   /** For a person's Retry or a local mutation: a failure returns to the loading state. */
-  reload: () => void;
+  reload: () => Promise<{ error: unknown }>;
   /**
    * For realtime signals: whatever is on screen, a failure included, stays until the new result,
    * because steady events would otherwise keep the view on its skeleton (H55).
@@ -40,7 +50,7 @@ export function useServerResource<T>(
   const keyValue = JSON.stringify(key);
   const stamp = `${epoch}:${keyValue}`;
   const [result, setResult] = useState<Result<T> | null>(null);
-  const readRef = useRef<() => void>(() => undefined);
+  const readRef = useRef<() => Promise<{ error: unknown }>>(notReading);
   const fetcherRef = useRef(fetcher);
   const keyRef = useRef(key);
   useEffect(() => {
@@ -53,27 +63,28 @@ export function useServerResource<T>(
     let cancelled = false;
     // A reload adds a read and never cancels the one in flight: with steady events none would
     // ever finish (H55).
-    const read = () => {
+    const read = () =>
       readServerState(keyRef.current, (signal) => fetcherRef.current(signal)).then(
         (data) => {
           if (!cancelled) setResult({ stamp, data, error: null });
+          return { error: null };
         },
         (error) => {
-          if (cancelled) return;
+          if (cancelled) return { error };
           // Data already on screen survives a failed revalidation.
           setResult((prev) => {
             const kept =
               prev?.stamp === stamp ? prev.data : (peekServerState<T>(keyRef.current) ?? null);
             return { stamp, data: kept, error: kept === null ? error : null };
           });
+          return { error };
         },
       );
-    };
     readRef.current = read;
-    read();
+    void read();
     return () => {
       cancelled = true;
-      readRef.current = () => undefined;
+      readRef.current = notReading;
     };
   }, [stamp, enabled]);
 
@@ -85,18 +96,23 @@ export function useServerResource<T>(
     [keyValue, stamp],
   );
 
-  const refresh = useCallback(() => {
+  const revalidate = useCallback(() => {
     expireServerState(keyRef.current);
-    readRef.current();
+    return readRef.current();
   }, []);
+  const refresh = useCallback(() => void revalidate(), [revalidate]);
+  useEffect(
+    () => (namedByAccount ? subscribeServerStateLanguage(refresh) : undefined),
+    [namedByAccount, refresh],
+  );
 
   const reload = useCallback(() => {
     const currentStamp = `${serverStateEpoch()}:${JSON.stringify(keyRef.current)}`;
     setResult((current) =>
       current?.stamp === currentStamp && current.data !== null ? current : null,
     );
-    refresh();
-  }, [refresh]);
+    return revalidate();
+  }, [revalidate]);
 
   const mutate = useCallback((data: T) => {
     writeServerState(keyRef.current, data);

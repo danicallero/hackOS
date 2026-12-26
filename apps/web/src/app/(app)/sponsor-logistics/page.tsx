@@ -72,11 +72,11 @@ function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) 
         title={t("couldNotLoadYourEnterprise")}
         description={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
         error={error}
-        onRetry={transient ? () => void refetch() : undefined}
+        onRetry={transient ? () => refetch() : undefined}
       />
     );
   }
-  if (data.length === 0) return <PageState art="shop" title={t("notInAnyEnterprise")} />;
+  if (data.length === 0) return <PageState art="stand" title={t("notInAnyEnterprise")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
   if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;

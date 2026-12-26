@@ -137,3 +137,37 @@ test("standard account form validates before submit and again after correction",
   await signIn.email.blur();
   await expect(signIn.email).toHaveAttribute("aria-invalid", "false");
 });
+
+for (const path of ["/login", "/signup"])
+  test(`${path} keeps its height when its fields fail, and no message covers the next field`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+    await page.goto(path);
+    const form = page.locator("main form");
+    await expect(form).toBeVisible();
+    const height = () => form.evaluate((element) => element.getBoundingClientRect().height);
+    const before = await height();
+    await form.locator("input").first().focus();
+    await form.locator("input").first().blur();
+    await expect(form.locator("[data-slot=form-message]")).toHaveCount(0);
+    await form.locator("button[type=submit]").click();
+    await expect(form.locator("[data-slot=form-message]").first()).toBeVisible();
+    expect(await height()).toBeCloseTo(before, 1);
+    const overlaps = await form.evaluate((element) => {
+      const boxes = [...element.querySelectorAll("label, input, button")].map((node) =>
+        node.getBoundingClientRect(),
+      );
+      return [...element.querySelectorAll("[data-slot=form-message]")].filter((message) => {
+        const own = message.getBoundingClientRect();
+        return boxes.some(
+          (box) =>
+            box.top < own.bottom &&
+            box.bottom > own.top &&
+            box.left < own.right &&
+            box.right > own.left,
+        );
+      }).length;
+    });
+    expect(overlaps).toBe(0);
+  });

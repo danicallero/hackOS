@@ -68,7 +68,7 @@ Like Schedule, its tab pages keep the plain page background. Only an opened requ
 
 The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge.
 
-The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; no custom blur band), with the compact title revealed by scroll offset (`useNameReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
+The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; a custom band only beside a side column, see [Detail bar titles](./ui.md#detail-bar-titles)), with the compact title revealed by scroll offset (`useNameReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
  The request creator is the form card (`RisingFormCard` + `FormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
 
 ## Opening hours (H64)
@@ -128,13 +128,15 @@ line; today's line carries a hairline at the current time. Editing happens in th
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
 for eligible helpers, as a **Help desk** section under the card (there is no separate help desk page: `/helper-profile` is the same
 screen, or only the section plus Sign out for an accepted mentor without event
-access). The checkmark saves the card; the help desk settings are always live. The role
+access). The card and the help desk settings both save themselves. The role
 renders as an accent pill.
 
 Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
-switch on, and the screen mirrors it; unpublishing leaves sharing as is); one
+switch on, and the screen mirrors it; unpublishing leaves sharing as is). It also sets
+`published` on `/api/me/mentor-profile` (`lib/mentor-profile.ts`), as the web does: the onboarding's
+mentor step is done only with that one. Then one
 "Request alerts" select (H66) over the stored pair, shown when there is more than one
 option: every challenge (`ownChallengesOnly` off, `challengeIds` cleared), only the
 company's challenges (representatives only: `ownChallengesOnly` on, the stored list
@@ -157,7 +159,8 @@ hour, and touching a stretch opens it; the sheet sets one stretch by clock
 named beside it), with Remove for a saved one. There is no dragging. Nobody can
 be available before the hacking time (checked on the client and by the API). Saves
 are optimistic (controls never disable or fade while one is in flight, so toggles
-do not flicker); the server's last answer replaces the guess.
+do not flicker) and go out one after another (`lib/use-optimistic-writes.ts`): a refused
+change takes back only itself.
 
 ## Support team directory (H63)
 
@@ -192,7 +195,7 @@ full-height bar is an hour inside the event with nobody, and a line marks now.
 
 ## Native chrome and building blocks
 
-The tab root uses the shared fixed title (`fixedScrollHeaderOptions`, [shell](./shell.md)); pushed pages and sheets retain their native titles. Every help desk page and sheet uses one header
+`HelpPage` is a [`TitledPage`](./ui.md#page-titles), on the tab root and on pushed pages; sheets retain their native titles. Every help desk page and sheet uses one header
 configuration, the People/Account one: a transparent native header with the
 soft scroll-edge effect, no `headerStyle` color and no custom blur, with the
 `ScrollView` as the screen's direct child. Sheets (`new-request`,

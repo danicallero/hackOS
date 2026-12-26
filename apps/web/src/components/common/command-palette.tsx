@@ -145,7 +145,7 @@ export function CommandPalette() {
                     >
                       <Icon aria-hidden="true" />
                       {t(item.title)}
-                      <span className="ml-auto truncate text-xs text-muted-foreground">
+                      <span className="ml-auto truncate type-meta">
                         {item.via ? `${t(parent.title)} › ${t(item.via)}` : t(parent.title)}
                       </span>
                     </CommandItem>
@@ -156,7 +156,7 @@ export function CommandPalette() {
       </CommandList>
       <ul
         aria-label={t("keyboardShortcuts")}
-        className="flex flex-wrap gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground"
+        className="flex flex-wrap gap-x-4 gap-y-1 border-t px-3 py-2 type-meta"
       >
         {HINTED_SHORTCUTS.map((id) => (
           <li key={id} className="flex items-center gap-(--space-related)">

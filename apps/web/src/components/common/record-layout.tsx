@@ -25,12 +25,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
   const facts = Children.toArray(children).filter((fact) => fact !== "");
   if (facts.length === 0) return null;
   return (
-    <ul
-      className={cn(
-        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-meta leading-5",
-        className,
-      )}
-    >
+    <ul className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 type-meta", className)}>
       {facts.map((fact) => (
         <li
           key={isValidElement(fact) ? fact.key : String(fact)}
@@ -79,17 +74,19 @@ export function RecordLayout({
       <div className={cn("relative z-raised min-w-0", aside && !wide && "@container/record")}>
         <div
           className={cn(
-            "grid min-w-0 items-start gap-(--page-section-gap)",
+            "grid min-w-0 items-start gap-x-(--column-gap) gap-y-(--page-section-gap)",
             aside &&
               (wide
                 ? "lg:grid-cols-[minmax(0,1fr)_360px]"
                 : "lg:grid-cols-[minmax(0,760px)_360px]"),
           )}
         >
-          {/* A property row pads its text 6px; pulling the panel up levels its first row with the
-            main column (docs/design-web.md, side-by-side columns). */}
+          {/* Levels the first 32px property row with the main column's first line, a 36px control or
+            heading (docs/design-web.md, side-by-side columns). */}
           {aside && (
-            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
+            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
+              {aside}
+            </aside>
           )}
           <div
             className={cn(

@@ -31,7 +31,6 @@ export const topicQuery = z.object({
   available: z.enum(["1", "true"]).optional(),
 });
 export const topicBody = z.object({ name: line(60) });
-export const mergeBody = z.object({ targetId: id });
 
 export const helperProfileBody = z.strictObject({
   published: z.boolean(),
@@ -71,27 +70,28 @@ export const helperQuery = z.object({
     .transform((v) => v === "true"),
 });
 
-export const createRequestBody = z
-  .object({
-    description: multiline(500),
-    location: line(120),
-    topicIds: z.array(id).max(5),
-    other: z.boolean(),
-    challengeId: id.nullable().optional(),
-    preferSponsor: z.boolean().default(false),
-  })
-  .refine((v) => v.other || v.topicIds.length > 0, {
-    message: "Choose at least one topic or Other",
-    path: ["topicIds"],
-  })
+const requestFields = z.object({
+  description: multiline(500),
+  location: line(120),
+  topicIds: z.array(id).max(5),
+  other: z.boolean(),
+  challengeId: id.nullable().optional(),
+  preferSponsor: z.boolean().optional(),
+});
+const hasTopic = (v: { other: boolean; topicIds: number[] }) => v.other || v.topicIds.length > 0;
+const topicRequired = { message: "Choose at least one topic or Other", path: ["topicIds"] };
+
+export const createRequestBody = requestFields
+  .extend({ preferSponsor: z.boolean().default(false) })
+  .refine(hasTopic, topicRequired)
   .refine((v) => !v.preferSponsor || v.challengeId != null, {
     message: "Choose a challenge before preferring its sponsor",
     path: ["challengeId"],
   });
 export type CreateRequestInput = z.infer<typeof createRequestBody>;
 
-/** H64: an edit resends the whole request, so it answers to the same rules. */
-export const editRequestBody = createRequestBody;
+/** H64: the challenge an edit leaves out is the stored one, so its rule is checked in `editRequest`. */
+export const editRequestBody = requestFields.refine(hasTopic, topicRequired);
 export type EditRequestInput = z.infer<typeof editRequestBody>;
 
 export const claimBody = z.discriminatedUnion("mode", [

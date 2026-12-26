@@ -20,9 +20,9 @@ export const space = {
 } as const;
 
 /**
- * One radius per role: `control` for buttons and fields, `container` for
+ * One radius per role: `control` for fields, `container` for
  * inset-grouped sections and cards, `sheet` for large floating surfaces,
- * `full` for capsules. Always paired with `borderCurve: "continuous"`.
+ * `full` for buttons and badges, as capsules. Always paired with `borderCurve: "continuous"`.
  */
 export const radius = {
   chip: 10,
@@ -91,6 +91,9 @@ export const pressed = {
   /** Filled controls shrink slightly and dim. */
   scale: 0.96,
   filledOpacity: 0.9,
+  /** A round button is small, so it shrinks more, and its whole circle takes the symbol's color. */
+  circleScale: 0.9,
+  circleHighlight: 0.2,
   /** Disabled controls. */
   disabledOpacity: 0.45,
 } as const;
@@ -101,6 +104,8 @@ export const pointer = {
   hoverOpacity: 0.8,
   /** Filled controls and cards under the cursor. */
   hoverFilledOpacity: 0.94,
+  /** The circle of a round button under the cursor. */
+  circleHighlight: 0.08,
   /** Keyboard focus ring, drawn in `colors.accent`. */
   focusRingWidth: 2,
   focusRingOffset: 2,

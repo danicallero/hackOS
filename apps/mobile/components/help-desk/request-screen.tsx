@@ -1,14 +1,16 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useRef, useState } from "react";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { washSurface } from "@/components/activity-hero";
+import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";
+import { ExpandableText } from "@/components/expandable-text";
 import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions, type HeaderButton } from "@/components/header-actions";
 import { AndroidHeaderButton } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
+import { PageTitle } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -16,23 +18,19 @@ import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
 import { confirmDestructive, promptAlert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import type { DirectoryEntry } from "@/lib/directory";
-import {
-  type HelpRequest,
-  helpMutation,
-  type MeetingMode,
-  shortMoment,
-  toolbarInset,
-} from "@/lib/help-desk";
+import { type HelpRequest, type MeetingMode, shortMoment, toolbarInset } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { seedPeople, seedRequester } from "@/lib/profile-seed";
+import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
-import { MarkdownText } from "./markdown-text";
-import { HelpPage } from "./primitives";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { HelpRequestPage, useRequestPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
-import { HelpScrollContext } from "./surface";
 
 type Action = "claim" | "release" | "resolve" | "cancel";
 
@@ -45,9 +43,7 @@ export function HelpRequestScreen() {
   const path = `/api/helpdesk/requests/${encodeURIComponent(id)}`;
   const result = useHelpResource<HelpRequest & { requesterProfile?: DirectoryEntry | null }>(path);
   const request = result.data;
-  // Android has no text prompt: "Meet elsewhere" opens an inline field instead.
   const [busy, setBusy] = useState<Action | null>(null);
-  const [error, setError] = useState<Error | null>(null);
 
   // A ref, not just state: two taps in one frame both see the old `busy` (H66 retries).
   const pending = useRef(false);
@@ -55,10 +51,9 @@ export function HelpRequestScreen() {
     if (pending.current) return;
     pending.current = true;
     setBusy(action);
-    setError(null);
     try {
       result.setData(
-        await helpMutation<HelpRequest>(
+        await apiMutation<HelpRequest>(
           `${path}/${action}`,
           action === "claim"
             ? mode === "meet_at"
@@ -73,12 +68,10 @@ export function HelpRequestScreen() {
         (cause.code === "help_request_already_claimed" ||
           (cause.details as { code?: string } | undefined)?.code ===
             "help_request_already_claimed");
-      setError(
-        conflict
-          ? new Error(t("helpClaimConflict"))
-          : cause instanceof Error
-            ? cause
-            : new Error(String(cause)),
+      showFailure(
+        cause,
+        conflict ? t("helpClaimConflict") : apiErrorText(cause, t, t("changesNotSaved")),
+        () => void act(action, mode, meetingLocation),
       );
       if (cause instanceof ApiError && cause.status === 409) await result.load();
     } finally {
@@ -132,7 +125,7 @@ export function HelpRequestScreen() {
         ...(request.cancelledAt ? [{ label: t("helpCancelled"), at: request.cancelledAt }] : []),
       ]
     : [];
-  const tiles: TileProps[] = request
+  const tiles: ActionTileProps[] = request
     ? [
         ...(request.viewer.canEdit
           ? [
@@ -177,7 +170,9 @@ export function HelpRequestScreen() {
         ...(request.queuePosition
           ? [{ label: t("helpPosition"), value: `#${request.queuePosition}`, numeric: true }]
           : []),
-        ...(request.preferSponsor ? [{ label: t("helpPreferSponsor"), value: t("yesLabel") }] : []),
+        ...(request.preferSponsor
+          ? [{ label: t("helpDeskPreferSponsor"), value: t("yesLabel") }]
+          : []),
         ...(request.topics.length
           ? [
               {
@@ -200,26 +195,23 @@ export function HelpRequestScreen() {
   const requesterPhoto =
     request?.requesterProfile?.photoUrl ?? (requesterId ? `/api/users/${requesterId}/photo` : null);
   return (
-    <HelpPage
+    <HelpRequestPage
       title={t("helpRequestTitle")}
-      inlineTitle
-      tinted
-      hero={{
-        tone:
-          request?.status === "resolved"
-            ? "resolved"
-            : request?.status === "cancelled"
-              ? "cancelled"
-              : "live",
-      }}
-      floatingTitle={{
-        title: t("helpRequestTitle"),
-        subtitle: status ? t(status.label) : undefined,
-        // Room for the bar's action pill, so the title ends before it.
-        end: glass
+      tone={
+        request?.status === "resolved"
+          ? "resolved"
+          : request?.status === "cancelled"
+            ? "cancelled"
+            : "live"
+      }
+      subtitle={status ? t(status.label) : undefined}
+      // Room for the bar's action pill, so the title ends before it.
+      barEnd={
+        glass
           ? toolbarInset({ icons: pillTiles.length, labelWidth: prominent ? labelWidth : 0 })
-          : undefined,
-      }}
+          : undefined
+      }
+      besideBarItems={glass && prominent}
       refresh={() => result.load()}
       trailing={
         !glass && prominent ? (
@@ -242,7 +234,7 @@ export function HelpRequestScreen() {
         ) : undefined
       }
     >
-      {result.loading && !request && !result.error ? <DetailSkeleton /> : null}
+      {result.loading && !request && !result.error ? <RequestSkeleton /> : null}
       <RequestFeedback error={result.error} onRetry={() => void result.load()} />
       {request && glass && prominent ? (
         <Text
@@ -266,8 +258,7 @@ export function HelpRequestScreen() {
       ) : null}
       {request && status ? (
         <>
-          <HelpHeadFade>
-            <HelpTitleText>{t("helpRequestTitle")}</HelpTitleText>
+          <RequestHead title={t("helpRequestTitle")}>
             <View accessible accessibilityLabel={t(status.label)} style={{ gap: space.hair }}>
               <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
                 <SymbolView
@@ -281,18 +272,18 @@ export function HelpRequestScreen() {
                 </Text>
               </View>
             </View>
-          </HelpHeadFade>
+          </RequestHead>
 
           {!status.closed && tiles.length ? (
-            <View style={{ flexDirection: "row", gap: space.sm }}>
+            <ActionTiles>
               {tiles.map((tile, index) => (
                 <ActionTile key={tile.label} {...tile} primary={index === 0 && !tile.destructive} />
               ))}
-            </View>
+            </ActionTiles>
           ) : null}
           {request.description.trim() ? (
             <DetailSection title={t("helpDescription")}>
-              <ExpandableText text={request.description.trim()} />
+              <ExpandableText markdown lines={10} text={request.description.trim()} />
             </DetailSection>
           ) : null}
 
@@ -412,56 +403,13 @@ export function HelpRequestScreen() {
               </View>
             </DetailSection>
           ) : null}
-
-          <RequestFeedback error={error} message={error?.message} />
         </>
       ) : null}
-    </HelpPage>
+    </HelpRequestPage>
   );
 }
 
-interface TileProps {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-  primary?: boolean;
-}
-
-/** One of up to three equal actions under the status: the icon over its label, the first one solid. */
-function ActionTile({ icon, label, onPress, disabled, destructive, primary }: TileProps) {
-  const ink = primary ? colors.background : destructive ? colors.destructive : colors.label;
-  return (
-    <PressableFeedback
-      feedback="scale"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: primary ? colors.label : (washSurface ?? colors.surface),
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flex: 1,
-        gap: space.xs,
-        justifyContent: "center",
-        minHeight: 64,
-        opacity: disabled ? 0.5 : 1,
-        padding: space.md,
-      }}
-    >
-      <SymbolView name={icon} tintColor={ink} size={22} accessible={false} />
-      <Text numberOfLines={1} style={{ ...type.footnote, fontWeight: "600", color: ink }}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
-function DetailSkeleton() {
+function RequestSkeleton() {
   return (
     <SkeletonGroup>
       <View style={{ gap: space.sm }}>
@@ -498,7 +446,8 @@ function FactRow({
   value: string;
   numeric?: boolean;
 }) {
-  const stacked = value.length > 32;
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const stacked = accessibilityText || value.length > 32;
   return (
     <View
       accessible
@@ -533,18 +482,14 @@ function FactRow({
   );
 }
 
-function HelpHeadFade({ children }: { children: ReactNode }) {
-  const { progress } = useContext(HelpScrollContext);
-  const fade = useLargeTitleFade(progress);
-  return <Animated.View style={[{ gap: space.sm }, fade]}>{children}</Animated.View>;
-}
-
-function HelpTitleText({ children }: { children: ReactNode }) {
-  const { nameRef } = useContext(HelpScrollContext);
+function RequestHead({ title, children }: { title: string; children: ReactNode }) {
+  const page = useRequestPage();
+  const fade = useLargeTitleFade(page.progress);
   return (
-    <Text accessibilityRole="header" ref={nameRef} style={{ ...type.title, color: colors.label }}>
-      {children}
-    </Text>
+    <View style={{ gap: space.sm }}>
+      <PageTitle page={page} title={title} kind="name" />
+      <Animated.View style={fade}>{children}</Animated.View>
+    </View>
   );
 }
 
@@ -575,7 +520,7 @@ function PersonLine({
       {onPress ? (
         <SymbolView
           name="chevron.right"
-          tintColor={colors.tertiaryLabel}
+          tintColor={colors.washTertiaryLabel}
           size={12}
           weight="semibold"
           accessible={false}
@@ -607,37 +552,6 @@ function PersonLine({
   );
 }
 
-const CLAMPED_LINES = 10;
-
-function ExpandableText({ text }: { text: string }) {
-  const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const [clamped, setClamped] = useState(false);
-  return (
-    <View style={{ gap: space.xs, paddingVertical: space.md }}>
-      <MarkdownText
-        text={text}
-        numberOfLines={open ? undefined : CLAMPED_LINES}
-        onTextLayout={(event) => {
-          if (!open) setClamped(event.nativeEvent.lines.length > CLAMPED_LINES);
-        }}
-      />
-      {clamped && !open ? (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={t("helpMore")}
-          onPress={() => setOpen(true)}
-        >
-          <Text style={{ ...type.subhead, fontWeight: "600", color: colors.accent }}>
-            {t("helpMore")}
-          </Text>
-        </PressableFeedback>
-      ) : null}
-    </View>
-  );
-}
-
 /**
  * The bar's right side on iOS 26 glass: once the tile row has scrolled away its actions gather
  * in one grouped pill, beside the page's prominent Claim or Mark resolved.
@@ -650,7 +564,7 @@ function RequestToolbar({
   onClaim,
   onResolve,
 }: {
-  tiles: TileProps[];
+  tiles: ActionTileProps[];
   canClaim: boolean;
   canResolve: boolean;
   busy: boolean;
@@ -658,47 +572,50 @@ function RequestToolbar({
   onResolve: () => void;
 }) {
   const { t } = useLocale();
-  const { titleShown } = useContext(HelpScrollContext);
+  const { shown: titleShown } = useRequestPage();
   const pill = titleShown ? tiles.filter((tile) => !tile.primary || !(canClaim || canResolve)) : [];
   if (!pill.length && !canClaim && !canResolve) return null;
   return (
-    <Stack.Toolbar placement="right">
-      {pill.map((tile) => (
-        <Stack.Toolbar.Button
-          key={tile.label}
-          icon={tile.icon as ComponentProps<typeof Stack.Toolbar.Button>["icon"]}
-          accessibilityLabel={tile.label}
-          disabled={tile.disabled}
-          onPress={tile.onPress}
-        />
-      ))}
-      {pill.length && (canClaim || canResolve) ? <Stack.Toolbar.Spacer width={8} /> : null}
-      {canClaim ? (
-        <Stack.Toolbar.Menu
-          variant="prominent"
-          accessibilityLabel={t("helpClaim")}
-          disabled={busy}
-          title={t("helpClaim")}
-        >
-          <Stack.Toolbar.Label>{t("helpClaimShort")}</Stack.Toolbar.Label>
-          <Stack.Toolbar.MenuAction icon="figure.walk" onPress={() => onClaim("on_my_way")}>
-            {t("helpOnWay")}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="mappin.and.ellipse" onPress={() => onClaim("meet_at")}>
-            {t("helpMeetElsewhere")}
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      ) : canResolve ? (
-        <Stack.Toolbar.Menu
-          variant="prominent"
-          accessibilityLabel={t("helpResolve")}
-          disabled={busy}
-          title={t("helpResolve")}
-        >
-          <Stack.Toolbar.Label>{t("helpResolveShort")}</Stack.Toolbar.Label>
-          <Stack.Toolbar.MenuAction onPress={onResolve}>{t("confirm")}</Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      ) : null}
-    </Stack.Toolbar>
+    <HeaderActions
+      right={[
+        ...pill.map((tile) => ({
+          icon: tile.icon as HeaderButton["icon"],
+          label: tile.label,
+          disabled: tile.disabled,
+          onPress: tile.onPress,
+        })),
+        pill.length > 0 && (canClaim || canResolve) && "gap",
+        canClaim && {
+          icon: "hand.raised",
+          label: t("helpClaim"),
+          text: t("helpClaimShort"),
+          prominent: true,
+          disabled: busy,
+          menu: [
+            {
+              id: "on_my_way",
+              title: t("helpOnWay"),
+              icon: "figure.walk",
+              onPress: () => onClaim("on_my_way"),
+            },
+            {
+              id: "meet_at",
+              title: t("helpMeetElsewhere"),
+              icon: "mappin.and.ellipse",
+              onPress: () => onClaim("meet_at"),
+            },
+          ],
+        },
+        !canClaim &&
+          canResolve && {
+            icon: "checkmark",
+            label: t("helpResolve"),
+            text: t("helpResolveShort"),
+            prominent: true,
+            disabled: busy,
+            menu: [{ id: "confirm", title: t("confirm"), onPress: onResolve }],
+          },
+      ]}
+    />
   );
 }

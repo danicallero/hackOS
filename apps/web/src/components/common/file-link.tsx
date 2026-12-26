@@ -3,6 +3,7 @@
 // H12: application uploads are private, so the link goes through the API proxy, which re-checks the
 // caller (owner or staff) on every request and makes a shared URL useless.
 
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -38,6 +39,8 @@ export function FileLink({
           {t("viewFileLabel")}
         </>
       )}
+      <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="sr-only"> {t("opensInNewTab")}</span>
     </a>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from "./scanner-db";
 import { synchronizeScanner } from "./scanner-sync";
 import type { PendingScan, ScannerSnapshot, ScannerSyncErrorEntry } from "./scanner-types";
+import { toError } from "./to-error";
 
 /** Sync stopped retrying automatically after this many straight failures. */
 const MAX_AUTO_RETRIES = 3;
@@ -62,10 +63,6 @@ interface ScannerSyncSnapshot {
   clockSkewMs: number | null;
 }
 
-function asLocalError(cause: unknown): Error {
-  return cause instanceof Error ? cause : new Error("Local scanner storage failed");
-}
-
 function initialSnapshot(): ScannerSyncSnapshot {
   return {
     syncing: false,
@@ -96,6 +93,7 @@ class ScannerSyncStore {
   // `sync()` directly, e.g. from a "retry" button) always goes through
   // regardless of this flag.
   private autoRetryPaused = false;
+  private pendingSave: Promise<Error | null> | null = null;
 
   constructor(ownerUserId: number) {
     this.ownerUserId = ownerUserId;
@@ -122,7 +120,7 @@ class ScannerSyncStore {
       ]);
       this.setState({ lastSync: meta.lastSync, queue: scans, errorHistory: errors });
     } catch (cause) {
-      if (this.state.localError === null) this.setState({ localError: asLocalError(cause) });
+      if (this.state.localError === null) this.setState({ localError: toError(cause) });
     }
   };
 
@@ -134,10 +132,12 @@ class ScannerSyncStore {
       this.autoRetryPaused = false;
       this.setState({
         serverSnapshot: result.snapshot,
-        localError: result.localError,
+        // A save still running has not failed: what was known before it stands until it ends.
+        localError: result.pendingSave ? this.state.localError : result.localError,
         error: null,
         autoRetryPaused: false,
       });
+      this.followSave(result.pendingSave);
       return result.snapshot;
     } catch (cause) {
       const conflict =
@@ -163,6 +163,17 @@ class ScannerSyncStore {
       this.setState({ clockSkewMs: getClockSkewMs(), syncing: false });
     }
   };
+
+  private followSave(save: Promise<Error | null> | null) {
+    if (save === this.pendingSave) return;
+    this.pendingSave = save;
+    void save?.then((localError) => {
+      if (this.pendingSave !== save) return;
+      this.pendingSave = null;
+      this.setState({ localError });
+      void this.refreshLocal();
+    });
+  }
 
   retryFailed = async (): Promise<void> => {
     await retryFailedScans(this.ownerUserId);

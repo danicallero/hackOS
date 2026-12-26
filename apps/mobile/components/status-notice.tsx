@@ -1,13 +1,23 @@
 import { useIsFocused } from "expo-router";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { PixelRatio, StyleSheet, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
+import { useInk } from "@/components/form-ink";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { formatLastUpdate } from "@/lib/format-date";
 import { useLocale } from "@/lib/i18n";
-import { radius, type } from "@/theme";
-import { colors } from "@/theme/colors";
+import { radius, space, type } from "@/theme";
 
 const FAILED_VISIBLE_MS = 3000;
 // An instant failure must still look like an attempt.
@@ -75,8 +85,6 @@ function StatusNotice({
   actionLabel: string;
   onAction?: Action;
 }) {
-  // The theme tokens are module-level: subscribe so a live light/dark switch repaints the notice.
-  useColorScheme();
   const key = `${tone}:${text}`;
   const state = useSyncExternalStore(
     subscribeAttempts,
@@ -85,8 +93,14 @@ function StatusNotice({
   );
 
   const error = tone === "error";
-  const color = error ? colors.onDestructiveSurface : colors.secondaryLabel;
+  const ink = useInk();
+  const color = error ? ink.label : ink.secondaryLabel;
   const textStyle = [type.footnote, { color }];
+  // Beside a fraction of a pixel, Android measures the text narrower than it draws it, and one that
+  // just fits on a line kept the height of two (#2004).
+  const inset = PixelRatio.roundToNearestPixel(14);
+  const iconSize = PixelRatio.roundToNearestPixel(14);
+  const gap = PixelRatio.roundToNearestPixel(space.sm);
   return (
     <View
       accessibilityLiveRegion={error ? "assertive" : "polite"}
@@ -94,46 +108,59 @@ function StatusNotice({
       style={{
         alignItems: "center",
         alignSelf: "stretch",
-        backgroundColor: error ? colors.destructiveSurface : colors.hover,
+        backgroundColor: ink.fill,
         borderCurve: "continuous",
         borderRadius: radius.sheet,
         flexDirection: "row",
-        gap: 8,
+        gap,
         marginBottom: 4,
         minHeight: 36,
-        paddingHorizontal: 14,
+        paddingHorizontal: inset,
         paddingVertical: 8,
       }}
     >
-      <SymbolView name={icon} size={14} tintColor={color} accessible={false} />
-      <Text selectable style={[textStyle, { flex: 1 }]}>
-        {text}
-      </Text>
-      {onAction ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel}
-          accessibilityState={{ busy: state === "loading" }}
-          disabled={state !== "idle"}
-          hitSlop={8}
-          onPress={() => void runAttempt(key, onAction)}
-          style={{ alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={[textStyle, { fontWeight: "600", opacity: state === "idle" ? 1 : 0 }]}>
-            {actionLabel}
-          </Text>
-          {state === "loading" ? (
-            <View pointerEvents="none" style={styles.overlay}>
-              <AppActivityIndicator size={14} />
-            </View>
-          ) : null}
-          {state === "failed" ? (
-            <View pointerEvents="none" style={styles.overlay}>
-              <SymbolView name="xmark.circle.fill" size={14} tintColor={colors.destructive} />
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
+      <SymbolView
+        name={icon}
+        size={iconSize}
+        tintColor={error ? ink.destructive : color}
+        accessible={false}
+      />
+      <TitleLine
+        style={{ flex: 1 }}
+        trailing={
+          onAction ? (
+            <PressableFeedback
+              accessibilityRole="button"
+              accessibilityLabel={actionLabel}
+              accessibilityState={{ busy: state === "loading" }}
+              disabled={state === "loading"}
+              hitSlop={8}
+              onPress={() => {
+                if (state === "idle") void runAttempt(key, onAction);
+              }}
+              style={{ alignItems: "center", justifyContent: "center" }}
+            >
+              <Text style={[textStyle, { fontWeight: "600", opacity: state === "idle" ? 1 : 0 }]}>
+                {actionLabel}
+              </Text>
+              {state === "loading" ? (
+                <View pointerEvents="none" style={styles.overlay}>
+                  <AppActivityIndicator color={color} size={14} />
+                </View>
+              ) : null}
+              {state === "failed" ? (
+                <View pointerEvents="none" style={styles.overlay}>
+                  <SymbolView name="xmark.circle.fill" size={14} tintColor={ink.destructive} />
+                </View>
+              ) : null}
+            </PressableFeedback>
+          ) : null
+        }
+      >
+        <Text selectable style={textStyle}>
+          {text}
+        </Text>
+      </TitleLine>
     </View>
   );
 }
@@ -150,17 +177,26 @@ const styles = StyleSheet.create({
   },
 });
 
-// One notice per visible screen, however many requests failed. Every mounted notice
+// One notice per visible surface, however many requests failed. Every mounted notice
 // registers here; a single one renders, and when the device is offline it speaks for
 // the failed loads too (no connection is their cause), its action retrying them all.
 interface Slot {
   id: number;
+  surface: symbol | null;
   tone: Tone;
   icon: SymbolViewProps["name"];
   text: string;
   actionLabel: string;
   action: { current?: Action };
 }
+const SurfaceContext = createContext<symbol | null>(null);
+
+/** What is drawn over a page hides the page's notice, so it shows one of its own (H28, H55). */
+export function NoticeSurface({ children }: { children: ReactNode }) {
+  const [surface] = useState(() => Symbol("notice surface"));
+  return <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>;
+}
+
 const slots: Slot[] = [];
 const slotListeners = new Set<() => void>();
 let slotVersion = 0;
@@ -186,7 +222,7 @@ function useScreenFocused(): boolean {
   }
 }
 
-function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }): {
+function useNoticeSlot(slot: Omit<Slot, "id" | "surface" | "action"> & { action?: Action }): {
   tone: Tone;
   icon: SymbolViewProps["name"];
   text: string;
@@ -194,6 +230,7 @@ function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }):
   action?: Action;
 } | null {
   const id = useRef(++nextId).current;
+  const surface = useContext(SurfaceContext);
   const focused = useScreenFocused();
   const action = useRef<Action | undefined>(slot.action);
   action.current = slot.action;
@@ -202,25 +239,26 @@ function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }):
   // shows a frame without its notice (that frame was the jump).
   useLayoutEffect(() => {
     if (!focused) return;
-    const entry: Slot = { id, tone, icon, text, actionLabel, action };
+    const entry: Slot = { id, surface, tone, icon, text, actionLabel, action };
     slots.push(entry);
     emitSlots();
     return () => {
       slots.splice(slots.indexOf(entry), 1);
       emitSlots();
     };
-  }, [focused, id, tone, icon, text, actionLabel]);
+  }, [focused, id, surface, tone, icon, text, actionLabel]);
   useSyncExternalStore(
     subscribeSlots,
     () => slotVersion,
     () => 0,
   );
-  const owner = slots.find((entry) => entry.tone === "offline") ?? slots[0];
+  const shown = slots.filter((entry) => entry.surface === surface);
+  const owner = shown.find((entry) => entry.tone === "offline") ?? shown[0];
   if (!owner) return null;
   // The representative's own element renders it; the rest stay silent.
-  const representative = slots.find((entry) => entry.tone === owner.tone) ?? owner;
+  const representative = shown.find((entry) => entry.tone === owner.tone) ?? owner;
   if (representative.id !== id) return null;
-  const actions = slots.map((entry) => entry.action);
+  const actions = shown.map((entry) => entry.action);
   const anyAction = actions.some((ref) => ref.current);
   return {
     tone: representative.tone,
@@ -259,8 +297,24 @@ export function OfflineNotice({
   return view ? <StatusNotice {...view} onAction={view.action} /> : null;
 }
 
-export function InfoNotice({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
-  return <StatusNotice tone="offline" icon={icon} text={text} actionLabel="" />;
+export function InfoNotice({
+  icon,
+  text,
+  action,
+}: {
+  icon: SymbolViewProps["name"];
+  text: string;
+  action?: { label: string; onPress: Action };
+}) {
+  return (
+    <StatusNotice
+      tone="offline"
+      icon={icon}
+      text={text}
+      actionLabel={action?.label ?? ""}
+      onAction={action?.onPress}
+    />
+  );
 }
 
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: Action }) {

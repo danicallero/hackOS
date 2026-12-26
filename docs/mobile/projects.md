@@ -4,8 +4,8 @@ Shared project rules: [`projects.md`](../projects.md). The queue screen also ser
 
 ## My Projects (H16-H20, H38, H60; #1011)
 
-The existing personal `queue` tab and overflow route now open **My Projects**,
-a native stack (`app/(tabs)/queue/`): the list with a native large title, **New
+The personal `queue` tab and overflow route open **My Projects**,
+a native stack (`app/(tabs)/queue/`): the list, a [`TitledPage`](./ui.md#page-titles), **New
 project** (`NewProjectModal`, the rising creator card of the activity creator:
 colour wash, a glass row for the name (focused when tapped, not on open), Cancel / Create floating
 at its corners, Create disabled until the name is valid; the card is offered
@@ -30,7 +30,7 @@ notifications, SSE updates and polling.
 screen: a state marker and the save state above the name field (the deadline row
 follows it when the server provides `submissionsCloseAt`), grouped form
 sections, a Judging section with each presentation's queue status, challenge
-rows, team with an Invite row, and a floating Submit / Resubmit glass button. A frozen submitted project (`canWithdraw`, inside the submission window) shows a **Withdraw submission** glass button instead, with a confirmation, which calls `POST /api/me/projects/:id/withdraw-submission`; the project becomes a draft again and leaves the gallery and queue until it is submitted again (H20, H21). Staff return and manual repositories stay web-only.
+rows, team with an Invite row, and a floating Submit / Resubmit glass button. A frozen submitted project (`canWithdraw`, inside the submission window) shows a **Withdraw submission** button instead, never the main one, with a confirmation, which calls `POST /api/me/projects/:id/withdraw-submission`; the project becomes a draft again and leaves the gallery and queue until it is submitted again (H20, H21). Staff return and manual repositories stay web-only.
 A **GitHub** section links the project to a repository through the GitHub App (the system browser returns via `hackos://github-callback`, see [github-activity](../github-activity.md)), unlinks it, and the read view shows the repository link; commit and pull-request counts stay web-only (H18).
 Queue context lives on My Projects and the queue screen, not in the editor. Leaving a team uses the authenticated
 `DELETE /api/me/projects/:id/leave` route after confirmation. No planning-record conversion or
@@ -100,26 +100,40 @@ catalog deletion. See [question-owned libraries](../form-libraries.md).
 
 A project row is a 72pt thumb (photo,
 else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
-with a state capsule straddling its bottom edge (`Sent`, `Draft`, `Won`; a
-sibling of the clipped picture, with a 3pt page-colour ring), then the name,
-every challenge comma-separated and one symbol-led entry per queue (`Door: 2.4`,
-`Position 1: ~10 min`), each line ending in an ellipsis. The detail screen's
-challenge rows spell the state out and join `/api/queue/me` by challenge id.
+with a state capsule straddling its bottom edge (`Sent`, `Draft`; a
+sibling of the clipped picture, with a 3pt page-colour ring), then the name.
+Each open queue is one line (`QueuePlaceLine`, `components/queue-place.tsx`, H38): a capsule with the
+place, the challenge it is for, and the time left at the end. The next team's capsule is in full ink;
+a called or presenting team's takes the colour of its step and names the door or room instead. The
+challenges without a queue share the last line. The detail screen's challenge rows show the same
+place as a 44pt tile (`QueuePlaceTile`) and join `/api/queue/me` by challenge id.
+
+A published winner (H60) is gold everywhere (`StateTone` `gold`), the same gold for every prize, and no
+screen tells the place, not even to a screen reader or by the order: winners keep the order of the
+gallery, and prizes the order of the project's challenges (`winsOf`). There is one badge
+(`components/winner-medal.tsx`), the same in light and dark: `WinnerBadge` with its word, or
+`WinnerMedal`, only the mark, where the word does not fit. A winner's thumb wears a gold frame and the
+medal instead of the capsule, its line names the challenges it won, and its page opens with one plaque
+per challenge (`WinnerPlaques`). The gallery starts with the `WinnerCard` shelf. Light crosses the gold
+once as it appears, never with Reduce Motion.
+
 The first time a device has an open queue entry, `components/coach-mark.tsx`
 dims the tab (a darker `coachScrim` with a circular spotlight) and points at
-the My queue button (measured with `measureInWindow` or
-`FoldRegion.barItemFrame` for the native toolbar item). Tapping the scrim hides
-it for that visit only; it returns each time the tab is shown until My queue is
-opened by any path, which stores the seen flag in SecureStore
-(`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next
+the My queue button. It waits until the projects have loaded, because they decide
+whether "+" stands beside that button, and keeps following it while it shows (see
+[measured positions](./ui.md#measured-positions)). The hint never costs
+a press: it is drawn over the window with no touches of its own, so what is under it answers the first
+time. That press, leaving the screen or opening My queue puts it away for good, with the seen flag in
+SecureStore (`lib/coach-mark.ts`). Leaving before it has faded in does not count, and another screen
+on top never shows it. A screen reader reaches it as one button that opens My queue, with Dismiss
+as an action. Sign-out clears it (`lib/auth-client.ts`), so the next
 sign-in sees it once more. The scrim, arrow and callout fade in staggered after
 a short delay and the ring pulses; reduced motion shows them static.
 
-The project viewer and editor drive the compact bar
-title from the scroll offset (`useNameReveal` and `ScrollBarTitle` in
-`components/floating-title.tsx`, shared with the help request detail): it rises
+The project viewer and editor are a [`DetailPage`](./ui.md#detail-bar-titles), like the
+challenge, company and activity pages, with the state under the bar title: it rises
 and fades in 1:1 with the finger as the large name leaves, and reverses on the
-way back. Android draws the page's own wash instead of a blur; reduced motion
+way back. Android, and iOS beside a side column, draw the page's own wash instead of a blur; reduced motion
 keeps the fade and drops the rise.
 
 ## Gallery and challenge brief
@@ -139,8 +153,9 @@ a newer filter result. The gallery listens to the `domain:projects`, `domain:dir
 those streams is disconnected (`useStreamRefresh`, also used by the schedule, reminders
 and challenge brief screens). A refresh merges by project id, so unchanged rows are not repainted. Only returned member photos and published winner fields
 are rendered. The gallery photo follows the networking-profile photo toggle,
-which is the only photo control; My Projects has none. Members appear by name
-per H18.
+which is the only photo control; My Projects has none. A member without a public
+profile has no name: the avatars under the title keep them and write only the names
+there are, and the Team section lists only named members and hides when there is none.
 
 Challenge rows on the project page and editor open the challenge brief
 (`/projects/challenge?challengeId=`, `components/challenge-detail.tsx`): the
@@ -155,7 +170,8 @@ On a project, a team member who is one of the reader's contacts opens their prof
 ## My queue (H38)
 
 `components/my-queue-screen.tsx` refetches immediately on a "queue" push and also polls `GET /api/queue/me` every 15s while focused as a
-fallback. Participant ranks exclude waiting sibling entries of teams already
+fallback. Position 1 is the next team to enter, so teams at the door count
+([queue groups](../queue-groups.md#ordering)); ranks exclude waiting sibling entries of teams already
 called, in a room, presenting or completed in the same shared queue. My queue
 refreshes when the tab regains focus and keeps its last response on the device
 (`cacheFirst`), shown under the quiet "Offline mode" line when the server does
@@ -169,7 +185,10 @@ sideways while the list rests at its top (the list does not bounce nor pull to r
 the queue is live over SSE). Closing lands on My Projects, which never left. There is no native
 bar: "My queue" is a fixed title on the circles' line at the left, the help and close circles
 trail (help, then close right-most), and the list scrolls under a soft `TopEdgeBlur` that has
-nothing under it at rest. Opening a project from a row closes the overlay first.
+nothing under it at rest. Beside a side column (H55) that line keeps its place at the top of the
+page, below the display's rounded corner (`useBarTop`): the button that opened it stands halfway
+down the column, so nothing in a titled overlay takes its height from it. Opening a project from
+a row closes the overlay first.
 
 #### Rows and states
 
@@ -183,10 +202,16 @@ Only the capsule's symbol breathes on the two door steps (static under Reduce Mo
 (`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
 figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
 caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
-secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
+secondary) with the state capsule at the row's top right, the "Wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
 Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
 "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
 rows with the row's geometry; a successful empty read shows the empty state.
+
+While a team waits and this phone's notifications are off, one line above says so
+(`components/queue-notifications-notice.tsx`, an `InfoNotice` with an action): Turn on where the
+system still allows the question, otherwise Open Settings. It reads the permission again when the
+app comes back to the foreground, and registers the phone once it is granted (H29, H51). Queue calls
+have no switch of their own to turn off.
 
 #### Queue ladder
 

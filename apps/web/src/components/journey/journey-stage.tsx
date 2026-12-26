@@ -1,7 +1,16 @@
 "use client";
 
 import type { Icon } from "@phosphor-icons/react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { EventLockup } from "@/components/common/brand";
 import { PageTitle } from "@/components/common/page-title";
 import { PlainButton } from "@/components/common/plain-button";
@@ -32,14 +41,41 @@ export interface JourneySegment<Id extends string = string> {
   done: boolean;
 }
 
+interface PageText {
+  title: string;
+  lead?: string;
+  /** Which question of the step this is, for a step that asks several. */
+  question?: string;
+  /** Still loading: focus moves to the title once it is the page's own. */
+  waiting?: boolean;
+}
+
+const JourneyPageContext = createContext<((page: PageText | null) => void) | null>(null);
+
+/** H55, H61: a step that asks one thing per page gives each page's own title, in place of the step's. */
+export function JourneyPage({
+  title,
+  lead,
+  question,
+  waiting,
+  children,
+}: PageText & { children: React.ReactNode }) {
+  const setPage = useContext(JourneyPageContext);
+  useLayoutEffect(() => {
+    setPage?.({ title, lead, question, waiting });
+    return () => setPage?.(null);
+  }, [setPage, title, lead, question, waiting]);
+  return children;
+}
+
 /** Back belongs to the stage, so a step that is loading or failed can always be left. */
 export function JourneyStage<Id extends string>({
   screen,
   order,
   wash,
   symbol: StepSymbol,
-  title,
-  lead,
+  title: stepTitle,
+  lead: stepLead,
   segments = [],
   current,
   onOpen,
@@ -64,6 +100,13 @@ export function JourneyStage<Id extends string>({
 }) {
   const { t } = useLocale();
   const positionId = useId();
+  const questionId = useId();
+  const [page, setPage] = useState<PageText | null>(null);
+  const { title, lead, question } = page ?? {
+    title: stepTitle,
+    lead: stepLead,
+    question: undefined,
+  };
   const position = segments.findIndex((item) => item.id === current);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [taken, setTaken] = useState(false);
@@ -82,12 +125,13 @@ export function JourneyStage<Id extends string>({
   const stage = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef(screen);
+  const waiting = page?.waiting ?? false;
   useEffect(() => {
-    if (focused.current === screen) return;
+    if (focused.current === screen || waiting) return;
     focused.current = screen;
     stage.current?.scrollIntoView?.({ block: "start" });
     heading.current?.focus({ preventScroll: true });
-  }, [screen]);
+  }, [screen, waiting]);
 
   return (
     <div ref={stage} className="journey" data-wash={wash}>
@@ -96,12 +140,15 @@ export function JourneyStage<Id extends string>({
         <StepSymbol key={wash} weight="fill" className="journey-symbol" />
       </div>
       <div className="journey-body">
-        <header className="journey-header space-y-(--page-section-gap)">
+        <header className="journey-header space-y-(--space-within-section)">
           <EventLockup className="h-6 lg:mb-8 lg:h-7" />
           <h1
             ref={heading}
             tabIndex={-1}
-            aria-describedby={position >= 0 ? positionId : undefined}
+            aria-describedby={
+              [position >= 0 && positionId, question && questionId].filter(Boolean).join(" ") ||
+              undefined
+            }
             className="journey-title"
           >
             {title}
@@ -114,19 +161,26 @@ export function JourneyStage<Id extends string>({
           {segments.length > 1 && (
             <JourneyProgress segments={segments} current={current} onOpen={onOpen} />
           )}
+          {question && (
+            <p id={questionId} className="type-meta">
+              {question}
+            </p>
+          )}
           {lead && (
             <div className="text-muted-foreground max-w-prose text-base text-pretty">{lead}</div>
           )}
         </header>
         <div className="journey-main">
           <JourneyDockContext.Provider value={dock}>
-            <div
-              key={screen}
-              data-direction={shown.direction}
-              className="journey-content journey-enter"
-            >
-              {children}
-            </div>
+            <JourneyPageContext.Provider value={setPage}>
+              <div
+                key={screen}
+                data-direction={shown.direction}
+                className="journey-content journey-enter"
+              >
+                {children}
+              </div>
+            </JourneyPageContext.Provider>
           </JourneyDockContext.Provider>
           <div className="journey-dock">
             <div ref={setSlot} />
@@ -180,24 +234,15 @@ function JourneyProgress<Id extends string>({
 
 /** The stage before the journey is known: its tint alone, so nothing flashes or moves. */
 export function JourneyLoading() {
+  const { t } = useLocale();
   return (
     <div className="journey" data-wash="talk">
       <div aria-hidden="true" className="journey-backdrop" />
-      <Spinner className="m-auto size-6" />
+      <div className="m-auto">
+        <Spinner className="size-6" label={t("loading")} />
+      </div>
     </div>
   );
-}
-
-export function usePartHeading(part: string) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(part);
-  useEffect(() => {
-    if (shown.current === part) return;
-    shown.current = part;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView?.({ block: "center" });
-  }, [part]);
-  return heading;
 }
 
 export function JourneyCard({ className, ...props }: React.ComponentProps<"div">) {
@@ -211,12 +256,12 @@ export function JourneyPoints({
 }) {
   return (
     <JourneyCard>
-      <ul className="space-y-(--page-section-gap)">
+      <ul className="space-y-(--space-within-section)">
         {points.map(({ id, icon: PointIcon, title, body }) => (
           <li key={id} className="flex gap-4">
             <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />
             <div className="min-w-0">
-              <p className="text-base font-semibold">{title}</p>
+              <p className="type-section-title">{title}</p>
               {body && <p className="text-muted-foreground text-pretty">{body}</p>}
             </div>
           </li>

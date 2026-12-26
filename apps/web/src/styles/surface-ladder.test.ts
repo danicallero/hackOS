@@ -9,13 +9,13 @@ type Rgb = readonly [number, number, number];
 const styles = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
 
 function block(selector: string) {
-  const match = styles.match(new RegExp(`(?:^|\\n)${selector}\\s*\\{([\\s\\S]*?)\\n\\}`));
+  const match = styles.match(new RegExp(`(?:^|[^,]\\n)${selector}\\s*\\{([\\s\\S]*?)\\n\\}`));
   if (!match) throw new Error(`Missing ${selector} block`);
   return match[1];
 }
 
 function tokens(dark: boolean) {
-  const declarations = `${block(":root")}\n${dark ? block("\\.dark") : ""}`;
+  const declarations = `${block(":root,\\s*\\.light,\\s*\\.dark")}\n${dark ? block("\\.dark") : ""}`;
   return Object.fromEntries(
     [...declarations.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
   );
@@ -51,22 +51,8 @@ function contrast(a: Rgb, b: Rgb) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const rungs = ["canvas", "1", "2", "overlay", "inset"] as const;
-const surfaces = [
-  "--surface-canvas",
-  "--surface-1",
-  "--surface-2",
-  "--surface-overlay",
-  "--surface-inset",
-  "--background",
-  "--card",
-  "--popover",
-  "--muted",
-  "--secondary",
-  "--accent",
-  "--sidebar",
-  "--hackos-shell",
-];
+const rungs = ["background", "card", "popover", "muted"] as const;
+const surfaces = ["--background", "--card", "--popover", "--muted", "--muted", "--accent"];
 
 describe.each([
   ["light", false],
@@ -76,7 +62,7 @@ describe.each([
   const color = (name: string) => resolveColor(theme, theme[name]);
 
   it("steps each rung away from the canvas in the theme's direction", () => {
-    const lum = rungs.map((r) => luminance(color(`--surface-${r}`)));
+    const lum = rungs.map((r) => luminance(color(`--${r}`)));
     for (let i = 1; i < lum.length; i++) {
       // Dark inset sits above the overlay (a fill inside it); light inset is the deepest tint.
       expect(dark ? lum[i] > lum[i - 1] : lum[i] < lum[i - 1], rungs[i]).toBe(true);
@@ -98,6 +84,25 @@ describe.each([
     }
   });
 
+  it("keeps the warning tone at AA as text on every surface", () => {
+    for (const surface of surfaces) {
+      expect(contrast(color("--warning"), color(surface)), surface).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps every chart colour at 3:1 on every surface, and no two alike", () => {
+    const charts = [1, 2, 3, 4, 5].map((step) => `--chart-${step}`);
+    for (const chart of charts) {
+      for (const surface of surfaces) {
+        expect(
+          contrast(color(chart), color(surface)),
+          `${chart} on ${surface}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(new Set(charts.map((chart) => color(chart).join())).size).toBe(charts.length);
+  });
+
   it("separates layers with a hairline and fills from the surface they sit on", () => {
     expect(contrast(color("--border"), color("--card"))).toBeGreaterThanOrEqual(1.2);
     expect(contrast(color("--border"), color("--popover"))).toBeGreaterThanOrEqual(1.2);
@@ -105,6 +110,6 @@ describe.each([
       expect(contrast(color("--muted"), color(base)), base).toBeGreaterThanOrEqual(1.05);
     }
     expect(contrast(color("--accent"), color("--popover"))).toBeGreaterThanOrEqual(1.1);
-    expect(contrast(color("--surface-canvas"), color("--card"))).toBeGreaterThanOrEqual(1.1);
+    expect(contrast(color("--background"), color("--card"))).toBeGreaterThanOrEqual(1.1);
   });
 });

@@ -5,11 +5,10 @@ import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Column } from "@/components/common/data-table";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { PersonCell } from "@/components/common/person-cell";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type I18nText, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { getPublicChallenges } from "@/lib/public-content";
-import { cn } from "@/lib/utils";
 
 /** #934 */
 export interface DirectoryEntry {
@@ -32,21 +31,14 @@ interface ChallengeOption {
 /** The whole row is the link, not this name. */
 function Person({ entry }: { entry: DirectoryEntry }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar
-        userId={entry.userId}
-        name={entry.displayName}
-        image={entry.photoUrl}
-        className="size-10 shrink-0"
-        decorative
-      />
-      <div className="min-w-0">
-        <p className="wrap-break-word font-medium">{entry.displayName}</p>
-        {entry.headline && (
-          <p className="text-muted-foreground wrap-break-word text-sm">{entry.headline}</p>
-        )}
-      </div>
-    </div>
+    <PersonCell
+      size="lg"
+      wrap
+      userId={entry.userId}
+      name={entry.displayName}
+      image={entry.photoUrl}
+      meta={entry.headline}
+    />
   );
 }
 
@@ -118,7 +110,7 @@ export function personColumns<R extends PersonRowModel>(
     },
     {
       id: "location",
-      header: t("colLocation"),
+      header: t("directoryLocation"),
       cell: (row) =>
         row.person?.locationNote ? (
           <span className="wrap-break-word">{row.person.locationNote}</span>
@@ -151,24 +143,16 @@ export function PersonMobileRow({
   const details =
     person && (person.projects.length > 0 || person.challenges.length > 0 || person.locationNote);
   return (
-    <div
-      className={cn(
-        "relative min-w-0 space-y-2 px-2 py-3 transition-colors",
-        href && "hover:bg-muted/50 has-[a:active]:bg-muted",
-      )}
-    >
+    <div className="list-row min-w-0 space-y-2 py-3">
       <div className="flex items-start justify-between gap-3">
         {person && href ? (
-          <Link
-            href={href}
-            className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          >
+          <Link href={href} className="row-target min-w-0">
             <Person entry={person} />
           </Link>
         ) : (
           <Unavailable t={t} />
         )}
-        <div className="relative z-raised shrink-0">{row.actions}</div>
+        <div className="shrink-0">{row.actions}</div>
       </div>
       {(details || row.note) && (
         <div className="space-y-(--space-related) pl-13 text-sm">
@@ -188,7 +172,10 @@ export function PersonMobileRow({
           )}
           {person?.locationNote && (
             <p className="text-muted-foreground flex items-start gap-2">
-              <MapPinIcon className="mt-0.5 size-3.5 shrink-0" aria-label={t("colLocation")} />
+              <MapPinIcon
+                className="mt-0.5 size-3.5 shrink-0"
+                aria-label={t("directoryLocation")}
+              />
               <span className="min-w-0 wrap-break-word">{person.locationNote}</span>
             </p>
           )}

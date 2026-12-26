@@ -16,7 +16,6 @@ import {
 } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { type LogisticsStats, logisticsApi } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
@@ -31,7 +30,6 @@ const LOGISTICS_EVENTS = [
   EVENTS.LOGISTICS_BADGE_ROTATED,
   EVENTS.LOGISTICS_PRESENCE_SCAN,
   EVENTS.LOGISTICS_ACTIVITY_SCAN,
-  EVENTS.LOGISTICS_MEAL_SCAN_BATCH,
   EVENTS.LOGISTICS_WALLET_PASS_UPDATED,
 ];
 const MEAL_PLAN_EVENTS = [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED];
@@ -84,9 +82,9 @@ export default function ActivityStatisticsPage() {
   if (!stats.data && !stats.error)
     return (
       <PageLayout width="workspace">
-        <SkeletonRegion className="space-y-(--page-section-gap)">
+        <SkeletonRegion className="space-y-(--space-within-section)">
           <SkeletonPageHeader context />
-          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
+          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
             <SkeletonChartPanel />
             <SkeletonChartPanel />
           </div>
@@ -95,14 +93,12 @@ export default function ActivityStatisticsPage() {
     );
 
   const row = found?.meal ?? found?.activity;
-  const _transient =
-    !(stats.error instanceof ApiError) || stats.error.status >= 500 || stats.error.status === 429;
   return (
     <PageLayout width="workspace">
       <PageHeader
         context={<BackLink href={back.href} label={back.label} />}
         title={row?.name ?? t("columnActivity")}
-        titleState={
+        meta={
           stats.data && (
             <StatusBadge tone={stats.error ? "danger" : stats.connected ? "success" : "warning"}>
               {t(

@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import type { SymbolViewProps } from "expo-symbols";
 import { useWindowDimensions, View } from "react-native";
-import { ActionButton, EmptyState } from "@/components/native-ui";
+import { EmptyState } from "@/components/native-ui";
+import type { SymbolViewProps } from "@/components/symbol";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -10,10 +11,12 @@ import { useLocale } from "@/lib/i18n";
  */
 export function ScreenState({
   icon,
+  art = "lost",
   title,
   description,
 }: {
   icon: SymbolViewProps["name"];
+  art?: EmptyArtKind;
   title: string;
   description?: string;
 }) {
@@ -26,17 +29,14 @@ export function ScreenState({
     <View style={{ flexGrow: 1, justifyContent: "center", minHeight: height * 0.7 }}>
       <EmptyState
         icon={icon}
+        art={art}
+        fill={false}
         title={title}
         description={description}
-        action={
-          <View style={{ alignItems: "center", gap: 8, paddingTop: 12 }}>
-            <ActionButton
-              label={canGoBack ? t("back") : t("goHome")}
-              onPress={() => (canGoBack ? router.back() : router.replace("/"))}
-              variant="filled"
-            />
-          </View>
-        }
+        action={{
+          label: canGoBack ? t("back") : t("goHome"),
+          onPress: () => (canGoBack ? router.back() : router.replace("/")),
+        }}
       />
     </View>
   );

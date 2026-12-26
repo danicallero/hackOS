@@ -13,8 +13,37 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 
+export function ThemeMenuItems() {
+  const { theme, setTheme } = useTheme();
+  const { t } = useLocale();
+  return (
+    <>
+      <DropdownMenuItem
+        role="menuitemradio"
+        aria-checked={theme === "light"}
+        onClick={() => setTheme("light")}
+      >
+        <SunIcon aria-hidden="true" className="size-4" /> {t("light")}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        role="menuitemradio"
+        aria-checked={theme === "dark"}
+        onClick={() => setTheme("dark")}
+      >
+        <MoonIcon aria-hidden="true" className="size-4" /> {t("dark")}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        role="menuitemradio"
+        aria-checked={theme === "system"}
+        onClick={() => setTheme("system")}
+      >
+        <MonitorIcon aria-hidden="true" className="size-4" /> {t("system")}
+      </DropdownMenuItem>
+    </>
+  );
+}
+
 export function ThemeToggle() {
-  const { setTheme } = useTheme();
   const { t } = useLocale();
   return (
     <DropdownMenu>
@@ -22,24 +51,16 @@ export function ThemeToggle() {
         <IconButton variant="ghost" label={t("toggleTheme")}>
           <SunIcon
             aria-hidden="true"
-            className="size-4 scale-100 rotate-0 transition-[opacity,transform] dark:scale-0 dark:-rotate-90"
+            className="scale-100 rotate-0 transition-[opacity,transform] dark:scale-0 dark:-rotate-90"
           />
           <MoonIcon
             aria-hidden="true"
-            className="absolute size-4 scale-0 rotate-90 transition-[opacity,transform] dark:scale-100 dark:rotate-0"
+            className="absolute scale-0 rotate-90 transition-[opacity,transform] dark:scale-100 dark:rotate-0"
           />
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")}>
-          <SunIcon aria-hidden="true" className="size-4" /> {t("light")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("dark")}>
-          <MoonIcon aria-hidden="true" className="size-4" /> {t("dark")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("system")}>
-          <MonitorIcon aria-hidden="true" className="size-4" /> {t("system")}
-        </DropdownMenuItem>
+        <ThemeMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   );

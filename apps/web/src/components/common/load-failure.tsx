@@ -1,8 +1,8 @@
 "use client";
 
 import { EmptyState } from "@/components/common/empty-state";
-import { Button } from "@/components/ui/button";
-import { apiErrorText, canRetry, type RetryProps } from "@/lib/api-error-text";
+import { RetryButton, type RetryProps } from "@/components/common/retry-button";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -14,28 +14,25 @@ export function LoadFailure<E = unknown>({
   title,
   error,
   onRetry,
-  retrying = false,
+  retrying,
   className,
-}: {
+}: RetryProps<E> & {
   /** What could not load, already localized. */
   title: string;
-  retrying?: boolean;
   className?: string;
-} & RetryProps<E>) {
+}) {
   const { t } = useLocale();
   const reason = typeof error === "string" ? error : apiErrorText(error, t, title);
   return (
     <div role="alert" className={cn("flex w-full min-w-0 items-center", className)}>
       <EmptyState
         inline
-        art="warning"
+        art="unplugged"
         title={title}
         description={reason === title ? undefined : reason}
         action={
           onRetry && canRetry(error) ? (
-            <Button type="button" variant="outline" onClick={onRetry} loading={retrying}>
-              {t("retry")}
-            </Button>
+            <RetryButton onRetry={onRetry} retrying={retrying} />
           ) : undefined
         }
       />

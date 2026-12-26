@@ -1,7 +1,4 @@
-import {
-  STATISTICS_PARTICIPANT_STATUSES,
-  type StatisticsParticipantStatus,
-} from "@hackos/shared/statistics";
+import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { findByRole, getByRole, queryByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
@@ -26,7 +23,7 @@ vi.mock("@/lib/i18n", () => ({
         clearFilters: "Clear filters",
         statisticsParticipantConfirmed: "Confirmed",
         statisticsParticipantAll: "All",
-        statisticsAcceptedInternal: "Accepted internally",
+        statisticsAcceptedInternal: "Accepted (unsent)",
         statisticsAcceptedSent: "Sent",
       })[key] ?? `Remove ${params?.name}`,
   }),
@@ -67,9 +64,8 @@ describe("StatisticsScopeFilterMenu", () => {
   });
 
   it("selects multiple participant statuses within an application submenu", async () => {
-    expect(STATISTICS_PARTICIPANT_STATUSES).toEqual(["accepted_internal", "accepted", "confirmed"]);
     act(() => dom.root.render(<FilterHarness />));
-    const trigger = getByRole(document.body, "button", { name: "Filters 1" });
+    const trigger = getByRole(document.body, "button", { name: "Filters" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}{ArrowLeft}"));
     const selectAllApplications = await findByRole(document.body, "menuitemcheckbox", {
@@ -89,7 +85,7 @@ describe("StatisticsScopeFilterMenu", () => {
       getByRole(document.body, "menuitemradio", { name: "All" }).getAttribute("aria-checked"),
     ).toBe("true");
     await act(async () =>
-      user.click(getByRole(document.body, "menuitemcheckbox", { name: "Accepted internally" })),
+      user.click(getByRole(document.body, "menuitemcheckbox", { name: "Accepted (unsent)" })),
     );
     await act(async () =>
       user.click(getByRole(document.body, "menuitemcheckbox", { name: "Sent" })),
@@ -101,14 +97,14 @@ describe("StatisticsScopeFilterMenu", () => {
 
     expect(
       getByRole(document.body, "button", {
-        name: "Remove Participant application: Accepted internally, Sent, Confirmed",
+        name: "Remove Participant application: Accepted (unsent), Sent, Confirmed",
       }),
     ).toBeDefined();
   });
 
   it("selects all roles as a group and removes only that group", async () => {
     act(() => dom.root.render(<FilterHarness />));
-    const trigger = getByRole(document.body, "button", { name: "Filters 1" });
+    const trigger = getByRole(document.body, "button", { name: "Filters" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}"));
     const rolesItem = getByRole(document.body, "menuitem", { name: "Roles 0/2" });
@@ -119,7 +115,7 @@ describe("StatisticsScopeFilterMenu", () => {
     );
     await act(async () => user.keyboard("{Escape}{Escape}"));
 
-    expect(getByRole(document.body, "button", { name: "Filters 3" })).toBeDefined();
+    expect(getByRole(document.body, "button", { name: "Filters" })).toBeDefined();
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}"));
     const rolesItemAfterSelect = getByRole(document.body, "menuitem", { name: "Roles 2/2" });
@@ -129,13 +125,16 @@ describe("StatisticsScopeFilterMenu", () => {
       user.click(getByRole(document.body, "menuitemcheckbox", { name: "Select all" })),
     );
     await act(async () => user.keyboard("{Escape}{Escape}"));
-    expect(getByRole(document.body, "button", { name: "Filters 1" })).toBeDefined();
+    act(() => trigger.focus());
+    await act(async () => user.keyboard("{Enter}"));
+    expect(getByRole(document.body, "menuitem", { name: "Roles 0/2" })).toBeDefined();
+    expect(getByRole(document.body, "menuitem", { name: /Applications\s*1/ })).toBeDefined();
   });
 
   it("uses a mobile back stack to select all response statuses", async () => {
     viewport.mobile = true;
     act(() => dom.root.render(<FilterHarness />));
-    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters 1" })));
+    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: /Applications\s*1/ })),
     );

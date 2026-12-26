@@ -1,5 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { projectDescriptionField } from "@hackos/shared/forms";
+import { fieldsReferenceKnownSections, projectDescriptionField } from "@hackos/shared/forms";
 import type { ProjectForm } from "@hackos/shared/projects";
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import type { QueryResultRow } from "pg";
@@ -9,6 +9,11 @@ import { audit } from "../../lib/audit.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import {
+  NAME_SHARED_SQL,
+  PHOTO_SHARED_SQL,
+  SURNAME_SHARED_SQL,
+} from "../../lib/shared-identity.js";
+import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -17,7 +22,9 @@ import {
 import { hasEventAccess } from "../access/role.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
+import { queuePositionsSql } from "../queue/positions.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
+import { readJudgingWishes } from "./judging-wish.js";
 import {
   assertProjectWindow,
   assertRepoEditionWritable,
@@ -35,7 +42,7 @@ function responseFileKeys(value: unknown): string[] {
 }
 async function nativeMember(db: Queryable, userId: number, id: number) {
   const result = await db.query(
-    `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id JOIN repos r ON r.id=s.repo_id AND r.is_test_account=u.is_test_account WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active' AND u.anonymized_at IS NULL`,
+    `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id JOIN repos r ON r.id=s.repo_id AND r.is_test_account=u.is_test_account WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active'`,
     [id, userId],
   );
   if (!result.rowCount) throw new ForbiddenError("Not an active project member");
@@ -44,7 +51,10 @@ export async function nativeEditable(
   db: Queryable,
   userId: number,
   id: number,
-  { allowSubmitted = false }: { allowSubmitted?: boolean } = {},
+  {
+    allowSubmitted = false,
+    anyTime = false,
+  }: { allowSubmitted?: boolean /** Also outside the project window. */; anyTime?: boolean } = {},
 ) {
   const result = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
   const project = result.rows[0];
@@ -52,9 +62,7 @@ export async function nativeEditable(
   // Plan §3: the project's edition decides, not the request's.
   await assertRepoEditionWritable(db, id);
   await nativeMember(db, userId, id);
-  if (project.lock_reason === "organizer_lock")
-    throw new ConflictError("Project is locked; request edits");
-  if (!(project.submitted_at && project.submission_status === "draft"))
+  if (!anyTime && !(project.submitted_at && project.submission_status === "draft"))
     await assertProjectWindow(db);
   // H20/H21: a submitted project is the presented one.
   if (project.submission_status === "submitted" && !allowSubmitted)
@@ -84,16 +92,16 @@ export async function snapshotProjectSubmission(
   );
 }
 /** Callers hold the project-form advisory lock. */
-async function writeNativeForm(
-  db: Queryable,
-  actorId: number,
-  form: Pick<ProjectForm, "template" | "sections"> & Partial<ProjectForm>,
-) {
+async function writeNativeForm(db: Queryable, actorId: number, form: ProjectForm) {
   const before = await nativeForm(db);
+  const sections = form.sections ?? before?.sections ?? [];
+  if (!fieldsReferenceKnownSections(form.template, sections)) {
+    throw new BadRequestError("Field sections must reference a defined section");
+  }
   const template = await syncFieldLibraries(db, null, form.template, form.library_deletions);
   const { rows } = await db.query(
     `INSERT INTO project_form_versions(template,sections,created_by) VALUES($1,$2,$3) RETURNING id AS version,template,sections`,
-    [JSON.stringify(template), JSON.stringify(form.sections), actorId],
+    [JSON.stringify(template), JSON.stringify(sections), actorId],
   );
   // H16
   const descriptionField = projectDescriptionField(template);
@@ -224,7 +232,7 @@ export async function createNativeDraft(
 }
 async function assertGithubLinked(db: Queryable, id: number, githubUrl: string | null) {
   const github = await db.query(
-    `SELECT (SELECT project_github_required FROM event_config WHERE id=1) AS required,
+    `SELECT (SELECT e.project_github_required FROM editions e JOIN repos r ON r.event_key=e.event_key WHERE r.id=$1) AS required,
             (EXISTS (SELECT 1 FROM github_repo_links WHERE repo_id=$1) OR COALESCE(trim($2),'')<>'') AS linked`,
     [id, githubUrl],
   );
@@ -234,12 +242,12 @@ async function assertGithubLinked(db: Queryable, id: number, githubUrl: string |
     });
 }
 
-async function assertTeamSizeAllowed(db: Queryable, id: number, exception: boolean) {
+async function assertTeamSizeAllowed(db: Queryable, id: number) {
   const { rows } = await db.query(
-    `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
+    `SELECT count(*)::int AS count,(SELECT e.project_max_team_size FROM editions e JOIN repos r ON r.event_key=e.event_key WHERE r.id=$1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
     [id],
   );
-  if (rows[0].maximum && rows[0].count > rows[0].maximum && !exception)
+  if (rows[0].maximum && rows[0].count > rows[0].maximum)
     throw new BadRequestError("Project exceeds maximum team size");
 }
 
@@ -290,16 +298,18 @@ export async function submitNativeProject(userId: number, id: number) {
     const project = await nativeEditable(db, userId, id, { allowSubmitted: true });
     const reopened = project.submitted_at && project.submission_status === "draft";
     if (!reopened && !(await projectPhase(db)).submitting)
-      throw new ForbiddenError("Project submissions are closed");
+      throw new ForbiddenError("Project submissions are closed", {
+        code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
+      });
     const form = await nativeForm(db);
     validateResponses(form.template, project.responses);
     await validateLibraryAnswers(db, form.template, project.responses, userId);
     await assertGithubLinked(db, id, project.github_url);
     assertVideoLinksValid(form.template, project.responses);
-    await assertTeamSizeAllowed(db, id, project.team_size_exception);
+    await assertTeamSizeAllowed(db, id);
     await assertAnsweredFilesOwned(db, id, form.template, project.responses);
     await db.query(
-      `UPDATE repos SET submission_status='submitted',submitted_at=now(),submitted_via='native',locked_at=now(),lock_reason='native_submission' WHERE id=$1`,
+      `UPDATE repos SET submission_status='submitted',submitted_at=now() WHERE id=$1`,
       [id],
     );
     await snapshotProjectSubmission(db, userId, id, form.version, "native");
@@ -321,12 +331,13 @@ export async function withdrawNativeSubmission(userId: number, id: number) {
     if (project.submission_status !== "submitted")
       throw new ConflictError("Project is not submitted");
     if (!(await projectPhase(db)).submitting)
-      throw new ForbiddenError("Project submissions are closed");
+      throw new ForbiddenError("Project submissions are closed", {
+        code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
+      });
     // Clearing submitted_at keeps the deadline binding (no approved reopening).
-    await db.query(
-      `UPDATE repos SET submission_status='draft',submitted_at=NULL,locked_at=NULL,lock_reason=NULL WHERE id=$1`,
-      [id],
-    );
+    await db.query(`UPDATE repos SET submission_status='draft',submitted_at=NULL WHERE id=$1`, [
+      id,
+    ]);
     await audit(db, {
       actorId: userId,
       entityType: "project",
@@ -355,7 +366,9 @@ export async function nativeProjects(
     gallery = false,
     /** H18: gallery access was already verified for every viewer of this shared projection. */
     galleryChecked = false,
-  }: { staff?: boolean; gallery?: boolean; galleryChecked?: boolean } = {},
+    /** H21, H35: the caller already checked that these projects are in the reader's work scope. */
+    inScope = false,
+  }: { staff?: boolean; gallery?: boolean; galleryChecked?: boolean; inScope?: boolean } = {},
 ) {
   if (!ids.length) return [];
   let inspectable = new Set<number>();
@@ -368,29 +381,31 @@ export async function nativeProjects(
       if (!(error instanceof ForbiddenError)) throw error;
     }
   }
-  const [projects, members, challenges, files, phase, currentForm, winnerRows] = await Promise.all([
-    pool.query(
-      `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.lock_reason AS "lockReason",r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
+  const [projects, members, challenges, files, phase, currentForm, winnerRows, wishOf] =
+    await Promise.all([
+      pool.query(
+        `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
  EXISTS(SELECT 1 FROM submissions s WHERE s.repo_id=r.id AND s.user_id=$2 AND s.status='active') AS member
  FROM repos r JOIN editions ed ON ed.event_key=r.event_key LEFT JOIN LATERAL(SELECT * FROM project_submission_versions v WHERE v.repo_id=r.id ORDER BY v.id DESC LIMIT 1) v ON true LEFT JOIN project_form_versions f ON f.id=v.form_version_id WHERE r.id=ANY($1::int[])`,
-      [ids, userId],
-    ),
-    pool.query(
-      `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,u.gallery_show_name,COALESCE(p.directory_visible AND p.show_surname AND p.consented_at IS NOT NULL,false) AS "surnameShared",COALESCE(p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL,false) AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
-      [ids],
-    ),
-    pool.query(
-      `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,qe.position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
-      [ids],
-    ),
-    pool.query(
-      `SELECT repo_id,object_key,field_key,filename,mime_type,size_bytes,thumbnail_key FROM project_files WHERE repo_id=ANY($1::int[])`,
-      [ids],
-    ),
-    projectPhase(pool),
-    nativeForm(),
-    visibleWinnerRows(pool, userId, ids, galleryChecked),
-  ]);
+        [ids, userId],
+      ),
+      pool.query(
+        `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,${NAME_SHARED_SQL} AS "nameShared",${SURNAME_SHARED_SQL} AS "surnameShared",${PHOTO_SHARED_SQL} AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' ORDER BY s.created_at`,
+        [ids],
+      ),
+      pool.query(
+        `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
+        [ids],
+      ),
+      pool.query(
+        `SELECT repo_id,object_key,field_key,filename,mime_type,size_bytes,thumbnail_key FROM project_files WHERE repo_id=ANY($1::int[])`,
+        [ids],
+      ),
+      projectPhase(pool),
+      nativeForm(),
+      visibleWinnerRows(pool, userId, ids, galleryChecked),
+      readJudgingWishes(pool, ids),
+    ]);
   return ids.map((id) => {
     const row = projects.rows.find((project) => project.id === id);
     if (!row) throw new NotFoundError("Project not found");
@@ -420,8 +435,20 @@ export async function nativeProjects(
       canInspect: inspectable.has(id),
       ...view,
       ...projectActions(project, ownMember, editionStatus !== "closed", phase),
+      ...(privateView
+        ? {
+            judgingWish: wishOf(id, {
+              eventKey,
+              editionOpen: editionStatus !== "closed",
+              ownMember,
+            }),
+          }
+        : {}),
       ...winnersFor(winnerRows, id),
-      members: visibleMembers(members.rows, id, privateView),
+      members: visibleMembers(members.rows, id, {
+        privateView,
+        named: privateView || (!gallery && (inScope || inspectable.has(id))),
+      }),
       challenges: visibleChallenges(challenges.rows, id, {
         open: privateView || (!gallery && inspectable.has(id)),
       }),
@@ -515,7 +542,7 @@ function projectActions(
   phase: { editing: boolean; submitting: boolean },
 ) {
   const reopened = isReopened(project);
-  const active = isMember && editionOpen && project.lockReason !== "organizer_lock";
+  const active = isMember && editionOpen;
   const canEdit = active && project.submissionStatus !== "submitted" && (phase.editing || reopened);
   return {
     canEdit,
@@ -532,16 +559,19 @@ function winnersFor(winnerRows: Row[], id: number) {
   return winners.length ? { winners } : {};
 }
 
-function visibleMembers(rows: Row[], id: number, privateView: boolean) {
+function visibleMembers(
+  rows: Row[],
+  id: number,
+  { privateView, named }: { privateView: boolean; named: boolean },
+) {
   return rows
     .filter((m) => m.repo_id === id && (privateView || m.status === "active"))
     .map((m) => ({
       userId: m.userId,
-      name: privateView || m.gallery_show_name ? m.name : null,
-      // H18: the public profile's surname setting applies in the gallery too.
+      // H18: the public profile decides the name, the surname and the photo.
+      name: named || m.nameShared ? m.name : null,
       surname: privateView || m.surnameShared ? m.surname : null,
       status: m.status,
-      // H18: so does its photo setting.
       photoUrl:
         m.photoShared && m.photo_key
           ? `/api/public/projects/${id}/members/${m.userId}/photo`
@@ -573,42 +603,12 @@ function projectFiles(rows: Row[], id: number, responses: Row | undefined) {
     });
 }
 
-export async function requestNativeEdits(userId: number, id: number, reason: string) {
-  return withTransaction(async (db) => {
-    await db.query(`SELECT id FROM repos WHERE id=$1 FOR UPDATE`, [id]);
-    await nativeMember(db, userId, id);
-    const { rows } = await db.query(
-      `INSERT INTO project_edit_requests(repo_id,requested_by,reason) VALUES($1,$2,$3) ON CONFLICT(repo_id) WHERE status='pending' DO UPDATE SET reason=excluded.reason RETURNING id,status`,
-      [id, userId, reason],
-    );
-    await audit(db, {
-      actorId: userId,
-      entityType: "project",
-      entityId: id,
-      action: "request_edits",
-      reason,
-    });
-    return rows[0];
-  });
-}
-export async function decideNativeEdits(
-  actorId: number,
-  id: number,
-  reason: string,
-  decision: "approve" | "deny" | "unlock",
-) {
+/** H20, H21: returns the project to its team, who edit it and submit it again. */
+export async function unlockNativeProject(actorId: number, id: number, reason: string) {
   return withTransaction(async (db) => {
     const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
     if (!rows[0]) throw new NotFoundError("Project not found");
-    if (decision !== "deny")
-      await db.query(
-        `UPDATE repos SET submission_status='draft',locked_at=NULL,lock_reason=NULL WHERE id=$1`,
-        [id],
-      );
-    await db.query(
-      `UPDATE project_edit_requests SET status=$2,decided_by=$3,decision_reason=$4,decided_at=now() WHERE repo_id=$1 AND status='pending'`,
-      [id, decision === "deny" ? "denied" : "approved", actorId, reason],
-    );
+    await db.query(`UPDATE repos SET submission_status='draft' WHERE id=$1`, [id]);
     await audit(db, {
       actorId,
       entityType: "project",
@@ -616,9 +616,9 @@ export async function decideNativeEdits(
       action: "decide_edits",
       reason,
       before: { submissionStatus: rows[0].submission_status },
-      after: { decision },
+      after: { decision: "unlock" },
     });
-    return { id, decision };
+    return { id, decision: "unlock" };
   });
 }
 
@@ -647,7 +647,7 @@ export const projectFormTexts: LocalizedContentSource = {
       await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('project-form',0))`);
       const { template, sections } = (await nativeForm(db)) ?? {};
       const next = change({ template, sections });
-      await writeNativeForm(db, actorId, next as Pick<ProjectForm, "template" | "sections">);
+      await writeNativeForm(db, actorId, next as ProjectForm);
     });
   },
 };

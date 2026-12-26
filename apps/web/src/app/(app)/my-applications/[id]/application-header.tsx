@@ -1,7 +1,6 @@
 "use client";
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
@@ -79,8 +78,7 @@ export function ApplicationHeader({
         secondaryActions={
           confirmed ? (
             <Button variant="outline" onClick={onRelease} disabled={releasing}>
-              <XCircleIcon aria-hidden="true" />
-              {t("cantAttendRelease")}
+              {t("toastReleasePlace")}
             </Button>
           ) : canDiscard ? (
             <Button
@@ -91,8 +89,8 @@ export function ApplicationHeader({
                 setOpen(true);
               }}
             >
-              <TrashIcon aria-hidden="true" className="size-4 min-[360px]:hidden" />
-              <span className="max-[359px]:sr-only">{t("discardApplicationDraft")}</span>
+              <TrashIcon aria-hidden="true" />
+              {t("deleteApplicationDraft")}
             </Button>
           ) : undefined
         }
@@ -112,7 +110,7 @@ export function ApplicationHeader({
         title={t("deleteApplicationDraftQuestion", { name: title })}
         description={t("deleteApplicationDraftDescription")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("discardApplicationDraft")}
+        confirmLabel={t("deleteApplicationDraft")}
         destructive
         pending={discarding}
         onConfirm={() => void discard()}

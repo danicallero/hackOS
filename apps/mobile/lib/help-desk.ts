@@ -1,6 +1,5 @@
 import { wallClockToInstant } from "@hackos/shared/event-time";
 import type { AvailabilityInterval, HelperCard, HelpRequest } from "@hackos/shared/help-desk";
-import { apiFetch } from "./api";
 import { eventDayKey, formatEventTime, getEventTimeZone } from "./event-time";
 import type { RequestSort } from "./help-list-prefs-types";
 import { canUseHelpDesk } from "./tabs";
@@ -24,15 +23,6 @@ export interface HelpChallenge {
 export { coverageDays, validAvailability, validHelpRequest } from "@hackos/shared/help-desk";
 
 export const canBrowseHelpDesk = canUseHelpDesk;
-export function helpMutation<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
-  // A JSON content type with no body is a malformed request: cancel, release and resolve send none.
-  return apiFetch<T>(path, {
-    method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  });
-}
 
 export interface HelperFilter {
   query: string;

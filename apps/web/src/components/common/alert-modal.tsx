@@ -3,6 +3,7 @@
 import { AlertDialog } from "radix-ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { scrimClass } from "@/components/ui/overlay-guard";
 import { overlayVariants } from "@/components/ui/surface";
 import { useFocusRestore } from "@/components/ui/use-focus-restore";
 import { cn } from "@/lib/utils";
@@ -14,14 +15,16 @@ export function AlertModal({
   cancelLabel,
   confirmLabel,
   pending = false,
+  busy = false,
   destructive = false,
-  confirmDisabled = false,
+  warning = false,
   onOpenChange,
   onConfirm,
   children,
   trigger,
   autoClose = false,
   reverseActions = false,
+  secondaryAction,
 }: {
   open?: boolean;
   title: string;
@@ -29,8 +32,11 @@ export function AlertModal({
   cancelLabel: string;
   confirmLabel: string;
   pending?: boolean;
+  /** `secondaryAction` is running: nothing else can be pressed. */
+  busy?: boolean;
   destructive?: boolean;
-  confirmDisabled?: boolean;
+  /** Affects other people or a live event, and can be undone. */
+  warning?: boolean;
   onOpenChange?: (open: boolean) => void;
   onConfirm: () => void;
   children?: React.ReactNode;
@@ -41,28 +47,31 @@ export function AlertModal({
    * the right" muscle memory is a risk.
    */
   reverseActions?: boolean;
+  /** Another way to answer the question, at the start of the footer. */
+  secondaryAction?: React.ReactNode;
 }) {
+  const locked = pending || busy;
   const focusRestore = useFocusRestore({});
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
-  const setOpen = onOpenChange ?? setUncontrolledOpen;
   // The caller clears its subject to close; the title must keep naming it while the dialog leaves.
   const [shown, setShown] = useState({ title, description });
   if (isOpen && (shown.title !== title || shown.description !== description)) {
     setShown({ title, description });
   }
   function changeOpen(next: boolean) {
-    if (!next && pending) return;
-    setOpen(next);
+    if (!next && locked) return;
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
   }
 
   const confirmButton = (
     <AlertDialog.Action asChild>
       <Button
-        variant={destructive ? "destructive" : "default"}
-        disabled={pending || confirmDisabled}
+        variant={destructive ? "destructive" : warning ? "warning" : "default"}
+        disabled={locked}
         onClick={(event) => {
-          if (!autoClose || pending) event.preventDefault();
+          if (!autoClose || locked) event.preventDefault();
           onConfirm();
         }}
         loading={pending}
@@ -78,7 +87,7 @@ export function AlertModal({
       <AlertDialog.Portal>
         <AlertDialog.Overlay
           data-slot="alert-dialog-overlay"
-          className="fixed inset-0 z-overlay bg-scrim"
+          className={scrimClass}
           onClick={(event) => {
             if (event.target === event.currentTarget) changeOpen(false);
           }}
@@ -88,14 +97,14 @@ export function AlertModal({
           data-slot="alert-dialog-content"
           className={cn(
             overlayVariants({ elevation: "modal" }),
-            "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border/60 sm:max-w-(--modal-width-md)",
+            "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border sm:max-w-(--modal-width-md)",
           )}
         >
           <div
             data-slot="alert-dialog-portal-container"
             className="pointer-events-none fixed inset-0 z-overlay"
           />
-          <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
+          <div className="relative grid min-h-0 min-w-0 gap-4 overflow-y-auto p-(--inset-overlay) [&>*]:min-w-0">
             <div className="space-y-2">
               <AlertDialog.Title className="type-section-title text-balance">
                 {shown.title}
@@ -106,9 +115,10 @@ export function AlertModal({
             </div>
             {children}
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              {secondaryAction && <div className="grid sm:mr-auto sm:block">{secondaryAction}</div>}
               {reverseActions && confirmButton}
               <AlertDialog.Cancel asChild>
-                <Button variant="outline" disabled={pending}>
+                <Button variant="outline" disabled={locked}>
                   {cancelLabel}
                 </Button>
               </AlertDialog.Cancel>

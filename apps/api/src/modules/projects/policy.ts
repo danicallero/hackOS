@@ -1,13 +1,17 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { getEventTimezone } from "../../lib/event-info.js";
-import { EditionClosedError, ForbiddenError } from "../../runtime/errors.js";
+import { EditionClosedError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { hasEventAccess } from "../access/role.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 
-/** #1008: SQL owns clock boundaries for every project projection. */
-export async function projectPhase(db: Queryable) {
+/**
+ * #1008: SQL owns clock boundaries for every project projection. `eventKey` defaults to the
+ * request's edition.
+ */
+export async function projectPhase(db: Queryable, eventKey?: string) {
   const { rows } = await db.query<{
     editing: boolean;
     draftsOpen: boolean;
@@ -16,7 +20,8 @@ export async function projectPhase(db: Queryable) {
     galleryOpensAt: Date | null;
     draftVisibility: "team_only" | "attendees" | "public";
     galleryAudience: "staff" | "attendees" | "public";
-  }>(`SELECT
+  }>(
+    `SELECT
     COALESCE(project_drafts_open_at,hacking_starts_at) IS NOT NULL
       AND now() >= COALESCE(project_drafts_open_at,hacking_starts_at)
       AND COALESCE(project_submissions_close_at,hacking_ends_at) IS NOT NULL
@@ -26,31 +31,22 @@ export async function projectPhase(db: Queryable) {
     project_gallery_opens_at IS NOT NULL AND now() >= project_gallery_opens_at AS "galleryOpen",
     project_gallery_opens_at AS "galleryOpensAt",
     project_draft_visibility AS "draftVisibility",project_gallery_audience AS "galleryAudience"
-    FROM event_config WHERE id=1`);
-  return (
-    rows[0] ?? {
-      editing: false,
-      draftsOpen: false,
-      submitting: false,
-      galleryOpen: false,
-      galleryOpensAt: null,
-      draftVisibility: "team_only" as const,
-      galleryAudience: "staff" as const,
-    }
+    FROM editions WHERE event_key=COALESCE($1::text,current_edition())`,
+    [eventKey ?? null],
   );
+  if (!rows[0]) throw new NotFoundError("Edition not found", { edition: eventKey });
+  return rows[0];
 }
 
 /**
- * Plan §8.2: event_config's gallery rules describe the current edition only; an archived one is
- * public. `eventKey` defaults to the request's edition.
+ * Plan §8.2: a closed past edition is public, whatever its gallery rules said. `eventKey` defaults to the request's edition.
  */
 export async function isArchivedEdition(db: Queryable, eventKey?: string): Promise<boolean> {
   const { rows } = await db.query<{ archived: boolean }>(
     `SELECT EXISTS (
        SELECT 1 FROM editions e
         WHERE e.event_key = COALESCE($1::text, current_edition())
-          AND e.status = 'closed'
-          AND e.event_key <> COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default')
+          AND e.status = 'closed' AND NOT e.is_current
      ) AS archived`,
     [eventKey ?? null],
   );
@@ -74,7 +70,7 @@ export async function assertRepoEditionWritable(db: Queryable, repoId: number): 
 export async function projectViewer(db: Queryable, userId: number | null) {
   if (userId === null) return { userId, staff: false, attendee: false, fixtureMarker: false };
   const { rows } = await db.query(
-    "SELECT id,is_test_account FROM users WHERE id=$1 AND account_state='active' AND anonymized_at IS NULL",
+    "SELECT id,is_test_account FROM users WHERE id=$1 AND account_state='active'",
     [userId],
   );
   if (!rows.length) return { userId: null, staff: false, attendee: false, fixtureMarker: false };
@@ -106,7 +102,7 @@ async function galleryAccess(
   { allowed: true } | { allowed: false; reason: "closed" | "audience"; opensAt: string | null }
 > {
   if (await isArchivedEdition(db, eventKey)) return { allowed: true };
-  const phase = await projectPhase(db);
+  const phase = await projectPhase(db, eventKey);
   const viewer = await projectViewer(db, userId);
   if (viewer.staff) return { allowed: true };
   if (fixtureBypass && viewer.fixtureMarker && viewer.attendee) return { allowed: true };
@@ -159,7 +155,6 @@ export async function canViewProject(
   if (viewer.staff || project.member) return true;
   if (viewer.userId !== null && (await inRepositoryScope(db, viewer.userId, projectId)))
     return true;
-  const phase = await projectPhase(db);
   // The project's own edition decides, so a shared link works from any viewed edition.
   if (project.submission_status === "submitted") {
     return (await galleryAccess(db, userId, { fixtureBypass: true, eventKey: project.event_key }))
@@ -167,6 +162,7 @@ export async function canViewProject(
   }
   // Closing an edition moves its drafts to not_submitted; they are never public.
   if (await isArchivedEdition(db, project.event_key)) return false;
+  const phase = await projectPhase(db, project.event_key);
   return phase.draftsOpen && audienceAllows(phase.draftVisibility, viewer.attendee);
 }
 
@@ -187,5 +183,8 @@ async function inRepositoryScope(db: Queryable, userId: number, projectId: numbe
 }
 
 export async function assertProjectWindow(db: Queryable): Promise<void> {
-  if (!(await projectPhase(db)).editing) throw new ForbiddenError("Project editing is closed");
+  if (!(await projectPhase(db)).editing)
+    throw new ForbiddenError("Project editing is closed", {
+      code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
+    });
 }

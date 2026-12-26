@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RoomView } from "@/lib/queue";
+import { queueEntry, roomView } from "@/test/room-view";
 import { QueueOperatorConsole } from "./operator-console";
 
 const t = (key: string, values?: Record<string, unknown>) =>
@@ -22,19 +23,11 @@ afterEach(() => {
   container.remove();
 });
 
-function room(id: number, isPaused: boolean, waitingRepoIds: number[] = []): RoomView {
-  return {
-    room: { id, name: `Room ${id}`, location: null } as RoomView["room"],
+const room = (id: number, isPaused: boolean, waitingRepoIds: number[] = []) =>
+  roomView(id, {
     state: { is_paused: isPaused } as RoomView["state"],
-    challenge: { id, title: `Challenge ${id}`, enterprise_name: "Sponsor", queue_group_id: id },
-    active: null,
-    called: [],
-    next: waitingRepoIds.map(
-      (repoId) => ({ id: repoId, repo_id: repoId, status: "waiting" }) as RoomView["next"][number],
-    ),
-    crossRoomSkips: [],
-  };
-}
+    next: waitingRepoIds.map((repoId) => queueEntry(repoId, "waiting")),
+  });
 
 function render(
   rooms: RoomView[],
@@ -99,5 +92,7 @@ it("does not announce reconnecting until the live feed has connected once", () =
   expect(container.querySelector('[role="status"]')).toBeNull();
 
   render([room(1, false)], { connected: false, hasConnected: true });
-  expect(container.querySelector('[role="status"]')?.textContent).toBe("liveReconnecting");
+  expect(container.querySelector('[role="status"] > :not(.invisible)')?.textContent).toBe(
+    "liveReconnecting",
+  );
 });
