@@ -1,0 +1,1067 @@
+{
+  "said": {
+    "user": {
+      "attendee_role_set": "{actor} set the attendance role of {person} to {value}",
+      "primary_email_changed": "{actor} changed the email address of {person}",
+      "profile_update": "{actor} edited the profile of {person}",
+      "rsvp.updated": "{actor} changed which activities {person} will attend",
+      "meal_plan.updated": "{actor} changed the meals of {person}",
+      "staff_notes_updated": "{actor} edited the internal notes about {person}",
+      "user.photo_removed": "{actor} removed the photo of {person}",
+      "user.photo_updated": "{actor} changed the photo of {person}",
+      "account_removal_cancelled": "{actor} cancelled the deletion of the account of {person}",
+      "removal_pin_requested": "{actor} asked for a code to delete the account of {person}",
+      "removal_pin_static_available": "{actor} opened the deletion of the test account of {person}",
+      "create_superadmin": "{actor} created {person} as a full administrator",
+      "grant_superadmin": "{actor} gave {person} every permission",
+      "anonymized": "{actor} anonymised the account of {person}",
+      "delete": "{actor} deleted the account of {person}",
+      "gallery_consent": "{actor} changed how {person} appears in the gallery",
+      "secondary_email_admin_set": "{actor} set a second email address for {person}",
+      "secondary_email_link_requested": "{actor} asked to link another email address",
+      "secondary_email_verification_requested": "{actor} asked to verify another email address",
+      "secondary_email_verified": "{actor} verified another email address"
+    },
+    "user_public_profile": {
+      "public_profile.moderated": "{actor} took down content from the public profile of {person}",
+      "public_profile.updated": "{actor} changed who can see the public profile of {person}"
+    },
+    "mentor_profile": {
+      "mentor_profile.updated": "{actor} changed the mentor profile of {person}"
+    },
+    "github_account": {
+      "link": "{actor} linked their GitHub account",
+      "unlink": "{actor} unlinked the GitHub account of {person}"
+    },
+    "onboarding_step_state": {
+      "onboarding.step_decided": "{actor} answered steps of the first sign-in"
+    },
+    "content_report": {
+      "content_report.created": "{actor} reported content",
+      "content_report.actioned": "{actor} resolved a report",
+      "content_report.dismissed": "{actor} dismissed a report"
+    },
+    "role": {
+      "assign_user": "{actor} added {person} to the role {role}",
+      "remove_user": "{actor} removed {person} from the role {role}",
+      "create": "{actor} created the role {role}",
+      "reorder": "{actor} moved the role {role} in the list",
+      "reset_to_default": "{actor} gave the role {role} its original permissions back",
+      "restore": "{actor} restored the role {role}",
+      "set_capabilities": "{actor} changed the permissions of the role {role}",
+      "soft_delete": "{actor} deleted the role {role}",
+      "delete": "{actor} deleted the role {role}",
+      "update": "{actor} edited the role {role}"
+    },
+    "role_grant_rule": {
+      "create": "{actor} created a rule that gives or takes away the role {role}",
+      "delete": "{actor} deleted a rule that gave or took away the role {role}",
+      "update": "{actor} edited a rule that gives or takes away the role {role}"
+    },
+    "permission_group": {
+      "add_include": "{actor} changed a permission group",
+      "add_member": "{actor} added {person} to a permission group",
+      "create": "{actor} created a permission group",
+      "delete": "{actor} deleted a permission group",
+      "instantiate_template": "{actor} created a permission group from a template",
+      "remove_include": "{actor} changed a permission group",
+      "remove_member": "{actor} removed {person} from a permission group",
+      "reset_template": "{actor} reset a permission group to its template",
+      "set_capabilities": "{actor} changed the permissions of a group",
+      "update": "{actor} edited a permission group"
+    },
+    "invite": {
+      "accept": "{actor} accepted their invitation",
+      "create": "{actor} invited {value}",
+      "expire": "{actor} cancelled the invitation of {value}",
+      "regenerate": "{actor} replaced the invitation link of {value}",
+      "renew": "{actor} extended the invitation of {value}",
+      "resend": "{actor} sent the invitation of {value} again"
+    },
+    "user_invite_link": {
+      "accept": "{actor} accepted an invitation from a link",
+      "create": "{actor} created an invitation link",
+      "update": "{actor} edited an invitation link",
+      "withdraw": "{actor} withdrew an invitation link"
+    },
+    "enterprise_invite_link": {
+      "create": "{actor} created a link to invite a company",
+      "withdraw": "{actor} withdrew a link to invite a company"
+    },
+    "application": {
+      "created": "{actor} created the form {application}",
+      "updated": "{actor} edited the form {application}",
+      "deleted": "{actor} deleted the form {application}",
+      "decision_wave_activated": "{actor} opened batch {value} of decisions for {application}",
+      "decision_wave_completed": "{actor} finished a batch of decisions for {application}",
+      "decision_wave_created": "{actor} created batch {value} of decisions for {application}",
+      "decision_wave_deleted": "{actor} deleted a batch of decisions for {application}"
+    },
+    "application_response": {
+      "confirmed": "{actor} confirmed the place of {person} in {application}",
+      "declined": "{actor} gave up the place of {person} in {application}",
+      "decided_accepted": "{actor} accepted the application of {person} for {application}, not sent yet",
+      "decided_rejected": "{actor} rejected the application of {person} for {application}, not sent yet",
+      "decision_resent": "{actor} sent {person} the decision on {application} again",
+      "decision_sent": "{actor} sent {person} the decision on {application}: {value}",
+      "decision_wave_moved": "{actor} moved the decision of {person} in {application} to another batch",
+      "draft_deleted": "{actor} deleted the draft of {person} for {application}",
+      "duplicate_merged": "{actor} merged two applications of {person} for {application}",
+      "edited": "{actor} edited the answers of {person} in {application}",
+      "expired": "{person} ran out of time to confirm their place in {application}",
+      "export_file_unreadable": "A file of {person} in {application} could not be exported",
+      "moved_to_waitlist": "{actor} put {person} on the waiting list of {application}",
+      "re_accepted": "{actor} accepted {person} in {application} again",
+      "rejection_reason_updated": "{actor} changed why {person} was rejected from {application}",
+      "returned_to_draft": "{actor} sent {person} their application for {application} back to correct it",
+      "reverted_to_accepted": "{actor} changed the application of {person} for {application} to accepted, not sent yet",
+      "reverted_to_rejected": "{actor} changed the application of {person} for {application} to rejected, not sent yet",
+      "reverted_to_review": "{actor} undid the decision on the application of {person} for {application}",
+      "reverted_to_submitted": "{actor} undid the review of the application of {person} for {application}",
+      "review_started": "{actor} started to review the application of {person} for {application}",
+      "review_scored": "{actor} scored the application of {person} for {application}",
+      "staff_notes_updated": "{actor} edited the internal notes on the application of {person} for {application}",
+      "spot_revoked": "{actor} took away the place of {person} in {application}",
+      "submitted": "{actor} submitted the application of {person} for {application}",
+      "waitlist_withdrawn": "{actor} took {person} off the waiting list of {application}"
+    },
+    "application_late_grant": {
+      "granted": "{actor} let {person} submit their application for {application} late",
+      "revoked": "{actor} no longer lets {person} submit their application for {application} late"
+    },
+    "application_duplicate_case": {
+      "cancelled": "{actor} cancelled a proposal about two duplicate applications",
+      "dismissed": "{actor} marked two applications as not from the same person",
+      "kept_separate": "{actor} decided to keep two similar applications apart",
+      "merge_proposed": "{actor} proposed merging two applications of the same person",
+      "merged": "{actor} merged two applications of the same person",
+      "removal_proposed": "{actor} proposed deleting a duplicate application",
+      "removal_refused": "A duplicate application could not be deleted",
+      "removed": "{actor} deleted a duplicate application"
+    },
+    "project": {
+      "assign": "{actor} changed the assignments of the project {project}",
+      "challenge_add": "{actor} entered the project {project} in the challenge {challenge}",
+      "challenge_remove": "{actor} took the project {project} out of the challenge {challenge}",
+      "create": "{actor} created the project {project}",
+      "decide_edits": "{actor} answered the request to edit the project {project}",
+      "request_edits": "{actor} asked to edit the project {project}",
+      "delete": "{actor} deleted the project {project}",
+      "file_upload": "{actor} uploaded a file to the project {project}",
+      "invite": "{actor} invited {person} to the project {project}",
+      "invite_response": "{actor} answered the invitation to the project {project}",
+      "leave": "{actor} left the project {project}",
+      "member_add": "{actor} added {person} to the project {project}",
+      "member_remove": "{actor} removed {person} from the project {project}",
+      "save_draft": "{actor} edited the draft of the project {project}",
+      "submit": "{actor} submitted the project {project}",
+      "update": "{actor} edited the project {project}",
+      "withdraw_submission": "{actor} withdrew the submission of the project {project}"
+    },
+    "project_form": {
+      "update": "{actor} edited the project form"
+    },
+    "project_github_link": {
+      "link": "{actor} linked a GitHub repository to the project {project}",
+      "unlink": "{actor} unlinked the GitHub repository from the project {project}"
+    },
+    "submission": {
+      "add_member": "{actor} added {person} to a project",
+      "remove_member": "{actor} removed {person} from a project"
+    },
+    "repo": {
+      "any": "{actor} changed the project {project}"
+    },
+    "planned_work_group": {
+      "any": "{actor} changed a work group from before projects existed"
+    },
+    "event": {
+      "project_submission_rules": "{actor} changed the project submission rules"
+    },
+    "challenge": {
+      "alert.send": "{actor} sent a notice to the teams of the challenge {challenge}",
+      "bulk_add_repos": "{actor} entered several projects in the challenge {challenge}",
+      "bulk_remove_repos": "{actor} took several projects out of the challenge {challenge}",
+      "created": "{actor} created the challenge {challenge}",
+      "updated": "{actor} edited the challenge {challenge}",
+      "deleted": "{actor} deleted the challenge {challenge}",
+      "restored": "{actor} restored an earlier version of the challenge {challenge}",
+      "judging_timing": "{actor} changed the minutes per team of the challenge {challenge}",
+      "published": "{actor} published the challenge {challenge}",
+      "unpublished": "{actor} hid the challenge {challenge}",
+      "scheduled_reveal": "The challenge {challenge} was published at its planned time"
+    },
+    "challenge_winner": {
+      "set": "{actor} chose the project {project} as a winner of the challenge {challenge}",
+      "remove": "{actor} removed the project {project} as a winner of the challenge {challenge}"
+    },
+    "challenge_winner_publication": {
+      "publish": "{actor} published the winners of the challenge {challenge}",
+      "schedule": "{actor} changed when the winners of the challenge {challenge} are published",
+      "scheduled_publish": "The winners of the challenge {challenge} were published at the planned time"
+    },
+    "attempt_review": {
+      "review.submit": "{actor} submitted their review of the project {project} in the challenge {challenge}",
+      "review.update": "{actor} edited their review of the project {project} in the challenge {challenge}"
+    },
+    "queue_entry": {
+      "add_challenge": "{actor} put the project {project} in the queue of the challenge {challenge}",
+      "remove_from_challenge": "{actor} took the project {project} out of the queue of the challenge {challenge}",
+      "enqueue": "{actor} put the project {project} in the queue of the challenge {challenge}",
+      "queue_regenerate": "{actor} put the project {project} back in the queue of the challenge {challenge} when generating the queues",
+      "re_enter": "{actor} put the project {project} back in the queue of the challenge {challenge}",
+      "call_next": "{actor} called the next team of the challenge {challenge}, {project}",
+      "manual_call": "{actor} called the team of {project} for the challenge {challenge} out of order",
+      "notify_enter": "{actor} told the team of {project} to come in for the challenge {challenge}",
+      "remind_waiting_room": "{actor} reminded the team of {project} to wait at the door for the challenge {challenge}",
+      "bring_in": "{actor} let the team of {project} in for the challenge {challenge}",
+      "start": "{actor} started the presentation of {project} for the challenge {challenge}",
+      "complete": "{actor} finished the presentation of {project} for the challenge {challenge}",
+      "pause_timer": "{actor} paused the time of {project} in the challenge {challenge}",
+      "resume_timer": "{actor} resumed the time of {project} in the challenge {challenge}",
+      "send_back_to_waiting": "{actor} sent the team of {project} back to the door for the challenge {challenge}",
+      "requeue": "{actor} sent the team of {project} to the end of the queue of the challenge {challenge}",
+      "pause_room_requeue": "The team of {project} went back to the queue of the challenge {challenge} when the room was paused",
+      "no_show": "{actor} marked the team of {project} as missing for the challenge {challenge}",
+      "move_to_position": "{actor} changed the place of {project} in the queue of the challenge {challenge}",
+      "move_to_top": "{actor} moved {project} to the front of the queue of the challenge {challenge}",
+      "skip": "{actor} skipped the turn of {project} in the challenge {challenge}",
+      "cancel": "{actor} cancelled the turn of {project} in the challenge {challenge}",
+      "disqualify": "{actor} disqualified {project} from the challenge {challenge}",
+      "queue_clear": "{actor} emptied the queue of the challenge {challenge}, where {project} was",
+      "queue_redraw": "{actor} drew the queues again and changed the place of {project} in the challenge {challenge}",
+      "review.message_team": "{actor} wrote to the team of {project} about the challenge {challenge}",
+      "queue.operator.arrival_acknowledged": "{actor} marked the team of {project} as arrived",
+      "reconcile_project": "{actor} updated the project {project} in the queue"
+    },
+    "queue_group": {
+      "queue_group.rename": "{actor} renamed the queue {queue}",
+      "queue_group.clear": "{actor} emptied the queue {queue}",
+      "queue_group.merge": "{actor} merged several challenges into the queue {queue}",
+      "queue_group.set_rooms": "{actor} changed the rooms of the queue {queue}",
+      "queue_group.split": "{actor} split the challenges of the queue {queue}",
+      "queue_group.update": "{actor} edited the queue {queue}"
+    },
+    "queue_draw": {
+      "draw": "{actor} drew the order of the queues",
+      "redraw": "{actor} drew the order of the queues again"
+    },
+    "queue_reset": {
+      "reset": "{actor} deleted the queues, the projects and the reviews"
+    },
+    "queue_settings": {
+      "update": "{actor} changed the queue settings"
+    },
+    "room": {
+      "assign_enterprise": "{actor} gave the room {room} to {company}",
+      "remove_enterprise": "{actor} took the room {room} away from {company}",
+      "assign_queue_group": "{actor} gave the room {room} to the queue {queue}",
+      "remove_queue_group": "{actor} took the room {room} away from the queue {queue}",
+      "assign_challenge": "{actor} gave the room {room} to the challenge {challenge}",
+      "remove_challenge": "{actor} took the room {room} away from the challenge {challenge}",
+      "create": "{actor} created the room {room}",
+      "delete": "{actor} deleted the room {room}",
+      "update": "{actor} edited the room {room}",
+      "update_translations": "{actor} edited the translations of the room {room}",
+      "queue_state": "{actor} changed how many teams wait at the door of the room {room}",
+      "pause": "{actor} paused the room {room}",
+      "resume": "{actor} reopened the room {room}"
+    },
+    "room_judge": {
+      "assign": "{actor} assigned a judge to a room",
+      "remove": "{actor} removed a judge from a room"
+    },
+    "enterprise": {
+      "created": "{actor} created the company {company}",
+      "updated": "{actor} edited the company {company}",
+      "deleted": "{actor} deleted the company {company}",
+      "judge_added": "{actor} added {person} as a judge for {company}",
+      "judge_removed": "{actor} removed {person} as a judge for {company}",
+      "member_added": "{actor} added {person} to the company {company}",
+      "member_removed": "{actor} removed {person} from the company {company}",
+      "logo_updated": "{actor} changed the logo of {company}",
+      "negative_logo_updated": "{actor} changed the dark background logo of {company}",
+      "reordered": "{actor} changed the order of the companies",
+      "scheduled_reveal": "The company {company} was published at its planned time",
+      "slot_claim_limit": "{actor} changed how many slots {company} can book",
+      "stand.scannable_changed": "{actor} changed whether the stand of {company} can be scanned",
+      "stand_tag.added": "{actor} added a tag to the stand of {company}",
+      "stand_tag.labelled": "{actor} renamed a tag of the stand of {company}",
+      "stand_tag.reassigned": "{actor} moved a tag from another stand to the one of {company}",
+      "stand_tag.removed": "{actor} removed a tag from the stand of {company}",
+      "sponsor_rsvps.dietary_read": "{actor} read the dietary needs of {company}"
+    },
+    "sponsor_faq": {
+      "updated": "{actor} edited the questions and answers for companies"
+    },
+    "sponsor_merch": {
+      "created": "{actor} added merchandise of {company}",
+      "updated": "{actor} edited merchandise of {company}",
+      "deleted": "{actor} deleted merchandise of {company}",
+      "restored": "{actor} restored an earlier version of the merchandise of {company}"
+    },
+    "sponsor_page_instructions": {
+      "updated": "{actor} edited the instructions for companies"
+    },
+    "sponsor_activity": {
+      "create": "{actor} created the talk {thing} of {company}",
+      "update": "{actor} edited the talk {thing} of {company}",
+      "delete": "{actor} deleted the talk {thing} of {company}",
+      "update_translations": "{actor} edited the translations of the talk {thing} of {company}"
+    },
+    "sponsor_slot_settings": {
+      "update": "{actor} changed how many slots each company can book"
+    },
+    "schedule": {
+      "create": "{actor} created the activity {activity}",
+      "update": "{actor} edited the activity {activity}",
+      "delete": "{actor} deleted the activity {activity}",
+      "rsvp_settings.updated": "{actor} changed the attendance settings of the activity {activity}",
+      "scheduled_reveal": "The activity {activity} was published at its planned time",
+      "set_publish_at": "{actor} changed when several activities are published",
+      "set_visibility": "{actor} changed who sees several activities",
+      "slot_assign": "{actor} gave {company} the slot {activity}",
+      "slot_claim": "{actor} booked the slot {activity} for {company}",
+      "slot_place": "{actor} put a talk of {company} in the slot {activity}",
+      "slot_release": "{actor} freed the slot {activity} of {company}",
+      "update_translations": "{actor} edited the translations of the activity {activity}"
+    },
+    "schedule_owner": {
+      "create": "{actor} put {person} in charge of the activity {activity}",
+      "delete": "{actor} removed someone in charge of the activity {activity}"
+    },
+    "accreditation": {
+      "check_in": "{actor} checked {person} in"
+    },
+    "badge": {
+      "assign": "{actor} gave {person} a badge",
+      "reassign_released": "The badge of {person} went to someone else",
+      "remove": "{actor} took the badge of {person} away",
+      "rotate": "{actor} replaced the badge of {person}"
+    },
+    "presence": {
+      "manual_time_log": "{actor} logged an {value} of {person}",
+      "edit_time_log": "{actor} corrected an {value} of {person}",
+      "delete_time_log": "{actor} deleted an {value} of {person}",
+      "event_end_auto_exit": "{person} was signed out when the event ended"
+    },
+    "presence_activity": {
+      "manual_create": "{actor} logged that {person} went to {activity}",
+      "manual_update": "{actor} corrected the attendance of {person} at {activity}",
+      "manual_delete": "{actor} deleted the attendance of {person} at {activity}"
+    },
+    "activity": {
+      "repeat_override": "{actor} let {person} into {activity} again"
+    },
+    "meal": {
+      "repeat_override": "{actor} let {person} have {activity} again"
+    },
+    "meal_entitlement": {
+      "bulk_grant_confirmed": "{actor} gave meals to everyone who had confirmed",
+      "grant": "{actor} gave meals to {person}",
+      "revoke": "{actor} took meals away from {person}"
+    },
+    "dietary_overview": {
+      "view": "{actor} read the dietary needs"
+    },
+    "help_request": {
+      "created": "{actor} asked for help",
+      "edited": "{actor} edited a help request",
+      "cancelled": "{actor} cancelled a help request",
+      "claimed": "{actor} took the help request of {person}",
+      "released": "{actor} let go of the help request of {person}",
+      "resolved": "{actor} closed the help request of {person}"
+    },
+    "help_topic": {
+      "created": "{actor} created the help topic {thing}",
+      "deleted": "{actor} deleted the help topic {thing}",
+      "merged": "{actor} merged several help topics into {thing}",
+      "duplicates_dismissed": "{actor} marked some help topics as not duplicates",
+      "renamed": "{actor} renamed the help topic {thing}"
+    },
+    "helpdesk_schedule": {
+      "replaced": "{actor} changed the help desk hours"
+    },
+    "helper_profile": {
+      "availability_updated": "{actor} changed when {person} can help",
+      "updated": "{actor} changed what {person} can help with"
+    },
+    "announcement": {
+      "create": "{actor} created the announcement {thing}",
+      "update": "{actor} edited the announcement {thing}",
+      "delete": "{actor} deleted the announcement {thing}",
+      "fixture_scope_marked": "{actor} marked an announcement as a test"
+    },
+    "event_email_reminder": {
+      "scheduled": "{actor} scheduled the email that reminds people of the event",
+      "cancelled": "{actor} cancelled the email that reminds people of the event",
+      "expired": "The email that reminds people of the event was not sent, because it had started",
+      "queued": "The email that reminds people of the event was sent"
+    },
+    "email": {
+      "test_email_sent": "{actor} sent a test email"
+    },
+    "notification_automation_settings": {
+      "update": "{actor} changed the automatic notifications"
+    },
+    "live_activity_settings": {
+      "update": "{actor} changed the live notices on phones"
+    },
+    "attendance_certificate": {
+      "certificate.sign_upload": "{actor} uploaded a signed certificate of {person}",
+      "certificate.issue": "{actor} issued a certificate for {person}",
+      "certificate.revoke": "{actor} revoked a certificate of {person}",
+      "certificate.supersede": "{actor} replaced a certificate of {person}"
+    },
+    "certificate_approval": {
+      "certificate.approve": "{actor} approved the hours of {person} for their certificate"
+    },
+    "certificate_settings": {
+      "certificate_settings.update": "{actor} changed the certificate settings"
+    },
+    "certificate_type": {
+      "certificate_type.create": "{actor} created the certificate {thing}",
+      "certificate_type.update": "{actor} edited the certificate {thing}"
+    },
+    "wallet_artwork": {
+      "uploaded": "{actor} changed an image of the pass"
+    },
+    "wallet_operation": {
+      "alert_queued": "{actor} sent a notice to the passes",
+      "refresh_queued": "{actor} updated the pass of everyone"
+    },
+    "wallet_pass": {
+      "issued": "{actor} got a pass for {person}",
+      "voided": "{actor} voided a pass of {person}"
+    },
+    "wallet_pass_device": {
+      "registered": "{person} added their pass to a phone",
+      "unregistered": "{person} removed their pass from a phone",
+      "updated": "The pass of {person} was updated on a phone"
+    },
+    "wallet_access_token": {
+      "issued": "{actor} opened their pass from a link"
+    },
+    "wallet_settings": {
+      "artwork_reset": "{actor} removed a custom image of the pass",
+      "reset_to_environment": "{actor} set the pass back to the settings of the installation",
+      "updated": "{actor} changed the pass settings"
+    },
+    "edition": {
+      "activated": "{actor} made {edition} the current edition",
+      "adopted": "{actor} changed the key of the edition {edition}",
+      "closed": "{actor} closed the edition {edition}",
+      "created": "{actor} created the edition {edition}",
+      "reopened": "{actor} reopened the edition {edition}",
+      "updated": "{actor} edited the edition {edition}"
+    },
+    "event_config": {
+      "onboarding.config_updated": "{actor} changed the steps of the first sign-in",
+      "update": "{actor} changed the language of the screens",
+      "updated": "{actor} changed the event settings"
+    },
+    "tv_slot": {
+      "any": "{actor} changed what the screens show"
+    },
+    "statistics_scope_panel": {
+      "access_changed": "{actor} changed who sees a statistic"
+    },
+    "statistics_scope_role_access": {
+      "access_removed": "{actor} removed the access of a role to some statistics"
+    },
+    "application_statistics_panel": {
+      "access_changed": "{actor} changed who sees a statistic"
+    },
+    "application_statistics_role_access": {
+      "access_removed": "{actor} removed the access of a role to some statistics"
+    },
+    "university": {
+      "created": "{actor} added the university {thing}",
+      "updated": "{actor} renamed the university {thing}",
+      "deleted": "{actor} deleted the university {thing}",
+      "merged": "{actor} merged several universities into {thing}",
+      "duplicates_dismissed": "{actor} marked some universities as not duplicates",
+      "normalized": "{actor} merged several universities into {thing}"
+    },
+    "university_degree": {
+      "created": "{actor} added the degree {thing}",
+      "updated": "{actor} renamed the degree {thing}",
+      "deleted": "{actor} deleted the degree {thing}",
+      "merged": "{actor} merged several degrees into {thing}",
+      "duplicates_dismissed": "{actor} marked some degrees as not duplicates",
+      "normalized": "{actor} merged several degrees into {thing}"
+    },
+    "food_intolerance": {
+      "created": "{actor} added the food intolerance {thing}",
+      "updated": "{actor} edited the food intolerance {thing}",
+      "deleted": "{actor} deleted the food intolerance {thing}"
+    },
+    "form_library": {
+      "duplicates_dismissed": "{actor} marked some answers as not duplicates",
+      "curate": "{actor} reviewed a list of answers",
+      "propose": "{actor} suggested a new answer for a list"
+    },
+    "data_subject_request": {
+      "requested": "{actor} asked for the data or the deletion of {person}",
+      "export_processing": "The data of {person} is being prepared",
+      "export_completed": "The data of {person} is ready to download",
+      "export_failed": "The data of {person} could not be prepared",
+      "export_expired": "The download of the data of {person} expired",
+      "deletion_processing": "The account of {person} is being deleted",
+      "deletion_completed": "The account of {person} was deleted",
+      "deletion_failed": "The account of {person} could not be deleted",
+      "deletion_expired": "The request to delete the account of {person} expired",
+      "fixture_scope_marked": "{actor} marked a data request as a test"
+    },
+    "anonymous_participant": {
+      "anonymized": "An account was deleted and only anonymous data was kept"
+    },
+    "review_fixture_generation": {
+      "regenerated": "{actor} created the test accounts again"
+    },
+    "activity_export": {
+      "export": "{actor} exported the attendance at activities"
+    },
+    "application_batch_export": {
+      "export": "{actor} exported applications"
+    },
+    "application_field_export": {
+      "export": "{actor} exported the files of {application}"
+    },
+    "certificate_export": {
+      "export": "{actor} exported the certificates"
+    },
+    "meal_plan_export": {
+      "export": "{actor} exported who is coming to {activity}"
+    },
+    "presence_export": {
+      "export": "{actor} exported the entries and exits"
+    },
+    "project_export": {
+      "export": "{actor} exported the projects"
+    },
+    "stand_codes": {
+      "stand_codes.exported": "{actor} exported the codes of the stands"
+    }
+  },
+  "self": {
+    "user": {
+      "primary_email_changed": "{actor} changed their email address",
+      "profile_update": "{actor} edited their own profile",
+      "rsvp.updated": "{actor} changed which activities they will attend",
+      "meal_plan.updated": "{actor} changed their meals",
+      "user.photo_removed": "{actor} removed their photo",
+      "user.photo_updated": "{actor} changed their photo",
+      "account_removal_cancelled": "{actor} cancelled the deletion of their account",
+      "removal_pin_requested": "{actor} asked for a code to delete their account"
+    },
+    "user_public_profile": {
+      "public_profile.updated": "{actor} changed who can see their public profile"
+    },
+    "mentor_profile": {
+      "mentor_profile.updated": "{actor} changed their mentor profile"
+    },
+    "github_account": {
+      "unlink": "{actor} unlinked their GitHub account"
+    },
+    "application_response": {
+      "confirmed": "{actor} confirmed their place in {application}",
+      "declined": "{actor} gave up their place in {application}",
+      "draft_deleted": "{actor} deleted their draft for {application}",
+      "edited": "{actor} edited their answers in {application}",
+      "submitted": "{actor} submitted their application for {application}",
+      "waitlist_withdrawn": "{actor} left the waiting list of {application}"
+    },
+    "help_request": {
+      "resolved": "{actor} closed their help request"
+    },
+    "helper_profile": {
+      "availability_updated": "{actor} changed when they can help",
+      "updated": "{actor} changed what they can help with"
+    },
+    "attendance_certificate": {
+      "certificate.issue": "{actor} got their certificate"
+    },
+    "wallet_pass": {
+      "issued": "{actor} got their pass"
+    },
+    "data_subject_request": {
+      "requested": "{actor} asked for their data or to delete their account"
+    }
+  },
+  "bare": {
+    "user": {
+      "attendee_role_set": "{actor} changed the attendance role of {person}"
+    },
+    "invite": {
+      "create": "{actor} invited someone",
+      "expire": "{actor} cancelled an invitation",
+      "regenerate": "{actor} replaced the link of an invitation",
+      "renew": "{actor} extended an invitation",
+      "resend": "{actor} sent an invitation again"
+    },
+    "application": {
+      "decision_wave_activated": "{actor} opened a batch of decisions for {application}",
+      "decision_wave_created": "{actor} created a batch of decisions for {application}"
+    },
+    "application_response": {
+      "decision_sent": "{actor} sent {person} the decision on {application}"
+    },
+    "presence": {
+      "manual_time_log": "{actor} logged an entry or exit of {person}",
+      "edit_time_log": "{actor} corrected an entry or exit of {person}",
+      "delete_time_log": "{actor} deleted an entry or exit of {person}"
+    }
+  },
+  "areas": {
+    "people": "People",
+    "roles": "Roles and invitations",
+    "applications": "Applications",
+    "projects": "Projects",
+    "judging": "Queues and judging",
+    "companies": "Companies",
+    "schedule": "Schedule",
+    "presence": "Check-in and presence",
+    "helpdesk": "Help desk",
+    "announcements": "Announcements",
+    "certificates": "Certificates",
+    "wallet": "Passes",
+    "event": "Event settings",
+    "libraries": "Lists",
+    "privacy": "Data and privacy",
+    "exports": "Exports"
+  },
+  "nouns": {
+    "role": "role",
+    "room": "room",
+    "queue": "queue",
+    "challenge": "challenge",
+    "project": "project",
+    "company": "company",
+    "application": "form",
+    "edition": "edition",
+    "activity": "activity|slot",
+    "thing": "*"
+  },
+  "one": {
+    "person": "someone",
+    "role": "a role",
+    "room": "a room",
+    "queue": "a queue",
+    "challenge": "a challenge",
+    "project": "a project",
+    "company": "a company",
+    "application": "a form",
+    "edition": "an edition",
+    "activity": "an activity",
+    "thing": ""
+  },
+  "gone": {
+    "thing": "that no longer exists",
+    "person": "someone who is no longer in hackOS",
+    "named": "{name} (no longer exists)"
+  },
+  "actors": {
+    "system": "The system",
+    "token": "Someone with a link",
+    "device": "A phone",
+    "anonymous": "Someone who was not signed in",
+    "unknown": "Someone not identified"
+  },
+  "join": {
+    "changes": "{sentence}: {fields}",
+    "change": "{field}, from {before} to {after}",
+    "set": "{field}, {after}",
+    "cleared": "{field}, was {before}",
+    "more": "{names} and {count} more"
+  },
+  "fields": {
+    "name": "Name",
+    "title": "Title",
+    "label": "Name",
+    "description": "Description",
+    "criteria": "Criteria",
+    "prizes": "Prizes",
+    "observations": "Remarks",
+    "body": "Text",
+    "message": "Message",
+    "notes": "Notes",
+    "items": "Questions and answers",
+    "location": "Place",
+    "item": "Item",
+    "email": "Email",
+    "surname": "Surname",
+    "dni": "ID number",
+    "language": "Language",
+    "primaryLanguage": "Original language",
+    "tvLanguage": "Screen language",
+    "shirtSize": "T-shirt size",
+    "foodIntolerances": "Food intolerances",
+    "foodIntoleranceNotes": "Notes about food",
+    "hasPhoto": "Photo",
+    "status": "Status",
+    "state": "Access",
+    "submissionStatus": "Submission",
+    "decision": "Decision",
+    "visibility": "Visibility",
+    "published": "Published",
+    "isVisible": "Visible to others",
+    "eventAccess": "Event access",
+    "isProtected": "Protected",
+    "position": "Place",
+    "priority": "Order",
+    "rank": "Place",
+    "capabilities": "Permissions",
+    "memberIds": "People",
+    "memberUserIds": "Members",
+    "userId": "Person",
+    "subjectUserId": "Person",
+    "authorId": "Author",
+    "approvedBy": "Approved by",
+    "reassignedTo": "Went to",
+    "speakerUserIds": "Speakers",
+    "guestSpeakers": "Guest speakers",
+    "recipientUserIds": "Recipients",
+    "roleId": "Role",
+    "sourceRoleId": "For having the role",
+    "roleIds": "Roles",
+    "grantedRoleIds": "Roles received",
+    "grantsRoleIds": "Roles it gives",
+    "audienceRoleIds": "Roles that can ask for it",
+    "exemptRoleIds": "Roles without a minimum of hours",
+    "triggerEvent": "Automatic reason",
+    "action": "What it does",
+    "enabled": "Active",
+    "source": "Where it came from",
+    "challengeId": "Challenge",
+    "challengeIds": "Challenges",
+    "demoChallengeId": "Challenge that must be presented",
+    "repoId": "Project",
+    "roomId": "Room",
+    "rooms": "Rooms",
+    "queueGroupId": "Queue",
+    "mergedFromGroupIds": "Queues merged",
+    "enterpriseId": "Company",
+    "enterpriseIds": "Companies",
+    "applicationId": "Form",
+    "applicationIds": "Forms",
+    "activityId": "Activity",
+    "activityIds": "Activities",
+    "scheduleId": "Activity",
+    "topicIds": "Help topics",
+    "intoleranceIds": "Food intolerances",
+    "universityId": "University",
+    "typeId": "Certificate type",
+    "createdAt": "Created",
+    "startsAt": "Starts",
+    "endsAt": "Ends",
+    "publishAt": "Published on",
+    "availableFrom": "Published on",
+    "expiresAt": "Expires",
+    "dueDate": "Due date",
+    "openAt": "Opens",
+    "closeAt": "Closes",
+    "closesAt": "Closes",
+    "rsvpDate": "Day",
+    "occurredAt": "Time",
+    "scannedAt": "Time",
+    "scheduledAt": "Sent on",
+    "approvedAt": "Approved",
+    "winnersPublishAt": "Published on",
+    "winnersPublishedAt": "Published",
+    "decisionSentAt": "Decision sent",
+    "capacity": "Places",
+    "confirmationWindowHours": "Hours to confirm",
+    "askShirtSize": "Asks for the T-shirt size",
+    "askFoodIntolerances": "Asks for food intolerances",
+    "waitlistEnabled": "Waiting list",
+    "attendanceKind": "Attends as",
+    "template": "Questions",
+    "sections": "Sections",
+    "responses": "Answers",
+    "formVersion": "Form version",
+    "activeDecisionWave": "Open batch",
+    "decisionWave": "Batch",
+    "deletedResponses": "Applications deleted",
+    "returnOnSend": "Sent back to correct",
+    "allowResubmitAfterClose": "Can submit again after closing",
+    "autoAcceptOnResubmit": "Accepted on submitting again",
+    "autoAccept": "Accepted on submitting",
+    "applicationRoleRevoked": "Lost the role",
+    "lateGrant": "With permission to be late",
+    "rejectionReason": "Reason for the rejection",
+    "score": "Score",
+    "scores": "Scores by criterion",
+    "comments": "Comments",
+    "githubUrl": "Repository",
+    "demoUrl": "Demo",
+    "fullName": "Repository",
+    "login": "GitHub account",
+    "isPrivate": "Private",
+    "presentationTimingPreference": "When they would rather present",
+    "preparationSeconds": "Time between teams",
+    "targetSeconds": "Time per team",
+    "targetSecondsPerTeam": "Time per team",
+    "presentationTotalSeconds": "Length of the presentation",
+    "maxInWaitingArea": "Teams at the door",
+    "roomMaxInWaitingArea": "Teams at the door of the room",
+    "queueMaxInWaitingArea": "Teams at the door of the queue",
+    "displayName": "Name",
+    "judgingPanelCriteria": "Judging criteria",
+    "mandatory": "Required",
+    "isPaused": "Paused",
+    "paused": "Paused",
+    "recipientCount": "People told",
+    "recipients": "People told",
+    "target": "Who to",
+    "cleared": "Teams removed",
+    "projects": "Projects",
+    "projectMembers": "Members",
+    "queueEntries": "Turns in the queues",
+    "reviews": "Reviews",
+    "winners": "Winners",
+    "judgingSessions": "Presentations",
+    "queueGroups": "Queues",
+    "website": "Website",
+    "kind": "Type",
+    "type": "Type",
+    "variant": "Version",
+    "scannable": "Can be scanned",
+    "standScannable": "The stand can be scanned",
+    "claimLimit": "Slots it can book",
+    "representativeLimit": "Representatives at most",
+    "shared": "Other companies see it",
+    "requiresScan": "Entry is scanned",
+    "audiences": "Who sees it",
+    "liveActivityAudience": "Live notice",
+    "contactNote": "Contact",
+    "sponsorSlot": "Slot for companies",
+    "sponsorReference": "Reference for the company",
+    "freeTextName": "Name",
+    "kinds": "Who",
+    "attending": "Will attend",
+    "method": "How",
+    "badgeId": "Badge",
+    "timesEaten": "Times already in",
+    "takenOffline": "Offline",
+    "intervals": "Hours",
+    "windows": "Hours",
+    "eventAccessOnly": "Only with event access",
+    "open": "Open",
+    "configured": "With hours",
+    "ownChallengesOnly": "Only their challenges",
+    "names": "Names",
+    "moved": "Records changed",
+    "suggested": "Suggested by a person",
+    "notifyUsers": "Notifies people",
+    "screenPlacement": "On the screens",
+    "channels": "Channels",
+    "scheduleRemindersEnabled": "Notices before each activity",
+    "scheduleReminderLeadMinutes": "How long before",
+    "leadMinutes": "How long before",
+    "maxConcurrent": "Notices at once",
+    "minHours": "Minimum hours",
+    "minReviewHours": "Hours needed to review it",
+    "awardHours": "Hours recognised",
+    "certifiedHours": "Hours",
+    "issuerName": "Issued by",
+    "issuerTaxId": "Tax number of the issuer",
+    "attendancePolicy": "Attendance needed",
+    "identityPolicy": "ID number",
+    "demoRequirement": "Presentation needed",
+    "selfService": "People get their own",
+    "allowGuests": "Also for guests",
+    "requiresActivity": "Needs an activity",
+    "requiresEventEnd": "Only after the event ends",
+    "reason": "Reason",
+    "purpose": "Pass",
+    "platform": "Phone",
+    "slot": "Image",
+    "backgroundColor": "Background colour",
+    "foregroundColor": "Text colour",
+    "labelColor": "Label colour",
+    "showDirections": "Directions",
+    "showSchedule": "Schedule",
+    "websiteUrl": "Website",
+    "scheduleUrl": "Schedule link",
+    "eventKey": "Edition key",
+    "isCurrent": "Current",
+    "tagline": "Tagline",
+    "timezone": "Time zone",
+    "eventStartsAt": "Event starts",
+    "eventEndsAt": "Event ends",
+    "hackingStartsAt": "Hacking starts",
+    "hackingEndsAt": "Hacking ends",
+    "showStartCountdown": "Countdown to the start",
+    "projectDraftsOpenAt": "Projects open",
+    "projectSubmissionsCloseAt": "Submissions close",
+    "projectDraftVisibility": "Who sees the drafts",
+    "projectGalleryOpensAt": "Gallery opens",
+    "projectGalleryAudience": "Who sees the gallery",
+    "projectMaxTeamSize": "People per team",
+    "projectGithubRequired": "GitHub required",
+    "presenceAutoEntryAt": "Automatic sign-in",
+    "presenceCertaintyWindowMinutes": "Time someone counts as present",
+    "judgingStartsAt": "Judging starts",
+    "judgingEndsAt": "Judging ends",
+    "venueName": "Venue",
+    "venueLatitude": "Latitude",
+    "venueLongitude": "Longitude",
+    "passFrontFields": "Details on the front of the pass",
+    "passBackFields": "Details on the back of the pass",
+    "passFieldLabels": "Names of the pass details",
+    "passFieldVisibility": "Visible pass details",
+    "shirtSizes": "T-shirt sizes",
+    "wifiSsid": "Wi-Fi network",
+    "wifiPassword": "Wi-Fi password",
+    "requireSponsorShirtSize": "T-shirt size required for companies",
+    "requireSponsorDietary": "Dietary needs required for companies",
+    "requireStaffShirtSize": "T-shirt size required for organisers",
+    "requireStaffDietary": "Dietary needs required for organisers",
+    "mealPlanCutoffHours": "Hours to change meals",
+    "eventReminder": "Email that reminds people of the event",
+    "maxRedeems": "Uses at most",
+    "redeemedCount": "Uses",
+    "expiresInMinutes": "Lasts",
+    "directoryVisible": "Appears in the directory",
+    "sharedCv": "CV shared",
+    "hadHeadline": "Had a headline",
+    "hadBio": "Had a bio",
+    "hadLocationNote": "Had a location",
+    "headline": "Headline",
+    "bio": "Bio",
+    "socialLinks": "Social links",
+    "socialCount": "Social links shown",
+    "role": "Attendance role",
+    "format": "Format",
+    "statuses": "Statuses",
+    "excludePersonalData": "Without personal data",
+    "responseCount": "Applications",
+    "documentCount": "Files",
+    "failedDocumentCount": "Files missing",
+    "fileCount": "Files",
+    "failedCount": "Files missing",
+    "count": "How many",
+    "codeCount": "Codes",
+    "enterpriseCount": "Companies",
+    "updated": "Activities changed",
+    "steps": "Steps"
+  },
+  "values": {
+    "draft": "draft",
+    "review": "in review",
+    "waitlist": "on the waiting list",
+    "waitlist_internal": "on the waiting list, not sent",
+    "accepted_internal": "accepted, not sent",
+    "rejected_internal": "rejected, not sent",
+    "accepted": "accepted",
+    "rejected": "rejected",
+    "confirmed": "place confirmed",
+    "declined": "gave up the place",
+    "expired": "out of time",
+    "submitted": "submitted",
+    "not_submitted": "not submitted",
+    "invited": "invited",
+    "active": "active",
+    "closed": "closed",
+    "open": "open",
+    "claimed": "in progress",
+    "resolved": "closed",
+    "cancelled": "cancelled",
+    "dismissed": "dismissed",
+    "actioned": "resolved",
+    "pending": "pending",
+    "processing": "in progress",
+    "completed": "finished",
+    "failed": "failed",
+    "approved": "approved",
+    "denied": "denied",
+    "merged": "merged",
+    "removed": "deleted",
+    "kept_separate": "kept apart",
+    "waiting": "in the queue",
+    "called": "at the door",
+    "in_room": "in the room",
+    "presenting": "presenting",
+    "returned_to_queue": "back in the queue",
+    "no_show": "did not show up",
+    "skipped": "skipped",
+    "disqualified": "disqualified",
+    "visible": "visible",
+    "shown": "visible",
+    "hidden": "hidden",
+    "published": "published",
+    "allow": "allowed",
+    "deny": "denied",
+    "inherit": "not set",
+    "deferred": "later",
+    "in": "entry",
+    "out": "exit",
+    "participant": "participant",
+    "mentor": "mentor",
+    "sponsor": "company",
+    "staff": "organisers",
+    "collaborator": "partner",
+    "grant": "gives the role",
+    "revoke": "takes the role away",
+    "qr": "QR code",
+    "nfc": "NFC",
+    "manual": "by hand",
+    "es": "Spanish",
+    "gl": "Galician",
+    "en": "English",
+    "none": "no",
+    "embedded": "inside the screen",
+    "fullscreen": "full screen",
+    "team_only": "only the team",
+    "attendees": "people attending",
+    "public": "everyone",
+    "optional": "optional",
+    "required": "required",
+    "any": "any",
+    "mandatory": "the required challenges",
+    "challenge": "one challenge",
+    "no_preference": "no preference",
+    "early": "early",
+    "middle": "in the middle",
+    "late": "late",
+    "self": "the person",
+    "bulk": "in bulk",
+    "export": "copy of the data",
+    "deletion": "deleting the account",
+    "ticket": "ticket",
+    "badge": "badge",
+    "apple": "iPhone",
+    "google": "Android",
+    "totebag": "in the tote bag",
+    "stand": "at the stand",
+    "participation": "participation",
+    "hours": "hours",
+    "activities": "activities",
+    "accepted_spot": "accepted place",
+    "appleIcon": "icon on iPhone",
+    "appleLogo": "logo on iPhone",
+    "appleStrip": "strip on iPhone",
+    "appleBackground": "background on iPhone",
+    "appleThumbnail": "thumbnail on iPhone",
+    "appleFooter": "footer on iPhone",
+    "googleDetail": "detail on Android",
+    "googleLogo": "logo on Android",
+    "googleWideLogo": "wide logo on Android",
+    "googleHero": "header on Android",
+    "in_app": "in hackOS",
+    "push": "on the phone",
+    "email": "by email",
+    "discord": "on Discord",
+    "reduced": "summary",
+    "full": "full",
+    "negative": "for dark backgrounds"
+  },
+  "plain": {
+    "yes": "yes",
+    "no": "no",
+    "empty": "empty",
+    "private": "private content",
+    "other": "{actor} made a change hackOS no longer records"
+  }
+}
