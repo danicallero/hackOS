@@ -12,7 +12,7 @@ export function randomFrom(...numbers: number[]): Random {
     return next ^ (next >>> 15);
   }, 0x2545f491);
   return () => {
-    state = (state + 0x6d2b79f5) | 0;
+    state = Math.imul(state + 0x6d2b79f5, 1); // keeps 32 bits
     let mixed = Math.imul(state ^ (state >>> 15), state | 1);
     mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
