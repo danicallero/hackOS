@@ -238,6 +238,25 @@ describe("one CSV with every queue (H40, H46)", () => {
     expect(near).toContain(table[0]?.[6]);
   });
 
+  it("never puts a resting team's call before the end of its rest (H30)", async () => {
+    const [done, next] = [await createChallenge({ title: "Done" }), await createChallenge()];
+    const [doneRoom, nextRoom] = [await createRoom(), await createRoom()];
+    await assignChallengeToRoom(doneRoom, done);
+    await assignChallengeToRoom(nextRoom, next);
+    const { repoId } = await createRepoWithTeam(undefined, "Resting");
+    const finished = await enqueueRepo(done, repoId, 1);
+    await place(finished, doneRoom, "completed", 10);
+    await enqueueRepo(next, repoId, 1);
+    // The call would come at once: the free door has a place for the first team.
+    await pool.query(`UPDATE room_queue_state SET is_paused = false`);
+    await pool.query(`UPDATE queue_settings SET handoff_buffer_minutes = 60 WHERE id = 1`);
+    await pool.query(`UPDATE queue_entries SET completed_at = now() WHERE id = $1`, [finished]);
+
+    const waiting = (await lines()).find((line) => line.includes(",waiting,"));
+    const call = Date.parse(`${waiting?.split(",").at(-1)?.replace(" ", "T")}Z`);
+    expect(call - Date.now()).toBeGreaterThan(58 * 60_000);
+  });
+
   it("neutralises cells a spreadsheet would run", async () => {
     const challengeId = await createChallenge({ title: "=1+1" });
     await queueTeams(challengeId, ['=HYPERLINK("http://example.test"),x']);

@@ -1,6 +1,10 @@
 import * as Notifications from "expo-notifications";
 import { apiFetch } from "./api";
-import { getRegisteredPushToken, registerForPushNotifications } from "./push";
+import {
+  getRegisteredPushToken,
+  notificationPermission,
+  registerForPushNotifications,
+} from "./push";
 import { notifySignOut } from "./sign-out-events";
 
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: null } }));
@@ -60,6 +64,21 @@ describe("push registration (H51, #1965)", () => {
     token.mockResolvedValueOnce({ data: "ExponentPushToken[x]", type: "expo" });
     await registerForPushNotifications(7, { prompt: true });
     expect(getRegisteredPushToken(7)).toBe("ExponentPushToken[x]");
+  });
+
+  it("asks a second time only from a button, and only where the system allows it", async () => {
+    const ask = jest.mocked(Notifications.requestPermissionsAsync);
+    ask.mockResolvedValue({ status: "denied" } as never);
+    const refused = (canAskAgain: boolean) =>
+      permission.mockResolvedValueOnce({ status: "denied", canAskAgain } as never);
+    refused(true);
+    await notificationPermission({ prompt: true });
+    refused(false);
+    await notificationPermission({ prompt: "again" });
+    expect(ask).not.toHaveBeenCalled();
+    refused(true);
+    await notificationPermission({ prompt: "again" });
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it("registers the same phone once, again for another account, and removes it at sign-out", async () => {

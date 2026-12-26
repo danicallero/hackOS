@@ -1,7 +1,12 @@
 "use client";
 
 import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
-import { formatEtaLine, restMinutesLeft } from "@hackos/shared/queue-ladder";
+import {
+  formatEtaLine,
+  restMinutesLeft,
+  type WaitClock,
+  withReadAt,
+} from "@hackos/shared/queue-ladder";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -26,7 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
-import { useNow } from "@/hooks/use-now";
+import { useWaitClock } from "@/hooks/use-wait-clock";
 import { type Translate, useLocale } from "@/lib/i18n";
 import {
   collapseRepoQueueMemberships,
@@ -43,6 +48,8 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 
+/** `readAt`: when the estimate arrived. */
+type Membership = RepoChallenge & { readAt: number };
 type TeamCandidate = { repoId: number; repoName: string };
 
 export function filterTeamCandidates(candidates: TeamCandidate[], query: string): TeamCandidate[] {
@@ -57,9 +64,10 @@ function entriesForRoom(room: RoomView): QueueEntry[] {
   );
 }
 
-function etaLabel(entry: RepoChallenge, t: Translate): string | null {
+function etaLabel(entry: Membership, at: WaitClock, t: Translate): string | null {
   if (entry.status !== "waiting") return null;
-  return formatEtaLine(entry.eta_minutes, t) ?? t("queueTeamNoEstimate");
+  const wait = { etaMinutes: entry.eta_minutes, readAt: entry.readAt };
+  return formatEtaLine(wait, at, t) ?? t("queueTeamNoEstimate");
 }
 
 function queueStatusLabel(status: string, t: Translate): string {
@@ -95,12 +103,12 @@ export function TeamQueueSearch({
   onClose: () => void;
 }) {
   const { t, language } = useLocale();
+  const at = useWaitClock();
   const [query, setQuery] = useState("");
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
-  const [memberships, setMemberships] = useState<RepoChallenge[]>([]);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(false);
   const manualCall = useManualCall();
-  const now = useNow(30_000);
   const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -132,7 +140,7 @@ export function TeamQueueSearch({
     setError(null);
     try {
       const entries = await getRepoChallenges(repoId);
-      if (stillShown()) setMemberships(collapseRepoQueueMemberships(entries));
+      if (stillShown()) setMemberships(withReadAt(collapseRepoQueueMemberships(entries)));
     } catch (err) {
       if (!stillShown()) return;
       setMemberships([]);
@@ -298,10 +306,10 @@ export function TeamQueueSearch({
           ) : (
             <div className="divide-border divide-y border-y">
               {memberships.map((entry) => {
-                const eta = etaLabel(entry, t);
+                const eta = etaLabel(entry, at, t);
                 // #931, H30: occupancy includes shared members.
                 const { blocksMove, evaluating } = membershipBusyState(entry);
-                const rest = restMinutesLeft(entry, now);
+                const rest = restMinutesLeft(entry, at.now);
                 return (
                   <div
                     key={entry.entry_id}
