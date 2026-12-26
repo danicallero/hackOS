@@ -107,8 +107,8 @@ export interface MyStaffScanStats extends StaffScanCounts {
   staffCount: number;
 }
 
-const isoOrNull = (value: unknown): string | null =>
-  value ? new Date(String(value)).toISOString() : null;
+const isoOrNull = (value: Date | string | null): string | null =>
+  value ? new Date(value).toISOString() : null;
 
 /** A tie keeps the earliest hour. */
 function busiest(hourly: ScanHourBucket[]): ScanHourBucket | null {
