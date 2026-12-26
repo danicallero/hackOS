@@ -46,7 +46,7 @@ export function accountAvatarDrop({
   const avatarLeft = (contentWidth - avatarSize) / 2;
   return ACCOUNT_WALLET_BUTTON_INSET + buttonWidth + ACCOUNT_WALLET_BUTTON_GAP <= avatarLeft
     ? 0
-    : ACCOUNT_WALLET_BUTTON_SIZE - ACCOUNT_WALLET_BUTTON_GAP;
+    : ACCOUNT_WALLET_BUTTON_SIZE;
 }
 
 /**

@@ -5,7 +5,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { resolveLocation } from "@hackos/shared/localized-text";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
@@ -86,7 +86,7 @@ export function ActivityRow({
 }) {
   const { t, language } = useLocale();
   const audienceRoles = useAudienceRoles();
-  const location = resolveLocation(item, language);
+  const { title, location } = resolveScheduleText(item, language);
 
   type Patch = Parameters<typeof logisticsApi.updateSchedule>[1];
 
@@ -174,7 +174,7 @@ export function ActivityRow({
   const { setNodeRef: setDropNodeRef, isOver } = useDroppable({
     id: `row-drop-${item.id}`,
     disabled: !canEdit,
-    data: { date: dayKey, label: item.title },
+    data: { date: dayKey, label: title },
   });
 
   const setRowNodeRef = useCallback(
@@ -312,7 +312,7 @@ export function ActivityRow({
             className={canEdit ? CELL_TRIGGER : "block w-full text-left"}
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
-            <p className="truncate type-row-title">{item.title}</p>
+            <p className="truncate type-row-title">{title}</p>
             <ScheduleLinks item={links} className="mt-1" />
             {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
@@ -380,7 +380,7 @@ export function ActivityRow({
             <IconButton
               variant="ghost"
               flush="start"
-              label={`${t("dragItemAria")}: ${item.title}`}
+              label={`${t("dragItemAria")}: ${title}`}
               className="button-static text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 cursor-grab touch-none active:cursor-grabbing"
               {...attributes}
               {...listeners}
@@ -389,7 +389,7 @@ export function ActivityRow({
             </IconButton>
             <Checkbox
               checked={selected}
-              aria-label={t("selectRowNamed", { name: item.title })}
+              aria-label={t("selectRowNamed", { name: title })}
               onKeyDown={handleScheduleGridKeyDown}
               data-schedule-focusable="true"
               onCheckedChange={(checked) => onToggleSelected(checked === true)}
@@ -420,7 +420,7 @@ export function ActivityRow({
             <IconButton
               variant="ghost"
               size="icon-xs"
-              label={t("editRowAria", { name: item.title })}
+              label={t("editRowAria", { name: title })}
               data-schedule-focusable="true"
               onKeyDown={(event) => {
                 if (event.key === "Tab") return;
@@ -430,11 +430,7 @@ export function ActivityRow({
             >
               <PencilSimpleIcon aria-hidden="true" />
             </IconButton>
-            <MoreMenu
-              variant="ghost"
-              size="icon-xs"
-              label={t("rowActionsAria", { name: item.title })}
-            >
+            <MoreMenu variant="ghost" size="icon-xs" label={t("rowActionsAria", { name: title })}>
               <DropdownMenuItem onSelect={onDuplicate}>
                 <StackPlusIcon aria-hidden="true" />
                 {t("scheduleDuplicateItem")}

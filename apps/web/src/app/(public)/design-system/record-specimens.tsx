@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
@@ -41,7 +42,7 @@ export function RecordSpecimen() {
   const [email, setEmail] = useState(person.email);
   const [team, setTeam] = useState<string | null>("Open Campus");
   const [notes, setNotes] = useState<string | null>(null);
-  const joined = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
+  const joined = dateFormat(language, { dateStyle: "medium" });
   return (
     <Tabs value={view} onValueChange={(value) => setView(value as RecordView)}>
       <RecordLayout

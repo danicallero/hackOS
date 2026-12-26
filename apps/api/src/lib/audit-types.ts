@@ -1,12 +1,12 @@
+import type { AuditEvent } from "@hackos/shared/audit-events";
+
 export type AuditActorKind = "user" | "system" | "token" | "device" | "anonymous" | "unknown";
 
-export interface AuditEntry {
+interface AuditFacts {
   actorId: number | null;
   actorKind?: AuditActorKind;
   initiatedBy?: number | null;
-  entityType: string;
   entityId: string | number;
-  action: string;
   source?: string;
   before?: unknown;
   after?: unknown;
@@ -15,3 +15,6 @@ export interface AuditEntry {
   ip?: string | null;
   userAgent?: string | null;
 }
+
+/** H53: the pair of entity and action comes from the catalogue in `@hackos/shared/audit-events`. */
+export type AuditEntry = AuditFacts & AuditEvent;
