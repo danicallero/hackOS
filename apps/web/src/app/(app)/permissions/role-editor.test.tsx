@@ -86,6 +86,7 @@ function renderEditor(
         onSaveDetails={vi.fn().mockResolvedValue(undefined)}
         onSaveCapabilities={vi.fn().mockResolvedValue(undefined)}
         onAddMember={vi.fn().mockResolvedValue(undefined)}
+        onAddFromRole={vi.fn().mockResolvedValue(true)}
         onRemoveMember={vi.fn().mockResolvedValue(undefined)}
         onRemoveMembers={vi.fn().mockResolvedValue(undefined)}
         onDelete={vi.fn().mockResolvedValue(undefined)}
@@ -248,6 +249,7 @@ describe("RoleEditor members panel", () => {
           onSaveDetails={vi.fn().mockResolvedValue(undefined)}
           onSaveCapabilities={vi.fn().mockResolvedValue(undefined)}
           onAddMember={vi.fn().mockResolvedValue(undefined)}
+          onAddFromRole={vi.fn()}
           onRemoveMember={onRemoveMember}
           onRemoveMembers={onRemoveMembers}
           onDelete={vi.fn().mockResolvedValue(undefined)}
@@ -271,12 +273,21 @@ describe("RoleEditor members panel", () => {
     expect(link?.getAttribute("href")).toBe("/users/10");
   });
 
+  it("selects everyone from the bar and clears it", async () => {
+    const user = userEvent.setup();
+    const checked = () => container.querySelectorAll('[role="checkbox"][data-state="checked"]');
+    await act(async () => user.click(container.querySelector('[role="checkbox"]') as Element));
+    await act(async () => user.click(buttonWithText(container, "selectAll")));
+    expect(checked()).toHaveLength(3);
+    await act(async () => user.click(buttonWithText(container, "clearSelection")));
+    expect(checked()).toHaveLength(0);
+  });
+
   it("selects 2 of 3 members and bulk-removes them, leaving the third", async () => {
     const user = userEvent.setup();
     const checkboxes = [...container.querySelectorAll('[role="checkbox"]')];
-    // The first checkbox is "select all".
+    await act(async () => user.click(checkboxes[0]));
     await act(async () => user.click(checkboxes[1]));
-    await act(async () => user.click(checkboxes[2]));
 
     await act(async () => user.click(buttonWithText(container, "removeRoleFromMembersOther")));
 
@@ -322,6 +333,7 @@ describe("RoleEditor capabilities", () => {
           onSaveDetails={vi.fn()}
           onSaveCapabilities={vi.fn()}
           onAddMember={vi.fn()}
+          onAddFromRole={vi.fn()}
           onRemoveMember={vi.fn()}
           onRemoveMembers={vi.fn()}
           onDelete={vi.fn()}

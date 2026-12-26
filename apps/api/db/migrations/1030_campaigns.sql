@@ -44,7 +44,7 @@ INSERT INTO public.role_capabilities (role_id, capability, state)
 SELECT r.id, c.capability, 'allow'::public.permission_state
   FROM public.roles r
  CROSS JOIN (VALUES ('campaigns:read'), ('campaigns:write')) AS c(capability)
- WHERE r.name IN ('Event Director', 'Media / Comms') AND r.is_seeded AND r.deleted_at IS NULL
+ WHERE r.seed_key IN ('event-director', 'hacker-experience') AND r.is_seeded AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
 
 -- Seeded-role reset keeps the same defaults.
@@ -52,5 +52,5 @@ UPDATE public.role_seed_defaults d
    SET capabilities = d.capabilities
        || '{"campaigns:read": "allow", "campaigns:write": "allow"}'::jsonb
   FROM public.roles r
- WHERE r.id = d.role_id AND r.name IN ('Event Director', 'Media / Comms')
+ WHERE r.id = d.role_id AND r.seed_key IN ('event-director', 'hacker-experience')
    AND r.is_seeded AND r.deleted_at IS NULL;

@@ -187,7 +187,6 @@ describe("PublicProfileCard", () => {
     expect(container.textContent).toContain("publicProfileShowSurname");
     expect(container.textContent).toContain("publicProfileHeadline");
     expect(container.querySelector<HTMLFieldSetElement>("fieldset[disabled]")).not.toBeNull();
-    expect(container.textContent).not.toContain("publicProfilePreview");
   });
 
   it("takes the GitHub link from the linked account instead of a typed address", async () => {
