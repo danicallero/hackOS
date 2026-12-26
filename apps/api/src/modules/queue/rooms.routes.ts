@@ -159,7 +159,10 @@ async function lockRoomAndEnterprise(client: PoolClient, roomId: number, enterpr
   ).rows[0];
   if (!roomExists) throw new NotFoundError("Room not found", { roomId });
   const enterprise = (
-    await client.query(`SELECT id FROM enterprises WHERE id = $1 FOR UPDATE`, [enterpriseId])
+    await client.query(
+      `SELECT id FROM enterprises WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+      [enterpriseId],
+    )
   ).rows[0];
   if (!enterprise) throw new NotFoundError("Company not found", { enterpriseId });
 }

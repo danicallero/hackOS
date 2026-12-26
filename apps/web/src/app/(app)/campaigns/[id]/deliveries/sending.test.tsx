@@ -187,7 +187,7 @@ describe("who an email is for (#1420)", () => {
     shows("campaignAudienceReach 120 124");
     shows("campaignLeftOut_no_consent");
     hides("campaignLeftOut_account_closed");
-    shows("campaignAudienceSmallGroups 1");
+    shows("campaignAudienceReachUncounted campaignAudienceSmallGroups 1");
     expect(posts("/audience/count")[0]?.[1]).toEqual(audience);
   });
 

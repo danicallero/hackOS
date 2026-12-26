@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toError } from "../to-error";
 import { liveActivityHost } from "./host";
 import { liveActivitiesEnabled, setLiveActivitiesEnabled } from "./sync";
 
@@ -19,7 +20,7 @@ export function useLiveActivitiesSetting() {
       setEnabled(await liveActivitiesEnabled());
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -37,7 +38,7 @@ export function useLiveActivitiesSetting() {
     try {
       await setLiveActivitiesEnabled(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
       // Local surfaces already follow the saved choice; the registration is retried on the next
       // sign-in or foreground.
     } finally {

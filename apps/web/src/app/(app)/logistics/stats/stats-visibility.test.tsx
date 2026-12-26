@@ -1,61 +1,42 @@
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiFailure } from "@/test/network";
+import { pageText, setupScreen, text } from "@/test/screen";
 import { StatsVisibility } from "./stats-visibility";
 
-// H27
+vi.mock("next/navigation", () => import("@/test/navigation-mock"));
 
-const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }));
-vi.mock("@/lib/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api")>()),
-  api,
-}));
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("@/lib/toast", () => ({ toast: toasts }));
-const t = (key: string) => key;
-vi.mock("@/lib/i18n", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/i18n")>()),
-  useLocale: () => ({ t, language: "en" }),
-}));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
+const screen = setupScreen();
+const { net } = screen;
 const scope = "application:1";
-const rows = [
-  { scope_key: scope, panel_key: "overview", role_id: 4, state: "allow" },
-  { scope_key: scope, panel_key: "shirt-sizes", role_id: 4, state: "deny" },
-];
-
-let container: HTMLDivElement;
-let root: Root;
+const ACCESS = "PUT /api/statistics/access";
+const row = (panel_key: string, state: string) => ({
+  scope_key: scope,
+  panel_key,
+  role_id: 4,
+  state,
+});
+const rows = [row("overview", "allow"), row("shirt-sizes", "deny")];
 
 beforeEach(async () => {
-  api.get.mockReset().mockResolvedValue({
-    access: rows,
+  net.reply("GET /api/statistics/access", {
+    // The row of another form must never show here.
+    access: [...rows, { ...row("overview", "deny"), scope_key: "application:2" }],
     roles: [
       { id: 4, name: "Mentor", position: 3, general_state: "inherit" },
       { id: 5, name: "Organiser", position: 1, general_state: "allow" },
     ],
     scopes: [{ key: scope, panelKeys: ["overview", "shirt-sizes"] }],
   });
-  api.put.mockReset().mockResolvedValue({});
-  api.delete.mockReset().mockResolvedValue({});
-  toasts.success.mockReset();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () =>
-    root.render(<StatsVisibility scopeKey={scope} open onOpenChange={vi.fn()} />),
-  );
+  await screen.open(<StatsVisibility scopeKey={scope} open onOpenChange={() => {}} />);
+  await screen.shows("Mentor");
 });
 
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
+const choose = async (state: "Allow" | "Inherit" | "Deny") =>
+  screen.click("radio", text(`capabilityState${state}`));
+const chosen = async (state: "Allow" | "Inherit" | "Deny") =>
+  ((await screen.find("radio", text(`capabilityState${state}`))) as HTMLInputElement).checked;
 
-describe("StatsVisibility", () => {
+describe("who sees each statistic (H27)", () => {
   it("keeps the trailing slot on rows without Remove so statuses end at one edge", () => {
     const slots = [...document.querySelectorAll('[data-slot="collapsible-row"] > div')];
     expect(slots).toHaveLength(2);
@@ -64,23 +45,42 @@ describe("StatsVisibility", () => {
     expect(slots[1].querySelector("button")).toBeNull();
   });
 
-  it("removes a role at once and puts its panel states back on Undo", async () => {
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Mentor");
-    const remove = document.querySelector<HTMLButtonElement>('[aria-label="removeStatisticsRole"]');
-    await act(async () => remove?.click());
-    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(api.delete).toHaveBeenCalledWith("/api/statistics/access/4", {
-      query: { scope_key: scope },
-    });
+  it("saves the state chosen for that role and statistic", async () => {
+    await screen.click("button", /^Mentor/);
+    // The last statistic listed.
+    expect(await chosen("Deny")).toBe(true);
+    await choose("Inherit");
+    await screen.until(async () => expect(await chosen("Inherit")).toBe(true));
+    expect(net.writes()).toEqual([[ACCESS, row("shirt-sizes", "inherit")]]);
+  });
+
+  it("keeps the saved state when the change is refused", async () => {
+    net.reply(ACCESS, () => apiFailure(403, "forbidden"));
+    await screen.click("button", /^Mentor/);
+    await choose("Allow");
+    await screen.shows(text("apiErrorForbidden"));
+    expect(await chosen("Deny")).toBe(true);
+  });
+
+  it("asks for the states of the form on screen only", async () => {
+    await screen.click("button", /^Mentor/);
+    const overview = document.querySelectorAll<HTMLInputElement>('input[type="radio"]:checked')[0];
+    expect(overview.value).toBe("allow");
+  });
+
+  it("removes a role at once and puts its states back on Undo", async () => {
+    await screen.click("button", text("removeStatisticsRole", { name: "Mentor" }));
+    await screen.shows(text("undo"));
+    expect(net.requests("DELETE /api/statistics/access/4")[0].query).toEqual({ scope_key: scope });
     expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain("Mentor");
 
-    const options = toasts.success.mock.calls[0][1];
-    expect(options.position).toBe("bottom-center");
-    await act(async () => options.undo());
-    expect(api.put.mock.calls.map(([, body]) => body)).toEqual([
-      { scope_key: scope, panel_key: "overview", role_id: 4, state: "allow" },
-      { scope_key: scope, panel_key: "shirt-sizes", role_id: 4, state: "deny" },
-    ]);
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Mentor");
+    await screen.click("button", text("undo"));
+    await screen.until(() =>
+      expect(net.writes().slice(1)).toEqual(rows.map((saved) => [ACCESS, saved])),
+    );
+    await screen.until(() =>
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Mentor"),
+    );
+    expect(pageText()).not.toContain(text("couldNotSaveStatisticsVisibility"));
   });
 });

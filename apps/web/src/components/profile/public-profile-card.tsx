@@ -310,22 +310,18 @@ export function PublicProfileCard({
       return false;
     }
     try {
-      const next = await api.put<PublicProfile>(
-        "/api/me/public-profile",
-        {
-          directoryVisible: stored.directoryVisible,
-          showSurname: settings.showSurname,
-          showPhoto: settings.showPhoto,
-          showProject: settings.showProject,
-          showGithub: settings.showGithub,
-          headline: settings.headline.trim() || null,
-          locationNote: settings.locationNote.trim() || null,
-          bio: settings.bio.trim() || null,
-          socials: savedLinks(settings.socials),
-          shareCv: settings.shareCv,
-        },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      const next = await api.put<PublicProfile>("/api/me/public-profile", {
+        directoryVisible: stored.directoryVisible,
+        showSurname: settings.showSurname,
+        showPhoto: settings.showPhoto,
+        showProject: settings.showProject,
+        showGithub: settings.showGithub,
+        headline: settings.headline.trim() || null,
+        locationNote: settings.locationNote.trim() || null,
+        bio: settings.bio.trim() || null,
+        socials: savedLinks(settings.socials),
+        shareCv: settings.shareCv,
+      });
       commit(next);
       setEdits(null);
       onSaved?.();

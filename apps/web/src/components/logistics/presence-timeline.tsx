@@ -41,7 +41,7 @@ export function PresenceTimeline({
   const rows = timelineRows(data.signals, data.windows);
 
   const title = ({ signal }: PresenceTimelineRow) => {
-    if (signal.kind === "activity") return signal.activityName ?? t("activitySignal");
+    if (signal.kind === "activity") return signal.activityName ?? t("activityOrMeal");
     if (signal.kind === "help") return t("helpDesk");
     return signal.kind === "in" ? t("entryOption") : t("exitOption");
   };

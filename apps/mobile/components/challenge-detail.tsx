@@ -23,6 +23,7 @@ import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { seedCompanies } from "@/lib/profile-seed";
 import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/lib/projects";
+import { toError } from "@/lib/to-error";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { colors, space, type } from "@/theme";
@@ -41,7 +42,7 @@ function useChallenge(id: number) {
           quiet && JSON.stringify(current) === JSON.stringify(next) ? current : next,
         );
       } catch (cause) {
-        setError(cause as Error);
+        setError(toError(cause));
       }
     },
     [id, language],

@@ -13,6 +13,7 @@ import {
 import {
   type NotificationPreferences,
   type NotificationPreferenceUpdate,
+  saveNotificationPreferences,
   withNotificationOverrides,
 } from "./notification-preferences";
 import type { ScheduleItem } from "./schedule";
@@ -28,14 +29,6 @@ import { useCachedApi } from "./use-cached-api";
 export { isEntrySubscribedFrom, itemCategory, kindCategory };
 
 export type CategoryState = "on" | "off" | "partial";
-
-function savePreferences(preferences: NotificationPreferenceUpdate[]) {
-  return apiFetch<NotificationPreferences>("/api/me/notification-preferences", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ preferences }),
-  });
-}
 
 interface PendingWrite {
   key: string;
@@ -150,7 +143,7 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
         const pending = pendingWritesRef.current[0];
         setSavingKey(pending.key);
         try {
-          const serverPreferences = await savePreferences(pending.updates);
+          const serverPreferences = await saveNotificationPreferences(pending.updates);
           pendingWritesRef.current.shift();
           let next = serverPreferences;
           // A rapid second tap is already reflected locally. Reapply those

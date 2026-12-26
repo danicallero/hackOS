@@ -128,12 +128,9 @@ function Version({
   return (
     <div className="space-y-(--page-section-gap)">
       {onStartFrom && number !== piece.latestVersion && (
-        <div className="space-y-2">
-          <Button type="button" variant="outline" onClick={() => onStartFrom(data.content)}>
-            {t("campaignPieceStartFromVersion")}
-          </Button>
-          <p className="text-sm text-muted-foreground">{t("campaignPieceStartFromVersionHint")}</p>
-        </div>
+        <Button type="button" variant="outline" onClick={() => onStartFrom(data.content)}>
+          {t("campaignPieceStartFromVersion")}
+        </Button>
       )}
       {LANGS.map((language) => {
         const variant = data.content[language];

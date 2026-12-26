@@ -46,6 +46,7 @@ import {
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
@@ -153,7 +154,7 @@ export default function NetworkingProfileScreen() {
       latest.current = draftFromProfile(next);
       setDraft(latest.current);
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+      setLoadError(toError(cause));
     }
   }, [showStored]);
 
@@ -282,7 +283,7 @@ export default function NetworkingProfileScreen() {
     // Not disabled while one is on its way: dimming and back reads as a flicker.
     if (sharing.current) return;
     if (!directoryVisible) return share(false);
-    alert(t("networkingShare"), t("networkingAudience"), [
+    alert(t("publicProfileVisible"), t("networkingAudience"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("networkingShareAction"), onPress: () => share(true) },
     ]);
@@ -497,7 +498,7 @@ export default function NetworkingProfileScreen() {
           onSurnameShared: (showSurname) => update({ showSurname }),
           projectsShared: form.showProject,
           onProjectsShared: (showProject) => update({ showProject }),
-          projectsPlaceholder: t("networkingShowProject"),
+          projectsPlaceholder: t("publicProfileShowProject"),
           participant: attendsAsParticipant(me),
         }}
       />
@@ -579,7 +580,7 @@ export default function NetworkingProfileScreen() {
                       }
                     >
                       <Text style={{ ...type.body, color: colors.onBackdrop }}>
-                        {t("networkingShare")}
+                        {t("publicProfileVisible")}
                       </Text>
                       <Text
                         accessibilityLiveRegion="polite"
@@ -608,7 +609,7 @@ export default function NetworkingProfileScreen() {
                       </PressableFeedback>
                     </TitleLine>
                     <AppSwitch
-                      accessibilityLabel={t("networkingShare")}
+                      accessibilityLabel={t("publicProfileVisible")}
                       value={Boolean(draft.directoryVisible)}
                       disabled={uploading}
                       onValueChange={changeSharing}
@@ -641,7 +642,7 @@ export default function NetworkingProfileScreen() {
                   }}
                 >
                   <Text style={{ ...type.headline, color: colors.onBackdrop }}>
-                    {t("networkingShare")}
+                    {t("publicProfileVisible")}
                   </Text>
                   {NOTICE.map((point) => (
                     <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>

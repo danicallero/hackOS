@@ -24,3 +24,8 @@ export function emailPage(
 /** The files of the delivery that the body really shows. */
 export const shownImages = ({ html, images }: CampaignEmailPreview) =>
   images.filter(({ url }) => html.includes(url));
+
+/** The addresses of the fonts the page asks for. */
+export const linkedFonts = (html: string) => [
+  ...new Set([...html.matchAll(/url\(([^)]+\.woff2)\)/g)].map(([, url]) => url as string)),
+];

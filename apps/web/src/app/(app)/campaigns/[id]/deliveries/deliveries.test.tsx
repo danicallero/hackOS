@@ -484,6 +484,27 @@ describe("preview of an email (#1420)", () => {
     expect(frame().srcdoc).toBe('<img src="data:image/png;base64,eA==">');
   });
 
+  it("puts the email's font in the page", async () => {
+    const html = "src:url(https://hack.example.com/fonts/title.woff2)";
+    const blob = async () => new Blob(["x"], { type: "font/woff2" });
+    const read = vi.fn().mockResolvedValue({ ok: true, blob });
+    vi.stubGlobal("fetch", read);
+    stored.preview = page({ html });
+    await open();
+    await shown();
+    expect(read.mock.calls[0][0]).toBe("/fonts/title.woff2");
+    expect(frame().srcdoc).toBe("src:url(data:font/woff2;base64,eA==)");
+  });
+
+  it("shows the email with another font when its own cannot be read", async () => {
+    const html = "src:url(https://hack.example.com/fonts/title.woff2)";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    stored.preview = page({ html });
+    await open();
+    await shown();
+    expect(frame().srcdoc).toBe(html);
+  });
+
   it("says in plain words what the email changes, with the source's text only as text", async () => {
     const detail = "<img src=x onerror=alert(1)>";
     const warnings: EmailContentWarning[] = [{ code: "element_removed", detail, count: 2 }];

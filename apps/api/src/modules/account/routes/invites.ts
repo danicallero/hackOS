@@ -27,6 +27,7 @@ import {
   inviteContainsWildcardRole,
   lockRoleGraph,
   requireInviteRoleAuthority,
+  rolesOutsideInviteAuthority,
 } from "../../identity/invite-role-authority.js";
 import { enqueueAuthEmail } from "../../identity/outbox.js";
 import {
@@ -584,7 +585,7 @@ const inviteListItem = z.object({
   usedByEmail: z.string().nullable(),
   status: inviteListStatus,
   createdAt: z.string(),
-  token: z.string(),
+  token: z.string().nullable(),
 });
 
 const inviteListResponse = z.union([
@@ -643,9 +644,10 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         throw new ConflictError("A user with this email already exists", { email });
       }
       if (enterpriseId !== undefined) {
-        const { rows } = await pool.query(`SELECT id FROM enterprises WHERE id = $1`, [
-          enterpriseId,
-        ]);
+        const { rows } = await pool.query(
+          `SELECT id FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
+          [enterpriseId],
+        );
         if (rows.length === 0) throw new NotFoundError("Company not found", { enterpriseId });
       }
 
@@ -718,7 +720,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         },
         summary: "List account invitations",
         description:
-          "Lists active, expired, used, or withdrawn email invitations, newest first. Used invitations include their redemption time and resulting account for traceability. Without `limit` the response is the plain array of every match; with `limit` (1-200) and `offset` it is `{ items, total }` for one page, `total` counting the whole status filter (H9, H10).",
+          "Lists active, expired, used, or withdrawn email invitations, newest first. Used invitations include their redemption time and resulting account for traceability. Without `limit` the response is the plain array of every match; with `limit` (1-200) and `offset` it is `{ items, total }` for one page, `total` counting the whole status filter. `token` is null on an invitation whose roles the caller could not have assigned (H8, H9, H10).",
       },
     },
     async (req) => {
@@ -741,6 +743,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
          ORDER BY t.created_at DESC, t.id DESC ${pageClause(req.query, params)}`,
         params,
       );
+      const outside = new Set(await rolesOutsideInviteAuthority(pool, req.userId as number));
       const items = rows.map(
         (row: TokenRow & { used_by_name: string | null; used_by_email: string | null }) => ({
           id: row.id,
@@ -754,7 +757,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           usedByEmail: row.used_by_email,
           status: statusForInvite(row),
           createdAt: row.created_at.toISOString(),
-          token: row.token,
+          token: row.role_ids.some((roleId) => outside.has(roleId)) ? null : row.token,
         }),
       );
       if (req.query.limit === undefined) return items;

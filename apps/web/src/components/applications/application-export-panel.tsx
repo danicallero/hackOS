@@ -404,7 +404,7 @@ export function ApplicationExportPanel({
       onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
       trigger={typeof trigger === "function" ? trigger({ exporting }) : (trigger ?? defaultTrigger)}
-      title={t("applicationExportTitle")}
+      title={t("exportApplicationData")}
       icon={DownloadSimpleIcon}
       className="sm:max-w-2xl"
       footer={
@@ -736,11 +736,7 @@ export function ApplicationExportPanel({
               value={documents}
               onValueChange={setDocuments}
             >
-              <RadioOption
-                value="none"
-                label={t("applicationExportFilesNone")}
-                description={t("applicationExportFilesNoneDesc")}
-              />
+              <RadioOption value="none" label={t("applicationExportFilesNone")} />
               <RadioOption
                 value="all"
                 label={t("applicationExportFilesAll")}

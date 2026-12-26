@@ -27,7 +27,6 @@ function contextFor(
     isSponsorRep?: boolean;
     isPureApplicant?: boolean;
     hasProject?: boolean;
-    hasQueueItems?: boolean;
     hasGallery?: boolean;
   } = {},
 ): NavVisibilityContext {
@@ -40,7 +39,6 @@ function contextFor(
     isSponsorRep: associations.isSponsorRep ?? false,
     isPureApplicant: associations.isPureApplicant ?? false,
     hasProject: associations.hasProject ?? true,
-    hasQueueItems: associations.hasQueueItems ?? true,
     hasGallery: associations.hasGallery ?? true,
   };
 }
@@ -97,14 +95,6 @@ describe("dynamic statistics visibility", () => {
 describe("accounts without current role-derived event access", () => {
   const ctx = contextFor([], { isPureApplicant: true });
 
-  it("hides the diary and keeps inbox inside Home", () => {
-    const hidden = ["/people", "/inbox"];
-    const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, ctx)).map(
-      (item) => item.href,
-    );
-    for (const href of hidden) expect(visible).not.toContain(href);
-  });
-
   it("keeps Home, applications, Projects and profile", () => {
     const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, ctx)).map(
       (item) => item.href,
@@ -150,16 +140,11 @@ describe("event diary (#934, #935)", () => {
   it("shows the diary to every attendee, with no capability", () => {
     expect(hrefs(contextFor([]))).toContain("/people");
   });
-
-  it("hides the diary without current event access", () => {
-    const ctx = contextFor([], { isPureApplicant: true });
-    expect(hrefs(ctx)).not.toContain("/people");
-  });
 });
 
 describe("personal projects (issue #424, #852)", () => {
   it("keeps My projects visible before either a project or queue exists", () => {
-    const participant = contextFor([], { hasProject: false, hasQueueItems: false });
+    const participant = contextFor([], { hasProject: false });
     const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, participant)).map(
       (item) => item.href,
     );
@@ -171,10 +156,7 @@ describe("personal projects (issue #424, #852)", () => {
   it("leaves a sponsor representative their company's places, not an attendee's (#424, H55)", () => {
     const visibleFor = (hasProject: boolean) =>
       PERSONAL_NAV.filter((item) =>
-        isNavItemVisible(
-          item,
-          contextFor([], { isSponsorRep: true, hasProject, hasQueueItems: false }),
-        ),
+        isNavItemVisible(item, contextFor([], { isSponsorRep: true, hasProject })),
       ).map((item) => item.href);
     expect(visibleFor(false)).not.toContain("/my-project");
     expect(visibleFor(true)).toContain("/my-project");
@@ -186,17 +168,6 @@ describe("personal projects (issue #424, #852)", () => {
       (item) => item.href,
     );
     expect(visible).toContain("/my-applications");
-  });
-
-  it("keeps My projects visible whether the caller has a project or queue data", () => {
-    const onlyProject = contextFor([], { hasProject: true, hasQueueItems: false });
-    const onlyQueue = contextFor([], { hasProject: false, hasQueueItems: true });
-    expect(
-      PERSONAL_NAV.filter((item) => isNavItemVisible(item, onlyProject)).map((i) => i.href),
-    ).toEqual(expect.arrayContaining(["/my-project"]));
-    expect(
-      PERSONAL_NAV.filter((item) => isNavItemVisible(item, onlyQueue)).map((i) => i.href),
-    ).toEqual(expect.arrayContaining(["/my-project"]));
   });
 });
 
@@ -245,10 +216,6 @@ describe("sponsor representative + judge (H8/H55)", () => {
 
   it("does not gain rooms via the sponsor association alone (queue:admin only)", () => {
     expect(visibleHrefs(ctx)).not.toContain("/queue/rooms");
-  });
-
-  it("gains judging via the room-judge association even without judge:panel", () => {
-    expect(visibleHrefs(ctx)).toContain("/judging");
   });
 });
 

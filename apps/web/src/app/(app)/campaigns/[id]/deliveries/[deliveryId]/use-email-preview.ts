@@ -10,7 +10,7 @@ import type { Language } from "@hackos/shared/locale";
 import { useEffect, useRef, useState } from "react";
 import { apiFile } from "@/lib/api";
 import { deliveriesApi, deliveryItems } from "@/lib/campaign-deliveries";
-import { shownImages } from "@/lib/campaign-email-page";
+import { linkedFonts, shownImages } from "@/lib/campaign-email-page";
 import { campaignFilePath } from "@/lib/campaign-pieces";
 
 /** The API makes 30 a minute for one person, so writing without a rest never spends them. */
@@ -20,7 +20,7 @@ const REMEMBERED = 10;
 
 export interface LoadedPreview {
   page: CampaignEmailPreview;
-  /** Each image the body shows, by its address in the email, as data the frame can show. */
+  /** Each image and font of the page, by its address in the email, as data the frame can show. */
   images: Map<string, string>;
   failures: { assetId: number; error: unknown }[];
 }
@@ -32,6 +32,17 @@ const asData = (file: Blob) =>
     reader.onerror = () => reject(reader.error ?? new Error("The image could not be read"));
     reader.readAsDataURL(file);
   });
+
+/** The frame has no origin of its own, so the browser would refuse it a font by its address. */
+async function fontAsData(url: string, signal: AbortSignal): Promise<string | null> {
+  try {
+    const response = await fetch(new URL(url).pathname, { signal });
+    return response.ok ? await asData(await response.blob()) : null;
+  } catch {
+    // The email names another font to use without this one, as a mail app does.
+    return null;
+  }
+}
 
 export function useEmailPreview(
   { campaignId, id }: CampaignDelivery,
@@ -90,6 +101,10 @@ export function useEmailPreview(
         } catch (error) {
           preview.failures.push({ assetId, error });
         }
+      }
+      for (const url of linkedFonts(page.html)) {
+        const font = await fontAsData(url, signal);
+        if (font) preview.images.set(url, font);
       }
       return preview;
     }

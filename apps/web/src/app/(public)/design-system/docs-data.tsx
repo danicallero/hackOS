@@ -912,7 +912,7 @@ function RecordsDemo({ start }: { start: RecordsState }) {
             window.setTimeout(() => setState("ready"), 600);
           },
         }}
-        failure={t("couldNotLoadPeople")}
+        failure={t("couldNotLoadDirectory")}
         empty={<EmptyState art="contacts" title={t("designSystemSampleEmpty")} />}
       >
         {(rows) => (
@@ -975,7 +975,7 @@ function UselessRetry() {
         <EmptyState
           key={attempts}
           art="unplugged"
-          title={t("couldNotLoadPeople")}
+          title={t("couldNotLoadDirectory")}
           action={
             <Button variant="outline" onClick={() => setAttempts((count) => count + 1)}>
               {t("retry")}

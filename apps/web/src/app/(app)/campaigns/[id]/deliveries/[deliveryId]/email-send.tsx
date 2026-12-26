@@ -35,7 +35,7 @@ export function EmailSend({
             message={apiReasonText(failure.error, t) ?? t("campaignScheduleFailedHint")}
           />
         )}
-        {problems.length > 0 ? (
+        {problems.length > 0 && (
           <ContextualError
             title={t("campaignSendBlocked")}
             message={
@@ -48,8 +48,6 @@ export function EmailSend({
               </ul>
             }
           />
-        ) : (
-          <p className="text-sm text-muted-foreground text-pretty">{t("campaignSendHint")}</p>
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={problems.length > 0} onClick={() => onReview("now")}>
