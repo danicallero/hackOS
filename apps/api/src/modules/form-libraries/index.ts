@@ -154,14 +154,13 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
             `SELECT id,name FROM form_library_values WHERE library_id=$1 AND is_test_account=$2 ORDER BY id FOR UPDATE`,
             [library.id, library.fixture],
           );
-          const before = await curateLibraryValues(db, library, values.rows, q.body);
+          const summary = await curateLibraryValues(db, library, values.rows, q.body);
           await audit(db, {
             actorId: q.userId,
             entityType: "form_library",
             entityId: q.params.id,
             action: "curate",
-            before,
-            after: q.body,
+            after: { ...summary, ...q.body },
           });
           return { ok: true };
         }),

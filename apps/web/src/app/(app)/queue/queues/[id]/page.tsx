@@ -12,6 +12,7 @@ import { restMinutesLeft } from "@hackos/shared/queue-ladder";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
@@ -461,6 +462,7 @@ export default function QueueDetailPage() {
           )}
         </PageSection>
       )}
+      <AuditHistory kind="queue" id={queueGroupId} />
     </PageLayout>
   );
 }
