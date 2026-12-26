@@ -2,7 +2,7 @@
 
 // H53: what the audit sentences need to know about whoever reads them.
 
-import type { AuditRef } from "@hackos/shared/audit-about";
+import type { AuditFacts, AuditRef } from "@hackos/shared/audit-about";
 import type { AuditNames, AuditReader, AuditWords } from "@hackos/shared/audit-sentence";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { intlLocales, joinNames } from "@hackos/shared/intl";
@@ -49,9 +49,14 @@ export function useAuditReader(names: AuditNames): AuditReader {
 }
 
 /** Where a person or a thing opens; null when it has no page or this reader may not open it. */
-export function useAuditHref(): (ref: AuditRef) => string | null {
+export function useAuditHref(): (ref: AuditRef, row?: AuditFacts) => string | null {
   const { can, canAny } = useSessionContext();
-  return ({ kind, id }) => {
+  return ({ kind, id }, row) => {
+    // The form's name in "aceptó la solicitud de…" opens that person's own answers.
+    if (kind === "application" && row?.entity_type === "application_response")
+      return canAny(CAPABILITIES.APPLICATIONS_REVIEW, CAPABILITIES.APPLICATIONS_DECIDE)
+        ? `/applications/response/${row.entity_id}`
+        : null;
     const pages: Partial<Record<AuditRef["kind"], [string, boolean]>> = {
       user: [`/users/${id}`, can(CAPABILITIES.USERS_READ)],
       role: [`/permissions/${id}`, can(CAPABILITIES.PERMISSIONS_MANAGE)],

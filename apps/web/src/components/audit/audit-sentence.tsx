@@ -1,7 +1,12 @@
 "use client";
 
 import type { AuditRef } from "@hackos/shared/audit-about";
-import { type AuditReader, auditFullSentence } from "@hackos/shared/audit-sentence";
+import {
+  type AuditPart,
+  type AuditReader,
+  auditFullSentence,
+  auditRefKey,
+} from "@hackos/shared/audit-sentence";
 import Link from "next/link";
 import { useAuditHref } from "@/lib/audit-reader";
 import type { AuditRow } from "@/lib/notifications";
@@ -16,9 +21,13 @@ export function AuditSentence({
   reader: AuditReader;
   people?: readonly AuditRef[];
 }) {
-  const hrefOf = useAuditHref();
+  const pageOf = useAuditHref();
+  const hrefOf = ({ ref }: AuditPart) => {
+    const known = ref && reader.names[auditRefKey(ref)];
+    return ref && !known?.gone && !known?.hidden ? pageOf(ref, row) : null;
+  };
   return auditFullSentence(row, reader, people).map((part, index) => {
-    const href = part.ref && hrefOf(part.ref);
+    const href = hrefOf(part);
     const key = `${index}:${part.text}`;
     return href ? (
       <Link

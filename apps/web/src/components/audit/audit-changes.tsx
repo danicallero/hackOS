@@ -96,7 +96,9 @@ export function AuditChanges({ row, reader }: { row: AuditRow; reader: AuditRead
   }
 
   const side = (change: AuditChange, value: unknown) =>
-    value === undefined ? null : (auditValueText(value, change, reader) ?? t("auditValueUnknown"));
+    value === undefined
+      ? t("auditNotSet")
+      : (auditValueText(value, change, reader) ?? t("auditValueUnknown"));
   const described = changes.map((change) => ({ change, both: describeChange(change, reader, t) }));
   const compared = described.filter(({ both }) => !both).map(({ change }) => change);
   const merged = described.filter(({ both }) => both);

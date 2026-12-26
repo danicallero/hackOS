@@ -1,10 +1,6 @@
-import { describe, expect, it } from "vitest";
-import en from "../locales/en/audit.json" with { type: "json" };
-import es from "../locales/es/audit.json" with { type: "json" };
-import gl from "../locales/gl/audit.json" with { type: "json" };
-import { AUDIT_SLOTS, type AuditFacts, auditChanges, auditRefs } from "./audit-about.js";
-import { AUDIT_AREAS, AUDIT_EVENTS, RETIRED_AUDIT_EVENTS } from "./audit-events.js";
-import { AUDIT_FIELDS } from "./audit-fields.js";
+import { AUDIT_SLOTS, type AuditFacts, auditChanges, auditRefs } from "@hackos/shared/audit-about";
+import { AUDIT_AREAS, AUDIT_EVENTS, RETIRED_AUDIT_EVENTS } from "@hackos/shared/audit-events";
+import { AUDIT_FIELDS } from "@hackos/shared/audit-fields";
 import {
   type AuditEntryFacts,
   type AuditNames,
@@ -15,7 +11,11 @@ import {
   auditSentence,
   auditSentenceText,
   auditShownChanges,
-} from "./audit-sentence.js";
+} from "@hackos/shared/audit-sentence";
+import { describe, expect, it } from "vitest";
+import en from "../locales/en/audit.json" with { type: "json" };
+import es from "../locales/es/audit.json" with { type: "json" };
+import gl from "../locales/gl/audit.json" with { type: "json" };
 import { joinNames } from "./intl.js";
 
 const LANGUAGES: Record<string, AuditWords> = { es, gl, en };

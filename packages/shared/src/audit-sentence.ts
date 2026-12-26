@@ -11,15 +11,15 @@ import {
   auditRefKind,
   isAuditEdit,
   isPrivateValue,
-} from "./audit-about.js";
+} from "@hackos/shared/audit-about";
 import {
   AUDIT_EVENTS,
   type AuditActionOf,
   type AuditArea,
   type AuditEntityType,
   RETIRED_AUDIT_EVENTS,
-} from "./audit-events.js";
-import type { AuditField, AuditRefKind } from "./audit-fields.js";
+} from "@hackos/shared/audit-events";
+import type { AuditField, AuditRefKind } from "@hackos/shared/audit-fields";
 
 type RetiredType = keyof typeof RETIRED_AUDIT_EVENTS;
 type Sentences = {
@@ -43,7 +43,7 @@ export interface AuditWords {
   one: Record<AuditSlot, string>;
   gone: { thing: string; person: string; named: string };
   actors: Record<ActorKind, string>;
-  join: { changes: string; change: string; more: string };
+  join: { changes: string; change: string; set: string; cleared: string; more: string };
   fields: Record<AuditField, string>;
   values: Record<string, string>;
   plain: {
@@ -334,9 +334,33 @@ const isSaid = (row: AuditFacts, change: AuditChange) =>
 export function auditShownChanges(row: AuditFacts): AuditChange[] {
   const edit = isAuditEdit(row);
   return auditChanges(row).filter(
-    (change) => !isSaid(row, change) || (edit && change.field === "status"),
+    (change) =>
+      (!isSaid(row, change) || (edit && change.field === "status")) &&
+      // Every row of an edition carries its key, always stored as private.
+      !(change.field === "eventKey" && isPrivateValue(change.after ?? change.before)),
   );
 }
+
+/** Fixed notes that code wrote as a reason: nobody gave them and the sentence already says them. */
+const WRITTEN_BY_CODE: ReadonlySet<string> = new Set([
+  "Added back to challenge",
+  "Super-admin reset of project, queue, and judging data",
+  "application spot lost",
+  "attendance_changed",
+  "certificate_award_policy_changed",
+  "certified_hours_reviewed",
+  "internal decision (unsent)",
+  "migrate Google Wallet resource type",
+]);
+
+/** The reason a person gave, if any. */
+export const auditGivenReason = (reason: string | null) =>
+  reason && !WRITTEN_BY_CODE.has(reason) ? reason : null;
+
+/** It was saved with every value as it was. */
+export const isAuditUnchanged = (row: AuditFacts) =>
+  isAuditEdit(row) &&
+  JSON.stringify(auditData(row.before)) === JSON.stringify(auditData(row.after));
 
 const NAMED_FIELDS = 3;
 const SHORT_VALUE = 40;
@@ -361,9 +385,15 @@ export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string
         ? null
         : auditValueText(value, only, reader),
     );
+    const isEmpty = (value: unknown) => value === null || value === "";
+    const template = isEmpty(only.before)
+      ? join.set
+      : isEmpty(only.after)
+        ? join.cleared
+        : join.change;
     const short = before && after && before.length + after.length <= SHORT_VALUE * 2;
     return short
-      ? join.change
+      ? template
           .replace("{field}", label)
           .replace("{before}", () => before)
           .replace("{after}", () => after)

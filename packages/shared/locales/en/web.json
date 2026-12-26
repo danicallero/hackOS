@@ -7019,7 +7019,7 @@
   "inProfile": "$t(inAccount)",
   "guideChangedElsewhere": "Your profile changed in another tab or on your phone. Check it before you go on.",
   "auditWhatHappened": "What happened",
-  "auditArea": "Part of hackOS",
+  "auditArea": "Section",
   "auditTimes": "{count} times in a row",
   "auditSearch": "Search for a person or a thing",
   "auditOneThing": "Only this",
@@ -7040,5 +7040,8 @@
   "auditRequestId": "Request id",
   "auditCopyValue": "Copy: {name}",
   "toastCopyValue": "Copy value",
-  "couldNotCopyValue": "Could not copy"
+  "couldNotCopyValue": "Could not copy",
+  "auditNothingChanged": "It was saved without changing anything.",
+  "auditNotSet": "not set",
+  "auditViewRelated": "See everything in this action"
 }

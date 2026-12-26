@@ -6,8 +6,10 @@ import {
   type AuditNames,
   type AuditReader,
   auditFullSentence,
+  auditGivenReason,
   auditSentence,
   auditSentenceText,
+  isAuditUnchanged,
 } from "@hackos/shared/audit-sentence";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import Link from "next/link";
@@ -38,6 +40,8 @@ import { type AuditEntry, type AuditRow, notificationsApi } from "@/lib/notifica
 import { relativeTime } from "@/lib/relative-time";
 import { useCan } from "@/lib/session";
 
+/** As many as the API sends with one entry. */
+const RELATED_LIMIT = 50;
 const NO_NAMES: AuditNames = {};
 const COPIED = { title: "toastCopyValue", failure: "couldNotCopyValue" } as const;
 
@@ -78,12 +82,15 @@ function TechnicalDetails({ entry }: { entry: AuditEntry }) {
               value && (
                 <Property key={label} label={label}>
                   <div className="min-w-0">
-                    {reading && <p>{reading}</p>}
                     <CopyValue
                       value={value}
                       label={t("auditCopyValue", { name: label })}
                       messages={COPIED}
-                    />
+                      className="-my-1"
+                    >
+                      {reading}
+                    </CopyValue>
+                    {reading && <p className="type-meta wrap-anywhere">{value}</p>}
                   </div>
                 </Property>
               ),
@@ -129,6 +136,7 @@ export default function AuditEntryPage() {
     );
   }
 
+  const reason = auditGivenReason(entry.reason);
   const initiatorHref =
     entry.initiated_by != null ? hrefOf({ kind: "user", id: String(entry.initiated_by) }) : null;
   const initiator = entry.initiator_name || reader.words.gone.person;
@@ -156,9 +164,9 @@ export default function AuditEntryPage() {
         }
       />
 
-      {(entry.reason || entry.initiated_by != null) && (
+      {(reason || entry.initiated_by != null) && (
         <PropertyList title={t("auditContextTitle")}>
-          {entry.reason && <Property label={t("reasonLabel")}>{entry.reason}</Property>}
+          {reason && <Property label={t("reasonLabel")}>{reason}</Property>}
           {entry.initiated_by != null && (
             <Property label={t("auditInitiatedBy")}>
               {initiatorHref ? (
@@ -173,10 +181,24 @@ export default function AuditEntryPage() {
         </PropertyList>
       )}
 
+      {isAuditUnchanged(entry) && <p className="text-sm">{t("auditNothingChanged")}</p>}
       <AuditChanges row={entry} reader={reader} />
 
       {entry.related.length > 0 && (
-        <PageSection prominent title={t("auditAlsoInThisAction")}>
+        <PageSection
+          prominent
+          title={t("auditAlsoInThisAction")}
+          action={
+            entry.related.length >= RELATED_LIMIT && (
+              <Link
+                href={`/audit?request=${entry.request_id}`}
+                className="text-sm underline underline-offset-4"
+              >
+                {t("auditViewRelated")}
+              </Link>
+            )
+          }
+        >
           <EntryRows rows={entry.related} reader={reader} />
         </PageSection>
       )}

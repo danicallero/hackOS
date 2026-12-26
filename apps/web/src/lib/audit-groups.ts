@@ -1,4 +1,5 @@
 import { type AuditRef, auditAbout } from "@hackos/shared/audit-about";
+import { auditShownChanges } from "@hackos/shared/audit-sentence";
 import type { AuditRow } from "./notifications";
 
 /** Consecutive entries that differ only in the person they are about. */
@@ -13,7 +14,8 @@ const GROUP_GAP_MS = 10 * 60_000;
 function groupKey(row: AuditRow): string {
   const { person: _, ...about } = { ...auditAbout(row), ...row.about };
   const actor = row.actor_id ?? row.actor_kind;
-  return JSON.stringify([actor, row.initiated_by, row.entity_type, row.action, about]);
+  const changes = auditShownChanges(row).map(({ key, before, after }) => [key, before, after]);
+  return JSON.stringify([actor, row.initiated_by, row.entity_type, row.action, about, changes]);
 }
 
 export function groupAuditRows(rows: readonly AuditRow[]): AuditGroup[] {

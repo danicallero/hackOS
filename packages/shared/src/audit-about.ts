@@ -3,7 +3,7 @@ import {
   type AuditField,
   type AuditFieldType,
   type AuditRefKind,
-} from "./audit-fields.js";
+} from "@hackos/shared/audit-fields";
 
 /** The parts of an audit entry that say what it is about (H53). */
 export interface AuditFacts {

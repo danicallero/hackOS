@@ -671,6 +671,8 @@
   "join": {
     "changes": "{sentence}: {fields}",
     "change": "{field}, from {before} to {after}",
+    "set": "{field}, {after}",
+    "cleared": "{field}, was {before}",
     "more": "{names} and {count} more"
   },
   "fields": {

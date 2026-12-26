@@ -7019,7 +7019,7 @@
   "inProfile": "$t(inAccount)",
   "guideChangedElsewhere": "O teu perfil cambiou noutra lapela ou no móbil. Bótalle un ollo antes de seguir.",
   "auditWhatHappened": "Que pasou",
-  "auditArea": "Parte",
+  "auditArea": "Sección",
   "auditTimes": "{count} veces seguidas",
   "auditSearch": "Buscar unha persoa ou unha cousa",
   "auditOneThing": "Só isto",
@@ -7040,5 +7040,8 @@
   "auditRequestId": "Identificador da petición",
   "auditCopyValue": "Copiar: {name}",
   "toastCopyValue": "Copiar valor",
-  "couldNotCopyValue": "Non se puido copiar"
+  "couldNotCopyValue": "Non se puido copiar",
+  "auditNothingChanged": "Gardouse sen cambiar nada.",
+  "auditNotSet": "sen definir",
+  "auditViewRelated": "Ver todo o desta acción"
 }

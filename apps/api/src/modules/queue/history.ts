@@ -4,6 +4,10 @@ import { audit, auditMany } from "../../lib/audit.js";
 
 type QueueAction = AuditActionOf<"queue_entry">;
 
+/** H53: without an actor the queue moved by itself, also inside somebody's request. */
+const executor = (actorId: number | null) =>
+  actorId === null ? { actorId, actorKind: "system" as const } : { actorId };
+
 /**
  * plan/07 invariant 5: exactly one queue_history row per action, including no-transition
  * ones, in the same transaction as the domain write.
@@ -38,7 +42,7 @@ export async function writeQueueHistory(
   );
   if (params.audit !== false) {
     await audit(client, {
-      actorId: params.actorId,
+      ...executor(params.actorId),
       entityType: "queue_entry",
       entityId: params.entryId,
       action: params.action,
@@ -84,7 +88,7 @@ export async function writeQueueHistories(
     entries
       .filter((entry) => entry.audit !== false)
       .map((entry) => ({
-        actorId: entry.actorId,
+        ...executor(entry.actorId),
         entityType: "queue_entry" as const,
         entityId: entry.entryId,
         action: entry.action,
