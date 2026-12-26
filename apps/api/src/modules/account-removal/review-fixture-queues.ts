@@ -148,8 +148,8 @@ async function assertGroupFixtureOwned(
     throw integrity("Review fixture challenge was merged with another challenge.");
   }
   const { rows: roomRefs } = await client.query(
-    `SELECT 1 FROM room_queue_groups
-      WHERE queue_group_id = $1 AND NOT (room_id = ANY($2::int[]))
+    `SELECT 1 FROM rooms
+      WHERE queue_group_id = $1 AND NOT (id = ANY($2::int[]))
       LIMIT 1`,
     [groupId, roomIds],
   );
@@ -195,9 +195,6 @@ async function deleteQueueEntries(
 async function deleteRooms(client: pg.PoolClient, { roomIds }: FixtureScope): Promise<void> {
   if (roomIds.length === 0) return;
   await client.query(`DELETE FROM judging_session WHERE room_id = ANY($1::int[])`, [roomIds]);
-  await client.query(`DELETE FROM room_queue_groups WHERE room_id = ANY($1::int[])`, [roomIds]);
-  await client.query(`DELETE FROM room_enterprises WHERE room_id = ANY($1::int[])`, [roomIds]);
-  await client.query(`DELETE FROM room_queue_state WHERE room_id = ANY($1::int[])`, [roomIds]);
   await client.query(`DELETE FROM rooms WHERE id = ANY($1::int[])`, [roomIds]);
 }
 
@@ -241,7 +238,7 @@ async function deleteSponsorsAndEnterprises(
        FROM queue_groups WHERE enterprise_id = ANY($1::int[])
      UNION ALL
      SELECT 1
-       FROM room_enterprises WHERE enterprise_id = ANY($1::int[])
+       FROM rooms WHERE enterprise_id = ANY($1::int[])
       LIMIT 1`,
     [enterpriseIds],
   );
