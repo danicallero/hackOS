@@ -53,7 +53,7 @@ export function registerPreferenceRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Update notification preferences",
         description:
-          "Sets H51 notification preference overrides for the authenticated user; queue-category notifications are mandatory and only their email can be chosen. Staff-category push is restricted to users with queue/judge access.",
+          "Sets H51 notification preference overrides for the authenticated user; queue-category notifications are mandatory and only their email can be chosen. `promotional` accepts only email, is off until the person turns it on, and each change is audited as consent (#1420). Staff-category push is restricted to users with queue/judge access.",
         body: setPreferencesBodySchema,
       },
     },

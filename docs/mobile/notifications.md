@@ -57,6 +57,9 @@ reminders is a plain row to its own page (with how many are active), whose first
 holds its channels: a bulk switch per activity type (the label side, marked by a chevron, opens
 that type's activities). An older link to another type's page lands on Notifications.
 
+Promotional email is its own section with one switch, off until the person turns it on
+([consent](../notifications.md#promotional-email-needs-consent-h51-1420)).
+
 The header search (`lib/use-header-search.ts`, same native configuration as
 Schedule) replaces the type list with the matching activities, each with its
 own reminder switch; the per-type screen has the same search. Switch rows use `ToggleRow` from
