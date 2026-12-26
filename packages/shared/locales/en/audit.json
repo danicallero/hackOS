@@ -542,6 +542,30 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exported the codes of the stands"
+    },
+    "campaign": {
+      "created": "{actor} created the campaign {thing}",
+      "updated": "{actor} edited the campaign {thing}",
+      "archived": "{actor} archived the campaign {thing}",
+      "restored": "{actor} restored the campaign {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} created the piece {thing}",
+      "updated": "{actor} edited the piece {thing}",
+      "version_saved": "{actor} saved a version of the piece {thing}",
+      "archived": "{actor} archived the piece {thing}",
+      "restored": "{actor} restored the piece {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} uploaded a file to a campaign",
+      "generated": "{actor} generated a file of a campaign",
+      "archived": "{actor} archived a file of a campaign",
+      "restored": "{actor} restored a file of a campaign",
+      "deleted": "{actor} deleted a file of a campaign"
+    },
+    "campaign_render": {
+      "requested": "{actor} asked for a file of a piece",
+      "canceled": "{actor} canceled a file of a piece"
     }
   },
   "self": {
@@ -629,7 +653,8 @@
     "event": "Event settings",
     "libraries": "Lists",
     "privacy": "Data and privacy",
-    "exports": "Exports"
+    "exports": "Exports",
+    "campaigns": "Campaigns"
   },
   "nouns": {
     "role": "role",
@@ -950,7 +975,11 @@
     "codeCount": "Codes",
     "enterpriseCount": "Companies",
     "updated": "Activities changed",
-    "steps": "Steps"
+    "steps": "Steps",
+    "campaignId": "Campaign",
+    "objective": "Objective",
+    "pieceId": "Piece",
+    "version": "Version"
   },
   "values": {
     "draft": "draft",
@@ -1060,7 +1089,10 @@
     "discord": "on Discord",
     "reduced": "summary",
     "full": "full",
-    "negative": "for dark backgrounds"
+    "negative": "for dark backgrounds",
+    "archived": "archived",
+    "queued": "waiting its turn",
+    "canceled": "canceled"
   },
   "plain": {
     "yes": "yes",

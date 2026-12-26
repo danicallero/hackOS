@@ -42,6 +42,8 @@ export const SSE_TOPICS = {
   AUDIT: "audit",
   /** Payload-free (H61-H67). */
   HELPDESK: "helpdesk",
+  /** #1420 */
+  CAMPAIGNS: "campaigns",
   /** Suffixed with the user id: `user:42` (H31, H38). */
   USER_PREFIX: "user:",
 } as const;
@@ -91,6 +93,8 @@ export const EVENTS = {
   USER_SESSION_CHANGED: "user.session.changed",
   /** H64-H66: a help request the user follows or was routed changed; `{ requestId, status }`. */
   HELPDESK_REQUEST_CHANGED: "helpdesk.request.changed",
+  /** `CampaignRenderChange`: ids, status and progress, never text (#1420). */
+  CAMPAIGN_RENDER_CHANGED: "campaign.render.changed",
   EXPORT_REQUEST_CHANGED: "exports.request.status_changed", // H54
   /** Payload `{ eventKey, status }` (H53). */
   EDITION_CHANGED: "edition.changed",
@@ -104,6 +108,7 @@ export const REALTIME_SCOPES = {
   QUEUE: "queue",
   LOGISTICS: "logistics",
   EXPORTS: "exports",
+  CAMPAIGNS: "campaigns",
   PUBLIC_TV: "public-tv",
   PUBLIC_CONTENT: "public-content",
   REVIEW_PREFIX: "review:",

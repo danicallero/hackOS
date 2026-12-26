@@ -542,6 +542,30 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportó los códigos de los stands"
+    },
+    "campaign": {
+      "created": "{actor} creó la campaña {thing}",
+      "updated": "{actor} editó la campaña {thing}",
+      "archived": "{actor} archivó la campaña {thing}",
+      "restored": "{actor} restauró la campaña {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} creó la pieza {thing}",
+      "updated": "{actor} editó la pieza {thing}",
+      "version_saved": "{actor} guardó una versión de la pieza {thing}",
+      "archived": "{actor} archivó la pieza {thing}",
+      "restored": "{actor} restauró la pieza {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} subió un archivo a una campaña",
+      "generated": "{actor} generó un archivo de una campaña",
+      "archived": "{actor} archivó un archivo de una campaña",
+      "restored": "{actor} restauró un archivo de una campaña",
+      "deleted": "{actor} eliminó un archivo de una campaña"
+    },
+    "campaign_render": {
+      "requested": "{actor} pidió un archivo de una pieza",
+      "canceled": "{actor} canceló un archivo de una pieza"
     }
   },
   "self": {
@@ -629,7 +653,8 @@
     "event": "Ajustes del evento",
     "libraries": "Listas",
     "privacy": "Datos y privacidad",
-    "exports": "Exportaciones"
+    "exports": "Exportaciones",
+    "campaigns": "Campañas"
   },
   "nouns": {
     "role": "rol",
@@ -950,7 +975,11 @@
     "codeCount": "Códigos",
     "enterpriseCount": "Empresas",
     "updated": "Actividades que cambiaron",
-    "steps": "Pasos"
+    "steps": "Pasos",
+    "campaignId": "Campaña",
+    "objective": "Objetivo",
+    "pieceId": "Pieza",
+    "version": "Versión"
   },
   "values": {
     "draft": "borrador",
@@ -1060,7 +1089,10 @@
     "discord": "por Discord",
     "reduced": "resumen",
     "full": "completo",
-    "negative": "para fondo oscuro"
+    "negative": "para fondo oscuro",
+    "archived": "archivado",
+    "queued": "en espera",
+    "canceled": "cancelado"
   },
   "plain": {
     "yes": "sí",

@@ -145,6 +145,18 @@ const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey
     title: "capabilityDescriptionTvControl",
     name: "capabilityNameTvControl",
   },
+  [CAPABILITIES.CAMPAIGNS_READ]: {
+    title: "capabilityDescriptionCampaignsRead",
+    name: "capabilityNameCampaignsRead",
+  },
+  [CAPABILITIES.CAMPAIGNS_WRITE]: {
+    title: "capabilityDescriptionCampaignsWrite",
+    name: "capabilityNameCampaignsWrite",
+  },
+  [CAPABILITIES.CAMPAIGNS_RENDER]: {
+    title: "capabilityDescriptionCampaignsRender",
+    name: "capabilityNameCampaignsRender",
+  },
   [CAPABILITIES.EVENT_MANAGE]: {
     title: "capabilityDescriptionEventManage",
     name: "capabilityNameEventManage",
@@ -223,6 +235,9 @@ const CAPABILITY_GROUPS = [
       CAPABILITIES.SCHEDULE_MANAGE,
       CAPABILITIES.ANNOUNCEMENTS_MANAGE,
       CAPABILITIES.TV_CONTROL,
+      CAPABILITIES.CAMPAIGNS_READ,
+      CAPABILITIES.CAMPAIGNS_WRITE,
+      CAPABILITIES.CAMPAIGNS_RENDER,
     ],
   },
   {

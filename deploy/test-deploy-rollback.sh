@@ -25,7 +25,7 @@ c="$r/containers"
 mkdir -p "$c"
 tag_for() {
   case "$1" in
-    api|worker|migrate) printf '%s' "$API_IMAGE_TAG" ;;
+    api|worker|migrate|render) printf '%s' "$API_IMAGE_TAG" ;;
     web) printf '%s' "$WEB_IMAGE_TAG" ;;
     *) printf 'static' ;;
   esac
@@ -86,7 +86,8 @@ sub="${1:-}"; shift || true
 printf '%s api=%s web=%s %s\n' "$sub" "${API_IMAGE_TAG:-}" "${WEB_IMAGE_TAG:-}" "$*" >>"$r/calls"
 case "$sub" in
   ps) ids_for "${*: -1}" ;;
-  config) if [[ " $* " == *" --hash "* ]]; then printf '%s %s\n' "${*: -1}" "$(tag_for "${*: -1}")"; fi ;;
+  pull) if [[ " $* " == *" render "* && -f "$r/render-missing" ]]; then echo 'manifest unknown' >&2; exit 1; fi ;;
+  config) if [[ " $* " == *" --services "* && -f "$r/render-on" ]]; then echo render; elif [[ " $* " == *" --hash "* ]]; then printf '%s %s\n' "${*: -1}" "$(tag_for "${*: -1}")"; fi ;;
   run) if [[ " $* " == *" migrate "* && -f "$r/migrate-fails" ]]; then echo 'migration failed' >&2; exit 1; fi ;;
   up)
     scale="" services=() force=false
@@ -119,7 +120,7 @@ chmod 700 "$root/bin/"* "$root/check-env.sh"
 
 # run_deploy <environment> <topology> <scenario> [deploy_api] [deploy_web]
 #   topology: proxy (rolling) | legacy (api/web still publish ports)
-#   scenario: ok | api-unhealthy | migrate-fails
+#   scenario: ok | api-unhealthy | migrate-fails | render-on | render-missing | render-unhealthy
 run_deploy() {
   local environment="$1" topology="$2" scenario="$3" svc
   export FAKE_ROOT="$root/fake" HACKOS_APP_DIR="$root/app"
@@ -135,6 +136,9 @@ run_deploy() {
   case "$scenario" in
     api-unhealthy) printf 'api %s\n' "$new" >"$FAKE_ROOT/bad" ;;
     migrate-fails) touch "$FAKE_ROOT/migrate-fails" ;;
+    render-on) touch "$FAKE_ROOT/render-on" ;;
+    render-missing) touch "$FAKE_ROOT/render-on" "$FAKE_ROOT/render-missing" ;;
+    render-unhealthy) touch "$FAKE_ROOT/render-on"; printf 'render %s\n' "$new" >"$FAKE_ROOT/bad" ;;
   esac
   set +e
   PATH="$root/bin:$PATH" HACKOS_LOCK_HELD=true HACKOS_CONFIG_FILE="$root/hackos.env" \
@@ -209,5 +213,20 @@ run_deploy production proxy api-unhealthy
 [[ $status -ne 0 && "$(running api)" == "$old" ]] || fail "production must keep the serving release"
 grep -q "^tag=$old$" "$HACKOS_APP_DIR/.release-policy" || fail "production must hold at the serving release"
 grep -q "reason=failed-release:$new" "$HACKOS_APP_DIR/.release-policy" || fail "hold must name the failed release"
+
+# The render worker is optional (#1420): a host that does not turn it on never hears of it.
+run_deploy staging proxy ok
+if grep -q "render" "$FAKE_ROOT/calls"; then fail "a host without the render worker must not touch it"; fi
+run_deploy staging proxy render-on
+[[ $status -eq 0 && "$(running render)" == "$new" ]] || fail "an enabled render worker should be deployed"
+[[ "$(grep -n '^create render' "$FAKE_ROOT/calls" | cut -d: -f1)" -gt "$(grep -n '^create web' "$FAKE_ROOT/calls" | cut -d: -f1)" ]] ||
+  fail "the render worker must go last"
+# Its failure is reported, and never takes the release back.
+for scenario in render-missing render-unhealthy; do
+  run_deploy production proxy "$scenario"
+  [[ $status -eq 0 && "$(running api)" == "$new" ]] || fail "$scenario must keep the release"
+  grep -q "ERROR: the render worker is not running" "$root/out" || fail "$scenario must be reported"
+  [[ ! -e "$HACKOS_APP_DIR/.release-policy" ]] || fail "$scenario must not hold the release"
+done
 
 echo "deploy rollback regression: ok"

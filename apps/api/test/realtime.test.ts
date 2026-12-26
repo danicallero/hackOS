@@ -96,6 +96,7 @@ describe("multiplexed authorization and wire contract (#892)", () => {
       "queue",
       "exports",
       "logistics",
+      "campaigns",
       "domain:logistics",
       "domain:audit",
       "domain:tv",
@@ -205,19 +206,26 @@ describe("multiplexed authorization and wire contract (#892)", () => {
     const real = await createUserWithCapabilities([
       CAPABILITIES.QUEUE_OPERATE,
       CAPABILITIES.ACCREDIT_SCAN,
+      CAPABILITIES.CAMPAIGNS_READ,
     ]);
     const fixture = await createUserWithCapabilities([
       CAPABILITIES.QUEUE_OPERATE,
       CAPABILITIES.ACCREDIT_SCAN,
+      CAPABILITIES.CAMPAIGNS_READ,
     ]);
     await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [fixture]);
-    const a = await open(real, ["queue", "logistics"]);
-    const b = await open(fixture, ["queue", "logistics"]);
+    const a = await open(real, ["queue", "logistics", "campaigns"]);
+    const b = await open(fixture, ["queue", "logistics", "campaigns"]);
     await broadcast(SSE_TOPICS.QUEUE, EVENTS.QUEUE_ENTRY_CHANGED, { marker: "real" });
     await broadcast(SSE_TOPICS.QUEUE_FIXTURE, EVENTS.QUEUE_ENTRY_CHANGED, { marker: "fixture" });
     await broadcast(`${SSE_TOPICS.LOGISTICS}:fixture`, EVENTS.LOGISTICS_ACCREDITED, {
       marker: "fixture-scan",
     });
+    await broadcast(SSE_TOPICS.CAMPAIGNS, EVENTS.CAMPAIGN_RENDER_CHANGED, { marker: "real" });
+    await broadcast(`${SSE_TOPICS.CAMPAIGNS}:fixture`, EVENTS.CAMPAIGN_RENDER_CHANGED, {
+      marker: "fixture-render",
+    });
+    await expect.poll(b.text).toContain("fixture-render");
     await expect.poll(b.text).toContain("fixture-scan");
     await expect.poll(a.text).toContain('"marker":"real"');
     expect(a.text()).not.toContain('"marker":"fixture');

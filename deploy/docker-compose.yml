@@ -21,7 +21,8 @@
 #
 # Event-day sizing (H22-H42, H46, H540, #544): postgres 5 GiB + valkey 2 GiB +
 # minio 1 GiB + api 2 GiB + worker 2 GiB + web 1 GiB + proxy 256 MiB ≈ 13.25 GiB
-# of declared container RAM limits. A rolling deploy briefly runs a second
+# of declared container RAM limits, and the optional render worker adds 2 GiB.
+# A rolling deploy briefly runs a second
 # api, worker and web replica (#1327), so keep that much host headroom. Each service also has an explicit swap ceiling so a
 # short-lived burst can use host swap without allowing one service to consume
 # the entire host. Qualification mirrors the shared-service limits.
@@ -33,8 +34,16 @@
 x-api-image: &api-image "ghcr.io/danicallero/hackos-api:${API_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG is required}}"
 x-web-image: &web-image "ghcr.io/danicallero/hackos-web:${WEB_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG is required}}"
 
+# Released with the API, which is its only caller.
+x-render-image: &render-image "ghcr.io/danicallero/hackos-render:${API_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG is required}}"
+
 x-database-env: &database-env
   DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
+
+# Where the render worker is (#1420). The API only needs to know that there is one.
+x-render-caller-env: &render-caller-env
+  RENDER_WORKER_URL: "${RENDER_WORKER_URL:-}"
+  RENDER_SECRET: "${RENDER_SECRET:-}"
 
 x-valkey-env: &valkey-env
   VALKEY_URL: "redis://:${VALKEY_PASSWORD}@valkey:6379"
@@ -130,7 +139,7 @@ x-mail-env: &mail-env
   SMTP_REQUIRE_TLS: "${SMTP_REQUIRE_TLS:-true}"
 
 x-api-env: &api-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   CORS_ORIGINS: "${CORS_ORIGINS}"
@@ -171,7 +180,7 @@ x-api-env: &api-env
   REVIEW_FIXTURE_DELETION_PIN: "${REVIEW_FIXTURE_DELETION_PIN:-}"
 
 x-worker-env: &worker-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
@@ -488,6 +497,7 @@ services:
       private: {}
       egress:
         aliases: [worker-replicas]
+      render: {}
     healthcheck:
       test: ["CMD-SHELL", "pidof node >/dev/null"]
       interval: 15s
@@ -534,6 +544,48 @@ services:
         limits:
           memory: 1g
     memswap_limit: 2g
+    mem_swappiness: 40
+
+  # Draws campaign pieces with Chrome and FFmpeg (#1420). Optional: Compose skips it unless
+  # COMPOSE_PROFILES holds `render`. It draws text and images people wrote, so it gets no
+  # credentials but its own, no way out to the internet and no way to the other services.
+  render:
+    <<: *hardening
+    image: *render-image
+    profiles: ["render"]
+    environment:
+      RENDER_SECRET: "${RENDER_SECRET:-}"
+      RENDER_TIMEOUT_SECONDS: "${RENDER_TIMEOUT_SECONDS:-300}"
+    read_only: true
+    cap_drop: [ALL]
+    # Everything a render writes, emptied when the container stops. What is written counts
+    # as memory; HyperFrames refuses to start with less than 1 GiB free.
+    tmpfs:
+      - /tmp:size=1280m,mode=1777,nosuid,nodev,noexec
+    volumes:
+      - type: bind
+        source: "${HACKOS_BRAND_DIR:-/mnt/data/brand}"
+        target: /brand
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [render]
+    # A stopped render gets 5 s to close by itself and up to 10 s to be killed.
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      # It is ready once it has rendered a video of its own.
+      start_period: 90s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "2"
+          pids: 512
+    memswap_limit: 3g
     mem_swappiness: 40
 
   # Stable entry point for rolling deploys (#1327). It owns the published API,
@@ -646,6 +698,10 @@ networks:
     internal: true
   egress:
     driver: bridge
+  # Only the render worker and whoever calls it; `internal` leaves it without internet.
+  render:
+    driver: bridge
+    internal: true
   edge:
     name: "${EDGE_NETWORK_NAME:-hackos-edge}"
     external: ${EDGE_NETWORK_EXTERNAL:-false}

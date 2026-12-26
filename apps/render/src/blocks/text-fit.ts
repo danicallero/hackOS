@@ -1,0 +1,98 @@
+/**
+ * #1420: how wide a text is before Chrome draws it, so a template can shrink the ones that
+ * would leave their block. The widths are the fonts' own advances for the characters from
+ * space to tilde, in thousandths of the font size, read from the files the brand library
+ * loads (`arvo-bold.woff2` and `@fontsource/inter`). Kerning is left out: it only narrows.
+ */
+const ADVANCES = {
+  arvoBold:
+    "200 340 318 751 608 895 653 166 352 352 492 600 260 376 258 394 633 398 575 531 601 " +
+    "589 568 581 576 562 263 263 424 486 404 582 1107 728 677 759 717 674 628 799 923 396 " +
+    "335 808 657 1145 829 791 684 798 747 608 698 762 747 1151 770 750 630 327 380 327 " +
+    "600 500 378 625 637 576 684 579 398 632 677 386 303 708 381 1053 713 608 668 651 542 " +
+    "538 391 688 614 927 603 606 557 438 290 438 442",
+  interRegular:
+    "281 288 466 633 642 982 644 300 365 365 501 662 288 460 288 360 631 407 610 618 646 " +
+    "593 620 566 619 620 288 302 662 662 662 511 966 690 654 730 722 601 590 746 743 269 " +
+    "571 672 565 903 753 765 639 765 644 642 646 744 690 985 682 679 629 365 360 365 471 " +
+    "456 323 562 612 571 612 583 370 613 591 242 242 549 242 876 591 600 612 612 376 528 " +
+    "327 591 562 818 546 562 552 426 333 426 662",
+  interSemibold:
+    "252 321 523 644 650 1004 663 326 373 373 540 673 319 465 319 379 660 423 623 636 666 " +
+    "612 640 576 640 640 319 329 673 673 673 543 999 728 659 737 722 605 588 749 746 277 " +
+    "580 703 565 922 759 769 645 773 652 650 660 736 728 1020 720 713 652 373 379 373 481 " +
+    "469 351 574 624 583 624 591 389 625 612 262 262 569 262 900 612 609 624 624 397 549 " +
+    "353 612 587 839 569 588 566 455 359 455 673",
+  interBold:
+    "237 338 552 649 655 1016 672 339 377 377 559 679 334 468 334 388 674 431 630 646 676 " +
+    "622 649 582 651 649 334 343 679 679 679 560 1016 747 662 740 722 607 587 750 747 281 " +
+    "584 719 565 932 762 771 648 777 657 655 667 732 747 1038 738 731 664 377 388 377 487 " +
+    "476 365 581 630 588 630 596 398 632 623 271 271 580 271 913 623 613 630 630 407 560 " +
+    "366 623 600 850 580 602 573 469 372 469 679",
+} as const;
+
+export type MeasuredFont = keyof typeof ADVANCES;
+
+const widths = Object.fromEntries(
+  Object.entries(ADVANCES).map(([font, list]) => [font, list.split(" ").map(Number)]),
+) as Record<MeasuredFont, number[]>;
+
+const FIRST = 32;
+
+function charWidth(font: MeasuredFont, char: string): number {
+  const mirrored = { "¡": "!", "¿": "o" }[char] ?? char;
+  // An unknown character counts as a full em, wider than nearly every letter.
+  return (widths[font][(mirrored.codePointAt(0) ?? 0) - FIRST] ?? 1000) / 1000;
+}
+
+/** The text's width as a multiple of the font size. Accents add nothing to their letter. */
+export function textWidth(font: MeasuredFont, text: string, letterSpacing = 0): number {
+  let width = 0;
+  for (const char of text.normalize("NFKD").replace(/\p{M}/gu, "")) {
+    width += charWidth(font, char) + letterSpacing;
+  }
+  return width;
+}
+
+/** The largest whole size, up to `max`, at which the text fits a line of `room`. */
+export function fitSize(
+  font: MeasuredFont,
+  text: string,
+  { max, room, letterSpacing = 0 }: { max: number; room: number; letterSpacing?: number },
+): number {
+  const width = textWidth(font, text, letterSpacing);
+  return width > 0 ? Math.max(1, Math.min(max, Math.floor(room / width))) : max;
+}
+
+/** How many lines the text takes when wrapped between words. */
+export function wrappedLines(
+  font: MeasuredFont,
+  text: string,
+  { size, room }: { size: number; room: number },
+): number {
+  const space = textWidth(font, " ") * size;
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const width = textWidth(font, word) * size;
+    if (used > 0 && used + space + width > room) {
+      lines += 1;
+      used = width;
+    } else {
+      used += (used > 0 ? space : 0) + width;
+    }
+  }
+  return lines;
+}
+
+/** The largest whole size, up to `max`, that takes at most `lines` lines and cuts no word. */
+export function fitLines(
+  font: MeasuredFont,
+  text: string,
+  { max, room, lines }: { max: number; room: number; lines: number },
+): number {
+  const words = text.split(/\s+/).filter(Boolean);
+  let size = Math.min(max, ...words.map((word) => fitSize(font, word, { max, room })));
+  while (size > 1 && wrappedLines(font, text, { size, room }) > lines) size -= 1;
+  return size;
+}

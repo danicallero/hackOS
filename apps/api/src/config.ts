@@ -430,6 +430,13 @@ const envSchema = z.object({
   WALLET_GOOGLE_OBJECT_OPTIONS_JSON: walletJson,
 
   /**
+   * Render worker that draws campaign pieces (#1420, docs/campaign-render.md). Both or
+   * nothing: without them asking for a render answers 503.
+   */
+  RENDER_WORKER_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  RENDER_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
+
+  /**
    * Optional automatic translation for announcement content (H50). Entirely
    * optional — every translation surface (API and both frontends) must keep
    * working with manual-only entry when neither provider is configured; see

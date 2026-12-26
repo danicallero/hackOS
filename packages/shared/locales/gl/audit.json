@@ -542,6 +542,30 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportou os códigos dos stands"
+    },
+    "campaign": {
+      "created": "{actor} creou a campaña {thing}",
+      "updated": "{actor} editou a campaña {thing}",
+      "archived": "{actor} arquivou a campaña {thing}",
+      "restored": "{actor} restaurou a campaña {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} creou a peza {thing}",
+      "updated": "{actor} editou a peza {thing}",
+      "version_saved": "{actor} gardou unha versión da peza {thing}",
+      "archived": "{actor} arquivou a peza {thing}",
+      "restored": "{actor} restaurou a peza {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} subiu un ficheiro a unha campaña",
+      "generated": "{actor} xerou un ficheiro dunha campaña",
+      "archived": "{actor} arquivou un ficheiro dunha campaña",
+      "restored": "{actor} restaurou un ficheiro dunha campaña",
+      "deleted": "{actor} eliminou un ficheiro dunha campaña"
+    },
+    "campaign_render": {
+      "requested": "{actor} pediu un ficheiro dunha peza",
+      "canceled": "{actor} cancelou un ficheiro dunha peza"
     }
   },
   "self": {
@@ -629,7 +653,8 @@
     "event": "Axustes do evento",
     "libraries": "Listas",
     "privacy": "Datos e privacidade",
-    "exports": "Exportacións"
+    "exports": "Exportacións",
+    "campaigns": "Campañas"
   },
   "nouns": {
     "role": "rol",
@@ -950,7 +975,11 @@
     "codeCount": "Códigos",
     "enterpriseCount": "Empresas",
     "updated": "Actividades que cambiaron",
-    "steps": "Pasos"
+    "steps": "Pasos",
+    "campaignId": "Campaña",
+    "objective": "Obxectivo",
+    "pieceId": "Peza",
+    "version": "Versión"
   },
   "values": {
     "draft": "borrador",
@@ -1060,7 +1089,10 @@
     "discord": "por Discord",
     "reduced": "resumo",
     "full": "completo",
-    "negative": "para fondo escuro"
+    "negative": "para fondo escuro",
+    "archived": "arquivado",
+    "queued": "en espera",
+    "canceled": "cancelado"
   },
   "plain": {
     "yes": "si",
