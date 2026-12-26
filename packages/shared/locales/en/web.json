@@ -1473,6 +1473,7 @@
   "auditContextTitle": "Context",
   "auditLastEdited": "Last edit: {time}",
   "pauseRoomTitle": "Pause the room?",
+  "pauseRoomQuestion": "Pause “{room}”?",
   "pauseRoomDescription": "Called teams return to the top of the queue. The team inside may finish, and nobody else is called until resuming.",
   "auditInitiatedBy": "Initiated by",
   "auditRelatedActions": "Actions from the same request",

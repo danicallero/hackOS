@@ -1473,6 +1473,7 @@
   "auditContextTitle": "Contexto",
   "auditLastEdited": "Último cambio: {time}",
   "pauseRoomTitle": "¿Pausar la sala?",
+  "pauseRoomQuestion": "¿Pausar «{room}»?",
   "pauseRoomDescription": "Los equipos llamados vuelven arriba de la cola. El equipo dentro puede terminar y no se llamará a nadie hasta reanudar.",
   "auditInitiatedBy": "Iniciado por",
   "auditRelatedActions": "Acciones de la misma petición",

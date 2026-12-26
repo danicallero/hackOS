@@ -29,8 +29,10 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
   let container: HTMLDivElement;
   let root: Root;
   const edit = vi.fn();
+  const switchRoom = vi.fn();
   beforeEach(() => {
     edit.mockReset();
+    switchRoom.mockReset();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -38,12 +40,14 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
       root.render(
         <LocaleProvider>
           <RoomsTable
-            rooms={[room(10), room(8), room(7)]}
+            rooms={[room(10), room(8, { status: "active" }), room(7)]}
             onOpenEdit={edit}
             loading={false}
             error={null}
             onRetry={async () => {}}
             onOpenDelete={() => {}}
+            onSwitch={switchRoom}
+            switchingId={null}
           />
         </LocaleProvider>,
       ),
@@ -67,6 +71,21 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
     expect(opener?.textContent).toBe("Room 7");
     act(() => opener?.click());
     expect(edit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }));
+  });
+
+  it("pauses or resumes the room of the row without opening it (H35)", () => {
+    // The first button of a row opens it.
+    const [resume, pause] = [...container.querySelectorAll("tbody tr")].map(
+      (row) => row.querySelectorAll<HTMLButtonElement>("button")[1],
+    );
+    expect(resume.getAttribute("aria-label")).not.toBe(pause.getAttribute("aria-label"));
+    act(() => resume.click());
+    act(() => pause.click());
+    expect(switchRoom.mock.calls).toEqual([
+      [expect.objectContaining({ id: 7 }), true],
+      [expect.objectContaining({ id: 8 }), false],
+    ]);
+    expect(edit).not.toHaveBeenCalled();
   });
 
   it("lists the rooms by name, counting the numbers in it", () => {

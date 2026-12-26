@@ -30,8 +30,12 @@ Paused rooms stay visible in their own group, including when every room starts
 paused. **Open judging desk** links to `/judging`, where an operator can resume
 the selected room (H35). With no paused rooms, that group and action are absent.
 
+Each room of the overview has its own **Pause room** or **Resume room** button, and
+so does each row of Room configuration. Pausing names the room and asks first;
+resuming does not ask.
+
 Queue operators, queue administrators, panel judges and judges of the room's
-enterprise can pause and resume a room; the judging screen shows the control to
+enterprise can pause and resume a room; the judging screen and the overview show the control to
 exactly those people. Pause asks for confirmation, because called teams go back
 to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which

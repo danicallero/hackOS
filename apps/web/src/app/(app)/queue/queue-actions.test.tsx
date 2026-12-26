@@ -238,9 +238,48 @@ describe("finding one team across the queues (H29, H31, H37)", () => {
   });
 });
 
+const pausedRoom = (id: number) =>
+  roomView(id, { state: { is_paused: true } as ReturnType<typeof roomView>["state"] });
+
+describe("one room of the list (H35)", () => {
+  const onChanged = vi.fn();
+  const open = (view: ReturnType<typeof roomView>) => {
+    onChanged.mockClear();
+    // A judge may pause a room without running its queue.
+    return screen.open(
+      <QueueOperatorConsole rooms={[view]} canOperate={false} connected onChanged={onChanged} />,
+    );
+  };
+
+  it("asks before pausing, naming the room", async () => {
+    await open(roomView(1));
+    await screen.click("button", text("pauseRoom"));
+    await screen.shows(text("pauseRoomQuestion", { room: "Room 1" }));
+    expect(screen.net.writes()).toEqual([]);
+    await screen.click("button", text("pauseRoom"));
+    await screen.shows(text("roomPaused"));
+    expect(screen.net.writes()).toEqual([["POST /api/queue/rooms/1/pause", {}]]);
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("resumes in one press", async () => {
+    await open(pausedRoom(3));
+    await screen.click("button", text("resumeRoom"));
+    await screen.shows(text("roomResumed"));
+    expect(screen.net.writes()).toEqual([["POST /api/queue/rooms/3/resume", {}]]);
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("says when it could not", async () => {
+    await open(pausedRoom(3));
+    screen.net.reply("POST /api/queue/rooms/3/resume", () => apiFailure(500, "internal"));
+    await screen.click("button", text("resumeRoom"));
+    await screen.shows(text("apiErrorServer"));
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
 describe("every room at once (H35)", () => {
-  const pausedRoom = (id: number) =>
-    roomView(id, { state: { is_paused: true } as ReturnType<typeof roomView>["state"] });
   const onChanged = vi.fn();
   const open = (views: ReturnType<typeof roomView>[]) => {
     onChanged.mockClear();

@@ -194,6 +194,60 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   expect(deleteRequests).toBe(1);
 });
 
+test("one room is paused or resumed from its row and from the overview (H35)", async ({ page }) => {
+  const sent: string[] = [];
+  const row = (id: number, name: string, status: string) => ({ id, name, status, location: null });
+  const rooms = [row(7, "North room", "paused"), row(8, "South room", "active")];
+  await page.route("**/api/queue/rooms", (route) => route.fulfill({ json: rooms }));
+  await page.route("**/api/tv/rooms", (route) =>
+    route.fulfill({
+      json: rooms.map((room) => ({
+        room,
+        state: { is_paused: room.status === "paused" },
+        challenge: null,
+        active: null,
+        called: [],
+        next: [],
+      })),
+    }),
+  );
+  await page.route(/\/api\/queue\/rooms\/\d+\/(pause|resume)$/, (route) => {
+    const [id, action] = new URL(route.request().url()).pathname.split("/").slice(-2);
+    sent.push(`${action} ${id}`);
+    const room = rooms.find((candidate) => candidate.id === Number(id));
+    if (room) room.status = action === "pause" ? "paused" : "active";
+    return route.fulfill({ json: {} });
+  });
+  const phone = test.info().project.name === "mobile-chromium";
+  const inRow = async (name: string, action: string) => {
+    if (phone) {
+      await page.getByRole("button", { name: `Actions for ${name}` }).click();
+      return page.getByRole("menuitem", { name: action, exact: true });
+    }
+    return page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: action });
+  };
+
+  await page.goto("/queue?tab=configuration");
+  await (await inRow("North room", "Resume room")).click();
+  await expect.poll(() => sent).toEqual(["resume 7"]);
+  await (await inRow("North room", "Pause room")).click();
+  const question = page.getByRole("alertdialog", { name: "Pause “North room”?" });
+  await question.getByRole("button", { name: "Pause room", exact: true }).click();
+  await expect.poll(() => sent).toEqual(["resume 7", "pause 7"]);
+  await expect(question).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("configuration.png") });
+
+  await page.goto("/queue");
+  const south = page.getByRole("region", { name: "South room", exact: true });
+  await south.getByRole("button", { name: "Pause room", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Pause “South room”?" })
+    .getByRole("button", { name: "Pause room", exact: true })
+    .click();
+  await expect(south.getByRole("button", { name: "Resume room", exact: true })).toBeVisible();
+  expect(sent.at(-1)).toBe("pause 8");
+});
+
 test("a save that fails keeps the panel open with what was chosen (H29, H46)", async ({ page }) => {
   await page.route("**/api/queue/rooms/8", (route) =>
     route.fulfill({ status: 500, json: { error: "internal", message: "x" } }),
