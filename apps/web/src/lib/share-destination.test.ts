@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import es from "@hackos/shared/locales/es/web.json";
 import { describe, expect, it } from "vitest";
+import { MESSAGES } from "./messages";
 import { decodeDestination, destinationOf, encodeDestination } from "./share-destination";
 
 const routes = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
@@ -27,7 +27,7 @@ describe("share destinations (H11)", () => {
   it("has copy for every page it names and round-trips it", () => {
     for (const route of routes) {
       const destination = destinationOf(route || "/", null);
-      if (destination.kind === "page") expect(es).toHaveProperty(destination.page);
+      if (destination.kind === "page") expect(MESSAGES.es).toHaveProperty(destination.page);
       expect(decodeDestination(encodeDestination(destination))).toEqual(destination);
     }
   });

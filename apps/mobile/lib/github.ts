@@ -1,7 +1,8 @@
 import * as WebBrowser from "expo-web-browser";
 import { apiFetch } from "@/lib/api";
+import { apiMutation } from "@/lib/api-mutation";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
-import { projectMutation } from "@/lib/projects";
+import { jsonBody } from "@/lib/json-body";
 
 /** The API callback hands a flow started here back to this URL (see `app.json` scheme). */
 const APP_CALLBACK_URL = "hackos://github-callback";
@@ -33,11 +34,10 @@ export async function authorizeGithubForProject(
   projectId: number,
   authorize: boolean,
 ): Promise<boolean> {
-  let { url } = await projectMutation<{ url: string }>(
-    `/api/me/projects/${projectId}/github/install`,
-    "POST",
-    { authorize, app: true },
-  );
+  let { url } = await apiMutation<{ url: string }>(`/api/me/projects/${projectId}/github/install`, {
+    authorize,
+    app: true,
+  });
   // Installing the App first returns here without a session, so loop until it is authorized.
   for (let step = 0; step < 3; step += 1) {
     const result = await WebBrowser.openAuthSessionAsync(url, APP_CALLBACK_URL);
@@ -47,7 +47,7 @@ export async function authorizeGithubForProject(
     const state = params.get("state");
     if (!code || !state) return false;
     const installationId = params.get("installation_id");
-    const outcome = await projectMutation<CompleteOutcome>("/api/me/github/complete", "POST", {
+    const outcome = await apiMutation<CompleteOutcome>("/api/me/github/complete", {
       code,
       state,
       ...(installationId ? { installationId: Number(installationId) } : {}),
@@ -76,8 +76,7 @@ export function fetchGithubAccount(): Promise<GithubAccount> {
 export async function linkGithubAccount(selectAccount: boolean): Promise<boolean> {
   const { url } = await apiFetch<{ url: string }>("/api/me/github/authorize", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ app: true, selectAccount }),
+    ...jsonBody({ app: true, selectAccount }),
   });
   const result = await WebBrowser.openAuthSessionAsync(url, APP_CALLBACK_URL);
   if (result.type !== "success") return false;
@@ -87,8 +86,7 @@ export async function linkGithubAccount(selectAccount: boolean): Promise<boolean
   if (!code || !state) return false;
   await apiFetch<CompleteOutcome>("/api/me/github/complete", {
     method: "POST",
-    headers: { "content-type": "application/json", "Idempotency-Key": createIdempotencyKey() },
-    body: JSON.stringify({ code, state }),
+    ...jsonBody({ code, state }, { "Idempotency-Key": createIdempotencyKey() }),
   });
   return true;
 }

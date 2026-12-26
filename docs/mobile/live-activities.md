@@ -127,7 +127,7 @@ context leading and a primary metric trailing, then optional progress/action.
 Expanded islands retain identity/position leading and the primary value trailing,
 with title/context before the footer. Titles are 17 pt semibold on the Lock Screen
 and 15 pt expanded; primary values are 28 pt, secondary values 17 pt, captions
-12 pt and context 13 pt. Upcoming sessions no longer compress the title beside
+12 pt and context 13 pt. Upcoming sessions keep the full title beside
 the countdown. Accreditation gives arrivals/occupancy less visual weight.
 
 **Margins and shapes.** The Lock Screen uses one 14 pt margin on every edge
@@ -242,8 +242,8 @@ optional for older servers), orders by `rank` (0 first, unranked last) and
 never keeps more than `maxConcurrent` even if the server sent more.
 `planReconcile` — one surface per (kind, subject): start missing
 ones (the queue only while `judgingWindowOpen`), update changed props
-(ignoring `updatedAt`), end duplicates and dropped subjects (iOS keeps the
-final state 30 seconds). A dismissed surface is not restarted until its
+(ignoring `updatedAt`), end duplicates and dropped subjects, which leave
+the Lock Screen at once. A dismissed surface is not restarted until its
 phase changes (called, live), and `DELETE …/sessions` with the dismissed
 phase stops remote restarts. On iOS, a surface that vanished while the
 server still lists it counts as dismissed. On Android only the
@@ -276,7 +276,7 @@ revokes that session only after this cleanup settles (or after 4 s), since
 and opt-out also remove iOS activities that already ended but still show
 their final state on the Lock Screen (`dismissEnded`), which
 `getInstances()` no longer lists, so a previous account's "Go to Room B"
-does not stay up for its 30-second dismissal window.
+does not stay up.
 - `background-task.ts` — Android data pushes (`AndroidLiveUpdateMessage`) go
 through an `expo-task-manager` notification task defined in the entry file
 `index.ts` (before `expo-router/entry`), and through the foreground received

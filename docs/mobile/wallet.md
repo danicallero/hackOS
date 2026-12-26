@@ -61,7 +61,7 @@ artwork by the phone's language (#2003). On Android, the `.pkpass` download firs
 hands its `expo-file-system` content URI to the local Android-only
 `modules/wallet-handoff` module. One system chooser resolves `ACTION_VIEW`
 across the canonical MIME type and every supported legacy alias using
-`EXTRA_ALTERNATE_INTENTS`; a default Google Wallet handler no longer hides
+`EXTRA_ALTERNATE_INTENTS`, so a default Google Wallet handler does not hide
 an installed importer accepting a different alias. Each intent carries a
 read grant and URI ClipData. Scoped manifest queries let Android discover
 those handlers without broad package visibility. No handler (or an older dev

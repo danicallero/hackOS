@@ -297,8 +297,24 @@ export function OfflineNotice({
   return view ? <StatusNotice {...view} onAction={view.action} /> : null;
 }
 
-export function InfoNotice({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
-  return <StatusNotice tone="offline" icon={icon} text={text} actionLabel="" />;
+export function InfoNotice({
+  icon,
+  text,
+  action,
+}: {
+  icon: SymbolViewProps["name"];
+  text: string;
+  action?: { label: string; onPress: Action };
+}) {
+  return (
+    <StatusNotice
+      tone="offline"
+      icon={icon}
+      text={text}
+      actionLabel={action?.label ?? ""}
+      onAction={action?.onPress}
+    />
+  );
 }
 
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: Action }) {

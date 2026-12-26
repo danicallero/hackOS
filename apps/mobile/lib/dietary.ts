@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import { jsonBody } from "./json-body";
 import type { Me } from "./types";
 
 export interface DietaryDraft {
@@ -50,8 +51,7 @@ export async function saveDietary(draft: DietaryDraft): Promise<void> {
   const notes = draft.notes.trim();
   await apiFetch("/api/me", {
     method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
+    ...jsonBody({
       foodIntolerances: draft.noRestrictions ? [] : draft.intolerances,
       foodIntoleranceNotes: draft.noRestrictions || notes === "" ? null : notes,
     }),

@@ -174,15 +174,12 @@ describe("GET /api/me (H7)", () => {
     const userId = await createUser();
     const before = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
     expect(before.statusCode).toBe(200);
-    expect(before.json().eventTimezone).toBe("UTC");
+    expect(before.json().eventTimezone).toBe("Europe/Madrid");
 
-    await pool.query(
-      `INSERT INTO event_config (id, timezone) VALUES (1, 'Europe/Madrid')
-       ON CONFLICT (id) DO UPDATE SET timezone = EXCLUDED.timezone`,
-    );
+    await pool.query(`UPDATE editions SET timezone = 'Atlantic/Canary' WHERE is_current`);
     const after = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
     expect(after.json().capabilities).toEqual([]);
-    expect(after.json().eventTimezone).toBe("Europe/Madrid");
+    expect(after.json().eventTimezone).toBe("Atlantic/Canary");
   });
 
   it("allows event team members and sent acceptances into mobile, but not internal decisions", async () => {
@@ -543,6 +540,32 @@ describe("self-service account removal (H54)", () => {
       (await pool.query(`SELECT 1 FROM account_removal_pin_challenges WHERE user_id = $1`, [user]))
         .rowCount,
     ).toBe(0);
+  });
+
+  it("refuses an expired security PIN and does not let it be used afterwards", async () => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const user = await createUser({ emailVerified: true });
+    const pin = await requestRemovalPin(a, user);
+    await pool.query(
+      `UPDATE account_removal_pin_challenges SET expires_at = now() - interval '1 second'
+        WHERE user_id = $1`,
+      [user],
+    );
+    const remove = (key: string) =>
+      a.inject({
+        method: "DELETE",
+        url: "/api/me",
+        headers: { ...asUser(user), "idempotency-key": key },
+        payload: { securityPin: pin },
+      });
+    const expired = await remove("expired-pin-first");
+    expect(expired.statusCode).toBe(400);
+    expect(expired.json().error.details.code).toBe("removal_pin_expired");
+    const again = await remove("expired-pin-second");
+    expect(again.json().error.details.code).toBe("removal_pin_required");
+    const { rows } = await pool.query(`SELECT account_state FROM users WHERE id = $1`, [user]);
+    expect(rows).toEqual([{ account_state: "active" }]);
   });
 
   it("requires the current password when an unverified account cannot receive an email PIN", async () => {
@@ -996,10 +1019,9 @@ describe("self-service account removal (H54)", () => {
       [user],
     );
     await pool.query(
-      `UPDATE event_config
-          SET event_starts_at = NULL,
-              event_ends_at = clock_timestamp() + interval '1 hour'
-        WHERE id = 1`,
+      `UPDATE editions
+          SET starts_at = NULL,
+              ends_at = clock_timestamp() + interval '1 hour' WHERE is_current`,
     );
 
     const eligibility = await a.inject({
@@ -1982,6 +2004,45 @@ describe("PATCH /api/me (H7)", () => {
     expect(res.json().language).toBe("gl");
   });
 
+  it("trims the ends of a name and refuses one of only spaces (H7)", async () => {
+    const a = await getApp();
+    const userId = await createUser();
+    const patch = (payload: object) =>
+      a.inject({ method: "PATCH", url: "/api/me", headers: asUser(userId), payload });
+    const saved = await patch({ name: "Ada ", surname: " Lovelace King" });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ name: "Ada", surname: "Lovelace King" });
+    expect((await patch({ name: "  " })).statusCode).toBe(400);
+  });
+
+  it("migration 0107 trims the names already saved and nothing else (H7)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { pool } = await import("../../src/db/pool.js");
+    const spaced = await createUser();
+    const inner = await createUser();
+    const noSurname = await createUser();
+    const rename = (id: number, name: string, surname: string | null) =>
+      pool.query("UPDATE users SET name = $2, surname = $3 WHERE id = $1", [id, name, surname]);
+    await rename(spaced, "Ada ", " Lovelace King");
+    await rename(inner, "Ada  Mary", "Lovelace");
+    await rename(noSurname, "Ada ", null);
+    await pool.query(
+      readFileSync(
+        new URL("../../db/migrations/0107_trim_person_names.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+    const { rows } = await pool.query(
+      "SELECT name, surname FROM users WHERE id = ANY($1::int[]) ORDER BY id",
+      [[spaced, inner, noSurname]],
+    );
+    expect(rows).toEqual([
+      { name: "Ada", surname: "Lovelace King" },
+      { name: "Ada  Mary", surname: "Lovelace" },
+      { name: "Ada", surname: null },
+    ]);
+  });
+
   it("staff can still edit food/shirt via PATCH /api/users/:id", async () => {
     const a = await getApp();
     const userId = await createUser();
@@ -2148,7 +2209,7 @@ describe("staff user routes (H7)", () => {
 
     const { rows } = await pool.query<{ id: number }>(
       `SELECT id FROM users
-        WHERE account_state = 'active' AND anonymized_at IS NULL AND is_test_account = false`,
+        WHERE account_state = 'active' AND is_test_account = false`,
     );
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.length).toBe(total);
@@ -2813,7 +2874,7 @@ describe("staff user routes (H7)", () => {
     expect(ok.json().anonymized).toBe(true);
 
     const { rows } = await pool.query(
-      `SELECT email, name, surname, dni, email_verified, anonymized_at FROM users WHERE id = $1`,
+      `SELECT email, name, surname, dni, email_verified FROM users WHERE id = $1`,
       [target],
     );
     expect(rows).toHaveLength(0);
@@ -3040,11 +3101,10 @@ describe("staff user routes (H7)", () => {
       }),
     ).rejects.toMatchObject({ statusCode: 409 });
 
-    const { rows } = await pool.query(
-      `SELECT account_state, anonymized_at FROM users WHERE id = $1`,
-      [soleHolder],
-    );
-    expect(rows[0]).toMatchObject({ account_state: "active", anonymized_at: null });
+    const { rows } = await pool.query(`SELECT account_state FROM users WHERE id = $1`, [
+      soleHolder,
+    ]);
+    expect(rows).toEqual([{ account_state: "active" }]);
     expect((await pool.query(`SELECT 1 FROM anonymous_participants`)).rowCount).toBe(0);
   });
 });

@@ -13,6 +13,7 @@ import {
   type StorageUsage,
 } from "@/lib/storage-usage";
 import { isOperator } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 
 export default function StorageScreen() {
   const { t } = useLocale();
@@ -30,7 +31,7 @@ export default function StorageScreen() {
       setStorageUsage(await getStorageUsage());
       setUsageError(null);
     } catch (cause) {
-      setUsageError(cause instanceof Error ? cause : new Error(String(cause)));
+      setUsageError(toError(cause));
     } finally {
       setUsageLoading(false);
     }
@@ -75,7 +76,7 @@ export default function StorageScreen() {
         <RequestFeedback error={usageError} onRetry={() => void loadStorageUsage()} />
       ) : null}
 
-      <Section title={t("storageDataTitle")} footer={t("storageFooter")}>
+      <Section footer={t("storageFooter")}>
         <InfoRow
           label={t("storageOfflineData")}
           value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : ""}

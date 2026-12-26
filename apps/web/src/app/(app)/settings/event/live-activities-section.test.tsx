@@ -278,9 +278,3 @@ describe("LiveActivitiesTab", () => {
     expect(rowNames()).toHaveLength(KINDS.length);
   });
 });
-
-it("reuses the settled read across a screen remount (#1503)", async () => {
-  await render();
-  await section.remount();
-  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
-});

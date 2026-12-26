@@ -14,8 +14,8 @@ const installedApp = { "x-hackos-build": "100", "x-hackos-platform": "ios" };
 
 async function sponsorTag(): Promise<string> {
   const { rows } = await pool.query(
-    `INSERT INTO roles (name, is_seeded, is_visible, position)
-     VALUES ('Sponsor', true, true, 900) RETURNING id`,
+    `INSERT INTO roles (name, seed_key, is_seeded, is_visible, position)
+     VALUES ('Partners', 'sponsor', true, true, 900) RETURNING id`,
   );
   return `role:${rows[0].id}`;
 }
@@ -70,7 +70,7 @@ describe("schedule audiences for installed apps", () => {
   it("rejects an audience whose role is gone instead of opening the item to everyone", async () => {
     const a = await getApp();
     const manager = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    await pool.query(`UPDATE roles SET deleted_at = now() WHERE name = 'Mentor'`);
+    await pool.query(`UPDATE roles SET deleted_at = now() WHERE seed_key = 'mentor'`);
     const res = await a.inject({
       method: "POST",
       url: "/api/schedule",

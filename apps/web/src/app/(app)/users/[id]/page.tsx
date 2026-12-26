@@ -427,7 +427,9 @@ function DeskRecord({
     loaded: "userProfileLoaded",
   });
   const person = desk.data ?? lookup.data ?? timeline.data?.person ?? evidence.data?.person;
-  const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
+  const name = person
+    ? personName({ ...person, userId }, t)
+    : t("userNumberFallback", { id: userId });
 
   if (desk.error && isNotFoundError(desk.error))
     return (
@@ -490,7 +492,7 @@ function DeskRecord({
               name={name}
               userId={userId}
               image={desk.data?.image ?? null}
-              className="size-10"
+              className="size-header-mark"
               decorative
               enlarge="control"
             />

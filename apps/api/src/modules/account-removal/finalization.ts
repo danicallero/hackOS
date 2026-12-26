@@ -105,6 +105,7 @@ export async function resetReviewFixtureAccount(
   const passwordHash = await hashPassword(fixture.password);
   const { wasWildcardHolder } = await scrubReviewFixture(client, user);
   await client.query(`DELETE FROM user_roles WHERE user_id = $1`, [user.id]);
+  await client.query(`DELETE FROM user_role_removals WHERE user_id = $1`, [user.id]);
   await client.query(`DELETE FROM user_email_history WHERE user_id = $1`, [user.id]);
   await client.query(`DELETE FROM activity_rsvps WHERE user_id = $1`, [user.id]);
   await client.query(`DELETE FROM onboarding_step_states WHERE user_id = $1`, [user.id]);
@@ -137,7 +138,6 @@ export async function resetReviewFixtureAccount(
             removal_requires_exit = false,
             removal_idempotency_key = NULL,
             removal_expires_at = NULL,
-            anonymized_at = NULL,
             is_test_account = true
       WHERE id = $1`,
     [user.id, fixture.email, fixture.name, fixture.surname],
