@@ -41,6 +41,7 @@ describe("the result of the draw (H29)", () => {
     await screen.shows("1 team");
     await screen.shows(text("queueDrawLength"));
     await screen.shows("2 h 10 min");
+    expect(screen.has("button", text("queueDrawAgain"))).toBe(true);
   });
 
   it("draws again only after a confirmation, naming the draw on screen", async () => {

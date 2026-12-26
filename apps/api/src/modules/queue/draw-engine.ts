@@ -94,13 +94,14 @@ function randomFrom(seed: string): Random {
   let c = digest.readInt32LE(8);
   let counter = digest.readInt32LE(12);
   const next = () => {
-    const t = (((a + b) | 0) + counter) | 0;
-    counter = (counter + 1) | 0;
+    // `>>> 0` keeps every sum in 32 bits, which is part of the algorithm.
+    const t = (a + b + counter) >>> 0;
+    counter = (counter + 1) >>> 0;
     a = b ^ (b >>> 9);
-    b = (c + (c << 3)) | 0;
+    b = (c + (c << 3)) >>> 0;
     c = (c << 21) | (c >>> 11);
-    c = (c + t) | 0;
-    return (t >>> 0) / 4_294_967_296;
+    c = (c + t) >>> 0;
+    return t / 4_294_967_296;
   };
   for (let i = 0; i < 16; i += 1) next();
   return next;
