@@ -182,20 +182,19 @@ describe("moving a misfiled text", () => {
       { title: "Opening", description: "Doors at ten", titleLanguage: "es" },
       { gl: { title: "Abertura" } },
     );
-    expect(
-      await edit(id, {
-        title: "Opening",
-        description: "Doors at ten",
-        titleLanguage: "en",
-        translations: { gl: { title: "Abertura" }, es: null },
-      }),
-    ).toMatchObject({
+    const moved = await edit(id, {
+      title: "Opening",
+      description: "Doors at ten",
+      titleLanguage: "en",
+      translations: { gl: { title: "Abertura" }, es: null },
+    });
+    expect(moved).toMatchObject({
       title: "Opening",
       description: "Doors at ten",
       primaryLanguage: "en",
-      titleI18n: { gl: "Abertura" },
-      descriptionI18n: {},
     });
+    expect(moved.titleI18n).toEqual({ gl: "Abertura" });
+    expect(moved.descriptionI18n).toEqual({});
   });
 
   it("swaps two texts in one request", async () => {
