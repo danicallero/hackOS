@@ -635,6 +635,7 @@ export function ActionButton({
   glass = false,
   icon,
   haptic: hapticIntent = "light",
+  maxFontSizeMultiplier,
   style,
   testID,
 }: {
@@ -651,6 +652,8 @@ export function ActionButton({
   glass?: boolean;
   icon?: SymbolViewProps["name"];
   haptic?: HapticIntent | false;
+  /** Only in a bar, which cannot grow with the text. */
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
@@ -693,6 +696,7 @@ export function ActionButton({
         <SymbolView name={icon} tintColor={foreground} size={18} accessible={false} />
       ) : null}
       <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
         style={[
           size === "compact" ? type.callout : type.headline,
           { color: foreground, flexShrink: 1, fontWeight: "600", textAlign: "center" },

@@ -167,8 +167,7 @@ export async function coverageReport(opts: {
     event_ends_at: Date | null;
   }>(
     `SELECT now() AS now, ec.event_starts_at, ec.event_ends_at
-       FROM (SELECT 1) one LEFT JOIN event_config ec ON true
-      ORDER BY ec.id LIMIT 1`,
+       FROM edition_settings ec WHERE ec.event_key = current_edition()`,
   );
   const now = (meta[0] as { now: Date }).now.getTime();
   const parsed: ParsedHelper[] = helpers.map((h) => ({

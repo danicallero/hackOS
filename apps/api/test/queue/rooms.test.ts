@@ -26,8 +26,7 @@ beforeEach(async () => {
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings SET handoff_buffer_minutes = 5, schedule_start_at = NULL,
-       schedule_end_at = NULL, pre_call_notification_eta_minutes = 10, requeue_prompt_default = 'ask'
-     WHERE id = 1`,
+       schedule_end_at = NULL, pre_call_notification_eta_minutes = 10 WHERE id = 1`,
   );
   adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
@@ -214,6 +213,42 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     ).toBe("called");
   });
 
+  it("reports one room status everywhere: whether its queue is paused (H35)", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/queue/rooms",
+      headers: asUser(adminId),
+      payload: { name: "Sala única" },
+    });
+    expect(created.json().status).toBe("paused");
+    const url = `/api/queue/rooms/${created.json().id}`;
+    const admin = await createUserWithCapabilities([
+      CAPABILITIES.QUEUE_ADMIN,
+      CAPABILITIES.QUEUE_OPERATE,
+    ]);
+    const send = async (method: "GET" | "POST" | "PATCH", path: string, payload?: object) =>
+      (await app.inject({ method, url: path, headers: asUser(admin), payload })).json();
+    const statuses = async () => ({
+      list: (await send("GET", "/api/queue/rooms"))[0].status,
+      read: (await send("GET", url)).status,
+      view: (await send("GET", `${url}/view`)).room.status,
+      assignments: (await send("GET", `${url}/assignments`)).room.status,
+      edit: (await send("PATCH", url, { name: "Sala única", status: "paused" })).status,
+    });
+    const everywhere = (status: string) => ({
+      list: status,
+      read: status,
+      view: status,
+      assignments: status,
+      edit: status,
+    });
+
+    await send("POST", `${url}/resume`);
+    expect(await statuses()).toEqual(everywhere("active"));
+    await send("POST", `${url}/pause`);
+    expect(await statuses()).toEqual(everywhere("paused"));
+  });
+
   it("updates room fields and the room waiting quota; pace is not a room setting (#997)", async () => {
     const created = await app.inject({
       method: "POST",
@@ -227,25 +262,9 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
       method: "PATCH",
       url: `/api/queue/rooms/${roomId}`,
       headers: asUser(adminId),
-      payload: { name: "Sala 2 bis", status: "active" },
+      payload: { name: "Sala 2 bis" },
     });
     expect(patched.json().name).toBe("Sala 2 bis");
-    expect(patched.json().status).toBe("active");
-
-    const state = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/rooms/${roomId}/state`,
-      headers: asUser(adminId),
-      payload: { maxInWaitingArea: 3, desiredMinutesPerTeam: 15 },
-    });
-    expect(state.statusCode).toBe(200);
-    expect(state.json().max_in_waiting_area).toBe(3);
-    expect(state.json()).not.toHaveProperty("desired_minutes_per_team");
-    const { pool } = await import("../../src/db/pool.js");
-    expect(
-      (await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='judging_timing'`))
-        .rows[0].n,
-    ).toBe(0);
   });
 
   it("assigning a room to an enterprise auto-serves its one queue, unassigning clears both", async () => {

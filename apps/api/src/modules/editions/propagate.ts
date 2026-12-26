@@ -13,7 +13,7 @@ export async function propagateEventConfigChange(
   if (JSON.stringify(before) === JSON.stringify(after)) return;
   // The current edition even when the request views another.
   await runWithRequestContext({ ...getRequestContext(), edition: undefined }, async () => {
-    // Apple renders from event_config per fetch; Google tickets inherit one class.
+    // Apple renders the event settings per fetch; Google tickets inherit one class.
     const applePassIds = await bumpAllAppleWalletUpdateTags();
     const activePassIds = await listActiveWalletPassIds();
     await enqueueWalletSync([...new Set([...applePassIds, ...activePassIds])], "refresh");

@@ -272,6 +272,7 @@ export function SelectProperty({
   onSave,
   disabled,
   hint,
+  note,
 }: {
   label: string;
   value: string | null;
@@ -279,6 +280,8 @@ export function SelectProperty({
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
   hint?: ReactNode;
+  /** What has to be read before choosing, so it is not behind the info button. */
+  note?: string;
 }) {
   const { t } = useLocale();
   const closeUnchanged = useCloseUnchanged();
@@ -319,6 +322,7 @@ export function SelectProperty({
             ))}
           </SelectContent>
         </Select>
+        {note && <p className="type-meta text-pretty">{note}</p>}
       </dd>
     </>
   );
@@ -404,6 +408,7 @@ export function TextProperty({
             numeric={numeric}
             validate={validate}
             maxLength={maxLength}
+            placeholder={emptyLabel}
             className={VALUE_BLEED}
             // Beside the panel when the record leaves room there, inside the row otherwise.
             actionsClassName="@min-[76rem]/record:absolute @min-[76rem]/record:top-0 @min-[76rem]/record:left-full @min-[76rem]/record:pl-1"
@@ -435,14 +440,17 @@ export function TextProperty({
   );
 }
 
-/** A whole number from 1. */
+/** A whole number, from 1 unless `min` is 0. */
 export function NumberProperty({
   value,
+  min = 1,
   onSave,
   ...props
 }: {
   label: string;
   value: number | null;
+  /** 0 when none is a real answer. */
+  min?: 0 | 1;
   disabled?: boolean;
   hint?: ReactNode;
   emptyLabel?: string;
@@ -458,7 +466,9 @@ export function NumberProperty({
       numeric
       value={value === null ? null : String(value)}
       validate={(next) =>
-        /^\d+$/.test(next) && Number(next) > 0 ? null : t("mustBePositiveWholeNumber")
+        /^\d+$/.test(next) && Number(next) >= min
+          ? null
+          : t(min === 0 ? "wholeNumberFromZero" : "mustBePositiveWholeNumber")
       }
       onSave={(next: string | null) => save(next ? Number(next) : null)}
     />

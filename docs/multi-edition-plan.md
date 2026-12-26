@@ -21,10 +21,10 @@ them stable (gaps are retired sections).
 
 ## 2. Data model
 
-- `editions(event_key PK, name, starts_at, ends_at, status, settings_snapshot)`,
-  `status` in `draft | active | closed`. `event_key` is text matching
+- `editions` has one row per edition, with its status, name, dates and settings
+  (venue, project rules, pass, TV, onboarding…). `status` is one of `draft | active | closed`. `event_key` is text matching
   `^[a-z0-9][a-z0-9-]{0,39}$` (readable in URLs and exports).
-- `event_config.event_key` is the **current** edition.
+- `editions.is_current` marks the **current** edition; an index allows only one.
 - Every edition-owned root table has `event_key` (FK to `editions`, `ON UPDATE
   CASCADE`, default `current_edition()`) and the closed-edition guard trigger.
   Children inherit the edition through their FK; children with their own column
@@ -35,8 +35,7 @@ them stable (gaps are retired sections).
 - `user_roles` is unique on `(user_id, role_id, event_key)` with `NULLS NOT
   DISTINCT`; the `user_roles_edition_scope` trigger nulls the edition of
   protected roles and rejects `NULL` for the rest.
-- `user_role_event_evidence` is a view over `user_roles`.
-  `edition_participation` (view) lists the editions a person took part in: a
+- `edition_participation` (view) lists the editions a person took part in: a
   role, an application or a company membership.
 - Unique per edition: company name, diary pair, ticket (`(user_id, event_key)`),
   certificate approval, helper profile, scanner revocations, live wallet pass
@@ -45,7 +44,7 @@ them stable (gaps are retired sections).
 - Global: accounts and sessions, public profiles, notification preferences and
   push tokens, catalogs, `notification_outbox`, `audit_log`,
   `idempotency_keys`.
-- The `id = 1` settings rows (`event_config`, queue, wallet, certificate,
+- The `id = 1` settings rows (queue, wallet, certificate,
   notification automation, Live Activity settings, `sponsor_faq`) configure the
   **current** edition only.
 - The legacy key `default` can be renamed once, by the first `eventKey` change
@@ -103,11 +102,16 @@ request, queue entry or submission.
   in, and all for a superadmin. The selector shows when there is more than one.
 - Lifecycle (`event:manage`): create (`draft`), activate, close, reopen.
   Creating copies no companies, stands, challenges or personal data.
-- Activating another edition snapshots `event_config` into the previous
-  edition's `settings_snapshot` (never the Wi-Fi password, a credential). A
-  returning edition gets its windows and onboarding restored; a new one starts
-  empty. The onboarding revision increases on every switch. A closed edition
-  must be reopened before activation.
+- A new edition copies the rules of the current one: time zone, TV language, pass
+  labels and visible fields, presence window, what sponsors and staff must fill
+  in, shirt sizes, meal plan deadline, who may ask for help, and the project
+  rules (team size, GitHub, who sees drafts and the gallery). Dates, venue,
+  Wi-Fi, tagline, texts on the pass and onboarding start empty.
+- Activating another edition only moves `is_current`, so all its settings come
+  with it, and the previous edition finds its own when it comes back. The one
+  exception is the Wi-Fi password, a credential: it is erased when the edition
+  is left and must be typed again. A closed edition must be reopened before
+  activation.
 
 Not built: continuing a project from an earlier year
 (`repos.continues_repo_id`).

@@ -92,7 +92,6 @@ Table accounts {
 
 Table activities {
   category text [not null, default: `'general'::text`]
-  color text
   created_at "timestamp with time zone" [not null, default: `now()`]
   description text
   description_i18n jsonb
@@ -135,7 +134,6 @@ Table activity_rsvp_settings {
   event_key text [not null, default: `current_edition()`]
   kinds "text[]" [not null, default: `'{}'::text[]`]
   name_i18n jsonb
-  options jsonb [not null, default: `'[]'::jsonb`]
   role_ids "integer[]" [not null, default: `'{}'::integer[]`, note: 'H59: roles an RSVP is asked of; holding any of them is enough. Ids are checked in the API (existing, publicly visible roles).']
   rsvp_date "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -150,7 +148,6 @@ Table activity_rsvps {
   attending boolean
   created_at "timestamp with time zone" [not null, default: `now()`]
   event_key text [not null, default: `current_edition()`]
-  option_key text
   updated_at "timestamp with time zone" [not null, default: `now()`]
   user_id integer [not null]
 
@@ -515,16 +512,6 @@ Table campaigns {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
-Table capability_grant_quarantine {
-  capability text [not null]
-  group_id integer [not null]
-  id integer [pk, increment, not null]
-  quarantined_at "timestamp with time zone" [not null, default: `now()`]
-  reason text [not null]
-
-  Note: 'H8/H53 repair queue for grants outside packages/shared/src/capabilities.ts; these grants never participate in authorization.'
-}
-
 Table certificate_approvals {
   approved_at "timestamp with time zone" [not null, default: `now()`]
   approved_by integer
@@ -557,7 +544,7 @@ Table certificate_types {
   attendance_policy boolean [not null, default: `false`]
   audience_role_ids "integer[]"
   body_i18n jsonb
-  demo_challenge_id integer
+  demo_challenge_id integer [note: '#1083: the challenge demo_requirement = challenge asks for. It cannot be deleted while a certificate requires it. NULL with that requirement means the challenge was deleted before the foreign key existed: nobody meets it until staff choose another.']
   demo_requirement text [not null, default: `'none'::text`, note: '#1083 none | any presentation | presented to a mandatory challenge | presented to demo_challenge_id (queue_entries started or completed).']
   enabled boolean [not null, default: `true`]
   exempt_role_ids "integer[]" [note: '#1083 holders of these roles skip the attendance, event-end and presentation requirements of this type.']
@@ -600,7 +587,6 @@ Table challenge_winners {
 
 Table challenges {
   author integer [not null]
-  auto_call_count integer [not null, default: `3`]
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   criteria text
@@ -612,7 +598,7 @@ Table challenges {
   is_test_account boolean [not null, default: `false`, note: 'Synthetic review-fixture queue marker; ordinary event operations exclude marked rows.']
   judging_panel_criteria jsonb
   mandatory boolean [not null, default: `false`, note: 'When true, every project is enrolled regardless of manual challenge selection (issue #851).']
-  max_in_waiting_area integer [not null, default: `2`]
+  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups.max_in_waiting_area.']
   observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
@@ -691,16 +677,96 @@ Table edition_participation {
   Note: 'Read-only database view.'
 }
 
+Table edition_settings {
+  event_ends_at "timestamp with time zone"
+  event_key text
+  event_starts_at "timestamp with time zone"
+  hacking_ends_at "timestamp with time zone"
+  hacking_starts_at "timestamp with time zone"
+  helpdesk_event_access_only boolean
+  is_current boolean
+  meal_plan_cutoff_hours integer
+  name text
+  onboarding_config jsonb
+  onboarding_revision integer
+  pass_back_fields jsonb
+  pass_field_labels jsonb
+  pass_field_visibility jsonb
+  pass_front_fields jsonb
+  presence_auto_entry_at "timestamp with time zone"
+  presence_certainty_window_minutes integer
+  project_draft_visibility text
+  project_drafts_open_at "timestamp with time zone"
+  project_gallery_audience text
+  project_gallery_opens_at "timestamp with time zone"
+  project_github_required boolean
+  project_max_team_size integer
+  project_submissions_close_at "timestamp with time zone"
+  require_sponsor_dietary boolean
+  require_sponsor_shirt_size boolean
+  require_staff_dietary boolean
+  require_staff_shirt_size boolean
+  shirt_sizes "text[]"
+  show_start_countdown boolean
+  tagline text
+  tagline_i18n jsonb
+  timezone text
+  tv_language text
+  venue_latitude "double precision"
+  venue_longitude "double precision"
+  venue_name text
+  wifi_password text
+  wifi_ssid text
+
+  Note: 'Read-only database view.'
+}
+
 Table editions {
   closed_at "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   ends_at "timestamp with time zone"
   event_key text [pk, not null]
+  hacking_ends_at "timestamp with time zone"
+  hacking_starts_at "timestamp with time zone"
+  helpdesk_event_access_only boolean [not null, default: `true`]
+  is_current boolean [not null, default: `false`, note: 'The edition the installation is running. At most one.']
+  meal_plan_cutoff_hours integer [not null, default: `24`, note: '#933: meal plans lock this many hours before each meal starts.']
   name text [not null]
-  settings_snapshot jsonb
+  name_is_placeholder boolean [not null, default: `false`, note: 'H45: nobody named the event, so `name` only labels the edition; passes and emails use the organisation name.']
+  onboarding_config jsonb [not null, default: `'{}'::jsonb`]
+  onboarding_revision integer [not null, default: `1`]
+  pass_back_fields jsonb [not null, default: `'[]'::jsonb`]
+  pass_field_labels jsonb [not null, default: `'{}'::jsonb`]
+  pass_field_visibility jsonb [not null, default: `'{}'::jsonb`]
+  pass_front_fields jsonb [not null, default: `'[]'::jsonb`]
+  presence_auto_entry_at "timestamp with time zone"
+  presence_certainty_window_minutes integer [not null, default: `720`]
+  project_draft_visibility text [not null, default: `'team_only'::text`]
+  project_drafts_open_at "timestamp with time zone"
+  project_gallery_audience text [not null, default: `'staff'::text`]
+  project_gallery_opens_at "timestamp with time zone"
+  project_github_required boolean [not null, default: `false`]
+  project_max_team_size integer
+  project_submissions_close_at "timestamp with time zone"
+  require_sponsor_dietary boolean [not null, default: `false`]
+  require_sponsor_shirt_size boolean [not null, default: `false`]
+  require_staff_dietary boolean [not null, default: `false`]
+  require_staff_shirt_size boolean [not null, default: `false`]
+  settings_snapshot jsonb [note: 'Unused: each edition keeps its settings in its own columns.']
+  shirt_sizes "text[]" [not null, default: `'{XS,S,M,L,XL,XXL}'::text[]`]
+  show_start_countdown boolean [not null, default: `false`]
   starts_at "timestamp with time zone"
   status text [not null, default: `'draft'::text`]
+  tagline text
+  tagline_i18n jsonb [note: 'H49: {"en","es","gl"} tagline; tagline mirrors the first non-empty one.']
+  timezone text [not null, default: `'Europe/Madrid'::text`]
+  tv_language text
   updated_at "timestamp with time zone" [not null, default: `now()`]
+  venue_latitude "double precision"
+  venue_longitude "double precision"
+  venue_name text
+  wifi_password text [note: 'H42: only the current edition has one; it is erased when another becomes current.']
+  wifi_ssid text
 }
 
 Table email_verification_tokens {
@@ -842,6 +908,8 @@ Table event_config {
   venue_name text
   wifi_password text
   wifi_ssid text
+
+  Note: 'Unused: a copy of the current edition for the previous release. The settings are in editions.'
 }
 
 Table event_email_reminders {
@@ -866,7 +934,6 @@ Table form_libraries {
   application_id integer
   field_key text [not null]
   id uuid [pk, not null]
-  profile boolean [not null, default: `false`]
   project boolean [not null, default: `false`]
 }
 
@@ -1076,7 +1143,6 @@ Table judging_session {
   queue_entry_id integer [not null]
   room_id integer
   started_at "timestamp with time zone" [not null, default: `now()`]
-  submitted_at "timestamp with time zone"
 }
 
 Table library_duplicate_dismissals {
@@ -1370,7 +1436,7 @@ Table queue_groups {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
-  max_in_waiting_area integer [note: 'Optional per-room called-team buffer for this queue; NULL uses each room\'s existing limit.']
+  max_in_waiting_area integer [default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46). NULL only until the previous release is gone: it counts as 2.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -1394,6 +1460,7 @@ Table queue_settings {
   requeue_prompt_default text [not null, default: `'ask'::text`]
   schedule_end_at "timestamp with time zone"
   schedule_start_at "timestamp with time zone"
+  wish_opens_at "timestamp with time zone" [note: 'From when teams can choose when to present (H20); NULL means from the creation of the project.']
 }
 
 Table repos {
@@ -1469,7 +1536,7 @@ Table role_grant_rules {
   enterprise_id integer
   id integer [pk, increment, not null]
   role_id integer [not null]
-  source_role_id integer [note: 'H8: alternative to trigger_event — a rule fires when THIS role is assigned (action=grant) or removed (action=revoke) from a user, instead of on a domain trigger_event. Exactly one of the two columns is set. See identity/role-grants.ts applyRoleAssignmentGrantRules/applyRoleAssignmentRevokeRules.']
+  source_role_id integer [note: 'H8: alternative to trigger_event: the rule fires when this role is assigned to a user (action = grant) or taken away (action = revoke). Exactly one of the two columns is set.']
   trigger_event text
 
   Note: 'H8: admin-configurable automatic role grant/revoke rules keyed off a fixed developer-defined trigger_event vocabulary (packages/shared/src/role-grant-triggers.ts). enterprise_id NULL scopes a rule to every occurrence of trigger_event; a specific enterprise_id scopes it to that one enterprise only, and can coexist with a global rule for the same event.'
@@ -1480,7 +1547,7 @@ Table role_seed_defaults {
   event_access boolean [not null, default: `false`, note: 'H8: seed-time event entitlement for the role, restored together with its seed-time capability snapshot.']
   role_id integer [pk, not null]
 
-  Note: 'H8: one row per is_seeded role, capturing exactly the ALLOW capability set it was seeded with (0801 Sponsor, 0805 default catalogue). Used by GET /api/roles/:roleId/seed-diff and POST /api/roles/:roleId/reset-to-default to compute/undo drift from live role_capabilities.'
+  Note: 'H8: one row per is_seeded role with the ALLOW capabilities it is seeded with. GET /api/roles/:roleId/seed-diff compares them with the live role_capabilities and POST /api/roles/:roleId/reset-to-default restores them.'
 }
 
 Table roles {
@@ -1488,7 +1555,7 @@ Table roles {
   deleted_at "timestamp with time zone" [note: 'H8: soft-delete marker. Non-null excludes the role from capability resolution (user_effective_capabilities), from default GET /api/roles listings, and from every "highest role" / wildcard-holder computation, as if the user held no such role. A deleted role\'s position becomes available for reuse (see roles_position_idx below); POST .../restore 409s only if a still-live role has since taken that exact slot.']
   event_access boolean [not null, default: `false`, note: 'H8/H15: whether holding this role entitles a user to use the event app and receive an entrance ticket. Independent of is_visible and role capabilities; effective access is OR across assigned, non-deleted roles.']
   id integer [pk, increment, not null]
-  is_protected boolean [not null, default: `false`, note: 'H8: the real, enforced lockout — every HTTP mutation route (rename/reorder/capability-edit/delete/restore/assign/unassign) refuses a role with is_protected = true outright, unconditional on the actor\'s own capabilities (role-authority.ts assertNotProtectedRole). Never settable via POST/PATCH /api/roles; only ever flipped by direct DB/CLI action. Only system:superadmin carries it as of this migration (0801\'s "Platform administrator" template row was corrected to false — every default role stays deletable/editable like any other role), but any future role given this flag gets the identical lockout automatically.']
+  is_protected boolean [not null, default: `false`, note: 'H8: every HTTP mutation of a protected role (rename, reorder, capabilities, delete, restore, assign, unassign) is refused whatever the actor holds. Only changed directly in the database; system:superadmin carries it.']
   is_seeded boolean [not null, default: `false`]
   is_visible boolean [not null, default: `true`]
   name text [unique, not null]
@@ -1509,6 +1576,7 @@ Table room_enterprises {
 Table room_queue_groups {
   assigned_at "timestamp with time zone" [not null, default: `now()`]
   assigned_by integer
+  max_in_waiting_area integer [note: 'This room\'s own capacity while it serves this queue (H46); NULL uses the queue\'s.']
   queue_group_id integer [not null]
   room_id integer [unique, not null]
 
@@ -1519,7 +1587,7 @@ Table room_queue_groups {
 
 Table room_queue_state {
   is_paused boolean [not null, default: `true`]
-  max_in_waiting_area integer [not null, default: `2`]
+  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups and room_queue_groups.']
   room_id integer [pk, not null]
   started_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1533,7 +1601,7 @@ Table rooms {
   location_i18n jsonb [note: 'H29: {"en","es","gl"} location; location mirrors the first non-empty one.']
   name text [not null]
   name_i18n jsonb [note: 'H29: {"en","es","gl"} name; name mirrors the first non-empty one.']
-  status text [not null, default: `'paused'::text`]
+  status text [not null, default: `'paused'::text`, note: 'H35: unused. room_queue_state.is_paused says whether a room is paused; the API derives the status from it.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -1891,15 +1959,6 @@ Table user_public_profiles {
   Note: '#934 directory opt-in and public fields; #935 extends it. Absence of a row = not visible.'
 }
 
-Table user_role_event_evidence {
-  assigned_at "timestamp with time zone"
-  event_key text
-  role_id integer
-  user_id integer
-
-  Note: 'Read-only database view.'
-}
-
 Table user_role_removals {
   event_key text [not null, default: `current_edition()`]
   removed_at "timestamp with time zone" [not null, default: `now()`]
@@ -2145,6 +2204,7 @@ Ref: campaigns.event_key > editions.event_key
 Ref: certificate_approvals.approved_by > users.id
 Ref: certificate_approvals.event_key > editions.event_key
 Ref: certificate_approvals.user_id > users.id
+Ref: certificate_types.demo_challenge_id > challenges.id
 Ref: challenge_versions.challenge_id > challenges.id
 Ref: challenge_versions.editor_id > users.id
 Ref: challenge_winners.challenge_id > challenges.id

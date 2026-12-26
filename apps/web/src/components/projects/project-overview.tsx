@@ -41,9 +41,9 @@ export function ProjectRecordHeader({
       context={<BackLink href={back.href} label={back.label} />}
       title={name}
       leading={
-        <Avatar size="lg" className="rounded-surface" aria-hidden="true">
+        <Avatar className="size-header-mark rounded-surface" aria-hidden="true">
           <AvatarImage src={image ?? undefined} alt="" crossOrigin="use-credentials" />
-          <AvatarFallback className="rounded-surface bg-primary text-primary-foreground">
+          <AvatarFallback className="rounded-surface bg-primary text-base text-primary-foreground">
             {name.slice(0, 1).toUpperCase()}
           </AvatarFallback>
         </Avatar>
@@ -93,13 +93,12 @@ export function ProjectRecord({
   if (gallery) omitted.push(gallery.fieldKey);
   return (
     <RecordLayout
-      startsWithText
       wide
       backdrop={{ ambient }}
       header={header}
       aside={
-        // Levels the panel with the main column: RecordLayout pulls property rows up.
-        <div className="space-y-(--page-section-gap) lg:pt-1.5">
+        // Both columns open with a section heading or a box, so they start at the same height.
+        <div data-panel-heading="" className="space-y-(--page-section-gap)">
           {showQueue && project.isMember ? (
             <MyQueue projectId={project.id}>{status}</MyQueue>
           ) : (
@@ -127,7 +126,10 @@ export function ProjectRecord({
       <ProjectAnswers
         project={project}
         language={language}
-        descriptionLabel={t("projectDescriptionFieldLabel")}
+        headings={{
+          description: t("projectDescriptionFieldLabel"),
+          details: t("projectDetailsTitle"),
+        }}
         omitFieldKeys={omitted}
       />
       {footer}

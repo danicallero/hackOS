@@ -311,7 +311,7 @@ export function AnnouncementFormModal({
                 placeholder={`${t("titleLabel")} *`}
                 className={cn(
                   BARE_FIELD,
-                  "min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold pointer-fine:text-2xl",
+                  "min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold",
                 )}
               />
               <WritingLanguageMenu

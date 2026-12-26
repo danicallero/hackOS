@@ -17,6 +17,7 @@ import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
+import { useLocale } from "@/lib/i18n";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
@@ -682,14 +683,18 @@ export function TeamStack({
 }: {
   members: { userId: number; name: string | null; photoUrl?: string | null }[];
 }) {
-  const shown = members.slice(0, 4);
-  const extra = members.length - shown.length;
+  const { t } = useLocale();
+  // H18: members without a public profile have no name; the count must not hide one who has it.
+  const team = [...members].sort((a, b) => Number(!a.name) - Number(!b.name));
+  const shown = team.slice(0, 4);
+  const extra = team.length - shown.length;
   const namesOf = (people: typeof members) =>
-    people.map((member) => member.name?.split(" ")[0] ?? "?").join(", ");
+    people.flatMap((member) => member.name?.split(" ")[0] || []).join(", ");
+  const written = [namesOf(shown), extra > 0 ? `+${extra}` : ""].filter(Boolean).join(" ");
   return (
     <View
       accessible
-      accessibilityLabel={namesOf(members)}
+      accessibilityLabel={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
       style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
     >
       <View style={{ flexDirection: "row" }}>
@@ -712,9 +717,11 @@ export function TeamStack({
           </View>
         ))}
       </View>
-      <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
-        {extra > 0 ? `${namesOf(shown)} +${extra}` : namesOf(shown)}
-      </Text>
+      {written ? (
+        <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
+          {written}
+        </Text>
+      ) : null}
     </View>
   );
 }
