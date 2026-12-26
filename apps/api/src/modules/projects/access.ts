@@ -63,12 +63,11 @@ export async function repositoryAccessForUser(
     };
   }
 
-  // H46: judging a company reaches every challenge it authors.
+  // H46: judging a company reaches all its challenges.
   const { rows } = await pool.query<{ id: number }>(
     `SELECT DISTINCT c.id
        FROM enterprise_judge_links j
-       JOIN sponsors author ON author.enterprise_id = j.enterprise_id
-       JOIN challenges c ON c.author = author.id
+       JOIN challenges c ON c.enterprise_id = j.enterprise_id
       WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()`,
     [userId, fixtureMarker],
   );

@@ -55,6 +55,7 @@ jobs:
         shard: [1, 2, 3]
     env:
       CI: true
+      E2E_GALLERY_API_PORT: 3100
       E2E_WORKERS: 1
       # Firefox refuses to run as root under a home directory another user owns.
       HOME: /root
@@ -69,6 +70,7 @@ jobs:
         shell: bash
         run: |
           pnpm --filter @hackos/web build
+          export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT"
           (cd apps/web && nohup pnpm exec next start -p 3101 > /tmp/next.log 2>&1 &)
           for _ in $(seq 60); do curl -sf localhost:3101/ >/dev/null && exit 0; sleep 2; done
           cat /tmp/next.log
