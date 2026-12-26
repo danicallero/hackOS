@@ -178,8 +178,8 @@ function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsA
   const { labels } = props;
   if (props.phase === "waiting") {
     const position = props.position != null ? `${labels.position} #${props.position}` : "";
-    const eta =
-      props.etaMinutes != null ? `~${Math.max(1, props.etaMinutes)} ${labels.minutes}` : "";
+    const minutes = props.etaMinutes == null ? "" : `~${props.etaMinutes} ${labels.minutes}`;
+    const eta = props.etaMinutes === 0 ? labels.soon : minutes;
     return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(", ") };
   }
   const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");

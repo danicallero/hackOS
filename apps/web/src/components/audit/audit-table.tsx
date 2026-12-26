@@ -2,174 +2,103 @@
 
 // H53: the audit trail's rows, shared by the global log and a person's trail.
 
-import Link from "next/link";
+import { AUDIT_AREAS } from "@hackos/shared/audit-events";
+import {
+  type AuditNames,
+  type AuditReader,
+  auditArea,
+  auditFullSentence,
+  auditSentenceText,
+} from "@hackos/shared/audit-sentence";
+import { useMemo } from "react";
+import { AuditSentence } from "@/components/audit/audit-sentence";
 import {
   type Column,
   DataTable,
   type DataTableProps,
   ROW_META,
 } from "@/components/common/data-table";
-import { MobileFacts, MobileLinkRow } from "@/components/common/mobile-row";
+import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
-import { ApiError } from "@/lib/api";
-import { auditChangedFields } from "@/lib/audit-diff";
-import {
-  entityRef,
-  getActionLabel,
-  getAuditActorLabel,
-  getAuditEntityHref,
-  getAuditFieldLabel,
-  getAuditSourceLabel,
-} from "@/lib/audit-labels";
+import { useNow } from "@/hooks/use-now";
+import { type AuditGroup, groupAuditRows } from "@/lib/audit-groups";
+import { useAuditReader } from "@/lib/audit-reader";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
-import { titleWhenCut } from "@/lib/title-when-cut";
+import { relativeTime } from "@/lib/relative-time";
 
-function AuditMobileRow({ row }: { row: AuditRow }) {
-  const { t, language } = useLocale();
-  const entityLabel = entityRef(row, t);
-  const actorLabel = getAuditActorLabel(row, t);
-  return (
-    <MobileLinkRow
-      href={`/audit/${row.id}`}
-      title={
-        <>
-          <time className="block type-meta font-normal tabular-nums" dateTime={row.created_at}>
-            {formatEventDate(row.created_at, language, "dateTime")}
-          </time>
-          {getActionLabel(row.action, t)}
-        </>
-      }
-    >
-      <MobileFacts
-        items={[
-          { id: "entity", label: `${t("colEntity")}:`, value: entityLabel },
-          {
-            id: "actor",
-            label: `${t("colActor")}:`,
-            value: (
-              <>
-                {actorLabel}
-                {row.initiated_by && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    ({t("auditInitiatedBy")}: {row.initiator_name || `#${row.initiated_by}`})
-                  </span>
-                )}
-              </>
-            ),
-          },
-          {
-            id: "source",
-            label: `${t("colSource")}:`,
-            value: row.source && (
-              <span className="capitalize">{getAuditSourceLabel(row.source, t)}</span>
-            ),
-          },
-        ]}
-      />
-    </MobileLinkRow>
-  );
+const NO_NAMES: AuditNames = {};
+
+function areaLabel(row: AuditRow, reader: AuditReader): string {
+  const area = auditArea(row.entity_type);
+  return area && AUDIT_AREAS.includes(area) ? reader.words.areas[area] : "";
 }
 
-function useAuditColumns(): Column<AuditRow>[] {
+function useColumns(reader: AuditReader): Column<AuditGroup>[] {
   const { t, language } = useLocale();
+  const now = useNow(60_000);
   return [
     {
       id: "when",
-      width: "w-[15%]",
-      className: "whitespace-normal wrap-anywhere",
+      width: "w-44",
+      className: "align-top",
       header: t("colWhen"),
-      cell: (r) => (
-        <span className="text-sm">{formatEventDate(r.created_at, language, "dateTime")}</span>
+      cell: ({ row }) => (
+        <time dateTime={row.created_at} className="block">
+          <span className="block">{relativeTime(row.created_at, now, language)}</span>
+          <span {...ROW_META} className="block type-meta">
+            {formatEventDate(row.created_at, language, "dateTime")}
+          </span>
+        </time>
       ),
     },
     {
-      id: "action",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colAction"),
-      cell: (r) => {
-        const fields = [...new Set([...(r.changed_fields ?? []), ...auditChangedFields(r.after)])]
-          .map((field) => getAuditFieldLabel(field, t))
-          .join(", ");
-        return (
-          <div className="min-w-0 space-y-1">
-            <span className="type-label">{getActionLabel(r.action, t)}</span>
-            {fields && (
-              <p {...ROW_META} {...titleWhenCut(fields)}>
-                {fields}
-              </p>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      id: "entity",
-      width: "w-[20%]",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colEntity"),
-      cell: (r) => {
-        const href = getAuditEntityHref(r.entity_type, r.entity_id);
-        return href ? (
-          <Link
-            href={href}
-            className="text-sm hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {entityRef(r, t)}
-          </Link>
-        ) : (
-          <span className="text-sm">{entityRef(r, t)}</span>
-        );
-      },
-    },
-    {
-      id: "actor",
-      width: "w-[20%]",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colActor"),
-      cell: (r) => (
-        <div className="space-y-1">
-          {r.actor_id ? (
-            <Link
-              href={`/users/${r.actor_id}`}
-              className="text-sm hover:underline"
-              onClick={(e) => e.stopPropagation()}
-              title={`#${r.actor_id}`}
-            >
-              {getAuditActorLabel(r, t)}
-            </Link>
-          ) : (
-            <span className="text-muted-foreground text-sm">{getAuditActorLabel(r, t)}</span>
-          )}
-          {r.initiated_by && (
-            <p {...ROW_META}>
-              {t("auditInitiatedBy")}: {r.initiator_name || `#${r.initiated_by}`}
-            </p>
-          )}
-        </div>
+      id: "what",
+      className: "whitespace-normal wrap-anywhere align-top",
+      header: t("auditWhatHappened"),
+      cell: ({ row, people, count }) => (
+        <>
+          <AuditSentence row={row} reader={reader} people={people} />
+          {count > 1 && <p className="type-meta">{t("auditTimes", { count })}</p>}
+        </>
       ),
     },
     {
-      id: "source",
-      width: "w-36",
-      className: "whitespace-normal",
-      header: t("colSource"),
-      attribute: (r) => r.source,
-      cell: (r) =>
-        r.source ? <span className="capitalize">{getAuditSourceLabel(r.source, t)}</span> : null,
+      id: "area",
+      width: "w-52",
+      className: "whitespace-normal align-top",
+      header: t("auditArea"),
+      cell: ({ row }) => areaLabel(row, reader),
     },
   ];
 }
 
-function _isTransient(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+function MobileRow({ group, reader }: { group: AuditGroup; reader: AuditReader }) {
+  const { t, language } = useLocale();
+  const now = useNow(60_000);
+  const { row, people, count } = group;
+  return (
+    <MobileLinkRow
+      href={`/audit/${row.id}`}
+      title={
+        <span className="font-normal">
+          {auditSentenceText(auditFullSentence(row, reader, people))}
+        </span>
+      }
+    >
+      <time dateTime={row.created_at}>
+        {relativeTime(row.created_at, now, language)},{" "}
+        {formatEventDate(row.created_at, language, "dateTime")}
+      </time>
+      {count > 1 && <span>{t("auditTimes", { count })}</span>}
+    </MobileLinkRow>
+  );
 }
 
 export function AuditTable({
   items,
+  names = NO_NAMES,
   total,
   offset,
   limit,
@@ -182,6 +111,7 @@ export function AuditTable({
   filteredEmpty,
 }: {
   items: AuditRow[];
+  names?: AuditNames;
   total: number;
   offset: number;
   limit: number;
@@ -190,33 +120,26 @@ export function AuditTable({
   loading: boolean;
   error: unknown;
   onRetry: () => Promise<unknown>;
-  empty: DataTableProps<AuditRow>["empty"];
-  filteredEmpty?: DataTableProps<AuditRow>["filteredEmpty"];
+  empty: DataTableProps<AuditGroup>["empty"];
+  filteredEmpty?: DataTableProps<AuditGroup>["filteredEmpty"];
 }) {
   const { t } = useLocale();
-  const columns = useAuditColumns();
+  const reader = useAuditReader(names);
+  const columns = useColumns(reader);
+  const groups = useMemo(() => groupAuditRows(items), [items]);
   return (
     <>
       <DataTable
         label={t("auditLog")}
         columns={columns}
-        data={items}
-        getRowId={(r) => String(r.id)}
+        data={groups}
+        getRowId={({ row }) => String(row.id)}
         stateKey={stateKey}
         skeletonMeta
         loading={loading}
-        error={
-          error
-            ? {
-                title: t("couldNotLoadAuditLog"),
-                cause: error,
-                onRetry: onRetry,
-              }
-            : undefined
-        }
-        getRowHref={(r) => `/audit/${r.id}`}
-        renderMobileRow={(r) => <AuditMobileRow row={r} />}
-        hideConstantColumns
+        error={error ? { title: t("couldNotLoadAuditLog"), cause: error, onRetry } : undefined}
+        getRowHref={({ row }) => `/audit/${row.id}`}
+        renderMobileRow={(group) => <MobileRow group={group} reader={reader} />}
         empty={empty}
         filteredEmpty={filteredEmpty}
       />
