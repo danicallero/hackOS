@@ -36,7 +36,6 @@ async function pendingRemovalDeadlineForUser(userId: string | number): Promise<D
        FROM users
       WHERE id = $1
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
         AND removal_expires_at IS NOT NULL
       FOR SHARE`,
     [userId],
@@ -51,7 +50,6 @@ async function pendingRemovalDeadlineForSession(token: string): Promise<Date | n
        JOIN users u ON u.id = s.user_id
       WHERE s.token = $1
         AND u.account_state = 'removal_pending'
-        AND u.anonymized_at IS NULL
         AND u.removal_expires_at IS NOT NULL
       FOR SHARE OF u`,
     [token],

@@ -202,7 +202,7 @@ function evaluate(
 /** #1083: serializes review decisions, issue and account removal on the subject. */
 async function lockPerson(client: pg.PoolClient, userId: number) {
   const { rows } = await client.query(
-    `SELECT id FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL FOR UPDATE`,
+    `SELECT id FROM users WHERE id = $1 AND account_state = 'active' FOR UPDATE`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found");
@@ -411,7 +411,7 @@ async function readSnapshotPerson(
             c.event_starts_at, c.event_ends_at
        FROM users u CROSS JOIN (${EVENT_INFO_SQL}) c
       WHERE u.id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
           [userId],
         );
   return rows[0];
@@ -1064,7 +1064,7 @@ async function preloadBulk(
   const [users, event, activities, audience, exempt, presented] = await Promise.all([
     pool.query(
       `SELECT u.id, u.dni, u.name, u.surname FROM users u
-        WHERE u.id = ANY($1::int[]) AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+        WHERE u.id = ANY($1::int[]) AND u.account_state = 'active'`,
       idList,
     ),
     pool.query(
@@ -1477,7 +1477,7 @@ export async function certificateParticipantsPage(
     `SELECT u.id, u.name, u.surname, un.id AS university_id, un.name AS university_name,
       ${matchesAllTokens("concat_ws(' ', u.name, u.surname, un.name)", "$1")} AS matches
     FROM users u LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
-    WHERE u.account_state='active' AND u.anonymized_at IS NULL
+    WHERE u.account_state='active'
       AND EXISTS (SELECT 1 FROM user_event_access ea WHERE ea.user_id=u.id)
       ${scope}
     ORDER BY u.surname NULLS LAST, u.name, u.id`,

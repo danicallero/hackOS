@@ -143,13 +143,15 @@ describe("GET /api/logistics/meal-plans (#933)", () => {
     await sponsor();
     const fixture = await sponsor({ testAccount: true, intolerances: [gluten] });
     const removed = await sponsor({ intolerances: [lactose] });
-    await (await db()).query(`UPDATE users SET anonymized_at = now() WHERE id = $1`, [removed]);
 
     await plan(a, lunch, true);
     await plan(b, lunch, true);
     await plan(c, lunch, false);
     await plan(fixture, lunch, true);
     await plan(removed, lunch, true);
+    await (await db()).query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [
+      removed,
+    ]);
     await plan(a, dinner, false);
 
     const res = await app.inject({

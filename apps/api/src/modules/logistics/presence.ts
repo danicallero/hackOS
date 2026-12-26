@@ -53,7 +53,7 @@ async function databaseNow(client: Queryable = pool): Promise<Date> {
 async function lockActiveParticipant(client: Queryable, userId: number): Promise<void> {
   const { rows } = await client.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -79,7 +79,7 @@ async function lockDoorParticipant(
             badge_assigned_at, account_state, removal_action,
             removal_requires_exit, removal_started_at
        FROM users
-      WHERE id = $1 AND anonymized_at IS NULL
+      WHERE id = $1
         AND (
           account_state = 'active'
           OR ($2::text = 'out'
@@ -350,8 +350,7 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
         AND (
           u.account_state = 'active'
           OR (u.account_state = 'removal_pending' AND u.removal_requires_exit = true)
-        )
-        AND u.anonymized_at IS NULL${fixtureFilter}
+        )${fixtureFilter}
       ORDER BY last_signal ASC, tl.user_id`,
   );
   return (
@@ -405,7 +404,7 @@ export async function presenceConflicts(opts: { actorId: number | null }) {
        FROM ordered o
        JOIN users u ON u.id = o.user_id
       WHERE o.kind = 'in' AND o.previous_kind = 'in'
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}
+        AND u.account_state = 'active'${fixtureFilter}
       ORDER BY o.occurred_at DESC, o.id DESC`,
   );
   return (
@@ -456,7 +455,7 @@ async function loadEvents(
   const idCondition = Array.isArray(userIds) ? "= ANY($1)" : "= $1";
   const activeUserExists = (alias: string) =>
     `EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`;
+          AND u.account_state = 'active'${testAccountFilter})`;
   // Help checkpoints are non-null per user by construction.
   const signalFilter = (alias: string, nullGuard = true) => {
     if (scoped) return `WHERE ${alias}.user_id ${idCondition} AND ${activeUserExists(alias)}`;
@@ -563,7 +562,7 @@ async function loadRoster(
   const fixtureFilter = await fixtureReadFilter(pool, actorId ?? undefined, "u");
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.surname, u.dni FROM users u
-      WHERE u.id = ANY($1) AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE u.id = ANY($1) AND u.account_state = 'active'
         ${syntheticOperator ? fixtureFilter : "AND u.is_test_account = false"}`,
     [userIds],
   );
@@ -673,13 +672,12 @@ export async function listTimeLogs(userId: number, actorId: number | null) {
             u.name AS scanned_by_name, u.surname AS scanned_by_surname
        FROM time_logs tl
        LEFT JOIN users u ON u.id = tl.scanned_by
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       WHERE tl.user_id = $1
         AND tl.event_key = current_edition()
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = tl.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
       ORDER BY tl.scanned_at ASC, tl.id ASC`,
     [userId],
   );
@@ -1034,25 +1032,23 @@ export async function presenceTimeline(
             u.name AS recorded_by_name, u.surname AS recorded_by_surname
        FROM time_logs tl
        LEFT JOIN users u ON u.id = tl.scanned_by
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       WHERE tl.user_id = $1
         AND tl.event_key = current_edition()
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = tl.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
      UNION ALL
      SELECT al.id, 'activity', 'activity', al.logged_at, a.id, a.name, a.category,
             al.notes, al.logged_by, u.name, u.surname
        FROM activity_logs al
        JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
        LEFT JOIN users u ON u.id = al.logged_by
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       WHERE al.user_id = $1
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = al.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
      UNION ALL
      SELECT hc.id, 'help', 'help', hc.resolved_at, NULL::integer, NULL::text, 'helpdesk',
             NULL::text, NULL::integer, NULL::text, NULL::text
@@ -1060,8 +1056,7 @@ export async function presenceTimeline(
       WHERE hc.user_id = $1
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = hc.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
      ORDER BY occurred_at ASC, id ASC`,
       [userId],
     ),
@@ -1080,7 +1075,7 @@ export async function presenceTimeline(
     ),
     pool.query(
       `SELECT name, surname FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
       [userId],
     ),
   ]);

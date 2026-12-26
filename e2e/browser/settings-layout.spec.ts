@@ -318,9 +318,9 @@ for (const tab of [
         expect(Math.abs(labels[0] - labels[1])).toBeLessThanOrEqual(1);
       }
       await panel.getByLabel("Network name", { exact: true }).fill("HackUDC guests");
-      await expect(page.getByRole("button", { name: webEn.saveChanges, exact: true })).toHaveCount(
-        1,
-      );
+      await expect(
+        page.getByRole("button", { name: commonEn.saveChanges, exact: true }),
+      ).toHaveCount(1);
     }
     if (tab === "wallet") {
       await panel.getByRole("button", { name: webEn.walletAdvancedFieldsToggle }).click();

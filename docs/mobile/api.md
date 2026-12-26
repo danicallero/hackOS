@@ -7,7 +7,7 @@ Module map: [`api-reference.md`](../api-reference.md).
 The current schema uses the independent `roles.event_access`
 flag, its `role_seed_defaults` snapshot, and the `user_event_access` canonical
 read projection. A user is entitled only when
-their account is active and non-anonymized and at least one assigned,
+their account is active and at least one assigned,
 non-deleted role has the flag enabled; visibility and capabilities do not
 change that result. The schema includes the role, user, ticket, and wallet-pass
 state needed to keep already-approved app builds working. `push_tokens` is

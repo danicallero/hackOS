@@ -244,7 +244,7 @@ async function replaceAnnouncementRecipients(
       `SELECT id, is_test_account
          FROM users
         WHERE id = ANY($1::int[])
-          AND account_state = 'active' AND anonymized_at IS NULL
+          AND account_state = 'active'
         ORDER BY id
         FOR SHARE`,
       [ids],
@@ -344,7 +344,6 @@ export async function getAnnouncementRecipients(
      LEFT JOIN users author ON author.id = a.author_id
      WHERE ar.announcement_id = $1
        AND u.account_state = 'active'
-       AND u.anonymized_at IS NULL
        AND u.is_test_account = ${fixtureMarkerSql}
      ORDER BY u.id`,
     [announcementId],
@@ -364,7 +363,7 @@ export async function listAnnouncementRecipientCandidates(
   const { rows } = await db.query(
     `SELECT id, email, name, surname
        FROM users
-      WHERE account_state = 'active' AND anonymized_at IS NULL
+      WHERE account_state = 'active'
         AND is_test_account = $3
         AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")}
       ORDER BY name ASC NULLS LAST, surname ASC NULLS LAST, email ASC
@@ -382,7 +381,7 @@ export async function createAnnouncement(
 ): Promise<Announcement> {
   const author = await db.query<{ id: number; is_test_account: boolean }>(
     `SELECT id, is_test_account FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR SHARE`,
     [authorId],
   );
@@ -611,7 +610,7 @@ export async function markAnnouncementRead(
   await getAnnouncement(db, announcementId, userId); // 404s if missing or cross-fixture
   const { rows: users } = await db.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR SHARE`,
     [userId],
   );
@@ -662,7 +661,7 @@ export async function fanOutAnnouncements(
      )
      SELECT a.id AS announcement_id, a.fixture_marker, u.id, u.language
        FROM selected a JOIN users u ON u.is_test_account = a.fixture_marker
-      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE u.account_state = 'active'
         AND (
           (a.targeted AND EXISTS (SELECT 1 FROM announcement_recipients ar WHERE ar.announcement_id = a.id AND ar.user_id = u.id))
           OR (NOT a.targeted

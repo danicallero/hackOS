@@ -70,12 +70,12 @@ async function dueAudiences(
      )
      SELECT p.id AS schedule_id, p.user_id
        FROM item_pref p JOIN users u ON u.id = p.user_id
-      WHERE p.item_enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE p.item_enabled AND u.account_state = 'active'
      UNION
      SELECT d.id AS schedule_id, p.user_id
        FROM due d JOIN notification_preferences p ON p.category = d.kind_category
        JOIN users u ON u.id = p.user_id
-      WHERE p.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE p.enabled AND u.account_state = 'active'
         AND NOT EXISTS (SELECT 1 FROM item_pref i WHERE i.id = d.id AND i.user_id = p.user_id)`,
     [
       items.map((item) => item.id),

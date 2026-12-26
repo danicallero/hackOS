@@ -110,7 +110,7 @@ RSVPs offered to each.
 
 `GET /api/logistics/rsvps` (`logistics:stats`) and `GET /api/schedule/:id/rsvp`
 (`schedule:manage`, field `counts`) return per activity `attending`,
-`notAttending`, `unsure`, `unanswered`, `eligible`, `byKind`, `intolerances` and `withNotes`. Counted people are active, non-anonymized,
+`notAttending`, `unsure`, `unanswered`, `eligible`, `byKind`, `intolerances` and `withNotes`. Counted people are active,
 eligible by the rule above, and on the reader's side of the review-fixture
 boundary. The per-person CSV (`/api/logistics/meal-plans/:id/export.csv`,
 `meal-plans:export`) lists eligible people attending, with kind, enterprise,

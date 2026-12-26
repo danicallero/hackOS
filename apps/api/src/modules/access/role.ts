@@ -113,8 +113,7 @@ export async function computeMembershipFlags(
        ) AS sole_sponsor_enterprise_id
        FROM users u
       WHERE u.id = $1
-        AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
     [userId],
   );
   const row = rows[0];

@@ -94,7 +94,7 @@ async function lockScannedUser(client: Db, userId: number, input: ScanInput): Pr
     `SELECT id, name, surname, food_intolerances, food_intolerance_notes, notes,
             CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
             badge_assigned_at FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );

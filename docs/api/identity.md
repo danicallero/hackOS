@@ -57,7 +57,7 @@ follow the account across devices.
 
 The same role record also carries the independent `event_access` entitlement
 bit. The canonical `user_event_access` projection makes `hasEventAccess` true
-only for an active, non-anonymized user when any assigned, non-deleted role has
+only for an active user when any assigned, non-deleted role has
 that bit enabled; it is an OR across roles and does not depend on role
 visibility, capability grants, application status, or sponsor/
 judge relationships. `hasEventAccess` is the single access signal returned by

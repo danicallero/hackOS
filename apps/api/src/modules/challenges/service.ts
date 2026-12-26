@@ -198,7 +198,7 @@ async function alertRecipients(
          )
          SELECT u.id, u.language
            FROM users u JOIN recipients r ON r.user_id = u.id
-          WHERE u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = $1
+          WHERE u.account_state = 'active' AND u.is_test_account = $1
           ORDER BY u.id
           FOR SHARE`;
   const { rows } = await db.query<{ id: number; language: string | null }>(
@@ -909,7 +909,7 @@ export async function listVersions(challengeId: number) {
     `SELECT v.id, v.editor_id, v.snapshot, v.created_at, u.name, u.surname
        FROM challenge_versions v
        LEFT JOIN users u ON u.id = v.editor_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
       WHERE v.challenge_id = $1
       ORDER BY v.created_at DESC, v.id DESC`,
     [challengeId],

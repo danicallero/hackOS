@@ -2907,7 +2907,7 @@
   "judgingPreCallMinutes": "Avisar aos equipos cando falten (min)",
   "judgingCalledTooLongMinutes": "Avisar ao staff se un equipo leva chamado (min)",
   "judgingRestMinutes": "Descanso entre salas (min)",
-  "judgingRestHint": "Con 0 non hai descanso.",
+  "judgingRestHint": "As chamadas automáticas esperan este tempo. A man podes chamar antes. Con 0 non hai descanso.",
   "judgingWishOpensAtHint": "Se esperas a que haxa máis proxectos, as horas serán máis exactas. Baleiro: desde que crean o proxecto.",
   "judgingWishOpensAt": "Os equipos elixen cando presentar desde",
   "couldNotLoadJudgingRest": "Non se puideron cargar os axustes das avaliacións",

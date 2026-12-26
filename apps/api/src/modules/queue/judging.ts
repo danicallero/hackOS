@@ -329,7 +329,7 @@ export async function listAttemptReviewVersions(entryId: number) {
        JOIN queue_entries qe ON qe.id = v.attempt_id AND qe.event_key = current_edition()
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
        JOIN users u ON u.id = v.author_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
       WHERE v.attempt_id = $1
       ORDER BY v.created_at ASC`,
     [entryId],
@@ -385,7 +385,7 @@ export async function listActiveJudgingSessions(entryId: number) {
        JOIN queue_entries qe ON qe.id = js.queue_entry_id AND qe.event_key = current_edition()
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
        JOIN users u ON u.id = js.judge_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
       WHERE js.queue_entry_id = $1 AND js.ended_at IS NULL
       ORDER BY js.started_at ASC`,
     [entryId],
