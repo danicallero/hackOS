@@ -15,6 +15,11 @@ import {
   NotFoundError,
 } from "../../runtime/errors.js";
 import { hasEventAccess } from "../access/role.js";
+import {
+  NAME_SHARED_SQL,
+  PHOTO_SHARED_SQL,
+  SURNAME_SHARED_SQL,
+} from "../directory/shared-identity.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
 import { queuePositionsSql } from "../queue/positions.js";
@@ -380,7 +385,7 @@ export async function nativeProjects(
       [ids, userId],
     ),
     pool.query(
-      `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,COALESCE(p.directory_visible AND p.consented_at IS NOT NULL,false) AS "nameShared",COALESCE(p.directory_visible AND p.show_surname AND p.consented_at IS NOT NULL,false) AS "surnameShared",COALESCE(p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL,false) AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
+      `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,${NAME_SHARED_SQL} AS "nameShared",${SURNAME_SHARED_SQL} AS "surnameShared",${PHOTO_SHARED_SQL} AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
       [ids],
     ),
     pool.query(

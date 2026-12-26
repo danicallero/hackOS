@@ -103,7 +103,8 @@ Phosphor icons; record sections are open `PageSection`s.
 A member's photo on project data follows their public profile (#934): it is
 shown exactly when the profile is visible (`directory_visible` with consent)
 and shares its photo (`show_photo`); there is no separate gallery photo
-consent. The name and surname follow it too: a member without a public profile
+consent. The rule lives in `modules/directory/shared-identity.ts`, shared with the
+GitHub ranking on the TVs. The name and surname follow it too: a member without a public profile
 has a null name in the gallery list and detail, whoever reads them, and in any
 project read by someone with no work on it. The team itself, judges and sponsor
 representatives in scope and staff keep every name on their own project screens
