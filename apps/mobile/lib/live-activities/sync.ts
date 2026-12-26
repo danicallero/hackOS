@@ -1,7 +1,7 @@
 import type { LiveActivityKind, MyLiveActivities } from "@hackos/shared/live-activities";
-import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { ApiError, apiFetch, getCurrentSessionCookie } from "@/lib/api";
+import { readExpoPushToken } from "@/lib/expo-push-token";
 import { applyDesiredActivities, endAllActivities, markDismissalReported } from "./apply";
 import { liveActivityHost, subscribePushToStartToken } from "./host";
 import {
@@ -60,11 +60,7 @@ async function expoPushToken(): Promise<string | undefined> {
   try {
     const permission = await Notifications.getPermissionsAsync();
     if (permission.status !== "granted") return undefined;
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-    const { data } = await Notifications.getExpoPushTokenAsync(
-      projectId ? { projectId } : undefined,
-    );
-    return data;
+    return await readExpoPushToken();
   } catch {
     return undefined;
   }

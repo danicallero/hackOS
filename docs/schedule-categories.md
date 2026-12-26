@@ -31,7 +31,7 @@ declare one on the side.
    | `kindHike` | `packages/shared/locales/{es,gl,en}/web.json` | plural, for reminder preferences, e.g. "Hikes" |
 
 3. **Add the Android alias** for the new SF Symbol in `ANDROID_SYMBOL_NAMES`
-   (`apps/mobile/components/symbol.tsx`). Reusing a symbol another category
+   (`apps/mobile/lib/symbol-names.ts`). Reusing a symbol another category
    already declares needs no additional alias.
 
 That's the whole change: the web schedule filter and form, the inbox reminder

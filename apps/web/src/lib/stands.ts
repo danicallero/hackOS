@@ -34,6 +34,11 @@ export const UID_PATTERN = /^[0-9A-F]{14}$/;
 
 export const LABEL_MAX = 40;
 
+export const STAND_TAG_COPY = {
+  title: "standTagCopyCode",
+  failure: "standTagCouldNotCopy",
+} as const satisfies { title: MessageKey; failure: MessageKey };
+
 export function displayCode(tag: Pick<StandTag, "kind" | "code">): string {
   return tag.kind === "qr" ? `STAND-…${tag.code.slice(-4)}` : tag.code;
 }

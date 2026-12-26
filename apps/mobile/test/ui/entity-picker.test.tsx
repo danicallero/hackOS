@@ -29,7 +29,7 @@ jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/no-results-state", () => ({ NoResultsState: () => null }));
 jest.mock("@/components/searchable-picker", () => {
-  const { Pressable, Text, TextInput, View } = require("react-native");
+  const { TextInput, View } = require("react-native");
   return {
     SearchablePickerSheet: ({
       searchPlaceholder,
@@ -44,11 +44,6 @@ jest.mock("@/components/searchable-picker", () => {
         <TextInput accessibilityLabel={searchPlaceholder} onChangeText={onQuery} />
         {children}
       </View>
-    ),
-    CheckRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
-      <Pressable accessibilityLabel={label} onPress={onPress}>
-        <Text>{label}</Text>
-      </Pressable>
     ),
     SearchField: () => null,
     NO_EXTENT: { lead: 0, results: 0 },
@@ -119,7 +114,7 @@ describe("entity picker (H48, H50, H59)", () => {
     );
     await fireEvent.press(screen.getByLabelText("Add person…"));
     await search("ada");
-    await press("Ada L");
+    await press("Ada L, ada@x.test");
     expect(onAdd).toHaveBeenCalledWith(ada);
   });
 

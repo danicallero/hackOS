@@ -80,6 +80,23 @@ test.describe("server-rendered gallery", () => {
       },
     ],
   };
+  const fullTeam = {
+    ...project,
+    id: 20,
+    name: "Full Team",
+    members: [
+      ["Iria", "Pombo"],
+      ["María del Carmen", "Fernández de la Vega"],
+      ["Maximiliano", "Vázquez-Figueroa Outeiriño"],
+      ["Xoel", "Quintela"],
+    ].map(([name, surname], index) => ({
+      userId: index + 1,
+      name,
+      surname,
+      status: "active",
+      photoUrl: null,
+    })),
+  };
   test.beforeAll(async () => {
     server = createServer((request, response) => {
       response.setHeader("content-type", "application/json");
@@ -130,6 +147,7 @@ test.describe("server-rendered gallery", () => {
                         "Un campus para todas las personas.",
                       ][index],
                     })),
+                    fullTeam,
                   ].filter((item) => {
                     const query = new URL(request.url!, "http://localhost").searchParams;
                     return (
@@ -138,7 +156,7 @@ test.describe("server-rendered gallery", () => {
                       (query.get("winnersOnly") !== "true" || (revealed && item.id === 10))
                     );
                   }),
-                  total: 6,
+                  total: 7,
                   page: 1,
                   pageSize: 20,
                 },
@@ -240,20 +258,41 @@ test.describe("server-rendered gallery", () => {
       await expect(page.getByRole("link", { name: "Proyectos", exact: true })).toBeVisible();
     }
     await page.screenshot({ path: `${screenshots}/list-${info.project.name}.png`, fullPage: true });
-    const cards = page
-      .locator("section")
-      .filter({ has: page.getByRole("link", { name: /^Ver proyecto:/ }) });
-    const heights = await cards.evaluateAll((elements) =>
-      elements.map((element) => Math.round(element.getBoundingClientRect().height)),
-    );
-    expect(new Set(heights).size).toBe(1);
-    await page.getByRole("button", { name: "5 retos", exact: true }).click();
-    await expect(page.getByRole("link", { name: "Accesibilidad", exact: true })).toBeVisible();
-    await page.screenshot({
-      path: `${screenshots}/challenges-${info.project.name}.png`,
-      fullPage: true,
-    });
-    await page.keyboard.press("Escape");
+    const cards = page.getByRole("link").filter({ has: page.getByRole("heading", { level: 2 }) });
+    const viewport = page.viewportSize();
+    for (const language of ["es", "gl", "en"]) {
+      await context.addCookies([
+        { name: "hackos-language", value: language, url: info.project.use.baseURL as string },
+      ]);
+      await page.goto("/gallery");
+      await expect(cards).toHaveCount(7);
+      for (const width of [320, 768, 1024, 1440, 1536]) {
+        await page.setViewportSize({ width, height: 900 });
+        const heights = await cards.evaluateAll((elements) =>
+          elements.map((element) => Math.round(element.getBoundingClientRect().height)),
+        );
+        expect(new Set(heights).size, `${language} at ${width}px`).toBe(1);
+        const names = cards
+          .filter({ hasText: fullTeam.name })
+          .getByText("Iria, María, Maximiliano, Xoel", { exact: true });
+        await expect(names).toBeVisible();
+        expect(
+          await names.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const card = element.closest("a")!.getBoundingClientRect();
+            return (
+              element.scrollWidth <= element.clientWidth + 1 &&
+              box.right <= card.right &&
+              box.bottom <= card.bottom
+            );
+          }),
+          `${language} names at ${width}px`,
+        ).toBe(true);
+      }
+    }
+    await context.clearCookies({ name: "hackos-language" });
+    if (viewport) await page.setViewportSize(viewport);
+    await page.goto("/gallery");
     await page.getByRole("button", { name: "Filtros", exact: true }).click();
     const category = page.getByRole("menuitem", { name: "Retos", exact: true });
     if (info.project.name === "mobile-chromium") await category.click();
@@ -275,7 +314,7 @@ test.describe("server-rendered gallery", () => {
     });
     revealed = true;
     await page.goto("/gallery");
-    await expect(page.getByText("Mejor hack, Puesto 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Puesto 1, Mejor hack", { exact: true })).toBeVisible();
     await page.screenshot({
       path: `${screenshots}/winner-list-${info.project.name}.png`,
       fullPage: true,
@@ -290,7 +329,7 @@ test.describe("server-rendered gallery", () => {
       path: `${screenshots}/winners-filtered-${info.project.name}.png`,
       fullPage: true,
     });
-    await page.getByRole("link", { name: "Ver proyecto: Neural Beans", exact: true }).click();
+    await page.getByRole("heading", { name: "Neural Beans", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Resumen", exact: true })).toHaveCount(0);
     await expect(
       page.getByText("Coffee roasting with machine learning.", { exact: true }),

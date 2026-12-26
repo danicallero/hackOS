@@ -33,6 +33,18 @@ describe("ErrorToastHost (H55)", () => {
     expect(screen.queryByText("couldNotSave")).toBeNull();
   });
 
+  it("never fades the glass, which would erase the pill, and stays under the header", async () => {
+    await renderMobile(<ErrorToastHost />);
+    await act(async () => showError("couldNotSave"));
+    const tops: number[] = [];
+    for (let node = screen.getByRole("alert").parent; node; node = node.parent) {
+      const style = StyleSheet.flatten(node.props.style) ?? {};
+      expect(style).not.toHaveProperty("opacity");
+      if (typeof style.top === "number") tops.push(style.top);
+    }
+    expect(tops[0]).toBeGreaterThanOrEqual(47 + 44);
+  });
+
   it("a tap dismisses it", async () => {
     await renderMobile(<ErrorToastHost />);
     await act(async () => showError("couldNotSave"));

@@ -562,7 +562,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           "the single highest-visible `visibleRoleName` shown elsewhere. Everything edition-dependent (roles, capabilities, event access, project/queue facts, `attendanceKind`) is resolved for the viewed edition (`X-Edition`, else the current one): a person with no role there looks like someone who has not applied, while profile and preferences stay global. `edition` is that edition (`eventKey`, `name`, `status`, `isCurrent`). `attendanceKind` is derived from the viewed edition's evidence, with participant confirmation taking precedence over mentor, sponsor and staff. `pendingProfileTasks` " +
           "(#933) lists what to ask for on next entry: `dietary` when the caller has event access " +
           "but never gave an explicit dietary answer and the profile is not locked (H7), `meal_plan` when a sponsor representative " +
-          "has an open offered meal without an answer. `pendingRsvps` is true for any unanswered, unlocked offered activity or meal and drives the general RSVP prompt on current clients. `eventTimezone` (H45/H47) is the event's IANA timezone: web and mobile show and accept every date and time in that zone, not the device's. All derived fields come from one repeatable-read database snapshot; event access is true only for an active, non-anonymized account with an assigned non-deleted event-bearing role.",
+          "has an open offered meal without an answer. `pendingRsvps` is true for any unanswered, unlocked offered activity or meal; released app versions prompt with it, current ones ask through the onboarding. `eventTimezone` (H45/H47) is the event's IANA timezone: web and mobile show and accept every date and time in that zone, not the device's. All derived fields come from one repeatable-read database snapshot; event access is true only for an active, non-anonymized account with an assigned non-deleted event-bearing role.",
         summary: "Get my profile",
         response: {
           200: userResponseSchema.extend({
@@ -1015,8 +1015,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           "highest-visible role also shown elsewhere; `roles` is that user's complete " +
           "assigned-role set (H8) for a secondary role list — system:superadmin is stripped " +
           "out of it unless the viewer holds PERMISSIONS_MANAGE (irrelevant to an ordinary " +
-          "USERS_READ viewer, and never advertised to them). `isSponsorRep` identifies whether " +
-          "the sponsor-only meal-plan section applies to this user.",
+          "USERS_READ viewer, and never advertised to them). `isSponsorRep` tells whether " +
+          "this user represents a company.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: userResponseSchema.extend({
@@ -1360,13 +1360,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read a user's activity history",
         description:
-          "Staff read (USERS_READ) of the user's activity and meal passes, badge check-ins and door scans (H24-H26).",
+          "Staff read (USERS_READ) of the user's activity and meal passes, badge check-ins and door scans (H24-H26). Each pass carries the `activityId` that RSVPs and the schedule use.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: z.object({
             passes: z.array(
               z.object({
                 id: z.number(),
+                activityId: z.number(),
                 activityName: z.string(),
                 category: z.string(),
                 loggedAt: z.string(),
@@ -1399,7 +1400,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const [passes, checkIns, doorScans] = await Promise.all([
         pool
           .query(
-            `SELECT al.id, a.name AS activity_name, a.category, al.logged_at, al.notes
+            `SELECT al.id, al.activity_id, a.name AS activity_name, a.category, al.logged_at, al.notes
                FROM activity_logs al JOIN activities a ON a.id = al.activity_id
               WHERE al.user_id = $1 ORDER BY al.logged_at DESC LIMIT 500`,
             [id],
@@ -1408,12 +1409,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             r.rows.map(
               (x: {
                 id: number;
+                activity_id: number;
                 activity_name: string;
                 category: string;
                 logged_at: Date;
                 notes: string | null;
               }) => ({
                 id: x.id,
+                activityId: x.activity_id,
                 activityName: x.activity_name,
                 category: x.category,
                 loggedAt: x.logged_at.toISOString(),

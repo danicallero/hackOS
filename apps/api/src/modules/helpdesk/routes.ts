@@ -11,6 +11,8 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
+import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
+import { mergeBody } from "../../lib/catalog-merge.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { pageSlice } from "../../lib/pagination.js";
@@ -53,7 +55,6 @@ import {
   helperQuery,
   idParams,
   inboxQuery,
-  mergeBody,
   scheduleBody,
   topicBody,
   topicQuery,
@@ -63,7 +64,7 @@ import {
   createTopic,
   deleteTopic,
   listManagedTopics,
-  mergeTopic,
+  mergeTopics,
   renameTopic,
   searchTopics,
 } from "./topics.js";
@@ -230,13 +231,20 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
       schema: {
         params: idParams,
         body: mergeBody,
-        summary: "Merge a duplicate help desk topic",
+        summary: "Merge duplicate help desk topics",
         description:
-          "Moves every helper profile and help request from this topic to `targetId` and deletes this topic (H61). Returns the target. Audited.",
+          "Moves every helper profile and help request of the topics in `sourceIds` to this one, in every edition, and deletes them in a single transaction (H61, H53). Returns this topic. 400 `library_merge_target_selected` when it is among the sources; 404 `library_value_not_found` when any of them no longer exists, and then nothing changes. One audit entry; idempotent.",
       },
     },
-    async (req) => mergeTopic(req.userId as number, req.params.id, req.body.targetId),
+    async (req) => mergeTopics(req.userId as number, req.body.sourceIds, req.params.id),
   );
+  registerDuplicateRoutes(app, {
+    path: "/api/helpdesk/topics",
+    capability: CAPABILITIES.HELPDESK_MANAGE,
+    library: "help_topics",
+    table: "help_topics",
+    auditEntityType: "help_topic",
+  });
 
   // H61/H62
   r.get(

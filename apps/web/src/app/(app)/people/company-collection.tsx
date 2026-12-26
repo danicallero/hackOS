@@ -84,7 +84,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
             className="max-h-full max-w-full object-contain"
           />
         ) : (
-          <span className="text-muted-foreground text-lg font-semibold">{initials(item.name)}</span>
+          <span className="text-muted-foreground type-section-title">{initials(item.name)}</span>
         )}
       </span>
       {collected && item.entry?.starred && (
@@ -131,7 +131,7 @@ export function CompanyCollection() {
     return (
       <SkeletonRegion>
         <SkeletonIdentity avatar={RING_SIZE} lines={2} />
-        <div className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-3 gap-x-3 gap-y-(--space-within-section) sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => `skeleton-${index}`).map((key) => (
             <SkeletonTile key={key} avatar={RING_SIZE} />
           ))}
@@ -140,7 +140,7 @@ export function CompanyCollection() {
     );
   }
   if (collection.total === 0) {
-    return <EmptyState art="shop" title={t("diaryCollectionEmpty")} />;
+    return <EmptyState art="stand" title={t("diaryCollectionEmpty")} />;
   }
 
   const complete = collection.collected === collection.total;
@@ -149,11 +149,11 @@ export function CompanyCollection() {
     : collection.items;
 
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <div className="flex items-center gap-4">
         <ProgressRing collected={collection.collected} total={collection.total} />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="type-figure">
             {t("diaryCollectionCount", {
               collected: collection.collected,
               total: collection.total,
@@ -173,7 +173,7 @@ export function CompanyCollection() {
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState art="star" title={t("diaryNoFavourites")} />
+        <EmptyState art="favourite" title={t("diaryNoFavourites")} />
       ) : (
         <ul className="grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {visible.map((item) => (
@@ -181,7 +181,7 @@ export function CompanyCollection() {
               <Link
                 href={`/companies/${item.enterpriseId}`}
                 aria-label={item.entry ? item.name : `${item.name}: ${t("diaryNotCollected")}`}
-                className="button-interaction hover:bg-muted/60 focus-visible:ring-ring flex w-full flex-col items-center gap-2 rounded-surface px-1 py-3 outline-none transition-colors focus-visible:ring-2 active:bg-muted"
+                className="button-interaction hover:bg-row-hover focus-outline flex w-full flex-col items-center gap-2 rounded-surface px-1 py-3 transition-colors active:bg-muted"
               >
                 <CompanyBadge item={item} />
                 <span

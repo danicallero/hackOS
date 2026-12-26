@@ -24,3 +24,21 @@ export function urlForHandle(input: string, prefix: string): string {
   const handle = handleOf(input, prefix);
   return handle ? `https://${prefix}${handle}` : "";
 }
+
+/** The address the server stores for a typed link, or null when it is not a public https one. */
+export function socialUrlOf(input: string): string | null {
+  const value = input.trim();
+  if (!value || value.length > 200) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
+    const valid =
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.hostname.includes(".") &&
+      url.href.length <= 300;
+    return valid ? url.href : null;
+  } catch {
+    return null;
+  }
+}

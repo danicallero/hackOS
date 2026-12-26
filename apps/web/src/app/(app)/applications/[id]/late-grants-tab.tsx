@@ -8,14 +8,15 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useId, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { fromLocalInput } from "@/lib/applications";
@@ -39,14 +40,15 @@ const mutation = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } })
 export function LateGrantsTab({ id }: { id: number }) {
   const { t, language } = useLocale();
   const userFieldId = useId();
+  const userPickerId = useId();
   const expiryId = useId();
-  const autoAcceptId = useId();
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<UserOption | null>(null);
   const [expiresAt, setExpiresAt] = useState("");
   const [autoAccept, setAutoAccept] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [userMissing, setUserMissing] = useState(false);
   const [revoking, setRevoking] = useState<number | null>(null);
   const { data, error, loading, refetch } = useLiveQuery(
     (signal) => api.get<{ grants: LateGrant[] }>(`/api/applications/${id}/late-grants`, { signal }),
@@ -63,7 +65,11 @@ export function LateGrantsTab({ id }: { id: number }) {
   }
 
   async function grant() {
-    if (!user) return;
+    if (!user) {
+      setUserMissing(true);
+      document.getElementById(userPickerId)?.focus();
+      return;
+    }
     setSaving(true);
     try {
       await api.put(
@@ -84,6 +90,7 @@ export function LateGrantsTab({ id }: { id: number }) {
   function close() {
     setOpen(false);
     setUser(null);
+    setUserMissing(false);
     setExpiresAt("");
     setAutoAccept(false);
   }
@@ -106,10 +113,10 @@ export function LateGrantsTab({ id }: { id: number }) {
       header: t("lateGrantAccountColumn"),
       cell: (row) => (
         <div className="min-w-0">
-          <div className="truncate font-medium">
+          <div className="truncate type-row-title">
             {[row.name, row.surname].filter(Boolean).join(" ")}
           </div>
-          <div className="text-muted-foreground truncate text-xs">{row.email}</div>
+          <div className="truncate type-meta">{row.email}</div>
         </div>
       ),
     },
@@ -148,6 +155,7 @@ export function LateGrantsTab({ id }: { id: number }) {
   return (
     <PageSection
       prominent
+      namedBy="index"
       title={t("lateGrantsTab")}
       action={
         <Button variant="outline" onClick={() => setOpen(true)}>
@@ -158,6 +166,7 @@ export function LateGrantsTab({ id }: { id: number }) {
     >
       <Modal
         open={open}
+        pending={saving}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
         title={t("lateGrantAllow")}
         footer={
@@ -165,13 +174,14 @@ export function LateGrantsTab({ id }: { id: number }) {
             <Button type="button" variant="outline" disabled={saving} onClick={close}>
               {t("cancel")}
             </Button>
-            <Button type="submit" form={formId} disabled={!user} loading={saving}>
+            <Button type="submit" form={formId} loading={saving}>
               {t("lateGrantAllow")}
             </Button>
           </>
         }
       >
         <form
+          noValidate
           id={formId}
           className="space-y-4"
           onSubmit={(event) => {
@@ -180,14 +190,26 @@ export function LateGrantsTab({ id }: { id: number }) {
           }}
         >
           <div className="space-y-2">
-            <Label id={userFieldId}>{t("lateGrantAccountColumn")}</Label>
+            <Label id={userFieldId} required>
+              {t("lateGrantAccountColumn")}
+            </Label>
             <UserPicker
+              id={userPickerId}
               aria-labelledby={userFieldId}
+              aria-required
+              aria-invalid={userMissing}
+              aria-describedby={userMissing ? `${userPickerId}-error` : undefined}
               value={user ? String(user.id) : ""}
               search={search}
               minQueryLength={2}
-              onChange={(_, picked) => setUser(picked)}
+              onChange={(_, picked) => {
+                setUser(picked);
+                setUserMissing(false);
+              }}
             />
+            {userMissing && (
+              <FieldError id={`${userPickerId}-error`}>{t("fieldRequired")}</FieldError>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor={expiryId}>{t("lateGrantExpiresColumn")}</Label>
@@ -198,16 +220,16 @@ export function LateGrantsTab({ id }: { id: number }) {
               nullOption={{ label: t("lateGrantNoExpiry") }}
             />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor={autoAcceptId} className="font-normal">
-              {t("lateGrantAutoAccept")}
-            </Label>
-            <Switch id={autoAcceptId} checked={autoAccept} onCheckedChange={setAutoAccept} />
-          </div>
+          <CheckboxRow
+            label={t("lateGrantAutoAccept")}
+            checked={autoAccept}
+            onCheckedChange={setAutoAccept}
+          />
         </form>
       </Modal>
 
       <DataTable
+        label={t("lateGrantsTab")}
         columns={columns}
         data={data?.grants ?? []}
         getRowId={(row) => String(row.user_id)}
@@ -231,11 +253,11 @@ export function LateGrantsTab({ id }: { id: number }) {
             ? {
                 title: t("lateGrantCouldNotLoad"),
                 cause: error,
-                onRetry: () => void refetch(),
+                onRetry: () => refetch(),
               }
             : undefined
         }
-        empty={{ title: t("lateGrantNone"), art: "people" }}
+        empty={{ title: t("lateGrantNone"), art: "contacts" }}
         pageSize={25}
       />
     </PageSection>

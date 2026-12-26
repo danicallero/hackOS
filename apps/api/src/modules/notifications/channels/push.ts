@@ -1,6 +1,6 @@
 import { isLiveActivityPushCategory } from "@hackos/shared/live-activities";
 import { config } from "../../../config.js";
-import type { Queryable } from "../../../db/pool.js";
+import { pool, type Queryable } from "../../../db/pool.js";
 import { QUEUE_CATEGORY, QUEUE_STAFF_CATEGORY } from "../service.js";
 import type { EmailPayload } from "../templates.js";
 import { normalizeLanguage, renderPushTemplate } from "../templates.js";
@@ -183,7 +183,6 @@ function settleFailedTicket(
 }
 
 async function settleTickets(
-  db: Queryable,
   rows: PushTokenRow[],
   tickets: ExpoTicket[],
   category: string | undefined,
@@ -200,7 +199,7 @@ async function settleTickets(
     firstError ??= outcome.error;
   }
   if (staleTokens.length > 0)
-    await db.query(`DELETE FROM push_tokens WHERE token = ANY($1::text[])`, [staleTokens]);
+    await pool.query(`DELETE FROM push_tokens WHERE token = ANY($1::text[])`, [staleTokens]);
   return { delivered, firstError, receiptTickets };
 }
 
@@ -215,12 +214,12 @@ function logOkTicket(ticket: ExpoTicket, platform: string, category: string | un
 }
 
 /** H51, H55. A user with no tokens is a success: retrying cannot install the app. */
-export async function dispatchPush(
+export async function preparePush(
   db: Queryable,
   userId: number,
   payload: EmailPayload,
   category?: string,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const { rows: tokenRows } = await db.query(
     `SELECT pt.id, pt.updated_at::text AS updated_at, pt.token, pt.platform
        FROM push_tokens pt
@@ -228,7 +227,7 @@ export async function dispatchPush(
       WHERE pt.user_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
     [userId],
   );
-  if (tokenRows.length === 0) return;
+  if (tokenRows.length === 0) return async () => {};
 
   const { rows: userRows } = await db.query(
     `SELECT language FROM users
@@ -240,10 +239,18 @@ export async function dispatchPush(
 
   const typedTokenRows = tokenRows as PushTokenRow[];
   const messages = buildMessages(typedTokenRows, rendered, payload, category);
-  const tickets = await postExpoPushMessages(messages, { userId, category, payload });
+  return () => deliverPush(typedTokenRows, messages, { userId, category, payload });
+}
+
+async function deliverPush(
+  tokenRows: PushTokenRow[],
+  messages: ExpoPushMessage[],
+  log: { userId: number; category?: string; payload: EmailPayload },
+): Promise<void> {
+  const { userId, category } = log;
+  const tickets = await postExpoPushMessages(messages, log);
   const { delivered, firstError, receiptTickets } = await settleTickets(
-    db,
-    typedTokenRows,
+    tokenRows,
     tickets,
     category,
   );

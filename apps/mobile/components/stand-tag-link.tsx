@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, Platform, Pressable, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
+import { NfcReadCard } from "@/components/nfc-read-card";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -90,7 +91,6 @@ export function useStandTagLink(onLinked: (stand: LinkTarget, tag: StandTag) => 
   return { active, outcome, setOutcome, link, cancel };
 }
 
-/** Android has no system NFC sheet; this stands in for it while a read is open. */
 export function StandNfcModal({
   stand,
   onCancel,
@@ -100,65 +100,12 @@ export function StandNfcModal({
 }) {
   const { t } = useLocale();
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      visible={stand !== null && Platform.OS === "android"}
-      onRequestClose={onCancel}
-    >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <View
-          accessibilityViewIsModal
-          style={{
-            backgroundColor: colors.background,
-            borderRadius: radius.sheet,
-            padding: 24,
-            gap: 24,
-            alignItems: "center",
-          }}
-        >
-          <SymbolView accessible={false} name="wave.3.right" size={48} tintColor={colors.accent} />
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: colors.label,
-              fontSize: type.title2.fontSize,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
-          >
-            {stand?.name}
-          </Text>
-          <Text
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.body.fontSize,
-              textAlign: "center",
-            }}
-          >
-            {t("standsNfcPrompt")}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onCancel}
-            style={{ minHeight: 48, justifyContent: "center", alignSelf: "stretch" }}
-          >
-            <Text
-              style={{ color: colors.accent, fontSize: type.body.fontSize, textAlign: "center" }}
-            >
-              {t("cancel")}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+    <NfcReadCard
+      visible={stand !== null}
+      title={stand?.name ?? ""}
+      message={t("standsNfcPrompt")}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -188,7 +135,7 @@ export function StandLinkResult({
           accessible={false}
           name={success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
           size={20}
-          tintColor={success ? colors.success : colors.warning}
+          tintColor={success ? colors.onSuccessSurface : colors.onWarningSurface}
         />
         <Text
           selectable
@@ -217,7 +164,7 @@ export function StandLogo({ stand, size }: { stand: StandSummary; size: number }
         borderColor: colors.separator,
         borderCurve: "continuous",
         borderRadius: size / 2,
-        borderWidth: 0.5,
+        borderWidth: StyleSheet.hairlineWidth,
         height: size,
         justifyContent: "center",
         overflow: "hidden",
@@ -232,7 +179,7 @@ export function StandLogo({ stand, size }: { stand: StandSummary; size: number }
           style={{ height: size * 0.68, width: size * 0.68 }}
         />
       ) : (
-        <Text style={{ color: colors.secondaryLabel, fontSize: size * 0.4, fontWeight: "700" }}>
+        <Text style={{ color: colors.onLogoPlate, fontSize: size * 0.4, fontWeight: "700" }}>
           {stand.name.slice(0, 1).toUpperCase()}
         </Text>
       )}

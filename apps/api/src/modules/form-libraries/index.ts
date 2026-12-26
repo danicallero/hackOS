@@ -2,13 +2,15 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { pool, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
+import { mergeSourceIds } from "../../lib/catalog-merge.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { NotFoundError } from "../../runtime/errors.js";
-import { curateLibraryValues } from "./service.js";
+import { curateLibraryValues, readLibraryUsage } from "./service.js";
 
 const params = z.object({ id: z.uuid() });
 const name = z
@@ -22,11 +24,26 @@ const body = z.object({
   deleteIds: z.array(z.number().int().positive()).default([]),
   merge: z
     .object({
-      sourceIds: z.array(z.number().int().positive()),
+      sourceIds: mergeSourceIds,
       targetId: z.number().int().positive(),
     })
     .optional(),
 });
+
+async function ownedLibrary(
+  db: Queryable,
+  project: boolean,
+  requested: { id: string; applicationId?: unknown },
+  userId: number | null,
+  lock = "",
+) {
+  const { rows } = await db.query(
+    `SELECT l.*,u.is_test_account AS fixture FROM form_libraries l JOIN users u ON u.id=$4 WHERE l.id=$1 AND l.project=$2 AND l.application_id IS NOT DISTINCT FROM $3 ${lock}`,
+    [requested.id, project, requested.applicationId ?? null, userId],
+  );
+  if (!rows[0]) throw new NotFoundError("Field library not found");
+  return rows[0];
+}
 
 export function registerFormLibrariesModule(app: FastifyInstance) {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -87,39 +104,55 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
   );
   for (const project of [true, false]) {
     const capability = project ? CAPABILITIES.PROJECTS_EDIT : CAPABILITIES.APPLICATIONS_MANAGE;
+    const path = project
+      ? "/api/projects/form/libraries/:id/manage"
+      : "/api/applications/:applicationId/libraries/:id/manage";
+    const pathParams = project
+      ? params
+      : params.extend({ applicationId: z.coerce.number().int().positive() });
+    r.get(
+      path,
+      {
+        preHandler: requireCapability(capability),
+        ...routeAccessOption({ kind: "capability", capability }),
+        schema: {
+          params: pathParams,
+          summary: "List a question library with its usage",
+          description:
+            "Every value of one field belonging to this form, with `usage`: how many working answers pick it (application drafts, or projects of editions that are not closed). It is the number of answers a merge would move; submissions and closed editions keep the original names and are not counted (H11/H16).",
+        },
+      },
+      async (q) => {
+        const library = await ownedLibrary(pool, project, q.params, q.userId);
+        const [{ rows }, usage] = await Promise.all([
+          pool.query<{ id: number; name: string }>(
+            `SELECT id,name FROM form_library_values WHERE library_id=$1 AND is_test_account=$2 ORDER BY lower(name),id`,
+            [library.id, library.fixture],
+          ),
+          readLibraryUsage(pool, library),
+        ]);
+        return { items: rows.map((row) => ({ ...row, usage: usage.get(row.name) ?? 0 })) };
+      },
+    );
     r.post(
-      project
-        ? "/api/projects/form/libraries/:id/manage"
-        : "/api/applications/:applicationId/libraries/:id/manage",
+      path,
       {
         preHandler: [requireCapability(capability), idempotencyGuard],
         ...routeAccessOption({ kind: "capability", capability, edition: "global" }),
         schema: {
-          params: project
-            ? params
-            : params.extend({ applicationId: z.coerce.number().int().positive() }),
+          params: pathParams,
           body,
           summary: "Curate a question library in bulk",
           description:
-            "Renames, deletes or merges values for one field belonging to this form. Updates working answers while preserving submitted snapshots and closed-edition project answers, locks the catalog and audits the whole batch in one transaction (H11/H16/H53).",
+            "Renames, deletes or merges values for one field belonging to this form. A merge moves the working answers of every value in `sourceIds` to `targetId` and collapses repeated answers. 400 `library_merge_target_selected` when the target is among the sources; 404 `library_value_not_found` when a value no longer exists, and then nothing changes. Submitted snapshots and closed-edition project answers are preserved. Locks the catalog and audits the whole batch in one transaction (H11/H16/H53).",
         },
       },
       async (q) =>
         withTransaction(async (db) => {
-          const { rows } = await db.query(
-            `SELECT l.*,u.is_test_account AS fixture FROM form_libraries l JOIN users u ON u.id=$4 WHERE l.id=$1 AND l.project=$2 AND l.application_id IS NOT DISTINCT FROM $3 FOR UPDATE OF l`,
-            [
-              q.params.id,
-              project,
-              "applicationId" in q.params ? q.params.applicationId : null,
-              q.userId,
-            ],
-          );
-          const library = rows[0];
-          if (!library) throw new NotFoundError("Field library not found");
+          const library = await ownedLibrary(db, project, q.params, q.userId, "FOR UPDATE OF l");
           const values = await db.query(
-            `SELECT id,name FROM form_library_values WHERE library_id=$1 AND is_test_account=(SELECT is_test_account FROM users WHERE id=$2) FOR UPDATE`,
-            [q.params.id, q.userId],
+            `SELECT id,name FROM form_library_values WHERE library_id=$1 AND is_test_account=$2 ORDER BY id FOR UPDATE`,
+            [library.id, library.fixture],
           );
           const before = await curateLibraryValues(db, library, values.rows, q.body);
           await audit(db, {
@@ -133,5 +166,21 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
           return { ok: true };
         }),
     );
+    registerDuplicateRoutes(app, {
+      path,
+      params: pathParams,
+      capability,
+      library: "form_library_values",
+      table: "form_library_values",
+      auditEntityType: "form_library",
+      scope: async (db, req) => {
+        const library = await ownedLibrary(db, project, pathParams.parse(req.params), req.userId);
+        return {
+          where: "library_id = $1 AND is_test_account = $2",
+          params: [library.id, library.fixture],
+          auditEntityId: library.id,
+        };
+      },
+    });
   }
 }

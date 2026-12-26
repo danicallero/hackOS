@@ -1,13 +1,21 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { AvailabilityTimeline } from "@/components/help-desk/availability-timeline";
 import { setEventTimeZone } from "@/lib/event-time";
 import { clockRange, planDays } from "@/lib/help-desk";
+import { colors } from "@/theme/colors";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key, language: "en" }),
 }));
-jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
+const mockSymbol = jest.fn();
+jest.mock("@/components/symbol", () => ({
+  SymbolView: (props: object) => {
+    mockSymbol(props);
+    return null;
+  },
+}));
 
 const window = { startsAt: "2026-11-27T19:00:00.000Z", endsAt: "2026-11-28T15:00:00.000Z" };
 const stated = [{ startsAt: "2026-11-27T22:00:00.000Z", endsAt: "2026-11-28T01:00:00.000Z" }];
@@ -36,4 +44,38 @@ it("shows every hacking day, opens a stated stretch and adds one from a day (H62
   expect(onEdit).toHaveBeenCalledWith(0);
   await fireEvent.press(screen.getByLabelText(`helpAddInterval, ${days[1].label}`));
   expect(onAdd).toHaveBeenCalledWith(days[1], null);
+});
+
+describe("its controls take the ink of the page (#1948)", () => {
+  beforeEach(() => jest.useFakeTimers({ now: new Date("2026-11-27T23:00:00.000Z") }));
+  afterEach(() => jest.useRealTimers());
+
+  const later = [{ startsAt: "2026-11-28T08:00:00.000Z", endsAt: "2026-11-28T10:00:00.000Z" }];
+  it.each([
+    ["the page", PAGE_INK, later, colors.interactiveText, colors.label],
+    ["a wash", BACKDROP_INK, later, colors.onBackdrop, colors.onBackdrop],
+    [
+      "a white stretch of a wash",
+      BACKDROP_INK,
+      stated,
+      colors.onBackdrop,
+      colors.onBackdropInverse,
+    ],
+  ])("on %s", async (_ground, ink, intervals, plus, now) => {
+    setEventTimeZone("Europe/Madrid");
+    mockSymbol.mockClear();
+    await render(
+      <InkContext.Provider value={ink}>
+        <AvailabilityTimeline
+          days={planDays(window, intervals, "en")}
+          intervals={intervals}
+          onAdd={jest.fn()}
+          onEdit={jest.fn()}
+        />
+      </InkContext.Provider>,
+    );
+    for (const [props] of mockSymbol.mock.calls) expect(props.tintColor).toBe(plus);
+    expect(mockSymbol).toHaveBeenCalled();
+    expect(screen.getByTestId("availability-now")).toHaveStyle({ backgroundColor: now });
+  });
 });

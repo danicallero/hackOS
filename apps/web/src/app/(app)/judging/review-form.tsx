@@ -7,17 +7,20 @@ import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { AvatarStack } from "@/components/common/avatar-stack";
+import { ContextualError } from "@/components/common/contextual-error";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
-import { overlayVariants } from "@/components/ui/surface";
+import { overlayVariants, surfaceVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { useSaveMade } from "@/hooks/use-save-made";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -27,7 +30,14 @@ import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { collaborationState } from "@/lib/judging-workspace";
-import { type Answers, normalizeAnswers } from "@/lib/question-answers";
+import {
+  type Answers,
+  answerHasValue,
+  answersTooLong,
+  focusQuestion,
+  missingAnswerKey,
+  normalizeAnswers,
+} from "@/lib/question-answers";
 import type {
   AttemptReviewVersion,
   JudgingSession,
@@ -123,6 +133,8 @@ export function ReviewForm({
   const [versions, setVersions] = useState<AttemptReviewVersion[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitChecked, setSubmitChecked] = useState(false);
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
   const savedScoresRef = useRef<Record<string, unknown>>({});
@@ -140,6 +152,7 @@ export function ReviewForm({
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const requiredUnansweredCount = requiredUnanswered(panel, scores);
   const missing = unanswered(panel, scores);
+  const [firstTooLong] = answersTooLong(panel, scores);
   // The companion window reads the team's status once, so only the room can tell.
   const notStarted = !standalone && entry.status === "in_room";
   const endsTurn = entry.status === "in_room" || entry.status === "presenting";
@@ -309,6 +322,7 @@ export function ReviewForm({
       if (!entryId || !online || savingRef.current) return;
       savingRef.current = true;
       setSaving(true);
+      setSubmitting(submit);
       setSaveError(null);
       try {
         // H36: only local edits are sent, so untouched fields never need a lease or overwrite
@@ -372,10 +386,10 @@ export function ReviewForm({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: H36 notes edits restart the debounce while already dirty.
   useEffect(() => {
-    if (!dirty || saving || saveError || !online || !canJudge || conflict) return;
+    if (!dirty || saving || saveError || !online || !canJudge || conflict || firstTooLong) return;
     const timer = window.setTimeout(() => void save(false, false), AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [canJudge, conflict, dirty, online, save, saveError, saving, notes]);
+  }, [canJudge, conflict, dirty, firstTooLong, online, save, saveError, saving, notes]);
 
   // #1014: a failed save stays visible and pauses autosave until one succeeds.
   const atRisk = dirty && (saveError != null || conflict || !online);
@@ -395,6 +409,8 @@ export function ReviewForm({
     conflict: t("collaborationConflict"),
     unsaved: t("unsavedChanges"),
   }[syncState];
+  const unansweredId = useId();
+  const showsUnanswered = requiredUnansweredCount > 0 && status !== "submitted";
   const lockedMessage = (field: string) => {
     if (ownedFields.has(field)) return null;
     const lease = leases.find((item) => item.field === field);
@@ -413,50 +429,37 @@ export function ReviewForm({
         floating
           ? [
               overlayVariants({ elevation: "modal" }),
-              "fixed top-[5vh] bottom-[5vh] left-[calc(50%+12rem)] z-overlay w-[min(26rem,calc(50vw-12rem-1rem))] border border-border/60 bg-popover",
+              "fixed top-[5vh] bottom-[5vh] left-[calc(50%+12rem)] z-overlay w-[min(26rem,calc(50vw-12rem-1rem))] border border-border bg-popover",
             ]
           : fill
             ? "h-dvh"
             : column
               ? "h-full"
-              : "rounded-surface border border-border/60",
+              : surfaceVariants({ padding: "none" }),
         !floating && "relative",
-        "flex min-h-0 flex-col",
+        "@container flex min-h-0 flex-col",
         !column && "overflow-hidden",
       )}
     >
       <header
         className={cn(
           "flex shrink-0 items-center gap-3 border-b",
-          column ? "h-10 px-0" : "min-h-12 px-4 py-2",
+          column ? "h-10 px-0" : "min-h-12 px-(--inset-surface) py-2",
         )}
       >
-        <h2
-          className={cn(
-            "mr-auto truncate font-semibold",
-            column ? "text-sm leading-5" : "text-base leading-6",
-          )}
-        >
+        <h2 className={cn("mr-auto truncate", column ? "type-subheading" : "type-section-title")}>
           {fill ? entryLabel(entry, t) : t("scoring")}
         </h2>
         {/* H36 */}
-        {sessions.length > 0 && (
-          <ul aria-label={t("activeJudges")} className="flex -space-x-(--space-related)">
-            {sessions.map((session) => {
-              const name = `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim();
-              return (
-                <li
-                  key={session.id}
-                  title={name}
-                  className="bg-muted text-muted-foreground ring-background flex size-7 items-center justify-center rounded-full text-xs font-medium ring-2"
-                >
-                  <span aria-hidden="true">{initials(name)}</span>
-                  <span className="sr-only">{name}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <AvatarStack
+          label={t("activeJudges")}
+          people={sessions.map((session) => ({
+            key: session.id,
+            userId: session.judge_id,
+            name: `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim(),
+            image: session.photoUrl,
+          }))}
+        />
         {column && onClose && (
           <IconButton
             type="button"
@@ -471,8 +474,9 @@ export function ReviewForm({
       </header>
       <div
         className={cn(
-          column ? "-mx-1 px-1 py-4" : "p-4 pb-20",
-          (floating || fill || column) && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+          column ? "-mx-1 px-1 py-4" : "p-(--inset-surface) pb-20",
+          (floating || fill || column) &&
+            "relative min-h-0 flex-1 overflow-y-auto overscroll-contain",
         )}
       >
         {loading ? (
@@ -482,11 +486,16 @@ export function ReviewForm({
         ) : panel.length === 0 ? (
           <EmptyState inline art="list" title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-(--page-section-gap)">
-            <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
+          <div className="space-y-(--space-within-section)">
+            <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border divide-y">
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
+                  error={
+                    submitChecked && question.required && !answerHasValue(scores[question.key])
+                      ? t(missingAnswerKey(question))
+                      : undefined
+                  }
                   question={question}
                   framed={false}
                   value={scores[question.key]}
@@ -516,7 +525,7 @@ export function ReviewForm({
               ))}
             </div>
             <div className="space-y-2" {...judgingAnchor(JUDGING_ANCHORS.notes)}>
-              <Label htmlFor="review-notes">{t("notesLabel")}</Label>
+              <Label htmlFor="review-notes">{t("privateNotesLabel")}</Label>
               <Textarea
                 id="review-notes"
                 value={notes}
@@ -530,7 +539,6 @@ export function ReviewForm({
                   setDirty(true);
                 }}
                 disabled={!canJudge}
-                placeholder={t("privateJudgingNotes")}
               />
               {lockedMessage("notes") && (
                 <p role="status" className="text-muted-foreground text-sm">
@@ -539,11 +547,8 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="border-t pt-3">
-                <summary className="cursor-pointer type-label">
-                  {t("evaluationVersionHistory")}
-                </summary>
-                <ol className="mt-3 space-y-2">
+              <Disclosure label={t("evaluationVersionHistory")} className="border-t pt-3">
+                <ol className="space-y-2">
                   {[...versions].reverse().map((version) => (
                     <li key={version.id} className="text-muted-foreground text-sm">
                       <span className="text-foreground font-medium">
@@ -554,53 +559,49 @@ export function ReviewForm({
                     </li>
                   ))}
                 </ol>
-              </details>
+              </Disclosure>
             )}
           </div>
         )}
       </div>
       <footer
         className={cn(
-          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2",
+          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2 @max-[22rem]:gap-x-1 @max-sm:*:data-[slot=button]:px-3! @max-[22rem]:*:data-[slot=button]:px-2!",
           column
-            ? "bg-shell sticky bottom-0 border-t py-3"
-            : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
+            ? "bg-background sticky bottom-0 border-t py-3"
+            : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 [&>*]:pointer-events-auto",
         )}
       >
         {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
         <div className="bg-background rounded-control w-full space-y-2 empty:hidden">
           {saveError && (
-            <Alert variant="destructive">
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{saveError}</span>
-                {dirty && canJudge && (
-                  <Button
-                    variant="outline"
-                    disabled={!online || saving}
-                    onClick={() => void save(false)}
-                  >
-                    {t("retry")}
-                  </Button>
-                )}
-              </AlertDescription>
-            </Alert>
+            <ContextualError
+              message={saveError}
+              // #1014: also for a refused save, because autosave stays paused until one succeeds.
+              error={null}
+              onRetry={dirty && canJudge && online ? () => save(false) : undefined}
+            />
           )}
           {syncState === "offline" && (
             <Alert variant="warning" role="status">
-              <AlertDescription>{t("offlineEvaluationPending")}</AlertDescription>
+              {t("offlineEvaluationPending")}
             </Alert>
           )}
           {syncState === "conflict" && (
-            <Alert variant="destructive">
-              <AlertDescription className="text-foreground">
-                <p>{t("evaluationConflictDescription")}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => void loadRemote(false)}>
+            <Alert
+              variant="destructive"
+              action={
+                <>
+                  <AlertAction onClick={() => void loadRemote(false)}>
                     {t("loadLatestEvaluation")}
-                  </Button>
-                  <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
-                </div>
-              </AlertDescription>
+                  </AlertAction>
+                  <AlertAction onClick={() => void save(false)}>
+                    {t("keepMyEvaluation")}
+                  </AlertAction>
+                </>
+              }
+            >
+              {t("evaluationConflictDescription")}
             </Alert>
           )}
           {externalUpdate && !conflict && (
@@ -616,11 +617,16 @@ export function ReviewForm({
           className="text-muted-foreground mr-auto inline-flex items-center gap-(--space-related) text-sm"
         >
           {syncState === "offline" && <WifiSlashIcon aria-hidden="true" className="size-4" />}
-          {(syncState !== "saved" || saveMade) && syncLabel}
+          {/* #1868: a narrow bar has room for the buttons only, so its texts are read, not drawn. */}
+          {(syncState !== "saved" || saveMade) && (
+            <span className={showsUnanswered ? "@max-3xl:sr-only" : "@max-lg:sr-only"}>
+              {syncLabel}
+            </span>
+          )}
           {status === "submitted" && <ReviewStatusBadge status="submitted" />}
         </span>
-        {requiredUnansweredCount > 0 && status !== "submitted" && (
-          <span className="text-muted-foreground text-sm">
+        {showsUnanswered && (
+          <span id={unansweredId} className="text-muted-foreground text-sm @max-xl:sr-only">
             {requiredUnansweredCount === 1
               ? t("requiredFieldUnansweredOne", { count: requiredUnansweredCount })
               : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
@@ -630,23 +636,28 @@ export function ReviewForm({
           {...judgingAnchor(JUDGING_ANCHORS.saveDraft, entryId)}
           variant="outline"
           disabled={!canJudge || !online || saving || loading}
-          onClick={() => save(false)}
-          loading={saving}
+          onClick={() => (firstTooLong ? focusQuestion(firstTooLong) : void save(false))}
+          loading={saving && !submitting}
         >
           {status === "submitted" ? t("saveCorrection") : t("saveDraft")}
         </Button>
         {status !== "submitted" && (
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.submitReview, entryId)}
-            disabled={!canJudge || !online || saving || loading || requiredUnansweredCount > 0}
+            aria-describedby={showsUnanswered ? unansweredId : undefined}
+            disabled={!canJudge || !online || saving || loading}
             variant={notStarted ? "outline" : "default"}
             onClick={() => {
-              if (missing.length > 0 || notStarted) setConfirmingSubmit(true);
+              if (requiredUnansweredCount > 0) {
+                setSubmitChecked(true);
+                focusQuestion(missing.find((question) => question.required));
+              } else if (firstTooLong) focusQuestion(firstTooLong);
+              else if (missing.length > 0 || notStarted) setConfirmingSubmit(true);
               else void save(true);
             }}
-            loading={saving}
+            loading={saving && submitting}
           >
-            <CheckCircleIcon aria-hidden="true" className="size-4 max-sm:hidden" />
+            <CheckCircleIcon aria-hidden="true" className="size-4 @max-sm:hidden" />
             {t("submitReview")}
           </Button>
         )}
@@ -684,13 +695,4 @@ export function ReviewForm({
   if (standalone) return renderPanel(false, true);
 
   return renderPanel(false, false, true);
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }

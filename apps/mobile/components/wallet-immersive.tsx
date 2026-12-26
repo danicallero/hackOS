@@ -1,26 +1,17 @@
 import type { ReactNode } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { type Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  LayoutAnimationConfig,
-  SlideInLeft,
-  SlideInRight,
-  SlideOutLeft,
-  SlideOutRight,
-} from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { RevealQr } from "@/components/reveal-qr";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView } from "@/components/symbol";
+import { slideIn, slideOut } from "@/lib/slide-transition";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
 
-const WALLET_STAGE = {
-  backgroundColor: colors.stage,
-  experimental_backgroundImage: `radial-gradient(circle at 50% 45%, ${colors.stageLight} 0%, ${colors.stageMid} 45%, ${colors.stage} 100%)`,
-};
-
-/** H28 */
+/** H28: `RevealOverlay` paints the stage behind it, edge to edge. */
 export function WalletImmersive({
   value,
   symbol,
@@ -58,7 +49,7 @@ export function WalletImmersive({
   const qrSize = cardWidth - 72;
 
   return (
-    <View style={[{ flex: 1, paddingTop: topInset }, WALLET_STAGE]}>
+    <View style={{ flex: 1, paddingTop: topInset }}>
       <View style={{ paddingHorizontal: 32, paddingTop: 12 }}>
         <SegmentedControl
           appearance="dark"
@@ -89,8 +80,8 @@ export function WalletImmersive({
               <Animated.View
                 key={selectedIndex}
                 // Each pass has its own side, so both slides follow from its index.
-                entering={selectedIndex === 1 ? SlideInRight : SlideInLeft}
-                exiting={selectedIndex === 0 ? SlideOutLeft : SlideOutRight}
+                entering={slideIn(selectedIndex === 1 ? "right" : "left")}
+                exiting={slideOut(selectedIndex === 0 ? "left" : "right")}
                 style={{
                   alignItems: "center",
                   backgroundColor: colors.qrBackground,
@@ -129,8 +120,7 @@ export function WalletImmersive({
                 <View style={{ alignItems: "center", gap: 4 }}>
                   <Text
                     selectable
-                    adjustsFontSizeToFit
-                    numberOfLines={2}
+                    dynamicTypeRamp="title2"
                     style={{
                       color: colors.passInk,
                       fontSize: type.title2.fontSize,
@@ -167,7 +157,7 @@ export function WalletImmersive({
           paddingHorizontal: 32,
         }}
       >
-        {action}
+        <InkContext.Provider value={BACKDROP_INK}>{action}</InkContext.Provider>
       </View>
     </View>
   );

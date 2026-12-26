@@ -4,7 +4,7 @@ import type { App } from "../../src/app.js";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
 import { translateEmail } from "../../src/lib/i18n.js";
-import { sendEmail } from "../../src/modules/notifications/channels/email.js";
+import { prepareEmail } from "../../src/modules/notifications/channels/email.js";
 import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
 import { asUser, buildTestApp, createUserWithCapabilities } from "../helpers.js";
 import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
@@ -21,6 +21,11 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetNotificationsState();
 });
+
+async function deliverEmail(...args: Parameters<typeof prepareEmail>): Promise<void> {
+  const deliver = await prepareEmail(...args);
+  await deliver();
+}
 
 afterAll(async () => {
   await app?.close();
@@ -148,7 +153,7 @@ describe("senders", () => {
     const userId = rows[0].id as number;
 
     const accountRecipient = mailpitRecipient();
-    await sendEmail(
+    await deliverEmail(
       pool,
       userId,
       {
@@ -163,7 +168,7 @@ describe("senders", () => {
     expect(account.ReplyTo[0]?.Address).toBe("help@example.org");
 
     const decisionRecipient = mailpitRecipient();
-    await sendEmail(
+    await deliverEmail(
       pool,
       userId,
       {
@@ -182,7 +187,7 @@ describe("senders", () => {
     expect(decision.From).toMatchObject({ Address: "no-reply@auth.example.org" });
 
     const returnedRecipient = mailpitRecipient();
-    await sendEmail(
+    await deliverEmail(
       pool,
       userId,
       {
@@ -196,7 +201,7 @@ describe("senders", () => {
     expect(returned.From).toMatchObject({ Address: "no-reply@auth.example.org" });
 
     const draftReminderRecipient = mailpitRecipient();
-    await sendEmail(
+    await deliverEmail(
       pool,
       userId,
       {
@@ -210,7 +215,7 @@ describe("senders", () => {
     expect(draftReminder.From).toMatchObject({ Address: "notify@notify.example.org" });
 
     const noticeRecipient = mailpitRecipient();
-    await sendEmail(
+    await deliverEmail(
       pool,
       userId,
       { template: "generic", recipient: noticeRecipient, subject: "Hi", body: "There" },
