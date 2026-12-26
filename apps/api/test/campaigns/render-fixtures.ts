@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { CampaignRenderJob } from "@hackos/shared/campaign-render";
+import { campaignTemplate } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceContent, CampaignRender } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterEach, beforeEach, expect, vi } from "vitest";
@@ -52,7 +53,8 @@ export function renderWorld(getApp: ReturnType<typeof useTestApp>) {
   });
 
   async function createPiece(headers: Headers, campaignId: number, input: PieceInput = {}) {
-    const { name = "Aviso", template = "notice", version = 1, content = CONTENT } = input;
+    const { name = "Aviso", template = "notice", content = CONTENT } = input;
+    const version = input.version ?? campaignTemplate(template)?.version ?? 1;
     const res = await call(headers, "POST", `/${campaignId}/pieces`, {
       ...{ name, content },
       template: { id: template, version },
