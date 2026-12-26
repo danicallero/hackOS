@@ -120,7 +120,10 @@ export function SendProgress({
               <p className="type-meta text-pretty">{t("campaignSendUnconfirmedHint")}</p>
             )}
           </div>
-          <LeftOut counts={send.leftOut} />
+          <LeftOut
+            title={t(isSending ? "campaignLeftOut" : "campaignLeftOutDone")}
+            counts={send.leftOut}
+          />
         </div>
       )}
       <AlertModal

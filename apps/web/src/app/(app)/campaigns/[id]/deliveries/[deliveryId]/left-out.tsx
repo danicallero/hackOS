@@ -8,8 +8,10 @@ import { useLocale } from "@/lib/i18n";
 
 /** People of the audience who receive nothing, by reason and never by name (H51, H54). */
 export function LeftOut({
+  title,
   counts,
 }: {
+  title: string;
   counts: Partial<Record<CampaignSendLeftOutReason, number>>;
 }) {
   const { t } = useLocale();
@@ -18,7 +20,7 @@ export function LeftOut({
   );
   if (reasons.length === 0) return null;
   return (
-    <PageSection title={t("campaignLeftOut")}>
+    <PageSection title={title}>
       <FigureList
         size="sm"
         items={reasons.map(([reason, value]) => ({

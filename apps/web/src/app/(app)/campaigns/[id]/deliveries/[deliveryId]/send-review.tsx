@@ -144,7 +144,7 @@ export function SendReview({
             )}
           </PageSection>
         )}
-        {seen && <LeftOut counts={seen.leftOut} />}
+        {seen && <LeftOut title={t("campaignLeftOut")} counts={seen.leftOut} />}
       </div>
     </Modal>
   );
