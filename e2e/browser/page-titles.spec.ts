@@ -1,3 +1,4 @@
+import { skipCardHandover } from "./card-handover";
 import { expect, shellUser, test } from "./fixtures";
 
 test("tab text follows the current authentication screen and back navigation", async ({ page }) => {
@@ -16,6 +17,7 @@ test("tab text follows the current authentication screen and back navigation", a
 });
 
 test("updates tab text during client-side navigation", async ({ page }) => {
+  await skipCardHandover(page);
   await page.goto("/login");
   const original = await page.getByRole("heading", { level: 1 }).innerText();
   await expect(page).toHaveTitle(`${original} | hackOS`);

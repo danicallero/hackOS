@@ -40,6 +40,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { exportCsv } from "@/lib/csv";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 import { SURFACE_PADDINGS, union } from "./doc-props";
 import { COUNTDOWN_RULE } from "./docs-feedback";
@@ -507,6 +508,31 @@ function NameList({ boxed = false }: { boxed?: boolean }) {
   );
 }
 
+function CardPair({ uneven = false }: { uneven?: boolean }) {
+  const { t } = useLocale();
+  const cards = [
+    { title: "LocalLens", text: t("designSystemSampleLongName") },
+    { title: "AquaSense", text: t("designSystemSampleLongText") },
+  ];
+  return (
+    <div className={cn("grid w-full grid-cols-2 gap-3", uneven && "items-start")}>
+      {cards.map(({ title, text }) => (
+        <Surface key={title} padding="compact" className="min-w-0 space-y-1">
+          <p className="truncate type-row-title">{title}</p>
+          <p
+            className={cn(
+              "text-muted-foreground text-sm",
+              uneven ? "line-clamp-6" : "line-clamp-2 min-h-[2lh]",
+            )}
+          >
+            {text}
+          </p>
+        </Surface>
+      ))}
+    </div>
+  );
+}
+
 export const SURFACE_DOC: ComponentDoc = {
   purpose: "dsDocSurfacePurpose",
   usage: "dsDocSurfaceUsage",
@@ -542,6 +568,12 @@ export const SURFACE_DOC: ComponentDoc = {
       why: "dsRuleSurfaceListWhy",
       do: { text: "dsRuleSurfaceListDo", demo: <NameList /> },
       dont: { text: "dsRuleSurfaceListDont", demo: <NameList boxed /> },
+    },
+    {
+      rule: "dsRuleSurfaceCards",
+      why: "dsRuleSurfaceCardsWhy",
+      do: { text: "dsRuleSurfaceCardsDo", demo: <CardPair /> },
+      dont: { text: "dsRuleSurfaceCardsDont", demo: <CardPair uneven /> },
     },
   ],
   related: ["page-section", "page-layout", "chart-panel"],

@@ -2,7 +2,7 @@ import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { photoUrl } from "../../lib/profile-files.js";
-import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 
 const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
 const isoOrNull = (value: unknown): string | null =>

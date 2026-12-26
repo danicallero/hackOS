@@ -7,6 +7,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
@@ -23,19 +24,29 @@ export function ActivityStatus({
   time: string;
   live: boolean;
 }) {
+  const ink = useInk();
   if (!live)
     return (
-      <Text style={[noTextShadow, type.subhead, TABULAR, { color: colors.warning }]}>
+      <Text style={[noTextShadow, type.subhead, TABULAR, { color: colors.label }]}>
         {label} {time}
       </Text>
     );
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <PulsingDot />
-      <Text style={[noTextShadow, type.subhead, { color: colors.destructive, fontWeight: "600" }]}>
-        {label}
-      </Text>
-      <Text style={[noTextShadow, type.footnote, TABULAR, { color: colors.secondaryLabel }]}>
+    <View
+      style={{
+        alignItems: "center",
+        columnGap: space.sm,
+        flexDirection: "row",
+        flexWrap: "wrap",
+      }}
+    >
+      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+        <PulsingDot />
+        <Text style={[noTextShadow, type.subhead, { color: colors.label, fontWeight: "600" }]}>
+          {label}
+        </Text>
+      </View>
+      <Text style={[noTextShadow, type.footnote, TABULAR, { color: ink.secondaryLabel }]}>
         {time}
       </Text>
     </View>

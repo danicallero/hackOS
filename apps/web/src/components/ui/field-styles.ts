@@ -16,3 +16,7 @@ export const selectChevron = "size-4 shrink-0 text-muted-foreground opacity-50"
 export const listField = `flex min-w-0 max-w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-sm ${fieldControl}`
 
 export const pickerTrigger = `h-control w-full ${listField}`
+
+/** A field of several inputs and buttons that reads as one box: the box takes the halo for them. */
+export const fieldShell =
+  "flex h-control w-full min-w-0 items-center rounded-control border border-input bg-background shadow-floating transition-[border-color,color,box-shadow] hover:border-ring has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 forced-colors:has-[input:focus-visible]:outline-2 forced-colors:has-[input:focus-visible]:outline-offset-2 forced-colors:has-[input:focus-visible]:outline-[Highlight] data-disabled:cursor-not-allowed data-disabled:opacity-50 data-invalid:border-destructive data-invalid:ring-destructive/20 dark:data-invalid:ring-destructive/40"

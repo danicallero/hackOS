@@ -65,8 +65,8 @@ export function OverviewTab() {
   const openSessions = sessions.data ?? [];
   const review = reviewItems(repairs.data ?? [], openSessions);
   const refresh = () => {
-    estimate.refetch();
-    sessions.refetch();
+    void estimate.refetch();
+    void sessions.refetch();
   };
 
   const accreditationError = loadError(accreditation, t("couldNotLoadStatistics"));

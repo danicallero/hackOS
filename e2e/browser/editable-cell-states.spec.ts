@@ -74,13 +74,19 @@ function expectWholeFrame(frame: Awaited<ReturnType<typeof frameOf>>) {
   expect(frame.cut).toBeLessThanOrEqual(0.5);
 }
 
+/** One pixel per CSS pixel: the Safari profile draws two, and a line of one would be read as two. */
+async function oneToOne(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const image = await page.screenshot({ clip, animations: "disabled", scale: "css" });
+  return image.toString("base64");
+}
+
 /** The bounds of what is painted in the cell, inside its frame. */
 async function inkOf(page: Page, cell: Locator) {
   await page.mouse.move(2, 2);
   const box = await cell.boundingBox();
   if (!box) throw new Error("not rendered");
   const clip = { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 };
-  const image = (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+  const image = await oneToOne(page, clip);
   return page.evaluate(async (source) => {
     const bitmap = await createImageBitmap(
       await (await fetch(`data:image/png;base64,${source}`)).blob(),
@@ -229,7 +235,7 @@ async function rowPixels(page: Page, row: Locator, at: "wash" | "hairline") {
     const y = line === "wash" ? Math.round(box.top) + 4 : Math.round(box.bottom) - 2;
     return { x: left, y, width: right - left, height: line === "wash" ? 1 : 4 };
   }, at);
-  const image = (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+  const image = await oneToOne(page, clip);
   return page.evaluate(async (source) => {
     const bitmap = await createImageBitmap(
       await (await fetch(`data:image/png;base64,${source}`)).blob(),
