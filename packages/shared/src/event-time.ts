@@ -7,7 +7,7 @@
  * `<input type="datetime-local">` uses.
  */
 
-import { dateFormat, intlLocales } from "./intl.js";
+import { dateFormat, intlLocales } from "@hackos/shared/intl";
 
 const WALL_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
 
