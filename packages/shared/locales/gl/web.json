@@ -783,7 +783,6 @@
   "announcementPublicationSection": "Publicación",
   "announcementPlacementEmbedded": "Integrado",
   "writingLanguage": "Idioma de escritura",
-  "languageHasContent": "Ten contido",
   "couldNotTranslate": "Non se puido traducir automaticamente. Podes completalo a man.",
   "announcementRolesPlaceholder": "Selecciona roles…",
   "searchRoles": "Buscar roles…",
@@ -2484,7 +2483,6 @@
   "averageHoursOnSite": "Media de horas no evento",
   "totalHours": "Horas totais",
   "completeYourProfile": "Completa o teu perfil",
-  "later": "Máis tarde",
   "dietaryAnswerRequired": "Escolle as túas restricións ou desmarca a casa.",
   "publicProfileTitle": "Perfil público",
   "publicProfileAudience": "Quen escanee a túa acreditación verá o teu perfil. O teu nome sae no teu proxecto na galería e, ás veces, no grafo de conexións das pantallas públicas do evento.",
@@ -6802,7 +6800,6 @@
   "searchTranslations": "Buscar textos",
   "couldNotLoadTranslations": "Non se puideron cargar as traducións",
   "translationMissing": "Faltan",
-  "translationOutdated": "Desactualizada",
   "translationMisfiled": "Gardado como {filedAs}, parece {writtenIn}",
   "translationMisfiledFilter": "Idioma trabucado",
   "translationMisfiledEdit": "Editar no programa",
@@ -7143,5 +7140,10 @@
   "toastCopyValue": "Copiar valor",
   "couldNotCopyValue": "Non se puido copiar",
   "auditNotSet": "sen definir",
-  "auditViewRelated": "Ver todo o desta acción"
+  "auditViewRelated": "Ver todo o desta acción",
+  "auditShow": "Amosar",
+  "auditSensitive": "Cambios delicados",
+  "auditExportCut": "O ficheiro ten as {count} entradas máis recentes de {total}. Limita as datas para sacar o resto.",
+  "auditExportCutTitle": "Faltan entradas",
+  "auditExportFailed": "Non se puido exportar o rexistro"
 }
