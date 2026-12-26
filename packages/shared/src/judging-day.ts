@@ -21,6 +21,8 @@ export interface DayInput {
   queues: DayQueue[];
   /** The teams of each queue on each day: one possible spread of the projects. */
   days: number[][];
+  /** The teams each queue shows. Its end is worked out for these. */
+  teams: number[];
   sharedPeople: number[][];
   /** Share of the invented projects with people of another one. */
   sharedProjects: number;
@@ -31,16 +33,18 @@ export interface DayInput {
 
 export interface QueueOutlook {
   id: number;
+  rooms: number;
+  /** Half of the days it ends later. */
   usualEnd: number;
-  badEnd: number;
   /** The fewest teams at each door with which the queue does not end later. */
   places: number;
 }
 
 /** Minutes from the start, or from now once it has started. */
 export interface Outlook {
+  /** The one of the last queue, so the whole and its queues say the same. */
   usualEnd: number;
-  /** One day in ten ends later. */
+  /** One day in ten ends later, whatever the spread. */
   badEnd: number;
   queues: QueueOutlook[];
 }
@@ -53,6 +57,7 @@ const RULES = {
   lateMinutes: 10,
   /** Each talk lasts this share of the planned time. */
   talk: [0.8, 1.2],
+  usualDay: 0.5,
   badDay: 0.9,
 } as const;
 
@@ -297,16 +302,31 @@ export function playDay(input: DayInput, invented: InventedDay, day: number) {
 const mean = (values: number[]) =>
   values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 
+const passedBy = (values: number[], share: number) =>
+  [...values].sort((a, b) => a - b)[Math.ceil(values.length * share) - 1] ?? 0;
+
+const onUsualDay = (values: number[]) => passedBy(values, RULES.usualDay);
 /** The value that only the worst days pass. */
-export const onBadDay = (values: number[]) =>
-  [...values].sort((a, b) => a - b)[Math.ceil(values.length * RULES.badDay) - 1] ?? 0;
+export const onBadDay = (values: number[]) => passedBy(values, RULES.badDay);
 
 /** Every number of places at the door is played on the same days, so only the doors differ. */
 export function judgingOutlook(input: DayInput): Outlook {
   const days = input.days.map((_, day) => inventDay(input, day));
-  const play = (queues: DayQueue[]) =>
-    days.map((day, index) => playDay({ ...input, queues }, day, index).ends);
-  const now = play(input.queues);
+  const play = (queues: DayQueue[], invented = days) =>
+    invented.map((day, index) => playDay({ ...input, queues }, day, index).ends);
+  const anySpread = play(input.queues);
+  // Only the projects still to come make the days differ from what is shown.
+  const known = input.days.every((teams) =>
+    teams.every((own, index) => own === input.teams[index]),
+  );
+  const shown = known
+    ? anySpread
+    : play(
+        input.queues,
+        input.days.map((_, day) =>
+          inventDay({ ...input, days: input.days.map(() => input.teams) }, day),
+        ),
+      );
   const withDoors = DOOR_OPTIONS.map((doorPlaces) =>
     play(
       input.queues.map((queue) => ({
@@ -316,19 +336,19 @@ export function judgingOutlook(input: DayInput): Outlook {
     ),
   );
   const endsOf = (played: number[][], index: number) => played.map((ends) => ends[index] ?? 0);
-  const all = now.map((ends) => Math.max(0, ...ends));
+  const badEnd = (played: number[][]) => onBadDay(played.map((ends) => Math.max(0, ...ends)));
+  const usualEnds = input.queues.map((_, index) => onUsualDay(endsOf(shown, index)));
   return {
-    usualEnd: mean(all),
-    badEnd: onBadDay(all),
-    queues: input.queues.map(({ id }, index) => {
-      const own = endsOf(now, index);
+    usualEnd: Math.max(0, ...usualEnds),
+    badEnd: Math.max(badEnd(anySpread), badEnd(shown)),
+    queues: input.queues.map(({ id, rooms }, index) => {
       const doors = withDoors.map((played) => mean(endsOf(played, index)));
       const best = Math.min(...doors);
       const enough = doors.findIndex((end) => end - best <= SAME_END_MINUTES);
       return {
         id,
-        usualEnd: mean(own),
-        badEnd: onBadDay(own),
+        rooms: rooms.length,
+        usualEnd: usualEnds[index] ?? 0,
         places: DOOR_OPTIONS[enough] ?? 1,
       };
     }),

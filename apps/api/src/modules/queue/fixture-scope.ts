@@ -160,7 +160,7 @@ export async function queueGroupFixtureMarkers(
     [groupIds],
   );
   const links = await client.query<{ queue_group_id: number; room_id: number }>(
-    `SELECT queue_group_id, room_id FROM room_queue_groups WHERE queue_group_id = ANY($1::int[])`,
+    `SELECT queue_group_id, id AS room_id FROM rooms WHERE queue_group_id = ANY($1::int[])`,
     [groupIds],
   );
   const roomScopes = await inspectFixtureRoomScopes(client, [
@@ -372,7 +372,7 @@ export async function assertQueueRoomScope(
     actorIsSyntheticHint,
   );
   const { rows } = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
+    `SELECT queue_group_id FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`,
     [roomId],
   );
   const groupMarkers = await queueGroupFixtureMarkers(
