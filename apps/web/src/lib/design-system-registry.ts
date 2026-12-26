@@ -68,6 +68,7 @@ const SEARCH_WORDS: Record<string, string> = {
   "page-row": "RowList list item",
   "record-layout": "KeyFacts CountFacts detail",
   "split-view": "inbox master detail",
+  "list-preview": "summary hover panel side",
   sidebar: "SidebarNavGroup navigation menu collapse",
   "live-bar": "Lane LaneSection console",
   "annotated-section": "SettingsNav settings",
@@ -131,7 +132,7 @@ const COMPONENT_FAMILIES = {
     "time-grid TimeGrid",
   ],
   layout: [
-    "page-layout PageLayout, record-layout RecordLayout, split-view SplitView, live-bar LiveBar",
+    "page-layout PageLayout, record-layout RecordLayout, split-view SplitView, list-preview ListPreview, live-bar LiveBar",
     "page-header PageHeader, back-link BackLink",
     "page-section PageSection, page-row PageRow, annotated-section AnnotatedSection, limited-section LimitedSection",
     "surface Surface",

@@ -1458,11 +1458,20 @@ for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/li
     const source = readFileSync(file, "utf8");
     const at = (index) => `${file}:${source.slice(0, index).split("\n").length}`;
     for (const match of source.matchAll(
-      /instanceof Error\s*\?\s*\w+\s*:\s*new Error|\w+ as Error\b/g,
+      /instanceof Error\s*\?\s*\w+\s*:\s*new Error|\w as Error\b/g,
     ))
       violations.push(`${at(match.index)}: own Error conversion (use toError)`);
     for (const match of source.matchAll(/["']content-type["']:\s*["']application\/json["']/gi))
       violations.push(`${at(match.index)}: own JSON request (use apiMutation or jsonBody)`);
+  }
+// H8: admins rename the default roles, so the API finds them by `seed_key`.
+for (const root of ["apps/api/src", "apps/api/scripts"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.(?:ts|mjs)$/.test(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/\bname = '(?:Mentor|Participant|Hacker|Sponsor|Organizer|Volunteer)'/.test(line))
+        violations.push(`${file}:${index + 1}: default role looked up by name (use seed_key)`);
   }
 // docs/DESIGN.md § Event time (H45, H47): the phone's clock only dates what this device did.
 const deviceClockOwners = new Set([
