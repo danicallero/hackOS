@@ -2916,7 +2916,7 @@
   "judgingPreCallMinutes": "Avisar a los equipos cuando falten (min)",
   "judgingCalledTooLongMinutes": "Avisar al staff si un equipo lleva llamado (min)",
   "judgingRestMinutes": "Descanso entre salas (min)",
-  "judgingRestHint": "Con 0 no hay descanso.",
+  "judgingRestHint": "Las llamadas automáticas esperan este tiempo. A mano puedes llamar antes. Con 0 no hay descanso.",
   "couldNotLoadJudgingRest": "No se ha podido cargar el descanso entre salas",
   "couldNotSaveJudgingRest": "No se ha podido guardar el descanso entre salas.",
   "liveActivityTimingDeadlineLead": "Aparece antes del cierre (min)",

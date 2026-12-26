@@ -2916,7 +2916,7 @@
   "judgingPreCallMinutes": "Notify teams when their wait drops below (min)",
   "judgingCalledTooLongMinutes": "Alert staff when a team has been called for (min)",
   "judgingRestMinutes": "Rest between rooms (min)",
-  "judgingRestHint": "0 means no rest.",
+  "judgingRestHint": "Automatic calls wait this long. You can call sooner by hand. With 0 there is no rest.",
   "couldNotLoadJudgingRest": "Could not load the rest between rooms",
   "couldNotSaveJudgingRest": "Could not save the rest between rooms.",
   "liveActivityTimingDeadlineLead": "Appears before the deadline (min)",
