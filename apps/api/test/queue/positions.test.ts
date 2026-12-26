@@ -11,6 +11,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
   queueGroupOf,
 } from "./fixtures.js";
@@ -23,6 +24,7 @@ let adminId: number;
 
 beforeEach(async () => {
   app = await getApp();
+  await judgingStartsIn(-60);
   adminId = await createUserWithCapabilities([
     CAPABILITIES.QUEUE_OPERATE,
     CAPABILITIES.QUEUE_ADMIN,

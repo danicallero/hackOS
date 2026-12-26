@@ -19,7 +19,7 @@ beforeEach(async () => {
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings
-        SET schedule_start_at = NULL, schedule_end_at = NULL,
+        SET schedule_start_at = now() - interval '1 hour', schedule_end_at = NULL,
             pre_call_notification_eta_minutes = 10
       WHERE id = 1`,
   );
@@ -130,10 +130,17 @@ describe("queue N+1 guards", () => {
         await assignQueueGroupToRoom(roomId, await queueGroupOf(challengeIds[0]!));
         // A team at the door keeps the next call ten minutes away.
         const atDoor = await createRepoWithTeam();
+        const calledId = await enqueueRepo(challengeIds[0]!, atDoor.repoId, 1);
         await pool.query(
           `UPDATE queue_entries SET status = 'called', called_at = now(), assigned_room_id = $2
             WHERE id = $1`,
-          [await enqueueRepo(challengeIds[0]!, atDoor.repoId, 1), roomId],
+          [calledId, roomId],
+        );
+        // H38: without a start, the first call is what shows the places and lets warnings out.
+        await pool.query(
+          `INSERT INTO queue_history (queue_entry_id, action, previous_status, new_status)
+           VALUES ($1, 'call_next', 'waiting', 'called')`,
+          [calledId],
         );
         const { repoId } = await createRepoWithTeam();
         entryIds.push(await enqueueRepo(challengeIds[0]!, repoId, 2));

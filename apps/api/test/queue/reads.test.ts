@@ -12,6 +12,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
@@ -25,6 +26,7 @@ beforeEach(async () => {
   app = await getApp();
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(`UPDATE queue_settings SET schedule_end_at = NULL WHERE id = 1`);
+  await judgingStartsIn(-60);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
 });
 

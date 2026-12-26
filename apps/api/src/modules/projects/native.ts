@@ -22,6 +22,7 @@ import {
 import { hasEventAccess } from "../access/role.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
+import { hidesPlace, readPlaces } from "../queue/places.js";
 import { queuePositionsSql } from "../queue/positions.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 import { readJudgingWishes } from "./judging-wish.js";
@@ -381,7 +382,7 @@ export async function nativeProjects(
       if (!(error instanceof ForbiddenError)) throw error;
     }
   }
-  const [projects, members, challenges, files, phase, currentForm, winnerRows, wishOf] =
+  const [projects, members, challenges, files, phase, currentForm, winnerRows, wishOf, places] =
     await Promise.all([
       pool.query(
         `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
@@ -394,7 +395,7 @@ export async function nativeProjects(
         [ids],
       ),
       pool.query(
-        `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
+        `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,c.is_test_account AS synthetic,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
         [ids],
       ),
       pool.query(
@@ -405,6 +406,7 @@ export async function nativeProjects(
       nativeForm(),
       visibleWinnerRows(pool, userId, ids, galleryChecked),
       readJudgingWishes(pool, ids),
+      readPlaces(pool),
     ]);
   return ids.map((id) => {
     const row = projects.rows.find((project) => project.id === id);
@@ -422,6 +424,15 @@ export async function nativeProjects(
     } = row;
     const member = ownMember || staff;
     const privateView = member && !gallery;
+    const ownChallenges = challenges.rows
+      .filter((challenge) => challenge.repo_id === id)
+      .map(({ synthetic, ...challenge }) =>
+        !staff &&
+        !inspectable.has(id) &&
+        hidesPlace(places, { status: challenge.status, eventKey, synthetic })
+          ? { ...challenge, position: null }
+          : challenge,
+      );
     const view = projectView(
       { ...project, snapshot, snapshotFormVersion, snapshotTemplate, snapshotSections },
       currentForm,
@@ -449,11 +460,11 @@ export async function nativeProjects(
         privateView,
         named: privateView || (!gallery && (inScope || inspectable.has(id))),
       }),
-      challenges: visibleChallenges(challenges.rows, id, {
+      challenges: visibleChallenges(ownChallenges, id, {
         open: privateView || (!gallery && inspectable.has(id)),
       }),
-      presentations: challenges.rows.filter(
-        (c) => c.repo_id === id && c.status !== null && (member || inspectable.has(id)),
+      presentations: ownChallenges.filter(
+        (challenge) => challenge.status !== null && (member || inspectable.has(id)),
       ),
       files: projectFiles(files.rows, id, view.responses),
     };

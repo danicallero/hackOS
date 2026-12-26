@@ -5,6 +5,11 @@ export interface QueueRoom extends LocalizedRoom {
   id: number;
 }
 
+/** H38: teams see their place, wait and rooms once the judging starts; null without a set start. */
+export interface HiddenPlaces {
+  startsAt: string | null;
+}
+
 export interface QueueEntry {
   entryId: number;
   repoId: number;
@@ -13,6 +18,8 @@ export interface QueueEntry {
   status: string;
   position: number | null;
   etaMinutes: number | null;
+  /** While it is set there is no place, wait or room to show. */
+  hidden?: HiddenPlaces | null;
   /** Not sent by the API: `withReadAt` adds it. */
   readAt?: number;
   room: QueueRoom | null;
@@ -185,6 +192,19 @@ export function formatEtaLine(wait: QueueWait, at: WaitClock, t: EtaTranslate) {
   const eta = formatEta(wait, at, t);
   const minutes = minutesLeft(wait, at.now);
   return eta && minutes && minutes <= MAX_ETA_MINUTES ? t("queueEtaLine", { eta }) : eta;
+}
+
+type HiddenKey = "queueHiddenUntil" | "queueHiddenUntilJudging";
+
+/** What a team reads instead of its place: "You'll see your turn when judging starts, Sunday 9 at 10:00". */
+export function hiddenPlacesText(
+  { startsAt }: HiddenPlaces,
+  t: (key: HiddenKey, vars?: Record<string, string>) => string,
+  format: { clock: (instant: string) => string; day: (instant: string) => string },
+) {
+  return startsAt
+    ? t("queueHiddenUntil", { day: format.day(startsAt), time: format.clock(startsAt) })
+    : t("queueHiddenUntilJudging");
 }
 
 /** `rest_ends_at` on the waiting entries of the room and queue reads (H30). */
