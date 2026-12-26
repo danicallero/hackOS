@@ -301,18 +301,16 @@ describe("enterprise judge roster", () => {
     const judge = await createUser();
     const room = await pool.query(`INSERT INTO rooms (name) VALUES ('Sala roster') RETURNING id`);
     const roomId = Number(room.rows[0].id);
-    await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
-      roomId,
-      enterpriseId,
-    ]);
     await pool.query(
-      `INSERT INTO room_queue_groups (room_id, queue_group_id)
-       SELECT $1, queue_group_id FROM queue_group_challenges WHERE challenge_id = $2`,
+      `UPDATE rooms SET enterprise_id = $2, enterprise_assigned_at = now() WHERE id = $1`,
+      [roomId, enterpriseId],
+    );
+    await pool.query(
+      `UPDATE rooms SET queue_group_id = qgc.queue_group_id, queue_assigned_at = now()
+         FROM queue_group_challenges qgc WHERE qgc.challenge_id = $2 AND rooms.id = $1`,
       [roomId, challengeId],
     );
-    await pool.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
-      roomId,
-    ]);
+    await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
 
     const roomView = () =>
       a.inject({ method: "GET", url: `/api/queue/rooms/${roomId}/view`, headers: asUser(judge) });
@@ -401,14 +399,14 @@ describe("company members judge by default (H46)", () => {
       `SELECT queue_group_id AS id FROM queue_group_challenges WHERE challenge_id = $1`,
       [own.challengeId],
     );
-    await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
-      room.rows[0].id,
-      own.enterpriseId,
-    ]);
-    await pool.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
-      room.rows[0].id,
-      group.rows[0].id,
-    ]);
+    await pool.query(
+      `UPDATE rooms SET enterprise_id = $2, enterprise_assigned_at = now() WHERE id = $1`,
+      [room.rows[0].id, own.enterpriseId],
+    );
+    await pool.query(
+      `UPDATE rooms SET queue_group_id = $2, queue_assigned_at = now() WHERE id = $1`,
+      [room.rows[0].id, group.rows[0].id],
+    );
     const assignments = await a.inject({
       method: "GET",
       url: `/api/queue/rooms/${room.rows[0].id}/assignments`,

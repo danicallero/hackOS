@@ -364,7 +364,7 @@ describe("call_next (H29, H30)", () => {
   it("409 when the room is paused, 403 without QUEUE_OPERATE", async () => {
     const { roomId } = await setup();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
     const res = await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${roomId}/call-next`,
@@ -565,7 +565,7 @@ describe("bring_in / start / complete (H32)", () => {
     // Keep the automatic H29 pump out of this setup: the point here is the
     // ordering of teams explicitly called into the waiting area.
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
     const { repoId: firstRepo } = await createRepoWithTeam();
     const { repoId: secondRepo } = await createRepoWithTeam();
     const first = await enqueueRepo(challengeId, firstRepo, 10);
@@ -1146,7 +1146,7 @@ describe("move_to_top (H37, H58)", () => {
     // An active room immediately fills its waiting area (H29), which would
     // legitimately call the moved entry before its queue position is read.
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
     const { repoId: r1 } = await createRepoWithTeam();
     const { repoId: r2 } = await createRepoWithTeam();
     const e1 = await enqueueRepo(challengeId, r1, 1);
@@ -1284,7 +1284,7 @@ describe("move_to_top (H37, H58)", () => {
     const { challengeId, roomId } = await setup();
     const { pool } = await import("../../src/db/pool.js");
     // Pause so the route's post-move top-up cannot call anyone mid-test.
-    await pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
 
     const { repoId: r1 } = await createRepoWithTeam();
     const { repoId: r2 } = await createRepoWithTeam();

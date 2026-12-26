@@ -14,17 +14,17 @@ export const GROUP_SIBLING_CHALLENGE_IDS_SQL = `
 
 const ROOM_CHALLENGE_IDS_SQL = `
   SELECT qgc.challenge_id
-    FROM room_queue_groups rqg
-    JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+    FROM rooms rm
+    JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
     JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = false
-   WHERE rqg.room_id = $1`;
+   WHERE rm.id = $1`;
 
 const ROOM_CHALLENGE_IDS_FOR_MARKER_SQL = `
   SELECT qgc.challenge_id
-    FROM room_queue_groups rqg
-    JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+    FROM rooms rm
+    JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
     JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $2
-   WHERE rqg.room_id = $1`;
+   WHERE rm.id = $1`;
 
 /** The COALESCE covers a challenge with no group row. */
 export const QUEUE_GROUP_LABEL_JOIN = `

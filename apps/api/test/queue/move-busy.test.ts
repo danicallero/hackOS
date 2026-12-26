@@ -39,7 +39,7 @@ async function pausedQueue(name = "Sala Venus") {
   const roomId = await createRoom({ name });
   await assignChallengeToRoom(roomId, challengeId);
   const { pool } = await import("../../src/db/pool.js");
-  await pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+  await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
   return { challengeId, roomId };
 }
 
@@ -86,7 +86,7 @@ describe("moving teams that are not busy (#931)", () => {
     expect(manual.json().error.message).toBe("Project is not eligible for judging");
 
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = false WHERE id = $1`, [roomId]);
     await post(`/api/queue/rooms/${roomId}/call-next`);
     expect((await getEntry(entryId)).status).toBe("waiting");
   });
@@ -305,7 +305,7 @@ describe("call paths check eligibility explicitly (#931, H30, H38)", () => {
     ]);
 
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = false WHERE id = $1`, [roomId]);
     expect((await post(`/api/queue/rooms/${roomId}/call-next`)).statusCode).toBe(200);
     expect((await getEntry(readyEntry)).status).toBe("called");
     expect(await getEntry(draftEntry)).toMatchObject({ status: "waiting", position: 1 });
