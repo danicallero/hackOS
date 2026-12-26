@@ -16,7 +16,10 @@ const screen = setupScreen();
 
 function Probe() {
   // A screen stays subscribed after the session ends, so only the session can cut the connection.
-  useEventSource(REALTIME_SCOPES.QUEUE, { events: [EVENTS.QUEUE_CHANGED], onEvent: () => {} });
+  useEventSource(REALTIME_SCOPES.QUEUE, {
+    events: [EVENTS.QUEUE_ENTRY_CHANGED],
+    onEvent: () => {},
+  });
   const { me, can, canAny, isPureApplicant } = useSessionContext();
   const allowed = [
     useCan(CAPABILITIES.USERS_READ) && "useCan users:read",

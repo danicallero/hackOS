@@ -40,7 +40,7 @@ beforeEach(() => {
 
 describe("removing an account from its record (H10)", () => {
   it.each([
-    ["somebody who only edits people", CAPABILITIES.USERS_UPDATE, 1],
+    ["somebody who only edits people", CAPABILITIES.USERS_WRITE, 1],
     ["an administrator on their own record", CAPABILITIES.ADMIN_ALL, 24],
   ])("is not offered to %s", async (_name, capability, id) => {
     await screen.open(header, [capability], { id });
