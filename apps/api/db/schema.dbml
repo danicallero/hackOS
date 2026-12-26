@@ -537,7 +537,6 @@ Table challenge_winners {
 
 Table challenges {
   author integer [not null]
-  auto_call_count integer [not null, default: `3`]
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   criteria text
@@ -549,7 +548,7 @@ Table challenges {
   is_test_account boolean [not null, default: `false`, note: 'Synthetic review-fixture queue marker; ordinary event operations exclude marked rows.']
   judging_panel_criteria jsonb
   mandatory boolean [not null, default: `false`, note: 'When true, every project is enrolled regardless of manual challenge selection (issue #851).']
-  max_in_waiting_area integer [not null, default: `2`]
+  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups.max_in_waiting_area.']
   observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
@@ -1307,7 +1306,7 @@ Table queue_groups {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
-  max_in_waiting_area integer [note: 'Optional per-room called-team buffer for this queue; NULL uses each room\'s existing limit.']
+  max_in_waiting_area integer [default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46). NULL only until the previous release is gone: it counts as 2.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -1446,6 +1445,7 @@ Table room_enterprises {
 Table room_queue_groups {
   assigned_at "timestamp with time zone" [not null, default: `now()`]
   assigned_by integer
+  max_in_waiting_area integer [note: 'This room\'s own capacity while it serves this queue (H46); NULL uses the queue\'s.']
   queue_group_id integer [not null]
   room_id integer [unique, not null]
 
@@ -1456,7 +1456,7 @@ Table room_queue_groups {
 
 Table room_queue_state {
   is_paused boolean [not null, default: `true`]
-  max_in_waiting_area integer [not null, default: `2`]
+  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups and room_queue_groups.']
   room_id integer [pk, not null]
   started_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]

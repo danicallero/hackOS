@@ -170,6 +170,8 @@
   "apiError_sponsor_activity_placed": "La actividad está en un hueco.",
   "apiError_version_matches_current": "Esta versión ya coincide con el contenido actual.",
   "apiError_challenge_visible_locked": "Este reto ya es público: ahora solo la organización puede editar el contenido público.",
+  "apiError_queue_capacity_shared": "Esta cola la comparten varios retos: la capacidad de su sala de espera se cambia en la cola.",
+  "apiError_room_without_queue": "Esta sala no atiende ninguna cola. Asígnale una primero.",
   "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",
   "apiError_translation_unavailable": "La traducción automática no está configurada en este servidor.",
   "apiError_translation_failed": "El servicio de traducción no ha respondido. Vuelve a intentarlo o escribe el texto a mano.",
