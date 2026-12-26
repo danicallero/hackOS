@@ -72,11 +72,11 @@ describe("resolveTimer", () => {
   });
 
   it("counts to a configured event date", () => {
-    const config = liveConfigFrom({ timer: { target: "hackingEndsAt", label: "Fin del hackeo" } });
+    const config = liveConfigFrom({ timer: { target: "hackingEndsAt", label: "Fin del hacking" } });
     expect(resolveTimer(config, event)).toEqual({
       kind: "fixed",
       endsAt: "2026-03-02T09:00:00Z",
-      label: "Fin del hackeo",
+      label: "Fin del hacking",
     });
   });
 

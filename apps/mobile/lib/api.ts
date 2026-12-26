@@ -103,6 +103,9 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
           headers.set("cookie", boundSessionCookie);
         }
       : undefined,
+    // Better Auth's parser turns every string that looks like a date into a `Date`. The API types
+    // them as strings, and SQLite refuses to store a `Date` (H25).
+    jsonParser: (text) => (text ? JSON.parse(text) : null),
     onResponse: (context) => recordServerDate(context.response),
     onError: (context) => recordServerDate(context.response),
     // Profile/session reads must resolve promptly: the caller can show a

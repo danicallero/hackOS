@@ -20,38 +20,28 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Keyboard,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextStyle,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ScrollView, Text, type TextStyle, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
-import { SheetModal, useSheetScroll } from "@/components/app-sheet";
+import { SheetModal } from "@/components/app-sheet";
 import { BACKDROP_INK, HeaderBackdropContext, InkContext, useInk } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { GlassView } from "@/components/glass-view";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
+import { KeyboardRoomView } from "@/components/keyboard-room-view";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import {
-  AppSwitch,
-  FloatingGlassButton,
-  Separator,
-  SWITCH_IN_ROW_STYLE,
-} from "@/components/native-ui";
+import { AppSwitch, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
-import type { SheetConfirm } from "@/components/titled-glass-sheet";
+import { TitleLine } from "@/components/title-line";
+import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
@@ -59,36 +49,6 @@ type SymbolName = ComponentProps<typeof SymbolView>["name"];
 export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 
 export const languageCode = (language: Language) => language.toUpperCase();
-
-export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
-  const ink = useInk();
-  return (
-    <View style={{ gap: space.sm }}>
-      {title ? (
-        <Text
-          accessibilityRole="header"
-          style={{
-            ...type.headline,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
-      <View
-        style={{
-          backgroundColor: ink.glass,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          overflow: "hidden",
-        }}
-      >
-        {children}
-      </View>
-    </View>
-  );
-}
 
 export function OptionRow({
   icon,
@@ -104,6 +64,7 @@ export function OptionRow({
   onPress?: () => void;
 }) {
   const ink = useInk();
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const content = (
     <View
       style={{
@@ -115,30 +76,35 @@ export function OptionRow({
       }}
     >
       <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
-      <Text
-        numberOfLines={1}
-        style={{
-          color: muted ? ink.tertiaryLabel : ink.label,
-          flexGrow: 1,
-          fontSize: type.body.fontSize,
-        }}
+      <View
+        style={
+          stacked
+            ? { flex: 1, gap: space.hair, paddingVertical: space.row }
+            : { alignItems: "center", flex: 1, flexDirection: "row", gap: space.md }
+        }
       >
-        {label}
-      </Text>
-      {value ? (
         <Text
-          numberOfLines={1}
+          numberOfLines={stacked ? undefined : 1}
           style={{
-            color: ink.secondaryLabel,
-            flexShrink: 1,
+            color: muted ? ink.placeholder : ink.label,
+            flexGrow: stacked ? undefined : 1,
             fontSize: type.body.fontSize,
-            maxWidth: "55%",
-            textAlign: "right",
           }}
         >
-          {value}
+          {label}
         </Text>
-      ) : null}
+        {value ? (
+          <Text
+            numberOfLines={stacked ? undefined : 1}
+            style={[
+              { color: ink.secondaryLabel, fontSize: type.body.fontSize },
+              stacked ? null : { flexShrink: 1, maxWidth: "67%", textAlign: "right" },
+            ]}
+          >
+            {value}
+          </Text>
+        ) : null}
+      </View>
       <SymbolView
         accessible={false}
         name="chevron.right"
@@ -187,26 +153,37 @@ export function MenuOptionRow({
       }}
     >
       <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
-      <Text style={{ color: ink.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
-      <MenuView actions={actions} onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}>
-        <View
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          accessibilityValue={{ text: value }}
-          accessible
-          style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
-        >
-          <Text style={{ color: ink.secondaryLabel, fontSize: type.callout.fontSize }}>
-            {value}
-          </Text>
-          <SymbolView
-            accessible={false}
-            name="chevron.up.chevron.down"
-            size={14}
-            tintColor={ink.secondaryLabel}
-          />
-        </View>
-      </MenuView>
+      <TitleLine
+        gap={space.md}
+        style={{ flex: 1 }}
+        trailing={
+          <MenuView
+            accessibilityLabel={`${label}, ${value}`}
+            actions={actions}
+            onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
+          >
+            <View
+              accessibilityLabel={label}
+              accessibilityRole="button"
+              accessibilityValue={{ text: value }}
+              accessible
+              style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
+            >
+              <Text style={{ color: ink.secondaryLabel, fontSize: type.callout.fontSize }}>
+                {value}
+              </Text>
+              <SymbolView
+                accessible={false}
+                name="chevron.up.chevron.down"
+                size={14}
+                tintColor={ink.secondaryLabel}
+              />
+            </View>
+          </MenuView>
+        }
+      >
+        <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{label}</Text>
+      </TitleLine>
     </View>
   );
 }
@@ -248,60 +225,17 @@ export function SwitchRow({
       <AppSwitch
         accessibilityLabel={label}
         disabled={disabled}
-        ios_backgroundColor={ink.scheme ? colors.onBackdropTrack : undefined}
         onValueChange={onChange}
-        style={SWITCH_IN_ROW_STYLE}
         value={value}
       />
     </View>
   );
 }
 
-export function ChoiceRow({
-  label,
-  selected,
-  multiple = false,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  multiple?: boolean;
-  onPress: () => void;
-}) {
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      accessibilityLabel={label}
-      accessibilityRole={multiple ? "checkbox" : "radio"}
-      accessibilityState={{ checked: selected }}
-      feedback="opacity"
-      onPress={onPress}
-    >
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: space.md,
-          minHeight: 52,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        <SymbolView
-          accessible={false}
-          name={selected ? "checkmark.circle.fill" : "circle"}
-          size={24}
-          tintColor={selected ? (ink.scheme ? ink.label : colors.accent) : ink.tertiaryLabel}
-        />
-        <Text style={{ color: ink.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
-      </View>
-    </PressableFeedback>
-  );
-}
-
 export function ChoiceRows({ children, follows }: { children: ReactNode; follows?: boolean }) {
   return Children.toArray(children).map((child, position) => (
     <View key={isValidElement(child) ? child.key : undefined}>
-      {position === 0 && !follows ? null : <Separator inset={space.lg + 24 + space.md} />}
+      {position === 0 && !follows ? null : <Separator inset={space.lg} />}
       {child}
     </View>
   ));
@@ -309,67 +243,34 @@ export function ChoiceRows({ children, follows }: { children: ReactNode; follows
 
 export function ChoiceGroup({ children }: { children: ReactNode }) {
   return (
-    <GlassSection>
+    <Section>
       <ChoiceRows>{children}</ChoiceRows>
-    </GlassSection>
+    </Section>
   );
 }
 
-const CONFIRM_HEIGHT = 52;
-const GLYPH_SIZE = 56;
-
-/** Choices apply as they are made, so Confirm and close only dismiss unless `confirm` says more. */
+/** Choices apply as they are made, so Confirm and close only dismiss. */
 export function OptionSheet({
   tint,
-  icon,
   title,
-  explanation,
   onClose,
-  confirm,
-  fullHeight = false,
   children,
 }: {
   tint: string;
-  icon: SymbolName;
   title: string;
-  explanation?: string;
   onClose: () => void;
-  confirm?: SheetConfirm;
-  /** Opens to the top, with no half-height stop. */
-  fullHeight?: boolean;
   children: ReactNode;
 }) {
-  const body = (
-    // A picker opened from this sheet takes the same glass.
-    <InkContext.Provider value={{ ...BACKDROP_INK, sheetTint: tint }}>
-      <OptionSheetBody
-        icon={icon}
-        title={title}
-        explanation={explanation}
-        onClose={onClose}
-        confirm={confirm}
-        tint={tint}
-      >
-        {children}
-      </OptionSheetBody>
-    </InkContext.Provider>
-  );
-  if (process.env.EXPO_OS === "ios") {
-    return (
-      <NativeFormSheet
-        route="/glass-sheet"
-        fullHeight={fullHeight}
-        content={body}
-        onClose={onClose}
-      />
-    );
-  }
+  const { t } = useLocale();
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} resizable={!fullHeight} visible>
-      <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
-        {body}
-      </GestureHandlerRootView>
-    </SheetModal>
+    <TitledGlassSheet
+      tint={tint}
+      title={title}
+      onClose={onClose}
+      confirm={{ label: t("confirm"), onPress: onClose }}
+    >
+      {children}
+    </TitledGlassSheet>
   );
 }
 
@@ -415,10 +316,7 @@ function ListScreenBody({
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
+      <KeyboardScrollView
         scrollEnabled={!dragging}
         contentContainerStyle={{
           gap: space.xl,
@@ -430,7 +328,7 @@ function ListScreenBody({
         }}
       >
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
       <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
       <FloatingGlassButton
         top={chromeTop}
@@ -472,115 +370,6 @@ export function EditorScreen({
   );
 }
 
-function OptionSheetBody({
-  icon,
-  title,
-  explanation,
-  onClose,
-  confirm,
-  children,
-  tint,
-}: {
-  icon: SymbolName;
-  title: string;
-  explanation?: string;
-  onClose: () => void;
-  confirm?: SheetConfirm;
-  children: ReactNode;
-  tint: string;
-}) {
-  const ink = useInk();
-  const { t } = useLocale();
-  const { label, busy = false, onPress } = confirm ?? { label: t("confirm"), onPress: onClose };
-  const insets = useSafeAreaInsets();
-  const confirmBottom = Math.max(space.lg, insets.bottom);
-  const [dragging, setDragging] = useState(false);
-  const sheetScroll = useSheetScroll();
-  return (
-    // iOS's form sheet only sizes a scroll view that is its first native child, with at most one
-    // sibling, and draws an empty sheet otherwise: no wrapper, one overlay for what is pinned.
-    <>
-      <ScrollView
-        {...sheetScroll}
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        scrollEnabled={!dragging}
-        style={{ backgroundColor: tint, flex: 1 }}
-        contentContainerStyle={{
-          gap: space.xl,
-          padding: space.lg,
-          paddingBottom: confirmBottom + CONFIRM_HEIGHT + space.lg,
-          paddingTop: space.xl,
-        }}
-      >
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: ink.glass,
-            borderRadius: radius.full,
-            height: GLYPH_SIZE,
-            justifyContent: "center",
-            width: GLYPH_SIZE,
-          }}
-        >
-          <SymbolView accessible={false} name={icon} size={26} tintColor={ink.label} />
-        </View>
-        <View style={{ gap: space.sm }}>
-          <Text accessibilityRole="header" style={{ ...type.title2, color: ink.label }}>
-            {title}
-          </Text>
-          {explanation ? (
-            <Text style={{ ...type.body, color: ink.secondaryLabel }}>{explanation}</Text>
-          ) : null}
-        </View>
-        <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
-      </ScrollView>
-      <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        <PressableFeedback
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled: busy }}
-          disabled={busy}
-          feedback="opacity"
-          onPress={onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.onBackdrop,
-            borderRadius: radius.full,
-            bottom: confirmBottom,
-            justifyContent: "center",
-            left: space.lg,
-            minHeight: CONFIRM_HEIGHT,
-            position: "absolute",
-            right: space.lg,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.onBackdropInverse,
-              fontSize: type.headline.fontSize,
-              fontWeight: type.headline.fontWeight,
-            }}
-          >
-            {label}
-          </Text>
-        </PressableFeedback>
-        <FloatingGlassButton
-          // Centred on the line of the round glyph opposite.
-          top={space.xl + (GLYPH_SIZE - 44) / 2}
-          side="right"
-          icon="xmark"
-          colorScheme={ink.scheme}
-          tintColor={ink.label}
-          accessibilityLabel={t("close")}
-          onPress={onClose}
-        />
-      </View>
-    </>
-  );
-}
-
 export function LanguageMenu({
   current,
   onSelect,
@@ -604,17 +393,16 @@ export function LanguageMenu({
   return (
     <View style={{ alignItems: "center", flexDirection: "row" }}>
       {onTranslate && modified ? (
-        <PressableFeedback
-          feedback="opacity"
+        <IconButton
+          icon="sparkles"
+          iconSize={20}
+          tintColor={ink.secondaryLabel}
           accessibilityLabel={translateLabel}
-          accessibilityRole="button"
           onPress={onTranslate}
-          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-        >
-          <SymbolView accessible={false} name="sparkles" size={20} tintColor={ink.secondaryLabel} />
-        </PressableFeedback>
+        />
       ) : null}
       <MenuView
+        accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
         actions={[
           ...FORM_LANGUAGES.map((language) => ({
             id: language,
@@ -655,19 +443,6 @@ export function LanguageMenu({
       </MenuView>
     </View>
   );
-}
-
-/** iOS does not resize a full-screen card for the keyboard. */
-function useKeyboardOverlap() {
-  const { height } = useWindowDimensions();
-  const [top, setTop] = useState(() => Keyboard.metrics()?.screenY);
-  useEffect(() => {
-    const change = Keyboard.addListener("keyboardWillChangeFrame", (event) =>
-      setTop(event.endCoordinates.screenY),
-    );
-    return () => change.remove();
-  }, []);
-  return top === undefined ? 0 : Math.max(0, height - top);
 }
 
 type FormatAction = "h1" | "h2" | "bold" | "italic" | "link" | "bullets" | "numbers";
@@ -765,37 +540,21 @@ function FormatToolbar({
           <SymbolView accessible={false} name="list.number" size={19} tintColor={ink.label} />,
         )}
       </GlassView>
-      <GlassView
-        colorScheme={ink.scheme}
-        glassEffectStyle="regular"
-        isInteractive
-        style={{ alignItems: "center", borderRadius: radius.full, height: 44, width: 44 }}
-      >
-        <PressableFeedback
-          accessibilityLabel={t("descriptionFormatHideKeyboard")}
-          accessibilityRole="button"
-          feedback="opacity"
-          onPress={onDismiss}
-          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-        >
-          <SymbolView
-            accessible={false}
-            name="keyboard.chevron.compact.down"
-            size={19}
-            tintColor={ink.label}
-          />
-        </PressableFeedback>
-      </GlassView>
+      <GlassIconButton
+        icon="keyboard.chevron.compact.down"
+        accessibilityLabel={t("descriptionFormatHideKeyboard")}
+        onPress={onDismiss}
+      />
     </View>
   );
 }
 
 const RUN_STYLES: Record<RunKind, TextStyle> = {
   plain: {},
-  marker: { color: colors.tertiaryLabel },
+  marker: {},
   bold: { fontWeight: type.headline.fontWeight },
   italic: { fontStyle: "italic" },
-  link: { color: colors.accent, textDecorationLine: "underline" },
+  link: { textDecorationLine: "underline" },
   // The extra line height falls above a heading, which would otherwise touch the line before it.
   h1: {
     ...type.title,
@@ -828,7 +587,7 @@ export function DescriptionEditor({
   const chromeTop = useCardChromeTop();
   const side = useSideInsets();
   const { t } = useLocale();
-  const input = useRef<TextInput>(null);
+  const input = useRef<InkTextInputRef>(null);
   const current = useRef<Selection>({ start: value.length, end: value.length });
   const pending = useRef<Selection | null>(null);
   function moveCursor(selection: Selection) {
@@ -849,7 +608,6 @@ export function DescriptionEditor({
   }, [value]);
   const [previewing, setPreviewing] = useState(false);
   const runs = useMemo(() => styledRuns(value), [value]);
-  const keyboardOverlap = useKeyboardOverlap();
   const toolbar = (
     <FormatToolbar
       onDismiss={() => input.current?.blur()}
@@ -861,7 +619,7 @@ export function DescriptionEditor({
     />
   );
   return (
-    <View style={{ flex: 1, paddingBottom: keyboardOverlap || insets.bottom }}>
+    <KeyboardRoomView rest={insets.bottom} style={{ flex: 1 }}>
       <View style={{ height: chromeTop + IMMERSIVE_HEADER_BAND }} />
       {previewing ? (
         <ScrollView
@@ -876,7 +634,7 @@ export function DescriptionEditor({
         </ScrollView>
       ) : (
         <>
-          <TextInput
+          <InkTextInput
             ref={input}
             accessibilityLabel={placeholder}
             autoFocus
@@ -890,7 +648,6 @@ export function DescriptionEditor({
               current.current = event.nativeEvent.selection;
             }}
             placeholder={placeholder}
-            placeholderTextColor={ink.tertiaryLabel}
             style={{
               color: ink.label,
               flex: 1,
@@ -909,8 +666,8 @@ export function DescriptionEditor({
                 key={position}
                 style={[
                   RUN_STYLES[run.kind],
-                  run.kind === "marker" ? { color: ink.tertiaryLabel } : null,
-                  run.kind === "link" && ink.scheme ? { color: ink.label } : null,
+                  run.kind === "marker" ? { color: ink.placeholder } : null,
+                  run.kind === "link" ? { color: ink.action } : null,
                   // iOS takes a line's height from its first character: the heading's "#".
                   run.kind === "marker"
                     ? { lineHeight: RUN_STYLES[runs[position + 1]?.kind ?? "plain"].lineHeight }
@@ -920,7 +677,7 @@ export function DescriptionEditor({
                 {run.text}
               </Text>
             ))}
-          </TextInput>
+          </InkTextInput>
           {toolbar}
         </>
       )}
@@ -946,29 +703,13 @@ export function DescriptionEditor({
         }}
       >
         {menu}
-        <GlassView
-          colorScheme={ink.scheme}
-          glassEffectStyle="regular"
-          isInteractive
-          style={{ alignItems: "center", borderRadius: radius.full, height: 44, width: 44 }}
-        >
-          <PressableFeedback
-            accessibilityLabel={previewing ? t("descriptionEdit") : t("descriptionPreview")}
-            accessibilityRole="button"
-            accessibilityState={{ selected: previewing }}
-            feedback="opacity"
-            onPress={() => setPreviewing((current) => !current)}
-            style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-          >
-            <SymbolView
-              accessible={false}
-              name={previewing ? "pencil" : "eye"}
-              size={19}
-              tintColor={ink.label}
-            />
-          </PressableFeedback>
-        </GlassView>
+        <GlassIconButton
+          icon={previewing ? "pencil" : "eye"}
+          accessibilityLabel={previewing ? t("descriptionEdit") : t("descriptionPreview")}
+          accessibilityState={{ selected: previewing }}
+          onPress={() => setPreviewing((current) => !current)}
+        />
       </View>
-    </View>
+    </KeyboardRoomView>
   );
 }

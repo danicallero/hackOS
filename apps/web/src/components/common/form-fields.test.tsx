@@ -20,7 +20,10 @@ vi.mock("@/lib/i18n", () => ({
   }),
   pickText: (text: { en: string }) => text.en,
 }));
-vi.mock("@/lib/event-time", () => ({ useEventZoneHint: () => null }));
+vi.mock("@/lib/event-time", async (original) => ({
+  ...(await original<typeof import("@/lib/event-time")>()),
+  useEventZoneHint: () => null,
+}));
 vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ status: "authenticated" }) }));
 vi.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -117,7 +120,7 @@ it("names the time after its field", async () => {
       <DateTimeInput id="ends" value="" onChange={() => {}} />
     </>,
   );
-  const time = host.querySelector('input[type="time"]');
+  const time = host.querySelector('input[data-part="time"]');
   const name = time
     ?.getAttribute("aria-labelledby")
     ?.split(" ")

@@ -68,13 +68,25 @@ falls back to the event website.
 ## Android APK download
 
 The web's "Download APK" link (`APP_STORE_LINKS.apk`) serves `hackos.apk` from
-the GitHub release tagged `android-apk`, which is never marked latest. For each
-Play release, download the signed universal APK from Play Console (App bundle
-explorer → Downloads), so sideloaded installs can still update from Play, and
-replace the asset:
+the GitHub release tagged `android-apk`, which is never marked latest. It is
+for phones without Google Play, so we build it and sign it with our own upload
+key. Never publish the APK that Play Console generates.
+
+The `production-android-both` profile builds the AAB for Play and this APK in
+one run, from the same commit and with the same `versionCode`. To build on your
+own machine instead of EAS's servers, from `apps/mobile`, with JDK 17:
 
 ```sh
-cp <downloaded>.apk hackos.apk
+EAS_LOCAL_BUILD_ARTIFACTS_DIR=<output folder> pnpm dlx eas-cli@latest build \
+  --local --platform android --profile production-android-both
+```
+
+EAS supplies the key and the production `google-services.json`; without that
+file the app gets no push notifications. Before uploading, check that the
+signature matches the published APK, or installed copies cannot update:
+
+```sh
+apksigner verify --print-certs hackos.apk
 gh release upload android-apk hackos.apk --clobber
 ```
 
@@ -82,6 +94,9 @@ Then update the version and SHA-256 in the release notes
 (`gh release edit android-apk --notes …`). An APK older than
 `MOBILE_MIN_BUILD_ANDROID` is rejected by the API, so upload before raising the
 floor.
+
+Play signs its copy with another key, so Android does not install one over the
+other. Moving between the Play app and this APK means uninstalling first.
 
 ## No AVIF decoder on iOS
 

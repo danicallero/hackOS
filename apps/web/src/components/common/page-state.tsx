@@ -22,7 +22,7 @@ export function PageState<E = unknown>({
   onRetry,
   retrying,
   action,
-  art = "warning",
+  art = "unplugged",
   artVariant,
 }: RetryProps<E> & {
   title: string;
@@ -60,7 +60,7 @@ export function PageState<E = unknown>({
           data-back-link=""
         >
           <ArrowLeftIcon aria-hidden="true" />
-          {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}
+          {parent.label ? t("backToParent", { name: parent.label }) : t("backHome")}
         </LinkButton>
       )}
       {action}

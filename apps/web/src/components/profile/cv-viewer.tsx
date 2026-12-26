@@ -54,7 +54,7 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
     const controller = new AbortController();
     let url: string | null = null;
     setState({ status: "loading" });
-    (async () => {
+    void (async () => {
       try {
         const res = await fetch(apiAssetUrl(path), {
           credentials: "include",
@@ -184,7 +184,7 @@ export function CvViewer({
           ) : (
             // Browsers without an inline PDF viewer (Chrome on Android) get the file itself.
             <EmptyState
-              art="document"
+              art="list"
               title={state.filename}
               className="flex-1"
               action={
@@ -196,11 +196,7 @@ export function CvViewer({
             />
           )
         ) : state.status === "missing" ? (
-          <EmptyState
-            art="document"
-            title={notFoundTitle ?? t("personNotFound")}
-            className="flex-1"
-          />
+          <EmptyState art="list" title={notFoundTitle ?? t("personNotFound")} className="flex-1" />
         ) : (
           <LoadFailure
             className="flex-1"

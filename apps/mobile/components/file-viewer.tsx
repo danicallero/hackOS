@@ -2,18 +2,15 @@ import { Directory, File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import * as Sharing from "expo-sharing";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { PixelRatio, Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { SheetModal } from "@/components/app-sheet";
-import { EmptyState, FloatingGlassButton } from "@/components/native-ui";
+import { PixelRatio, Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { ApiError, getCurrentSessionCookie } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { editionHeaders } from "@/lib/edition";
-import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 import filePreview, { type RenderedPdf } from "@/modules/file-preview";
-import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
-import { type } from "@/theme/tokens";
 
 export interface PrivateFile {
   path: string;
@@ -28,7 +25,6 @@ type ViewerState =
   | { status: "missing" }
   | { status: "error"; cause: Error };
 
-const HEADER_HEIGHT = 76;
 const PAGE_GAP = 12;
 
 function safeFileName(name: string) {
@@ -181,7 +177,6 @@ function FileViewerSheet({
   shareLabel: string;
   testID: string;
 }) {
-  const { t } = useLocale();
   const { width } = useWindowDimensions();
   const [shareError, setShareError] = useState<Error | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -200,99 +195,72 @@ function FileViewerSheet({
         dialogTitle: file.title,
       });
     } catch (cause) {
-      setShareError(cause instanceof Error ? cause : new Error(String(cause)));
+      setShareError(toError(cause));
     } finally {
       setSharing(false);
     }
   }
 
   return (
-    <SheetModal visible animationType="slide" onRequestClose={onClose}>
-      <View testID={testID} style={{ backgroundColor: colors.background, flex: 1 }}>
-        <View
-          style={{
-            alignItems: "center",
-            height: HEADER_HEIGHT,
-            justifyContent: "center",
-            paddingHorizontal: 72,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            adjustsFontSizeToFit
-            minimumFontScale={CHROME_MIN_FONT_SCALE}
-            style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
+    <ModalSheet
+      fixed
+      testID={testID}
+      title={file.title}
+      onClose={onClose}
+      action={
+        state.status === "ready"
+          ? { icon: "square.and.arrow.up", label: shareLabel, onPress: () => void share() }
+          : undefined
+      }
+    >
+      {shareError ? <RequestFeedback error={shareError} onRetry={() => void share()} /> : null}
+      <View style={{ flex: 1 }}>
+        {state.status === "ready" && state.pdf ? (
+          <ScrollView
+            testID={`${testID}-pdf`}
+            maximumZoomScale={4}
+            minimumZoomScale={1}
+            contentContainerStyle={{ gap: PAGE_GAP, paddingBottom: 32 }}
           >
-            {file.title}
-          </Text>
-        </View>
-        {shareError ? <RequestFeedback error={shareError} onRetry={() => void share()} /> : null}
-        <View style={{ flex: 1 }}>
-          {state.status === "ready" && state.pdf ? (
-            <ScrollView
-              testID={`${testID}-pdf`}
-              maximumZoomScale={4}
-              minimumZoomScale={1}
-              contentContainerStyle={{ gap: PAGE_GAP, paddingBottom: 32 }}
-            >
-              {state.pdf.pages.map((page, index) => (
-                <Image
-                  key={page.uri}
-                  source={{ uri: page.uri }}
-                  accessibilityLabel={`${file.title} ${index + 1}/${state.pdf?.pages.length}`}
-                  contentFit="contain"
-                  style={{ aspectRatio: page.width / page.height, width }}
-                />
-              ))}
-            </ScrollView>
-          ) : state.status === "ready" && isImage ? (
-            <ScrollView
-              testID={`${testID}-image`}
-              maximumZoomScale={4}
-              minimumZoomScale={1}
-              centerContent
-              showsHorizontalScrollIndicator={false}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ flexGrow: 1 }}
-            >
+            {state.pdf.pages.map((page, index) => (
               <Image
-                source={{ uri: state.uri }}
-                accessibilityLabel={file.title}
+                key={page.uri}
+                source={{ uri: page.uri }}
+                accessibilityLabel={`${file.title} ${index + 1}/${state.pdf?.pages.length}`}
                 contentFit="contain"
-                style={{ flex: 1, minHeight: 320 }}
+                style={{ aspectRatio: page.width / page.height, width }}
               />
-            </ScrollView>
-          ) : state.status === "ready" ? (
-            <EmptyState icon="doc" title={file.fileName} />
-          ) : state.status === "missing" ? (
-            <EmptyState icon="doc.text" title={missingTitle} />
-          ) : state.status === "error" ? (
-            <View style={{ padding: 16 }}>
-              <RequestFeedback error={state.cause} message={errorMessage} onRetry={onRetry} />
-            </View>
-          ) : (
-            <RequestFeedback loading />
-          )}
-        </View>
-        <FloatingGlassButton
-          top={16}
-          side="left"
-          icon="xmark"
-          accessibilityLabel={t("close")}
-          onPress={onClose}
-        />
-        {state.status === "ready" ? (
-          <FloatingGlassButton
-            top={16}
-            side="right"
-            icon="square.and.arrow.up"
-            accessibilityLabel={shareLabel}
-            onPress={() => void share()}
-          />
-        ) : null}
+            ))}
+          </ScrollView>
+        ) : state.status === "ready" && isImage ? (
+          <ScrollView
+            testID={`${testID}-image`}
+            maximumZoomScale={4}
+            minimumZoomScale={1}
+            centerContent
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ flexGrow: 1 }}
+          >
+            <Image
+              source={{ uri: state.uri }}
+              accessibilityLabel={file.title}
+              contentFit="contain"
+              style={{ flex: 1, minHeight: 320 }}
+            />
+          </ScrollView>
+        ) : state.status === "ready" ? (
+          <EmptyState icon="doc" title={file.fileName} />
+        ) : state.status === "missing" ? (
+          <EmptyState icon="doc.text" title={missingTitle} />
+        ) : state.status === "error" ? (
+          <View style={{ padding: 16 }}>
+            <RequestFeedback error={state.cause} message={errorMessage} onRetry={onRetry} />
+          </View>
+        ) : (
+          <RequestFeedback loading />
+        )}
       </View>
-    </SheetModal>
+    </ModalSheet>
   );
 }

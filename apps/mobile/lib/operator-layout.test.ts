@@ -1,9 +1,7 @@
 import {
   ACTION_ROW_MIN_WIDTH,
-  OPERATOR_COLUMN_MAX,
   OPERATOR_SHORT_HEIGHT,
   operatorLayout,
-  operatorListColumn,
   READER_SYMBOL_SIZE,
   readerFit,
   SCAN_FRAME,
@@ -27,9 +25,8 @@ describe("operator layout", () => {
     expect(layout.symbolSize).toBe(READER_SYMBOL_SIZE.regular);
   });
 
-  it("bounds the column on wide windows and uses a row of equal stats", () => {
+  it("uses a row of equal stats on wide windows", () => {
     const layout = operatorLayout({ ...base, windowWidth: 1400, windowHeight: 900 });
-    expect(layout.columnMaxWidth).toBe(OPERATOR_COLUMN_MAX.expanded);
     expect(layout.stats).toBe("row");
     expect(layout.actions).toBe("row");
   });
@@ -49,7 +46,7 @@ describe("operator layout", () => {
   });
 
   it("estimates the column from the window before the first measurement", () => {
-    // 565pt Stage Manager window: the compact column caps at 440pt: stats on one row, actions stacked.
+    // 565pt Stage Manager window: stats on one row, actions stacked.
     const layout = operatorLayout({ ...base, windowWidth: 565, windowHeight: 1045 });
     expect(layout.gutter).toBe(16);
     expect(layout.stats).toBe("row");
@@ -81,40 +78,33 @@ describe("operator layout", () => {
     expect(scanFrameSize(1400, 900)).toBe(SCAN_FRAME.large);
   });
 
-  it("centers list content with equal gutters, filling an expanded window", () => {
-    expect(operatorListColumn(390)).toEqual({
-      alignSelf: "center",
-      maxWidth: 720,
-      paddingHorizontal: 16,
-      width: "100%",
-    });
-    expect(operatorListColumn(565).paddingHorizontal).toBe(16);
-    expect(operatorListColumn(700).paddingHorizontal).toBe(24);
-    expect(operatorListColumn(1400)).toMatchObject({ maxWidth: 1400, paddingHorizontal: 32 });
-  });
-
   it("keeps the regular stats and actions while they fit with a reader area", () => {
     const layout = { stats: "row", actions: "column" } as const;
     const needed =
       SURFACE_STATS_HEIGHT.row + SURFACE_ACTIONS_HEIGHT.column + SURFACE_READER_MIN_HEIGHT;
-    expect(surfaceFit(layout, needed, 1)).toEqual({ ...layout, dense: false });
+    expect(surfaceFit(layout, needed, 1)).toEqual({ ...layout, dense: false, scrolls: false });
     expect(surfaceFit(layout, null, 1).dense).toBe(false);
   });
 
   it("goes dense in a short pane instead of scrolling (330pt tall, 440pt wide)", () => {
     const fit = surfaceFit({ stats: "row", actions: "column" }, 330, 1);
-    expect(fit).toEqual({ stats: "compact", actions: "compact", dense: true });
+    expect(fit).toEqual({ stats: "compact", actions: "compact", dense: true, scrolls: false });
     const denseNeeds =
       SURFACE_STATS_HEIGHT.compact + SURFACE_ACTIONS_HEIGHT.compact + SURFACE_READER_MIN_HEIGHT;
     expect(denseNeeds).toBeLessThanOrEqual(330);
   });
 
-  it("keeps stacked layouts at accessibility sizes and lets the reader give way", () => {
-    expect(surfaceFit({ stats: "list", actions: "column" }, 300, 2)).toEqual({
-      stats: "list",
-      actions: "column",
-      dense: false,
-    });
+  it("scrolls the stacked layouts at every accessibility size, however tall the surface (#1906)", () => {
+    for (const fontScale of [1.786, 2.143, 2.643, 3.143, 3.571]) {
+      for (const height of [null, 300, 1000]) {
+        expect(surfaceFit({ stats: "list", actions: "column" }, height, fontScale)).toEqual({
+          stats: "list",
+          actions: "column",
+          dense: false,
+          scrolls: true,
+        });
+      }
+    }
   });
 
   it("shrinks, then drops the caption, then hides the reader symbol with its area", () => {

@@ -97,11 +97,11 @@ export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
   const me = useMe();
   const activities = askedActivities(companies.flatMap((company) => company.members));
   if (activities.length === 0)
-    return <EmptyState art="calendar" title={t("rsvpNoAskedActivities")} />;
+    return <EmptyState art="schedule" title={t("rsvpNoAskedActivities")} />;
 
   return (
     <Table>
-      <TableCaption className="sr-only">{t("sponsorRsvpActivities")}</TableCaption>
+      <TableCaption className="sr-only">{t("onboardingStepRsvp")}</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead scope="col" className={cn(STICKY, "min-w-36 md:w-64")}>

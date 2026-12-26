@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import {
   type AvailabilityInterval,
@@ -39,6 +39,7 @@ export function AvailabilityTimeline({
   onEdit: (index: number) => void;
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   return (
     <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
       {days.map((day) => {
@@ -54,7 +55,7 @@ export function AvailabilityTimeline({
                 hitSlop={12}
                 onPress={() => onAdd(day, null)}
               >
-                <SymbolView name="plus.circle.fill" size={24} tintColor={colors.accent} />
+                <SymbolView name="plus.circle.fill" size={24} tintColor={ink.action} />
               </PressableFeedback>
             </DayHeading>
             <DayTrack
@@ -126,28 +127,33 @@ export function DayTrack({
   onEdit?: (index: number) => void;
 }) {
   const [width, setWidth] = useState(0);
+  const ink = useInk();
+  const onBackdrop = ink.scheme === "dark";
+  // A stretch on a wash is white, as the mark is on the rest of the track.
+  const nowInStretch =
+    nowMinute !== null &&
+    pieces.some((piece) => piece.start <= nowMinute && nowMinute <= piece.end);
+  const touchMark = onBackdrop && nowInStretch ? colors.onBackdropInverse : ink.label;
   const now =
     nowMinute === null ? null : (
       <View
         pointerEvents="none"
         testID="availability-now"
         style={{
-          backgroundColor: onTouch ? colors.label : colors.destructive,
+          backgroundColor: onTouch ? touchMark : colors.destructive,
           bottom: onTouch ? 0 : -4,
           left: percent(nowMinute),
           position: "absolute",
           top: onTouch ? 0 : -4,
-          width: onTouch ? StyleSheet.hairlineWidth * 2 : 2,
+          width: 2,
         }}
       />
     );
-  const ink = useInk();
-  const onBackdrop = ink.scheme === "dark";
   const trackFill = onBackdrop ? colors.onBackdropTrack : colors.elevatedSurface;
   const stretchFill = onBackdrop ? ink.label : colors.accent;
   const lineFill = onBackdrop ? ink.separator : colors.separator;
   const track = (
-    <Pressable
+    <TapSurface
       accessible={false}
       disabled={!onTouch}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -188,33 +194,36 @@ export function DayTrack({
           }}
         />
       ))}
-      {pieces.map((piece) => (
-        <Pressable
-          key={piece.index}
-          accessible={onEdit !== undefined}
-          accessibilityRole={onEdit ? "button" : undefined}
-          accessibilityLabel={`${dayLabel}, ${clockRange(piece.interval, language)}`}
-          disabled={!onEdit}
-          // A half-hour stretch is only a few points wide.
-          hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
-          onPress={() => onEdit?.(piece.index)}
-          style={{
-            backgroundColor: stretchFill,
-            borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
-            borderBottomRightRadius: piece.toNext ? 0 : 6,
-            borderCurve: "continuous",
-            borderTopLeftRadius: piece.fromPrev ? 0 : 6,
-            borderTopRightRadius: piece.toNext ? 0 : 6,
-            bottom: onTouch ? 4 : 0,
-            left: percent(piece.start),
-            position: "absolute",
-            top: onTouch ? 4 : 0,
-            width: percent(piece.end - piece.start),
-          }}
-        />
-      ))}
+      {pieces.map((piece) => {
+        const style = {
+          backgroundColor: stretchFill,
+          borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
+          borderBottomRightRadius: piece.toNext ? 0 : 6,
+          borderCurve: "continuous",
+          borderTopLeftRadius: piece.fromPrev ? 0 : 6,
+          borderTopRightRadius: piece.toNext ? 0 : 6,
+          bottom: onTouch ? 4 : 0,
+          left: percent(piece.start),
+          position: "absolute",
+          top: onTouch ? 4 : 0,
+          width: percent(piece.end - piece.start),
+        } as const;
+        return onEdit ? (
+          <PressableFeedback
+            key={piece.index}
+            accessibilityRole="button"
+            accessibilityLabel={`${dayLabel}, ${clockRange(piece.interval, language)}`}
+            // A half-hour stretch is only a few points wide.
+            hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
+            onPress={() => onEdit(piece.index)}
+            style={style}
+          />
+        ) : (
+          <View key={piece.index} style={style} />
+        );
+      })}
       {onTouch ? now : null}
-    </Pressable>
+    </TapSurface>
   );
   // The read-only line clips its own children, and the mark has to stick out of it.
   return onTouch ? (

@@ -334,7 +334,7 @@ export function ResponsesTab({
   // Accepting moves a response out of this workspace; reloading under the open modal
   // would break prev/next and undo.
   const reloadUnlessModalOpen = () => {
-    if (selectedId === null) refetch();
+    if (selectedId === null) void refetch();
   };
 
   const fetchedRow = rowResult?.id === selectedId ? rowResult.row : undefined;
@@ -419,13 +419,7 @@ export function ResponsesTab({
       return;
     }
     const result = await runChunkedBatch(ids, (response_ids) =>
-      api.post<BatchResponse>(
-        path,
-        { ...extra, response_ids },
-        {
-          headers: { "Idempotency-Key": crypto.randomUUID() },
-        },
-      ),
+      api.post<BatchResponse>(path, { ...extra, response_ids }),
     );
     const names = new Map<number, string>();
     if (result.skipped.length > 0) {
@@ -492,7 +486,6 @@ export function ResponsesTab({
       await api.post(
         `/api/applications/${id}/decision-waves${remove ? "/delete" : destination === undefined ? "" : "/activate"}`,
         { active_wave: activeWave, ...(destination === undefined ? {} : { wave: destination }) },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
       );
       setSelectedIds(new Set());
       setSelectedWave(null);
@@ -850,6 +843,7 @@ export function ResponsesTab({
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" disabled={batchBusy}>
                     {t("decide")}
+                    <CaretDownIcon aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" style={{ direction: "ltr" }}>
@@ -1181,7 +1175,7 @@ export function ResponsesTab({
         }
         empty={{
           title: t("noResponsesTitle"),
-          art: "document",
+          art: "list",
         }}
         filteredEmpty={{
           active: filtersActive,
@@ -1219,7 +1213,7 @@ export function ResponsesTab({
           onClose={() => {
             setSelectedId(null);
             setDecisionStatusOverrides({});
-            refetch();
+            void refetch();
           }}
           onChanged={() => refetch()}
           workspace={workspace}

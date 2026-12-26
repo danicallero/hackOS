@@ -113,8 +113,6 @@ async function workspaceOf(id: number): Promise<SponsorWorkspace> {
   return { enterpriseId: id, ...slots, ...activities };
 }
 
-const once = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } });
-
 export const sponsorSlotsApi = {
   workspaceOf,
   programme: (signal?: AbortSignal) =>
@@ -126,17 +124,13 @@ export const sponsorSlotsApi = {
       { signal },
     ),
   claim: (enterpriseId: number, slotId: number) =>
-    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`, undefined, once()),
+    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`),
   release: (enterpriseId: number, slotId: number) =>
-    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`, undefined, once()),
+    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`),
   createActivity: (enterpriseId: number, input: SponsorActivityInput) =>
-    api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }, once()),
+    api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }),
   updateActivity: (enterpriseId: number, id: number, input: SponsorActivityInput) =>
-    api.patch<{ id: number }>(
-      `/api/enterprises/${enterpriseId}/activities/${id}`,
-      { ...input },
-      once(),
-    ),
+    api.patch<{ id: number }>(`/api/enterprises/${enterpriseId}/activities/${id}`, { ...input }),
   deleteActivity: (enterpriseId: number, id: number) =>
     api.delete(`/api/enterprises/${enterpriseId}/activities/${id}`),
   assignmentOptions: (slotId: number) =>

@@ -7,7 +7,7 @@ import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { AvatarStack } from "@/components/common/avatar-stack";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -409,6 +409,8 @@ export function ReviewForm({
     conflict: t("collaborationConflict"),
     unsaved: t("unsavedChanges"),
   }[syncState];
+  const unansweredId = useId();
+  const showsUnanswered = requiredUnansweredCount > 0 && status !== "submitted";
   const lockedMessage = (field: string) => {
     if (ownedFields.has(field)) return null;
     const lease = leases.find((item) => item.field === field);
@@ -435,7 +437,7 @@ export function ReviewForm({
               ? "h-full"
               : surfaceVariants({ padding: "none" }),
         !floating && "relative",
-        "flex min-h-0 flex-col",
+        "@container flex min-h-0 flex-col",
         !column && "overflow-hidden",
       )}
     >
@@ -564,10 +566,10 @@ export function ReviewForm({
       </div>
       <footer
         className={cn(
-          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2",
+          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2 @max-[22rem]:gap-x-1 @max-sm:*:data-[slot=button]:px-3! @max-[22rem]:*:data-[slot=button]:px-2!",
           column
             ? "bg-background sticky bottom-0 border-t py-3"
-            : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
+            : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 [&>*]:pointer-events-auto",
         )}
       >
         {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
@@ -615,11 +617,16 @@ export function ReviewForm({
           className="text-muted-foreground mr-auto inline-flex items-center gap-(--space-related) text-sm"
         >
           {syncState === "offline" && <WifiSlashIcon aria-hidden="true" className="size-4" />}
-          {(syncState !== "saved" || saveMade) && syncLabel}
+          {/* #1868: a narrow bar has room for the buttons only, so its texts are read, not drawn. */}
+          {(syncState !== "saved" || saveMade) && (
+            <span className={showsUnanswered ? "@max-3xl:sr-only" : "@max-lg:sr-only"}>
+              {syncLabel}
+            </span>
+          )}
           {status === "submitted" && <ReviewStatusBadge status="submitted" />}
         </span>
-        {requiredUnansweredCount > 0 && status !== "submitted" && (
-          <span className="text-muted-foreground text-sm">
+        {showsUnanswered && (
+          <span id={unansweredId} className="text-muted-foreground text-sm @max-xl:sr-only">
             {requiredUnansweredCount === 1
               ? t("requiredFieldUnansweredOne", { count: requiredUnansweredCount })
               : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
@@ -637,6 +644,7 @@ export function ReviewForm({
         {status !== "submitted" && (
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.submitReview, entryId)}
+            aria-describedby={showsUnanswered ? unansweredId : undefined}
             disabled={!canJudge || !online || saving || loading}
             variant={notStarted ? "outline" : "default"}
             onClick={() => {
@@ -649,7 +657,7 @@ export function ReviewForm({
             }}
             loading={saving && submitting}
           >
-            <CheckCircleIcon aria-hidden="true" className="size-4 max-sm:hidden" />
+            <CheckCircleIcon aria-hidden="true" className="size-4 @max-sm:hidden" />
             {t("submitReview")}
           </Button>
         )}

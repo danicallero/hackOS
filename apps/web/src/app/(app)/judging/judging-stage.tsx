@@ -37,7 +37,7 @@ export function IdleStage({
     <LaneSection title={t("judgingInRoom")}>
       <EmptyState
         inline
-        art={isPaused ? "clock" : "people"}
+        art={isPaused ? "clock" : "queue"}
         title={t(isPaused ? "roomIsPaused" : "judgingNobodyInRoom")}
       />
     </LaneSection>

@@ -16,24 +16,20 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { AdaptiveBackButton } from "@/components/native-ui";
+import { HeaderActions } from "@/components/header-actions";
+import { ActionButton, LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
-import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
-import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
-import { PeopleFinderPane } from "@/components/people-finder-pane";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { BarRow } from "@/components/page-title";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
+import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
-import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
-import { resultCardMaxHeight } from "@/lib/activity-pane";
 import { apiFetch } from "@/lib/api";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
@@ -41,8 +37,6 @@ import { liveActivityDeviceId } from "@/lib/live-activities/store";
 import { bumpActivityScanned } from "@/lib/live-activities/sync";
 import { subscribeToManualActivityScan } from "@/lib/manual-activity-scan";
 import { useMeContext } from "@/lib/me-context";
-import { queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
-import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
 import {
   enqueueLocalScan,
@@ -54,34 +48,23 @@ import {
   listScannerPeople,
 } from "@/lib/scanner-db";
 import { pendingActivityScans, pendingBadgeClaim } from "@/lib/scanner-model";
-import { scannerQueueHealth } from "@/lib/scanner-state";
 import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@/lib/scanner-types";
-import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useRead } from "@/lib/use-read";
 import { useScannerSync } from "@/lib/use-scanner";
-import { radius, type } from "@/theme";
+import { MIN_TARGET, radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
-import {
-  CHROME_MAX_FONT_SIZE_MULTIPLIER,
-  CHROME_MIN_FONT_SCALE,
-  isAccessibilityTextSize,
-} from "@/theme/dynamic-type";
-import {
-  PANE_BAND_INSET,
-  PANE_CONTROL_HEIGHT,
-  PANE_CONTROL_TOP,
-  PANE_TOOLBAR_RESERVE,
-} from "@/theme/layout-activity-pane";
-import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { SCREEN_TITLE } from "@/theme/screen-title";
-import { zIndex } from "@/theme/tokens";
+import { useReadingColumn } from "@/theme/layout-participant";
+import type { StatBlockLayout } from "@/theme/layout-screens";
 
 interface ActivityScanResult {
   scanId?: string;
   badgeId: string;
   ticketToken?: string;
+  expectedUserId?: number;
   count: number;
   person: ScannerPerson;
   state: "saved" | "confirmed" | "attention" | "repeat_pending";
@@ -89,38 +72,20 @@ interface ActivityScanResult {
   wasRepeat?: boolean;
 }
 
-/** `embedded` is the scanner pane of the two-pane Activities window. */
-/** Window width kept free for Back, the queue button and the bar's gutters beside the title. */
-const TOOLBAR_TITLE_RESERVE = 180;
+const RESULT_CARD_MARGIN = 20;
 
-export function ActivityScannerScreen({
-  activityId: embeddedActivityId,
-  embedded = false,
-  topInset = 0,
-}: {
-  activityId?: number;
-  embedded?: boolean;
-  topInset?: number;
-} = {}) {
-  const params = useLocalSearchParams<{
+export function ActivityScannerScreen() {
+  const { id, manualBadge, manualNonce } = useLocalSearchParams<{
     id: string;
     manualBadge?: string;
     manualNonce?: string;
   }>();
-  const activityId = embedded ? (embeddedActivityId ?? Number.NaN) : Number(params.id);
-  // The People picker hands a badge back through route params; a pane has no such route.
-  const manualBadge = embedded ? undefined : params.manualBadge;
-  const manualNonce = embedded ? undefined : params.manualNonce;
-  const [paneHeight, setPaneHeight] = useState<number | null>(null);
-  const [paneWidth, setPaneWidth] = useState<number | null>(null);
-  // Embedded, the people finder covers this activity's pane only; the activity list is untouched.
-  const [peopleOpen, setPeopleOpen] = useState(false);
+  const activityId = Number(id);
   const router = useRouter();
   const { language, t } = useLocale();
-  const insets = useSafeAreaInsets();
-  const { gutter } = useOperatorLayout(null);
-  const { fontScale, width: windowWidth } = useWindowDimensions();
-  const tabBarBottomInset = useRouterTabBarBottomInset();
+  const _insets = useSafeAreaInsets();
+  const column = useReadingColumn();
+  const [drawnItems, setDrawnItems] = useState<number | null>(null);
   const glassAvailable = isRealLiquidGlassAvailable();
   const { me } = useMeContext();
   const ownerUserId = me?.id;
@@ -195,7 +160,7 @@ export function ActivityScannerScreen({
   const peopleRead = useRead(listScannerPeople, setPeople);
   const loadPeople = peopleRead.retry;
   useEffect(() => {
-    if (lastSync) loadPeople();
+    if (lastSync) void loadPeople();
   }, [lastSync, loadPeople]);
   const roster = syncState.serverSnapshot?.people ?? people;
   const inside =
@@ -209,16 +174,16 @@ export function ActivityScannerScreen({
           return true;
         })
         .catch((cause) => {
-          setInsideError(cause instanceof Error ? cause : new Error(String(cause)));
+          setInsideError(toError(cause));
           return false;
         }),
     [],
   );
   useEffect(() => {
-    if (focused) loadInside();
+    if (focused) void loadInside();
   }, [focused, loadInside]);
   useEffect(() => {
-    if (lastSync) loadInside();
+    if (lastSync) void loadInside();
   }, [lastSync, loadInside]);
   useEffect(
     () => startLogisticsEventStream({ identityKey: me?.id, onResync: loadInside }),
@@ -250,7 +215,7 @@ export function ActivityScannerScreen({
       setStatsError(null);
       return true;
     } catch (cause) {
-      setStatsError(cause instanceof Error ? cause : new Error(String(cause)));
+      setStatsError(toError(cause));
       return false;
     }
   }, [activityId]);
@@ -258,7 +223,7 @@ export function ActivityScannerScreen({
   useEffect(() => {
     void listScannerActivities()
       .then((items) => setLocalActivity(items.find((item) => item.id === activityId) ?? null))
-      .catch((cause) => setActivityError(cause instanceof Error ? cause : new Error(String(cause))))
+      .catch((cause) => setActivityError(toError(cause)))
       .finally(() => setActivityLoaded(true));
   }, [activityId]);
 
@@ -300,6 +265,7 @@ export function ActivityScannerScreen({
           scanId,
           badgeId,
           ticketToken,
+          expectedUserId,
           count: count + 1,
           person,
           state: "saved",
@@ -321,7 +287,14 @@ export function ActivityScannerScreen({
 
   const registerAnother = useCallback(
     async (repeat: ActivityScanResult) => {
-      await store(repeat.person, repeat.badgeId, true, repeat.count, repeat.ticketToken);
+      await store(
+        repeat.person,
+        repeat.badgeId,
+        true,
+        repeat.count,
+        repeat.ticketToken,
+        repeat.expectedUserId,
+      );
       if (repeat.scanId) await discardScan(repeat.scanId);
     },
     [discardScan, store],
@@ -428,6 +401,7 @@ export function ActivityScannerScreen({
           setResult({
             badgeId,
             ticketToken,
+            expectedUserId: queuedOwner?.userId,
             count,
             person: found.person,
             state: "repeat_pending",
@@ -455,90 +429,23 @@ export function ActivityScannerScreen({
     [activityId, scanned],
   );
 
-  // iOS two-pane: the pane is its own native stack. The title and the sync status are real bar
-  // items of ITS header, "View people" pushes the Scanner's finder over it, and the route's header
-  // is hidden by the host, so nothing transparent sits over the pane.
-  const nativePane = embedded && NATIVE_PANE_STACK;
-  const [statusOpen, setStatusOpen] = useState(false);
-  const queueHealth = scannerQueueHealth(syncState.queue);
-  const statusLabel =
-    queueHealth.attention > 0 ? t("scannerStateAttention") : t("scannerStateReady");
-  const rootOptions = useMemo(
-    () => ({
-      headerShadowVisible: false,
-      headerStyle: { backgroundColor: colors.background },
-      headerTransparent: false,
-      title: "",
-      unstable_headerLeftItems: () => [
-        {
-          type: "custom" as const,
-          element: screenTitleElement(activityName, {
-            numberOfLines: 1,
-            testID: UI_TEST_IDS.scanner.result,
-          }),
-          hidesSharedBackground: true,
-        },
-      ],
-      unstable_headerRightItems: () => [
-        {
-          ...queueStatusBarItem({
-            health: queueHealth,
-            label: statusLabel,
-            onPress: () => setStatusOpen(true),
-            showLabel: statusShowsLabel(paneWidth ?? 0, isAccessibilityTextSize(fontScale)),
-          }),
-          selected: syncState.syncing,
-        },
-      ],
-    }),
-    [activityName, fontScale, paneWidth, queueHealth, statusLabel, syncState.syncing],
-  );
   const queueStatus = (
-    <ScannerQueueStatus
+    <ScannerQueueButton
       queue={syncState.queue}
-      syncing={syncState.syncing}
-      onSync={() => void syncState.sync()}
-      onRetry={() => void syncState.retryFailed()}
-      onRetryOne={(id) => void syncState.retryOne(id)}
-      onDelete={(id) => void syncState.discardScan(id)}
-      clockSkewMs={syncState.clockSkewMs}
-      fillWidth={false}
-      nativeToolbar={glassAvailable && !embedded}
-      triggerless={nativePane}
-      open={nativePane ? statusOpen : undefined}
-      onOpenChange={nativePane ? setStatusOpen : undefined}
+      localError={syncState.localError}
+      nativeToolbar={glassAvailable}
     />
   );
 
-  const screenView = (
-    <View
-      onLayout={
-        embedded
-          ? ({ nativeEvent }) => {
-              setPaneWidth((current) =>
-                current === nativeEvent.layout.width ? current : nativeEvent.layout.width,
-              );
-              setPaneHeight((current) =>
-                current === nativeEvent.layout.height ? current : nativeEvent.layout.height,
-              );
-            }
-          : undefined
-      }
-      style={{
-        backgroundColor: colors.background,
-        flex: 1,
-        overflow: embedded ? "hidden" : undefined,
-      }}
-    >
-      {embedded ? null : (
-        <Stack.Screen
-          options={
-            glassAvailable
-              ? { ...fixedScrollHeaderOptions(activityName), headerBackVisible: false }
-              : { headerShown: false }
-          }
-        />
-      )}
+  return (
+    <View style={{ backgroundColor: colors.background, flex: 1 }}>
+      <Stack.Screen
+        options={
+          glassAvailable
+            ? { ...fixedScrollHeaderOptions(activityName), headerBackVisible: false }
+            : { headerShown: false }
+        }
+      />
       <QrCameraModal visible={cameraVisible} onClose={() => setCameraVisible(false)}>
         <QrCamera
           hideNfc
@@ -566,125 +473,27 @@ export function ActivityScannerScreen({
           nfcReadSucceeded.current = false;
         }}
       />
-      {glassAvailable || embedded ? null : (
-        <AdaptiveBackButton
-          top={insets.top}
-          colorScheme="auto"
-          tintColor={colors.label}
-          onPress={goBack}
-        />
-      )}
-      {nativePane ? (
-        queueStatus
-      ) : embedded ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 12,
-            height: PANE_CONTROL_HEIGHT,
-            left: 0,
-            paddingLeft: PANE_BAND_INSET,
-            paddingRight: PANE_TOOLBAR_RESERVE,
-            position: "absolute",
-            right: 0,
-            top: PANE_CONTROL_TOP,
-            zIndex: zIndex.scannerControl,
-          }}
-        >
-          {peopleOpen ? (
-            // The finder covers the pane's title line, so the activity name steps aside.
-            <View style={{ flex: 1 }} />
-          ) : (
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-              adjustsFontSizeToFit
-              minimumFontScale={CHROME_MIN_FONT_SCALE}
-              testID={UI_TEST_IDS.scanner.result}
-              style={{ color: colors.label, flex: 1, ...SCREEN_TITLE }}
-            >
-              {activityName}
-            </Text>
-          )}
+      {glassAvailable ? (
+        <>
+          <HeaderActions left={[{ icon: "chevron.left", label: t("back"), onPress: goBack }]} />
           {queueStatus}
-        </View>
-      ) : glassAvailable ? (
-        queueStatus
+        </>
       ) : (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: "absolute",
-            top: insets.top,
-            right: gutter,
-            zIndex: zIndex.scannerControl,
-          }}
-        >
-          {queueStatus}
-        </View>
+        <BarRow column={column}>
+          <LegacyBackButton onPress={goBack} />
+          <View onLayout={({ nativeEvent }) => setDrawnItems(nativeEvent.layout.width)}>
+            {queueStatus}
+          </View>
+        </BarRow>
       )}
-      {glassAvailable && !embedded ? (
-        // Same title treatment as the Scan tab. Back shares this group: a second
-        // left toolbar would replace it.
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button
-            accessibilityLabel={t("back")}
-            icon="chevron.left"
-            onPress={goBack}
-          />
-          <Stack.Toolbar.View hidesSharedBackground>
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-              adjustsFontSizeToFit
-              minimumFontScale={CHROME_MIN_FONT_SCALE}
-              testID={UI_TEST_IDS.scanner.result}
-              // A long name must truncate: an over-wide title makes UIKit move Back and the
-              // queue button into the bar's overflow menu.
-              style={{
-                color: colors.label,
-                maxWidth: Math.max(96, windowWidth - TOOLBAR_TITLE_RESERVE),
-                ...SCREEN_TITLE,
-              }}
-            >
-              {activityName}
-            </Text>
-          </Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
-      {glassAvailable || embedded ? null : (
-        <View
-          testID={UI_TEST_IDS.scanner.result}
-          // H55.
-          style={{
-            height: 44,
-            justifyContent: "center",
-            left: 72,
-            position: "absolute",
-            right: 140,
-            top: insets.top,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            selectable
-            numberOfLines={1}
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            adjustsFontSizeToFit
-            minimumFontScale={CHROME_MIN_FONT_SCALE}
-            style={{ ...type.title2, color: colors.label }}
-          >
-            {activityName}
-          </Text>
-        </View>
-      )}
-      <View style={{ flex: 1, marginTop: nativePane ? 0 : embedded ? topInset : insets.top + 56 }}>
+      <View style={{ flex: 1 }}>
         <NfcScannerSurface
-          alignLeading={embedded}
+          title={activityName}
+          titleKind="name"
+          titleTestID={UI_TEST_IDS.scanner.result}
+          column={column}
+          back
+          barEnd={(drawnItems ?? MIN_TARGET) + space.lg}
           header={(layout) => (
             <>
               {!activity && !activityLoaded ? <RequestFeedback loading compact /> : null}
@@ -713,16 +522,15 @@ export function ActivityScannerScreen({
                 offline={Boolean(insideError || statsError)}
                 layout={layout.stats}
               />
-              {error ? <ScannerErrorCard message={error} onDismiss={() => setError(null)} /> : null}
             </>
           )}
+          error={error}
+          onDismissError={() => setError(null)}
           onOpenPeople={() =>
-            embedded
-              ? setPeopleOpen(true)
-              : router.push({
-                  pathname: "/activities/people",
-                  params: { activityId: String(activityId) },
-                })
+            router.push({
+              pathname: "/activities/people",
+              params: { activityId: String(activityId) },
+            })
           }
           onValue={(value) => void scanned(value)}
           nfcActive={nfcRunning && focused && !result && !registering}
@@ -747,27 +555,12 @@ export function ActivityScannerScreen({
           onManual={stopNfc}
         />
       </View>
-      {embedded && !nativePane ? (
-        <PeopleFinderPane
-          backLabel={t("tabSchedule")}
-          onClose={() => setPeopleOpen(false)}
-          onSelect={(person) => {
-            // The same path as the People picker route: the chosen badge is scanned as if read.
-            setPeopleOpen(false);
-            if (person.badgeId) void scanned(person.badgeId);
-          }}
-          open={peopleOpen}
-          requireBadge
-        />
-      ) : null}
       {result ? (
         <ActivityResultPanel
           activity={activity}
           language={language}
           result={result}
           registering={registering}
-          tabBarBottomInset={tabBarBottomInset}
-          pane={embedded ? { height: paneHeight, band: nativePane ? 0 : topInset } : null}
           onCancel={() => {
             if (result.scanId) void discardScan(result.scanId);
             setResult(null);
@@ -781,33 +574,6 @@ export function ActivityScannerScreen({
       ) : null}
     </View>
   );
-  if (!nativePane) return screenView;
-  return (
-    <PaneNativeStack
-      enabled
-      pushed={{
-        open: peopleOpen,
-        onClose: () => setPeopleOpen(false),
-        // Icon-only back circle, like the standalone People.
-        options: { headerBackButtonDisplayMode: "minimal" },
-        render: () => (
-          <PeopleDirectoryScreen
-            embedded
-            nativeHeader
-            onSelect={(person) => {
-              // The same path as the People picker route: the chosen badge is scanned as if read.
-              setPeopleOpen(false);
-              if (person.badgeId) void scanned(person.badgeId);
-            }}
-            requireBadge
-          />
-        ),
-      }}
-      rootOptions={rootOptions}
-    >
-      {screenView}
-    </PaneNativeStack>
-  );
 }
 
 function ActivityResultPanel({
@@ -815,8 +581,6 @@ function ActivityResultPanel({
   language,
   registering,
   result,
-  tabBarBottomInset,
-  pane,
   onCancel,
   onContinue,
   onRegisterAnother,
@@ -825,8 +589,6 @@ function ActivityResultPanel({
   language: "en" | "es" | "gl";
   registering: boolean;
   result: ActivityScanResult;
-  tabBarBottomInset: number;
-  pane: { height: number | null; band: number } | null;
   onCancel: () => void;
   onContinue: () => void;
   onRegisterAnother: () => void;
@@ -841,27 +603,23 @@ function ActivityResultPanel({
   const tone = repeatPending
     ? {
         symbol: "clock.badge.exclamationmark" as const,
-        color: colors.warning,
         surface: colors.warningSurface,
         onSurface: colors.onWarningSurface,
       }
     : result.state === "confirmed"
       ? {
           symbol: "checkmark.circle.fill" as const,
-          color: colors.success,
           surface: colors.successSurface,
           onSurface: colors.onSuccessSurface,
         }
       : result.state === "attention"
         ? {
             symbol: "exclamationmark.triangle.fill" as const,
-            color: colors.destructive,
             surface: colors.destructiveSurface,
             onSurface: colors.onDestructiveSurface,
           }
         : {
             symbol: "internaldrive.fill" as const,
-            color: colors.warning,
             surface: colors.warningSurface,
             onSurface: colors.onWarningSurface,
           };
@@ -880,13 +638,7 @@ function ActivityResultPanel({
       result.person.notes);
   // Keep the scan feedback centered in the screen. Long dietary
   // details scroll without moving the decision buttons off screen.
-  const cardMaxHeight = resultCardMaxHeight({
-    windowHeight,
-    insetsTop: insets.top,
-    insetsBottom: insets.bottom,
-    tabBarBottomInset,
-    pane,
-  });
+  const cardMaxHeight = windowHeight - insets.top - insets.bottom - 2 * RESULT_CARD_MARGIN;
 
   return (
     <View
@@ -896,12 +648,10 @@ function ActivityResultPanel({
         bottom: 0,
         justifyContent: "center",
         left: 0,
-        paddingBottom: 20,
-        paddingHorizontal: 20,
-        paddingTop: 20,
+        padding: RESULT_CARD_MARGIN,
         position: "absolute",
         right: 0,
-        top: pane?.band ?? 0,
+        top: 0,
       }}
     >
       <View
@@ -927,7 +677,7 @@ function ActivityResultPanel({
                 selectable
                 style={{
                   ...type.footnote,
-                  color: tone.color,
+                  color: tone.onSurface,
                   fontWeight: "600",
                   marginBottom: 12,
                   textAlign: "center",
@@ -960,7 +710,7 @@ function ActivityResultPanel({
                   <SymbolView
                     accessible={false}
                     name={tone.symbol}
-                    tintColor={tone.color}
+                    tintColor={tone.onSurface}
                     size={24}
                   />
                 </View>
@@ -968,6 +718,7 @@ function ActivityResultPanel({
               <Text
                 selectable
                 numberOfLines={2}
+                dynamicTypeRamp="title2"
                 style={{
                   ...type.title2,
                   color: colors.label,
@@ -997,9 +748,10 @@ function ActivityResultPanel({
               }}
             >
               <Text
+                dynamicTypeRamp="largeTitle"
                 style={{
                   ...type.largeTitle,
-                  color: tone.color,
+                  color: tone.onSurface,
                   fontVariant: ["tabular-nums"],
                   fontWeight: "700",
                 }}
@@ -1023,7 +775,7 @@ function ActivityResultPanel({
                   <SymbolView
                     accessible={false}
                     name="exclamationmark.triangle.fill"
-                    tintColor={colors.warning}
+                    tintColor={colors.onWarningSurface}
                     size={18}
                   />
                   <Text
@@ -1097,7 +849,7 @@ function ActivityResultPanel({
               <Text
                 accessibilityLiveRegion="assertive"
                 selectable
-                style={{ ...type.compact, color: colors.destructive, fontWeight: "700" }}
+                style={{ ...type.compact, color: colors.destructiveText, fontWeight: "700" }}
               >
                 {t("scannerBusinessRejected")}: {result.error}
               </Text>
@@ -1121,20 +873,25 @@ function ActivityResultPanel({
             >
               {repeatPending ? (
                 <>
-                  <ResultActionButton
+                  <ActionButton
+                    variant="quiet"
+                    style={{ flexGrow: 1 }}
                     disabled={registering}
                     label={t("scannerRepeatNoAdd")}
                     onPress={onCancel}
-                    secondary
                   />
-                  <ResultActionButton
+                  <ActionButton
+                    variant="filled"
+                    style={{ flexGrow: 1 }}
                     disabled={registering}
                     label={t("scannerRepeatAdd")}
                     onPress={onRegisterAnother}
                   />
                 </>
               ) : (
-                <ResultActionButton
+                <ActionButton
+                  variant="filled"
+                  style={{ flexGrow: 1 }}
                   testID={UI_TEST_IDS.scanner.continue}
                   label={t("close")}
                   onPress={onContinue}
@@ -1145,55 +902,6 @@ function ActivityResultPanel({
         </View>
       </View>
     </View>
-  );
-}
-
-function ResultActionButton({
-  label,
-  onPress,
-  disabled = false,
-  secondary = false,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  secondary?: boolean;
-  testID?: string;
-}) {
-  return (
-    <PressableFeedback
-      feedback="scale"
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        alignSelf: "stretch",
-        flexGrow: 1,
-        backgroundColor: secondary ? colors.elevatedSurface : colors.primaryAction,
-        borderRadius: radius.full,
-        minHeight: 50,
-        paddingVertical: 12,
-        justifyContent: "center",
-        paddingHorizontal: 12,
-      }}
-    >
-      <Text
-        selectable
-        style={{
-          ...type.callout,
-          color: secondary ? colors.interactiveText : colors.primaryActionText,
-
-          fontWeight: "600",
-          textAlign: "center",
-        }}
-      >
-        {label}
-      </Text>
-    </PressableFeedback>
   );
 }
 
@@ -1234,7 +942,7 @@ function ActivityStatistics({
           label: meal ? t("scannerExtraServings") : t("scannerExtraScans"),
           value: stats?.repeats ?? pending,
         },
-        { label: t("scannerInside"), value: inside ?? pending, divider: true },
+        { label: t("insideVenue"), value: inside ?? pending, divider: true },
       ]}
     />
   );

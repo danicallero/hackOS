@@ -86,20 +86,13 @@ describe("true-top scroll (#935)", () => {
       }
     }
     expect(offenders).toEqual([]);
+    // Every page of `TitledPage` scrolls with its props.
     for (const file of [
+      "components/titled-page.tsx",
       "components/my-queue-screen.tsx",
-      "components/my-projects-screen.tsx",
-      "components/activities-screen.tsx",
-      "components/diary-screen.tsx",
-      "components/others-hub-screen.tsx",
-      "components/people-directory-screen.tsx",
       "components/person-operations-screen.tsx",
-      "components/scan-log-screen.tsx",
-      "components/stands-screen.tsx",
-      "components/sync-queue-screen.tsx",
-      "components/wallet-screen.tsx",
     ]) {
-      expect(readFileSync(join(root, file), "utf8")).toContain("{...trueTop.scrollProps}");
+      expect(readFileSync(join(root, file), "utf8")).toContain("...trueTop.scrollProps");
     }
   });
 });

@@ -139,7 +139,7 @@ export default function ReportsPage() {
     try {
       await api.patch(`/api/content-reports/${report.id}`, { status: next });
       held.hold({ ...report, status: next });
-      reports.reload();
+      void reports.reload();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotCloseReport")), t("toastReports"));
     } finally {

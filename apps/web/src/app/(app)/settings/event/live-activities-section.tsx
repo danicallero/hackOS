@@ -316,7 +316,7 @@ function KindRow({
     <SortableItem id={setting.kind}>
       {({ attributes, listeners }) => (
         <li>
-          <div className="flex items-center gap-2 px-2 pr-4">
+          <div className="list-row flex items-center gap-2">
             <DragHandle
               attributes={attributes}
               listeners={listeners}
@@ -328,7 +328,7 @@ function KindRow({
               onClick={onToggleOpen}
               aria-expanded={open}
               aria-controls={open ? `${id}-editor` : undefined}
-              className="flex min-h-13 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-control py-2 text-left focus-inset"
+              className="row-target flex min-h-13 min-w-0 flex-1 items-center justify-between gap-2 py-2 text-left"
             >
               <span className="min-w-0">
                 <span

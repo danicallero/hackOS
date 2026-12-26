@@ -1,12 +1,10 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { View } from "react-native";
 import { MenuView } from "@/components/app-menu";
-import { GlassView } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
 import { ActionButton, MenuTriggerIcon } from "@/components/native-ui";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
-import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
 
 export interface ScanActionLabels {
   nfc: MessageKey;
@@ -39,35 +37,33 @@ export function BadgeLinkActions({
   onAlternative,
   disabled,
   labels = BADGE_LABELS,
+  help,
   testID = UI_TEST_IDS.scanner.linkBadge,
 }: {
   onNfc: () => void;
   onAlternative: (method: "manual" | "qr") => void;
   disabled: boolean;
   labels?: ScanActionLabels;
+  /** How the page works, which few people look for: last in the menu, not in the bar. */
+  help?: { label: string; onPress: () => void };
   testID?: string;
 }) {
   const { t } = useLocale();
   const nfcSupported = useNfcSupported();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <GlassView
-        isInteractive={!disabled}
-        glassEffectStyle="regular"
-        tintColor={colors.primaryAction}
-        style={{ flex: 1, borderRadius: radius.full, overflow: "hidden" }}
-      >
-        <ActionButton
-          testID={testID}
-          icon={nfcSupported ? "wave.3.right" : "qrcode.viewfinder"}
-          label={t(nfcSupported ? labels.nfc : labels.qr)}
-          variant="filled"
-          style={{ borderRadius: radius.full, backgroundColor: "transparent" }}
-          disabled={disabled}
-          onPress={nfcSupported ? onNfc : () => onAlternative("qr")}
-        />
-      </GlassView>
+      <ActionButton
+        glass
+        variant="filled"
+        testID={testID}
+        icon={nfcSupported ? "wave.3.right" : "qrcode.viewfinder"}
+        label={t(nfcSupported ? labels.nfc : labels.qr)}
+        disabled={disabled}
+        onPress={nfcSupported ? onNfc : () => onAlternative("qr")}
+        style={{ flex: 1 }}
+      />
       <MenuView
+        accessibilityLabel={t(labels.options)}
         shouldOpenOnLongPress={false}
         actions={[
           {
@@ -82,27 +78,24 @@ export function BadgeLinkActions({
             image: "keyboard",
             attributes: { disabled },
           },
+          ...(help
+            ? [{ id: "help", title: help.label, image: "questionmark.circle" as const }]
+            : []),
         ]}
         onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === "help") help?.onPress();
           if (!disabled && (nativeEvent.event === "manual" || nativeEvent.event === "qr"))
             onAlternative(nativeEvent.event);
         }}
       >
-        <GlassView
-          isInteractive={!disabled}
-          glassEffectStyle="regular"
-          style={{ width: 50, height: 50, borderRadius: radius.full, overflow: "hidden" }}
-        >
+        <GlassCircle isInteractive={!disabled} size={50}>
           <MenuTriggerIcon
             icon="ellipsis"
             accessibilityLabel={t(labels.options)}
-            tintColor={colors.accent}
             disabled={disabled}
             size={50}
-            iconSize={20}
-            weight="regular"
           />
-        </GlassView>
+        </GlassCircle>
       </MenuView>
     </View>
   );

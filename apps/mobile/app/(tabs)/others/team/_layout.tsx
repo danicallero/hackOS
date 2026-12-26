@@ -1,22 +1,12 @@
-import { Slot } from "expo-router";
 import { Stack } from "expo-router/stack";
+import { titledPageOptions, useTabStackScreenOptions } from "@/components/navigation";
 
-import { nativeStackScreenOptions } from "@/components/navigation";
-
-import { isPadIdiom } from "@/lib/tabs";
-
-/**
- * iPad/macOS leaves this route in the parent Others stack so its regular-width
- * header stays integrated with the parent navigation. Compact devices reach
- * it as a header-less pseudo-tab, so it still needs its own stack to provide
- * the title and back action.
- */
+/** H55: the Others stack shows no bar over its entries, so this one gives the page its own. */
 export default function TeamLayout() {
-  if (isPadIdiom()) return <Slot />;
-
+  const stackScreenOptions = useTabStackScreenOptions();
   return (
-    <Stack screenOptions={nativeStackScreenOptions}>
-      <Stack.Screen name="[entryId]" options={{ headerLargeTitle: true }} />
+    <Stack screenOptions={stackScreenOptions}>
+      <Stack.Screen name="[entryId]" options={titledPageOptions("")} />
     </Stack>
   );
 }

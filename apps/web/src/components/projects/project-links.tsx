@@ -1,6 +1,7 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/ssr/GithubLogo";
 import { LinkIcon } from "@phosphor-icons/react/dist/ssr/Link";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import type { TemplateField } from "@/lib/applications";
 import { textForDisplay } from "@/lib/challenges";
 import { externalUrlHref } from "@/lib/external-url";
@@ -41,6 +42,7 @@ export function ProjectLinks({ links }: { links: { label: string; href: string }
                 aria-hidden="true"
                 className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
               />
+              <NewTabNote />
             </a>
           </li>
         );

@@ -2,7 +2,6 @@
 
 // H14
 
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -40,15 +39,9 @@ export function DecisionChoiceItems({
 }) {
   const { t } = useLocale();
   return choices.map((choice) => {
-    const variant = choice === "accepted" || choice === "waitlist" ? "default" : "destructive";
     if (!waves || waves.all.length < 2) {
       return (
-        <DropdownMenuItem
-          key={choice}
-          variant={variant}
-          disabled={disabled}
-          onSelect={() => onChoose(choice)}
-        >
+        <DropdownMenuItem key={choice} disabled={disabled} onSelect={() => onChoose(choice)}>
           {t(LABELS[choice])}
         </DropdownMenuItem>
       );
@@ -57,7 +50,6 @@ export function DecisionChoiceItems({
       <DropdownMenuSub key={choice}>
         <DropdownMenuSubTrigger
           disabled={disabled}
-          className={variant === "destructive" ? "text-destructive" : undefined}
           onClick={() => {
             onChoose(choice);
             onClose();
@@ -83,7 +75,7 @@ export function DecisionChoiceItems({
 }
 
 const RETURN_VARIANTS = [
-  ["returnToDraftOpen", false, false],
+  ["returnToDraft", false, false],
   ["returnToDraftLate", true, false],
   ["returnToDraftAutoAccept", true, true],
 ] as const;
@@ -107,7 +99,6 @@ export function ReturnToDraftItems({
           onClose();
         }}
       >
-        <FileTextIcon aria-hidden="true" />
         {t("returnToDraft")}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent

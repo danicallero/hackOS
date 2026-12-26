@@ -40,7 +40,7 @@ describe("PageState way back (H55)", () => {
     mocks.visible = false;
     render(<PageState title="gone" />);
     expect(link()?.getAttribute("href")).toBe("/event");
-    expect(link()?.textContent).toBe("backToHome");
+    expect(link()?.textContent).toBe("backHome");
   });
 
   it("keeps a pinned drawing instead of taking turns", () => {

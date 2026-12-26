@@ -15,14 +15,16 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { NoticeSurface } from "@/components/status-notice";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { measureTarget } from "@/lib/target-frame";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountWalletChrome,
@@ -35,7 +37,6 @@ import {
   walletDragDismisses,
   walletDragScale,
 } from "@/lib/wallet-reveal";
-import FoldRegion from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { SCREEN_TITLE } from "@/theme/screen-title";
@@ -43,8 +44,10 @@ import { space } from "@/theme/tokens";
 
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
+const stageGlow = (centreX: number) =>
+  `radial-gradient(circle at ${centreX}px 45%, ${colors.stageLight} 0%, ${colors.stageMid} 45%, ${colors.stage} 100%)`;
+
 export type RevealController = ReturnType<typeof useReveal>;
-export type AccountWalletController = RevealController;
 
 /**
  * H28: a native toolbar item has no view to measure, so `label` finds it and its screen passes the
@@ -54,26 +57,26 @@ export function useReveal(label: string) {
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<WalletRect | null>(null);
   const anchor = useRef<View>(null);
+  const { width, height } = useWindowDimensions();
+
+  // A resize, rotation or fold moves the button away from where it was measured.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
+  useEffect(() => {
+    setOrigin(null);
+  }, [width, height]);
 
   const show = useCallback(() => {
     void haptic("light");
     setOrigin(null);
-    if (anchor.current) {
-      anchor.current.measureInWindow((x, y, width, height) => {
-        if (width && height) setOrigin({ x, y, width, height });
-      });
-    } else {
-      // A native toolbar item cannot be measured from React.
-      void FoldRegion?.barItemFrame?.(label)
-        .then((frame) => frame && setOrigin(frame))
-        .catch(() => undefined);
-    }
+    measureTarget(anchor, label, setOrigin);
     setOpen(true);
   }, [label]);
+  /** The button may have moved since, and the card flies back to where it is now. */
   const close = useCallback(() => {
     void haptic("light");
+    measureTarget(anchor, label, setOrigin);
     setOpen(false);
-  }, []);
+  }, [label]);
 
   return { open, origin, anchor, show, close };
 }
@@ -113,6 +116,7 @@ export function RevealOverlay({
   const reduceMotion = useReducedMotion();
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const chrome = accountWalletChrome(useBarTop());
   const progress = useSharedValue(0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -157,8 +161,9 @@ export function RevealOverlay({
       edge: place?.edge ?? "right",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
-  // H55: beside a trailing side column the X stands in it, where the button that opened it was.
-  const closeInColumn = trailingClose && side.right > 0;
+  // H55: beside a trailing side column the X stands in it, where the button that opened it was,
+  // unless the page has a title: the title and its buttons are one bar row (H38).
+  const closeInColumn = trailingClose && side.right > 0 && !title;
   const closeLeft = closeInColumn
     ? toolbarWalletRect({ screenWidth: screen.width, safeAreaTop: insets.top, edge: "right", side })
         .x
@@ -170,7 +175,10 @@ export function RevealOverlay({
           edge: "left",
           side: side.left > 0 ? side : undefined,
         }).x;
-  const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  const openerTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  // A column holds the opener halfway down the display, so its height is no guide for the bar row.
+  const rowTop = side.left > 0 || side.right > 0 ? chrome.buttonTop : openerTop;
+  const closeTop = title ? rowTop : openerTop;
   const size = { width: screen.width, height: screen.height };
 
   const pull = Gesture.Pan()
@@ -225,7 +233,6 @@ export function RevealOverlay({
   }));
 
   if (!present) return null;
-  const chrome = accountWalletChrome(insets.top);
   return (
     <Modal
       transparent
@@ -263,10 +270,25 @@ export function RevealOverlay({
                 contentStyle,
               ]}
             >
+              {dark ? (
+                <View
+                  testID={`${testID}-stage`}
+                  style={[
+                    fill,
+                    {
+                      experimental_backgroundImage: stageGlow(
+                        (screen.width + insets.left - insets.right) / 2,
+                      ),
+                    },
+                  ]}
+                />
+              ) : null}
               <AdaptiveFrame background={dark ? "transparent" : undefined}>
                 <View testID={`${testID}-reveal`} style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />
-                  {children(chrome.walletContentTop)}
+                  <InkContext.Provider value={dark ? BACKDROP_INK : PAGE_INK}>
+                    <NoticeSurface>{children(chrome.walletContentTop)}</NoticeSurface>
+                  </InkContext.Provider>
                   <AndroidStatusBarScrim color={dark ? colors.stage : colors.background} />
                 </View>
               </AdaptiveFrame>
@@ -282,11 +304,11 @@ export function RevealOverlay({
             testID={`${testID}-close-frame`}
             style={[{ left: closeLeft, position: "absolute", top: closeTop }, chromeStyle]}
           >
-            <WalletCircle
+            <GlassIconButton
               testID={`${testID}-close`}
-              symbol="xmark"
-              label={closeLabel}
-              dark={dark}
+              icon="xmark"
+              accessibilityLabel={closeLabel}
+              colorScheme={dark ? "dark" : undefined}
               onPress={close}
             />
           </Animated.View>
@@ -301,7 +323,7 @@ export function RevealOverlay({
                   left: 16 + side.left,
                   position: "absolute",
                   right: 16 + side.right + 2 * ACCOUNT_WALLET_BUTTON_SIZE + 2 * space.sm,
-                  top: closeTop,
+                  top: rowTop,
                 },
                 titleStyle,
               ]}
@@ -327,7 +349,7 @@ export function RevealOverlay({
                     16 +
                     side.right +
                     (trailingClose && !closeInColumn ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
-                  top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
+                  top: rowTop,
                 },
                 chromeStyle,
               ]}
@@ -338,58 +360,6 @@ export function RevealOverlay({
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-export function WalletCircle({
-  dark = false,
-  expanded,
-  label,
-  onPress,
-  symbol,
-  symbolSize = 19,
-  testID,
-}: {
-  dark?: boolean;
-  expanded?: boolean;
-  label: string;
-  onPress: () => void;
-  symbol: SymbolViewProps["name"];
-  symbolSize?: number;
-  testID: string;
-}) {
-  const round = { borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2 };
-  return (
-    <GlassView
-      colorScheme={dark ? "dark" : "auto"}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ ...round, height: ACCOUNT_WALLET_BUTTON_SIZE, width: ACCOUNT_WALLET_BUTTON_SIZE }}
-    >
-      <PressableFeedback
-        feedback="opacity"
-        testID={testID}
-        accessibilityLabel={label}
-        accessibilityRole="button"
-        accessibilityState={expanded === undefined ? undefined : { expanded }}
-        onPress={onPress}
-        style={{
-          ...round,
-          alignItems: "center",
-          cursor: "pointer",
-          flex: 1,
-          justifyContent: "center",
-        }}
-      >
-        <SymbolView
-          accessible={false}
-          name={symbol}
-          size={symbolSize}
-          tintColor={dark ? colors.onStage : colors.label}
-          weight="semibold"
-        />
-      </PressableFeedback>
-    </GlassView>
   );
 }
 

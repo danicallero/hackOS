@@ -8,17 +8,16 @@ import {
 } from "expo-router";
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import {
-  type ColorValue,
   type LayoutChangeEvent,
   Linking,
   Platform,
-  Pressable,
   Text,
   useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -28,18 +27,20 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
+import { type MenuAction, MenuView } from "@/components/app-menu";
+import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   ActionButton,
   InfoRow,
+  MenuRow,
   ROW_ICON_INSET,
-  RowIcon,
   Section,
   Separator,
 } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -47,22 +48,25 @@ import { rolePillWidth } from "@/components/role-pill";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { VersionText } from "@/components/version-text";
+import { saveAccountLanguage } from "@/lib/account-language";
 import { alert } from "@/lib/alert";
-import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
+import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { NETWORKING_PROFILE_PATH } from "@/lib/networking-profile";
-import { PROFILE_TASKS_PATH } from "@/lib/profile-tasks";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
+import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
@@ -72,7 +76,7 @@ import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
-import { colors, radius, space, type } from "@/theme";
+import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -142,12 +146,9 @@ export default function AccountScreen() {
     }, [loadRsvps]),
   );
   const [savingLanguage, setSavingLanguage] = useState(false);
-  const [languageError, setLanguageError] = useState<Error | null>(null);
-  const [languageRetry, setLanguageRetry] = useState<Lang | null>(null);
   const [refreshingAccount, setRefreshingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<Error | null>(null);
-  const [applicationsError, setApplicationsError] = useState<Error | null>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const highlight = useNotificationsHighlight(
     page.scrollTo,
     page.viewportHeight,
@@ -172,19 +173,14 @@ export default function AccountScreen() {
   async function changeLanguage(nextLanguage: Lang) {
     if (nextLanguage === me?.language || savingLanguage) return;
     setSavingLanguage(true);
-    setLanguageError(null);
-    setLanguageRetry(nextLanguage);
     try {
-      await apiFetch("/api/me", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ language: nextLanguage }),
-      });
+      await saveAccountLanguage(nextLanguage);
       await refetch();
-      setLanguageRetry(null);
       void haptic("selection");
     } catch (cause) {
-      setLanguageError(cause instanceof Error ? cause : new Error(t("accountLanguageError")));
+      showFailure(cause, apiErrorText(cause, t, t("accountLanguageError")), () => {
+        void changeLanguage(nextLanguage);
+      });
     } finally {
       setSavingLanguage(false);
     }
@@ -193,21 +189,21 @@ export default function AccountScreen() {
   async function openApplications() {
     try {
       await Linking.openURL(`${EVENT_WEBSITE_URL}/my-applications`);
-      setApplicationsError(null);
-    } catch (cause) {
-      setApplicationsError(cause instanceof Error ? cause : new Error(String(cause)));
+    } catch {
+      showError(t("accountApplicationsError"));
     }
   }
 
   async function endSession() {
     if (!me || signingOut) return;
     setSigningOut(true);
-    setSignOutError(null);
+    setSignOutFailed(false);
     try {
       const { error: authError } = await signOut();
-      if (authError) throw new Error(authError.message || t("signOutError"));
+      if (authError) throw authError;
     } catch (cause) {
-      setSignOutError(cause instanceof Error ? cause : new Error(t("signOutError")));
+      showFailure(cause, t("signOutError"), () => void endSession());
+      setSignOutFailed(true);
       setSigningOut(false);
       return;
     }
@@ -287,23 +283,20 @@ export default function AccountScreen() {
             image={me.image}
             size={44}
             trigger={
-              <GlassView
+              <GlassCircle
                 colorScheme="dark"
-                glassEffectStyle="regular"
-                isInteractive
                 accessible
                 accessibilityRole="button"
                 accessibilityLabel={t("profilePhotoChange")}
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.full,
-                  height: 44,
-                  justifyContent: "center",
-                  width: 44,
-                }}
               >
-                <SymbolView accessible={false} name="pencil" size={18} tintColor={colors.onStage} />
-              </GlassView>
+                <SymbolView
+                  accessible={false}
+                  name="pencil"
+                  size={19}
+                  tintColor={colors.onStage}
+                  weight="semibold"
+                />
+              </GlassCircle>
             }
           />
         }
@@ -323,16 +316,6 @@ export default function AccountScreen() {
         >
           {intolerancesError ? (
             <RequestFeedback error={intolerancesError} onRetry={() => void loadSupportingData()} />
-          ) : null}
-          {languageError ? (
-            <RequestFeedback
-              error={languageError}
-              message={t("accountLanguageError")}
-              onRetry={languageRetry ? () => void changeLanguage(languageRetry) : undefined}
-            />
-          ) : null}
-          {applicationsError ? (
-            <RequestFeedback error={applicationsError} onRetry={() => void openApplications()} />
           ) : null}
           {offline ? (
             <StaleDataBanner updatedAt={staleSince} />
@@ -381,44 +364,23 @@ export default function AccountScreen() {
               iconColor={colors.purple}
             />
             <Separator inset={ROW_ICON_INSET} />
-            {canEditDietary ? (
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t("accountFoodIntolerances")}
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push({
-                    pathname: PROFILE_TASKS_PATH,
-                    params: { tasks: "dietary", edit: "1" },
-                  })
-                }
-              >
-                <InfoRow
-                  label={t("accountFoodIntolerances")}
-                  value={dietaryValue}
-                  icon="fork.knife"
-                  iconColor={colors.success}
-                  accessoryIcon="chevron.right"
-                />
-              </PressableFeedback>
-            ) : (
-              <InfoRow
-                label={t("accountFoodIntolerances")}
-                value={dietaryValue}
-                icon="fork.knife"
-                iconColor={colors.success}
-              />
-            )}
+            <InfoRow
+              label={t("accountFoodIntolerances")}
+              value={dietaryValue}
+              icon="fork.knife"
+              iconColor={colors.success}
+              onPress={canEditDietary ? () => router.push("/others/dietary") : undefined}
+            />
             {/* #934, #935: always available, not tied to the event window. */}
             <Separator inset={ROW_ICON_INSET} />
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountMyApplications")}
               icon="doc.text"
               external
               onPress={() => void openApplications()}
             />
             <Separator inset={ROW_ICON_INSET} />
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountNetworkingProfile")}
               icon="person.crop.circle"
               onPress={() => router.push(NETWORKING_PROFILE_PATH)}
@@ -442,8 +404,8 @@ export default function AccountScreen() {
             {rsvps.items.length > 0 ? (
               <>
                 <Separator inset={ROW_ICON_INSET} />
-                <AccountSubpageRow
-                  label={t("profileRsvpTitle")}
+                <InfoRow
+                  label={t("onboardingStepRsvp")}
                   icon="calendar.badge.checkmark"
                   iconColor={colors.success}
                   onPress={() => router.push("/others/rsvps")}
@@ -456,7 +418,7 @@ export default function AccountScreen() {
           <View testID="account-notifications" onLayout={highlight.onRowLayout}>
             <Section title={t("alertsNotifications")}>
               <View>
-                <AccountSubpageRow
+                <InfoRow
                   label={t("notificationsPreferences")}
                   icon="bell"
                   iconColor={colors.destructive}
@@ -484,7 +446,7 @@ export default function AccountScreen() {
           {canViewStaffStatistics(me.capabilities) || canManageStands(me.capabilities) ? (
             <Section title={t("accountStaff")}>
               {canViewStaffStatistics(me.capabilities) ? (
-                <AccountSubpageRow
+                <InfoRow
                   label={t("accountStatistics")}
                   icon="chart.bar.xaxis"
                   iconColor={colors.purple}
@@ -495,7 +457,7 @@ export default function AccountScreen() {
                 <Separator inset={ROW_ICON_INSET} />
               ) : null}
               {canManageStands(me.capabilities) ? (
-                <AccountSubpageRow
+                <InfoRow
                   label={t("accountStands")}
                   icon="wave.3.right"
                   onPress={() => router.push("/others/stands")}
@@ -505,7 +467,7 @@ export default function AccountScreen() {
           ) : null}
 
           <Section title={t("accountApp")}>
-            <AccountSubpageRow
+            <InfoRow
               label={t("storageTitle")}
               icon="internaldrive.fill"
               iconColor={colors.iconTile}
@@ -514,14 +476,14 @@ export default function AccountScreen() {
           </Section>
 
           <Section title={t("accountAccount")}>
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountLegalTitle")}
               icon="doc.text"
               iconColor={colors.iconTile}
               onPress={() => router.push("/others/legal")}
             />
             <Separator inset={ROW_ICON_INSET} />
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountDeleteSection")}
               icon="trash"
               iconColor={colors.destructive}
@@ -529,35 +491,8 @@ export default function AccountScreen() {
             />
           </Section>
 
-          {signOutError ? (
-            <>
-              <RequestFeedback
-                error={signOutError}
-                message={t("signOutError")}
-                onRetry={() => void endSession()}
-              />
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t("backToSignIn")}
-                accessibilityRole="link"
-                onPress={returnToSignIn}
-                style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-              >
-                <Text
-                  selectable
-                  style={{
-                    color: colors.interactiveText,
-                    fontSize: type.subhead.fontSize,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {t("backToSignIn")}
-                </Text>
-              </PressableFeedback>
-            </>
-          ) : null}
-          <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
+          {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
+          <Section title={t("sessionTitle")}>
             <ActionButton
               label={t("signOut")}
               icon="rectangle.portrait.and.arrow.right"
@@ -566,13 +501,13 @@ export default function AccountScreen() {
               onPress={confirmSignOut}
             />
           </Section>
-          <Pressable
+          <TapSurface
             accessibilityLabel={appVersionLabel}
             onPress={revealDeveloperMode}
             style={{ alignSelf: "center", padding: 8 }}
           >
             <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
-          </Pressable>
+          </TapSurface>
         </View>
       </ProfilePage>
       <AccountWalletButton wallet={wallet} />
@@ -636,6 +571,7 @@ function useNotificationsHighlight(
         // Flash after the scroll animation has settled.
         opacity.value = reduced
           ? withSequence(
+              ReduceMotion.Never,
               withTiming(0.18, { duration: 0 }),
               withDelay(1000, withTiming(0, { duration: 0 })),
             )
@@ -665,37 +601,6 @@ function useNotificationsHighlight(
   };
 }
 
-function AccountSubpageRow({
-  label,
-  icon,
-  iconColor,
-  external = false,
-  onPress,
-}: {
-  label: string;
-  icon: Parameters<typeof InfoRow>[0]["icon"];
-  iconColor?: ColorValue;
-  external?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={label}
-      accessibilityRole={external ? "link" : "button"}
-      onPress={onPress}
-    >
-      <InfoRow
-        accessoryIcon={external ? "arrow.up.right" : "chevron.right"}
-        icon={icon}
-        iconColor={iconColor}
-        label={label}
-        value=""
-      />
-    </PressableFeedback>
-  );
-}
-
 function LanguageRow({
   language,
   saving,
@@ -707,7 +612,7 @@ function LanguageRow({
 }) {
   const { t } = useLocale();
   return (
-    <MenuRow
+    <PickRow
       label={t("accountLanguage")}
       value={languageName(language)}
       icon="globe"
@@ -743,7 +648,7 @@ function EditionRow() {
   return (
     <>
       <Separator inset={ROW_ICON_INSET} />
-      <MenuRow
+      <PickRow
         label={t("accountEdition")}
         value={name}
         icon="calendar"
@@ -760,9 +665,7 @@ function EditionRow() {
           setFailed(null);
           // The current edition is the absence of a selection (no header).
           switchEdition(target.isCurrent ? null : target.eventKey)
-            .catch((error: unknown) =>
-              setFailed(error instanceof Error ? error : new Error(String(error))),
-            )
+            .catch((error: unknown) => setFailed(toError(error)))
             .finally(() => setSwitching(false));
         }}
       />
@@ -771,7 +674,8 @@ function EditionRow() {
   );
 }
 
-function MenuRow({
+/** A row that picks one of a few values from a menu, saved as it is picked. */
+function PickRow({
   label,
   value,
   icon,
@@ -781,82 +685,34 @@ function MenuRow({
 }: {
   label: string;
   value: string;
-  icon: ComponentProps<typeof InfoRow>["icon"];
+  icon: ComponentProps<typeof MenuRow>["icon"];
   saving: boolean;
   options: { id: string; title: string; selected: boolean }[];
   onSelect: (id: string) => void;
 }) {
-  const menuRef = useRef<MenuComponentRef>(null);
-  const actions = options.map(
-    (option): MenuAction => ({
-      id: option.id,
-      title: option.title,
-      state: option.selected ? "on" : "off",
-      attributes: saving ? { disabled: true } : undefined,
-    }),
-  );
-  const accessibility = {
-    accessible: true,
-    accessibilityLabel: label,
-    accessibilityRole: "button",
-    accessibilityState: { disabled: saving, busy: saving },
-  } as const;
-
-  if (Platform.OS !== "android") {
-    // Only the value is the menu's trigger, so UIKit anchors the dropdown to the trailing edge.
-    return (
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: space.md,
-          minHeight: 52,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        {icon ? <RowIcon name={icon} /> : null}
-        <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
+  return (
+    <MenuRow
+      label={label}
+      value={value}
+      icon={icon}
+      busy={saving}
+      menu={(trigger) => (
         <MenuView
-          actions={actions}
+          accessibilityLabel={`${label}, ${value}`}
+          actions={options.map(
+            (option): MenuAction => ({
+              id: option.id,
+              title: option.title,
+              state: option.selected ? "on" : "off",
+              attributes: saving ? { disabled: true } : undefined,
+            }),
+          )}
           onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
         >
-          <View
-            {...accessibility}
-            accessibilityValue={{ text: value }}
-            style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
-          >
-            <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
-              {value}
-            </Text>
-            <SymbolView
-              accessible={false}
-              name="chevron.up.chevron.down"
-              size={14}
-              tintColor={colors.secondaryLabel}
-            />
-          </View>
+          {trigger}
         </MenuView>
-      </View>
-    );
-  }
-
-  const row = <InfoRow label={label} value={value} icon={icon} accessoryIcon="chevron.down" />;
-  // The popover aligns its right edge to its anchor: a 1dp strip insets it to the row's value while
-  // the whole row stays tappable.
-  return (
-    <View>
-      <Pressable {...accessibility} onPress={() => menuRef.current?.show()}>
-        {row}
-      </Pressable>
-      <MenuView
-        ref={menuRef}
-        actions={actions}
-        onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
-        style={{ position: "absolute", top: 0, bottom: 0, right: 16, width: 1 }}
-      >
-        <View style={{ width: 1, height: 1 }} />
-      </MenuView>
-    </View>
+      )}
+    />
   );
 }
 

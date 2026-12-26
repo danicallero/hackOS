@@ -1,6 +1,5 @@
-import { createContext, type ReactNode, type RefObject, useMemo } from "react";
-import { StyleSheet, type Text, View } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import { type ReactNode, useMemo } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   ActivityBackdrop,
   ActivityHero,
@@ -8,24 +7,13 @@ import {
   washSurface,
 } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
+import { BACKDROP_INK, InkContext, washInk } from "@/components/form-ink";
 import { SideBleed } from "@/components/side-bleed";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme";
 
 /** Semantic warning and success marks of a request must read against this hue. */
 export const HELP_DESK_TINT = "talk";
-
-/**
- * Where the page is scrolled. `progress` (0 to 1) is the one scroll-driven value the large title
- * fades out by and the bar's compact title fades in by, so the two never show together.
- */
-export const HelpScrollContext = createContext<{
-  scrolled: boolean;
-  titleShown: boolean;
-  progress: SharedValue<number> | null;
-  nameRef: RefObject<(Text & View) | null> | null;
-}>({ scrolled: false, titleShown: false, progress: null, nameRef: null });
 
 export type HelpTone = "live" | "resolved" | "cancelled";
 
@@ -74,33 +62,39 @@ export function HelpBackdrop({ tone = "live" }: { tone?: HelpTone }) {
 }
 
 /** Dimmed so text keeps its contrast. */
+export function HelpMesh({ tone = "live" }: { tone?: HelpTone }) {
+  const dark = useColorScheme() === "dark";
+  return (
+    <View
+      testID="help-hero"
+      pointerEvents="none"
+      style={{
+        left: 0,
+        opacity: 0.6 * TONE_STRENGTH[tone],
+        position: "absolute",
+        right: 0,
+        top: tone === "cancelled" ? -300 : 0,
+      }}
+    >
+      {tone === "cancelled" ? (
+        <View style={{ height: 640, experimental_backgroundImage: cancelledHeroGradient(dark) }} />
+      ) : (
+        <ActivityHero dark={dark} showSymbol={false} type={MESH_TYPE[tone]} />
+      )}
+    </View>
+  );
+}
+
 export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
   const dark = useColorScheme() === "dark";
-  const mesh =
-    tone === "cancelled" ? (
-      <View style={{ height: 640, experimental_backgroundImage: cancelledHeroGradient(dark) }} />
-    ) : (
-      <ActivityHero dark={dark} showSymbol={false} type={MESH_TYPE[tone]} />
-    );
   return (
     <>
-      <View
-        pointerEvents="none"
-        style={{
-          left: 0,
-          opacity: 0.6 * TONE_STRENGTH[tone],
-          position: "absolute",
-          right: 0,
-          top: tone === "cancelled" ? -300 : 0,
-        }}
-      >
-        {mesh}
-      </View>
+      <HelpMesh tone={tone} />
       <DriftingSymbol
         name={STATE_MARK[tone]}
         top={0}
         size={220}
-        tint={dark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.32)"}
+        tint={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.32)"}
       />
     </>
   );
@@ -110,20 +104,20 @@ export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
 export function HelpInk({ children, tinted }: { children: ReactNode; tinted: boolean }) {
   const scheme = useColorScheme();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the semantic colours resolve per scheme, so the ink is rebuilt when it changes.
-  const ink = useMemo(() => ({ ...PAGE_INK, card: washSurface ?? colors.surface }), [scheme]);
+  const ink = useMemo(() => ({ ...washInk(), card: washSurface ?? colors.surface }), [scheme]);
   if (!tinted) return children;
   return <InkContext.Provider value={ink}>{children}</InkContext.Provider>;
 }
 
 /**
  * The activity creator's glass for a help desk sheet: white ink over the hue's translucent wash,
- * so the page behind shows through. Android has no glass behind a sheet, so its wash is solid.
+ * so the page behind shows through where the sheet is glass.
  */
 export function HelpGlassInk({ children }: { children: ReactNode }) {
   const ink = useMemo(
     () => ({
       ...BACKDROP_INK,
-      sheetTint: activityTint(HELP_DESK_TINT, process.env.EXPO_OS === "ios" ? 0.6 : 1),
+      sheetTint: activityTint(HELP_DESK_TINT),
     }),
     [],
   );

@@ -1,23 +1,24 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
-import { ErrorToast } from "@/components/error-toast";
 import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK } from "@/components/form-ink";
-import { EmptyState, Separator } from "@/components/native-ui";
+import { InkTextInput } from "@/components/ink-text-input";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { GlassSection, OptionRow, SwitchRow } from "@/components/schedule-form-parts";
+import { OptionRow, SwitchRow } from "@/components/schedule-form-parts";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import {
   filterRequests,
   type HelpChallenge,
   type HelpRequest,
   type HelpTopic,
-  helpMutation,
   type RequestFilters,
   sortRequests,
   validHelpRequest,
@@ -26,11 +27,12 @@ import { useHelpListPrefs } from "@/lib/help-list-prefs";
 import type { RequestSort } from "@/lib/help-list-prefs-types";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { showFailure } from "@/lib/show-failure";
 import { has } from "@/lib/tabs";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
-import { colors, space, type } from "@/theme";
+import { space, type } from "@/theme";
 import { useChallengePicker, useTopicPicker } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
 import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
@@ -46,6 +48,7 @@ export function HelpRequestList({
   totals,
   hasMore = false,
   onClearFilters,
+  onRequest,
 }: {
   own: boolean;
   resource: Pick<HelpResource<{ requests: HelpRequest[] }>, "data" | "loading" | "error" | "load">;
@@ -56,6 +59,7 @@ export function HelpRequestList({
   /** More pages exist: an empty filtered list is not yet "no results". */
   hasMore?: boolean;
   onClearFilters?: () => void;
+  onRequest?: () => void;
 }) {
   const router = useRouter();
   const { t } = useLocale();
@@ -130,7 +134,12 @@ export function HelpRequestList({
         all?.length ? (
           <NoResultsState onClear={onClearFilters} />
         ) : (
-          <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
+          <EmptyState
+            icon="hand.raised"
+            art="help"
+            title={t("helpDeskNoRequests")}
+            action={own && onRequest ? { label: t("helpRequest"), onPress: onRequest } : undefined}
+          />
         )
       ) : null}
       {groupBy === "challenge" ? (
@@ -177,8 +186,6 @@ export function NewHelpRequestScreen() {
   const [preferSponsor, setPreferSponsor] = useState(false);
   const other = topics.length === 0;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [dismissedError, setDismissedError] = useState<Error | null>(null);
   const [created, setCreated] = useState<number | null>(null);
   const prefilled = useRef(false);
   useEffect(() => {
@@ -231,10 +238,9 @@ export function NewHelpRequestScreen() {
   async function send() {
     if (busy) return;
     setBusy(true);
-    setError(null);
     try {
       if (edit) {
-        await helpMutation<HelpRequest>(
+        await apiMutation<HelpRequest>(
           `/api/helpdesk/requests/${encodeURIComponent(edit)}`,
           {
             description: description.trim(),
@@ -249,7 +255,7 @@ export function NewHelpRequestScreen() {
         setCreated(Number(edit));
         return;
       }
-      const request = await helpMutation<HelpRequest>("/api/helpdesk/requests", {
+      const request = await apiMutation<HelpRequest>("/api/helpdesk/requests", {
         description: description.trim(),
         location: location.trim(),
         topicIds: topics.map((topic) => topic.id),
@@ -259,14 +265,13 @@ export function NewHelpRequestScreen() {
       });
       setCreated(request.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void send());
     } finally {
       setBusy(false);
     }
   }
   const topicPicker = useTopicPicker({ selected: topics, onChange: changeTopics, maximum: 5 });
   const challengePicker = useChallengePicker({ selected: challenge, onChange: changeChallenge });
-  const toast = error && error !== dismissedError ? error : null;
   return (
     <RisingFormCard dirty={dirty} onClosed={() => router.back()}>
       <FormCard
@@ -279,15 +284,6 @@ export function NewHelpRequestScreen() {
           </>
         }
         headerBackdrop={<ActivityBackdrop dark rich type={HELP_DESK_TINT} />}
-        notice={(top) =>
-          toast ? (
-            <ErrorToast
-              error={{ message: toast.message || t("helpSaveError") }}
-              onDismiss={() => setDismissedError(toast)}
-              top={top}
-            />
-          ) : null
-        }
         onClose={() => router.back()}
         onSave={() => void submit()}
         saveDisabled={!valid || busy}
@@ -297,7 +293,7 @@ export function NewHelpRequestScreen() {
       >
         <HelpGlassInk>
           {!allowed ? (
-            <Text style={{ ...type.subhead, color: BACKDROP_INK.label }}>{t("helpNoAccess")}</Text>
+            <EmptyState icon="lock.fill" title={t("noAccessTitle")} />
           ) : edit && !original ? (
             <RequestFeedback
               loading={existing.loading && !existing.error}
@@ -307,7 +303,7 @@ export function NewHelpRequestScreen() {
           ) : (
             <>
               {hours.closed ? (
-                <GlassSection>
+                <Section>
                   <View
                     style={{
                       alignItems: "center",
@@ -326,9 +322,9 @@ export function NewHelpRequestScreen() {
                       {helpClosedText(hours.schedule, language, t)}
                     </Text>
                   </View>
-                </GlassSection>
+                </Section>
               ) : null}
-              <GlassSection>
+              <Section>
                 <FormField
                   label={t("helpDetails")}
                   value={description}
@@ -339,14 +335,14 @@ export function NewHelpRequestScreen() {
                 />
                 <Separator inset={space.lg} />
                 <FormField
-                  label={t("helpLocation")}
+                  label={t("helpDeskLocation")}
                   value={location}
                   onChange={setLocation}
                   maxLength={120}
                   disabled={busy}
                 />
-              </GlassSection>
-              <GlassSection>
+              </Section>
+              <Section>
                 <OptionRow
                   icon="tag"
                   label={t("helpCategories")}
@@ -364,17 +360,17 @@ export function NewHelpRequestScreen() {
                   onPress={busy ? undefined : challengePicker.open}
                   value={challenge?.name ?? t("helpNoChallenge")}
                 />
-              </GlassSection>
+              </Section>
               <View style={{ gap: space.sm }}>
-                <GlassSection>
+                <Section>
                   <SwitchRow
                     icon="building.2"
-                    label={t("helpPreferSponsor")}
+                    label={t("helpDeskPreferSponsor")}
                     value={preferSponsor && !!challenge}
                     disabled={busy || !challenge}
                     onChange={setPreferSponsor}
                   />
-                </GlassSection>
+                </Section>
                 <Text
                   style={{
                     ...type.footnote,
@@ -417,15 +413,13 @@ function FormField({
         paddingVertical: multiline ? space.md : 0,
       }}
     >
-      <TextInput
+      <InkTextInput
         accessibilityLabel={label}
         editable={!disabled}
         maxLength={maxLength}
         multiline={multiline}
         onChangeText={onChange}
         placeholder={label}
-        placeholderTextColor={BACKDROP_INK.tertiaryLabel}
-        selectionColor={colors.onBackdrop}
         style={{
           ...type.body,
           color: BACKDROP_INK.label,
