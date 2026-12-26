@@ -7,6 +7,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { recordsToCsv, toCsv } from "../../lib/csv.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause, pageSlice } from "../../lib/pagination.js";
@@ -37,22 +38,6 @@ import {
   readCertificateType,
   recipientMatchesType,
 } from "./types.js";
-
-/**
- * #1083, H8: event_config holds only the current edition's settings; other editions supply their
- * own name and dates but keep the organisation's venue and timezone.
- */
-const EVENT_INFO_SQL = `
-  SELECT CASE WHEN e.event_key IS NULL OR e.event_key = COALESCE(ec.event_key, 'default')
-              THEN ec.name ELSE e.name END AS name,
-         ec.venue_name, ec.timezone,
-         CASE WHEN e.event_key IS NULL OR e.event_key = COALESCE(ec.event_key, 'default')
-              THEN ec.event_starts_at ELSE e.starts_at END AS event_starts_at,
-         CASE WHEN e.event_key IS NULL OR e.event_key = COALESCE(ec.event_key, 'default')
-              THEN ec.event_ends_at ELSE e.ends_at END AS event_ends_at
-    FROM event_config ec
-    LEFT JOIN editions e ON e.event_key = current_edition()
-   WHERE ec.id = 1`;
 
 /** #1083 */
 export interface CertificateSettings {
@@ -202,7 +187,7 @@ function evaluate(
 /** #1083: serializes review decisions, issue and account removal on the subject. */
 async function lockPerson(client: pg.PoolClient, userId: number) {
   const { rows } = await client.query(
-    `SELECT id FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL FOR UPDATE`,
+    `SELECT id FROM users WHERE id = $1 AND account_state = 'active' FOR UPDATE`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found");
@@ -318,8 +303,7 @@ async function eventEndsAt(
   facts?: GateFacts,
 ): Promise<Date | null | undefined> {
   if (facts) return facts.eventEndsAt;
-  const { rows } = await db.query(`SELECT event_ends_at FROM (${EVENT_INFO_SQL}) event_info`);
-  return rows[0]?.event_ends_at;
+  return (await readEventSettings(db, "viewed")).event_ends_at;
 }
 
 /**
@@ -403,15 +387,15 @@ async function readSnapshotPerson(
   const { rows } =
     userId == null
       ? await db.query(
-          `SELECT $1::text AS name, NULL::text AS surname, name AS event_name, venue_name, timezone, event_starts_at, event_ends_at FROM (${EVENT_INFO_SQL}) event_info`,
+          `SELECT $1::text AS name, NULL::text AS surname, name AS event_name, venue_name, timezone, event_starts_at, event_ends_at FROM edition_settings WHERE event_key = current_edition()`,
           [guestName],
         )
       : await db.query(
           `SELECT u.name, u.surname, c.name AS event_name, c.venue_name, c.timezone,
             c.event_starts_at, c.event_ends_at
-       FROM users u CROSS JOIN (${EVENT_INFO_SQL}) c
+       FROM users u JOIN edition_settings c ON c.event_key = current_edition()
       WHERE u.id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
           [userId],
         );
   return rows[0];
@@ -1064,11 +1048,11 @@ async function preloadBulk(
   const [users, event, activities, audience, exempt, presented] = await Promise.all([
     pool.query(
       `SELECT u.id, u.dni, u.name, u.surname FROM users u
-        WHERE u.id = ANY($1::int[]) AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+        WHERE u.id = ANY($1::int[]) AND u.account_state = 'active'`,
       idList,
     ),
     pool.query(
-      `SELECT name AS event_name, venue_name, timezone, event_starts_at, event_ends_at FROM (${EVENT_INFO_SQL}) event_info`,
+      `SELECT name AS event_name, venue_name, timezone, event_starts_at, event_ends_at FROM edition_settings WHERE event_key = current_edition()`,
     ),
     attendedActivitiesFor(pool, userIds, locale),
     roleHolders(userIds, definition.audienceRoleIds),
@@ -1477,7 +1461,7 @@ export async function certificateParticipantsPage(
     `SELECT u.id, u.name, u.surname, un.id AS university_id, un.name AS university_name,
       ${matchesAllTokens("concat_ws(' ', u.name, u.surname, un.name)", "$1")} AS matches
     FROM users u LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
-    WHERE u.account_state='active' AND u.anonymized_at IS NULL
+    WHERE u.account_state='active'
       AND EXISTS (SELECT 1 FROM user_event_access ea WHERE ea.user_id=u.id)
       ${scope}
     ORDER BY u.surname NULLS LAST, u.name, u.id`,
@@ -1571,7 +1555,7 @@ export async function exportCertificateParticipants(
   let csv: string;
   if (options.format === "udc") {
     const { rows: events } = await pool.query(
-      `SELECT name, venue_name, timezone, event_starts_at, event_ends_at FROM (${EVENT_INFO_SQL}) event_info`,
+      `SELECT name, venue_name, timezone, event_starts_at, event_ends_at FROM edition_settings WHERE event_key = current_edition()`,
     );
     const event = events[0];
     if (!event?.event_starts_at || !event.event_ends_at)

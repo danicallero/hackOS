@@ -1,6 +1,7 @@
 "use client";
 
 import { isSimpleEmail } from "@hackos/shared/forms";
+import { intlLocales } from "@hackos/shared/intl";
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { CalendarIcon } from "@phosphor-icons/react/dist/csr/Calendar";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -818,7 +819,7 @@ function LanguageInMenu() {
 
 function LanguageNames({ translated = false }: { translated?: boolean }) {
   const { language } = useLocale();
-  const names = new Intl.DisplayNames(language, { type: "language" });
+  const names = new Intl.DisplayNames(intlLocales(language), { type: "language" });
   return (
     <ul className="w-full max-w-48 divide-y rounded-control border text-sm">
       {LANGS.map((code) => (
@@ -1302,7 +1303,7 @@ function FormRowsDemo({ variant }: { variant: "grouped" | "settings" }) {
   return (
     <div className="w-full max-w-xl">
       <FormRowsVariant value={variant}>
-        <RowGroup title={t("designSystemSampleProperties")}>
+        <RowGroup title={t("propertiesTitle")}>
           <FieldRow id={`${id}-email`} label={t("email")}>
             <Input id={`${id}-email`} type="email" defaultValue="ada@example.com" />
           </FieldRow>
@@ -1383,7 +1384,7 @@ function RowStates() {
   return (
     <Preview className="block space-y-6">
       <div className="max-w-xl">
-        <RowGroup title={t("designSystemSampleProperties")}>
+        <RowGroup title={t("propertiesTitle")}>
           <FieldRow
             id="rows-error"
             label={t("email")}
@@ -1491,7 +1492,7 @@ export const FORM_ROWS_DOC: ComponentDoc = {
     {
       name: "RowGroup title",
       type: "string",
-      sample: "designSystemSampleProperties",
+      sample: "propertiesTitle",
       description: "dsPropFormRowsTitle",
     },
     requiredProp("FieldRow id", "string", "dsPropFormRowsFieldId"),

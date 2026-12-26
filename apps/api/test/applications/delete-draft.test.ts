@@ -50,6 +50,23 @@ describe("discard an application draft (H12)", () => {
     }
   });
 
+  it("keeps the saved answers when a save leaves them out (#2037)", async () => {
+    const app = await getApp();
+    const owner = await createUser();
+    const application = await createApplication();
+    const save = (payload: object) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/applications/${application}/response`,
+        headers: asUser(owner),
+        payload,
+      });
+    expect((await save({})).json().responses).toEqual({});
+    await save({ responses: { motivation: "draft" } });
+    expect((await save({})).json().responses).toEqual({ motivation: "draft" });
+    expect((await save({ responses: {} })).json().responses).toEqual({});
+  });
+
   it("marks only drafts that can no longer be submitted as closed", async () => {
     const app = await getApp();
     const owner = await createUser();

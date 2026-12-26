@@ -3,6 +3,7 @@ import type { AvailabilityInterval, HelpdeskSchedule } from "@hackos/shared/help
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { lockEventSettings, readEventSettings, saveEventSettings } from "../../lib/event-info.js";
 import { BadRequestError, ConflictError } from "../../runtime/errors.js";
 import { suggestedAvailability } from "./helpers.js";
 import type { ScheduleInput } from "./schemas.js";
@@ -40,10 +41,7 @@ function nextChange(rows: Row[], now: Date): Date | null {
 }
 
 export async function eventAccessOnly(db: Queryable = pool): Promise<boolean> {
-  const { rows } = await db.query<{ only: boolean }>(
-    "SELECT helpdesk_event_access_only AS only FROM event_config WHERE id = 1",
-  );
-  return rows[0]?.only ?? true;
+  return (await readEventSettings(db, "viewed")).helpdesk_event_access_only;
 }
 
 export async function getSchedule(db: Queryable = pool): Promise<HelpdeskSchedule> {
@@ -104,11 +102,8 @@ export async function replaceSchedule(
     const accessChanged = accessAfter !== accessBefore;
     if (key(before) === key(windows) && !accessChanged) return false;
     if (accessChanged) {
-      await client.query(
-        `INSERT INTO event_config (id, helpdesk_event_access_only) VALUES (1, $1)
-         ON CONFLICT (id) DO UPDATE SET helpdesk_event_access_only = EXCLUDED.helpdesk_event_access_only`,
-        [accessAfter],
-      );
+      await lockEventSettings(client);
+      await saveEventSettings(client, { helpdesk_event_access_only: accessAfter });
     }
     await client.query("DELETE FROM helpdesk_open_windows WHERE event_key = current_edition()");
     if (windows.length > 0) {

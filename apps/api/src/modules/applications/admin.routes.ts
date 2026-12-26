@@ -19,7 +19,7 @@ import {
   requireRoleAssignmentAuthorityMany,
 } from "../access/role-authority.js";
 import { syncFieldLibraries } from "../form-libraries/service.js";
-import { grantedRoleNameSql } from "./granted-role.js";
+import { grantedRoleNameSql, rolesKeptOnDelete } from "./granted-role.js";
 import { activeLateGrant, lateGrantedFormIds } from "./late-grants.js";
 import type { TemplateField } from "./schemas.js";
 import {
@@ -563,7 +563,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Get one application form",
         description:
-          "Staff read of a single form regardless of window state (H11), including its edition key and attendance classification. Includes `waitlist_enabled` (H11) and `has_confirmed_responses` (H8) — true once any response reached confirmed, meaning further `grants_role_ids` edits only affect future confirmations, not past ones.",
+          "Staff read of a single form regardless of window state (H11), including its edition key and attendance classification. Includes `waitlist_enabled` (H11) and `has_confirmed_responses` (H8) — true once any response reached confirmed, meaning further `grants_role_ids` edits only affect future confirmations, not past ones. `roles_kept_on_delete` lists each role people got from this form and would keep if it were deleted, with how many (`people`).",
         params: idParamSchema,
       },
     },
@@ -572,7 +572,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
         req.params.id,
       ]);
       if (!rows[0]) throw new NotFoundError("Application not found");
-      return rows[0];
+      return { ...rows[0], roles_kept_on_delete: await rolesKeptOnDelete(pool, req.params.id) };
     },
   );
 
@@ -685,7 +685,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Delete an application form",
         description:
-          "Hard-deletes a form and its response records, review rows, form versions, and confirmation tokens (H11). Anonymous retention records deliberately block deletion because they are an irreversible audit boundary.",
+          "Hard-deletes a form and its response records, review rows, form versions, and confirmation tokens (H11). Roles the form granted stay with the people who hold them (H8). Anonymous retention records deliberately block deletion because they are an irreversible audit boundary.",
         params: idParamSchema,
       },
     },
@@ -715,12 +715,6 @@ export function registerAdminRoutes(app: FastifyInstance): void {
           await client.query(`DELETE FROM applicant_reviews WHERE response_id = ANY($1::int[])`, [
             responseIds,
           ]);
-          // A referral can point at a response from this form; clear it before
-          // removing the target response without touching the other form.
-          await client.query(
-            `UPDATE application_responses SET referrer_application_id = NULL WHERE referrer_application_id = ANY($1::int[])`,
-            [responseIds],
-          );
           await client.query(`DELETE FROM application_responses WHERE id = ANY($1::int[])`, [
             responseIds,
           ]);

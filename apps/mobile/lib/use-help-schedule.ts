@@ -31,6 +31,6 @@ export function helpClosedText(
   t: (key: MessageKey, vars?: Record<string, string>) => string,
 ): string {
   return schedule?.nextChangeAt
-    ? t("helpClosedOpens", { date: shortMoment(schedule.nextChangeAt, language) })
-    : t("helpClosed");
+    ? t("helpDeskClosedOpens", { date: shortMoment(schedule.nextChangeAt, language) })
+    : t("helpDeskClosed");
 }

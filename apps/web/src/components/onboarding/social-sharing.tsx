@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
@@ -142,7 +143,7 @@ function captionDates(
   const end = new Date(dates.end);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
   const part = (date: Date, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(language, { ...options, timeZone: dates.timezone }).format(date);
+    dateFormat(language, { ...options, timeZone: dates.timezone }).format(date);
   const copy = copyFragments[language];
   const startMonth = part(start, { month: "long" });
   const endMonth = part(end, { month: "long" });
@@ -975,11 +976,19 @@ export function SocialSharing({
     (target: string, network: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
       event.preventDefault();
       // The text is copied while this page still has focus, then the image is saved.
-      void navigator.clipboard?.writeText(caption).catch(() => undefined);
+      const copying = navigator.clipboard?.writeText(caption).then(
+        () => true,
+        () => false,
+      );
       const saved = saveAsFile();
       setActed(true);
-      toast.success(saved ? text("networkReady", { network }) : copy.copied, {
-        compactTitle: network,
+      void Promise.resolve(copying ?? false).then((copied) => {
+        if (saved && copied) {
+          toast.success(text("networkReady", { network }), { compactTitle: network });
+          return;
+        }
+        const failures = [!saved && copy.downloadFailed, !copied && copy.copyFailed];
+        toast.error(failures.filter(Boolean).join(" "), network);
       });
       // The tab is opened inside the click so a pop-up blocker allows it.
       if (!window.open(target, "_blank", "noopener,noreferrer")) window.location.assign(target);

@@ -1,6 +1,7 @@
 "use client";
 
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
@@ -163,7 +164,7 @@ export function SlotAssignment({
 }: {
   assignment: ReturnType<typeof useSlotAssignment>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { claim, companies, enterpriseId, activityId } = assignment;
   // The holder stays selectable while options load or if no longer listed.
   const options = companies ?? [];
@@ -228,7 +229,7 @@ export function SlotAssignment({
                 <SelectItem value="none">{t("sponsorSlotPending")}</SelectItem>
                 {activities.map((activity) => (
                   <SelectItem key={activity.id} value={String(activity.id)}>
-                    {activity.title}
+                    {resolveScheduleText(activity.content, language).title}
                   </SelectItem>
                 ))}
               </SelectContent>

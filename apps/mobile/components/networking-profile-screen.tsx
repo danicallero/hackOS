@@ -1,3 +1,5 @@
+import { OWN_CV_PATH, previewWithDraft } from "@hackos/shared/guided-profile";
+import { invalidSocialIds } from "@hackos/shared/social-links";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, StyleSheet, Text, View } from "react-native";
@@ -20,12 +22,11 @@ import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutor
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
+import { FILL } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
-import { fetchGithubAccount, type GithubAccount, linkGithubAccount } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
 import type { MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -36,21 +37,21 @@ import {
   draftFromProfile,
   fetchNetworkingProfile,
   HEADLINE_MAX,
-  invalidSocialIds,
   LOCATION_MAX,
   type NetworkingDraft,
   type NetworkingProfile,
-  OWN_CV_PATH,
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
+import { useGithubLink } from "@/lib/use-github-link";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
-import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, pressed, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
@@ -98,14 +99,13 @@ export default function NetworkingProfileScreen() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
   const [loadError, setLoadError] = useState<Error | null>(null);
-  const [githubAccount, setGithubAccount] = useState<GithubAccount | null>(null);
-  const [linkingGithub, setLinkingGithub] = useState(false);
+  const github = useGithubLink();
   const focused = useIsFocused();
   const tutorial = useFirstVisitTutorial({
     name: "profile-visibility",
     userId: me?.id,
     ready: draft !== null,
-    interrupted: !focused || explaining || previewing || cvBusy !== null || linkingGithub,
+    interrupted: !focused || explaining || previewing || cvBusy !== null || github.linking,
   });
   const profileRef = useRef<NetworkingProfile | null>(null);
   // One key per pending change set, so a retried save replays instead of re-applying.
@@ -153,28 +153,13 @@ export default function NetworkingProfileScreen() {
       latest.current = draftFromProfile(next);
       setDraft(latest.current);
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+      setLoadError(toError(cause));
     }
   }, [showStored]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  // The linked account is read on its own: the card omits it while hidden (#934).
-  const github = useRead(fetchGithubAccount, setGithubAccount);
-  async function linkGithub(selectAccount: boolean) {
-    setLinkingGithub(true);
-    try {
-      if (await linkGithubAccount(selectAccount)) await github.retry();
-    } catch (cause) {
-      showFailure(cause, apiErrorText(cause, t, t("networkingGithubLinkError")), () => {
-        void linkGithub(selectAccount);
-      });
-    } finally {
-      setLinkingGithub(false);
-    }
-  }
 
   // Publishing the help desk profile (its own page) also shares this one: re-read on return.
   const settled = useRef(false);
@@ -282,7 +267,7 @@ export default function NetworkingProfileScreen() {
     // Not disabled while one is on its way: dimming and back reads as a flicker.
     if (sharing.current) return;
     if (!directoryVisible) return share(false);
-    alert(t("networkingShare"), t("networkingAudience"), [
+    alert(t("publicProfileVisible"), t("networkingAudience"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("networkingShareAction"), onPress: () => share(true) },
     ]);
@@ -338,30 +323,11 @@ export default function NetworkingProfileScreen() {
     cv.open(fullName, OWN_CV_PATH);
   }
 
-  function shownName(form: NetworkingDraft) {
-    const surname = me?.surname ?? "";
-    return form.showSurname || !surname
-      ? fullName
-      : `${me?.name ?? ""} ${Array.from(surname)[0]}.`.trim();
-  }
-
   function scannedEntry(current: NetworkingProfile, form: NetworkingDraft): DirectoryEntry {
     return {
-      ...current.preview,
-      displayName: shownName(form),
-      photoUrl: form.showPhoto ? (me?.image ?? null) : null,
-      headline: form.headline.trim() || null,
-      bio: form.bio.trim() || null,
-      locationNote: form.locationNote.trim() || null,
+      ...previewWithDraft(current, form, me),
       ...(helperProfile ? { helpTopics: helperProfile.topics } : {}),
-      socials: [
-        ...(form.showGithub
-          ? current.preview.socials.filter((link) => link.kind === "github")
-          : []),
-        ...form.socials.filter((link) => link.kind !== "github" && link.url.trim()),
-      ],
-      ...(form.showProject ? knownProjects.current : { projects: [], challenges: [] }),
-      cvUrl: form.shareCv ? OWN_CV_PATH : null,
+      ...(form.showProject ? knownProjects.current : {}),
     };
   }
 
@@ -428,7 +394,7 @@ export default function NetworkingProfileScreen() {
       </View>
     );
 
-    const displayName = shownName(form);
+    const { displayName } = previewWithDraft(current, form, me);
     return (
       <ProfileCard
         data={{
@@ -469,13 +435,13 @@ export default function NetworkingProfileScreen() {
               <SocialLinksEditor
                 links={form.socials}
                 github={
-                  githubAccount
+                  github.account
                     ? {
-                        ...githubAccount,
+                        ...github.account,
                         shown: form.showGithub,
                         onShown: (showGithub) => update({ showGithub }),
-                        onLink: (selectAccount) => void linkGithub(selectAccount),
-                        linking: linkingGithub,
+                        onLink: (selectAccount) => void github.link(selectAccount),
+                        linking: github.linking,
                       }
                     : undefined
                 }
@@ -497,18 +463,27 @@ export default function NetworkingProfileScreen() {
           onSurnameShared: (showSurname) => update({ showSurname }),
           projectsShared: form.showProject,
           onProjectsShared: (showProject) => update({ showProject }),
-          projectsPlaceholder: t("networkingShowProject"),
+          projectsPlaceholder: t("publicProfileShowProject"),
           participant: attendsAsParticipant(me),
         }}
       />
     );
   }
 
+  const sharingState = t(profile?.directoryVisible ? "networkingShared" : "networkingNotShared");
   const shareBand = Math.max(space.lg, insets.bottom) + SHARE_PANEL_ROOM;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <RisingFormCard dirty={held} onClosed={leave}>
         <FormCard
+          action={
+            profile && draft
+              ? {
+                  label: t("networkingPreview"),
+                  onPress: () => setPreviewing(true),
+                }
+              : undefined
+          }
           ambient={
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <ActivityBackdrop dark type="workshop" vivid />
@@ -551,41 +526,12 @@ export default function NetworkingProfileScreen() {
                       paddingVertical: space.sm,
                     }}
                   >
-                    <TitleLine
-                      style={{ flex: 1 }}
-                      trailing={
-                        <PressableFeedback
-                          accessibilityRole="button"
-                          feedback="opacity"
-                          haptic="light"
-                          hitSlop={10}
-                          onPress={() => setPreviewing(true)}
-                          style={{
-                            justifyContent: "center",
-                            minHeight: 44,
-                            paddingHorizontal: space.xs,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              ...type.footnote,
-                              color: colors.onBackdrop,
-                              fontWeight: "600",
-                            }}
-                          >
-                            {t("networkingPreview")}
-                          </Text>
-                        </PressableFeedback>
-                      }
-                    >
-                      <Text style={{ ...type.body, color: colors.onBackdrop }}>
-                        {t("networkingShare")}
-                      </Text>
+                    <View style={FILL}>
                       <Text
-                        accessibilityLiveRegion="polite"
-                        style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                        style={{ ...type.body, color: colors.onBackdrop }}
                       >
-                        {t(profile.directoryVisible ? "networkingShared" : "networkingNotShared")}
+                        {t("publicProfileVisible")}
                       </Text>
                       <PressableFeedback
                         accessibilityRole="button"
@@ -595,7 +541,13 @@ export default function NetworkingProfileScreen() {
                         style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
                       >
                         <Text
-                          style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}
+                          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                          style={{
+                            ...type.footnote,
+                            color: colors.onBackdrop,
+                            flexShrink: 1,
+                            fontWeight: "600",
+                          }}
                         >
                           {t("networkingShareMore")}
                         </Text>
@@ -606,9 +558,18 @@ export default function NetworkingProfileScreen() {
                           tintColor={colors.onBackdrop}
                         />
                       </PressableFeedback>
-                    </TitleLine>
+                    </View>
+                    {/* The switch says the same in its name. */}
+                    <Text
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                      style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                    >
+                      {sharingState}
+                    </Text>
                     <AppSwitch
-                      accessibilityLabel={t("networkingShare")}
+                      accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
                       value={Boolean(draft.directoryVisible)}
                       disabled={uploading}
                       onValueChange={changeSharing}
@@ -641,7 +602,7 @@ export default function NetworkingProfileScreen() {
                   }}
                 >
                   <Text style={{ ...type.headline, color: colors.onBackdrop }}>
-                    {t("networkingShare")}
+                    {t("publicProfileVisible")}
                   </Text>
                   {NOTICE.map((point) => (
                     <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>

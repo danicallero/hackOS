@@ -56,7 +56,7 @@ jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
 jest.mock("@/lib/auth-client", () => ({ authClient: { getCookie: () => null } }));
 jest.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({ language: "en", t: (key: string) => key }),
 }));
@@ -114,6 +114,16 @@ describe("WalletScreen offline ticket (H28)", () => {
     expect(mockReadCachedValue).toHaveBeenCalledWith("user:7:wallet");
     expect(screen.getByTestId("wallet-qr")).toHaveTextContent("cached-ticket-token");
     expect(screen.queryByText("loading")).toBeNull();
+  });
+
+  it.each([
+    ["ticket", "cached-ticket-token"],
+    ["badge", "BADGE-7"],
+  ] as const)("shows the code of the %s, never the other one", async (purpose, code) => {
+    mockApiFetch.mockResolvedValue({ ...cachedTicket, badgeId: "BADGE-7" });
+    mockReadCachedValue.mockResolvedValue(null);
+    await renderMobile(<WalletScreen onStage={mockOnStage} initialPurpose={purpose} />);
+    expect((await screen.findByTestId("wallet-qr")).props.children).toBe(code);
   });
 
   it("shows loading when nothing is cached yet", async () => {

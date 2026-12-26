@@ -81,7 +81,7 @@ export default async function GalleryPage({
     const closed = galleryClosedNotice(error, copy, language);
     return (
       <PageLayout width="workspace">
-        <GalleryRefresh />
+        <GalleryRefresh language={language} />
         <ProjectsSectionHeader />
         {closed ? (
           <GalleryClosed title={closed} />
@@ -96,7 +96,7 @@ export default async function GalleryPage({
 
   return (
     <PageLayout width="workspace">
-      <GalleryRefresh />
+      <GalleryRefresh language={language} />
       <ProjectsSectionHeader />
       <GalleryToolbar
         search={query.search ?? ""}
