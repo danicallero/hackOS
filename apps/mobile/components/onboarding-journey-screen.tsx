@@ -46,6 +46,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useMeContext } from "@/lib/me-context";
+import { publishMentorProfile } from "@/lib/mentor-profile";
 import {
   draftFromProfile,
   fetchNetworkingProfile,
@@ -988,7 +989,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
       if (!opened.current) return;
       return afterReturn(() =>
         apiFetch<{ published: boolean }>("/api/me/helper-profile").then((profile) => {
-          if (profile.published) void decide.answer("complete");
+          if (profile.published) void decide.answer("complete", () => publishMentorProfile(true));
         }),
       );
     }, [decide.answer]),
