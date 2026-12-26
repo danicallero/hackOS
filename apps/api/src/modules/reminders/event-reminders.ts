@@ -22,7 +22,7 @@ export async function readEventReminder(db: Queryable): Promise<EventReminder | 
 
 async function assertSchedulable(client: Queryable, scheduledAt: Date): Promise<void> {
   const event = await client.query(
-    "SELECT name, event_starts_at, now() AS clock FROM event_config WHERE id = 1",
+    "SELECT name, event_starts_at, now() AS clock FROM edition_settings WHERE is_current",
   );
   const saved = event.rows[0];
   if (!saved?.name?.trim() || !saved.event_starts_at)
@@ -99,7 +99,7 @@ export async function runEventRemindersOnce(): Promise<number> {
     let recipients = 0;
     if (rows.length === 0) return recipients;
     const event = await client.query(
-      "SELECT name, event_starts_at > now() AS upcoming FROM event_config WHERE id = 1",
+      "SELECT name, event_starts_at > now() AS upcoming FROM edition_settings WHERE is_current",
     );
     for (const reminder of rows) {
       if (!event.rows[0]?.name?.trim() || !event.rows[0]?.upcoming) {
@@ -118,7 +118,7 @@ export async function runEventRemindersOnce(): Promise<number> {
       const inserted = await client.query(
         `INSERT INTO notification_outbox (user_id, category, channel, payload)
         SELECT u.id, 'event.reminder', 'email', jsonb_build_object('template', 'event.reminder', 'vars', jsonb_build_object('reminderId', $1::integer))
-          FROM users u WHERE u.account_state = 'active' AND u.anonymized_at IS NULL AND NOT u.is_test_account
+          FROM users u WHERE u.account_state = 'active' AND NOT u.is_test_account
           AND EXISTS (SELECT 1 FROM user_event_access a WHERE a.user_id = u.id)
           FOR SHARE OF u`,
         [reminder.id],

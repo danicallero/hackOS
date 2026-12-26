@@ -43,20 +43,22 @@ describe("shared schedule form (#1001)", () => {
     ).toEqual({
       values: { ...values, title: "Title" },
       translations: { en: { title: "English" } },
+      changes: { en: { title: "English" } },
     });
     expect(values.title).toBe("  Title  ");
   });
   it("promotes the first filled translation and removes it from translations", () => {
-    const values = { ...scheduleItemToForm(item, "gl"), title: " " };
+    const values = { ...scheduleItemToForm(item, "es"), title: " ", description: " Solo " };
+    const translations = { en: { title: "Name" }, es: { description: "Solo" } };
     expect(
       prepareScheduleSubmission(values, {
-        es: { title: " ", description: " ignored " },
         gl: { title: " Nome ", description: " Texto " },
         en: { title: " Name " },
       }),
     ).toEqual({
       values: { ...values, title: "Nome", description: "Texto", titleLanguage: "gl" },
-      translations: { es: { description: "ignored" }, en: { title: "Name" } },
+      translations,
+      changes: translations,
     });
     expect(
       prepareScheduleSubmission(values, { en: { description: "Only description" } }),

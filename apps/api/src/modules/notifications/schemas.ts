@@ -1,3 +1,4 @@
+import { AUDIT_AREAS } from "@hackos/shared/audit-events";
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { z } from "zod";
 
@@ -67,30 +68,24 @@ export const notificationIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-const announcementBodyObjectSchema = z.object({
+const announcementFieldsSchema = z.object({
   title: z.string().min(1).max(200),
   body: z.string().min(1),
-  translations: z
-    .object({
-      es: z.object({ title: z.string().min(1).max(200), body: z.string().min(1) }).optional(),
-      gl: z.object({ title: z.string().min(1).max(200), body: z.string().min(1) }).optional(),
-      en: z.object({ title: z.string().min(1).max(200), body: z.string().min(1) }).optional(),
-    })
-    .optional()
-    .default({}),
-  notifyUsers: z.boolean().optional().default(false),
-  screenPlacement: z.enum(["none", "embedded", "fullscreen"]).optional().default("none"),
+  translations: z.object({
+    es: z.object({ title: z.string().min(1).max(200), body: z.string().min(1) }).optional(),
+    gl: z.object({ title: z.string().min(1).max(200), body: z.string().min(1) }).optional(),
+    en: z.object({ title: z.string().min(1).max(200), body: z.string().min(1) }).optional(),
+  }),
+  notifyUsers: z.boolean(),
+  screenPlacement: z.enum(["none", "embedded", "fullscreen"]),
   publishAt: z.iso.datetime({ offset: true }).nullable().optional(),
   expiresAt: z.iso.datetime({ offset: true }).nullable().optional(),
-  roleIds: z.array(z.number().int().positive()).max(100).optional().default([]),
-  intoleranceIds: z.array(z.number().int().positive()).max(100).optional().default([]),
-  recipientUserIds: z.array(z.number().int().positive()).optional().default([]),
-  channels: z
-    .array(notificationChannelSchema)
-    .min(1)
-    .optional()
-    .default(["in_app", "email", "push"]),
+  roleIds: z.array(z.number().int().positive()).max(100),
+  intoleranceIds: z.array(z.number().int().positive()).max(100),
+  recipientUserIds: z.array(z.number().int().positive()),
+  channels: z.array(notificationChannelSchema).min(1),
 });
+const announcementFields = announcementFieldsSchema.shape;
 
 const targetingExclusivityRefine = (v: {
   roleIds?: number[];
@@ -107,7 +102,16 @@ const screenNoSpecificRecipientsRefine = (v: {
   recipientUserIds?: number[];
 }): boolean => !(v.screenPlacement && v.screenPlacement !== "none" && v.recipientUserIds?.length);
 
-export const announcementBodySchema = announcementBodyObjectSchema
+export const announcementBodySchema = announcementFieldsSchema
+  .extend({
+    translations: announcementFields.translations.default({}),
+    notifyUsers: announcementFields.notifyUsers.default(false),
+    screenPlacement: announcementFields.screenPlacement.default("none"),
+    roleIds: announcementFields.roleIds.default([]),
+    intoleranceIds: announcementFields.intoleranceIds.default([]),
+    recipientUserIds: announcementFields.recipientUserIds.default([]),
+    channels: announcementFields.channels.default(["in_app", "email", "push"]),
+  })
   .strict()
   .refine(targetingExclusivityRefine, {
     message: "Choose either role/dietary targeting or specific recipients, not both",
@@ -122,7 +126,8 @@ export const announcementBodySchema = announcementBodyObjectSchema
     path: ["recipientUserIds"],
   });
 
-export const announcementUpdateBodySchema = announcementBodyObjectSchema
+/** H50: `.partial()` keeps `.default(...)`, so the defaults live only in the create schema. */
+export const announcementUpdateBodySchema = announcementFieldsSchema
   .partial()
   .strict()
   .refine(targetingExclusivityRefine, {
@@ -163,8 +168,21 @@ export const auditQuerySchema = z.object({
   actorId: z.coerce.number().int().optional(),
   subjectUserId: z.coerce.number().int().optional(),
   userId: z.coerce.number().int().optional(),
-  actorQuery: z.string().optional(),
+  actorQuery: z.string().trim().max(200).optional(),
+  search: z.string().trim().max(200).optional(),
+  area: z.enum(AUDIT_AREAS).optional(),
   action: z.string().optional(),
+  /** "role:assign_user,role:remove_user" */
+  events: z
+    .string()
+    .max(4000)
+    .transform((value) =>
+      value.split(",").flatMap((pair) => {
+        const [entityType, action] = pair.split(":");
+        return entityType && action ? [{ entityType, action }] : [];
+      }),
+    )
+    .optional(),
   dateFrom: z.iso.datetime({ offset: true }).optional(),
   dateTo: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),

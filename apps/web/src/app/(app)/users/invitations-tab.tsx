@@ -235,9 +235,7 @@ export function InvitationsScreen({
     setExpiring(true);
     try {
       if (selected.source === "email") await api.post(`/api/invites/${selected.id}/expire`);
-      else if (selected.source === "user-link")
-        await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
-      else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
+      else await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       held.hold({ ...selected, status: selected.source === "email" ? "expired" : "withdrawn" });
       setSelected(null);
       setConfirmingExpire(null);

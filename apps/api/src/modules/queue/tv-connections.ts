@@ -64,7 +64,7 @@ WITH ed AS MATERIALIZED (
     FROM users u
     JOIN user_public_profiles p ON p.user_id = u.id AND p.directory_visible
    WHERE u.is_test_account = false
-     AND u.account_state = 'active' AND u.anonymized_at IS NULL
+     AND u.account_state = 'active'
      AND EXISTS (
        SELECT 1 FROM user_roles ur
        JOIN roles r ON r.id = ur.role_id

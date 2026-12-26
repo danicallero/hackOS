@@ -23,7 +23,6 @@ export interface QueueEntry {
   status: QueueStatus | string;
   position: number | null;
   /** @deprecated Always 0: nothing writes it, and the call order ignores it (H29). Do not use it. */
-  priority: number;
   call_count: number;
   called_at: string | null;
   room_entered_at?: string | null;
@@ -35,6 +34,8 @@ export interface QueueEntry {
   precalled_at: string | null;
   /** Only on room queue projections. */
   eta_minutes?: number | null;
+  /** H30: only on waiting entries of the queue reads. */
+  rest_ends_at?: string | null;
   created_at: string;
   updated_at: string;
   repo_name?: string;
@@ -67,7 +68,6 @@ interface RoomQueueState {
   room_id: number;
   is_paused: boolean;
   max_in_waiting_area: number;
-  started_at: string | null;
   updated_at: string;
 }
 
@@ -76,9 +76,10 @@ export interface QueueSettings {
   handoff_buffer_minutes: number;
   schedule_start_at: string | null;
   schedule_end_at: string | null;
+  /** H20: from when teams choose when to present; null, from the creation of the project. */
+  wish_opens_at: string | null;
   pre_call_notification_eta_minutes: number;
   called_too_long_threshold_minutes: number;
-  requeue_prompt_default: "top" | "bottom" | "ask";
 }
 
 /** H41 */
@@ -140,9 +141,9 @@ export interface ChallengeProgress {
 // H39
 export interface RoomPace {
   estimatedCycleMinutes?: number;
-  /** H32 */
-  configuredPreparationSeconds?: number;
-  configuredPresentationSeconds?: number | null;
+  /** H32, H39: as set, never measured or shortened. */
+  configuredPreparationSeconds: number;
+  configuredPresentationSeconds: number;
   judgingClosesAt?: string | null;
   estimatedFinishAt?: string | null;
   exceedsJudgingClose?: boolean;
@@ -168,12 +169,24 @@ export interface QueueGroup {
   enterpriseLogoUrl: string | null;
   enterpriseLogoNegativeUrl: string | null;
   displayName: string;
-  maxInWaitingArea: number | null;
-  challenges: Array<{ id: number; title: string }>;
-  rooms: Array<LocalizedRoom & { id: number }>;
+  /** H46: teams waiting at the door of each room without a value of its own. */
+  maxInWaitingArea: number;
+  /** H39: what the queue applies: its shortest presentation and its longest preparation. */
+  presentationSeconds: number;
+  preparationSeconds: number;
+  challenges: Array<{
+    id: number;
+    title: string;
+    presentationSeconds: number;
+    preparationSeconds: number;
+  }>;
+  rooms: Array<LocalizedRoom & { id: number; maxInWaitingArea: number | null }>;
   criteria: Question[] | null;
   /** A team in two of its challenges counts once. */
   teams: number;
+  /** H40: the judging desk's figures; the total keeps withdrawn and disqualified teams. */
+  evaluatedTeams: number;
+  totalTeams: number;
   shared: boolean;
   /** From the first evaluation on, merging, splitting and editing the merged form are refused. */
   evaluationStarted: boolean;
@@ -205,6 +218,7 @@ export interface QueueGroupQueue {
     status: QueueStatus;
     position: number | null;
     called_at: string | null;
+    rest_ends_at?: string | null;
     assigned_room_id: number | null;
     room_name: string | null;
     room_name_i18n?: I18nText | null;
@@ -241,7 +255,7 @@ export const splitQueueGroup = (enterpriseId: number, queueGroupId: number) =>
 
 export const updateQueueGroup = (
   queueGroupId: number,
-  body: { displayName?: string; criteria?: Question[]; maxInWaitingArea?: number | null },
+  body: { displayName?: string; criteria?: Question[]; maxInWaitingArea?: number },
 ) => api.patch<QueueGroup>(`/api/queue/groups/${queueGroupId}`, body);
 
 export const getAssignableRooms = (enterpriseId: number) =>
@@ -281,6 +295,8 @@ export interface RepoChallenge {
   position: number | null;
   called_at: string | null;
   eta_minutes: number | null;
+  /** H30 */
+  rest_ends_at?: string | null;
   room_id: number | null;
   room_name: string | null;
   room_name_i18n?: I18nText | null;
@@ -369,8 +385,13 @@ export const getQueueSettings = () => api.get<QueueSettings>("/api/queue/setting
 // Without a caller key `apiFetch` mints an intent-stable one for every mutation (#995).
 const idem = (key?: string) => (key ? { headers: { "Idempotency-Key": key } } : undefined);
 
-export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number) =>
+/** H46: null returns the room to its queue's value. */
+export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number | null) =>
   api.patch(`/api/queue/rooms/${roomId}/state`, { maxInWaitingArea });
+
+/** H35: the answer names the rooms that changed. */
+export const switchAllRooms = (action: "pause" | "resume", idempotencyKey: string) =>
+  api.post<{ roomIds: number[] }>(`/api/queue/rooms/${action}-all`, {}, idem(idempotencyKey));
 
 export const pauseRoom = (roomId: number, idempotencyKey?: string) =>
   api.post(`/api/queue/rooms/${roomId}/pause`, {}, idem(idempotencyKey));
@@ -385,29 +406,22 @@ type RoomBody = RoomTexts & { enterpriseId?: number | null };
 
 export const createRoom = (body: RoomBody, idempotencyKey?: string) =>
   api.post<Room>("/api/queue/rooms", { ...body }, idem(idempotencyKey));
-export const updateRoom = (roomId: number, body: Partial<RoomBody & Pick<Room, "status">>) =>
+export const updateRoom = (roomId: number, body: Partial<RoomBody>) =>
   api.patch<Room>(`/api/queue/rooms/${roomId}`, body);
 export const deleteRoom = (roomId: number) => api.delete(`/api/queue/rooms/${roomId}`);
 export const updateQueueSettings = (body: {
   handoffBufferMinutes?: number;
   scheduleStartAt?: string | null;
   scheduleEndAt?: string | null;
+  wishOpensAt?: string | null;
   preCallNotificationEtaMinutes?: number;
   calledTooLongThresholdMinutes?: number;
-  requeuePromptDefault?: QueueSettings["requeue_prompt_default"];
 }) => api.patch<QueueSettings>("/api/queue/settings", body);
 export const listQueueGroups = () =>
   api.get<{ groups: QueueGroup[] }>("/api/queue/groups").then((r) => r.groups);
 /** H46 */
 export const listEnterprises = () =>
   api.get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises").then((r) => r.enterprises);
-export const enqueueAllChallengeQueues = (idempotencyKey?: string) =>
-  api.post<{
-    challenges: Array<{ challengeId: number; inserted: number; alreadyQueued: number }>;
-    inserted: number;
-    alreadyQueued: number;
-  }>("/api/queue/challenges/enqueue-all", {}, idem(idempotencyKey));
-
 interface QueueGenerationResult {
   challenges: Array<{
     challengeId: number;
@@ -419,6 +433,44 @@ interface QueueGenerationResult {
   revived: number;
   alreadyQueued: number;
 }
+
+export const generateAllQueues = () =>
+  api.post<QueueGenerationResult>("/api/queue/challenges/enqueue-all", {});
+
+/** H29: how the last draw of the places went. */
+export interface QueueDraw {
+  id: number;
+  teams: number;
+  wishes: { asked: number; met: number };
+  tightTeams: number;
+  longWaitTeams: number;
+  /** The rooms or the times have changed since; the figures already count the new ones. */
+  outdated: boolean;
+}
+
+/** H29, H39: when each queue ends with the rooms it has, until the first team is called. */
+export interface QueuePlan {
+  queues: {
+    queueGroupId: number;
+    teams: number;
+    rooms: number;
+    freeRooms: number;
+    minutes: number;
+    finishesAt: string | null;
+    endsLate: boolean;
+    roomsNeeded: number | null;
+  }[];
+  last: { queueGroupId: number; roomsToCatchUp: number } | null;
+}
+
+export const getQueueDraw = () =>
+  api.get<{ canRedraw: boolean; plan: QueuePlan | null; draw: QueueDraw | null }>(
+    "/api/queue/draw",
+  );
+
+/** `drawId` is the draw on screen, so a newer one is never thrown away unseen. */
+export const redrawQueues = (drawId: number) =>
+  api.post<QueueGenerationResult>("/api/queue/draw/redo", { drawId });
 
 export const generateQueue = (queueGroupId: number) =>
   api.post<QueueGenerationResult>(`/api/queue/groups/${queueGroupId}/generate`, {});

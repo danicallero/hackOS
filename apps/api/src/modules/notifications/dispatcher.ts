@@ -46,7 +46,7 @@ type RowOutcome = "sent" | "failed" | "parked" | "superseded";
 
 type LeasedRow = OutboxRow & { leased_until: string };
 
-const ACTIVE_USER = "u.account_state = 'active' AND u.anonymized_at IS NULL";
+const ACTIVE_USER = "u.account_state = 'active'";
 
 type Lane = "operational" | "promotional";
 

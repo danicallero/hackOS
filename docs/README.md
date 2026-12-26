@@ -36,7 +36,8 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 | [API reference](./api-reference.md) | What each `apps/api` module owns and the conventions shared by all of them |
 | API modules | [access](./api/access.md), [applications](./api/applications.md), [errors](./api/errors.md), [identity](./api/identity.md), [logistics](./api/logistics.md), [notifications](./api/notifications.md), [projects-and-queue](./api/projects-and-queue.md), [realtime](./api/realtime.md), [reporting](./api/reporting.md), [sponsors](./api/sponsors.md) |
 | [Architecture & infrastructure](./architecture.md) | Services, network boundary, state ownership, scaling and the big decisions |
-| [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |
+| [Database](./database-schema.md) | Where each thing is stored, which table is the truth, what every table is and the rules that surprise |
+| [Changing the schema](./schema-changes.md) | Migrations step by step, and how to change tables while older versions are running |
 | [Design system, UI & UX](./DESIGN.md) | Cross-surface principles, domain states, accessibility and copy rules |
 | [Web design rules](./design-web.md) | Edition, tokens, brand, layout, overlays and other web rules |
 | [Mobile design rules](./design-mobile.md) | Component contract, tokens, editors, wallet, Live Activities |
@@ -72,10 +73,10 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
 | [Campaigns](./campaigns.md) | Campaigns per edition, their versioned pieces, uploaded images and videos, background renders, deliveries with their approval, email content and its images, and permissions (#1420) |
 | [Campaign rendering](./campaign-render.md) | The render contract, the six formats, the HyperFrames command line, the template lab and the render worker with its protocol (#1420) |
-| [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, options, exclusions and headcounts |
+| [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, exclusions and headcounts |
 | [Content reports](./content-reports.md) | Reports of projects and profiles, and the organizer inbox (H18) |
 | [Duplicate applications](./duplicate-applications.md) | Finding one person's two applications, merge proposals and the applicant's choice (H13, H54) |
-| [Event config & Wallet pass](./event-config-wallet.md) | The `event_config` singleton, pass rendering and the scoped-token page |
+| [Event config & Wallet pass](./event-config-wallet.md) | The settings of each edition, pass rendering and the scoped-token page |
 | [Event diary](./diary.md) | Saving people and sponsor stands by scan, privacy rules, stand tags (#935) |
 | [GitHub activity](./github-activity.md) | Repo linking through the GitHub App, activity tracking, TV ranking |
 | [Help desk](./help-desk.md) | Helper profiles, availability, routing, claims, coverage (H61–H67) |

@@ -11,7 +11,6 @@ import {
   createUserWithCapabilities,
   useTestApp,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 type Row = { userId?: number; id?: number; photoUrl: string | null };
 
@@ -51,7 +50,6 @@ async function member(photo: "shared" | "private" | "none") {
 
 beforeEach(async () => {
   app = await getApp();
-  await seedEventConfig(pool);
   const { rows } = await pool.query(
     `INSERT INTO enterprises (name, visibility) VALUES ('Acme', 'visible') RETURNING id`,
   );

@@ -45,7 +45,6 @@ whether the route is Better Auth's own or this app's.
 | university proposal | `POST /api/public/universities/propose` | 5/hour, plus one active suggestion | authenticated user id | fixed |
 | degree proposal | `POST /api/public/degrees/propose` | 5/hour, plus one active suggestion | authenticated user id | fixed |
 | scan | `POST /api/accreditation/{check-in,check-in-user,rotate,remove}`, `POST /api/presence/scan` | 120/min (default) | staff user id | `RATE_LIMIT_SCAN_MAX`, `RATE_LIMIT_SCAN_WINDOW_SECONDS` |
-| meal-batch | `POST /api/activities/:id/meal-scans/batch` | 60/min (default), per **request** (each carries up to 100 scans) | staff user id | `RATE_LIMIT_MEAL_BATCH_MAX`, `RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS` |
 | snapshot | `GET /api/scanner/snapshot` | 20/min (default) | staff user id | `RATE_LIMIT_SNAPSHOT_MAX`, `RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS` |
 | unsubscribe page | `POST /api/unsubscribe`, `POST /api/unsubscribe/undo` | 30/min, shared | client IP | fixed |
 | one-click unsubscribe | `POST /api/unsubscribe/:token` | 10/min per link; 600/min per IP | SHA-256 of the token; client IP | fixed: mail providers send every request from a few addresses (#1420) |
@@ -77,10 +76,10 @@ code review, the same way `MAIL_PROVIDER` is a deploy-time mail setting rather
 than a runtime toggle (`config.ts`) — not something an ops env var can loosen
 casually.
 
-**Operational (scan/meal-batch/snapshot) limits are env-configurable**
+**Operational (scan/snapshot) limits are env-configurable**
 because event-day throughput needs may genuinely require live tuning without
 a redeploy — see `docs/big-event-readiness.md` for the same reasoning applied
-to `DB_POOL_MAX`. All three are per **authenticated staff user**, not IP:
+to `DB_POOL_MAX`. Both are per **authenticated staff user**, not IP:
 multiple scanner devices legitimately share one staff login, and multiple
 staff commonly share one venue IP, so IP-keying would be either too loose
 (shared devices) or wrongly collective (shared venue network). The `scan`
@@ -91,21 +90,18 @@ given staff member, not a separate budget per route.
 
 The reference event has 1,000 participants and 30 scanners, each signed in
 with a different staff account. The load generator shares one client IP.
-In one 60-second window, four online waves each send one
-accreditation, one presence scan, and one single-item meal batch per device.
-Four full-roster snapshot waves run 15 seconds apart, matching the native
-scanner's polling interval. Each device offsets its online traffic within
-the first five seconds of each wave. At second 51 all 30 devices reconnect
-together. Each replays 18 backdated door scans in device order, submits an 18-item meal
-batch, retries that exact batch with the same idempotency key, then fetches
-one more snapshot. Online single-item meal batches exercise the batch bucket
-during a meal rush. Native single-scan activity submissions use their own
-route.
+In one 60-second window, four online waves each send one accreditation, one
+presence scan and one meal scan per device. Four full-roster snapshot waves run
+15 seconds apart, matching the native scanner's polling interval. Each device
+offsets its online traffic within the first five seconds of each wave. At second
+51 all 30 devices reconnect together. Each replays 18 backdated door scans and 18
+meal scans in order, sends the last meal again with the same idempotency key,
+then fetches one more snapshot. Meals use `POST /api/activities/:id/scan`, the
+route the mobile app calls, which has no rate limit of its own.
 
 | Bucket | Peak per account (one device) | Total at 30 devices | Default per 60 s |
 |---|---:|---:|---:|
 | Scan | 26 | 780 | 120 |
-| Meal batch | 6 | 180 | 60 |
 | Snapshot | 5 | 150 | 20 |
 
 With one device per account, the scan counter leaves room for 112 individual
@@ -115,52 +111,30 @@ rerun with the projected backlog before raising the scan cap. Replay
 throughput also depends on the API, database, and device network. If devices
 share accounts, sum the requests across the busiest account's devices. Five devices at the modeled snapshot cadence need 25 snapshots
 per window. Include initial fetches, foreground/manual refreshes and retries
-when sizing each account. Count meal **requests** after chunking the backlog
-into groups of at most 100. Count every door or accreditation replay,
+when sizing each account. Count every door or accreditation replay,
 including idempotent retries.
 
 ### Measured result
 
-Keep the defaults of **120 scan, 60 meal-batch, and 20 snapshot requests
-per 60 seconds per staff account** for this event profile. All 1,110
-requests succeeded in 57.50 s with zero 429s and zero rate-limit store
-errors. Workers registered all 660 meal items in 150 batches, including 540
-replayed items. The 30 duplicate HTTP submissions added no batch or item.
-The last worker result was observed 4.80 s after HTTP traffic completed.
+Keep the defaults of **120 scan and 20 snapshot requests per 60 seconds per
+staff account** for this event profile. All 1,620 requests succeeded in 54.74 s
+with zero 429s and zero rate-limit store errors, and the 660 meals were recorded
+once each, including 540 replayed ones and 30 sent twice.
 
 | Operation | HTTP requests | p95 |
 |---|---:|---:|
-| Accreditation by user | 120 | 76 ms |
-| Online presence scan | 120 | 38 ms |
-| Offline presence replay | 540 | 525 ms |
-| Single-item meal batch | 120 | 27 ms |
-| Offline meal batch | 30 | 523 ms |
-| Idempotent meal-batch retry | 30 | 565 ms |
-| Full scanner snapshot | 150 | 598 ms |
+| Accreditation by user | 120 | 34 ms |
+| Online presence scan | 120 | 20 ms |
+| Offline presence replay | 540 | 76 ms |
+| Online meal scan | 120 | 17 ms |
+| Offline meal replay | 540 | 57 ms |
+| Repeated meal scan | 30 | 997 ms |
+| Full scanner snapshot | 150 | 1,899 ms |
 
-A separate outage run used the same 1,000-person roster with one active
-device and 100 queued scans. All 119 requests succeeded in 53.72 s, including
-108 scan-bucket requests, a full 100-item meal batch and its retry. There
-were zero 429s and store errors, and all 104 unique meal items registered
-within 2.05 s of the last response. To reproduce it, prepare a fresh fixture
-with `--operators 1` and pass `1 100` to the runner.
-
-An earlier account-sharing run on Docker (PostgreSQL 17.11 on tmpfs,
-Valkey 8.1.11) used 600 participants and 24 devices across eight staff
-accounts. Its peak account sent 48 scan, 18 meal-batch, and 15 snapshot
-requests. All 648 requests succeeded within 56.13 s, with zero
-429s or store errors and all 384 meal items registered. Synchronized online
-waves exceeded the latency budget for accreditation and snapshots (both
-about 6 s at p95).
-
-Both passing 1,000-participant runs used an Apple M4 Pro with Node 25.2.1,
-native PostgreSQL 18.6 and Valkey 9.1.2, and one API process from
-`5a261952e` with inline workers and `DB_POOL_MAX=24`. An earlier local Docker
-run with all online waves synchronized saw zero 429s, client timeouts,
-and three limiter store errors. The successful run
-qualifies the stated workflow and local stack. Check the planned event's
-storage, runtime, device network and traffic mix before relying on its
-latency numbers.
+The run used an Apple M4 Pro shared with other work, Node 25.2.1, PostgreSQL
+17.11 and Valkey 8.1.11 in Docker, and one API process with `DB_POOL_MAX=24`.
+The snapshot is close to the 2 s budget there: check the planned event's storage,
+runtime, device network and traffic mix before relying on these numbers.
 
 ### Run locally
 
@@ -170,7 +144,7 @@ container ports on loopback only. Set `SCANNER_PG_PORT` and
 `SCANNER_VALKEY_PORT` to the private containers’ published ports and
 `SCANNER_API_PORT` to a free port. Use a fresh fixture with at least 22
 accredited and four unaccredited participants per device for the reference
-backlog of 18. Leave all six scanner limit variables unset to test the
+backlog of 18. Leave all four scanner limit variables unset to test the
 built-in defaults. For event qualification, set them to the intended values.
 
 ```sh
@@ -188,14 +162,12 @@ node apps/api/scripts/scanner-capacity.mjs \
 ```
 
 The runner uses local test identities while exercising real HTTP handlers,
-capability checks, Postgres transactions, Valkey counters and meal workers.
+capability checks, Postgres transactions and Valkey counters.
 It exits nonzero if traffic takes 60 seconds or longer, any request fails,
 any scanner limiter rejection or store error occurs, any operation exceeds
-2 seconds at p95, or the meal queue fails to register each unique item once
-within 30 seconds after the traffic. Record the JSON result. Adjust
+2 seconds at p95, or a meal is missing or recorded twice. Record the JSON result. Adjust
 `--participants`, `--operators` and the runner's final two arguments
-(devices per staff account and queued scans per device) for the event. For
-replay sizes above 100, model multiple meal batches per device. The
+(devices per staff account and queued scans per device) for the event. The
 [pre-event checklist](./big-event-readiness.md#pre-event-checklist) covers
 how to evaluate overrides.
 

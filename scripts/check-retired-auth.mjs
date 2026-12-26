@@ -12,6 +12,13 @@ const forbidden = [
   "/api/permission-groups",
   "/api/permission-group-templates",
 ];
+// H8: an admin can rename default roles, so code finds them by `seed_key` / `seedKey`.
+const roleNames =
+  "Participant|Hacker|Mentor|Sponsor|Organizer|Volunteer|Day Staff|Event Director|Judging Coordinator|Judging Team|Applications Lead|Applications Team|Logistics Team|Operations Team|Hacker Experience|Sponsors Team";
+const roleByName = new RegExp(
+  `(?:\\bname|role(?:_?name)?)(?:\\)|\\.toL\\w+\\(\\))*\\s*(?:[!=]==?|=|<>|(?:NOT\\s+)?IN\\b|I?LIKE\\b)\\s*\\(?\\s*["'\`](?:${roleNames})["'\`]`,
+  "i",
+);
 const sourceExtensions = new Set([".js", ".jsx", ".mjs", ".ts", ".tsx"]);
 const violations = [];
 
@@ -25,6 +32,13 @@ function walk(dir) {
     }
     if (!sourceExtensions.has(path.slice(path.lastIndexOf(".")))) continue;
     const contents = readFileSync(path, "utf8");
+    // Tests and the design system's sample people make their own roles.
+    const byName = /design-system|\.test\./.test(path) ? null : contents.match(roleByName);
+    if (byName) {
+      violations.push(
+        `${relative(repoRoot, path)} finds a default role by name, use its seed key: ${byName[0]}`,
+      );
+    }
     for (const token of forbidden) {
       if (contents.includes(token)) {
         violations.push(
@@ -49,12 +63,28 @@ const projectRoots = [
 ];
 const projectTokens =
   /devpost|project[ /_-]+import|imported (?:project|participant|email)|apiError_project_locked|import operators|teamDetailLinkHint|projects:import|PROJECTS_IMPORT|\/api\/projects\/imports|projectReconciliation|projectPossibleTeamSize|projectResolveIdentities|projectIdentityReview|projectParticipantsDiffer|projectUseInternal|projectLinkConsequences|provideBothCsvExports|importDeniedDesc|resolveImports/gi;
+// H54: removing or anonymizing an account deletes its row, so `account_state` alone says whether it
+// is live. The column waits for its drop (#2045).
+const migrationTests = new Set([
+  "apps/api/test/migrations.test.ts",
+  "apps/api/test/edition-settings-migration.test.ts",
+]);
+const retiredColumns = /\banonymized_?at\b/gi;
+// H45: `event_config` is a copy for the previous release that waits for its drop (#2045). The audit
+// log keeps it as an entity type, which is not SQL.
+const retiredSettings =
+  /\b(?:FROM|JOIN|INTO|UPDATE|TABLE|NULL::)\s*(?:public\.)?event_config\b|\bsettings_snapshot\b/gi;
 const projectExtensions = new Set([...sourceExtensions, ".json", ".swift", ".kt"]);
 function checkProjectFile(path) {
   const file = relative(repoRoot, path);
   const contents = readFileSync(path, "utf8");
   const matches = [...new Set(contents.match(projectTokens) ?? [])];
   for (const token of matches) violations.push(`${file} contains retired project token ${token}`);
+  if (migrationTests.has(file)) return;
+  for (const column of new Set(contents.match(retiredColumns) ?? []))
+    violations.push(`${file} names the retired column ${column}, use account_state (H54)`);
+  for (const use of new Set(contents.match(retiredSettings) ?? []))
+    violations.push(`${file} uses retired event settings (${use}), use lib/event-info.ts (H45)`);
 }
 function walkProjects(dir) {
   if (!existsSync(dir)) return;
