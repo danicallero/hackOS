@@ -177,6 +177,8 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   do, one line, one link; `components/onboarding-mentor-step.tsx`: topics, hours) and a last page
   whose button is the only thing that publishes. That page says what sharing means before the card,
   and there is no second confirmation. Everything else is left to the profile, in Account.
+  The pages, what each saves and the facts about sharing are shared with the web
+  (`@hackos/shared/guided-profile`), and so are their texts (`common.json`).
   `lib/use-guided-profile.ts` holds the privacy rule: each answer is saved by itself, and only its
   own field, while nobody can see the profile; once anybody can, a save would show at once, so the
   answers wait on the phone until the last page. A published help desk profile counts even with the public

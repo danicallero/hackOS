@@ -23,12 +23,13 @@ import {
   type JourneyWash,
 } from "@/components/journey/journey-stage";
 import { DietaryStep } from "@/components/onboarding/dietary-step";
+import type { Guide } from "@/components/onboarding/guide-page";
+import { MentorStep } from "@/components/onboarding/mentor-step";
+import { NetworkingStep } from "@/components/onboarding/networking-step";
 import {
   CompletionStep,
   LeaveContext,
   type LeaveHandle,
-  MentorStep,
-  NetworkingStep,
   NotificationsStep,
   ProfileStep,
   ShareStep,
@@ -45,10 +46,12 @@ import { useGithubReturn } from "@/lib/github-link";
 import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import {
   APP_HOME_PATH,
-  attendsAsParticipant,
   currentStep,
   decideStep,
   forPerson,
+  guideParts,
+  guidePlace,
+  keepGuidePlace,
   markOnboardingOffered,
   needsReview,
   nextStep,
@@ -72,6 +75,14 @@ function changesAnswer(step: ListedStep | undefined, action: OnboardingAction): 
   return action === "complete" && (step.status !== "completed" || step.decided === false);
 }
 
+/** Keeps `next`, where Later returns, while the page changes. */
+function pageUrl(query: URLSearchParams, step: OnboardingStep, part: string | null): string {
+  const target = new URLSearchParams({ step, ...(part && { part }) });
+  const back = query.get("next");
+  if (back) target.set("next", back);
+  return `/onboarding?${target}`;
+}
+
 /** Nothing here gates event access: the journey can be left and resumed from /onboarding. */
 export function OnboardingFlow() {
   const { t, language } = useLocale();
@@ -82,7 +93,7 @@ export function OnboardingFlow() {
   const leaveTo = safeReturnPath(params.get("next"), APP_HOME_PATH);
   const state = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal));
   const [busy, setBusy] = useState(false);
-  const [local, setLocal] = useState<OnboardingStep | null>(null);
+  const [local, setLocal] = useState<{ step: OnboardingStep; part: string | null } | null>(null);
   const leave = useRef<LeaveHandle | null>(null);
   const heading = useRef<{ step: OnboardingStep; at: number } | null>(null);
   const [overview, setOverview] = useState<"entry" | "reopened" | null>(() =>
@@ -94,8 +105,17 @@ export function OnboardingFlow() {
   }, [me]);
 
   const data = state.data && me ? forPerson(state.data, me) : null;
-  const requested = local ?? params.get("step");
+  const requested = local?.step ?? params.get("step");
   const step = data ? currentStep(data, requested) : null;
+  const userId = me?.id;
+  const parts = step && guideParts(step.step);
+  const asked = local ? local.part : params.get("part");
+  const part =
+    step && parts && userId !== undefined
+      ? parts.includes(asked ?? "")
+        ? (asked as string)
+        : (guidePlace(userId, step.step) ?? parts[0])
+      : null;
   // Same notion of "open" as the banner that links here, or Continue would bounce back.
   const nothingOpen =
     data !== null && openSteps(data).length + pendingSteps(data).length === 0 && !requested;
@@ -103,22 +123,46 @@ export function OnboardingFlow() {
     if (nothingOpen) router.replace(leaveTo);
   }, [nothingOpen, router, leaveTo]);
 
-  /** One writer for the step in the URL, guarded so an unchanged value never touches history (R003). */
+  /**
+   * One writer for the page in the URL, guarded so an unchanged value never touches history (R003).
+   * Each page is its own entry, so the browser's Back and Forward turn them. Written straight to
+   * the history: a router push waits for the server, and Back meanwhile would skip a page.
+   */
   const show = useCallback(
-    (next: OnboardingStep) => {
+    (next: OnboardingStep, to?: string) => {
+      const pages = guideParts(next);
+      const nextPart = pages
+        ? (to ?? (userId === undefined ? null : guidePlace(userId, next)) ?? pages[0])
+        : null;
       setOverview(null);
-      setLocal(next);
+      setLocal({ step: next, part: nextPart });
       const query = new URLSearchParams(window.location.search);
-      if (query.get("step") !== next) {
-        // Keep `next` (where Later returns) while the step changes.
-        const target = new URLSearchParams({ step: next });
-        const back = query.get("next");
-        if (back) target.set("next", back);
-        router.replace(`/onboarding?${target}`, { scroll: false });
-      }
+      if (query.get("step") === next && query.get("part") === nextPart) return;
+      window.history.pushState(null, "", pageUrl(query, next, nextPart));
     },
-    [router],
+    [userId],
   );
+
+  // Back and Forward: the URL is what says the page again.
+  useEffect(() => {
+    const follow = () => {
+      const query = new URLSearchParams(window.location.search);
+      const target = query.get("step") as OnboardingStep | null;
+      setLocal(target && { step: target, part: query.get("part") });
+      setOverview(target ? null : "reopened");
+    };
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+
+  // A step opened without its page gets the page it was left on, once, so a reload keeps it.
+  const shownStep = step?.step;
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (!shownStep || !part || query.get("step") !== shownStep) return;
+    if (guideParts(shownStep)?.includes(query.get("part") ?? "")) return;
+    window.history.replaceState(null, "", pageUrl(query, shownStep, part));
+  }, [shownStep, part]);
 
   /** Records a decision, then moves on: to `leaveFor` when given, else to the next open step. */
   const decide = useCallback(
@@ -128,6 +172,7 @@ export function OnboardingFlow() {
         const decided = state.data?.steps.find((item) => item.step === from);
         // Going through a finished step again leaves its answer alone.
         if (changesAnswer(decided, action)) await decideStep(from, action);
+        if (action !== "defer" && userId !== undefined) keepGuidePlace(userId, from, null);
         const fresh = await readOnboarding();
         state.mutate(fresh);
         void refresh();
@@ -147,7 +192,7 @@ export function OnboardingFlow() {
         setBusy(false);
       }
     },
-    [me, refresh, router, show, state, t, leaveTo],
+    [me, userId, refresh, router, show, state, t, leaveTo],
   );
 
   /**
@@ -231,10 +276,10 @@ export function OnboardingFlow() {
           </>
         }
         segments={resuming ? segments : undefined}
-        onOpen={show}
+        onOpen={(target) => show(target)}
         pending={busy}
       >
-        <Overview steps={steps} onOpen={show} />
+        <Overview steps={steps} onOpen={(target) => show(target)} />
         <JourneyDock
           exits={[{ label: t("onboardingFinishLater"), onClick: away }]}
           primary={{
@@ -256,20 +301,37 @@ export function OnboardingFlow() {
     pending: busy,
     decide: (action, leaveFor) => void decide(step.step, action, leaveFor),
   };
-  // Non-competitors hear where requests arrive and that helping is not judging.
   const lead =
-    step.step === "mentor_profile" && !attendsAsParticipant(me)
-      ? "onboardingLeadMentorGuest"
-      : step.step === "completion" && stillOpen(data).length === 0
-        ? "onboardingCompletionBody"
-        : STEP_LEADS[step.step];
+    step.step === "completion" && stillOpen(data).length === 0
+      ? "onboardingCompletionBody"
+      : STEP_LEADS[step.step];
   const position = steps.findIndex((item) => item.step === step.step);
   const previous = position > 0 ? steps[position - 1].step : null;
+  const index = parts && part ? parts.indexOf(part) : 0;
+  const turnTo = (to: string) => {
+    if (userId !== undefined) keepGuidePlace(userId, step.step, to);
+    show(step.step, to);
+  };
+  const guide: Guide | null =
+    parts && part
+      ? {
+          part,
+          index,
+          last: parts.length - 1,
+          go: turnTo,
+          next: () => turnTo(parts[Math.min(index + 1, parts.length - 1)]),
+        }
+      : null;
+  const back = () => {
+    if (parts && index > 0) turnTo(parts[index - 1]);
+    else if (previous) void goTo(previous);
+    else setOverview("reopened");
+  };
   return (
     <JourneyStage
       key="journey"
-      screen={step.step}
-      order={position >= 0 ? position : steps.length}
+      screen={part ? `${step.step}/${part}` : step.step}
+      order={(position >= 0 ? position : steps.length) + index / 10}
       wash={STEP_LOOK[step.step].wash}
       symbol={STEP_LOOK[step.step].icon}
       title={t(STEP_TITLES[step.step])}
@@ -277,11 +339,7 @@ export function OnboardingFlow() {
       segments={segments}
       current={step.step}
       onOpen={(target) => void goTo(target)}
-      onBack={
-        step.step === "completion"
-          ? undefined
-          : () => (previous ? void goTo(previous) : setOverview("reopened"))
-      }
+      onBack={step.step === "completion" ? undefined : back}
       exits={STEP_EXITS[step.step]
         .filter((action) => step.actions.includes(action))
         .map((action) => ({
@@ -291,7 +349,13 @@ export function OnboardingFlow() {
       pending={busy}
     >
       <LeaveContext.Provider value={leave}>
-        <StepBody step={step.step} props={props} state={data} onOpenStep={show} />
+        <StepBody
+          step={step.step}
+          props={props}
+          guide={guide}
+          state={data}
+          onOpenStep={(target) => show(target)}
+        />
       </LeaveContext.Provider>
     </JourneyStage>
   );
@@ -300,11 +364,13 @@ export function OnboardingFlow() {
 function StepBody({
   step,
   props,
+  guide,
   state,
   onOpenStep,
 }: {
   step: OnboardingStep;
   props: StepProps;
+  guide: Guide | null;
   state: OnboardingState;
   onOpenStep: (step: OnboardingStep) => void;
 }) {
@@ -316,9 +382,9 @@ function StepBody({
     case "dietary":
       return <DietaryStep {...props} />;
     case "networking":
-      return <NetworkingStep {...props} />;
+      return guide && <NetworkingStep {...props} guide={guide} />;
     case "mentor_profile":
-      return <MentorStep {...props} />;
+      return guide && <MentorStep {...props} guide={guide} />;
     case "rsvp":
       return <RsvpStep {...props} />;
     case "notifications":
@@ -375,7 +441,7 @@ const STEP_EXITS: Record<OnboardingStep, readonly ("skip" | "defer")[]> = {
   completion: [],
 };
 
-const EXIT_LABELS = { skip: "onboardingSkip", defer: "onboardingRemindLater" } as const;
+const EXIT_LABELS = { skip: "onboardingSkip", defer: "onboardingLater" } as const;
 
 const STEP_LOOK: Record<OnboardingStep, { wash: JourneyWash; icon: Icon }> = {
   welcome: { wash: "talk", icon: SparkleIcon },
