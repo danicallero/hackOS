@@ -169,7 +169,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   information: {
     id: "information",
-    version: 1,
+    version: 2,
     requiredFields: ["headline", "item1", "item2"],
     optionalFields: [
       "lead",
@@ -190,7 +190,6 @@ export const CAMPAIGN_TEMPLATES = {
       "item5Figure",
       "item6Figure",
       "illustration",
-      "speaker",
       "edition",
       "infoLabel",
       "cta",
@@ -224,8 +223,7 @@ export const CAMPAIGN_TEMPLATES = {
       qr: 80,
     },
     fieldValues: {
-      illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull"],
-      speaker: ["emilia", "crab", "shrimp", "octopus", "scallop"],
+      illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"],
     },
   },
   "places-left": {
