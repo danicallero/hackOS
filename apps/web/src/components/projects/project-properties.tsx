@@ -6,6 +6,7 @@ import {
   judgingWishOptions,
   judgingWishText,
   msUntilOpens,
+  showsJudgingWish,
 } from "@hackos/shared/judging-wish";
 import { useEffect, useState } from "react";
 import {
@@ -39,7 +40,12 @@ export function ProjectProperties({
   onSaved: (changes: Changes) => void;
 }) {
   const { t } = useLocale();
-  const wish = staff && !project.canEdit ? undefined : project.judgingWish;
+  const wish =
+    project.judgingWish &&
+    !(staff && !project.canEdit) &&
+    showsJudgingWish(project.judgingWish, project.presentationTimingPreference)
+      ? project.judgingWish
+      : undefined;
   if (!project.canEdit && !wish) return null;
   async function patch({ githubUrl, ...changes }: Changes) {
     if (staff)

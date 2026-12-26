@@ -118,7 +118,16 @@ describe("when a team would like to present (H20)", () => {
       />,
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(screen.getByText(/drawn/)).toBeTruthy();
+    expect(screen.getByText("Time you asked for")).toBeTruthy();
+    expect(screen.getByText("At the end")).toBeTruthy();
+    expect(screen.queryByText(/drawn/)).toBeNull();
+  });
+
+  it("shows nothing after the draw to a team that asked for no hour", async () => {
+    await renderMobile(
+      <ProjectJudgingWish project={withWish({ ...waiting, opensAt: null, drawn: true })} />,
+    );
+    expect(screen.queryByText("Time you asked for")).toBeNull();
   });
 
   it("says from when the team can choose, in the event's zone", async () => {

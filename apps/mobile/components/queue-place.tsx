@@ -81,22 +81,13 @@ export function QueuePlaceLine({ place, title }: { place: QueuePlace; title: str
 }
 
 /** H38: what a team reads until the judging starts, instead of its place. */
-export function HiddenPlacesNote({
-  hidden,
-  centered = false,
-}: {
-  hidden: HiddenPlaces;
-  centered?: boolean;
-}) {
+export function HiddenPlacesNote({ hidden }: { hidden: HiddenPlaces }) {
   const page = useInk();
   const { t, language } = useLocale();
   return (
     <Text
       testID="queue-hidden"
-      style={[
-        type.subhead,
-        { color: page.secondaryLabel, textAlign: centered ? "center" : undefined },
-      ]}
+      style={[type.subhead, { color: page.secondaryLabel, textAlign: "center" }]}
     >
       {hiddenPlacesText(hidden, t, eventMoment(language))}
     </Text>

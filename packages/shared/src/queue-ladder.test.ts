@@ -29,9 +29,7 @@ describe("hiddenPlacesText (H38)", () => {
     );
 
   it("gives the day and the hour, or only the moment while there is no hour", () => {
-    expect(say("2027-01-10T09:00:00Z")).toBe(
-      "Veréis vuestro turno cuando empiece la evaluación, el domingo 10 a las 10:00.",
-    );
+    expect(say("2027-01-10T09:00:00Z")).toBe("Veréis vuestro turno el domingo 10 a las 10:00.");
     expect(say(null)).toBe("Veréis vuestro turno cuando empiece la evaluación.");
   });
 });

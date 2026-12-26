@@ -119,9 +119,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
     const nothing = { position: null, etaMinutes: null, rooms: [], ...hidden };
     mockData = [entry(1, "waiting", nothing), entry(2, "waiting", nothing)];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(
-      screen.getAllByText(/^You'll see your turn when judging starts, on Sunday 10 at \d/),
-    ).toHaveLength(1);
+    expect(screen.getAllByText(/^You'll see your turn on Sunday 10 at \d/)).toHaveLength(1);
     expect(screen.getByText("Challenge 1")).toBeTruthy();
     expect(screen.getByText("Challenge 2")).toBeTruthy();
     expect(screen.queryByTestId("queue-position")).toBeNull();

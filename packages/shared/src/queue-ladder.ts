@@ -196,7 +196,7 @@ export function formatEtaLine(wait: QueueWait, at: WaitClock, t: EtaTranslate) {
 
 type HiddenKey = "queueHiddenUntil" | "queueHiddenUntilJudging";
 
-/** What a team reads instead of its place: "You'll see your turn when judging starts, Sunday 9 at 10:00". */
+/** What a team reads instead of its place: "You'll see your turn on Sunday 9 at 10:00". */
 export function hiddenPlacesText(
   { startsAt }: HiddenPlaces,
   t: (key: HiddenKey, vars?: Record<string, string>) => string,

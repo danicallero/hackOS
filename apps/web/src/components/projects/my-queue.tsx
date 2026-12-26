@@ -106,12 +106,12 @@ function WaitingRows({
   if (turns.length === 0) return null;
   return (
     <PageSection prominent title={t("myQueue")}>
-      {note && <p className="py-3 text-sm text-muted-foreground text-pretty">{note}</p>}
       <RowList>
         {turns.map((turn) => (
           <WaitingRow key={turn.entry.entryId} turn={turn} href={href?.(turn)} />
         ))}
       </RowList>
+      {note && <p className="type-meta pt-2 text-pretty">{note}</p>}
     </PageSection>
   );
 }
@@ -168,7 +168,7 @@ function WaitingRow({
     </>
   );
   return (
-    <div className="list-row">
+    <div className={cn("list-row", !href && "px-0")}>
       {href ? (
         <Link href={href} className={cn("row-target", className)}>
           {content}

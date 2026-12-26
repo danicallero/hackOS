@@ -185,7 +185,12 @@ export function MyProjectsScreen() {
         won={won}
       />
     );
-    const mine = won ? [] : queueBriefFor(queue, project.id).filter(isInQueue);
+    // H38: until the judging starts there is no place, so the challenge stays with the others.
+    const mine = won
+      ? []
+      : queueBriefFor(queue, project.id).filter(
+          (entry) => isInQueue(entry) && (entry.status !== "waiting" || entry.position != null),
+        );
     const queues = mine.map((entry) => {
       const place = { ...entry, room: entry.room && resolveRoom(entry.room, language) };
       return {

@@ -205,7 +205,7 @@ export default function QueueScreen({
             <EmptyArt kind={QUEUE_ART[items[0].step]} />
           </View>
         ) : null}
-        {hidden ? <HiddenPlacesNote hidden={hidden} centered /> : null}
+        {hidden ? <HiddenPlacesNote hidden={hidden} /> : null}
         {cards.length > 0 ? (
           <View style={{ gap: space.md }}>
             {cards.map(({ entry, step }) => (

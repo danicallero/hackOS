@@ -3,9 +3,10 @@ import {
   judgingWishOptions,
   judgingWishText,
   msUntilOpens,
+  showsJudgingWish,
 } from "@hackos/shared/judging-wish";
 import { useEffect, useState } from "react";
-import { InfoRow, Section } from "@/components/native-ui";
+import { InfoRow, SectionFooter, Separator } from "@/components/native-ui";
 import { PickRow } from "@/components/pick-row";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -14,9 +15,17 @@ import { eventMoment } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { type NativeProject, parseNativeProject } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
+import { colors, space } from "@/theme";
 
 /** H20: when the team would like to present. It stays open after submitting, until the draw. */
-export function ProjectJudgingWish({ project }: { project: NativeProject }) {
+export function ProjectJudgingWish({
+  project,
+  first = false,
+}: {
+  project: NativeProject;
+  /** No row above it in its list. */
+  first?: boolean;
+}) {
   const { t, language } = useLocale();
   const [wish, setWish] = useState<JudgingWish>(
     project.presentationTimingPreference ?? "no_preference",
@@ -41,7 +50,7 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
       clearTimeout(timer);
     };
   }, [state, project.id]);
-  if (!state) return null;
+  if (!state || !showsJudgingWish(state, wish)) return null;
   const moment = eventMoment(language);
   const { label, hint, firstOnly } = judgingWishText(state, t, moment);
   const options = judgingWishOptions(state.times, t, moment.clock);
@@ -65,10 +74,10 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
   }
 
   return (
-    <Section footer={firstOnly ? `${firstOnly} ${hint}` : hint}>
+    <>
+      {first ? null : <Separator trailingInset={space.lg} />}
       {state.canEdit ? (
         <PickRow
-          icon="clock"
           label={label}
           detail={chosen.range ?? undefined}
           value={chosen.name}
@@ -84,8 +93,13 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
           }}
         />
       ) : (
-        <InfoRow icon="clock" label={label} value={chosen.name} />
+        <InfoRow label={label} value={chosen.name} />
       )}
-    </Section>
+      {hint ? (
+        <SectionFooter color={colors.washSecondaryLabel}>
+          {firstOnly ? `${firstOnly} ${hint}` : hint}
+        </SectionFooter>
+      ) : null}
+    </>
   );
 }

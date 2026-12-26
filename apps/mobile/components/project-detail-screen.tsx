@@ -1,6 +1,6 @@
 import { fieldUploadMaxMb, MAX_IMAGES_PER_FIELD, type TemplateField } from "@hackos/shared/forms";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { withReadAt } from "@hackos/shared/queue-ladder";
+import { hiddenPlacesText, withReadAt } from "@hackos/shared/queue-ladder";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator } from "expo-image-manipulator";
@@ -11,11 +11,11 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Text, useWindowDimensions, View } from "react-native";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
-import { CopyLinkButton } from "@/components/copy-link-button";
+import { useCopyLinkTile } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
 import { DynamicForm } from "@/components/dynamic-form";
 import { EmptyArt } from "@/components/empty-art";
-import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, InfoRow, Section, SectionFooter, Separator } from "@/components/native-ui";
 import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -30,7 +30,7 @@ import {
   TeamStack,
   WashInk,
 } from "@/components/project-ui";
-import { HiddenPlacesNote, QueuePlaceTile } from "@/components/queue-place";
+import { QueuePlaceTile } from "@/components/queue-place";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
@@ -45,7 +45,7 @@ import { apiErrorText } from "@/lib/api-error-reason";
 import { apiMutation } from "@/lib/api-mutation";
 import { compressPhotoFile, savePhotoWithin } from "@/lib/compress-photo";
 import type { DiaryEntry } from "@/lib/diary";
-import { formatEventTime } from "@/lib/event-time";
+import { eventMoment, formatEventTime } from "@/lib/event-time";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
@@ -193,6 +193,7 @@ export function ProjectReadView({
   const router = useRouter();
   const pageTop = usePageTop();
   const side = useSideInsets();
+  const copyLink = useCopyLinkTile(project.id, project.submissionStatus === "submitted");
   const [refreshError, setRefreshError] = useState<Error | null>(null);
   const pullRefresh = async () => {
     if (!onRefresh) return;
@@ -266,10 +267,7 @@ export function ProjectReadView({
               onPress={() => reportContent({ projectId: project.id }, t)}
             />
           )}
-          <CopyLinkButton
-            projectId={project.id}
-            submitted={project.submissionStatus === "submitted"}
-          />
+          {copyLink}
         </ActionTiles>
         {showEdition && project.edition ? (
           <OpenSection>
@@ -298,11 +296,12 @@ export function ProjectReadView({
 function ChallengeStates({
   project,
   chosen,
-  draftState = false,
+  wish = false,
 }: {
   project: NativeProject;
   chosen: NativeProject["challenges"];
-  draftState?: boolean;
+  /** The hour the team would like, as the last row. */
+  wish?: boolean;
 }) {
   const { t, language } = useLocale();
   const at = useWaitClock();
@@ -316,16 +315,18 @@ function ChallengeStates({
   );
   useQueueChanges(project.isMember ? queueRead.retry : null);
   const hidden = entries.find((entry) => entry.repoId === project.id && entry.hidden)?.hidden;
-  if (!chosen.length) return null;
+  // Before the judging starts a row is only its challenge: the note under the list says the rest.
+  const anyMandatory = chosen.some((challenge) => challenge.mandatory);
+  if (!chosen.length)
+    return wish ? (
+      <OpenSection>
+        <ProjectJudgingWish first project={project} />
+      </OpenSection>
+    ) : null;
   return (
     <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
       {queueRead.error ? (
         <RequestFeedback error={queueRead.error} onRetry={queueRead.retry} />
-      ) : null}
-      {hidden ? (
-        <View style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
-          <HiddenPlacesNote hidden={hidden} />
-        </View>
       ) : null}
       {chosen.map((challenge, index) => {
         const presentation = project.presentations.find((item) => item.title === challenge.title);
@@ -333,24 +334,19 @@ function ChallengeStates({
         const entry = queueEntryOf(entries, project.id, challenge);
         // The entry is the live read of this queue; the presentation is the fallback.
         const status = entry?.status ?? presentation?.status;
-        const live = status
-          ? {
-              status,
-              position: entry ? entry.position : presentation?.position,
-              etaMinutes: entry?.etaMinutes,
-              readAt: entry?.readAt,
-              room: entry?.room && resolveRoom(entry.room, language),
-            }
-          : null;
+        const position = entry ? entry.position : presentation?.position;
+        const live =
+          status && (status !== "waiting" || position != null)
+            ? {
+                status,
+                position,
+                etaMinutes: entry?.etaMinutes,
+                readAt: entry?.readAt,
+                room: entry?.room && resolveRoom(entry.room, language),
+              }
+            : null;
         const place = live && !won ? queuePlaceOf(live, at, t) : null;
-        const submitted = project.submissionStatus === "submitted";
-        const label = won
-          ? t("projectWinner")
-          : live
-            ? queueStatusOf(live, at, t).label
-            : draftState
-              ? t(submitted ? "projectSubmitted" : "projectDraft")
-              : null;
+        const label = won ? t("projectWinner") : live ? queueStatusOf(live, at, t).label : null;
         // The tile already shows the place.
         const caption = place?.etaAtTime ?? label;
         return (
@@ -390,7 +386,7 @@ function ChallengeStates({
                         {t("projectRequired")}
                       </Text>
                     ) : null
-                  ) : (
+                  ) : !anyMandatory ? null : (
                     <Text
                       style={[
                         type.footnote,
@@ -423,6 +419,12 @@ function ChallengeStates({
           </View>
         );
       })}
+      {wish ? <ProjectJudgingWish project={project} /> : null}
+      {hidden ? (
+        <SectionFooter color={colors.washSecondaryLabel} testID="queue-hidden">
+          {hiddenPlacesText(hidden, t, eventMoment(language))}
+        </SectionFooter>
+      ) : null}
     </OpenSection>
   );
 }
@@ -604,6 +606,7 @@ export function ProjectEditor({
   const canEdit = project.canEdit === true;
   const blocked = busy || !canEdit || draft.state === "conflict";
   const submitted = project.submissionStatus === "submitted";
+  const copyLink = useCopyLinkTile(project.id, submitted);
   const showSubmit = Boolean(project.canWithdraw) || (canEdit && project.canSubmit !== false);
   // The challenge and invite sheets change the project: refresh when returning.
   const [teamError, setTeamError] = useState<Error | null>(null);
@@ -839,10 +842,7 @@ export function ProjectEditor({
               />
             </>
           ) : null}
-          <CopyLinkButton
-            projectId={project.id}
-            submitted={project.submissionStatus === "submitted"}
-          />
+          {copyLink}
         </ActionTiles>
         <WinnerPlaques project={project} />
         <DynamicForm
@@ -862,8 +862,7 @@ export function ProjectEditor({
           locked={submitted || !canEdit}
         />
         {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
-        <ChallengeStates draftState project={project} chosen={chosen} />
-        <ProjectJudgingWish project={project} />
+        <ChallengeStates wish project={project} chosen={chosen} />
         <OpenSection title={t("projectTeam")}>
           <ProjectMembers project={{ ...project, members }} />
         </OpenSection>

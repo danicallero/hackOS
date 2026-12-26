@@ -30,12 +30,10 @@ type WishKey =
   | "judgingWish"
   | "judgingWishFirst"
   | "judgingWishAsked"
-  | "judgingWishAskedFirst"
   | "judgingWishHint"
   | "judgingWishFirstOnly"
   | "judgingWishFewTeams"
-  | "judgingWishOpens"
-  | "judgingWishDrawn";
+  | "judgingWishOpens";
 
 type Translate = (key: WishKey, values?: Record<string, string>) => string;
 
@@ -55,6 +53,10 @@ export function judgingWishOptions(
   });
 }
 
+/** Once the places are drawn, only a wish for some hour is worth a row. */
+export const showsJudgingWish = ({ drawn }: JudgingWishState, wish: string | null | undefined) =>
+  !drawn || (wish ?? "no_preference") !== "no_preference";
+
 /**
  * The name of the row and the note under it, the same on web and mobile. `firstOnly` says which
  * presentation the hours are for, when the team has others.
@@ -63,12 +65,8 @@ export function judgingWishText(
   { drawn, several, opensAt, times, allBefore }: JudgingWishState,
   t: Translate,
   format: { clock: (instant: string) => string; day: (instant: string) => string },
-): { label: string; hint: string; firstOnly?: string } {
-  if (drawn)
-    return {
-      label: t(several ? "judgingWishAskedFirst" : "judgingWishAsked"),
-      hint: t("judgingWishDrawn"),
-    };
+): { label: string; hint?: string; firstOnly?: string } {
+  if (drawn) return { label: t("judgingWishAsked") };
   const label = t(several ? "judgingWishFirst" : "judgingWish");
   if (opensAt)
     return {
