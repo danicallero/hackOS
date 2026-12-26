@@ -311,3 +311,12 @@ The H30 occupancy guard includes the destination room: a separate called,
 in-room or presenting entry sharing a member blocks another call there too.
 Only the entry being transitioned is excluded; member and repo advisory locks
 continue to serialize concurrent calls.
+
+`callNextForRoom` waits for the waiting rows of its queue, in id order, and reads
+the candidates afterwards. It must not use `SKIP LOCKED`: every transition locks
+its whole queue (`lockEntry`), so skipping reports an empty queue while teams are
+waiting. The lock order is queue group, room state, entries, H30 advisory locks;
+edition closing follows it too. Each candidate runs in a savepoint, so a team that
+is passed over releases its advisory locks. Row locks on a join name their table
+(`FOR UPDATE OF qe`): without it the project and challenge rows are locked too,
+which blocks other queues and unrelated work.

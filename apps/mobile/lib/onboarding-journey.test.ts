@@ -60,6 +60,14 @@ describe("journeySteps", () => {
     ).toEqual(["rsvp", "notifications"]);
   });
 
+  it("asks each phone about notifications only where the server has that step (#1965)", () => {
+    const fresh = { answered: [], profile: null };
+    expect(journeySteps(journey(step("notifications", "completed")), me, fresh)).toEqual([
+      "notifications",
+    ]);
+    expect(journeySteps(journey(step("mentor_profile", "declined")), me, fresh)).toEqual([]);
+  });
+
   it("leaves identity, share and completion to the web", () => {
     expect(
       journeySteps(
@@ -100,7 +108,7 @@ describe("shouldPresentOnboarding", () => {
     expect(shouldPresentOnboarding(ready)).toBe(true);
     markOnboardingHandled(1);
     expect(shouldPresentOnboarding(ready)).toBe(false);
-    notifySignOut();
+    void notifySignOut();
     expect(shouldPresentOnboarding(ready)).toBe(true);
   });
 
@@ -131,6 +139,14 @@ describe("shouldPresentOnboarding", () => {
     expect(shouldPresentOnboarding({ ...ready, offline: true })).toBe(false);
     expect(shouldPresentOnboarding({ ...ready, pathname: "/scan" })).toBe(false);
     expect(shouldPresentOnboarding({ ...ready, pathname: "/onboarding" })).toBe(false);
+  });
+
+  it.each([
+    "/others/rsvps",
+    "/others/dietary",
+    "/notification-onboarding",
+  ])("never opens over %s, where the person is already answering", (pathname) => {
+    expect(shouldPresentOnboarding({ ...ready, pathname })).toBe(false);
   });
 });
 

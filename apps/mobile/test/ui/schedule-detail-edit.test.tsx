@@ -30,6 +30,7 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: () => undefined }),
+  useRoute: () => ({ key: "detail" }),
   useFocusEffect: (effect: () => void) => {
     mockFocus.add(effect);
   },
@@ -54,8 +55,8 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
   EmptyState: () => null,
-  LegacyHeaderIconButton: () => null,
   Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({

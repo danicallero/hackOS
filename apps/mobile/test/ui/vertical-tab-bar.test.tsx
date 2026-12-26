@@ -3,7 +3,10 @@
  * symbol-only and bottom-aligned, on the system's side; elsewhere it stays horizontal.
  */
 
-jest.mock("expo-router", () => ({ usePathname: () => "/(tabs)/schedule" }));
+jest.mock("expo-router", () => ({
+  Color: { android: {}, ios: {} },
+  usePathname: () => "/(tabs)/schedule",
+}));
 jest.mock("expo-router/ui", () => require("./router-tabs-mocks").expoRouterUiMock());
 jest.mock("expo-glass-effect", () => ({
   GlassView: ({ children }: { children: unknown }) => {

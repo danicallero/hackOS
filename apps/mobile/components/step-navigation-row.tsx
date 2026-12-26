@@ -1,14 +1,13 @@
-import { Text, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
-import { colors, space, type } from "@/theme";
-
-const HEIGHT = 54;
-const RADIUS = HEIGHT / 2;
+import { useWindowDimensions, View } from "react-native";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { ACTION_HEIGHT, ActionButton } from "@/components/native-ui";
+import { space } from "@/theme";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 type Action = { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 
+/** The dock of a page on a wash: back, a way out and the main action, all one height. */
 export function StepNavigationRow({
   back,
   secondary,
@@ -18,87 +17,33 @@ export function StepNavigationRow({
   secondary?: Action;
   primary: Action;
 }) {
-  const ink = colors.onBackdropInverse;
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const second = secondary ? (
+    <ActionButton
+      {...secondary}
+      variant="quiet"
+      style={{ maxWidth: stacked ? undefined : "50%", minWidth: 104 }}
+    />
+  ) : null;
   return (
-    <View style={{ flexDirection: "row", gap: space.xs }}>
-      {back ? (
-        <PressableFeedback
-          accessibilityLabel={back.label}
-          accessibilityRole="button"
-          disabled={back.disabled}
-          feedback="opacity"
-          haptic="light"
-          onPress={back.onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.onBackdrop,
-            borderRadius: RADIUS,
-            height: HEIGHT,
-            justifyContent: "center",
-            width: HEIGHT,
-          }}
-        >
-          <SymbolView accessible={false} name="chevron.left" size={19} tintColor={ink} />
-        </PressableFeedback>
-      ) : null}
-      {secondary ? (
-        <PressableFeedback
-          accessibilityLabel={secondary.label}
-          accessibilityRole="button"
-          disabled={secondary.disabled}
-          feedback="opacity"
-          haptic="light"
-          onPress={secondary.onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.onBackdropCard,
-            borderRadius: RADIUS,
-            height: HEIGHT,
-            justifyContent: "center",
-            paddingHorizontal: space.sm,
-            width: 104,
-          }}
-        >
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.onBackdrop, fontSize: type.subhead.fontSize, fontWeight: "600" }}
-          >
-            {secondary.label}
-          </Text>
-        </PressableFeedback>
-      ) : null}
-      <PressableFeedback
-        accessibilityLabel={primary.label}
-        accessibilityRole="button"
-        accessibilityState={{ busy: primary.busy, disabled: primary.disabled }}
-        disabled={primary.disabled || primary.busy}
-        feedback="opacity"
-        haptic="light"
-        onPress={primary.onPress}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.onBackdrop,
-          borderRadius: RADIUS,
-          flex: 1,
-          height: HEIGHT,
-          justifyContent: "center",
-          minWidth: 0,
-          opacity: primary.disabled && !primary.busy ? 0.45 : 1,
-          paddingHorizontal: space.xl,
-        }}
-      >
-        {primary.busy ? (
-          <View style={{ left: space.xl, position: "absolute" }}>
-            <AppActivityIndicator color={ink} />
-          </View>
-        ) : null}
-        <Text
-          numberOfLines={1}
-          style={{ color: ink, fontSize: type.callout.fontSize, fontWeight: "700" }}
-        >
-          {primary.label}
-        </Text>
-      </PressableFeedback>
-    </View>
+    <InkContext.Provider value={BACKDROP_INK}>
+      <View style={{ gap: space.xs }}>
+        {stacked ? second : null}
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+          {back ? (
+            <GlassIconButton
+              accessibilityLabel={back.label}
+              disabled={back.disabled}
+              icon="chevron.left"
+              iconSize={19}
+              onPress={back.onPress}
+              size={ACTION_HEIGHT}
+            />
+          ) : null}
+          {stacked ? null : second}
+          <ActionButton {...primary} variant="filled" style={{ flex: 1, minWidth: 0 }} />
+        </View>
+      </View>
+    </InkContext.Provider>
   );
 }

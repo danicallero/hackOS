@@ -4,15 +4,9 @@ import type {
 } from "@hackos/shared/live-activities";
 import { useState } from "react";
 import { Text, useWindowDimensions } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { useInk } from "@/components/form-ink";
-import {
-  ActionButton,
-  AppSwitch,
-  EmptyState,
-  Section,
-  SWITCH_IN_ROW_STYLE,
-} from "@/components/native-ui";
+import { ActionButton, AppSwitch, EmptyState, Section } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   SORTABLE_HANDLE_WIDTH,
@@ -47,17 +41,9 @@ function useRowHeight() {
 export function LiveActivityKindsScreen() {
   const { t } = useLocale();
   const kinds = useLiveActivityKinds(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [dragging, setDragging] = useState(false);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await kinds.load();
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(kinds.load, colors.onBackdropSecondary);
 
   return (
     <SortableScrollLock.Provider value={setDragging}>
@@ -66,23 +52,14 @@ export function LiveActivityKindsScreen() {
         symbol="bell.badge"
         title={t(liveActivityHost.platform === "android" ? "liveUpdates" : "liveActivities")}
         scrollEnabled={!dragging}
-        refreshControl={
-          <AppRefreshControl
-            refreshing={refreshing}
-            tintColor={String(colors.onBackdropSecondary)}
-            onRefresh={() => void onRefresh()}
-          />
-        }
+        refreshControl={refreshControl}
       >
         {kinds.loading && !kinds.ready ? <RequestFeedback loading /> : null}
         {kinds.error ? (
           <RequestFeedback error={kinds.error} onRetry={() => void kinds.load()} />
         ) : null}
-        {kinds.actionError ? (
-          <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
-        ) : null}
         {kinds.ready && !kinds.error && kinds.kinds.length === 0 ? (
-          <EmptyState icon="bell" title={t("scannerNoResults")} />
+          <EmptyState icon="bell" art="clock" title={t("liveActivityNoKinds")} />
         ) : null}
         {kinds.kinds.length > 0 ? (
           <Section footer={kinds.kinds.length > 1 ? t("liveActivityOrderFooter") : undefined}>
@@ -153,7 +130,7 @@ export function KindOrderList({
               accessibilityLabel={label}
               disabled={busyKind === kind}
               onValueChange={(next) => onToggle(kind, next)}
-              style={[SWITCH_IN_ROW_STYLE, { marginLeft: 12 }]}
+              style={{ marginLeft: 12 }}
               value={kinds.find((item) => item.kind === kind)?.enabled ?? false}
             />
           </>

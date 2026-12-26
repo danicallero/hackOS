@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { skipCardHandover } from "./card-handover";
 
 const marks = (page: Page) => page.locator("[data-auth-card] [data-slot=required-mark]:visible");
 const required = (page: Page) =>
@@ -20,6 +21,7 @@ async function invite(page: Page, needs: { requireShirtSize: boolean; requireDie
   await page.route("**/api/public/food-intolerances", (route) =>
     route.fulfill({ json: { intolerances: [] } }),
   );
+  await skipCardHandover(page);
   await page.goto("/claim-account?token=marks-test");
   const form = page.locator("main form");
   await form.locator('input[autocomplete="given-name"]').fill("Test");
@@ -44,13 +46,14 @@ for (const [path, fields] of [
     await expect(marks(page)).toHaveCount(0);
   });
 
-test("the marks are already hidden in the page the server sends (H1)", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
+test("the marks are already hidden in the page the server sends (H1)", async ({ page }) => {
+  // Blocked rather than turned off: WebKit on Linux answers nothing about a page without scripts.
+  await page.route("**/*", (route) =>
+    route.request().resourceType() === "script" ? route.abort() : route.fallback(),
+  );
   await page.goto("/forgot-password");
   await expect(page.locator("[data-auth-card] [data-slot=required-mark]")).toHaveCount(1);
   await expect(marks(page)).toHaveCount(0);
-  await context.close();
 });
 
 test("an invitation step without optional fields marks none (H10)", async ({ page }) => {

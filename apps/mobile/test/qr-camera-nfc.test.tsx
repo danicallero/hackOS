@@ -2,9 +2,6 @@ jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }
 jest.mock("@/components/scanner-code-entry", () => ({
   ScannerCodeEntry: jest.requireActual("@/components/scanner-code-card").ScannerCodeCard,
 }));
-jest.mock("@/components/scanner-code-entry-actions", () =>
-  jest.requireActual("@/components/scanner-code-entry-actions.tsx"),
-);
 
 jest.mock("@/components/scanner-action-button", () =>
   jest.requireActual("@/components/scanner-action-button.tsx"),
@@ -16,7 +13,7 @@ jest.mock("@/lib/use-nfc-supported", () => ({
 }));
 
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { Linking, Platform } from "react-native";
+import { Dimensions, Linking, Platform } from "react-native";
 import { QrCamera } from "@/components/QrCamera";
 
 let mockCameraProps: { onBarcodeScanned?: unknown };
@@ -59,6 +56,7 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarBottomInset: () => 0 }));
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
+  isRealLiquidGlassAvailable: () => require("react-native").Platform.OS === "ios",
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/modules/camera-capabilities", () => ({
@@ -312,4 +310,21 @@ it("offers Settings instead of repeatedly requesting a permanently denied camera
   await fireEvent.press(view.getByRole("button", { name: "mobileSurfaceOpenSettings" }));
   expect(openSettings).toHaveBeenCalledTimes(1);
   openSettings.mockRestore();
+});
+
+it("scrolls the camera permission screen at accessibility text sizes (#1906)", async () => {
+  mockPermission = { status: "denied", granted: false, canAskAgain: false };
+  const window = Dimensions.get("window");
+  const setFontScale = (fontScale: number) =>
+    act(async () =>
+      Dimensions.set({ window: { ...window, fontScale }, screen: { ...window, fontScale } }),
+    );
+  await setFontScale(1);
+  const view = await render(<QrCamera onValue={jest.fn()} onClose={jest.fn()} />);
+  expect(JSON.stringify(view.toJSON())).not.toContain("RCTScrollView");
+
+  await setFontScale(3.571);
+  expect(JSON.stringify(view.toJSON())).toContain("RCTScrollView");
+  expect(view.getByRole("button", { name: "mobileSurfaceOpenSettings" })).toBeTruthy();
+  await setFontScale(window.fontScale);
 });

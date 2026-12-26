@@ -202,7 +202,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   // emits, and reading them here would double the requests.
   const refreshRoomView = useCallback(() => {
     if (activeRoomId) invalidateServerState([cacheScope, "room-view", activeRoomId]);
-    roomView.refetch();
+    void roomView.refetch();
   }, [activeRoomId, cacheScope, roomView]);
 
   // No queue event covers a timing change, which affects pace.
@@ -213,9 +213,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     }
     if (effectiveChallengeId)
       invalidateServerState([cacheScope, "challenge-progress", effectiveChallengeId]);
-    roomView.refetch();
-    pace.refetch();
-    progress.refetch();
+    void roomView.refetch();
+    void pace.refetch();
+    void progress.refetch();
   }, [activeRoomId, cacheScope, effectiveChallengeId, roomView, pace, progress]);
 
   const onLocalChange = useEffectEvent(() => refreshLive());
@@ -496,7 +496,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           onRetry={() => loadRooms()}
         />
       ) : !view ? (
-        <EmptyState inline art="hand" title={t("noRoomSelected")} />
+        <EmptyState inline art="queueGoToDoor" title={t("noRoomSelected")} />
       ) : (
         <Tabs
           value={mobileTab}

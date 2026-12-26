@@ -334,7 +334,7 @@ export function ResponsesTab({
   // Accepting moves a response out of this workspace; reloading under the open modal
   // would break prev/next and undo.
   const reloadUnlessModalOpen = () => {
-    if (selectedId === null) refetch();
+    if (selectedId === null) void refetch();
   };
 
   const fetchedRow = rowResult?.id === selectedId ? rowResult.row : undefined;
@@ -1182,7 +1182,7 @@ export function ResponsesTab({
         }
         empty={{
           title: t("noResponsesTitle"),
-          art: "document",
+          art: "list",
         }}
         filteredEmpty={{
           active: filtersActive,
@@ -1220,7 +1220,7 @@ export function ResponsesTab({
           onClose={() => {
             setSelectedId(null);
             setDecisionStatusOverrides({});
-            refetch();
+            void refetch();
           }}
           onChanged={() => refetch()}
           workspace={workspace}

@@ -108,7 +108,7 @@ export function ActiveDevices() {
       });
       closeReauth();
       toast.success(revocation.success, { compactTitle: t("activeDevicesTitle") });
-      reload();
+      void reload();
     } catch (error) {
       const reason = apiErrorReason(error);
       if (reason === "session_revoke_reauthentication_required") {

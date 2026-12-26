@@ -82,6 +82,18 @@ describe("chartEmptyReason (H27)", () => {
     expect(chartEmptyReason(one, "pie")).toBeNull();
   });
 
+  it.each([
+    "bar",
+    "pie",
+    "line",
+    "globe",
+    "flow",
+  ] as const)("has nothing to draw as a %s when every value is 0", (type) => {
+    const zeros = rows.map(({ label }) => ({ label, n: 0 }));
+    expect(chartEmptyReason(zeros, type)).toBe("noDistributionData");
+    expect(chartEmptyReason(rows, type)).toBeNull();
+  });
+
   it("asks for a second point before drawing a line", () => {
     expect(chartEmptyReason(one, "line")).toBe("notEnoughChartData");
   });

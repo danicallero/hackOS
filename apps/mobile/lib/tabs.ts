@@ -2,7 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { Platform } from "react-native";
 import type { OverflowTabKey } from "./overflow-tabs";
 
-export type TabKey = "schedule" | "scan" | "activities" | OverflowTabKey;
+export type TabKey = "schedule" | "scan" | OverflowTabKey;
 
 export interface PersonalTabContext {
   hasQueueItems: boolean;

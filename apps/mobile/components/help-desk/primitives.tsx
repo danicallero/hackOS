@@ -2,7 +2,6 @@ import { useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import Stack from "expo-router/stack";
 import {
-  type ComponentProps,
   type ReactElement,
   type ReactNode,
   useContext,
@@ -12,54 +11,46 @@ import {
   useRef,
   useState,
 } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
-import { MenuPopover, useMenuPopover } from "@/components/app-menu";
-import { AppRefreshControl } from "@/components/app-refresh-control";
-import { FilterMenu } from "@/components/filter-menu";
+import { Platform, ScrollView, View } from "react-native";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
-import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import {
+  DrawnHeaderActions,
+  HeaderActions,
+  type HeaderFilter,
+  type HeaderIcon,
+  headerTitle,
+  shownActions,
+} from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import { CircleButton, NavRow } from "@/components/project-ui";
+import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
-import { SearchField } from "@/components/searchable-picker";
-import type { SymbolView, SymbolViewProps } from "@/components/symbol";
+import { SearchField } from "@/components/search-field";
+import { useScrollBleed } from "@/components/side-bleed";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { seedChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
 import type { HelpChallenge, HelpTopic } from "@/lib/help-desk";
 import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
-import { colors, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import { HelpBackdrop, HelpHero, HelpInk, HelpScrollContext, type HelpTone } from "./surface";
-
-type MenuIcon = ComponentProps<typeof Stack.Toolbar.MenuAction>["icon"] & string;
+import {
+  HelpBackdrop,
+  HelpHero,
+  HelpInk,
+  HelpMesh,
+  HelpScrollContext,
+  type HelpTone,
+} from "./surface";
 
 export interface HelpPageMenu {
   label: string;
-  items: { id: string; title: string; icon: MenuIcon; selected?: boolean; onPress: () => void }[];
-}
-
-export interface HelpFilterMenu {
-  label: string;
-  active: boolean;
-  items: {
-    id: string;
-    title: string;
-    icon?: ComponentProps<typeof SymbolView>["name"];
-    selected?: boolean;
-    section?: string;
-    choice?: boolean;
-    submenu?: string;
-    submenuIcon?: ComponentProps<typeof SymbolView>["name"];
-    marksSelection?: boolean;
-    groupStart?: boolean;
-    onPress: () => void;
-  }[];
+  items: { id: string; title: string; icon: HeaderIcon; selected?: boolean; onPress: () => void }[];
 }
 
 export interface HelpPageAction {
@@ -86,7 +77,6 @@ export function HelpPage({
   menu,
   trailing,
   filter,
-  filterMenu,
   search,
   inlineTitle = false,
   fixedTitle = false,
@@ -102,7 +92,7 @@ export function HelpPage({
   /** An opened item takes the help desk's wash; lists and settings keep the plain page, as Schedule. */
   tinted?: boolean;
   hero?: { tone: HelpTone };
-  floatingTitle?: { title: string; subtitle?: string; end?: number };
+  floatingTitle?: { title: string; subtitle?: string; end?: number; besideBarItems?: boolean };
   children: ReactNode;
   refresh?: () => Promise<void> | void;
   onEndReached?: () => void;
@@ -110,11 +100,11 @@ export function HelpPage({
   action?: HelpPageAction;
   menu?: HelpPageMenu;
   trailing?: ReactNode;
-  filter?: ReactNode;
-  filterMenu?: HelpFilterMenu;
+  filter?: HeaderFilter["filter"];
   search?: { placeholder: string; onChange: (text: string) => void };
 }) {
   const layout = useParticipantLayout(inlineTitle ? "detail" : "list");
+  const bleed = useScrollBleed();
   const bottom = useRouterTabBarScrollBottomInset();
   const barTitle = useBarTitleOptions(title);
   const glass = isRealLiquidGlassAvailable();
@@ -132,14 +122,7 @@ export function HelpPage({
       headerBackVisible: process.env.EXPO_OS === "ios" && showBack,
       ...(searchPlaceholder !== undefined && onSearchChange && helpSearchSurface() === "native"
         ? {
-            headerSearchBarOptions: {
-              placeholder: searchPlaceholder,
-              autoCapitalize: "none" as const,
-              hideWhenScrolling: true,
-              allowToolbarIntegration: false,
-              placement: "integratedButton" as const,
-              ...searchBarTextHandlers(onSearchChange),
-            },
+            headerSearchBarOptions: headerSearchOptions(searchPlaceholder, onSearchChange),
           }
         : {}),
     });
@@ -148,17 +131,17 @@ export function HelpPage({
   // under it (H61).
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const barTop = process.env.EXPO_OS === "android" ? headerHeight : 0;
-  // Only a user pull spins the control; background revalidation stays silent.
-  const [pulling, setPulling] = useState(false);
+  const refreshControl = usePullRefresh(() => refresh?.());
   const [scrolled, setScrolled] = useState(false);
   // iOS reports the offset from under the transparent bar, so rest is minus the inset.
   const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
   const {
     progress,
+    scrollY,
     ref: nameRef,
     update: revealTitle,
     shown: titleShown,
-  } = useNameReveal(useBarCentreY());
+  } = useNameReveal(useBarCentreY({ besideBarItems: floatingTitle?.besideBarItems }));
   const scroll = useMemo(
     () => ({
       scrolled,
@@ -169,37 +152,39 @@ export function HelpPage({
     [scrolled, titleShown, progress, nameRef, floatingTitle],
   );
   const endReached = useEndReached(onEndReached);
-  const only = menu && onlyItem(menu);
+  const only = menu?.items.length === 1 ? menu.items[0] : undefined;
+  const right = shownActions([
+    filter && { filter },
+    filter && "gap",
+    only && { icon: only.icon, label: only.title, onPress: only.onPress },
+    menu && !only && { icon: "ellipsis", label: menu.label, menu: menu.items },
+    action && menu && "gap",
+    action && { ...action, prominent: true },
+    !glass && Boolean(trailing) && { id: "trailing", control: trailing as ReactElement },
+  ]);
   return (
     <HelpScrollContext.Provider value={scroll}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {tinted ? <HelpBackdrop tone={hero?.tone} /> : null}
         <ScrollEdge>
           <ScrollView
-            style={{ flex: 1 }}
+            style={{ flex: 1, ...(tinted ? bleed.scroll : null) }}
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            refreshControl={
-              refresh ? (
-                <AppRefreshControl
-                  refreshing={pulling}
-                  onRefresh={() => {
-                    setPulling(true);
-                    void Promise.resolve(refresh()).finally(() => setPulling(false));
-                  }}
-                />
-              ) : undefined
-            }
+            refreshControl={refresh ? refreshControl : undefined}
             // A tinted page lets its wash run under the bar; only the content starts below it.
-            contentContainerStyle={{ paddingTop: tinted ? 0 : barTop }}
+            contentContainerStyle={{
+              paddingTop: tinted ? 0 : barTop,
+              ...(tinted ? bleed.content : null),
+            }}
             {...(onEndReached ? endReached : null)}
             onScroll={
               floatingTitle
                 ? (event) => {
                     const offset = event.nativeEvent.contentOffset.y + restOffset;
                     setScrolled(offset > 8);
-                    revealTitle();
+                    revealTitle(event.nativeEvent.contentOffset.y);
                     if (onEndReached) endReached.onScroll(event);
                   }
                 : onEndReached
@@ -233,7 +218,11 @@ export function HelpPage({
             subtitle={floatingTitle.subtitle}
             progress={progress}
             end={floatingTitle.end ?? space.lg}
+            besideBarItems={floatingTitle.besideBarItems}
+            padded
+            scrollY={scrollY}
             backdrop={<HelpBackdrop tone={hero?.tone} />}
+            hero={<HelpMesh tone={hero?.tone} />}
           />
         ) : null}
         {!fixedTitle || !glass ? (
@@ -261,160 +250,23 @@ export function HelpPage({
               // R025: same native integrated search as Schedule; the control owns expansion and focus.
               ...(search && helpSearchSurface() === "native"
                 ? {
-                    headerSearchBarOptions: {
-                      placeholder: search.placeholder,
-                      autoCapitalize: "none" as const,
-                      hideWhenScrolling: true,
-                      allowToolbarIntegration: false,
-                      placement: "integratedButton" as const,
-                      ...searchBarTextHandlers(search.onChange),
-                    },
-                  }
-                : {}),
-              ...((action || menu || filter || filterMenu || trailing) && !glass
-                ? {
-                    headerRight: () => (
-                      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-                        {filter}
-                        {filterMenu ? <HelpFilterControl filterMenu={filterMenu} /> : null}
-                        {menu ? <HelpMenuButton menu={menu} /> : null}
-                        {action ? (
-                          <CircleButton
-                            icon={action.icon}
-                            label={action.label}
-                            disabled={action.disabled}
-                            size={48}
-                            onPress={action.onPress}
-                          />
-                        ) : null}
-                        {trailing}
-                      </View>
+                    headerSearchBarOptions: headerSearchOptions(
+                      search.placeholder,
+                      search.onChange,
                     ),
                   }
+                : {}),
+              ...(right.length > 0 && !glass
+                ? { headerRight: () => <DrawnHeaderActions actions={right} /> }
                 : {}),
             }}
           />
         ) : null}
-        {fixedTitle && glass ? (
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.View hidesSharedBackground>
-              {screenTitleElement(title, { inPane: false, numberOfLines: 1 })}
-            </Stack.Toolbar.View>
-          </Stack.Toolbar>
-        ) : null}
+        {fixedTitle && glass ? <HeaderActions left={[headerTitle(title)]} /> : null}
         {showBack ? <EntryBackToolbar fallback="/(tabs)/help-desk" /> : null}
-        {(action || menu || filter || filterMenu) && glass ? (
-          <Stack.Toolbar placement="right">
-            {filter ? (
-              <Stack.Toolbar.View hidesSharedBackground>
-                {filter as ReactElement}
-              </Stack.Toolbar.View>
-            ) : null}
-            {filterMenu ? (
-              <Stack.Toolbar.View hidesSharedBackground separateBackground>
-                <HelpFilterControl filterMenu={filterMenu} />
-              </Stack.Toolbar.View>
-            ) : null}
-            {filterMenu ? <Stack.Toolbar.Spacer width={8} /> : null}
-            {menu && only ? (
-              <Stack.Toolbar.Button
-                icon={only.icon}
-                accessibilityLabel={only.title}
-                onPress={only.onPress}
-              />
-            ) : menu ? (
-              <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={menu.label}>
-                {menu.items.map((item) => (
-                  <Stack.Toolbar.MenuAction key={item.id} icon={item.icon} onPress={item.onPress}>
-                    {item.title}
-                  </Stack.Toolbar.MenuAction>
-                ))}
-              </Stack.Toolbar.Menu>
-            ) : null}
-            {action && menu ? <Stack.Toolbar.Spacer width={8} /> : null}
-            {action ? (
-              <Stack.Toolbar.Button
-                variant="prominent"
-                icon={action.icon}
-                accessibilityLabel={action.label}
-                disabled={action.disabled}
-                onPress={action.onPress}
-              />
-            ) : null}
-          </Stack.Toolbar>
-        ) : null}
+        {glass && right.length > 0 ? <HeaderActions right={right} /> : null}
       </View>
     </HelpScrollContext.Provider>
-  );
-}
-
-export function HelpText({
-  children,
-  secondary = false,
-}: {
-  children: ReactNode;
-  secondary?: boolean;
-}) {
-  return (
-    <Text
-      selectable
-      style={{
-        ...type.subhead,
-        color: secondary ? colors.secondaryLabel : colors.label,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
-
-export function HelpInput({
-  label,
-  value,
-  onChange,
-  maxLength,
-  multiline = false,
-  disabled = false,
-  autoFocus = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  maxLength: number;
-  multiline?: boolean;
-  disabled?: boolean;
-  autoFocus?: boolean;
-}) {
-  const ink = useInk();
-  return (
-    <View
-      style={{
-        justifyContent: multiline ? "flex-start" : "center",
-        minHeight: multiline ? 120 : 56,
-        paddingHorizontal: space.lg,
-        paddingVertical: multiline ? space.md : 0,
-      }}
-    >
-      <TextInput
-        accessibilityLabel={label}
-        autoFocus={autoFocus}
-        editable={!disabled}
-        maxLength={maxLength}
-        multiline={multiline}
-        onChangeText={onChange}
-        placeholder={label}
-        placeholderTextColor={ink.tertiaryLabel}
-        style={{
-          ...type.body,
-          color: ink.label,
-          minHeight: 44,
-          padding: 0,
-          textAlignVertical: multiline ? "top" : "center",
-        }}
-        value={value}
-      />
-    </View>
   );
 }
 
@@ -490,68 +342,5 @@ export function TopicField({
       disabled={disabled}
       onPress={picker.open}
     />
-  );
-}
-
-/** The queue's filter in the bar: Schedule's shared menu, identical on every tab. */
-function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
-  return (
-    <FilterMenu
-      accessibilityLabel={filterMenu.label}
-      active={filterMenu.active}
-      items={filterMenu.items.map((item) => ({
-        id: item.id,
-        label: item.title,
-        icon: item.icon,
-        selected: !!item.selected,
-        section: item.section,
-        choice: item.choice,
-        submenu: item.submenu,
-        submenuIcon: item.submenuIcon,
-        marksSelection: item.marksSelection,
-        groupStart: item.groupStart,
-      }))}
-      onSelect={(id) => filterMenu.items.find((item) => item.id === id)?.onPress()}
-    />
-  );
-}
-
-function onlyItem(menu: HelpPageMenu) {
-  return menu.items.length === 1 ? menu.items[0] : undefined;
-}
-
-function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
-  const { trigger, visible, anchor, open, close } = useMenuPopover();
-  const only = onlyItem(menu);
-  if (only) {
-    return (
-      <CircleButton
-        icon={only.icon as SymbolViewProps["name"]}
-        label={only.title}
-        size={48}
-        onPress={only.onPress}
-      />
-    );
-  }
-  return (
-    <>
-      <View ref={trigger} collapsable={false}>
-        <CircleButton icon="ellipsis" label={menu.label} size={48} onPress={open} />
-      </View>
-      <MenuPopover
-        visible={visible}
-        anchor={anchor}
-        items={menu.items.map(({ id, title, icon }) => ({
-          id,
-          label: title,
-          icon: typeof icon === "string" ? icon : undefined,
-        }))}
-        onSelect={(id) => {
-          close();
-          menu.items.find((item) => item.id === id)?.onPress();
-        }}
-        onClose={close}
-      />
-    </>
   );
 }

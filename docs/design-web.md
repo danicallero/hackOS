@@ -306,7 +306,8 @@ A whole list row that navigates (a challenge, person, company, repository or
 activity in an open section) uses `list-row` on the row and `row-target` on its
 link or button. The row paints hover, pressed and focus over exactly its own box,
 so they meet both ends of its hairline, and the target covers the row: any other
-control in it sits above and keeps its own click. Text, controls and folded
+control in it sits above and keeps its own click, and so does a photo that
+enlarges (`UserAvatar` with `enlarge="nested"`). Text, controls and folded
 content share the inset `--row-inset`, the same as a table cell. Never give a row
 a negative margin, and round it (`rounded-control`) only where it has no hairline.
 `PageRow`, `MobileRow`, `MobileLinkRow` and `CollapsibleTrigger` already draw it.
@@ -809,6 +810,10 @@ is seen when the group wraps. Which edge a group sits on is decided in
 `/design-system?view=button#position`. The button owns the pending spinner; the adjacent state text
 does not duplicate it. Autosave without a button keeps its own indicator.
 This is the shared action-bar anatomy, not a per-page choice.
+A bar that stays over the form is one button high on a phone (#1868). Where its
+texts do not fit beside the buttons, `DraftSubmitBar` and the judging form keep
+them for screen readers only, by the width of the bar (`@container`) and not of
+the window. `e2e/browser/phone-action-bars.spec.ts` checks it in the three languages.
 Nothing is shown until the first change, also when a saved draft is reopened: a
 "Saved" nobody caused reads as a claim about work not yet done. A real edit becomes
 unsaved; request start becomes saving; only a successful response becomes saved.
@@ -836,10 +841,12 @@ The `EmptyState` and `PageState` contract is in
 - An empty state adds an action only when the page has no other way out (#299).
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
-  column or panel that holds it, smaller inside sections and overlays. Every
-  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye`, `ship`, `blocks`, `queue`, the six `queueWaiting` to `queueDone` steps of a judging turn (H38) and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
-  with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
-  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Illustrations foundation. That page says
+  column or panel that holds it, smaller inside sections and overlays. The kinds are those of `EMILIA_ART`
+  (`packages/shared/src/mascot-art.ts`), one set for the web and the app: add a drawing there, never a web-only one.
+  `lost` is for a missing page or record only and `unplugged` for what could not load. A kind with several drawings
+  takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map.
+  A deployment without a mascot gets the generic line art of `empty-art.tsx` and `empty-icons.ts`. Each one is drawn
+  with a 2.8 main line, and each closed shape casts a light shadow of its own outline and is listed live in the design-system page's Illustrations foundation. That page says
   which kind each situation takes; pick one before drawing a new one. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
@@ -849,7 +856,8 @@ The `EmptyState` and `PageState` contract is in
 - `OutcomePanel` (`components/common/outcome-panel.tsx`) tells applicants how their place turned
   out, with one drawing each: `gift` for a place offered, `party` for one confirmed (H15), `queue`
   for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they gave up, `inbox` for a
-  draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party
+  draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The screens that
+  replace the whole app follow the mobile ones: `build` for maintenance, `goodbye` for an account being deleted. The party
   blower unrolls twice and rests; with reduced motion it is still.
 - `Celebration` (`components/common/celebration.tsx`) covers the screen for under four seconds
   right after a milestone, then fades out: `ship` for an application (H12) or a project (H20) just submitted, `party` (the default) for a place just confirmed (H15), before the onboarding opens. A click or key skips it,

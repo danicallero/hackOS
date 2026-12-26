@@ -22,8 +22,10 @@ const open = async (page: Page, address: string) => {
  * with a hover fills its row, so it sets everything in by the same amount.
  */
 const foldEdges = (page: Page) =>
-  page.locator("[data-example] button[aria-expanded]:visible").evaluateAll((buttons) =>
-    buttons.map((button) => {
+  page.locator("[data-example] button[aria-expanded]:visible").evaluateAll((buttons) => {
+    // Adding 0 turns the -0 of a tiny negative into 0, which `toEqual` tells apart.
+    const tenths = (px: number) => Math.round(px * 10) / 10 + 0;
+    return buttons.map((button) => {
       const block = button.closest("[data-slot=collapsible], [data-slot=accordion-item]");
       const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode();
       if (!block || !text) return { start: 0, content: 0, end: 0, clearOfRing: true };
@@ -42,13 +44,13 @@ const foldEdges = (page: Page) =>
       const wide = row !== null || button.matches("[data-slot=accordion-trigger]");
       const right = wide ? box.right : button.getBoundingClientRect().right;
       return {
-        start: Math.round((startOf(text) - box.left - inset) * 10) / 10,
-        content: content ? Math.round((startOf(content) - box.left - inset) * 10) / 10 : 0,
-        end: Math.round(((chevron?.right ?? right) - right + inset) * 10) / 10,
+        start: tenths(startOf(text) - box.left - inset),
+        content: content ? tenths(startOf(content) - box.left - inset) : 0,
+        end: tenths((chevron?.right ?? right) - right + inset),
         clearOfRing: !wide || startOf(text) - (row ?? button).getBoundingClientRect().left >= 4,
       };
-    }),
-  );
+    });
+  });
 
 const FLUSH = { start: 0, content: 0, end: 0, clearOfRing: true };
 
@@ -80,6 +82,20 @@ for (const view of ["collapsible", "disclosure", "disclosure-button"])
       await check();
     }
   });
+
+test("accordion: opening a block leaves the button just pressed where it was", async ({ page }) => {
+  await open(page, "disclosure");
+  const buttons = page.locator("[data-example] [data-slot=accordion-trigger]:visible");
+  await expect(buttons.nth(0)).toHaveAttribute("aria-expanded", "true");
+  const next = buttons.nth(1);
+  // At the edge of the screen the click itself would scroll the page.
+  await next.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  const before = await next.boundingBox();
+  await next.click();
+  await expect(next).toHaveAttribute("aria-expanded", "true");
+  await expect(buttons.nth(0)).toHaveAttribute("aria-expanded", "true");
+  expect(await next.boundingBox()).toEqual(before);
+});
 
 const SECTIONS = [
   ["button", "position"],

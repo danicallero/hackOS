@@ -31,8 +31,8 @@ event key, it is asked to at least one role (`role_ids` non-empty) or legacy kin
 entry is `shown` (an ended entry is still offered), and the person has a **derived attendance kind**
 (`attendanceKind`, participant-first) that is in `kinds` or they hold at least one
 of the roles in `role_ids` or the schedule entry’s explicit `role:<id>`
-audiences. The same offer query drives web onboarding and next-entry mobile
-tasks. The editor picks `role_ids` from the publicly visible
+audiences. The same offer query drives the onboarding
+on web and mobile. The editor picks `role_ids` from the publicly visible
 roles (the same dropdown as the schedule audience; the API refuses others with
 `400 rsvp_role_invalid`). Migration 0805 moved existing `kinds` to the seeded roles
 they stood for (Participant, Mentor, Sponsor, and the seeded roles with event
@@ -183,8 +183,8 @@ and only then appears here.
 - Attendees change their answers in the onboarding RSVP step (listed
   while any of them can still be answered or changed) and in My profile › RSVP
   (always available with event access). Mobile Account uses the same
-  yes/no/unsure API and shows open activities and closed answers; next-entry
-  profile tasks include pending activity RSVPs for every eligible attendee.
+  yes/no/unsure API and shows open activities and closed answers; its
+  onboarding asks for the pending ones, also those offered later, when the app comes back to the front.
   Unchanged or unanswered items are never submitted as implicit No answers.
 
 ## Self-reminders
