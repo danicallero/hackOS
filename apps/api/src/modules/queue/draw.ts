@@ -1,18 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { setImmediate as nextTurnOfTheLoop } from "node:timers/promises";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { DrawInput, DrawResult, DrawSummary } from "@hackos/shared/queue-draw";
 import type pg from "pg";
 import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { ConflictError } from "../../runtime/errors.js";
-import {
-  DRAW_VERSION,
-  type DrawInput,
-  type DrawResult,
-  type DrawSummary,
-  drawSteps,
-} from "./draw-engine.js";
+import { DRAW_VERSION, seededDrawSteps } from "./draw-seed.js";
 import {
   type DrawGroup,
   type DrawScope,
@@ -56,7 +51,7 @@ export interface DrawOutcome {
 
 /** Leaves the thread free between steps: the API keeps answering while it draws. */
 async function runDraw(input: DrawInput, seed: string): Promise<DrawResult> {
-  const steps = drawSteps(input, seed);
+  const steps = seededDrawSteps(input, seed);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;

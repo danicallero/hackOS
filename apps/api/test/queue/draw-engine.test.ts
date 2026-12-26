@@ -1,20 +1,15 @@
+import type { JudgingWish } from "@hackos/shared/judging-wish";
+import { type DrawInput, type DrawQueue, playOrder, withHours } from "@hackos/shared/queue-draw";
 import { describe, expect, it } from "vitest";
 import {
+  seededDraw as draw,
   gapsBetweenPresentations,
   inventEvent,
   inventMandatoryEvent,
   MANDATORY_SCENARIOS,
   orderBeforeTheDraw,
   SCENARIOS,
-  withHours,
 } from "../../scripts/queue-draw-scenarios.js";
-import {
-  type DrawInput,
-  type DrawQueue,
-  draw,
-  type JudgingWish,
-  playOrder,
-} from "../../src/modules/queue/draw-engine.js";
 
 /** H29, H30: the draw itself, without the database. Fixed seeds, so nothing here is left to luck. */
 

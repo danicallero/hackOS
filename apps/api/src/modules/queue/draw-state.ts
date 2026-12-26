@@ -1,6 +1,7 @@
+import type { JudgingWish } from "@hackos/shared/judging-wish";
+import type { DrawInput } from "@hackos/shared/queue-draw";
 import type { Queryable } from "../../db/pool.js";
 import { ConflictError } from "../../runtime/errors.js";
-import type { DrawInput, JudgingWish } from "./draw-engine.js";
 import { canReturnToQueue, type GenerationPair, pairKey } from "./enqueue.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { readTeamHours } from "./wish-hours.js";

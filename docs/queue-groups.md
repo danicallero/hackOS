@@ -255,7 +255,7 @@ of day.
 
 ### The draw
 
-Generating queues draws the places (H29). `queue/draw-engine.ts` is the
+Generating queues draws the places (H29). `packages/shared/src/queue-draw.ts` is the
 calculation, without a database; `queue/draw.ts` reads, draws and writes.
 
 | Question | Answer |

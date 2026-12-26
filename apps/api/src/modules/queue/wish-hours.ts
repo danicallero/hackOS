@@ -1,4 +1,5 @@
-import { type EstimateQueue, paceFigures } from "@hackos/shared/queue-estimate";
+import { firstWithin } from "@hackos/shared/queue-draw";
+import { queueMinutes } from "@hackos/shared/queue-estimate";
 import type { Queryable } from "../../db/pool.js";
 import { readQueueEstimates } from "./estimates.js";
 
@@ -9,28 +10,6 @@ import { readQueueEstimates } from "./estimates.js";
 
 /** Under an hour a third holds one or two teams, so the hours would say nothing. */
 export const SHORT_QUEUE_MINUTES = 60;
-
-/** From the first call to the end of the last team. */
-export const queueMinutes = (queue: Omit<EstimateQueue, "startsInMinutes">, teams: number) =>
-  paceFigures(
-    { ...queue, startsInMinutes: 0 },
-    { pendingTeams: teams, remainingMinutes: null, targetMinutes: queue.presentationMinutes },
-  ).requiredMinutes;
-
-/**
- * The time a team has for its FIRST presentation: until the first of its queues ends. The others
- * come after it, so in several challenges only this stays true whatever their lengths are.
- */
-export const firstWithin = (minutesOfItsQueues: number[]) => Math.min(...minutesOfItsQueues);
-
-export function thirdsOf(minutes: number) {
-  const third = minutes / 3;
-  return {
-    early: { from: 0, to: third },
-    middle: { from: third, to: 2 * third },
-    late: { from: 2 * third, to: minutes },
-  };
-}
 
 /** For the edition of the project `r`. */
 const SUBMISSIONS_OPEN_SQL = `EXISTS (

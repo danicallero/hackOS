@@ -3,14 +3,10 @@
  *
  *   pnpm --filter @hackos/api exec tsx scripts/simulate-queue-draw.ts [seeds for the fairness check]
  */
+import type { JudgingWish } from "@hackos/shared/judging-wish";
+import { type DrawInput, type DrawResult, playOrder, withHours } from "@hackos/shared/queue-draw";
 import {
-  type DrawInput,
-  type DrawResult,
-  draw,
-  type JudgingWish,
-  playOrder,
-} from "../src/modules/queue/draw-engine.js";
-import {
+  seededDraw as draw,
   gapsBetweenPresentations,
   inventEvent,
   inventedRandom,
@@ -20,7 +16,6 @@ import {
   plainShuffle,
   SCENARIOS,
   timetableWithoutSkips,
-  withHours,
 } from "./queue-draw-scenarios.js";
 
 const EVENTS = 20;

@@ -1,8 +1,9 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { JudgingWishState } from "@hackos/shared/judging-wish";
+import { thirdsOf } from "@hackos/shared/queue-draw";
 import type { Queryable } from "../../db/pool.js";
 import { ConflictError } from "../../runtime/errors.js";
-import { readTeamHours, SHORT_QUEUE_MINUTES, thirdsOf } from "../queue/wish-hours.js";
+import { readTeamHours, SHORT_QUEUE_MINUTES } from "../queue/wish-hours.js";
 
 const MINUTE = 60_000;
 /** They are estimates that move as more projects enter. */
