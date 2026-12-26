@@ -250,11 +250,30 @@ describe("sponsor slots and activities", () => {
     ]);
     expect(links.rowCount).toBe(0);
     expect(await stored(second)).toMatchObject({ schedule_id: null, title: "Zig for fun" });
-    const versions = await pool.query(
-      `SELECT action FROM sponsor_activity_versions WHERE activity_id = $1 ORDER BY id`,
-      [second],
+
+    // H53: the audit log is the only record of these changes, so it names the activity.
+    const { rows: audited } = await pool.query(
+      `SELECT action, before, after FROM audit_log
+        WHERE entity_type = 'schedule' AND entity_id = $1::text AND action LIKE 'slot_%'
+          AND action <> 'slot_claim' ORDER BY id`,
+      [slotId],
     );
-    expect(versions.rows.map((r) => r.action)).toEqual(["create", "place", "release"]);
+    expect(audited).toEqual([
+      expect.objectContaining({
+        action: "slot_place",
+        after: { enterpriseId: acme.id, activityId: first },
+      }),
+      {
+        action: "slot_place",
+        before: { activityId: first },
+        after: { enterpriseId: acme.id, activityId: second },
+      },
+      expect.objectContaining({
+        action: "slot_release",
+        before: { enterpriseId: acme.id, activityId: second },
+      }),
+    ]);
+    expect((await pool.query("SELECT 1 FROM sponsor_activity_versions")).rowCount).toBe(0);
   });
 
   it("keeps activity and schedule item in sync both ways, translations included", async () => {
@@ -294,6 +313,12 @@ describe("sponsor slots and activities", () => {
 
     expect((await call(manager, "DELETE", `/api/schedule/${slotId}`)).statusCode).toBe(200);
     expect(await stored(talk)).toMatchObject({ schedule_id: null, title: "Rust at scale" });
+    const { rows } = await pool.query(
+      `SELECT before FROM audit_log
+        WHERE entity_type = 'schedule' AND entity_id = $1::text AND action = 'delete'`,
+      [slotId],
+    );
+    expect(rows[0].before).toMatchObject({ sponsorActivityId: talk });
   });
 
   it("refuses a company that is listed on an item but does not hold it", async () => {
@@ -395,6 +420,13 @@ describe("sponsor slots and activities", () => {
     const slotId = await slot(manager, { speakerUserIds: [leaver] });
     const talk = await activity(acme, { speakerUserIds: [leaver] });
     await claim(acme, slotId, talk);
+
+    // Only the previous release writes versions; what it left must still be erased.
+    await pool.query(
+      `INSERT INTO sponsor_activity_versions (activity_id, editor_id, action, snapshot)
+       VALUES ($1, $2, 'create', jsonb_build_object('speaker_user_ids', jsonb_build_array($2::int)))`,
+      [talk, leaver],
+    );
 
     const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
     await withTransaction((client) => scrubRelationships(client, { id: leaver } as never));
