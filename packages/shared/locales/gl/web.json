@@ -7041,7 +7041,6 @@
   "auditCopyValue": "Copiar: {name}",
   "toastCopyValue": "Copiar valor",
   "couldNotCopyValue": "Non se puido copiar",
-  "auditNothingChanged": "Gardouse sen cambiar nada.",
   "auditNotSet": "sen definir",
   "auditViewRelated": "Ver todo o desta acción"
 }

@@ -43,7 +43,19 @@ export interface AuditWords {
   one: Record<AuditSlot, string>;
   gone: { thing: string; person: string; named: string };
   actors: Record<ActorKind, string>;
-  join: { changes: string; change: string; set: string; cleared: string; more: string };
+  join: Record<
+    | "changes"
+    | "change"
+    | "set"
+    | "cleared"
+    | "more"
+    | "given"
+    | "taken"
+    | "denied"
+    | "freed"
+    | "same",
+    string
+  >;
   fields: Record<AuditField, string>;
   values: Record<string, string>;
   plain: {
@@ -357,13 +369,41 @@ const WRITTEN_BY_CODE: ReadonlySet<string> = new Set([
 export const auditGivenReason = (reason: string | null) =>
   reason && !WRITTEN_BY_CODE.has(reason) ? reason : null;
 
-/** It was saved with every value as it was. */
-export const isAuditUnchanged = (row: AuditFacts) =>
+/** It was saved with every value as it was. Private values look the same: their names tell. */
+const isAuditUnchanged = (row: AuditFacts) =>
   isAuditEdit(row) &&
+  (row.changed_fields ?? []).length === 0 &&
   JSON.stringify(auditData(row.before)) === JSON.stringify(auditData(row.after));
 
 const NAMED_FIELDS = 3;
 const SHORT_VALUE = 40;
+
+/** "a, b, c y 2 más" */
+function namesOf(labels: readonly string[], reader: AuditReader): string {
+  const { join } = reader.words;
+  if (labels.length <= NAMED_FIELDS) return reader.list([...labels]);
+  return join.more
+    .replace("{names}", labels.slice(0, NAMED_FIELDS).join(", "))
+    .replace("{count}", String(labels.length - NAMED_FIELDS));
+}
+
+function permissionVerb({ before, after }: AuditChange) {
+  if (after === "allow") return "given";
+  if (before === "allow") return "taken";
+  return after === "deny" ? "denied" : "freed";
+}
+
+/** "dio ver proyectos", "quitó escanear entradas": which way each permission went. */
+function permissionSummary(changes: readonly AuditChange[], reader: AuditReader): string[] {
+  return (["given", "taken", "denied", "freed"] as const).flatMap((verb) => {
+    const labels = changes
+      .filter((change) => permissionVerb(change) === verb)
+      .map((change) => lowerFirst(auditFieldLabel(change, reader)));
+    return labels.length > 0
+      ? [reader.words.join[verb].replace("{names}", () => namesOf(labels, reader))]
+      : [];
+  });
+}
 
 /** What an edit touched, to follow the sentence: ": lugar", ": cierre, de 11:00 a 12:00". */
 export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string {
@@ -377,6 +417,14 @@ export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string
     );
   });
   const { join } = reader.words;
+  const permissions = changes.filter((change) => change.type === "capability");
+  if (permissions.length > 0 && isAuditEdit(row)) {
+    const others = changes.filter((change) => change.type !== "capability");
+    return [
+      ...permissionSummary(permissions, reader),
+      ...others.map((change) => lowerFirst(auditFieldLabel(change, reader))),
+    ].join("; ");
+  }
   const [only] = changes;
   if (only && changes.length === 1) {
     const label = lowerFirst(auditFieldLabel(only, reader));
@@ -402,10 +450,7 @@ export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string
   const labels = [...new Set(changes.map((change) => auditFieldLabel(change, reader)))].map(
     lowerFirst,
   );
-  if (labels.length <= NAMED_FIELDS) return labels.length > 0 ? reader.list(labels) : "";
-  return join.more
-    .replace("{names}", labels.slice(0, NAMED_FIELDS).join(", "))
-    .replace("{count}", String(labels.length - NAMED_FIELDS));
+  return labels.length > 0 ? namesOf(labels, reader) : "";
 }
 
 /** "DNI" and "CV compartido" keep their capitals. */
@@ -421,6 +466,7 @@ export function auditFullSentence(
   people: readonly AuditRef[] = [],
 ): AuditPart[] {
   const parts = auditSentence(row, reader, people);
+  if (isAuditUnchanged(row)) return [...parts, { text: ` ${reader.words.join.same}` }];
   const summary = auditChangeSummary(row, reader);
   return summary ? [...parts, { text: `: ${summary}` }] : parts;
 }
