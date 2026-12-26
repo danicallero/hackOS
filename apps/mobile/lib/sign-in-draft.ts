@@ -1,7 +1,7 @@
 let email = "";
 
 /**
- * The sign-in email survives a remount of the screen (a root-level swap while the user types).
+ * The sign-in email is still there after the password-reset step, which unmounts the screen.
  * The password is never kept outside the native field (H4, H55).
  */
 export function getSignInEmailDraft(): string {

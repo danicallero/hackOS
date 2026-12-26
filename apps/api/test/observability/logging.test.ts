@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // #539
 describe("log redaction", () => {
   it("drops pg row values and masks emails", async () => {
-    const { serializeError } = await import("../../src/lib/logging.js");
+    const { serializeError } = await import("../../src/runtime/logging.js");
     const error = Object.assign(new Error("no route to ada@example.test"), {
       code: "23505",
       constraint: "users_email_key",
@@ -21,7 +21,7 @@ describe("log redaction", () => {
   });
 
   it("keeps parameter names but not their values or token path segments", async () => {
-    const { redactUrl } = await import("../../src/lib/logging.js");
+    const { redactUrl } = await import("../../src/runtime/logging.js");
 
     expect(redactUrl("/api/auth/verify-email?token=abc&callbackURL=x")).toBe(
       "/api/auth/verify-email?token=[redacted]&callbackURL=[redacted]",
@@ -33,7 +33,7 @@ describe("log redaction", () => {
   });
 
   it("stamps service, environment and release on every line", async () => {
-    const { loggerOptions } = await import("../../src/lib/logging.js");
+    const { loggerOptions } = await import("../../src/runtime/logging.js");
 
     expect(loggerOptions("worker").base).toEqual({
       service: "worker",

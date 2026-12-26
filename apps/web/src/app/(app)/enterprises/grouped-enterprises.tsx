@@ -1,6 +1,6 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent, useDroppable } from "@dnd-kit/core";
+import { type DragEndEvent, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { createContext, useContext, useMemo } from "react";
 import { type Column, DataTable, DataTableRow } from "@/components/common/data-table";
@@ -10,7 +10,7 @@ import {
   SortableItem,
   sortableRowStyle,
 } from "@/components/common/drag-handle";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ function DropSection({
   title: string;
   children?: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver } = useDroppable({ id, data: { label: title } });
   return (
     <section
       ref={setNodeRef}
@@ -106,7 +106,6 @@ export function GroupedEnterprises({
 }) {
   const { t } = useLocale();
   const groups = useMemo(() => groupEnterprises(visible), [visible]);
-  const sensors = useSortableSensors();
   const tableColumns = useMemo(
     // Manual order, so no column sorting.
     () =>
@@ -117,6 +116,9 @@ export function GroupedEnterprises({
   );
   const nextPriority = Math.max(0, ...enterprises.map((e) => e.priority ?? 0)) + 1;
 
+  const groupTitle = ({ priority }: { priority: number | null }) =>
+    priority != null ? t("priorityGroupLabel", { priority }) : t("noPriority");
+
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || busy || active.id === over.id) return;
     const move = moveEnterprise(enterprises, Number(active.id), String(over.id));
@@ -124,27 +126,24 @@ export function GroupedEnterprises({
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <SortableArea onDragEnd={handleDragEnd}>
       <div className="space-y-(--page-section-gap)">
         {groups.map((group) => (
           <DropSection
             key={group.priority ?? "none"}
             id={`${GROUP_PREFIX}${group.priority ?? "none"}`}
-            title={
-              group.priority != null
-                ? t("priorityGroupLabel", { priority: group.priority })
-                : t("noPriority")
-            }
+            title={groupTitle(group)}
           >
             <SortableContext
               items={group.items.map((e) => String(e.id))}
               strategy={verticalListSortingStrategy}
             >
               <DataTable
+                label={groupTitle(group)}
                 tableClassName={ENTERPRISE_TABLE_CLASS}
                 columns={tableColumns}
                 data={group.items}
-                empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
+                empty={{ title: t("noEnterprisesYetTitle"), art: "stand" }}
                 getRowId={(e) => String(e.id)}
                 getRowHref={enterpriseHref}
                 rowName={(e) => e.name}
@@ -180,6 +179,6 @@ export function GroupedEnterprises({
           <div className="h-12 rounded-surface border border-dashed" />
         </DropSection>
       </div>
-    </DndContext>
+    </SortableArea>
   );
 }

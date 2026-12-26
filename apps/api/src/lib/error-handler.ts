@@ -1,9 +1,9 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
 import { AppError, ServiceUnavailableError } from "../runtime/errors.js";
+import { errorsCaptured } from "../runtime/logging.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
-import { errorsCaptured } from "./logging.js";
 
 function setRetryAfter(err: AppError, reply: FastifyReply): void {
   const retryable = err.statusCode === 429 || err.statusCode === 503;

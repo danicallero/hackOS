@@ -147,8 +147,8 @@ serving an unbounded stale server-side cache.
 ## Notifications and mail diagnostics
 
 Notification rows are durable in `notification_outbox`. The worker claims one
-row per transaction with `FOR UPDATE SKIP LOCKED`, sends through the configured
-SMTP relay, marks success as `sent`, retries transient failures with backoff,
+row at a time with `FOR UPDATE SKIP LOCKED`, leases it for five minutes, sends
+through the configured SMTP relay with no transaction open, marks success as `sent`, retries transient failures with backoff,
 and parks permanent failures as `failed` with a redacted error message.
 
 The worker now reuses a bounded SMTP connection pool (five connections, 100

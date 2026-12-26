@@ -2,7 +2,6 @@ import { View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
 import { space } from "@/theme";
 
 export function ListFooter({
@@ -16,9 +15,7 @@ export function ListFooter({
 }) {
   const { t } = useLocale();
   if (error) {
-    return (
-      <RequestFeedback error={error} onRetry={isTransientError(error) ? onRetry : undefined} />
-    );
+    return <RequestFeedback error={error} onRetry={onRetry} />;
   }
   if (!loading) return null;
   return (

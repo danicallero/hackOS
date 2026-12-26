@@ -210,7 +210,9 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     await pool.query(
       `UPDATE event_config SET project_submissions_close_at=now()-interval '1 second'`,
     );
-    expect((await withdraw()).statusCode).toBe(403);
+    const late = await withdraw();
+    expect(late.statusCode).toBe(403);
+    expect(late.json().error.details.code).toBe("project_window_closed");
     expect((await mine()).canWithdraw).toBe(false);
   });
   it("applies current name consent to public list and detail while retaining team names", async () => {

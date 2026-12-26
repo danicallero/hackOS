@@ -2,6 +2,8 @@ import type { Language } from "@hackos/shared/locale";
 
 export { isLanguage } from "@hackos/shared/locale";
 
+export const LANGS: Language[] = ["es", "gl", "en"];
+
 export const LOCALE_CODES: Record<Language, string> = {
   es: "es-ES",
   gl: "gl-ES",

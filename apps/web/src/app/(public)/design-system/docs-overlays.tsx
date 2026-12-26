@@ -1,7 +1,9 @@
 "use client";
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { useState } from "react";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { useId, useState } from "react";
+import { Property, PropertyList } from "@/components/common/property-list";
 import {
   Accordion,
   AccordionContent,
@@ -9,9 +11,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Command,
+  CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,
@@ -27,38 +29,81 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
+  booleanProp,
+  type ComponentDoc,
+  Preview,
+  type PropRow,
+  prop,
+  requiredProp,
+} from "./doc-kit";
+import { DrawnDialog, DrawnMenu, DrawnMenuItem } from "./overlay-samples";
 import { SAMPLE_PEOPLE } from "./samples";
 
-function SheetDemo() {
+const OPEN_PROPS: PropRow[] = [
+  prop("open", "boolean", "dsPropOverlayOpen"),
+  prop("onOpenChange", "(open: boolean) => void", "dsPropOverlayOnOpenChange"),
+  booleanProp("defaultOpen", "dsPropOverlayDefaultOpen"),
+];
+
+function SheetDemo({ side, label }: { side: "left" | "right"; label: string }) {
   const { t } = useLocale();
+  const person = SAMPLE_PEOPLE[0];
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline">{t("designSystemSampleOpen")}</Button>
+        <Button variant="outline">{label}</Button>
       </SheetTrigger>
-      <SheetContent>
+      <SheetContent side={side} aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t("designSystemSampleProperties")}</SheetTitle>
-          <SheetDescription className="sr-only">
-            {t("designSystemSampleProperties")}
-          </SheetDescription>
         </SheetHeader>
+        <div className="px-4">
+          <PropertyList title={t("designSystemSampleProperties")} fold={false}>
+            <Property label={t("name")}>{person.name}</Property>
+            <Property label={t("email")}>{person.email}</Property>
+          </PropertyList>
+        </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+function SheetPreview() {
+  const { t } = useLocale();
+  return <SheetDemo side="right" label={t("designSystemSampleProperties")} />;
+}
+
+function RecordSample({ stacked }: { stacked: boolean }) {
+  const { t } = useLocale();
+  const record = (
+    <DrawnDialog
+      title={t("editProject")}
+      fields={[t("name"), t("notesLabel")]}
+      confirm={t("saveChanges")}
+    />
+  );
+  return stacked ? (
+    <div className="relative w-full max-w-xs pr-6 pb-6">
+      {record}
+      <div className="absolute top-6 left-6 w-full">
+        <DrawnDialog title={t("notesLabel")} confirm={t("saveChanges")} />
+      </div>
+    </div>
+  ) : (
+    record
   );
 }
 
@@ -68,30 +113,81 @@ export const SHEET_DOC: ComponentDoc = {
   accessibility: "dsDocSheetA11y",
   preview: (
     <Preview>
-      <SheetDemo />
+      <SheetPreview />
+    </Preview>
+  ),
+  variants: (
+    <Preview>
+      <SheetDemo side="left" label="left" />
+      <SheetDemo side="right" label="right" />
     </Preview>
   ),
   props: [
+    ...OPEN_PROPS,
+    booleanProp("SheetTrigger asChild", "dsPropOverlayTriggerAsChild"),
+    prop("SheetContent side", '"left" | "right"', "dsPropSheetSide", '"right"'),
+    prop("SheetContent showCloseButton", "boolean", "dsPropSheetCloseButton", "true"),
+    prop("SheetContent onCloseAutoFocus", "(event: Event) => void", "dsPropOverlayCloseFocus"),
+  ],
+  guidelines: [
     {
-      name: "SheetContent side",
-      type: '"left" | "right"',
-      default: '"right"',
-      description: "dsPropSheetSide",
+      do: { text: "dsDocSheetDo1", demo: <RecordSample stacked={false} /> },
+      dont: { text: "dsDocSheetDont1", demo: <RecordSample stacked /> },
     },
-    requiredProp("SheetTitle", "component", "dsPropDialogTitle"),
   ],
   related: ["side-panel-editor", "modal"],
 };
 
-function PopoverDemo() {
+function PopoverDemo({ align, label }: { align?: "start" | "center" | "end"; label: string }) {
   const { t } = useLocale();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(t("designSystemSampleRoom"));
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline">{t("designSystemSampleProperties")}</Button>
+        <Button variant="outline">{label}</Button>
       </PopoverTrigger>
-      <PopoverContent className="w-64">{t("designSystemSampleInfoBody")}</PopoverContent>
+      <PopoverContent align={align} className="w-64" aria-label={t("designSystemSampleRename")}>
+        <form
+          noValidate
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setName(String(new FormData(event.currentTarget).get("name")));
+            setOpen(false);
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor={id}>{t("name")}</Label>
+            <Input id={id} name="name" defaultValue={name} required />
+          </div>
+          <Button type="submit" className="w-full">
+            {t("saveChanges")}
+          </Button>
+        </form>
+      </PopoverContent>
     </Popover>
+  );
+}
+
+function PopoverPreview() {
+  const { t } = useLocale();
+  return <PopoverDemo label={t("designSystemSampleRename")} />;
+}
+
+function PopoverSample({ clipped }: { clipped: boolean }) {
+  const list = (
+    <DrawnMenu>
+      {SAMPLE_PEOPLE.slice(0, 4).map((person) => (
+        <DrawnMenuItem key={person.id}>{person.name}</DrawnMenuItem>
+      ))}
+    </DrawnMenu>
+  );
+  return clipped ? (
+    <div className="h-20 w-full max-w-56 overflow-hidden rounded-surface border p-2">{list}</div>
+  ) : (
+    list
   );
 }
 
@@ -101,29 +197,50 @@ export const POPOVER_DOC: ComponentDoc = {
   accessibility: "dsDocPopoverA11y",
   preview: (
     <Preview>
-      <PopoverDemo />
+      <PopoverPreview />
+    </Preview>
+  ),
+  variants: (
+    <Preview>
+      {(["start", "center", "end"] as const).map((align) => (
+        <PopoverDemo key={align} align={align} label={align} />
+      ))}
     </Preview>
   ),
   props: [
+    ...OPEN_PROPS,
+    booleanProp("modal", "dsPropPopoverModal"),
+    booleanProp("PopoverTrigger asChild", "dsPropOverlayTriggerAsChild"),
+    prop("PopoverContent aria-label", "string", "dsPropPopoverName"),
+    prop("PopoverContent align", '"start" | "center" | "end"', "dsPropPopoverAlign", '"center"'),
+    prop(
+      "PopoverContent side",
+      '"top" | "right" | "bottom" | "left"',
+      "dsPropOverlaySide",
+      '"bottom"',
+    ),
+    prop("PopoverContent sideOffset", "number", "dsPropPopoverOffset", "4"),
+    prop("PopoverContent collisionPadding", "number", "dsPropPopoverPadding", "8"),
+    booleanProp("PopoverAnchor asChild", "dsPropPopoverAnchor"),
+  ],
+  guidelines: [
     {
-      name: "PopoverContent align",
-      type: '"start" | "center" | "end"',
-      default: '"center"',
-      description: "dsPropPopoverAlign",
+      do: { text: "dsDocPopoverDo1", demo: <PopoverSample clipped={false} /> },
+      dont: { text: "dsDocPopoverDont1", demo: <PopoverSample clipped /> },
     },
     {
-      name: "PopoverContent sideOffset",
-      type: "number",
-      default: "4",
-      description: "dsPropPopoverOffset",
+      rule: "dsRulePopoverName",
+      why: "dsRulePopoverNameWhy",
+      do: { text: "dsRulePopoverNameDo", demo: <PopoverPreview /> },
+      dont: { text: "dsRulePopoverNameDont" },
     },
   ],
-  guidelines: [textGuideline("dsDocPopoverDo1", "dsDocPopoverDont1")],
-  related: ["dropdown-menu", "info-hint", "tooltip"],
+  related: ["dropdown-menu", "info-hint", "tooltip", "select", "modal"],
 };
 
 function MenuDemo() {
   const { t } = useLocale();
+  const say = (key: MessageKey) => () => toast.info(t(key));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -132,35 +249,82 @@ function MenuDemo() {
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem>{t("designSystemSampleEdit")}</DropdownMenuItem>
-        <DropdownMenuItem>{t("designSystemSampleResolve")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={say("designSystemSampleEdit")}>
+          {t("designSystemSampleEdit")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={say("duplicate")}>{t("duplicate")}</DropdownMenuItem>
+        <DropdownMenuItem disabled>{t("rename")}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive">{t("deleteAction")}</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={say("designSystemSampleDeleted")}>
+          {t("deleteAction")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
 function MenuChoicesDemo() {
+  const { t } = useLocale();
   const [shown, setShown] = useState(true);
   const [sort, setSort] = useState("name");
+  const [room, setRoom] = useState("North");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline">{"View"}</Button>
+        <Button variant="outline">{t("designSystemSampleView")}</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuCheckboxItem checked={shown} onCheckedChange={setShown}>
-          {"Show confirmed"}
+          {t("designSystemSampleShowConfirmed")}
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>{"Sort by"}</DropdownMenuLabel>
+        <DropdownMenuLabel inset>{t("designSystemSampleSortBy")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={sort} onValueChange={setSort}>
-          <DropdownMenuRadioItem value="name">{"Name"}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="date">{"Date"}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="name">{t("name")}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="date">{t("designSystemSampleDate")}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger inset>{t("designSystemSampleMoveTo")}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup value={room} onValueChange={setRoom}>
+              {["North", "South"].map((option) => (
+                <DropdownMenuRadioItem key={option} value={option}>
+                  {option}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function MenuSample({ destructiveLast }: { destructiveLast: boolean }) {
+  const { t } = useLocale();
+  const remove = <DrawnMenuItem destructive>{t("deleteAction")}</DrawnMenuItem>;
+  return (
+    <DrawnMenu>
+      {!destructiveLast && remove}
+      <DrawnMenuItem>{t("designSystemSampleEdit")}</DrawnMenuItem>
+      <DrawnMenuItem>{t("duplicate")}</DrawnMenuItem>
+      {destructiveLast && <div className="mt-1 border-t pt-1">{remove}</div>}
+    </DrawnMenu>
+  );
+}
+
+function UnevenMenu() {
+  const { t } = useLocale();
+  return (
+    <DrawnMenu>
+      <p className="px-2 py-1.5 type-label">{t("designSystemSampleEdit")}</p>
+      <DrawnMenuItem>
+        <PencilSimpleIcon aria-hidden="true" className="size-4" />
+        {t("designSystemSampleEdit")}
+      </DrawnMenuItem>
+      <DrawnMenuItem>{t("duplicate")}</DrawnMenuItem>
+    </DrawnMenu>
   );
 }
 
@@ -179,42 +343,156 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
+    ...OPEN_PROPS,
+    prop("modal", "boolean", "dsPropDropdownMenuModal", "true"),
+    booleanProp("DropdownMenuTrigger asChild", "dsPropOverlayTriggerAsChild"),
+    prop(
+      "DropdownMenuContent align",
+      '"start" | "center" | "end"',
+      "dsPropPopoverAlign",
+      '"center"',
+    ),
+    prop("DropdownMenuContent sideOffset", "number", "dsPropPopoverOffset", "4"),
+    prop(
+      "DropdownMenuContent onCloseAutoFocus",
+      "(event: Event) => void",
+      "dsPropOverlayCloseFocus",
+    ),
+    prop(
+      "DropdownMenuItem variant",
+      '"default" | "destructive"',
+      "dsPropDropdownMenuVariant",
+      '"default"',
+    ),
+    prop("DropdownMenuItem onSelect", "(event: Event) => void", "dsPropDropdownMenuSelect"),
+    booleanProp("DropdownMenuItem disabled", "dsPropDropdownMenuDisabled"),
+    booleanProp("DropdownMenuItem inset", "dsPropDropdownMenuInset"),
+    booleanProp("DropdownMenuLabel inset", "dsPropDropdownMenuInset"),
+    prop("DropdownMenuCheckboxItem checked", "boolean", "dsPropDropdownMenuChecked"),
+    prop(
+      "DropdownMenuCheckboxItem onCheckedChange",
+      "(checked: boolean) => void",
+      "dsPropDropdownMenuCheckedChange",
+    ),
+    prop("DropdownMenuRadioGroup value", "string", "dsPropDropdownMenuRadioValue"),
+    prop(
+      "DropdownMenuRadioGroup onValueChange",
+      "(value: string) => void",
+      "dsPropDropdownMenuRadioChange",
+    ),
+    requiredProp("DropdownMenuRadioItem value", "string", "dsPropDropdownMenuRadioItem"),
+    booleanProp("DropdownMenuSubTrigger inset", "dsPropDropdownMenuInset"),
+    prop(
+      "DropdownMenuSubTrigger indicatorDirection",
+      '"left" | "right"',
+      "dsPropDropdownMenuIndicator",
+      '"right"',
+    ),
+  ],
+  guidelines: [
     {
-      name: "DropdownMenuItem variant",
-      type: '"default" | "destructive"',
-      default: '"default"',
-      description: "dsPropDropdownMenuVariant",
+      do: { text: "dsDocDropdownMenuDo1", demo: <MenuSample destructiveLast /> },
+      dont: { text: "dsDocDropdownMenuDont1", demo: <MenuSample destructiveLast={false} /> },
     },
     {
-      name: "DropdownMenuContent align",
-      type: '"start" | "center" | "end"',
-      description: "dsPropPopoverAlign",
-    },
-    { name: "DropdownMenuSub", type: "component", description: "dsPropDropdownMenuSub" },
-    {
-      name: "DropdownMenuCheckboxItem / DropdownMenuRadioGroup",
-      type: "checked / value",
-      description: "dsPropDropdownMenuChoices",
+      rule: "dsRuleMenuEven",
+      why: "dsRuleMenuEvenWhy",
+      do: { text: "dsRuleMenuEvenDo", demo: <MenuSample destructiveLast /> },
+      dont: { text: "dsRuleMenuEvenDont", demo: <UnevenMenu /> },
     },
   ],
-  guidelines: [textGuideline("dsDocDropdownMenuDo1", "dsDocDropdownMenuDont1")],
-  related: ["popover", "icon-button", "select"],
+  related: ["more-menu", "split-button", "row-actions", "popover", "icon-button", "select"],
 };
+
+const PAGES = ["schedule", "rooms", "certificates"] as const satisfies readonly MessageKey[];
+
+function SearchResults({ onChoose }: { onChoose: (label: string) => void }) {
+  const { t } = useLocale();
+  return (
+    <CommandList>
+      <CommandEmpty>{t("noResultsLabel")}</CommandEmpty>
+      <CommandGroup heading={t("designSystemSamplePeople")}>
+        {SAMPLE_PEOPLE.slice(0, 4).map((person) => (
+          <CommandItem key={person.id} onSelect={() => onChoose(person.name)}>
+            {person.name}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+      <CommandGroup heading={t("designSystemSamplePages")}>
+        {PAGES.map((page) => (
+          <CommandItem key={page} onSelect={() => onChoose(t(page))}>
+            {t(page)}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    </CommandList>
+  );
+}
 
 function CommandDemo() {
   const { t } = useLocale();
+  const [chosen, setChosen] = useState("");
   return (
-    <Command className="max-w-xs rounded-overlay border">
-      <CommandInput placeholder={t("designSystemSampleSearch")} />
-      <CommandList>
-        <CommandEmpty>{t("noResultsLabel")}</CommandEmpty>
-        <CommandGroup heading={t("designSystemSamplePeople")}>
-          {SAMPLE_PEOPLE.slice(0, 4).map((person) => (
-            <CommandItem key={person.id}>{person.name}</CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+    <div className="w-full max-w-xs space-y-2">
+      <Command label={t("designSystemSampleQuickSearch")} className="rounded-overlay border">
+        <CommandInput placeholder={t("designSystemSampleQuickSearch")} />
+        <SearchResults onChoose={setChosen} />
+      </Command>
+      <p role="status" className="min-h-5 text-sm">
+        {chosen && `${t("designSystemSampleChosen")}: ${chosen}`}
+      </p>
+    </div>
+  );
+}
+
+function CommandDialogDemo() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {t("designSystemSampleQuickSearch")}
+      </Button>
+      <CommandDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("designSystemSampleQuickSearch")}
+        description={t("designSystemSampleQuickSearchHelp")}
+      >
+        <CommandInput placeholder={t("designSystemSampleQuickSearch")} />
+        <SearchResults
+          onChoose={(label) => {
+            setOpen(false);
+            toast.info(label);
+          }}
+        />
+      </CommandDialog>
+    </>
+  );
+}
+
+function GroupHeading({ children }: { children: string }) {
+  return <p className="px-2 py-1.5 type-label text-muted-foreground">{children}</p>;
+}
+
+function CommandSample({ grouped }: { grouped: boolean }) {
+  const { t } = useLocale();
+  return grouped ? (
+    <DrawnMenu>
+      <GroupHeading>{t("designSystemSamplePeople")}</GroupHeading>
+      <DrawnMenuItem>{SAMPLE_PEOPLE[0].name}</DrawnMenuItem>
+      <GroupHeading>{t("designSystemSamplePages")}</GroupHeading>
+      <DrawnMenuItem>{t("schedule")}</DrawnMenuItem>
+    </DrawnMenu>
+  ) : (
+    <DrawnMenu>
+      <p className="border-b px-2 py-2 text-sm text-muted-foreground">
+        {t("designSystemSampleQuickSearch")}
+      </p>
+      {["XS", "S", "M", "L", "XL"].map((size) => (
+        <DrawnMenuItem key={size}>{size}</DrawnMenuItem>
+      ))}
+    </DrawnMenu>
   );
 }
 
@@ -227,34 +505,83 @@ export const COMMAND_DOC: ComponentDoc = {
       <CommandDemo />
     </Preview>
   ),
+  variants: (
+    <Preview>
+      <CommandDialogDemo />
+    </Preview>
+  ),
   props: [
-    { name: "CommandInput placeholder", type: "string", description: "dsPropCommandPlaceholder" },
-    { name: "CommandGroup heading", type: "string", description: "dsPropCommandHeading" },
-    { name: "CommandItem onSelect", type: "() => void", description: "dsPropCommandSelect" },
+    prop("label", "string", "dsPropCommandLabel"),
+    prop("filter", "(value, search, keywords) => number", "dsPropCommandFilter"),
+    prop("CommandInput placeholder", "string", "dsPropCommandPlaceholder"),
+    prop("CommandGroup heading", "ReactNode", "dsPropCommandHeading"),
+    prop("CommandItem value", "string", "dsPropCommandValue"),
+    prop("CommandItem keywords", "string[]", "dsPropCommandKeywords"),
+    booleanProp("CommandItem disabled", "dsPropDropdownMenuDisabled"),
+    prop("CommandItem onSelect", "(value: string) => void", "dsPropCommandSelect"),
+    requiredProp("CommandDialog title", "string", "dsPropCommandDialogTitle"),
+    requiredProp("CommandDialog description", "string", "dsPropCommandDialogDescription"),
+    prop("CommandDialog showCloseButton", "boolean", "dsPropSheetCloseButton", "true"),
   ],
-  related: ["search-field", "select", "shortcut-hint"],
+  guidelines: [
+    {
+      do: { text: "dsDocCommandDo1", demo: <CommandSample grouped /> },
+      dont: { text: "dsDocCommandDont1", demo: <CommandSample grouped={false} /> },
+    },
+  ],
+  related: ["search-field", "select", "entity-combobox", "shortcut-hint"],
 };
 
-function DisclosureDemo() {
+const QUESTIONS = [
+  { id: "setup", question: "designSystemSampleQuestion1", answer: "designSystemSampleAnswer1" },
+  { id: "power", question: "designSystemSampleQuestion2", answer: "designSystemSampleAnswer2" },
+] as const satisfies readonly { id: string; question: MessageKey; answer: MessageKey }[];
+
+function Questions() {
+  const { t } = useLocale();
+  return QUESTIONS.map((item) => (
+    <AccordionItem key={item.id} value={item.id}>
+      <AccordionTrigger>{t(item.question)}</AccordionTrigger>
+      <AccordionContent>{t(item.answer)}</AccordionContent>
+    </AccordionItem>
+  ));
+}
+
+function QuestionsAccordion() {
+  return (
+    <Accordion defaultValue={["setup"]} className="w-full max-w-md">
+      <Questions />
+    </Accordion>
+  );
+}
+
+function OpenBlocksSample({ open }: { open: string[] }) {
+  return (
+    <div inert className="w-full max-w-xs">
+      <Accordion value={open}>
+        <Questions />
+      </Accordion>
+    </div>
+  );
+}
+
+function AccordionSample({ required }: { required: boolean }) {
   const { t } = useLocale();
   return (
-    <div className="w-full max-w-md space-y-4">
-      <Accordion type="single" collapsible>
-        <AccordionItem value="one">
-          <AccordionTrigger>{t("designSystemSampleProperties")}</AccordionTrigger>
-          <AccordionContent>{t("designSystemSampleInfoBody")}</AccordionContent>
-        </AccordionItem>
-        <AccordionItem value="two">
-          <AccordionTrigger>{t("designSystemSampleOverview")}</AccordionTrigger>
-          <AccordionContent>{t("designSystemSampleInfoBody")}</AccordionContent>
+    <div inert className="w-full max-w-xs">
+      <Accordion defaultValue={required ? undefined : ["setup"]}>
+        <AccordionItem value="setup">
+          <AccordionTrigger>
+            {t(required ? "designSystemSampleMoreShort" : "designSystemSampleQuestion1")}
+          </AccordionTrigger>
+          <AccordionContent>{t("designSystemSampleAnswer1")}</AccordionContent>
         </AccordionItem>
       </Accordion>
-      <Collapsible>
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost">{t("designSystemSampleTeam")}</Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>{t("designSystemSampleInfoBody")}</CollapsibleContent>
-      </Collapsible>
+      {required && (
+        <p className="text-sm text-destructive">
+          {t("email")}: {t("designSystemSampleError")}
+        </p>
+      )}
     </div>
   );
 }
@@ -264,23 +591,26 @@ export const DISCLOSURE_DOC: ComponentDoc = {
   usage: "dsDocDisclosureUsage",
   accessibility: "dsDocDisclosureA11y",
   preview: (
-    <Preview className="block">
-      <DisclosureDemo />
+    <Preview>
+      <QuestionsAccordion />
     </Preview>
   ),
   props: [
-    requiredProp("Accordion type", '"single" | "multiple"', "dsPropAccordionType"),
+    prop("value", "string[]", "dsPropAccordionValue"),
+    prop("defaultValue", "string[]", "dsPropAccordionDefaultValue"),
+    prop("onValueChange", "(value: string[]) => void", "dsPropAccordionValueChange"),
+    requiredProp("AccordionItem value", "string", "dsPropAccordionItemValue"),
+    booleanProp("AccordionItem disabled", "dsPropAccordionItemDisabled"),
+  ],
+  guidelines: [
     {
-      name: "collapsible",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAccordionCollapsible",
+      do: { text: "dsDocDisclosureDo1", demo: <AccordionSample required={false} /> },
+      dont: { text: "dsDocDisclosureDont1", demo: <AccordionSample required /> },
     },
     {
-      name: "Collapsible open / onOpenChange",
-      type: "boolean",
-      description: "dsPropCollapsibleOpen",
+      do: { text: "dsDocDisclosureDo2", demo: <OpenBlocksSample open={["setup", "power"]} /> },
+      dont: { text: "dsDocDisclosureDont2", demo: <OpenBlocksSample open={["power"]} /> },
     },
   ],
-  related: ["page-section", "surface"],
+  related: ["collapsible", "page-section", "plain-button"],
 };

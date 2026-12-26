@@ -79,8 +79,8 @@ and the screen is reopened (#1503).
 
 Do not add module-level
 caches or `useEffect` + `api.get` reads, and never turn a failed read into an
-empty or hard-coded list: expose `error` and render `ContextualError` with a
-retry.
+empty or hard-coded list: expose `error` and render `ContextualError` with
+that `error` and `onRetry`.
 
 `useServerResource` returns `data`, `error`, `loading` and a stable `reload`
 callback (plus `mutate` for a mutation response). It only applies a result to
@@ -126,7 +126,7 @@ A failed background refetch must not look like a failed first load (event-day
 429s would blank the screen). `useLiveQuery` applies this itself: once data is
 painted, a failed refetch keeps `data`, flips `stale` on and retries with
 exponential backoff (5 s doubling to 60 s) until a read succeeds. Render
-`StaleDataNotice` from `stale`, and show `ContextualError` (or "not found") only
+`StaleDataNotice` from `stale` with `staleError`, and show `ContextualError` (or "not found") only
 when `data` is null or `isNotFoundError(error)` (from `@/lib/api`; a 404 is
 definitive even over loaded data). Keep user-local state such as selections and
 reconcile it against new rows with the "adjust state while rendering" pattern

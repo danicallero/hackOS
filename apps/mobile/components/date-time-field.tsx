@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { Modal, Platform, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
@@ -10,10 +10,11 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInk } from "@/components/form-ink";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
-import { deviceUses24Hour } from "@/lib/clock-options";
+import { deviceUses24Hour, pickerLocale } from "@/lib/clock-options";
 import {
   eventZoneHint,
   formatEventTime,
@@ -22,7 +23,7 @@ import {
   useEventTimeZone,
 } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 
 export interface DateTimeFieldProps {
   value: Date;
@@ -64,6 +65,7 @@ export function DateTimeField({
   timeAccessibilityLabel,
   timeOnly = false,
 }: DateTimeFieldProps) {
+  const ink = useInk();
   const timeZone = useEventTimeZone();
   const { language } = useLocale();
   const pickerValue = toPickerDate(value, timeZone);
@@ -94,6 +96,8 @@ export function DateTimeField({
 
   return (
     <DateTimePicker
+      locale={pickerLocale(language)}
+      themeVariant={ink.scheme}
       value={pickerValue}
       mode={timeOnly ? "time" : "datetime"}
       minimumDate={pickerMin}
@@ -118,6 +122,10 @@ function DateTimeChip({
   label: string;
   onPress: () => void;
 }) {
+  const ink = useInk();
+  const [background, tint] = ink.scheme
+    ? [ink.fill, ink.label]
+    : [colors.elevatedSurface, colors.accent];
   return (
     <PressableFeedback
       feedback="opacity"
@@ -126,7 +134,7 @@ function DateTimeChip({
       onPress={onPress}
       style={{
         alignItems: "center",
-        backgroundColor: colors.elevatedSurface,
+        backgroundColor: background,
         borderRadius: radius.chip,
         flexDirection: "row",
         gap: 6,
@@ -136,8 +144,8 @@ function DateTimeChip({
         paddingVertical: 10,
       }}
     >
-      <SymbolView name={icon} size={16} tintColor={colors.accent} />
-      <Text style={{ color: colors.label, fontSize: type.subhead.fontSize, fontWeight: "600" }}>
+      <SymbolView name={icon} size={16} tintColor={tint} />
+      <Text style={{ color: ink.label, fontSize: type.subhead.fontSize, fontWeight: "600" }}>
         {label}
       </Text>
     </PressableFeedback>
@@ -280,7 +288,7 @@ function WheelSheet({
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent transparent visible>
-      <Pressable
+      <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
         onPress={onClose}
@@ -298,7 +306,7 @@ function WheelSheet({
       >
         <View style={{ alignItems: "flex-end", height: 48, justifyContent: "center" }}>
           <PressableFeedback accessibilityRole="button" hitSlop={8} onPress={onClose}>
-            <Text style={{ ...type.headline, color: colors.accent }}>{t("close")}</Text>
+            <Text style={{ ...type.headline, color: colors.interactiveText }}>{t("close")}</Text>
           </PressableFeedback>
         </View>
         <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -425,6 +433,7 @@ export function DateTimeValueRow({
   onToggle: () => void;
 }) {
   const ink = useInk();
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const timeZone = useEventTimeZone();
   const { language } = useLocale();
   const text = timeOnly
@@ -444,26 +453,29 @@ export function DateTimeValueRow({
         feedback="opacity"
         onPress={onToggle}
         style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: space.md,
-          justifyContent: "space-between",
+          justifyContent: "center",
           minHeight: 56,
           paddingLeft: leadingInset,
           paddingRight: space.lg,
+          paddingVertical: space.sm,
         }}
       >
-        <Text
-          numberOfLines={1}
-          style={{ color: ink.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
+        <TitleLine
+          gap={space.md}
+          trailing={<Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{text}</Text>}
         >
-          {label}
-        </Text>
-        <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{text}</Text>
+          <Text
+            numberOfLines={accessibilityText ? undefined : 1}
+            style={{ color: ink.secondaryLabel, fontSize: type.body.fontSize }}
+          >
+            {label}
+          </Text>
+        </TitleLine>
       </PressableFeedback>
       <Collapsible height={WHEEL_HEIGHT} open={open}>
         <DateTimePicker
           display="spinner"
+          locale={pickerLocale(language)}
           themeVariant={ink.scheme}
           minimumDate={minimumDate ? toPickerDate(minimumDate, timeZone) : undefined}
           mode="datetime"

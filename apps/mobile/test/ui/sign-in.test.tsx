@@ -1,5 +1,5 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
-import { fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { Alert, TextInput } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 import { setSignInEmailDraft } from "@/lib/sign-in-draft";
@@ -99,6 +99,13 @@ describe("native sign-in UI contract", () => {
     mockSignInEmail.mockReset().mockResolvedValue({ error: null });
     mockSignOut.mockReset().mockResolvedValue({ error: null });
     mockSetMode.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("wraps the legal links instead of cutting them at the largest text (#1948)", async () => {
+    await renderMobile(<SignInScreen />);
+    const row = screen.getByTestId("sign-in-legal");
+    expect(row).toHaveStyle({ flexWrap: "wrap", justifyContent: "center" });
+    expect(within(row).getAllByRole("link")).toHaveLength(2);
   });
 
   it("announces missing mobile access in a native modal", async () => {

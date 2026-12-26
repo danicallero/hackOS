@@ -196,8 +196,8 @@ verification and other shell notices stay above it. Changing step moves focus to
 new title, slides the content in the direction of travel and blends the tint, or
 changes at once under reduced motion.
 
-Choices are `ChoiceCard`s (`components/common/choice-card.tsx`): icon, title and
-consequence. `forPerson`
+Choices are a `RadioGroup` with `variant="card" size="lg"`
+(`components/ui/radio-group.tsx`): icon, title and consequence. `forPerson`
 (`lib/onboarding.ts`) shows the identity and dietary steps as finished and
 read-only once their data is locked, and drops the welcome step without an
 organizer message. The old

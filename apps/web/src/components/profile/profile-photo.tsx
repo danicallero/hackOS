@@ -1,18 +1,11 @@
 "use client";
 
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect } from "react";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { PhotoMenu } from "@/components/profile/photo-menu";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
 import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n";
@@ -21,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const BADGE = cn(
   "bg-background text-foreground border-border absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border shadow-floating outline-none",
-  "hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "hover:bg-muted focus-outline",
   "disabled:cursor-progress disabled:opacity-70",
 );
 
@@ -70,33 +63,24 @@ export function ProfilePhoto({
           />
         ) : null}
         {me.image ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={t("changePhoto")}
-              disabled={pending !== null}
-              className={triggerClass}
-            >
-              {icon}
-              {variant === "button" ? label : null}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem onSelect={pick}>
-                <UploadSimpleIcon aria-hidden="true" />
-                {t("changePhoto")}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
-                <TrashIcon aria-hidden="true" />
-                {t("removePhoto")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PhotoMenu
+            label={t("changePhoto")}
+            hasPhoto
+            onPick={pick}
+            onRemove={() => void remove()}
+            disabled={pending !== null}
+            className={triggerClass}
+          >
+            {icon}
+            {variant === "button" ? label : null}
+          </PhotoMenu>
         ) : (
           // A label, not a button calling `input.click()`: iOS browsers were reported to ignore the scripted
           // click on a hidden input (H15).
           <label
             className={cn(
               triggerClass,
-              "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background",
+              "cursor-pointer focus-outline",
               pending !== null && "cursor-progress opacity-70",
             )}
           >
@@ -114,7 +98,7 @@ export function ProfilePhoto({
           </label>
         )}
       </div>
-      {error && <FieldError className="pb-0">{error}</FieldError>}
+      {error && <FieldError>{error}</FieldError>}
     </fieldset>
   );
 }

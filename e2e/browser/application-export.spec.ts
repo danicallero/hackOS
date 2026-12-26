@@ -69,7 +69,6 @@ test("application export groups support bulk, partial, filtered and keyboard sel
   });
   await page.goto("/applications/1?tab=review");
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Application data (CSV)" }).click();
   const panel = page.getByRole("dialog");
   const profile = panel.getByRole("checkbox", { name: "Profile fields" });
   const hacker = panel.getByRole("checkbox", { name: "Hacker" });

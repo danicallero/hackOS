@@ -56,18 +56,14 @@ export function TimezonePicker({
   id,
   value,
   onChange,
-  disabled,
   className,
-  placeholder,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }: {
   id?: string;
   value: string;
   onChange: (value: string) => void;
-  disabled?: boolean;
   className?: string;
-  placeholder?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
 }) {
@@ -78,11 +74,14 @@ export function TimezonePicker({
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
-    if (!q) return zones.slice(0, 50);
+    if (!q) {
+      const first = zones.slice(0, 50);
+      return value && !first.includes(value) ? [value, ...first] : first;
+    }
     return zones
       .filter((zone) => normalizeSearchText(zone).replace(/_/g, " ").includes(q))
       .slice(0, 50);
-  }, [zones, query]);
+  }, [zones, query, value]);
 
   const currentOffset = value ? offsetLabel(value) : "";
 
@@ -91,17 +90,13 @@ export function TimezonePicker({
       open={open}
       onOpenChange={setOpen}
       label={value ? value.replace(/_/g, " ") : null}
-      placeholder={placeholder ?? t("selectTimezonePlaceholder")}
-      adornment={
-        currentOffset && (
-          <span className="text-muted-foreground text-xs tabular-nums">{currentOffset}</span>
-        )
-      }
+      current={value || null}
+      placeholder={t("selectTimezonePlaceholder")}
+      adornment={currentOffset && <span className="type-meta tabular-nums">{currentOffset}</span>}
       searchPlaceholder={t("searchTimezonePlaceholder")}
       query={query}
       onQueryChange={setQuery}
       empty={t("noTimezoneMatch")}
-      disabled={disabled}
       className={className}
       id={id}
       aria-labelledby={ariaLabelledBy}
@@ -111,7 +106,6 @@ export function TimezonePicker({
         {filtered.map((zone) => (
           <ComboboxItem
             key={zone}
-            selected={zone === value}
             value={zone}
             onSelect={() => {
               onChange(zone);
@@ -119,7 +113,7 @@ export function TimezonePicker({
             }}
           >
             <span className="flex-1 truncate">{zone.replace(/_/g, " ")}</span>
-            <span className="text-muted-foreground text-xs tabular-nums">{offsetLabel(zone)}</span>
+            <span className="type-meta tabular-nums">{offsetLabel(zone)}</span>
           </ComboboxItem>
         ))}
       </CommandGroup>

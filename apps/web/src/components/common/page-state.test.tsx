@@ -2,6 +2,7 @@ import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import { PageState } from "./page-state";
 
 const mocks = vi.hoisted(() => ({ pathname: "/queue/queues/9", visible: true }));
@@ -49,12 +50,14 @@ describe("PageState way back (H55)", () => {
     }
   });
 
-  it("offers Retry only when given one", () => {
+  it("offers Retry only when given one that can help (R038)", () => {
     const retry = vi.fn();
     render(<PageState title="failed" />);
     expect(container.querySelector("button")).toBeNull();
-    render(<PageState title="failed" onRetry={retry} />);
+    render(<PageState title="failed" error={new Error()} onRetry={retry} />);
     act(() => container.querySelector("button")?.click());
     expect(retry).toHaveBeenCalledOnce();
+    render(<PageState title="failed" error={new ApiError(403, "forbidden", "")} onRetry={retry} />);
+    expect(container.querySelector("button")).toBeNull();
   });
 });

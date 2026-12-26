@@ -190,6 +190,93 @@ describe("drainOutboxOnce", () => {
     for (const id of ids) expect((await getOutboxRow(id)).status).toBe("sent");
   });
 
+  it("holds no transaction and no claimable row while the provider is slow (#1817)", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "SlowToken[1]");
+    const id = await enqueueOutbox(userId, "push", { subject: "Notice", body: "Body" });
+    let sends = 0;
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal("fetch", async () => {
+      sends += 1;
+      await answered;
+      return Response.json({ data: [{ status: "ok" }] });
+    });
+
+    const drain = drainOutboxOnce(1);
+    try {
+      await expect.poll(() => sends, { timeout: 5000 }).toBe(1);
+      const { rows } = await pool.query(
+        `SELECT count(*)::int AS open FROM pg_stat_activity
+          WHERE datname = current_database() AND state LIKE 'idle in transaction%'`,
+      );
+      expect(rows[0].open).toBe(0);
+      expect((await drainOutboxOnce(1)).claimed).toBe(0);
+    } finally {
+      release();
+      await drain;
+    }
+    expect(sends).toBe(1);
+    expect((await getOutboxRow(id)).status).toBe("sent");
+  });
+
+  it("sends a row again once the lease of a dead worker ends (H52, #1817)", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "LeaseToken[1]");
+    const id = await enqueueOutbox(userId, "push", { subject: "Notice", body: "Body" });
+    let sends = 0;
+    let failFirst!: () => void;
+    const firstFails = new Promise<void>((resolve) => {
+      failFirst = resolve;
+    });
+    vi.stubGlobal("fetch", async () => {
+      sends += 1;
+      if (sends > 1) return Response.json({ data: [{ status: "ok" }] });
+      await firstFails;
+      return new Response("late failure", { status: 500 });
+    });
+
+    const stalled = drainOutboxOnce(1);
+    try {
+      await expect.poll(() => sends, { timeout: 5000 }).toBe(1);
+      await makeDueNow(id);
+      expect((await drainOutboxOnce(1)).sent).toBe(1);
+    } finally {
+      failFirst();
+      await stalled;
+    }
+    expect(await getOutboxRow(id)).toMatchObject({ status: "sent", attempts: 0, last_error: null });
+  });
+
+  it("skips an account being removed without blocking later rows (H54)", async () => {
+    const closing = await createUser();
+    const blocked = await enqueueOutbox(closing, "in_app", { subject: "x" });
+    const deliverable = await enqueueOutbox(await createUser(), "in_app", { subject: "y" });
+    await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [closing]);
+
+    expect(await drainOutboxOnce()).toMatchObject({ claimed: 1, sent: 1 });
+    expect((await getOutboxRow(deliverable)).status).toBe("sent");
+    expect((await getOutboxRow(blocked)).status).toBe("queued");
+  });
+
+  it("survives a removal that starts during the send (H54, #1817)", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "ClosingToken[1]");
+    await enqueueOutbox(userId, "push", { subject: "Notice", body: "Body" });
+    const later = await enqueueOutbox(await createUser(), "in_app", { subject: "y" });
+    vi.stubGlobal("fetch", async () => {
+      await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [
+        userId,
+      ]);
+      return Response.json({ data: [{ status: "ok" }] });
+    });
+
+    expect(await drainOutboxOnce()).toMatchObject({ claimed: 2, sent: 2 });
+    expect((await getOutboxRow(later)).status).toBe("sent");
+  });
+
   it("parks a queue.called push as superseded once the entry has moved on (H51, H52)", async () => {
     const userId = await createUser();
     await addPushToken(userId, "StaleToken[1]");
