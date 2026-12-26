@@ -212,6 +212,7 @@ export default function ReviewDetailPage() {
       <PageSection prominent title={t("projectDetailsTitle")}>
         <div className="space-y-4">
           <ProjectDescriptionLinks
+            projectName={project.name}
             description={project.description}
             links={{
               demoUrl: project.demoUrl,

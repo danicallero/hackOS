@@ -1473,6 +1473,17 @@ for (const root of ["apps/api/src", "apps/api/scripts"])
       if (/\bname = '(?:Mentor|Participant|Hacker|Sponsor|Organizer|Volunteer)'/.test(line))
         violations.push(`${file}:${index + 1}: default role looked up by name (use seed_key)`);
   }
+// `api` adds a key that survives a lost answer; a new one on each press makes the retry run twice.
+for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/["']Idempotency-Key["']:\s*crypto\.randomUUID\(\)/g))
+      violations.push(
+        `${file}:${source.slice(0, match.index).split("\n").length}: random Idempotency-Key (let api add it)`,
+      );
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;
