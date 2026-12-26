@@ -2,9 +2,17 @@ import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import MaskedView from "@react-native-masked-view/masked-view";
 import * as Device from "expo-device";
 import { Image } from "expo-image";
-import { useFocusEffect } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type LayoutChangeEvent,
   PixelRatio,
@@ -544,15 +552,6 @@ export function ProfilePage({
     opacity: galleryShown.value ? 0 : 1,
     transform: [{ translateY: pull.value }],
   }));
-  // Android's status bar would sit over the header's photo and title: the page goes without it.
-  // Rendered, not set once: any other status bar style on the screen would otherwise bring it back.
-  const [focused, setFocused] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      return () => setFocused(false);
-    }, []),
-  );
   return (
     <View
       ref={rootRef}
@@ -561,7 +560,6 @@ export function ProfilePage({
       onLayout={onViewport}
       testID={testID}
     >
-      {Platform.OS === "android" && focused ? <StatusBar hidden animated /> : null}
       {/* The titles are drawn over the scroll view, so the system's edge never blurs them. */}
       <ScrollEdge enabled={systemEdge} active={underBar}>
         <GestureDetector gesture={scrollGesture}>
@@ -633,6 +631,23 @@ export function ProfilePage({
       </Animated.View>
     </View>
   );
+}
+
+/**
+ * H55: Android's icons would sit on the open photo, so the bar goes while it shows. The page's tint
+ * stays light or dark with the appearance, so `auto` reads on it at rest and under the docked title.
+ */
+function ProfileStatusBar({ open, overPhoto }: { open: boolean; overPhoto: boolean }) {
+  const focused = useIsFocused();
+  // A mounted StatusBar reaches Android only once the page's other renders have settled, so one
+  // opened from a dark surface slid in with its white icons.
+  useLayoutEffect(() => {
+    if (Platform.OS === "android" && focused) StatusBar.setStyle("auto");
+  }, [focused]);
+  if (Platform.OS === "android") {
+    return focused ? <StatusBar style="auto" hidden={open || overPhoto} animated /> : null;
+  }
+  return open && overPhoto ? <StatusBar style="light" animated /> : null;
 }
 
 type PhotoPose = ReturnType<typeof profilePhotoPose>;
@@ -843,9 +858,7 @@ function ProfileHeader({
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: zIndex.overlay }]}>
-      {open && overPhoto ? (
-        <StatusBar style="light" hidden={Platform.OS === "android"} animated />
-      ) : null}
+      <ProfileStatusBar open={open} overPhoto={overPhoto} />
       <Animated.View
         pointerEvents="none"
         style={[

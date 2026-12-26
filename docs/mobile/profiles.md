@@ -105,7 +105,9 @@ the mascot is drawn only when there is no photo.
   close control stands in the side column, where the Ticket button that opened it was.
 - **Android.** Its scroll view never goes above the top, so a drag down there is the
   page's own pull (`pullGesture`, simultaneous with the native scroll), with the same
-  resistance, thresholds and haptics. The status bar is hidden while the page is focused.
+  resistance, thresholds and haptics. The status bar stays, its icons on the appearance's side from
+  the first frame, and hides only while the photo is open; `StatusBarRoom` keeps its room then, so
+  nothing on the page moves.
   The neck is the drawn black shape itself (Android's mask view does not redraw an animated
   mask) and the blurred copy is left out. The soft bands are plain fades there, so they fade
   in with the scroll (`TopEdgeBlur`'s `progress`) instead of scaling a blur.
