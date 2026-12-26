@@ -251,8 +251,8 @@ estimate there is no time of day. The server sends a new estimate only when the 
 read notes when it arrived (`withReadAt`) and the screen counts the minutes down from there without
 asking again. A wait of 0 reads "Very soon": a door has a free place for that team, or gets one as
 soon as the team inside finishes. With several places free, several teams read it at once. When they run out and no call has come, the estimate disappears until the next read:
-the queue is late and nothing says by how much. For the same reason there is none after the start
-time until a room opens. TV screens and Live Activities do not show the time
+the queue is late and nothing says by how much. After the start time with no room open yet, the
+first teams also read "Very soon": they are the first to be called when one opens. TV screens and Live Activities do not show the time
 of day.
 
 ### The draw

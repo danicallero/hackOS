@@ -125,14 +125,9 @@ describe("before judging starts", () => {
     expect(await waits(three.rooms[0]!)).toEqual([10, 10, 10, 20]);
   });
 
-  it("gives no wait once the start time passes, until a room opens", async () => {
+  it("expects the rooms at any moment once the start time passes and nobody was called", async () => {
     await judgingWindow(-5, null);
     const { rooms } = await queueOf({ teams: 4, rooms: 2, paused: true });
-    expect(await waits(rooms[0]!)).toEqual([null, null, null, null]);
-    expect(await minutesToFinish(rooms[0]!)).toBe(20);
-    await pool.query(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [
-      rooms[1],
-    ]);
     expect(await waits(rooms[0]!)).toEqual([0, 0, 10, 10]);
   });
 
@@ -143,7 +138,7 @@ describe("before judging starts", () => {
     await pool.query(`UPDATE queue_history SET created_at = now() - interval '2 days'`);
     expect(await waits(rooms[0]!)).toEqual([10, 10, 20, 20]);
     await judgingWindow(-5, null);
-    expect(await waits(rooms[0]!)).toEqual([null, null, null, null]);
+    expect(await waits(rooms[0]!)).toEqual([0, 0, 10, 10]);
   });
 
   it("compares the schedule with the time from the start, not from now", async () => {
