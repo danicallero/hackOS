@@ -160,3 +160,20 @@ describe.each(["settings", "schedule"] as const)("quick changes in %s (H51, H59)
     expect(screen.shown()).toEqual([false, false]);
   });
 });
+
+it("replaces only the choice of that category and channel (H51)", () => {
+  const row = (category: string, channel: "push" | "email", enabled: boolean) => ({
+    category,
+    channel,
+    enabled,
+  });
+  const prefs = {
+    ...server,
+    overrides: [row("a", "email", true), row("b", "push", true), row("a", "push", true)],
+  };
+  expect(withNotificationOverrides(prefs, [row("a", "push", false)]).overrides).toEqual([
+    row("a", "email", true),
+    row("b", "push", true),
+    row("a", "push", false),
+  ]);
+});
