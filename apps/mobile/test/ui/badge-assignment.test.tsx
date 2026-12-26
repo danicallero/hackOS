@@ -486,7 +486,8 @@ async function expectNextMovement(name: string, direction: "in" | "out") {
   await fireEvent.press(screen.getByRole("button", { name }));
   await waitFor(() =>
     expect(enqueueLocalScan).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "presence", direction }),
+      // H54: the API needs to know who was on screen in case the badge ends up with someone else.
+      expect.objectContaining({ kind: "presence", direction, expectedUserId: 21 }),
       11,
     ),
   );

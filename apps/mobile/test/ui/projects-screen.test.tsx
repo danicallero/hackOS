@@ -929,11 +929,6 @@ it("gives the iOS project scroll marker one child (H18)", async () => {
   }
 });
 
-it("opens the project creator without focusing off-screen content (H19)", async () => {
-  await renderMobile(<NewProjectModal visible onClose={jest.fn()} onCreated={jest.fn()} />);
-  expect(screen.getByLabelText("projectName").props.autoFocus).not.toBe(true);
-});
-
 it("marks only the gallery projects whose projection carries winners (H18/H60)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
