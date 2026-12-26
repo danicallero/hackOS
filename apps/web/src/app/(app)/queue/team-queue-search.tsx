@@ -8,7 +8,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
@@ -100,6 +100,9 @@ export function TeamQueueSearch({
   const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // A late answer must not put one team's queues, and their actions, under another's name (H31).
+  const shownRepoId = useRef(selectedRepoId);
+  shownRepoId.current = selectedRepoId;
 
   const candidates = useMemo(() => {
     const byRepo = new Map<number, TeamCandidate>();
@@ -119,15 +122,19 @@ export function TeamQueueSearch({
   const matchingTeams = useMemo(() => filterTeamCandidates(candidates, query), [candidates, query]);
 
   const loadMemberships = useCallback(async (repoId: number) => {
+    const stillShown = () => shownRepoId.current === repoId;
+    if (!stillShown()) return;
     setLoading(true);
     setError(null);
     try {
-      setMemberships(collapseRepoQueueMemberships(await getRepoChallenges(repoId)));
+      const entries = await getRepoChallenges(repoId);
+      if (stillShown()) setMemberships(collapseRepoQueueMemberships(entries));
     } catch (err) {
+      if (!stillShown()) return;
       setMemberships([]);
       setError(err);
     } finally {
-      setLoading(false);
+      if (stillShown()) setLoading(false);
     }
   }, []);
 

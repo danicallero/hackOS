@@ -81,34 +81,38 @@ export async function applyRoleAssignmentGrantRules(
   assignedRoleId: number,
   actorId: number | null = null,
 ): Promise<void> {
-  const { rows } = await client.query(
-    `SELECT id, role_id FROM role_grant_rules
-      WHERE source_role_id = $1 AND action = 'grant' AND enabled = true
-        AND enterprise_id IS NULL`,
-    [assignedRoleId],
-  );
-  if (rows.length === 0) return;
-  const { rows: granted } = await client.query(
+  await applyRoleAssignmentGrantRulesMany(client, [userId], assignedRoleId, actorId);
+}
+
+export async function applyRoleAssignmentGrantRulesMany(
+  client: pg.PoolClient,
+  userIds: readonly number[],
+  assignedRoleId: number,
+  actorId: number | null = null,
+): Promise<void> {
+  if (userIds.length === 0) return;
+  const { rows: granted } = await client.query<{ user_id: number; role_id: number }>(
     `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
-     SELECT $1::int, role_id, $3::int, $4::text FROM unnest($2::int[]) AS t(role_id)
+     SELECT member.user_id, rule.role_id, $3::int, $4::text
+       FROM unnest($1::int[]) AS member(user_id)
+       CROSS JOIN (
+         SELECT DISTINCT role_id FROM role_grant_rules
+          WHERE source_role_id = $2 AND action = 'grant' AND enabled = true
+            AND enterprise_id IS NULL
+       ) rule
      ON CONFLICT DO NOTHING
-     RETURNING role_id`,
-    [
-      userId,
-      (rows as { role_id: number }[]).map((rule) => rule.role_id),
-      actorId,
-      `role_assigned:${assignedRoleId}`,
-    ],
+     RETURNING user_id, role_id`,
+    [userIds, assignedRoleId, actorId, `role_assigned:${assignedRoleId}`],
   );
   await auditMany(
     client,
-    (granted as { role_id: number }[]).map((row) => ({
+    granted.map((row) => ({
       actorId,
       entityType: "role",
       entityId: row.role_id,
       action: "assign_user",
       source: "system",
-      after: { userId, sourceRoleId: assignedRoleId },
+      after: { userId: row.user_id, sourceRoleId: assignedRoleId },
     })),
   );
 }

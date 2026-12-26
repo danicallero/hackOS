@@ -87,7 +87,9 @@ describe("Unread inbox (H50)", () => {
     await render(true);
     await act(async () => user.click(button("Kickoff moved")));
     await act(async () => user.click(button("toastDeleteMessage")));
+    expect(inbox.remove).not.toHaveBeenCalled();
     await act(async () => user.click(button("deleteAction")));
+    expect(inbox.remove).toHaveBeenCalledExactlyOnceWith(1);
     expect(subjects()).toEqual(["Lunch is ready"]);
   });
 });

@@ -91,7 +91,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
       "scanner_revoked_badges",
       "statistics_scope_panel_role_access",
     ]);
-    expect(contract.defaults).toEqual({ roles: "15", event_config: "1", queue_settings: "1" });
+    expect(contract.defaults).toEqual({ roles: "13", event_config: "1", queue_settings: "1" });
   });
 
   it("is a no-op after the first apply and protects its ledger checksum", async () => {

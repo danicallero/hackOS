@@ -62,14 +62,17 @@ const CompactContext = createContext(false);
 /** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
+  heading = false,
   fold = true,
   stacked = false,
   compact = false,
   className,
   children,
 }: {
-  /** For assistive tech; the panel shows no heading. */
+  /** Only read aloud unless `heading`. */
   title: string;
+  /** Shows the title level with the controls beside it, so the first property meets the first row. */
+  heading?: boolean;
   fold?: boolean;
   stacked?: boolean;
   /** Read-only facts inside a row or panel: text size comes from the parent. */
@@ -88,6 +91,11 @@ export function PropertyList({
       // A size container cannot be a subgrid, which compact lists use to share columns.
       className={cn("min-w-0", !compact && "@container/properties", className)}
     >
+      {heading && (
+        <div data-panel-heading="" className="mb-1 border-b pb-3">
+          <h2 className="flex min-h-control items-center type-section-title">{title}</h2>
+        </div>
+      )}
       <CompactContext.Provider value={compact}>
         <OpenEditors.Provider value={editors}>
           <dl

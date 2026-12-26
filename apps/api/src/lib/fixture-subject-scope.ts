@@ -28,7 +28,8 @@ export function scannerSubjectScope(fixtureOnly: boolean): string {
     ? ` AND u.is_test_account = true
         AND EXISTS (
           SELECT 1 FROM user_effective_role_name subject_role
-           WHERE subject_role.user_id = u.id AND subject_role.role_name = 'Participant'
+            JOIN roles hacker ON hacker.name = subject_role.role_name
+           WHERE subject_role.user_id = u.id AND hacker.seed_key = 'participant'
         )`
     : " AND u.is_test_account = false";
 }

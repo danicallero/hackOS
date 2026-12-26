@@ -68,10 +68,10 @@ function SheetDemo({ side, label }: { side: "left" | "right"; label: string }) {
       </SheetTrigger>
       <SheetContent side={side} aria-describedby={undefined}>
         <SheetHeader>
-          <SheetTitle>{t("designSystemSampleProperties")}</SheetTitle>
+          <SheetTitle>{t("propertiesTitle")}</SheetTitle>
         </SheetHeader>
         <div className="px-4">
-          <PropertyList title={t("designSystemSampleProperties")} fold={false}>
+          <PropertyList title={t("propertiesTitle")} fold={false}>
             <Property label={t("name")}>{person.name}</Property>
             <Property label={t("email")}>{person.email}</Property>
           </PropertyList>
@@ -83,7 +83,7 @@ function SheetDemo({ side, label }: { side: "left" | "right"; label: string }) {
 
 function SheetPreview() {
   const { t } = useLocale();
-  return <SheetDemo side="right" label={t("designSystemSampleProperties")} />;
+  return <SheetDemo side="right" label={t("propertiesTitle")} />;
 }
 
 function RecordSample({ stacked }: { stacked: boolean }) {
