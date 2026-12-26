@@ -26,7 +26,7 @@ vi.mock("@/lib/i18n", () => ({
         clearFilters: "Clear filters",
         statisticsParticipantConfirmed: "Confirmed",
         statisticsParticipantAll: "All",
-        statisticsAcceptedInternal: "Accepted internally",
+        statisticsAcceptedInternal: "Accepted (unsent)",
         statisticsAcceptedSent: "Sent",
       })[key] ?? `Remove ${params?.name}`,
   }),
@@ -89,7 +89,7 @@ describe("StatisticsScopeFilterMenu", () => {
       getByRole(document.body, "menuitemradio", { name: "All" }).getAttribute("aria-checked"),
     ).toBe("true");
     await act(async () =>
-      user.click(getByRole(document.body, "menuitemcheckbox", { name: "Accepted internally" })),
+      user.click(getByRole(document.body, "menuitemcheckbox", { name: "Accepted (unsent)" })),
     );
     await act(async () =>
       user.click(getByRole(document.body, "menuitemcheckbox", { name: "Sent" })),
@@ -101,7 +101,7 @@ describe("StatisticsScopeFilterMenu", () => {
 
     expect(
       getByRole(document.body, "button", {
-        name: "Remove Participant application: Accepted internally, Sent, Confirmed",
+        name: "Remove Participant application: Accepted (unsent), Sent, Confirmed",
       }),
     ).toBeDefined();
   });

@@ -119,11 +119,10 @@ jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => {
   const copy: Record<string, string> = {
     close: "Close",
-    notificationsEmptyHint: "Nothing here",
     notificationsMessages: "Messages",
     notificationsNoUnread: "No unread notifications",
     notificationsPreferences: "Preferences",

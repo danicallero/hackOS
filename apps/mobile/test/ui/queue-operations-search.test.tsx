@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockSetOptions = jest.fn();
 
@@ -7,8 +7,10 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: mockSetOptions }),
   usePathname: () => "/operations",
   useRouter: () => ({ push: jest.fn() }),
+  useScrollToTop: () => {},
 }));
 
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
   isRealLiquidGlassAvailable: () => true,
@@ -59,7 +61,6 @@ jest.mock("@/theme/colors", () => ({
 
 import { QueueOperationsScreen } from "@/components/queue-operations-screen";
 import { apiFetch } from "@/lib/api";
-import type { PaneBarMenu, PaneBarMenuAction } from "@/lib/pane-header-items";
 import type { RoomView } from "@/lib/queue-search";
 import { renderMobile } from "./render";
 
@@ -92,8 +93,9 @@ const ROOMS = [
   roomViewFor(4, "Aula 3.9"),
 ];
 
-const filterItem = (): PaneBarMenu =>
-  mockSetOptions.mock.calls.at(-1)?.[0].unstable_headerRightItems()[0];
+async function select(name: string) {
+  await fireEvent.press(screen.getByRole("menuitem", { name }));
+}
 
 async function search(text: string) {
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
@@ -121,7 +123,7 @@ describe("queue operations search (H29-H31)", () => {
       placement: "integratedButton",
     });
     // #1997: a native item, which iOS keeps in "More" when the bar runs out of room.
-    expect(filterItem()).toMatchObject({ type: "menu", label: "scheduleFilter" });
+    expect(screen.getByLabelText("scheduleFilter")).toBeTruthy();
 
     await search("daniel ca");
 
@@ -143,10 +145,6 @@ describe("queue operations search (H29-H31)", () => {
     });
     await renderMobile(<QueueOperationsScreen />);
     await waitFor(() => expect(screen.getByText("Aula 3.1")).toBeTruthy());
-    const select = async (label: string) => {
-      const row = filterItem().menu.items.find((item) => item.label === label);
-      await act(async () => (row as PaneBarMenuAction).onPress());
-    };
     await select("queueOpsFilterLive");
     expect(screen.queryByText("Aula 3.1")).toBeNull();
     await select("queueOpsFilterPaused");
@@ -159,7 +157,7 @@ describe("queue operations search (H29-H31)", () => {
     expect(screen.queryByText("Aula 3.0")).toBeNull();
     await select("queueOpsFilterAll");
     expect(screen.getByText("Aula 3.0")).toBeTruthy();
-    expect(filterItem().tintColor).toBeUndefined();
+    expect(screen.getByRole("menuitem", { name: "queueOpsFilterAll" }).props.isOn).toBe(true);
   });
 
   it("falls back to the empty state, with no duplicate count line, when nothing matches", async () => {

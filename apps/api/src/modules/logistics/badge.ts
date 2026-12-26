@@ -78,6 +78,17 @@ export async function resolveByBadge(
 }
 
 /**
+ * H54: the person the operator saw. A badge given out offline may end up with someone else, and
+ * then the scan is rejected instead of crediting its real owner.
+ */
+export function assertExpectedOwner(userId: number, expectedUserId: number | undefined): void {
+  if (expectedUserId == null || expectedUserId === userId) return;
+  throw new AppError(409, "badge_owner_mismatch", "This badge belongs to someone else", {
+    code: ERROR_REASONS.BADGE_OWNER_MISMATCH,
+  });
+}
+
+/**
  * H23/H54: resolveByBadge for offline batches in a fixed number of queries. Errors are
  * returned, not thrown, so callers keep their own per-badge precedence.
  */

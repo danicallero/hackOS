@@ -75,6 +75,7 @@ import {
 } from "@/lib/applications";
 import { openCompanionWindow, useCompanionWindowPreference } from "@/lib/companion-window";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { readLocal, writeLocal } from "@/lib/local-storage";
 import { useCan, useMe } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Intolerance, Language } from "@/lib/types";
@@ -311,7 +312,7 @@ export function ReviewModal({
   }, [open]);
 
   useEffect(() => {
-    const savedSide = window.localStorage.getItem(FILE_VIEWER_SIDE_STORAGE_KEY);
+    const savedSide = readLocal(FILE_VIEWER_SIDE_STORAGE_KEY);
     if (savedSide === "left" || savedSide === "right") {
       // Read after mount to avoid a hydration mismatch.
       setFileViewerSide(savedSide);
@@ -384,7 +385,7 @@ export function ReviewModal({
 
   function changeFileViewerSide(side: FileViewerSide) {
     setFileViewerSide(side);
-    window.localStorage.setItem(FILE_VIEWER_SIDE_STORAGE_KEY, side);
+    writeLocal(FILE_VIEWER_SIDE_STORAGE_KEY, side);
   }
 
   // The popup autosaves on its own; this tab only mirrors it, so the two never PUT the same row.

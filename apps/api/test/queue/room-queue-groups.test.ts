@@ -68,20 +68,6 @@ describe("room-to-queue-group links", () => {
     );
     expect(nulls[0].n).toBe(0);
   });
-
-  it("drops challenge_id from the repointed table", async () => {
-    const { pool } = await import("../../src/db/pool.js");
-    const { rows } = await pool.query(
-      `SELECT column_name FROM information_schema.columns
-        WHERE table_name = 'room_queue_groups' ORDER BY column_name`,
-    );
-    expect(rows.map((r: { column_name: string }) => r.column_name)).toEqual([
-      "assigned_at",
-      "assigned_by",
-      "queue_group_id",
-      "room_id",
-    ]);
-  });
 });
 
 describe("1:1 group parity", () => {

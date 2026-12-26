@@ -5,6 +5,7 @@ import type {
 } from "@hackos/shared/onboarding";
 import { apiFetch } from "./api";
 import { dietaryDraftFromMe, isDietaryAnswered } from "./dietary";
+import { jsonBody } from "./json-body";
 import { openedAtDestination } from "./launch-destination";
 import { fetchNetworkingProfile, type NetworkingProfile } from "./networking-profile";
 import { NOTIFICATION_ONBOARDING_PATH } from "./notification-onboarding";
@@ -50,8 +51,7 @@ export const readOnboarding = (signal?: AbortSignal) =>
 export const decideStep = (step: OnboardingStep, action: OnboardingAction) =>
   apiFetch<unknown>(`/api/me/onboarding/${step}`, {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action }),
+    ...jsonBody({ action }),
   });
 
 /** What this phone and the public profile add to the server's journey. */

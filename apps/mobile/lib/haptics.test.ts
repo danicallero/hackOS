@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 
-import { haptic } from "./haptics";
+import { haptic, pressWithHaptic, withSystemHaptic } from "./haptics";
 
 jest.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: { Light: "light", Medium: "medium" },
@@ -38,5 +38,31 @@ describe("mobile haptics", () => {
     (Haptics.selectionAsync as jest.Mock).mockRejectedValueOnce(new Error("unsupported"));
 
     await expect(haptic("selection")).resolves.toBeUndefined();
+  });
+
+  it("gives one haptic for a press whose action plays its own (H55, #1974)", () => {
+    pressWithHaptic("light", () => void haptic("success"));
+
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+  });
+
+  it("gives the control's haptic when its action plays none", () => {
+    pressWithHaptic("light", () => {});
+
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a system control to its own haptic, and only while it runs", () => {
+    withSystemHaptic(() => void haptic("selection"));
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+
+    expect(() =>
+      withSystemHaptic(() => {
+        throw new Error("failed");
+      }),
+    ).toThrow("failed");
+    void haptic("selection");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 });

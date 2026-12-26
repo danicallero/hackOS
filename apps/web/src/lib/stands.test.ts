@@ -33,9 +33,9 @@ describe("standQrSvgPath", () => {
 
 describe("standTagInUseKey", () => {
   it.each([
-    ["badge", "standTagInUseBadge"],
-    ["ticket", "standTagInUseBadge"],
-    ["stand", "standTagInUseStand"],
+    ["badge", "standTagIsBadge"],
+    ["ticket", "standTagIsBadge"],
+    ["stand", "standTagIsStand"],
     ["something-else", "standTagInUse"],
   ])("maps a 409 used by %s to %s", (usedBy, key) => {
     expect(standTagInUseKey(new ApiError(409, "conflict", "x", { usedBy }))).toBe(key);

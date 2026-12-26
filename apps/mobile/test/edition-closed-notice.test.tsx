@@ -18,12 +18,12 @@ const meIn = (status: string) => ({
 it("shows one read-only notice naming a closed edition", async () => {
   mockMe = meIn("closed");
   const view = await render(<EditionClosedNotice />);
-  expect(view.getByText("editionClosedNotice:HackUDC 2025")).toBeTruthy();
+  expect(view.getByText("editionClosedReadOnly:HackUDC 2025")).toBeTruthy();
 });
 
 it("stays hidden for an active edition or an older server", async () => {
   mockMe = meIn("active");
-  expect((await render(<EditionClosedNotice />)).queryByText(/editionClosedNotice/)).toBeNull();
+  expect((await render(<EditionClosedNotice />)).queryByText(/editionClosedReadOnly/)).toBeNull();
   mockMe = {};
-  expect((await render(<EditionClosedNotice />)).queryByText(/editionClosedNotice/)).toBeNull();
+  expect((await render(<EditionClosedNotice />)).queryByText(/editionClosedReadOnly/)).toBeNull();
 });

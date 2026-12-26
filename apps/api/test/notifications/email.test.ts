@@ -81,7 +81,7 @@ describe("SMTP via Mailpit (default dev provider)", () => {
 
     await drainOutboxOnce();
     const message = await waitForMailpit(recipient);
-    expect(message.Subject).toBe("Chamaron ao teu equipo");
+    expect(message.Subject).toBe("Chamaron ao voso equipo");
     const detail = await getMailpitMessage(message.ID);
     expect(detail.HTML).toContain('<html lang="gl">');
     expect(detail.HTML).toContain("Esta é unha mensaxe automática.");
@@ -135,9 +135,9 @@ describe("SMTP via Mailpit (default dev provider)", () => {
   });
 
   it.each([
-    ["es", "Configura tu cuenta de hackOS", "el rol:", "los roles:"],
-    ["gl", "Configura a túa conta de hackOS", "o rol:", "os roles:"],
-    ["en", "Set up your hackOS account", "the role:", "the roles:"],
+    ["es", "Configura tu cuenta de hackOS", "el rol ", "estos roles:"],
+    ["gl", "Configura a túa conta de hackOS", "o rol ", "estes roles:"],
+    ["en", "Set up your hackOS account", "the role ", "these roles:"],
   ])("delivers account setup with sender, event and singular/plural roles in %s (H10/H52)", async (language, subject, singular, plural) => {
     const userId = await createUser({ email: "organizer@test.local" });
     for (const roleNames of [["Mentor"], ["Mentor", "Judge"]]) {

@@ -13,7 +13,6 @@ const ignored = new Set([
   ".expo",
   "dist",
   "build",
-  "coverage",
   "test-results",
   "worktrees",
   "Pods",
@@ -22,7 +21,11 @@ const ignored = new Set([
 ]);
 
 function* walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const isPackage = entries.some((entry) => entry.name === "package.json");
+  for (const entry of entries) {
+    // A test coverage report sits next to package.json; elsewhere "coverage" is a page.
+    if (isPackage && entry.name === "coverage") continue;
     const path = dir === "." ? entry.name : `${dir}/${entry.name}`;
     if (entry.isDirectory()) {
       if (!ignored.has(entry.name)) yield* walk(path);
