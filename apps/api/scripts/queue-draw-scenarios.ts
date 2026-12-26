@@ -19,6 +19,8 @@ export interface Scenario {
   wishes: { early: number; middle: number; late: number };
 }
 
+const WISHES = { early: 0.45, middle: 0.1, late: 0.15 };
+
 export const SCENARIOS: Record<string, Scenario> = {
   "20 teams, 3 challenges, 1 room": scenario(20, 3, 1),
   "60 teams, 6 challenges, 1 room": scenario(60, 6, 1),
@@ -36,8 +38,56 @@ function scenario(teams: number, challenges: number, rooms: number, unevenness =
     rooms,
     maxChallengesPerTeam: Math.min(4, challenges),
     unevenness,
-    wishes: { early: 0.45, middle: 0.1, late: 0.15 },
+    wishes: WISHES,
   };
+}
+
+/**
+ * Everybody presents to one mandatory challenge and picks up to three of twelve others. Two of the
+ * companies have two rooms and another one judges its two challenges in one queue (H46).
+ */
+export interface MandatoryScenario {
+  teams: number;
+  mandatoryRooms: number;
+}
+
+export const MANDATORY_SCENARIOS: Record<string, MandatoryScenario> = Object.fromEntries(
+  [60, 100, 150].flatMap((teams) =>
+    [1, 3, 5, 8].map((mandatoryRooms) => [
+      `${teams} teams, a mandatory challenge with ${mandatoryRooms} room${mandatoryRooms === 1 ? "" : "s"} and 12 more`,
+      { teams, mandatoryRooms },
+    ]),
+  ),
+);
+
+export function inventMandatoryEvent(shape: MandatoryScenario, seed = 1): DrawInput {
+  const random = inventedRandom(seed);
+  const teams = Array.from({ length: shape.teams }, (_, index) => ({
+    id: index + 1,
+    wish: wishOf(random(), WISHES),
+  }));
+  // Eleven queues for the twelve challenges, because two of them share the first one.
+  const optional: Set<number>[] = Array.from({ length: 11 }, () => new Set());
+  for (const { id } of teams) {
+    const wanted = Math.floor(random() * 4);
+    const chosen = new Set<number>();
+    while (chosen.size < wanted) chosen.add(Math.floor(random() ** 1.5 * 12));
+    for (const challenge of chosen) optional[challenge % 11]?.add(id);
+  }
+  const times = { cycleMinutes: 10, preparationMinutes: 2, placed: [] };
+  const queues = [
+    { id: 1, rooms: shape.mandatoryRooms, ...times, toPlace: teams.map(({ id }) => id) },
+    ...optional.map((ids, index) => ({
+      id: index + 2,
+      rooms: index === 1 || index === 2 ? 2 : 1,
+      ...times,
+      toPlace: [...ids],
+    })),
+  ];
+  const sharedPeople = teams.flatMap(({ id }) =>
+    id < shape.teams && random() < 0.1 ? [[id, id + 1]] : [],
+  );
+  return withHours({ queues, teams, sharedPeople, handoffMinutes: 5 });
 }
 
 /** A small generator, enough to invent data; the draw has its own. */

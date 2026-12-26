@@ -127,6 +127,14 @@ describe("what a project record lets you change (H18, H21)", () => {
     });
   });
 
+  it("says that the hours are for the first presentation only in several challenges", async () => {
+    await render(false);
+    expect(dom.container.textContent).not.toContain("judgingWishFirstOnly");
+    await render(false, true, { ...(project.judgingWish as JudgingWishState), several: true });
+    expect(labels()).toContain("judgingWishFirst");
+    expect(dom.container.textContent).toContain("judgingWishFirstOnly");
+  });
+
   it("shows nothing to staff who cannot edit", async () => {
     await render(true, false);
     expect(dom.container.textContent).toBe("");

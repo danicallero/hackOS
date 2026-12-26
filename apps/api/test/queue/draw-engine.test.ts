@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   gapsBetweenPresentations,
   inventEvent,
+  inventMandatoryEvent,
+  MANDATORY_SCENARIOS,
   orderBeforeTheDraw,
   SCENARIOS,
   withHours,
@@ -165,6 +167,15 @@ describe("the wish", () => {
     });
     expect(rates.reduce((a, b) => a + b, 0) / rates.length).toBeGreaterThan(0.78);
   }, 30_000);
+
+  it("searches long enough for an event with a mandatory challenge", () => {
+    const shape = MANDATORY_SCENARIOS["100 teams, a mandatory challenge with 5 rooms and 12 more"]!;
+    const met = [102, 103, 104, 105].map(
+      (seed) => draw(inventMandatoryEvent(shape, seed), "x").summary.wishes.met,
+    );
+    // Of 276 wishes; a search of 100,000 swaps stops at 252.
+    expect(met.reduce((sum, wishes) => sum + wishes, 0)).toBeGreaterThanOrEqual(256);
+  });
 
   it("looks at the first presentation of a team in a short and a long queue", () => {
     const others = [...range(2, 8), ...range(20, 40)];

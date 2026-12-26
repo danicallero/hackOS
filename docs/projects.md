@@ -159,7 +159,7 @@ ones:
 |---|---|
 | Hours of a queue | from the start of the judging, the shared estimate (`queue-estimate.ts`, H39) for its teams, rooms, presentation and preparation, split in three |
 | Which teams count | every project in the challenge, drafts too while they can be submitted, because most teams submit at the end; afterwards only the submitted ones. A shared queue counts each once |
-| In several challenges | the hours are those of the first presentation, in thirds of the challenge that ends first. The team must have presented there by then, so they are true however long the others are |
+| In several challenges | the hours are those of the first presentation, in thirds of the challenge that ends first. The team must have presented there by then, so they are true however long the others are. The page says that the others may come later |
 | Few teams | under an hour (`SHORT_QUEUE_MINUTES`) there are no hours: the page says by when they will have started. The wish can still be chosen, since more teams may enter |
 | More teams than fit | the hours go past the configured end, like the expected end of the queue |
 | No start time, or no challenge yet | only the names |

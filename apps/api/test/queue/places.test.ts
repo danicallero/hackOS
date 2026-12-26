@@ -163,6 +163,21 @@ describe("what a team sees of its queue", () => {
   });
 });
 
+describe("what only organisers see before the start", () => {
+  it("keeps the draw, the planned end and the rooms advice from the teams", async () => {
+    await judgingStartsIn(120);
+    const { teams } = await queueOf(2);
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/queue/draw",
+      headers: asUser(teams[0]!.memberId),
+    });
+    expect(res.statusCode).toBe(403);
+    expect((await get("/api/queue/groups", teams[0]!.memberId)).groups).toEqual([]);
+    expect((await get("/api/queue/draw", operatorId)).plan.queues).toHaveLength(1);
+  });
+});
+
 describe("the project page", () => {
   const read = (team: Team, userId: number) => get(`/api/me/projects/${team.repoId}`, userId);
 

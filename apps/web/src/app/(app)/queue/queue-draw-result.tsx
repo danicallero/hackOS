@@ -4,31 +4,11 @@ import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { PageSection } from "@/components/common/page-section";
 import { Property, PropertyList } from "@/components/common/property-list";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { formatDurationMinutes, formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type QueueDraw, redrawQueues } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
-
-/**
- * H29: when each queue ends if every presentation takes the configured time, or how long it lasts
- * while the event has no judging hours. Null without a draw.
- */
-export function useQueueEnd(draw: QueueDraw | null) {
-  const { t, language } = useLocale();
-  if (!draw?.queues.length) return null;
-  const scheduled = draw.queues.every((queue) => queue.finishesAt !== null);
-  return {
-    label: t(scheduled ? "queueDrawEnd" : "queueDrawLength"),
-    of(queueGroupId: number): string | null {
-      const queue = draw.queues.find((drawn) => drawn.queueGroupId === queueGroupId);
-      if (!queue) return null;
-      return scheduled
-        ? formatEventDate(queue.finishesAt, language, "clock")
-        : formatDurationMinutes(Math.round(queue.minutes), t);
-    },
-  };
-}
 
 /** H29: how the last draw went, only while it can still be repeated. */
 export function QueueDrawResult({
@@ -70,6 +50,11 @@ export function QueueDrawResult({
         </Button>
       }
     >
+      {draw.outdated && (
+        <Alert variant="warning" role="status" className="mb-4">
+          {t("queueDrawOutdated")}
+        </Alert>
+      )}
       <PropertyList title={t("queueDrawTitle")}>
         <Property label={t("queueDrawWishes")} hint={t("queueDrawWishesHint")}>
           {asked === 0 ? t("queueDrawNoWishes") : t("queueDrawWishesValue", { met, asked })}

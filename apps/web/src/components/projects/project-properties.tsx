@@ -113,7 +113,7 @@ function JudgingWishProperty({
   }, [wish, project.id]);
 
   const moment = eventMoment(language);
-  const { label, hint } = judgingWishText(wish, t, moment);
+  const { label, hint, firstOnly } = judgingWishText(wish, t, moment);
   const options = judgingWishOptions(wish.times, t, moment.clock);
   if (wish.opensAt) {
     const saved = options.find(
@@ -135,7 +135,7 @@ function JudgingWishProperty({
       options={options}
       disabled={!wish.canEdit}
       hint={wish.allBefore ? t("judgingWishHint") : hint}
-      note={wish.allBefore ? hint : undefined}
+      note={wish.allBefore ? hint : firstOnly}
       onSave={(value) => onSave(value as JudgingWish)}
     />
   );

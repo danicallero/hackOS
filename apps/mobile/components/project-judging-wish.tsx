@@ -43,7 +43,7 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
   }, [state, project.id]);
   if (!state) return null;
   const moment = eventMoment(language);
-  const { label, hint } = judgingWishText(state, t, moment);
+  const { label, hint, firstOnly } = judgingWishText(state, t, moment);
   const options = judgingWishOptions(state.times, t, moment.clock);
   const chosen = options.find((option) => option.value === wish) ?? options[0];
 
@@ -65,7 +65,7 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
   }
 
   return (
-    <Section footer={hint}>
+    <Section footer={firstOnly ? `${firstOnly} ${hint}` : hint}>
       {state.canEdit ? (
         <PickRow
           icon="clock"
