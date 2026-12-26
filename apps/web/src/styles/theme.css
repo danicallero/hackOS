@@ -104,6 +104,9 @@
   --line-height-body: 1.25rem;
   --font-size-small: 0.8125rem;
   --line-height-small: 1.125rem;
+  /* docs/ui-standard.md §2: iOS zooms the page into a field drawn under 16 px and leaves it there.
+     lib/page-zoom.ts makes up for a page zoom below 100 %. */
+  --font-size-touch-field: calc(1rem * var(--page-zoom-inverse, 1));
   /* `ch` is the width of a zero, wider than Inter's average letter: 60ch holds about 78 characters. */
   --line-length: 60ch;
 

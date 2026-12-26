@@ -755,7 +755,7 @@ export function ScheduleFormModal({
                     if (e.key === "Enter") e.preventDefault();
                   }}
                   placeholder={`${t("titleLabel")} *`}
-                  className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold pointer-fine:text-2xl`}
+                  className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold`}
                 />
                 {content.languageMenu}
               </div>
