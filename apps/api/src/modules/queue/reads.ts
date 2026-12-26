@@ -661,9 +661,8 @@ WITH viewer AS (
      FROM sponsors s
      JOIN users u ON u.id = s.user_id
    UNION ALL
-   SELECT s.enterprise_id, c.is_test_account AS marker
-     FROM sponsors s
-     JOIN challenges c ON c.author = s.id
+   SELECT enterprise_id, is_test_account AS marker
+     FROM challenges
  ), visible_queue_groups AS (
    SELECT qgc.queue_group_id
      FROM queue_group_challenges qgc
@@ -684,8 +683,7 @@ WITH viewer AS (
    UNION ALL
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
-     JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
-     JOIN challenges c ON c.author = s.id
+     JOIN challenges c ON c.enterprise_id = rm.enterprise_id
    UNION ALL
    SELECT rm.id AS room_id, u.is_test_account AS marker
      FROM rooms rm
@@ -696,8 +694,7 @@ WITH viewer AS (
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
      JOIN queue_groups qg ON qg.id = rm.queue_group_id
-     JOIN sponsors s ON s.enterprise_id = qg.enterprise_id
-     JOIN challenges c ON c.author = s.id
+     JOIN challenges c ON c.enterprise_id = qg.enterprise_id
    UNION ALL
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm

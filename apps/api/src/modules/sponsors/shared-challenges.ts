@@ -26,8 +26,7 @@ async function listOtherCompanyChallenges(userId: number) {
     `SELECT c.id, ent.id AS "enterpriseId", ent.name AS "enterpriseName", c.title, c.title_i18n,
             c.description, c.description_i18n, c.prizes, c.observations
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
       WHERE c.event_key = current_edition() AND c.is_test_account = $1
         AND NOT EXISTS (
           SELECT 1 FROM sponsors mine WHERE mine.enterprise_id = ent.id AND mine.user_id = $2

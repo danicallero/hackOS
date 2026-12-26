@@ -172,8 +172,7 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
     await editRoom(roomIds[0]!, 5);
     await editRoom(roomIds[1]!, 6);
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title)
-       SELECT id, 'Other' FROM sponsors WHERE enterprise_id = $1 RETURNING id`,
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Other') RETURNING id`,
       [enterpriseId],
     );
     const otherQueueId = await queueGroupOf(rows[0].id);

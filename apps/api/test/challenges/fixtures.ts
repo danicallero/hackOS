@@ -1,21 +1,21 @@
 import { pool } from "../../src/db/pool.js";
 
-/** challenges.author needs a sponsor -> enterprise chain. */
-export async function createSponsor(ownerUserId: number): Promise<number> {
+/** A company with that person as its representative. */
+export async function createEnterpriseOf(ownerUserId: number): Promise<number> {
   const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
   ]);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerUserId],
-  );
-  return sponsor.rows[0].id;
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    ownerUserId,
+  ]);
+  return enterprise.rows[0].id;
 }
 
 export async function createOwnedChallenge(ownerUserId: number, title: string): Promise<number> {
   const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [await createSponsor(ownerUserId), title],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+    [await createEnterpriseOf(ownerUserId), title],
   );
   return rows[0].id;
 }
