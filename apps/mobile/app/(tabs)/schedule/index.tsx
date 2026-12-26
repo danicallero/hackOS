@@ -30,6 +30,7 @@ import { NoResultsState } from "@/components/no-results-state";
 import { PaneNativeStack } from "@/components/pane-native-stack";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { useSavedTranslationReview } from "@/components/saved-translation-review";
 import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
 import { useScheduleFilterMenu } from "@/components/schedule-filter-menu";
 import {
@@ -475,9 +476,11 @@ export default function ScheduleScreen() {
     return result;
   }
 
+  const translations = useSavedTranslationReview(() => void load());
   function finishFormSave(updated: AdminScheduleItem) {
     setData((current) => upsertScheduleItem(current, updated));
     setFormTarget(null);
+    translations.offer(updated);
   }
 
   function finishFormDelete(id: number) {
@@ -873,6 +876,7 @@ export default function ScheduleScreen() {
           onSubmit={submitForm}
         />
       ) : null}
+      {translations.review}
     </View>
   );
 }

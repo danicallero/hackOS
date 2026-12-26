@@ -124,6 +124,43 @@ export function scheduleItemToTranslations(
   }
   return translations;
 }
+export type SavedScheduleItem = Pick<
+  ScheduleFormItem,
+  | "title"
+  | "description"
+  | "primaryLanguage"
+  | "titleI18n"
+  | "descriptionI18n"
+  | "location"
+  | "locationI18n"
+>;
+export type ScheduleTextField = "title" | "location" | "description";
+
+/**
+ * H50: the texts of a saved activity as the approval route sees them. A description counts once it
+ * is written in the activity's own language.
+ */
+export function savedScheduleTexts(
+  item: SavedScheduleItem,
+): { key: ScheduleTextField; values: Record<Language, string> }[] {
+  const valuesOf = (read: (language: Language) => string | null | undefined) => ({
+    es: read("es") ?? "",
+    gl: read("gl") ?? "",
+    en: read("en") ?? "",
+  });
+  const place = placeToForm(item.location, item.locationI18n, item.primaryLanguage);
+  const own = (text: string | null, others?: Partial<Record<Language, string | null>>) =>
+    valuesOf((language) => (language === item.primaryLanguage ? text : others?.[language]));
+  return [
+    { key: "title", values: own(item.title, item.titleI18n) },
+    ...(item.location
+      ? [{ key: "location" as const, values: valuesOf((language) => place[language]) }]
+      : []),
+    ...(item.description?.trim()
+      ? [{ key: "description" as const, values: own(item.description, item.descriptionI18n) }]
+      : []),
+  ];
+}
 type WrittenText = { title: string; description?: string | null; titleLanguage: Language };
 /** `values` holds the text in `titleLanguage`; `translations`, in the other languages. */
 export interface ScheduleFormTexts<T extends WrittenText> {

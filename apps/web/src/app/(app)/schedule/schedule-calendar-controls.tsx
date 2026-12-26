@@ -119,11 +119,14 @@ export function ScheduleCreateModal({
   range,
   onClose,
   onCreated,
+  offerTranslations,
 }: {
   open: boolean;
   range: { startsAt: string; endsAt: string } | null;
   onClose: () => void;
   onCreated: () => void;
+  /** H50 */
+  offerTranslations?: (item: PublicScheduleItem) => void;
 }) {
   const { t, language } = useLocale();
   return (
@@ -134,6 +137,7 @@ export function ScheduleCreateModal({
       }}
       title={t("newScheduleItem")}
       submitLabel={t("newItem")}
+      onSaved={offerTranslations}
       initial={
         range
           ? {
