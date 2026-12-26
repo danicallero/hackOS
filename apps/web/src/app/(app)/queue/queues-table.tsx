@@ -249,12 +249,12 @@ export function QueuesTable({
           >
             {!group && <TrialMark />}
             <div className="w-full">{bar}</div>
-            <div className="flex w-full items-center justify-between gap-4">
+            <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap">
               <span className="flex items-center gap-2">
                 <span aria-hidden="true">{t("queueTeams")}</span>
                 <TeamsField row={row} editing={editing} />
               </span>
-              <span className="flex items-center gap-2">
+              <span className="ml-auto flex items-center gap-2">
                 <span>{t("judgingPlanRooms", { count: row.rooms })}</span>
                 {lack}
                 <RoomStepper row={row} editing={editing} />
