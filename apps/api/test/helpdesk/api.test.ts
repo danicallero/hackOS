@@ -839,9 +839,8 @@ describe("H67 coverage", () => {
   });
 
   it("widens oversized default windows but rejects oversized explicit ranges", async () => {
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
-    await pool.query(`UPDATE event_config SET event_starts_at = '2030-01-01T00:00:00Z',
-      event_ends_at = '2030-01-26T00:00:00Z' WHERE id = 1`);
+    await pool.query(`UPDATE editions SET starts_at = '2030-01-01T00:00:00Z',
+      ends_at = '2030-01-26T00:00:00Z' WHERE is_current`);
     const cov = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
     const result = await call("GET", "/api/helpdesk/coverage?stepMinutes=60", cov);
     expect(result.statusCode).toBe(200);
@@ -856,9 +855,8 @@ describe("H67 coverage", () => {
   });
 
   it("handles default windows longer than the largest offered step", async () => {
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
-    await pool.query(`UPDATE event_config SET event_starts_at = '2030-01-01T00:00:00Z',
-      event_ends_at = '2031-01-01T00:00:00Z' WHERE id = 1`);
+    await pool.query(`UPDATE editions SET starts_at = '2030-01-01T00:00:00Z',
+      ends_at = '2031-01-01T00:00:00Z' WHERE is_current`);
     const cov = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
     const result = await call("GET", "/api/helpdesk/coverage?stepMinutes=60", cov);
     expect(result.statusCode).toBe(200);
@@ -1319,12 +1317,11 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
 
   it("rejects availability starting before the hacking window (H62)", async () => {
     const id = await createUserWithCapabilities(helperCaps);
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
     await pool.query(
-      `UPDATE event_config SET event_starts_at = '2030-01-01T08:00:00Z',
-              event_ends_at = '2030-01-03T08:00:00Z',
+      `UPDATE editions SET starts_at = '2030-01-01T08:00:00Z',
+              ends_at = '2030-01-03T08:00:00Z',
               hacking_starts_at = '2030-01-01T12:00:00Z',
-              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE id = 1`,
+              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE is_current`,
     );
     const put = (startsAt: string, endsAt: string) =>
       call("PUT", "/api/me/helper-profile/availability", id, { intervals: [{ startsAt, endsAt }] });
@@ -1336,36 +1333,33 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:00:00Z")).statusCode).toBe(200);
     expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:01:00Z")).statusCode).toBe(400);
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = NULL, hacking_ends_at = NULL WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = NULL, hacking_ends_at = NULL WHERE is_current`,
     );
     expect((await put("2030-01-01T07:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(400);
     expect((await put("2030-01-01T08:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(200);
-    await pool.query(
-      `UPDATE event_config SET event_starts_at = NULL, event_ends_at = NULL WHERE id = 1`,
-    );
+    await pool.query(`UPDATE editions SET starts_at = NULL, ends_at = NULL WHERE is_current`);
     expect((await put("2020-01-01T07:00:00Z", "2020-01-01T09:00:00Z")).statusCode).toBe(200);
   });
 
   it("suggests the hacking window, else the event window, else null", async () => {
     const id = await createUserWithCapabilities(helperCaps);
     const read = async () => (await call("GET", "/api/me/helper-profile", id)).json();
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = NULL, hacking_ends_at = NULL,
-              event_starts_at = NULL, event_ends_at = NULL WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = NULL, hacking_ends_at = NULL,
+              starts_at = NULL, ends_at = NULL WHERE is_current`,
     );
     expect((await read()).suggestedInterval).toBeNull();
     await pool.query(
-      `UPDATE event_config SET event_starts_at = '2030-01-01T08:00:00Z',
-              event_ends_at = '2030-01-03T08:00:00Z' WHERE id = 1`,
+      `UPDATE editions SET starts_at = '2030-01-01T08:00:00Z',
+              ends_at = '2030-01-03T08:00:00Z' WHERE is_current`,
     );
     expect((await read()).suggestedInterval).toEqual({
       startsAt: "2030-01-01T08:00:00.000Z",
       endsAt: "2030-01-03T08:00:00.000Z",
     });
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = '2030-01-01T12:00:00Z',
-              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = '2030-01-01T12:00:00Z',
+              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE is_current`,
     );
     expect((await read()).suggestedInterval).toEqual({
       startsAt: "2030-01-01T12:00:00.000Z",

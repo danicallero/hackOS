@@ -32,9 +32,10 @@ export function thirdsOf(minutes: number) {
   };
 }
 
+/** For the edition of the project `r`. */
 const SUBMISSIONS_OPEN_SQL = `EXISTS (
-  SELECT 1 FROM event_config e
-   WHERE e.id = 1
+  SELECT 1 FROM editions e
+   WHERE e.event_key = r.event_key
      AND now() <= COALESCE(e.project_submissions_close_at, e.hacking_ends_at, 'infinity'))`;
 
 /** The teams of each queue that may still submit, so they are not in it yet. */

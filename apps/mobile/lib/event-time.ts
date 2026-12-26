@@ -1,5 +1,5 @@
 // H45/H47: every time the app shows or accepts is the EVENT's wall clock (the
-// event_config timezone, delivered on GET /api/me as `eventTimezone`), never
+// edition's timezone, delivered on GET /api/me as `eventTimezone`), never
 // the phone's. MeProvider publishes the zone here; formatters and the native
 // date/time pickers read it. Until it is known the device zone stands in.
 

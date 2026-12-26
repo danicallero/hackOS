@@ -1,3 +1,12 @@
+import {
+  isListed,
+  previewWithDraft,
+  SHARE_FIELDS,
+  SHARE_PARTS,
+  type SharePart,
+  shareFacts,
+} from "@hackos/shared/guided-profile";
+import { invalidSocialIds, savedSocials } from "@hackos/shared/social-links";
 import { useState } from "react";
 import { View } from "react-native";
 import { Section, Separator } from "@/components/native-ui";
@@ -37,11 +46,8 @@ import {
   draftFromProfile,
   fetchNetworkingProfile,
   HEADLINE_MAX,
-  invalidSocialIds,
   type NetworkingDraft,
   type NetworkingProfile,
-  previewWithDraft,
-  savedSocials,
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
@@ -52,55 +58,21 @@ import { useKeyboardOpen } from "@/lib/use-keyboard-open";
 import type { PublicProfilePhoto } from "@/lib/use-profile-photo";
 import { space } from "@/theme";
 
-const PARTS = ["ask", "name", "headline", "bio", "link", "preview"] as const;
-type Part = (typeof PARTS)[number];
-const LAST = PARTS.length - 1;
-
-/** What each question saves, and nothing else. */
-const FIELDS = {
-  ask: [],
-  name: ["showPhoto", "showSurname", "showProject"],
-  headline: ["headline"],
-  bio: ["bio"],
-  link: ["socials", "showGithub"],
-  preview: [],
-} as const satisfies Record<Part, readonly (keyof NetworkingDraft)[]>;
+const LAST = SHARE_PARTS.length - 1;
 
 const AVATAR_SIZE = 88;
 
-/**
- * H55: what sharing a profile publishes, said before the button that does it. The gallery names a
- * member who shares even with the project hidden on the profile (H18), and speakers and company
- * representatives are listed, so their profile opens for anyone (H44, H48).
- */
-export function shareFacts({
-  participant,
-  listed = false,
-}: {
-  participant: boolean;
-  listed?: boolean;
-}): Point[] {
-  return [
-    { icon: "person.2", title: "shareFactContactsTitle", body: "shareFactContactsBody" },
-    { icon: "tv", title: "networkingNoticeScreensTitle", body: "shareFactScreensBody" },
-    ...(participant
-      ? [{ icon: "hammer", title: "shareFactGalleryTitle", body: "shareFactGalleryBody" } as const]
-      : []),
-    ...(listed
-      ? [
-          {
-            icon: "person.crop.circle",
-            title: "shareFactListedTitle",
-            body: "shareFactListedBody",
-          } as const,
-        ]
-      : []),
-    { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "shareFactOffBody" },
-  ];
-}
+const FACT_ICON = {
+  contacts: "person.2",
+  screens: "tv",
+  gallery: "hammer",
+  listed: "person.crop.circle",
+  off: "eye.slash",
+} as const;
 
-const isListed = ({ activities, enterprises }: DirectoryEntry) =>
-  Boolean(activities?.length || enterprises?.length);
+/** H55: what sharing publishes, in both steps that can do it. */
+export const factPoints = (facts: Parameters<typeof shareFacts>[0]): Point[] =>
+  shareFacts(facts).map(({ id, title, body }) => ({ icon: FACT_ICON[id], title, body }));
 
 interface Stored extends NetworkingProfile {
   /** H61, H63: teams see the whole profile at the help desk, even one that is not shared. */
@@ -143,7 +115,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const { me } = useMeContext();
   const decide = useDecide("networking", onDone);
-  const guide = useGuide("networking", PARTS);
+  const guide = useGuide("networking", SHARE_PARTS);
   const profile = useGuidedProfile<Stored, NetworkingDraft>({
     read: readStored,
     isPublic: isSeen,
@@ -186,7 +158,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     const now = await profile.recheck();
     if (!now || !draft) return false;
     const answers = Object.fromEntries(
-      Object.values(FIELDS)
+      Object.values(SHARE_FIELDS)
         .flat()
         .map((field) => [field, draft[field]]),
     );
@@ -263,7 +235,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     guide,
     last: LAST,
     error: decide.error,
-    later: decide.exitAfter(() => profile.keep(FIELDS[part])),
+    later: decide.exitAfter(() => profile.keep(SHARE_FIELDS[part])),
   };
 
   if (part === "preview") {
@@ -282,7 +254,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           // Before the card, which every page has shown already: this is what the button accepts.
           <>
             <PointList
-              points={shareFacts({
+              points={factPoints({
                 participant: attendsAsParticipant(me),
                 listed: isListed(stored.preview),
               })}
@@ -301,13 +273,13 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     );
   }
 
-  function goOn(current: Part) {
+  function goOn(current: SharePart) {
     if (current === "link") {
       const invalid = invalidSocialIds(draft?.socials ?? []);
       setInvalidLinks(invalid);
       if (invalid.length > 0) return;
     }
-    void decide.run(() => profile.keep(FIELDS[current]), guide.next);
+    void decide.run(() => profile.keep(SHARE_FIELDS[current]), guide.next);
   }
   const empty =
     (part === "headline" && !draft.headline.trim()) ||
@@ -316,7 +288,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   const question = {
     ...page,
     primary: {
-      label: t(empty && !FIELDS[part].some(profile.changed) ? "skip" : "onboardingContinue"),
+      label: t(empty && !SHARE_FIELDS[part].some(profile.changed) ? "skip" : "onboardingContinue"),
       busy: decide.busy || photoBusy,
       onPress: () => goOn(part),
     },

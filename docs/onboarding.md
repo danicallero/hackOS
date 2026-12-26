@@ -1,6 +1,6 @@
 # HackUDC 2027 onboarding
 
-The current edition is `event_config.event_key`. `PUT /api/event` changes it under
+The current edition is the row of `editions` with `is_current`. `PUT /api/event` changes it under
 `event:manage`; the first change from the reserved `default` key adopts the
 legacy applications and role evidence into the named edition. Later changes
 leave old applications, role evidence, RSVP answers, mentor publication and
@@ -75,7 +75,7 @@ before it deletes the user row, both when deleting and when anonymizing.
 ## Editions
 
 Step decisions are stored per `(user, event_key)` and the config comes from
-`event_config`, which holds the current edition's live settings, so a new
-edition starts with an empty onboarding config. `readOnboarding` resolves the
+that edition's row in `editions`, so a new edition starts with an empty
+onboarding config and an earlier one keeps its own. `readOnboarding` resolves the
 edition with `current_edition()`; saving the onboarding settings is a
 current-edition write.

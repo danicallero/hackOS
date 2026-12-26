@@ -155,7 +155,9 @@ describe("the hours a team can choose", () => {
   it("count the drafts only while they can still be submitted", async () => {
     await challengeWith(12, "draft");
     expect((await wishView()).times).toEqual(hours("08:00", "08:40", "09:20", "10:00"));
-    await pool.query(`UPDATE event_config SET hacking_ends_at = now() - interval '1 minute'`);
+    await pool.query(
+      `UPDATE editions SET hacking_ends_at = now() - interval '1 minute' WHERE is_current`,
+    );
     expect(await wishView()).toMatchObject({ times: null, allBefore: at("08:10") });
   });
 
@@ -321,8 +323,8 @@ describe("the judging time a team asks for", () => {
 
   it("is not shown to people outside the team", async () => {
     await pool.query(
-      `UPDATE event_config SET project_gallery_opens_at = now() - interval '1 hour',
-              project_gallery_audience = 'public' WHERE id = 1`,
+      `UPDATE editions SET project_gallery_opens_at = now() - interval '1 hour',
+              project_gallery_audience = 'public' WHERE is_current`,
     );
     const gallery = await app.inject({ method: "GET", url: `/api/public/projects/${repoId}` });
     expect(gallery.statusCode).toBe(200);

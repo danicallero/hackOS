@@ -1844,7 +1844,7 @@ describe("email confirmation deadline", () => {
   ])("localizes acceptance, exact expiry and action links in %s (H14/H15)", async (language, outcome, deadline, action) => {
     const a = await getApp();
     await pool.query(
-      "INSERT INTO event_config (id, name, timezone) VALUES (1, 'HackUDC 2027', 'Europe/Madrid')",
+      "UPDATE editions SET name = 'HackUDC 2027', timezone = 'Europe/Madrid', name_is_placeholder = false WHERE is_current",
     );
     const appId = await createApplication({ confirmation_window_hours: 1, name: "Participants" });
     const { userId, responseId } = await submittedApplicant(appId);
@@ -1906,7 +1906,7 @@ describe("email confirmation deadline", () => {
 
   it("decision email contains a localized absolute deadline", async () => {
     await pool.query(
-      "INSERT INTO event_config (id, name, timezone) VALUES (1, 'HackUDC 2027', 'Europe/Madrid')",
+      "UPDATE editions SET name = 'HackUDC 2027', timezone = 'Europe/Madrid', name_is_placeholder = false WHERE is_current",
     );
     const appId = await createApplication();
     const { userId } = await toAcceptedSent(appId);

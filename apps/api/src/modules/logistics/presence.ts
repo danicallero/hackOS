@@ -8,13 +8,13 @@ import {
   buildCertaintyWindows,
   buildPresenceBreakdown,
   buildPresenceIntervals,
-  DEFAULT_SUSPICIOUS_GAP_MS,
   guaranteedPresenceMs,
   isPresentAt,
   type PresenceBreakdownEntry,
   type PresenceEvent,
   totalPresenceMs,
 } from "../../lib/estimate.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import {
   assertFixtureSubjectScope,
   fixtureReadFilter,
@@ -135,13 +135,7 @@ async function completePendingRemoval(userId: number, action: AccountRemovalActi
 }
 
 async function certaintyWindowMs(): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT presence_certainty_window_minutes FROM event_config WHERE id = 1`,
-  );
-  return (
-    Number(rows[0]?.presence_certainty_window_minutes ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) *
-    60_000
-  );
+  return (await readEventSettings(pool, "viewed")).presence_certainty_window_minutes * 60_000;
 }
 
 // H24

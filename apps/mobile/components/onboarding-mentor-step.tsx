@@ -1,3 +1,4 @@
+import { MENTOR_PARTS } from "@hackos/shared/guided-profile";
 import { useCallback, useContext, useState } from "react";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
@@ -16,7 +17,7 @@ import {
   useGuide,
   Why,
 } from "@/components/onboarding-frame";
-import { shareFacts } from "@/components/onboarding-share-step";
+import { factPoints } from "@/components/onboarding-share-step";
 import { SectionTitle } from "@/components/page-section";
 import { DetailRow, PROFILE_ROW_INSET } from "@/components/profile-parts";
 import { apiFetch } from "@/lib/api";
@@ -35,8 +36,7 @@ import { fetchNetworkingProfile } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { useGuidedProfile } from "@/lib/use-guided-profile";
 
-const PARTS = ["ask", "topics", "hours", "preview"] as const;
-const LAST = PARTS.length - 1;
+const LAST = MENTOR_PARTS.length - 1;
 
 /** The help desk profile, and whether offering help would share the public one too. */
 interface Stored extends MyHelperProfile<DirectoryEntry> {
@@ -88,7 +88,7 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
   const { me } = useMeContext();
   const decide = useDecide("mentor_profile", onDone);
   const optOut = useContext(PageContext)?.mentorOptOut;
-  const guide = useGuide("mentor_profile", PARTS);
+  const guide = useGuide("mentor_profile", MENTOR_PARTS);
   const profile = useGuidedProfile<Stored, Draft>({
     read: readStored,
     isPublic: isOffering,
@@ -271,7 +271,7 @@ function AlsoShares() {
   return (
     <>
       <Lead text="mentorAlsoShares" />
-      <PointList points={shareFacts({ participant: attendsAsParticipant(me) })} />
+      <PointList points={factPoints({ participant: attendsAsParticipant(me) })} />
       <SectionTitle>{t("mentorPreviewTitle")}</SectionTitle>
     </>
   );

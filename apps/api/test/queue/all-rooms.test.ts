@@ -184,7 +184,7 @@ describe("one CSV with every queue (H40, H46)", () => {
   const lines = async () => (await download()).body.replace("\uFEFF", "").trim().split("\r\n");
 
   it("lists every queue with rooms, positions and call times in the event's time zone", async () => {
-    await pool.query(`INSERT INTO event_config (id, timezone) VALUES (1, 'Pacific/Auckland')`);
+    await pool.query(`UPDATE editions SET timezone = 'Pacific/Auckland' WHERE is_current`);
     const { challengeIds } = await createEnterpriseChallenges(2);
     const [shared, sharedToo] = challengeIds as [number, number];
     const groupId = await mergeChallengesIntoOneGroup(challengeIds);
