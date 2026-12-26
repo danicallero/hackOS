@@ -211,6 +211,42 @@ It looks again before the render and before giving the file out, and a delivery 
 too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed
 into a `notice`, a person's name used as `team` or a face in the project's photo is for
 whoever approves the piece to catch.
+### `information`
+
+An informative post with 2 to 6 short numbered points: the mentors, the prizes, how to get
+there, where people come from. The points are the windows of one of A Coruña's galleries, drawn
+with the edition's own art; one of the cast tells the headline and a drawing stands on the
+cornice. It takes one optional image, `photo` (a group photo, a map).
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The speech bubble, as in `announcement` |
+| `item1`, `item2` (required), `item3` … `item6` | 28 | The heading of each point |
+| `item1Detail` … `item6Detail` | 50 | A line under the heading |
+| `item1Figure` … `item6Figure` | 7 | A big red figure: a prize, a percentage |
+| `lead` | 100 | A short introduction |
+| `illustration` | | `lighthouse` (the default), `compass`, `crab`, `shrimp` or `seagull` |
+| `speaker` | | Who tells the headline: `emilia` (the default), `crab`, `shrimp`, `octopus` or `scallop` |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as in `announcement` |
+| `qr` | 80 | What the QR code opens; without it, the web address. With neither there is no code. The shorter, the better it scans |
+
+- **Points.** Numbered in the order they come, without gaps: with `item4` left out, `item5` is
+  number 4. A point with only a detail or a figure is drawn too.
+- **The layout follows the text.** The piece is tried from its roomiest arrangement to its
+  densest, and the first one whose points read comfortably is used; if none does, the one with
+  the largest text. Between them change the size of the poster's parts, the height of the
+  drawings, the gallery's carved fans and balustrade, one or two columns, and the figure beside
+  the text or over it. A short list gives its spare height to the drawings. No text goes under
+  20 px in the six formats with six points at their maximum length.
+- **Layout per shape.** Wide formats put the text and the speaker on the left and the gallery on the
+  right; near-square ones put the drawings beside the bubble; taller ones, under it.
+- **The photo** is shown whole, in its proportions; one more extreme than 2:1 or 7:10 gets a mat.
+  With a photo the drawing is only added when the request names one, and in near-square formats
+  it then takes the speaker's place.
+- **10 seconds**, two more than the others, because there is more to read. The gallery is there
+  from the first frame with its windows unlit; they light up one by one by 2.6 s and the still is
+  taken at 5 s. From 8.8 s everything goes back, so the last frame is the first.
 
 ## Blocks
 
@@ -289,6 +325,11 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --template winners --format story --locale es --output png --confirm-public winners \
   --field prize="Premio del público" --field project=Marea --field position=1 \
   --field team="Os Percebes" --image project=marea.png --out renders/winners.png
+  --template information --format instagram-post --locale es --output png \
+  --image photo=map.png --field illustration=compass --field headline="¿Cómo llegar?" \
+  --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
+  --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
+  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
