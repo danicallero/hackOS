@@ -7,6 +7,7 @@ import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { queuePositionsSql } from "./positions.js";
+import { RESTING_TEAMS_SQL } from "./rest.js";
 import { roomTextsOf } from "./room-texts.js";
 import type { QueueEntryRow } from "./types.js";
 import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
@@ -84,6 +85,7 @@ async function roomQueueLabels(roomIds: number[]) {
 type RankedQueueEntry = Omit<QueueEntryRow, "position"> & {
   position: number;
   call_rank: number | null;
+  rest_ends_at: Date | null;
   queued_challenge_ids: number[];
 } & Record<string, unknown>;
 
@@ -95,6 +97,7 @@ async function queueViewsByGroup(queueGroupIds: number[]) {
   const { rows } = await pool.query<RankedQueueEntry & { set_key: number }>(
     `SELECT p.queue_group_id AS set_key, ${QUEUE_ENTRY_SELECT},
             p.position AS position, p.call_rank,
+            CASE WHEN p.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at,
             (SELECT COALESCE(jsonb_agg(DISTINCT o.challenge_id), '[]'::jsonb)
                FROM queue_entries o
                JOIN queue_group_challenges og ON og.challenge_id = o.challenge_id
@@ -104,6 +107,7 @@ async function queueViewsByGroup(queueGroupIds: number[]) {
        FROM (${queuePositionsSql("$1::int[]")}) p
        JOIN queue_entries qe ON qe.id = p.entry_id
        JOIN repos r ON r.id = qe.repo_id
+       LEFT JOIN (${RESTING_TEAMS_SQL}) rest ON rest.repo_id = qe.repo_id
       WHERE p.is_test_account = false
       ORDER BY p.queue_group_id, p.position`,
     [queueGroupIds],
@@ -164,6 +168,7 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
        SELECT DISTINCT ON (qe.repo_id)
               qe.id, qe.repo_id, qe.challenge_id, qe.status, p.position,
               qe.called_at, qe.assigned_room_id,
+              CASE WHEN qe.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at,
               r.name AS repo_name,
               rm.name AS room_name, rm.name_i18n AS room_name_i18n,
               qg.display_name AS queue_name,
@@ -182,6 +187,7 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
          LEFT JOIN rooms rm ON rm.id = qe.assigned_room_id
          LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
          LEFT JOIN positions p ON p.entry_id = qe.id
+         LEFT JOIN (${RESTING_TEAMS_SQL}) rest ON rest.repo_id = qe.repo_id
         WHERE qe.challenge_id = ANY($1)
           AND qe.status NOT IN ('cancelled', 'disqualified')
         ORDER BY qe.repo_id,
@@ -591,6 +597,7 @@ export async function publicRoomViews() {
           position: value.position,
           called_at: value.called_at,
           eta_minutes: value.eta_minutes,
+          rest_ends_at: value.rest_ends_at,
         }
       : null;
   return views.map((view) => ({
@@ -631,19 +638,33 @@ export async function minutesPerSlotByChallenge(
   return new Map(rows.map((row) => [Number(row.challenge_id), Number(row.minutes_per_slot)]));
 }
 
-/** H38: the time until the team is called, so it counts the teams still to be called before it. */
-async function withEtaMinutes<T extends { challenge_id: number; call_rank: number | null }>(
-  entries: T[],
-): Promise<(T & { eta_minutes: number | null })[]> {
+/**
+ * H38: the time until the team is called, so it counts the teams still to be called before it. A
+ * resting team is not called before its rest ends, whatever its turn (H30).
+ */
+function callEtaMinutes(
+  callRank: number | null,
+  minutesPerSlot: number,
+  restEndsAt: Date | null,
+): number | null {
+  if (callRank === null) return null;
+  const restMinutes = restEndsAt ? Math.ceil((restEndsAt.getTime() - Date.now()) / 60_000) : 0;
+  return Math.max(Math.round(callRank * minutesPerSlot), restMinutes);
+}
+
+async function withEtaMinutes<
+  T extends { challenge_id: number; call_rank: number | null; rest_ends_at: Date | null },
+>(entries: T[]): Promise<(T & { eta_minutes: number | null })[]> {
   const perSlotByChallengeId = await minutesPerSlotByChallenge([
     ...new Set(entries.map((entry) => entry.challenge_id)),
   ]);
   return entries.map((entry) => ({
     ...entry,
-    eta_minutes:
-      entry.call_rank != null
-        ? Math.round(entry.call_rank * perSlotByChallengeId.get(entry.challenge_id)!)
-        : null,
+    eta_minutes: callEtaMinutes(
+      entry.call_rank,
+      perSlotByChallengeId.get(entry.challenge_id)!,
+      entry.rest_ends_at,
+    ),
   }));
 }
 
@@ -806,6 +827,8 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
                  qe.position ASC NULLS LAST, qe.id ASC
      ), positions AS (
        ${queuePositionsSql("SELECT queue_key FROM my_entries")}
+     ), resting AS (
+       ${RESTING_TEAMS_SQL}
      ), queue_pace AS (
        SELECT mine.challenge_id, pace.minutes_per_slot
          FROM (SELECT DISTINCT challenge_id FROM my_entries) mine
@@ -815,7 +838,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
      SELECT qe.*, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title, r.name AS repo_name,
             ar.id AS called_room_id, ar.name AS called_room_name, ar.location AS called_room_location,
             ar.name_i18n AS called_room_name_i18n, ar.location_i18n AS called_room_location_i18n,
-            p.position AS queue_position, p.call_rank,
+            p.position AS queue_position, p.call_rank, rest.rest_ends_at,
             -- #966 Live Activity progress: every team in this queue (group),
             -- judged or still to go, counted like queue_position (one per repo).
             CASE WHEN qe.status = 'waiting' THEN (
@@ -870,6 +893,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
       LEFT JOIN rooms ar ON ar.id = called_vr.room_id
       LEFT JOIN positions p ON p.entry_id = qe.id
       LEFT JOIN queue_pace qp ON qp.challenge_id = qe.challenge_id
+      LEFT JOIN resting rest ON rest.repo_id = qe.repo_id
       WHERE qe.status NOT IN ('cancelled', 'disqualified')
         AND c.is_test_account = v.is_test_account
         AND EXISTS (
@@ -889,6 +913,7 @@ type QueueStatusSqlRow = {
   status: string;
   queue_position: number | null;
   call_rank: number | null;
+  rest_ends_at: Date | null;
   called_at: string | null;
   called_room_id: number | null;
   called_room_name: string | null;
@@ -910,7 +935,7 @@ function queueStatusRow(e: QueueStatusSqlRow) {
     repoName: e.repo_name,
     status: e.status,
     position: e.queue_position,
-    etaMinutes: e.call_rank == null ? null : Math.round(e.call_rank * Number(e.minutes_per_slot)),
+    etaMinutes: callEtaMinutes(e.call_rank, Number(e.minutes_per_slot), e.rest_ends_at),
     // #966
     queueTotal: e.status === "waiting" ? e.queue_total : null,
     // #966
@@ -1231,6 +1256,7 @@ export async function repoChallenges(repoId: number) {
      SELECT qe.id AS entry_id, qe.repo_id, qe.challenge_id AS id, c.title, qe.status,
             CASE WHEN qe.status IN ('waiting', 'called') THEN p.position END AS position,
             CASE WHEN qe.status = 'waiting' THEN p.call_rank END AS call_rank,
+            CASE WHEN qe.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at,
             qe.called_at, qe.call_count,
             qgc.queue_group_id, qg.display_name AS queue_name,
             qe.assigned_room_id AS room_id, r.name AS room_name, r.name_i18n AS room_name_i18n,
@@ -1256,6 +1282,7 @@ export async function repoChallenges(repoId: number) {
        LEFT JOIN positions p ON p.queue_group_id = qgc.queue_group_id
        LEFT JOIN rooms r ON r.id = qe.assigned_room_id
        LEFT JOIN project_eligibility prs ON prs.repo_id = qe.repo_id
+       LEFT JOIN (${RESTING_TEAMS_SQL}) rest ON rest.repo_id = qe.repo_id
        -- H30/#931: where a member of this team is occupied elsewhere, using
        -- the guard's shared-member relation and fixture filter. Evaluation
        -- (in_room/presenting) blocks moves; a called team only blocks calls.
@@ -1291,10 +1318,11 @@ export async function repoChallenges(repoId: number) {
       called_at: string | null;
       call_count: number;
       call_rank: number | null;
+      rest_ends_at: Date | null;
       minutes_per_slot: string;
     }) => ({
       ...row,
-      eta_minutes: call_rank == null ? null : Math.round(call_rank * Number(minutes_per_slot)),
+      eta_minutes: callEtaMinutes(call_rank, Number(minutes_per_slot), row.rest_ends_at),
     }),
   );
 }

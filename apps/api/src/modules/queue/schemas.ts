@@ -99,7 +99,8 @@ export const roomQueueStateBody = z.object({
 });
 
 export const queueSettingsBody = z.object({
-  handoffBufferMinutes: z.coerce.number().int().min(0).optional(),
+  /** H30. Not coerced: a null must never become 0, which turns the rest off. */
+  handoffBufferMinutes: z.number().int().min(0).max(60).optional(),
   scheduleStartAt: z.coerce.date().optional().nullable(),
   scheduleEndAt: z.coerce.date().optional().nullable(),
   preCallNotificationEtaMinutes: z.coerce.number().int().min(0).max(240).optional(),
@@ -129,6 +130,8 @@ export const manualCallBody = z.object({
   targetStatus: z.enum(["called", "in_room"]),
   roomId: positiveInt,
   reason: z.string().optional(),
+  /** H30: absent from clients of a release without the warning, which could not confirm it. */
+  restConfirmed: z.boolean().optional(),
 });
 
 // H44: validated against the panel definition in upsertAttemptReview.

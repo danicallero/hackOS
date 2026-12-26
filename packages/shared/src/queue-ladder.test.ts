@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   compareQueueEntries,
   formatEtaMinutes,
+  nextToCall,
   QUEUE_STATUSES,
   QUEUE_STEP_ORDER,
   type QueueEntry,
   type QueueStep,
   queueStepOf,
+  restMinutesLeft,
 } from "./queue-ladder";
 
 const none = { precalled: false, enterNotified: false };
@@ -91,5 +93,31 @@ describe("formatEtaMinutes (H29)", () => {
     expect(eta(80)).toBe('queueEtaHoursMinutes{"hours":"1","minutes":"20"}');
     expect(eta(180)).toBe('queueEtaHours{"hours":"3"}');
     expect(eta(181)).toBe('queueEtaHours{"hours":"+3"}');
+  });
+});
+
+describe("the rest between rooms (H30)", () => {
+  const now = Date.parse("2027-02-28T10:00:00Z");
+  const resting = (id: number, seconds: number) => ({
+    id,
+    rest_ends_at: new Date(now + seconds * 1000).toISOString(),
+  });
+
+  it("counts the minutes left, and none once it ended", () => {
+    expect(restMinutesLeft(resting(1, 121), now)).toBe(3);
+    expect(restMinutesLeft(resting(1, 0), now)).toBe(0);
+    expect(restMinutesLeft(resting(1, -60), now)).toBe(0);
+    expect(restMinutesLeft({ rest_ends_at: null }, now)).toBe(0);
+    expect(restMinutesLeft({}, now)).toBe(0);
+  });
+
+  it("names the first team that can be called", () => {
+    expect(nextToCall([resting(1, 60), { id: 2 }, { id: 3 }], now)?.id).toBe(2);
+    expect(nextToCall([resting(1, -1), { id: 2 }], now)?.id).toBe(1);
+  });
+
+  it("names the team whose rest ends first when all rest", () => {
+    expect(nextToCall([resting(1, 240), resting(2, 60), resting(3, 60)], now)?.id).toBe(2);
+    expect(nextToCall([], now)).toBeNull();
   });
 });

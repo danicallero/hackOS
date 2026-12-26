@@ -814,7 +814,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read queue settings",
         description:
-          "The singleton judging configuration: window, handoff buffer, pre-call ETA and called-too-long threshold.",
+          "The singleton judging configuration: window, rest between rooms (`handoff_buffer_minutes`, 0 for none), pre-call ETA and called-too-long threshold.",
       },
     },
     async () => (await pool.query(`SELECT * FROM queue_settings WHERE id = 1`)).rows[0],
@@ -834,7 +834,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Update queue settings",
         description:
-          "Judging window, handoff buffer, pre-call ETA, requeue prompt default and the called-too-long threshold. Fields left out keep their value. Audited, and the queue Live Activity is resynced (H38, H53).",
+          "Judging window, rest between rooms (0 to 60 minutes, applied from the next call), pre-call ETA, requeue prompt default and the called-too-long threshold. Fields left out keep their value. Audited, and the queue Live Activity is resynced (H38, H53).",
         body: queueSettingsBody,
       },
     },

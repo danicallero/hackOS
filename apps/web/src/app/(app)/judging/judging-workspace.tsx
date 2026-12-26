@@ -16,6 +16,7 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useManualCall } from "@/hooks/use-manual-call";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import type { Challenge } from "@/lib/challenges";
@@ -34,7 +35,7 @@ import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { queueErrorToastContent } from "./helpers";
+import { entryLabel, queueErrorToastContent } from "./helpers";
 import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
 import { IdleStage } from "./judging-stage";
@@ -226,7 +227,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       setBusy(key);
       setActionError(null);
       try {
-        await action();
+        if ((await action()) === false) return;
         toast.success(success, { compactTitle: t("judging"), undo });
         refreshRoomView();
       } catch (err) {
@@ -238,21 +239,21 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     [refreshRoomView, t],
   );
 
-  const handleManualCall = useCallback(
-    (entry: QueueEntry, targetStatus: "called" | "in_room") =>
-      activeRoomId &&
-      mutate(
-        `manual-${entry.id}`,
-        () =>
-          api.entryAction(entry.id, "manual-call", {
-            targetStatus,
-            roomId: activeRoomId,
-            reason: "Manual queue selection",
-          }),
-        targetStatus === "in_room" ? t("teamBroughtIn") : t("teamCalled"),
-      ),
-    [activeRoomId, api, mutate, t],
-  );
+  const manualCall = useManualCall(api.entryAction);
+  const handleManualCall = (entry: QueueEntry, targetStatus: "called" | "in_room") =>
+    activeRoomId &&
+    mutate(
+      `manual-${entry.id}`,
+      () =>
+        manualCall.call({
+          entryId: entry.id,
+          team: entryLabel(entry, t),
+          targetStatus,
+          roomId: activeRoomId,
+          reason: "Manual queue selection",
+        }),
+      targetStatus === "in_room" ? t("teamBroughtIn") : t("teamCalled"),
+    );
 
   // H37 search-as-you-type
   // biome-ignore lint/correctness/useExhaustiveDependencies: roomView.data changes after each SSE-backed room refresh and intentionally refreshes open search eligibility.
@@ -561,7 +562,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                     mutate(
                       `add-waiting-${entry.id}`,
                       () =>
-                        api.entryAction(entry.id, "manual-call", {
+                        manualCall.call({
+                          entryId: entry.id,
+                          team: entryLabel(entry, t),
                           targetStatus: "called",
                           roomId: activeRoomId,
                           reason: "Search: to waiting room",
@@ -608,6 +611,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           </div>
         </Tabs>
       )}
+      {manualCall.question}
     </div>
   );
 }

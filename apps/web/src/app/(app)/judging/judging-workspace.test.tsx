@@ -2,7 +2,7 @@ import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { apiFailure } from "@/test/network";
+import { apiFailure, json, type SentRequest } from "@/test/network";
 import { queueEntry, roomView } from "@/test/room-view";
 import { pageText, setupScreen, text } from "@/test/screen";
 import { JudgingWorkspace } from "./judging-workspace";
@@ -49,7 +49,12 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     expect(screen.net.writes()).toEqual([
       [
         "POST /api/queue/entries/21/manual-call",
-        { targetStatus: "called", roomId: 3, reason: "Manual queue selection" },
+        {
+          targetStatus: "called",
+          roomId: 3,
+          reason: "Manual queue selection",
+          restConfirmed: false,
+        },
       ],
     ]);
   });
@@ -62,6 +67,55 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     await screen.click("button", text("call"));
     await screen.shows(text("teamCallBlockedDescription"));
     expect(pageText()).not.toContain(text("teamCalled"));
+  });
+
+  const resting = { code: ERROR_REASONS.TEAM_RESTING, members: ["Iria", "Uxío"], minutesLeft: 3 };
+  const askedAboutRest = async () => {
+    screen.net.reply("POST /api/queue/entries/21/manual-call", ({ body }: SentRequest) =>
+      (body as { restConfirmed: boolean }).restConfirmed
+        ? json({})
+        : apiFailure(409, "conflict", resting),
+    );
+    await open(QUEUE_OPERATE);
+    await screen.click("button", text("call"));
+    await screen.find("alertdialog", text("teamRestingTitle", { team: "Team 21" }));
+  };
+  const confirmations = () =>
+    screen.net
+      .requests("POST /api/queue/entries/21/manual-call")
+      .map(({ body }) => (body as { restConfirmed: boolean }).restConfirmed);
+
+  it("says who is resting and calls the team only if the person goes on (H30)", async () => {
+    await askedAboutRest();
+    expect(pageText()).toContain(
+      text("teamRestingDescription", { people: "Iria and Uxío", count: 3 }),
+    );
+    expect(confirmations()).toEqual([false]);
+    await screen.click("button", text("callAnyway"));
+    await screen.shows(text("teamCalled"));
+    expect(confirmations()).toEqual([false, true]);
+  });
+
+  it("leaves the team resting when the person cancels", async () => {
+    await askedAboutRest();
+    await screen.click("button", text("cancel"));
+    expect(confirmations()).toEqual([false]);
+    expect(pageText()).not.toContain(text("teamCalled"));
+    expect(await screen.find("button", text("call"))).toHaveProperty("disabled", false);
+  });
+
+  it("shows the rest in the queue without taking the call away", async () => {
+    screen.net.reply(
+      "GET /api/queue/rooms/3/view",
+      roomView(3, {
+        next: [
+          queueEntry(21, "waiting", { rest_ends_at: new Date(Date.now() + 170_000).toISOString() }),
+        ],
+      }),
+    );
+    await open(QUEUE_OPERATE);
+    await screen.shows(text("teamRestingMinutes", { count: 3 }));
+    expect(await screen.find("button", text("call"))).toHaveProperty("disabled", false);
   });
 
   it("records a no-show only after confirming it", async () => {

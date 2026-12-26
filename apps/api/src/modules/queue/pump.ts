@@ -10,6 +10,7 @@ import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
 import { queuePositionsSql } from "./positions.js";
+import { notRestingSql } from "./rest.js";
 import { callNextForRoom } from "./service.js";
 import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
@@ -64,7 +65,8 @@ export async function pumpTick(): Promise<void> {
   // Multi-edition: a closed edition has nothing to call.
   if (await isScopedEditionClosed(pool)) return;
   // A lock-free hint that skips full or idle rooms; `callNextForRoom` re-verifies under
-  // lock.
+  // lock. A room whose waiting teams all rest is asked again every tick, so the first rest to
+  // end is called without another event.
   const { rows: rooms } = await pool.query(
     `SELECT rqs.room_id AS id
        FROM room_queue_state rqs
@@ -86,6 +88,7 @@ export async function pumpTick(): Promise<void> {
             JOIN queue_entries waiting ON waiting.challenge_id = qgc.challenge_id
                                       AND waiting.status = 'waiting'
            WHERE rqg.room_id = rqs.room_id
+             AND ${notRestingSql("waiting.repo_id")}
         )
       ORDER BY rqs.room_id`,
   );
@@ -184,13 +187,14 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
          FROM (${queuePositionsSql("ARRAY[$1::int]")}) p, queue_group_pace($1) pace
         WHERE p.is_test_account = $2
           AND p.call_rank * pace.minutes_per_slot <= $3
+          AND ${notRestingSql("p.repo_id")}
           AND NOT EXISTS (${WARNED_SQL})
         ORDER BY p.call_rank`,
       [queueGroupId, groupMarker, threshold],
     );
     if (due.length === 0) return [];
 
-    // H30, H38: ineligible or busy-elsewhere teams are not warned.
+    // H30, H38: ineligible, resting or busy-elsewhere teams are not warned.
     const dueRepoIds = due.map((team) => Number(team.repo_id));
     const { rows: ineligibleRows } = await client.query<{ repo_id: number }>(
       `SELECT repo_id FROM project_eligibility WHERE repo_id = ANY($1::int[]) AND eligible = false`,
@@ -313,6 +317,7 @@ async function emitPreCallWarnings(): Promise<void> {
        JOIN g ON g.id = p.queue_group_id AND g.marker = p.is_test_account
        CROSS JOIN LATERAL queue_group_pace(p.queue_group_id) pace
       WHERE p.call_rank * pace.minutes_per_slot <= $3
+        AND ${notRestingSql("p.repo_id")}
         AND NOT EXISTS (${WARNED_SQL})
       ORDER BY queue_group_id`,
     [scoped, scoped.map((id) => markers.get(id) === true), threshold],

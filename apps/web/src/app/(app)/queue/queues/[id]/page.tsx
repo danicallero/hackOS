@@ -8,6 +8,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
 import type { Question } from "@hackos/shared/questions";
+import { restMinutesLeft } from "@hackos/shared/queue-ladder";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -35,6 +36,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useNow } from "@/hooks/use-now";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
@@ -94,6 +96,7 @@ export default function QueueDetailPage() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [busy, setBusy] = useState(false);
+  const now = useNow(30_000);
   const [sendingToEnd, setSendingToEnd] = useState<number | null>(null);
   const [roomsBusy, setRoomsBusy] = useState(false);
   const [criteriaBusy, setCriteriaBusy] = useState(false);
@@ -301,6 +304,7 @@ export default function QueueDetailPage() {
               >
                 <ol className="divide-border divide-y">
                   {filteredEntries.map((entry) => {
+                    const rest = restMinutesLeft(entry, now);
                     const movable = entry.status === "waiting" || entry.status === "called";
                     return (
                       <li key={entry.id}>
@@ -330,13 +334,15 @@ export default function QueueDetailPage() {
                                   {entry.repo_name}
                                 </Link>
                               </div>
-                              {entry.room_name && (
+                              {(entry.room_name || rest > 0) && (
                                 <span className="shrink-0 type-meta">
-                                  {resolveMirroredText(
-                                    entry.room_name,
-                                    entry.room_name_i18n,
-                                    language,
-                                  )}
+                                  {entry.room_name
+                                    ? resolveMirroredText(
+                                        entry.room_name,
+                                        entry.room_name_i18n,
+                                        language,
+                                      )
+                                    : t("teamRestingMinutes", { count: rest })}
                                 </span>
                               )}
                               <RowStatus className="max-sm:w-auto">
