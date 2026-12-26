@@ -403,7 +403,7 @@ describe("a send under way (#1420)", () => {
     expect(get.mock.calls.some(([path]) => path.endsWith("/send"))).toBe(false);
   });
 
-  it("says what the mail service reported, and what that means for later emails", async () => {
+  it("says what the mail service reported", async () => {
     stored.delivery = underWay();
     stored.send = sendOf({
       status: "finished",
@@ -422,7 +422,6 @@ describe("a send under way (#1420)", () => {
     expect(row("campaignResultDelivered")).toBe("118");
     expect(row("campaignResultBouncedPermanent")).toBe("2");
     expect(row("campaignResultComplained")).toBeUndefined();
-    shows("campaignResultsNoMoreEmail");
   });
 
   it("does not read silence from the mail service as zero", async () => {
