@@ -132,6 +132,7 @@ describe("the result of the draw (H29)", () => {
     screen.net.reply("GET /api/queue/draw", { canRedraw: true, draw: { ...draw, outdated: true } });
     await screen.open(<QueuesWorkspace revision={1} onPlanning={onPlanning} />);
     await screen.shows(text("queueDrawOutdated"));
+    expect(screen.has("button", text("queueDrawAgain"))).toBe(true);
   });
 });
 
@@ -171,6 +172,7 @@ describe("the queues and the plan in one tab (H29, H46)", () => {
     await screen.open(<QueuesWorkspace revision={0} onPlanning={onPlanning} />);
     await screen.shows(text("judgingPlanCouldNotLoad"));
     await screen.shows("Accesibilidad");
+    expect(pageText()).not.toContain(text("judgingPlanTrying"));
   });
 
   it("asks for nothing of the plan for people who do not run the judging", async () => {
