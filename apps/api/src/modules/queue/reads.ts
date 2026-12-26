@@ -8,6 +8,7 @@ import { finishTime, type QueueEstimate, readQueueEstimates } from "./estimates.
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
+import { hidesPlace, type Places, readPlaces } from "./places.js";
 import { queuePositionsSql } from "./positions.js";
 import { FURTHEST_ENTRY_SQL, queueTeamStatusesSql } from "./progress.js";
 import { RESTING_TEAMS_SQL } from "./rest.js";
@@ -577,8 +578,12 @@ export async function roomAssignments(roomId: number) {
   };
 }
 
-/** H41: mapped field by field so a new operational field cannot leak to the public screens. */
+/**
+ * H41: mapped field by field so a new operational field cannot leak to the public screens. H38:
+ * before the judging starts, only the rooms with somebody called or inside.
+ */
 export async function publicRoomViews() {
+  const places = await readPlaces(pool);
   // Synthetic and mixed room graphs are omitted entirely rather than shown as empty rooms.
   const { rows: rooms } = await pool.query<{ id: number }>(
     `SELECT id FROM rooms WHERE event_key = current_edition() ORDER BY id ASC`,
@@ -604,7 +609,14 @@ export async function publicRoomViews() {
           rest_ends_at: value.rest_ends_at,
         }
       : null;
-  return views.map((view) => ({
+  const hides = (view: (typeof views)[number]) =>
+    hidesPlace(places, {
+      status: "waiting",
+      eventKey: view.room.event_key as string,
+      synthetic: false,
+    }) !== null;
+  const shown = views.filter((view) => !hides(view) || view.active || view.called.length > 0);
+  return shown.map((view) => ({
     room: {
       id: view.room.id,
       ...roomTextsOf(view.room),
@@ -621,7 +633,7 @@ export async function publicRoomViews() {
       : null,
     active: entry(view.active),
     called: view.called.map((value: Record<string, unknown>) => entry(value)),
-    next: view.next.map((value: Record<string, unknown>) => entry(value)),
+    next: hides(view) ? [] : view.next.map((value: Record<string, unknown>) => entry(value)),
     crossRoomSkips: [],
   }));
 }
@@ -792,6 +804,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
             ar.id AS called_room_id, ar.name AS called_room_name, ar.location AS called_room_location,
             ar.name_i18n AS called_room_name_i18n, ar.location_i18n AS called_room_location_i18n,
             p.position AS queue_position, p.call_rank, rest.rest_ends_at,
+            r.is_test_account AS synthetic,
             -- #966 Live Activity progress: every team in this queue (group),
             -- judged or still to go, counted like queue_position (one per repo).
             CASE WHEN qe.status = 'waiting' THEN (
@@ -863,6 +876,8 @@ type QueueStatusSqlRow = {
   repo_id: number;
   repo_name: string;
   status: string;
+  event_key: string;
+  synthetic: boolean;
   queue_position: number | null;
   call_rank: number | null;
   rest_ends_at: Date | null;
@@ -878,8 +893,13 @@ type QueueStatusSqlRow = {
   queue_group_id: number;
 };
 
+/** Before the start even a called team only knows the room it is called to. */
+const showsRooms = (places: Places, e: QueueStatusSqlRow) =>
+  !hidesPlace(places, { status: "waiting", eventKey: e.event_key, synthetic: e.synthetic });
+
 /** `queueStep` is for the Live Activity worker only; participants get `etaMinutes`. */
-function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefined) {
+function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefined, places: Places) {
+  const hidden = hidesPlace(places, { ...e, eventKey: e.event_key });
   return {
     entryId: e.id,
     challengeId: e.challenge_id,
@@ -887,11 +907,12 @@ function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefine
     repoId: e.repo_id,
     repoName: e.repo_name,
     status: e.status,
-    position: e.queue_position,
-    etaMinutes: estimate?.etaMinutes(e.call_rank, e.rest_ends_at) ?? null,
-    queueStep: estimate?.step(e.call_rank) ?? null,
+    hidden,
+    position: hidden ? null : e.queue_position,
+    etaMinutes: hidden ? null : (estimate?.etaMinutes(e.call_rank, e.rest_ends_at) ?? null),
+    queueStep: hidden ? null : (estimate?.step(e.call_rank) ?? null),
     // #966
-    queueTotal: e.status === "waiting" ? e.queue_total : null,
+    queueTotal: e.status === "waiting" && !hidden ? e.queue_total : null,
     // #966
     calledAhead: e.status === "called" ? e.called_ahead : null,
     calledAt: e.called_at,
@@ -904,7 +925,7 @@ function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefine
           location_i18n: e.called_room_location_i18n,
         }
       : null,
-    rooms: e.possible_rooms,
+    rooms: showsRooms(places, e) ? e.possible_rooms : [],
   };
 }
 
@@ -920,6 +941,7 @@ export async function myQueueStatus(userId: number) {
 export async function myQueueStatusMany(userIds: number[]) {
   const byUser = new Map<number, ParticipantQueueStatus[]>(userIds.map((id) => [id, []]));
   if (byUser.size > 0) {
+    const places = await readPlaces(pool);
     const { rows } = await pool.query<QueueStatusSqlRow & { batch_user_id: number }>(
       `SELECT u.user_id AS batch_user_id, q.*
          FROM unnest($1::int[]) AS u(user_id)
@@ -931,7 +953,9 @@ export async function myQueueStatusMany(userIds: number[]) {
       rows.map((row) => row.queue_group_id),
     );
     for (const row of rows) {
-      byUser.get(row.batch_user_id)?.push(queueStatusRow(row, estimates.get(row.queue_group_id)));
+      byUser
+        .get(row.batch_user_id)
+        ?.push(queueStatusRow(row, estimates.get(row.queue_group_id), places));
     }
   }
   return byUser;

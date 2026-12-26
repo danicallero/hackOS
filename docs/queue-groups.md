@@ -249,8 +249,10 @@ rooms that serve the group, their capacity and the teams inside (see
 than 3 h" and only the time tells two queues apart. Under five minutes, a day away or with no
 estimate there is no time of day. The server sends a new estimate only when the queue moves, so each
 read notes when it arrived (`withReadAt`) and the screen counts the minutes down from there without
-asking again. When they run out and no call has come, the estimate disappears until the next read:
-the queue is late and nothing says by how much. TV screens and Live Activities do not show the time
+asking again. A wait of 0 reads "Very soon": a door has a free place for that team, or gets one as
+soon as the team inside finishes. With several places free, several teams read it at once. When they run out and no call has come, the estimate disappears until the next read:
+the queue is late and nothing says by how much. After the start time with no room open yet, the
+first teams also read "Very soon": they are the first to be called when one opens. TV screens and Live Activities do not show the time
 of day.
 
 ### The draw
@@ -302,6 +304,33 @@ every change of rooms or times. It only warns: queues can always be generated.
 draw with a plain shuffle and with the order used before it, and checks that the
 chances are even. It includes events where everybody presents to one mandatory challenge
 and few teams to the others. Run it when you change a weight.
+
+### When teams see their places
+
+Queues, rooms and the draw can be prepared days ahead: teams see nothing of them until the judging
+starts (H29, H38, H41). `places.ts` is the only place that decides it, and every read that reaches a
+team or a public screen asks there:
+
+- With a start (`queue_settings.schedule_start_at`), places are shown from that moment. Moving it
+  later hides them again.
+- Without a start, they are shown from the first call of a real team, because the pump may call at
+  any time. Clearing the queue afterwards hides them again.
+- A team that is called always sees its own call and room, and is notified. Its other queues and the
+  other teams stay hidden.
+- Review accounts (H54), other editions and a closed edition are never hidden.
+
+Hidden means not sent. `GET /api/queue/me` answers `hidden: { startsAt }` with no position, estimate,
+total or rooms, and the project reads answer a null position. `/api/tv/rooms` leaves out every room
+with nobody called or inside, and the upcoming teams of the rest. Pre-call warnings wait too. Staff
+reads are never cut, also for staff who take part, except on their own participant screens. Entry ids
+follow the project, not the drawn order.
+
+Until then a project's challenges are plain rows, on web and mobile: no icon and no "in queue" on
+each one, only one note under the list with the day and the hour (`hiddenPlacesText`).
+
+The start is a moment and not an event, so `pumpTick` compares the state with the last one it
+announced and queues one `queue-places-reveal` job when it changes. Open screens refresh within a
+pump tick, told in batches so that phones do not all ask in the same second.
 
 ### Rest between rooms
 

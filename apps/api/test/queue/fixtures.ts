@@ -219,6 +219,14 @@ export async function enqueueRepo(
   return rows[0].id;
 }
 
+/** H38: teams only see their places once the judging has started. Negative minutes are the past. */
+export async function judgingStartsIn(minutes: number | null): Promise<void> {
+  await pool.query(
+    `UPDATE queue_settings SET schedule_start_at = now() + make_interval(mins => $1) WHERE id = 1`,
+    [minutes],
+  );
+}
+
 export async function getEntry(entryId: number) {
   const { rows } = await pool.query(`SELECT * FROM queue_entries WHERE id = $1`, [entryId]);
   return rows[0];
