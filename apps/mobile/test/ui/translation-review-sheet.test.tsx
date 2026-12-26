@@ -1,31 +1,13 @@
 import { TranslationDrafts } from "@hackos/shared/translation";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import type { ReactNode } from "react";
-import { Pressable as MockPressable, View as MockView } from "react-native";
 
 const mockSuggest = jest.fn();
 const mockReviewed = jest.fn();
-jest.mock("@/components/titled-glass-sheet", () => ({
-  TitledGlassSheet: ({
-    children,
-    confirm,
-  }: {
-    children: ReactNode;
-    confirm: { label: string; onPress: () => void };
-  }) => (
-    <MockView>
-      {children}
-      <MockPressable accessibilityLabel={confirm.label} onPress={confirm.onPress} />
-    </MockView>
-  ),
-}));
-jest.mock("@/lib/i18n", () => ({
-  useLocale: () => ({
-    language: "es",
-    t: (key: string, params?: Record<string, unknown>) =>
-      params ? `${key} ${Object.values(params).join(" ")}` : key,
-  }),
-}));
+jest.mock(
+  "@/components/titled-glass-sheet",
+  () => require("./translation-review-mocks").titledGlassSheet,
+);
+jest.mock("@/lib/i18n", () => require("./translation-review-mocks").echoedLocale);
 jest.mock("@/lib/api", () => ({ ApiError: class extends Error {} }));
 jest.mock("@/lib/translations", () => ({
   suggestTranslations: (...args: unknown[]) => mockSuggest(...args),

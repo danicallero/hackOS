@@ -168,6 +168,10 @@ export const ERROR_REASONS = {
   QUEUE_DRAW_REPLACED: "queue_draw_replaced",
   /** 409: the places are fixed once a team has been called (H29). */
   QUEUE_DRAW_STARTED: "queue_draw_started",
+  /** 409: the event is no longer as the judging plan saw it (H29). */
+  JUDGING_PLAN_CHANGED: "judging_plan_changed",
+  /** 409: a room with a team inside or at its door cannot change queue (H29). */
+  JUDGING_PLAN_ROOM_BUSY: "judging_plan_room_busy",
   /** 409: the judging places were drawn, so the wish no longer counts (H20). */
   JUDGING_WISH_CLOSED: "judging_wish_closed",
   JUDGING_WISH_NOT_OPEN: "judging_wish_not_open",

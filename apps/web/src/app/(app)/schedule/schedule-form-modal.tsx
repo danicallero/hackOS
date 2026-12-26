@@ -298,6 +298,7 @@ export function ScheduleFormModal({
   initialTranslations,
   initialSpeakers = [],
   onSubmit,
+  onSaved,
   scheduleId,
   claim = null,
   onAssigned,
@@ -319,7 +320,9 @@ export function ScheduleFormModal({
     values: ScheduleInput & { translations?: ScheduleTranslationChanges },
     pendingOwners: PendingOwner[],
     rsvp?: { enabled: true; kinds: RsvpKind[]; roleIds: number[] },
-  ) => Promise<{ id: number }>;
+  ) => Promise<PublicScheduleItem>;
+  /** The activity with everything this form saves, once nothing is left to save. */
+  onSaved?: (item: PublicScheduleItem) => void;
   scheduleId?: number;
   /** H68 */
   claim?: { id: number; name: string } | null;
@@ -434,11 +437,11 @@ export function ScheduleFormModal({
       const submitted = scheduleId
         ? { ...prepared.values, translations: prepared.changes }
         : prepared.values;
-      const result = rsvp
+      let result = rsvp
         ? await onSubmit(submitted, coordinators.pending, rsvp)
         : await onSubmit(submitted, coordinators.pending);
       if (!scheduleId && Object.keys(prepared.translations).length > 0) {
-        await logisticsApi.saveScheduleTranslations(result.id, prepared.translations);
+        result = await logisticsApi.saveScheduleTranslations(result.id, prepared.translations);
       }
       if (rsvpController?.dirty) {
         try {
@@ -450,6 +453,7 @@ export function ScheduleFormModal({
           );
         }
       }
+      onSaved?.(result);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastSaveActivity"));
     } finally {
@@ -757,7 +761,7 @@ export function ScheduleFormModal({
                   placeholder={`${t("titleLabel")} *`}
                   className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold`}
                 />
-                {content.languageMenu}
+                {content.languageMenu("title")}
               </div>
               {shown.title && (
                 <FieldError id="schedule-title-error" className="-mt-4.5 mb-0">
@@ -797,6 +801,8 @@ export function ScheduleFormModal({
                 onChange={(e) => content.write("location", e.target.value)}
                 className={cn(BARE_FIELD, "text-right")}
               />
+              {/* Ends where the title's does. */}
+              <div className="-mr-2">{content.languageMenu("location")}</div>
             </Row>
             <SummaryRow
               id="schedule-row-description"
@@ -888,13 +894,14 @@ export function ScheduleFormModal({
         </div>
       </div>
 
+      {content.translationPanel}
       {view(
         "description",
         <MarkdownField
           bare
           id="schedule-description"
           label={t("descriptionLabel")}
-          action={content.languageMenu}
+          action={content.languageMenu("description")}
           value={content.description}
           onChange={(value) => content.write("description", value)}
         />,
