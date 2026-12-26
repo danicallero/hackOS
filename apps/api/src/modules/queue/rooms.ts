@@ -1,4 +1,5 @@
 import { EVENTS } from "@hackos/shared/events";
+import type { I18nText } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
@@ -10,6 +11,34 @@ import { notifyRoomQueueChanged } from "./notify.js";
 import { placeGroupsOnTop } from "./ordering.js";
 import { lockRoom } from "./room-lock.js";
 import type { QueueEntryRow } from "./types.js";
+
+export interface RoomAssignment {
+  id: number;
+  name: string;
+  name_i18n: I18nText | null;
+  enterpriseId: number | null;
+  /** The queue it serves. */
+  queueId: number | null;
+  /** Its own places at the door, null when it follows its queue. */
+  doorPlaces: number | null;
+  paused: boolean;
+  /** Teams called to its door or inside. */
+  busy: boolean;
+}
+
+/** The company, the queue and the state of every room of the current edition. */
+export async function readRoomAssignments(client: Queryable): Promise<RoomAssignment[]> {
+  const { rows } = await client.query<RoomAssignment>(
+    `SELECT r.id, r.name, r.name_i18n, r.enterprise_id AS "enterpriseId", r.queue_group_id AS "queueId",
+            r.max_in_waiting_area AS "doorPlaces", r.is_paused AS paused,
+            EXISTS (SELECT 1 FROM queue_entries qe WHERE qe.assigned_room_id = r.id
+                       AND qe.status IN ('called', 'in_room', 'presenting')) AS busy
+       FROM rooms r
+      WHERE r.event_key = current_edition()
+      ORDER BY r.name, r.id`,
+  );
+  return rows;
+}
 
 /** The caller holds the room locks and passes only rooms whose state changes. */
 async function setPaused(

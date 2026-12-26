@@ -3,7 +3,7 @@ import { EVENTS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { pool, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idParam } from "../../lib/schemas.js";
@@ -11,6 +11,7 @@ import { broadcastQueueEventWithMarker } from "./broadcast.js";
 import { requireChallengeJudgeOrCapability } from "./contextual-access.js";
 import { assertQueueChallengeScope } from "./fixture-scope.js";
 import { notifyChallengeQueueChanged } from "./notify.js";
+import { preparationSeconds, presentationSeconds } from "./schemas.js";
 
 const params = idParam("challengeId");
 const access = {
@@ -27,6 +28,32 @@ const access = {
     CAPABILITIES.SPONSORS_MANAGE,
   ),
 };
+/** H32. The caller tells the queue after its commit. */
+export async function setChallengeTiming(
+  db: Queryable,
+  actorId: number | null,
+  id: number,
+  timing: { targetSeconds: number | null; preparationSeconds: number },
+) {
+  const before = await db.query(
+    `SELECT target_seconds_per_team,preparation_seconds FROM challenges WHERE id=$1 FOR UPDATE`,
+    [id],
+  );
+  await db.query(
+    `UPDATE challenges SET target_seconds_per_team=$2,preparation_seconds=$3 WHERE id=$1`,
+    [id, timing.targetSeconds, timing.preparationSeconds],
+  );
+  await audit(db, {
+    actorId,
+    entityType: "challenge",
+    entityId: id,
+    action: "judging_timing",
+    before: before.rows[0],
+    after: timing,
+    source: "web",
+  });
+}
+
 export function registerTimingRoutes(app: FastifyInstance) {
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.get(
@@ -56,8 +83,8 @@ export function registerTimingRoutes(app: FastifyInstance) {
       schema: {
         params,
         body: z.object({
-          targetSeconds: z.number().int().min(30).max(7200).nullable(),
-          preparationSeconds: z.number().int().min(0).max(1800),
+          targetSeconds: presentationSeconds.nullable(),
+          preparationSeconds,
         }),
         summary: "Set track judging timing",
         description:
@@ -68,23 +95,7 @@ export function registerTimingRoutes(app: FastifyInstance) {
       const id = q.params.challengeId;
       const marker = await withTransaction(async (db) => {
         const marker = await assertQueueChallengeScope(db, q.userId as number, id);
-        const before = await db.query(
-          `SELECT target_seconds_per_team,preparation_seconds FROM challenges WHERE id=$1 FOR UPDATE`,
-          [id],
-        );
-        await db.query(
-          `UPDATE challenges SET target_seconds_per_team=$2,preparation_seconds=$3 WHERE id=$1`,
-          [id, q.body.targetSeconds, q.body.preparationSeconds],
-        );
-        await audit(db, {
-          actorId: q.userId,
-          entityType: "challenge",
-          entityId: id,
-          action: "judging_timing",
-          before: before.rows[0],
-          after: q.body,
-          source: "web",
-        });
+        await setChallengeTiming(db, q.userId, id, q.body);
         return marker;
       });
       await broadcastQueueEventWithMarker(marker, EVENTS.QUEUE_ROOM_CHANGED, {
