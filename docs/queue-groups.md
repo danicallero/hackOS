@@ -257,7 +257,7 @@ of day.
 
 ### The draw
 
-Generating queues draws the places (H29). `queue/draw-engine.ts` is the
+Generating queues draws the places (H29). `packages/shared/src/queue-draw.ts` is the
 calculation, without a database; `queue/draw.ts` reads, draws and writes.
 
 | Question | Answer |
@@ -304,6 +304,27 @@ every change of rooms or times. It only warns: queues can always be generated.
 draw with a plain shuffle and with the order used before it, and checks that the
 chances are even. It includes events where everybody presents to one mandatory challenge
 and few teams to the others. Run it when you change a weight.
+
+### The plan
+
+The **Plan** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+`GET /api/queue/planner` (`queue/planner.ts`). What it assumes is in
+[queue-operator.md](queue-operator.md#how-it-is-worked-out).
+
+| File in `packages/shared/src` | What it gives |
+|---|---|
+| `judging-plan.ts` | End and rooms of each queue, with the estimate of the judging desk |
+| `judging-spread.ts` | Teams of each queue in one possible spread of the projects |
+| `judging-day.ts` | Usual end, bad day and teams at the doors, played in a web worker so that it never loads the API |
+
+The invented days call teams in any order instead of running the draw: the draw spares
+teams long waits, but the queues end at the same time.
+
+`POST /api/queue/planner/apply` (`queue/planner-apply.ts`) writes a plan in one
+transaction, through the same functions as the single changes: rooms and their company,
+places at the door, times and new rooms. Each change says what the organiser saw. If the
+event has another value it answers 409 `judging_plan_changed`, or
+`judging_plan_room_busy` when a room has a team, and writes nothing.
 
 ### When teams see their places
 
@@ -507,7 +528,7 @@ rooms working one shared queue are a single card.
 Per `docs/DESIGN.md` §7 (additive capability-gated workspaces, no new
 top-level areas) and §5 (sub-views are `UnderlineNav` views, not another nav item),
 queue management is **not** a new destination. Queue operations (`/queue`,
-During the event workspace) carries a two-view `UnderlineNav` — two projections of one
+During the event workspace) carries these `UnderlineNav` views, projections of one
 thing:
 
 - **Rooms** — the room-keyed cards that were already there: live queue,
@@ -521,6 +542,8 @@ thing:
   counts each team of the queue once, at its furthest status. Withdrawn and
   disqualified teams stay in the total, a no-show is waiting again, and teams
   taken out by clearing the queue are not counted.
+- **Plan** — `queue:admin` only: rooms, teams and times to try before
+  [applying them](#the-plan).
 
 The page keeps one `PageHeader` and one primary action ("Generate queues")
 across both tabs (§4).

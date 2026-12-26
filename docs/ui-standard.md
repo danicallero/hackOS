@@ -226,6 +226,7 @@ set, goes to a `SidePanelEditor`.
 | Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
 | `SponsorSheet` detail panel (merchandising) | The record's fields and its company | The panel is the record. The challenges sheet only reads |
 | Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
+| Judging plan (`queue/plan`, `PlanList`) | Teams and number of rooms of each queue | Trying numbers is what the page is for, and nothing changes in the event until the plan is applied |
 | Record properties (`PropertyList`: person, role, company, challenge, project, application form) | Every simple field, name included, one at a time | The reader changes what they are looking at |
 | Single settings | Switches, applied at once | No form to submit |
 

@@ -4,6 +4,7 @@ import { registerEntriesRoutes } from "./entries.routes.js";
 import { registerQueueGroupRoutes } from "./groups.routes.js";
 import { registerJudgingRoutes } from "./judging.routes.js";
 import { registerOperationsRoutes } from "./operations.routes.js";
+import { registerPlannerRoutes } from "./planner.routes.js";
 import { scheduleQueuePump } from "./pump.js";
 import { registerReadsRoutes } from "./reads.routes.js";
 import { registerQueueResetRoutes } from "./reset.routes.js";
@@ -21,6 +22,7 @@ export async function registerQueueModule(app: FastifyInstance): Promise<void> {
   registerEntriesRoutes(app);
   registerJudgingRoutes(app);
   registerOperationsRoutes(app);
+  registerPlannerRoutes(app);
   registerReadsRoutes(app);
   registerQueueResetRoutes(app);
 

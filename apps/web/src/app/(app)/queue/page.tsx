@@ -30,6 +30,7 @@ import type { SseEnvelope } from "@/lib/use-event-source";
 import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
+import { JudgingPlanPanel } from "./plan/judging-plan-panel";
 import { queueOperationsAccess } from "./queue-access";
 import { QueuesPanel } from "./queues-panel";
 import { TeamQueueSearch } from "./team-queue-search";
@@ -55,12 +56,12 @@ export default function QueueOperationsPage() {
   // A queue no room serves is only reachable from the queues view.
   const { tab: requestedTab, navItem } = useUrlTab({
     values: canAdmin
-      ? (["rooms", "queues", "configuration"] as const)
+      ? (["rooms", "queues", "plan", "configuration"] as const)
       : (["rooms", "queues"] as const),
     defaultValue: defaultTab,
   });
   const tab = canViewRooms ? requestedTab : "queues";
-  const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
+  const [actionHostNode, setActionHostNode] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [generations, setGenerations] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -188,8 +189,8 @@ export default function QueueOperationsPage() {
   );
 
   const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
-  const roomCreateHost = canAdmin && tab === "configuration" && (
-    <div ref={setRoomActionHost} className="contents" />
+  const actionHost = canAdmin && (tab === "configuration" || tab === "plan") && (
+    <div ref={setActionHostNode} className="contents" />
   );
 
   return (
@@ -203,7 +204,12 @@ export default function QueueOperationsPage() {
               items={[
                 navItem("rooms", t("allRoomsOverview")),
                 navItem("queues", t("judgingQueues")),
-                ...(canAdmin ? [navItem("configuration", t("roomConfigurationTitle"))] : []),
+                ...(canAdmin
+                  ? [
+                      navItem("plan", t("judgingPlanTab")),
+                      navItem("configuration", t("roomConfigurationTitle")),
+                    ]
+                  : []),
               ]}
             />
           )
@@ -212,7 +218,7 @@ export default function QueueOperationsPage() {
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
           ) : (
-            roomCreateHost
+            actionHost
           )
         }
         secondaryActions={
@@ -264,8 +270,9 @@ export default function QueueOperationsPage() {
           />
         ))}
       {tab === "queues" && <QueuesPanel canAdmin={canAdmin} revision={generations} />}
+      {canAdmin && tab === "plan" && <JudgingPlanPanel actionHost={actionHostNode} />}
       {canAdmin && tab === "configuration" && (
-        <RoomManagement embedded actionHost={roomActionHost} />
+        <RoomManagement embedded actionHost={actionHostNode} />
       )}
     </PageLayout>
   );
