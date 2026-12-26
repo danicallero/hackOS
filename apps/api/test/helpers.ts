@@ -49,9 +49,8 @@ export async function expectIdempotentReplay(
 
 /** Keeps the schema and the queue_settings singleton. */
 export async function truncateAll(): Promise<void> {
-  const tables = await testTableList();
-  if (tables === "") return;
-  await pool.query(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);
+  resetStatement ??= await buildResetStatement();
+  await pool.query(resetStatement);
   // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
   // written (docs/multi-edition-plan.md).
   await pool.query(
@@ -66,18 +65,45 @@ export async function truncateAll(): Promise<void> {
   );
 }
 
-let tablesForTruncation: string | undefined;
+let resetStatement: string | undefined;
 
-/** The schema is immutable during a test process, so its tables are discovered once. */
-async function testTableList(): Promise<string> {
-  if (tablesForTruncation !== undefined) return tablesForTruncation;
-
-  const { rows } = await pool.query(
-    `SELECT tablename FROM pg_tables
-     WHERE schemaname = 'public' AND tablename NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')`,
+/**
+ * Empties only the tables a test wrote to: TRUNCATE rewrites the files of all of them, which took
+ * longer than most tests. The lock waits for writes still in flight, as TRUNCATE did. The schema is
+ * immutable during a test process, so the statement is built once.
+ */
+async function buildResetStatement(): Promise<string> {
+  const { rows } = await pool.query<{ name: string; sequences: string[] }>(
+    `WITH RECURSIVE emptied AS (
+       SELECT c.oid FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+          AND c.relname NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')
+       UNION
+       -- A row that points at an emptied table goes with it.
+       SELECT fk.conrelid FROM pg_constraint fk JOIN emptied ON fk.confrelid = emptied.oid
+        WHERE fk.contype = 'f'
+     )
+     SELECT emptied.oid::regclass::text AS name,
+            ARRAY(SELECT s.oid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid
+                   WHERE d.refobjid = emptied.oid AND d.classid = 'pg_class'::regclass
+                     AND d.deptype IN ('a', 'i') AND s.relkind = 'S') AS sequences
+       FROM emptied ORDER BY 1`,
   );
-  tablesForTruncation = rows.map((r: { tablename: string }) => `"${r.tablename}"`).join(", ");
-  return tablesForTruncation;
+  const names = rows.map((row) => row.name);
+  const sequences = rows.flatMap((row) => row.sequences);
+  return `DO $reset$
+    DECLARE target text;
+    BEGIN
+      LOCK TABLE ${names.join(", ")} IN ACCESS EXCLUSIVE MODE;
+      SET LOCAL session_replication_role = replica;
+      FOR target IN ${names
+        .map((name) => `SELECT '${name}' WHERE EXISTS (SELECT 1 FROM ${name})`)
+        .join(" UNION ALL ")}
+      LOOP EXECUTE 'DELETE FROM ' || target; END LOOP;
+      PERFORM setval(s.seqrelid, s.seqstart, false) FROM pg_sequence s
+        WHERE s.seqrelid = ANY ('{${sequences.join(",")}}'::regclass[])
+          AND pg_sequence_last_value(s.seqrelid) IS NOT NULL;
+    END $reset$`;
 }
 
 export async function createUser(
@@ -102,6 +128,9 @@ function randomRolePosition(): number {
   return 1_000_000 + Math.floor(Math.random() * 1_000_000_000);
 }
 
+type SeedKey = "mentor" | "participant" | "sponsor";
+const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
+
 export async function createRole(
   capabilities: string[] = [],
   overrides: Partial<{
@@ -110,19 +139,21 @@ export async function createRole(
     eventAccess: boolean;
     isProtected: boolean;
     isSeeded: boolean;
+    seedKey: SeedKey;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `test-role-${crypto.randomUUID()}`;
   const { rows } = await pool.query(
-    `INSERT INTO roles (name, position, is_visible, event_access, is_protected, is_seeded)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    `INSERT INTO roles (name, position, is_visible, event_access, is_protected, is_seeded, seed_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [
       name,
       randomRolePosition(),
       overrides.isVisible ?? true,
       overrides.eventAccess ?? true,
       overrides.isProtected ?? false,
-      overrides.isSeeded ?? false,
+      overrides.isSeeded ?? overrides.seedKey !== undefined,
+      overrides.seedKey ?? null,
     ],
   );
   const roleId = rows[0].id;
@@ -162,23 +193,22 @@ export async function assignRole(
   );
 }
 
-const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
+/** H8: the default role behind an attendee category; truncateAll leaves none. */
+export async function attendeeRoleId(category: "mentor" | "participant"): Promise<number> {
+  const { rows } = await pool.query(
+    `SELECT id FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
+    [category],
+  );
+  return (
+    rows[0]?.id ??
+    (await createRole([], { name: ATTENDEE_ROLE_NAMES[category], seedKey: category }))
+  );
+}
 
-/**
- * H8: assignAttendeeRole and review fixtures look these roles up by name and fail if truncateAll
- * left none.
- */
+/** H8: assignAttendeeRole and review fixtures fail without both. */
 export async function seedAttendeeRoles(): Promise<void> {
-  for (const category of ["mentor", "participant"] as const) {
-    const roleName = ATTENDEE_ROLE_NAMES[category];
-    const { rows } = await pool.query(
-      `SELECT 1 FROM roles WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL LIMIT 1`,
-      [roleName],
-    );
-    if (rows.length === 0) {
-      await createRole([], { name: roleName, isSeeded: true });
-    }
-  }
+  await attendeeRoleId("mentor");
+  await attendeeRoleId("participant");
 }
 
 export async function grantAttendeeRole(
@@ -187,11 +217,7 @@ export async function grantAttendeeRole(
   assignedBy?: number,
 ): Promise<void> {
   await seedAttendeeRoles();
-  const { rows } = await pool.query(
-    `SELECT id FROM roles WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL LIMIT 1`,
-    [ATTENDEE_ROLE_NAMES[category]],
-  );
-  await assignRole(userId, rows[0].id, assignedBy);
+  await assignRole(userId, await attendeeRoleId(category), assignedBy);
 }
 
 export async function createUserWithCapabilities(capabilities: string[]): Promise<number> {

@@ -10,11 +10,12 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchField } from "@/components/search-field";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { authorizeGithubForProject, type GithubRepoCandidate } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { projectMutation } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { sheetSearchOptions } from "@/lib/use-header-search";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -42,7 +43,7 @@ export function ProjectGithubScreen() {
       setRepos((await apiFetch<{ repos: GithubRepoCandidate[] }>(`${base}/repos`)).repos);
       setError(null);
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -77,7 +78,7 @@ export function ProjectGithubScreen() {
   }
   const choose = (repo: GithubRepoCandidate) =>
     run(async () => {
-      await projectMutation(`${base}/repo`, "PUT", { githubRepoId: repo.id });
+      await apiMutation(`${base}/repo`, { githubRepoId: repo.id }, "PUT");
       void haptic("selection");
       router.back();
     });

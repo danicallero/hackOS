@@ -86,7 +86,7 @@ describe("scheduleSaveError", () => {
         }),
         t,
       ),
-    ).toBe("scheduleErrorEndBeforeStart");
+    ).toBe("endTimeAfterStart");
     expect(
       scheduleSaveError(
         new ApiError("reworded", 404, "not_found", {

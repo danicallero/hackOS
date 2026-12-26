@@ -94,6 +94,8 @@ final class ScrollEdgeContainerView: ExpoView {
       contentScrollView = nil
       offsetObservation?.invalidate()
       offsetObservation = nil
+      sizeObservation?.invalidate()
+      sizeObservation = nil
       insetObservation?.invalidate()
       insetObservation = nil
     } else {

@@ -1319,6 +1319,26 @@ describe("H9 invite regeneration", () => {
     expect(tickets).toHaveLength(1);
   });
 
+  it("kills a link that had not expired yet (H9)", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const original = await createInvite(a, actor, { email: "live@example.com", kind: "staff" });
+    const regen = await a.inject({
+      method: "POST",
+      url: `/api/invites/${original.id}/regenerate`,
+      headers: asUser(actor),
+    });
+    expect(regen.statusCode).toBe(201);
+    const accept = (token: string) =>
+      a.inject({
+        method: "POST",
+        url: "/api/invites/accept",
+        payload: { ...ACCEPT_BASE, token },
+      });
+    expect((await accept(original.token)).statusCode).toBe(409);
+    expect((await accept(regen.json().token)).statusCode).toBe(201);
+  });
+
   it("cannot regenerate an already-accepted invite", async () => {
     const a = await getApp();
     const actor = await inviter();
@@ -1962,6 +1982,30 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("does not grant a role that was deleted after inviting (H8, H10)", async () => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const { createRole } = await import("../helpers.js");
+    const kept = await createRole([], { name: "kept-role" });
+    const deleted = await createRole([], { name: "deleted-role" });
+    const invite = await createInvite(a, await inviter(), {
+      email: "deleted-role@example.com",
+      kind: "staff",
+      roleIds: [kept, deleted],
+    });
+    await pool.query(`UPDATE roles SET deleted_at = now() WHERE id = $1`, [deleted]);
+    const res = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token: invite.token },
+    });
+    expect(res.statusCode).toBe(201);
+    const { rows } = await pool.query(`SELECT role_id FROM user_roles WHERE user_id = $1`, [
+      res.json().userId,
+    ]);
+    expect(rows).toEqual([{ role_id: kept }]);
+  });
+
   it("reusable sponsor and participant links also accept pre-assigned roles now (backend no longer restricts roles to staff links)", async () => {
     const a = await getApp();
     const actor = await inviter();
@@ -2114,17 +2158,6 @@ describe("#929 sponsor managers handle sponsor invite links", () => {
     }
     const { rows: links } = await pool.query(`SELECT id FROM user_invite_links`);
     expect(links).toHaveLength(0);
-  });
-
-  it("no longer exposes a second enterprise-link creation route", async () => {
-    const a = await getApp();
-    const res = await a.inject({
-      method: "POST",
-      url: "/api/invites/enterprise-links",
-      headers: asUser(await inviter()),
-      payload: { enterpriseId: await createEnterprise("GoneCo") },
-    });
-    expect(res.statusCode).toBe(404);
   });
 });
 

@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -174,7 +175,7 @@ test("RSVP states every answer and saves only the one chosen (#933)", async ({ p
   await expect(page.getByRole("option")).toHaveText([
     webEn.rsvpWillAttend,
     webEn.rsvpWillNotAttend,
-    webEn.rsvpUnsure,
+    commonEn.rsvpUnsure,
   ]);
   await page.getByRole("option", { name: webEn.rsvpWillAttend, exact: true }).click();
   await expect.poll(() => sent).toEqual([{ answers: [{ activityId: 4, answer: "yes" }] }]);

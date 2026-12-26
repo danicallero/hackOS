@@ -8,7 +8,8 @@ export interface PendingDiaryScan {
 /** Under the account's `user:<id>:` prefix, so sign-out clears it with the other caches. */
 const key = (userId: number) => `user:${userId}:diary-pending-scans`;
 
-import { isOfflineError } from "@/lib/offline-error";
+import { ApiError } from "@/lib/api";
+import { isOfflineError, isTransientError } from "@/lib/offline-error";
 
 export { isOfflineError };
 
@@ -28,25 +29,35 @@ export async function enqueuePendingScan(
   return next;
 }
 
+export interface RefusedDiaryScan extends PendingDiaryScan {
+  error: unknown;
+}
+
+/** An expired session says nothing about the code, which waits for the next sign-in. */
+const canRetry = (error: unknown) =>
+  isTransientError(error) || (error instanceof ApiError && error.status === 401);
+
 /**
- * A refusal (e.g. hidden profile) also leaves the queue; only a transport failure stops the run.
+ * A refusal (e.g. hidden profile) also leaves the queue and is reported; what trying again can
+ * help stops the run and stays.
  */
 export async function flushPendingScans(
   userId: number,
   submit: (code: string) => Promise<unknown>,
-): Promise<{ sent: number; remaining: PendingDiaryScan[] }> {
-  const queue = await readPendingScans(userId);
-  let sent = 0;
-  let index = 0;
-  for (; index < queue.length; index += 1) {
+): Promise<{ sent: number; refused: RefusedDiaryScan[]; remaining: PendingDiaryScan[] }> {
+  const answered = new Set<string>();
+  const refused: RefusedDiaryScan[] = [];
+  for (const scan of await readPendingScans(userId)) {
     try {
-      await submit(queue[index].code);
-      sent += 1;
+      await submit(scan.code);
     } catch (error) {
-      if (isOfflineError(error)) break;
+      if (canRetry(error)) break;
+      refused.push({ ...scan, error });
     }
+    answered.add(scan.code);
   }
-  const remaining = queue.slice(index);
-  if (remaining.length !== queue.length) await writeCachedValue(key(userId), remaining);
-  return { sent, remaining };
+  // Read again: a badge scanned during the run has joined the queue.
+  const remaining = (await readPendingScans(userId)).filter((scan) => !answered.has(scan.code));
+  if (answered.size > 0) await writeCachedValue(key(userId), remaining);
+  return { sent: answered.size - refused.length, refused, remaining };
 }

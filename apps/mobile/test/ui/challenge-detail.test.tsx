@@ -14,6 +14,7 @@ jest.mock("@/components/floating-title", () => ({
   useBarCentreY: () => 69,
   useNameReveal: () => ({
     progress: { value: 0 },
+    scrollY: { value: 0 },
     ref: { current: null },
     update: () => {},
     shown: false,

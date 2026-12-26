@@ -265,6 +265,28 @@ describe("duplicate applications (H13, H54)", () => {
     expect(res.statusCode).toBe(403);
   });
 
+  it("leaves both accounts alone when the discarded one was at the event", async () => {
+    const appId = await createApplication({ template: templateWithDni() });
+    const { first, second } = await duplicatePair(appId);
+    await propose(appId, [first.responseId, second.responseId], first.responseId);
+    await pool.query(
+      `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-MERGE', $2)`,
+      [second.userId, reviewer],
+    );
+    const token = (await mergeTokens()).get(first.userId) as string;
+    const res = await decide(token, { decision: "merge", keep: "first" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details.code).toBe("duplicate_merge_needs_staff");
+    const { rows } = await pool.query(
+      `SELECT r.id, u.account_state FROM application_responses r JOIN users u ON u.id = r.user_id
+        ORDER BY r.id`,
+    );
+    expect(rows).toEqual([
+      { id: first.responseId, account_state: "active" },
+      { id: second.responseId, account_state: "active" },
+    ]);
+  });
+
   it("merges into the account the applicant keeps and deletes the other one", async () => {
     const a = await getApp();
     const appId = await createApplication({ template: templateWithDni() });

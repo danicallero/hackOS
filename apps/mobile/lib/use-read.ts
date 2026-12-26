@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toError } from "@/lib/to-error";
 
 /**
  * A secondary read whose failure must stay visible: render `error` with `RequestFeedback` and
@@ -19,7 +20,7 @@ export function useRead<T>(read: (() => Promise<T>) | null, onValue: (value: T) 
       if (mine === generation.current) receive.current(value);
     } catch (cause) {
       if (mine !== generation.current) return;
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     }
   }, [read]);
 

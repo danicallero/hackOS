@@ -37,12 +37,15 @@ export function BadgeLinkActions({
   onAlternative,
   disabled,
   labels = BADGE_LABELS,
+  help,
   testID = UI_TEST_IDS.scanner.linkBadge,
 }: {
   onNfc: () => void;
   onAlternative: (method: "manual" | "qr") => void;
   disabled: boolean;
   labels?: ScanActionLabels;
+  /** How the page works, which few people look for: last in the menu, not in the bar. */
+  help?: { label: string; onPress: () => void };
   testID?: string;
 }) {
   const { t } = useLocale();
@@ -60,6 +63,7 @@ export function BadgeLinkActions({
         style={{ flex: 1 }}
       />
       <MenuView
+        accessibilityLabel={t(labels.options)}
         shouldOpenOnLongPress={false}
         actions={[
           {
@@ -74,8 +78,12 @@ export function BadgeLinkActions({
             image: "keyboard",
             attributes: { disabled },
           },
+          ...(help
+            ? [{ id: "help", title: help.label, image: "questionmark.circle" as const }]
+            : []),
         ]}
         onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === "help") help?.onPress();
           if (!disabled && (nativeEvent.event === "manual" || nativeEvent.event === "qr"))
             onAlternative(nativeEvent.event);
         }}

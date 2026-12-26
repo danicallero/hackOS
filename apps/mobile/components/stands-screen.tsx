@@ -1,10 +1,8 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { ScrollView, Text, useColorScheme, useWindowDimensions, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { usePullRefresh } from "@/components/app-refresh-control";
-import { ListScreenHeader } from "@/components/list-screen-header";
-import { AndroidStatusBarScrim, EmptyState, Section, Separator } from "@/components/native-ui";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -16,17 +14,16 @@ import {
   useStandTagLink,
 } from "@/components/stand-tag-link";
 import { SymbolView } from "@/components/symbol";
+import { TitledPage } from "@/components/titled-page";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { filterStands, type StandSummary } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useParticipantLayout } from "@/theme/layout-participant";
 import { type } from "@/theme/tokens";
 
 const LOGO_SIZE = 40;
@@ -40,10 +37,6 @@ export function StandsScreen() {
   const allowed = canManageStands(me?.capabilities ?? []);
   const nfcStatus = useNfcSupportStatus();
   const nfcSupported = nfcStatus === "supported";
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const scrollRef = useRef<ScrollView>(null);
-  const trueTop = useTrueTopScroll(scrollRef);
-  const readable = useParticipantLayout("list");
   const [stands, setStands] = useState<StandSummary[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [query, setQuery] = useState("");
@@ -64,10 +57,9 @@ export function StandsScreen() {
       setStands(data.stands);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(toError(err));
     }
   }, [allowed]);
-  const refreshControl = usePullRefresh(load);
 
   // Reloads on return from a company, where tags may have been removed.
   useFocusEffect(
@@ -79,14 +71,9 @@ export function StandsScreen() {
 
   if (!allowed) {
     return (
-      <>
-        <ListScreenHeader
-          title={t("standsTitle")}
-          back="/(tabs)/others/account"
-          column={readable.content}
-        />
+      <TitledPage title={t("standsTitle")} back="/(tabs)/others/account">
         <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
-      </>
+      </TitledPage>
     );
   }
 
@@ -97,19 +84,16 @@ export function StandsScreen() {
       params: { id: String(stand.enterpriseId), name: stand.name },
     });
 
-  const list = (
-    <ScrollView
-      ref={scrollRef}
-      {...trueTop.scrollProps}
-      style={{ backgroundColor: colors.background, flex: 1 }}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag"
-      refreshControl={refreshControl}
-      contentContainerStyle={{
-        gap: 16,
-        paddingTop: 16,
-        ...readable.content,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
+  return (
+    <TitledPage
+      title={t("standsTitle")}
+      back="/(tabs)/others/account"
+      onRefresh={load}
+      search={{
+        label: t("scheduleSearch"),
+        placeholder: t("standsSearchPlaceholder"),
+        query,
+        onChange: setQuery,
       }}
     >
       <StandNfcModal stand={active} onCancel={cancel} />
@@ -181,25 +165,7 @@ export function StandsScreen() {
           ))}
         </Section>
       )}
-    </ScrollView>
-  );
-
-  return (
-    <>
-      <ListScreenHeader
-        title={t("standsTitle")}
-        back="/(tabs)/others/account"
-        column={readable.content}
-        search={{
-          label: t("scheduleSearch"),
-          placeholder: t("standsSearchPlaceholder"),
-          query,
-          onChange: setQuery,
-        }}
-      />
-      {list}
-      <AndroidStatusBarScrim />
-    </>
+    </TitledPage>
   );
 }
 
