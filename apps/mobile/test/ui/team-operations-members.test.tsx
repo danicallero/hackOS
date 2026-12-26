@@ -60,6 +60,7 @@ jest.mock("@/lib/i18n", () => ({
 
 import { TeamOperationsScreen } from "@/components/team-operations-screen";
 import { apiFetch } from "@/lib/api";
+import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
 const mockApiFetch = apiFetch as jest.Mock;
@@ -112,6 +113,23 @@ describe("team member controls (H21)", () => {
     mockApiFetch.mockReset();
     mockSetOptions.mockClear();
     arrange();
+  });
+
+  it("reads the room again on a pull (H55)", async () => {
+    await renderMobile(<TeamOperationsScreen />);
+    await screen.findByText("Staff Added");
+    arrange([{ ...manualMember, surname: "Later" }]);
+    await pullToRefresh();
+    expect(await screen.findByText("Staff Later")).toBeTruthy();
+  });
+
+  it("offers a retry when the room cannot be read (H55)", async () => {
+    mockApiFetch.mockRejectedValue(new Error("Offline"));
+    await renderMobile(<TeamOperationsScreen />);
+    const retry = await screen.findByRole("button", { name: "retry" });
+    arrange();
+    await fireEvent.press(retry);
+    expect(await screen.findByText("Staff Added")).toBeTruthy();
   });
 
   it("gates roster mutations on projects:edit, not queue access", async () => {

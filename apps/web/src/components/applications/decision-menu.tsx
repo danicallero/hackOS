@@ -1,6 +1,6 @@
 "use client";
 
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useRef, useState } from "react";
 import {
   type DecisionChoice,
@@ -13,7 +13,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -122,8 +121,6 @@ export function DecisionMenu({
 
   const items = (
     <>
-      <DropdownMenuLabel>{t("decisionLabel")}</DropdownMenuLabel>
-      <DropdownMenuSeparator />
       {!hasAvailableActions && (
         <DropdownMenuItem disabled>{t("noDecisionActions")}</DropdownMenuItem>
       )}
@@ -176,7 +173,6 @@ export function DecisionMenu({
               )
             }
           >
-            <PaperPlaneTiltIcon aria-hidden="true" />
             {t("sendDecision")}
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -271,6 +267,21 @@ export function DecisionMenu({
               {t("reaccept")}
             </DropdownMenuItem>
           )}
+          {canOverride && status === "accepted" && (
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() =>
+                void run(
+                  t("spotConfirmed"),
+                  () => api.post(`/api/responses/${responseId}/confirm`),
+                  { refresh: false, nextStatus: "confirmed" },
+                )
+              }
+            >
+              {t("confirmOverride")}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
           {(status === "accepted" || status === "confirmed") && (
             <DropdownMenuItem
               variant="destructive"
@@ -283,30 +294,15 @@ export function DecisionMenu({
             </DropdownMenuItem>
           )}
           {canOverride && status === "accepted" && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={busy}
-                onSelect={() =>
-                  void run(
-                    t("spotConfirmed"),
-                    () => api.post(`/api/responses/${responseId}/confirm`),
-                    { refresh: false, nextStatus: "confirmed" },
-                  )
-                }
-              >
-                {t("confirmOverride")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={busy}
-                onSelect={() => {
-                  confirmationRequest.current = onRequestDecline;
-                }}
-              >
-                {t("declineOverride")}
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={busy}
+              onSelect={() => {
+                confirmationRequest.current = onRequestDecline;
+              }}
+            >
+              {t("declineOverride")}
+            </DropdownMenuItem>
           )}
         </>
       )}
@@ -318,6 +314,7 @@ export function DecisionMenu({
       <DropdownMenuTrigger asChild>
         <Button type="button" disabled={busy}>
           {t("decide")}
+          <CaretDownIcon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

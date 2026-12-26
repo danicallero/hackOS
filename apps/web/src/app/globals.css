@@ -71,6 +71,7 @@
   --color-info: var(--info);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-gold: var(--gold);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -596,6 +597,17 @@ html[data-locale-ready="false"] body {
   --sileo-width: min(350px, calc(100vw - 2rem));
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   z-index: var(--z-toast);
+}
+
+/* Every toast's box is --sileo-width wide, and most draw less: a click beside one reaches the page. */
+[data-sileo-viewport][data-position] [data-sileo-toast] {
+  pointer-events: none;
+}
+
+[data-sileo-viewport][data-position]
+  [data-sileo-toast]:not([data-exiting="true"])
+  [data-sileo-header] {
+  pointer-events: auto;
 }
 
 [data-hackos-toast-close] {
@@ -1262,7 +1274,43 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     transform: translate(0, -3px) rotate(4deg);
   }
 }
+@keyframes turn-hammer {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+}
+/* H4: trying the key for as long as the session is checked. */
+@keyframes turn-key {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  15%,
+  45% {
+    transform: rotate(-16deg);
+  }
+  30% {
+    transform: rotate(9deg);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .turn-hammer {
+    transform-origin: 59px 58px;
+    animation: turn-hammer 1.2s ease-in-out 3;
+  }
+  .turn-key {
+    transform-origin: 95px 38px;
+    animation: turn-key 2.8s ease-in-out infinite;
+  }
   .turn-snack,
   .turn-wave,
   .turn-hush,
@@ -1277,8 +1325,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: turn-wave 0.8s ease-in-out 4;
   }
   .turn-hop {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
+    transform-origin: 0 0;
     animation: turn-hop 0.9s ease-in-out 3;
   }
   .turn-hop-second {
@@ -1309,10 +1356,10 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     transform-origin: 120px 26px;
     animation: turn-bar 3.2s ease-in-out;
   }
-  .turn-bar:nth-child(2) {
+  .turn-bar-second {
     animation-name: turn-bar-second;
   }
-  .turn-bar:nth-child(3) {
+  .turn-bar-third {
     animation-name: turn-bar-third;
   }
   .turn-point {

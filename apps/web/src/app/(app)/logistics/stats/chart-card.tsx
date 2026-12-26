@@ -5,6 +5,7 @@ import { ChartPanel, downloadChartCsv, type PanelTone } from "@/components/commo
 import { EmptyState } from "@/components/common/empty-state";
 import {
   type ChartLegend,
+  type PlotChartType,
   StatsChart,
   type StatsChartDatum,
   type StatsChartType,
@@ -22,7 +23,7 @@ const CHART_TYPES: { type: StatsChartType; label: MessageKey }[] = [
 /** A line through one point draws an empty grid; one bar or a whole pie is still an answer. */
 export function chartEmptyReason(
   rows: StatsChartDatum[],
-  type: StatsChartType,
+  type: StatsChartType | PlotChartType,
 ): "noDistributionData" | "notEnoughChartData" | null {
   if (!rows.some((row) => row.n !== 0)) return "noDistributionData";
   if (type === "line" && new Set(rows.map((row) => row.label)).size < 2)
@@ -30,8 +31,10 @@ export function chartEmptyReason(
   return null;
 }
 
-export const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartType }) =>
-  chartEmptyReason(chart.rows, chart.chartType) === null;
+export const hasData = (chart: {
+  rows: StatsChartDatum[];
+  chartType: StatsChartType | PlotChartType;
+}) => chartEmptyReason(chart.rows, chart.chartType) === null;
 
 type ChartCardProps = React.ComponentProps<typeof ChartCard>;
 

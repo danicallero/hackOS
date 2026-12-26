@@ -28,7 +28,7 @@ jest.mock("@/lib/api", () => ({ apiFetch: (...a: unknown[]) => mockFetch(...a) }
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { capabilities: ["helpdesk:request"] } }),
 }));
-jest.mock("@/components/app-refresh-control", () => ({ AppRefreshControl: () => null }));
+jest.mock("@/components/app-refresh-control", () => ({ usePullRefresh: () => undefined }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => false }));
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("@/components/native-ui", () => ({
