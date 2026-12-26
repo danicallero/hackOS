@@ -121,8 +121,8 @@ export async function readDeadlineWindow(
   const { rows } = await db.query<{ starts_at: Date | null; ends_at: Date }>(
     `SELECT hacking_starts_at AS starts_at,
             COALESCE(project_submissions_close_at, hacking_ends_at) AS ends_at
-       FROM event_config
-      WHERE id = 1 AND COALESCE(project_submissions_close_at, hacking_ends_at) IS NOT NULL
+       FROM editions
+      WHERE event_key = current_edition() AND COALESCE(project_submissions_close_at, hacking_ends_at) IS NOT NULL
         AND now() < COALESCE(project_submissions_close_at, hacking_ends_at)
         AND COALESCE(
               hacking_starts_at,
@@ -210,7 +210,7 @@ export function buildDeadlineLiveProps(
 const ACCREDITATION_RECENT_MINUTES = 10;
 
 /**
- * H22: event_config has no check-in window, so it is derived around the arrival rush; late
+ * H22: the settings have no check-in window, so it is derived around the arrival rush; late
  * arrivals are still scanned in the app.
  */
 export async function readAccreditationWindow(
@@ -225,7 +225,7 @@ export async function readAccreditationWindow(
     `SELECT ends_at FROM (
        SELECT COALESCE(event_starts_at, hacking_starts_at) - make_interval(mins => $1) AS starts_at,
               COALESCE(hacking_starts_at, event_starts_at) + make_interval(mins => $2) AS ends_at
-         FROM event_config WHERE id = 1
+         FROM edition_settings WHERE event_key = current_edition()
      ) w
      WHERE starts_at <= now() AND now() < ends_at`,
     [lead, tail],
@@ -251,7 +251,7 @@ export async function loadAccreditationCounts(
               count(*) FILTER (WHERE u.badge_event_key = current_edition()
                                  AND u.badge_assigned_at >= now() - make_interval(mins => $1))::int AS recent
          FROM users u
-        WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${scannerSubjectScope(fixtureOnly)}`,
+        WHERE u.account_state = 'active'${scannerSubjectScope(fixtureOnly)}`,
       [ACCREDITATION_RECENT_MINUTES],
     );
     const row = rows[0]!;

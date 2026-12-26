@@ -53,25 +53,6 @@ describe("#538 operational rate limits", () => {
     expect(stillOk.statusCode).not.toBe(429);
   });
 
-  it("caps the 'meal-batch' bucket at 60/min per staff user, by request not scan count", async () => {
-    const staff = await createUser();
-
-    let last: Awaited<ReturnType<typeof app.inject>> | undefined;
-    for (let i = 0; i < 61; i += 1) {
-      last = await app.inject({
-        method: "POST",
-        url: "/api/activities/1/meal-scans/batch",
-        headers: asUser(staff),
-        payload: {
-          deviceId: "device-1",
-          scans: [{ clientScanId: `c-${i}`, badgeId: "nonexistent" }],
-        },
-      });
-    }
-    expect(last?.statusCode).toBe(429);
-    expect(Number(last?.headers["retry-after"])).toBeGreaterThan(0);
-  });
-
   it("caps the 'snapshot' bucket at 20/min per staff user", async () => {
     const staff = await createUser();
 

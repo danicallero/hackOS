@@ -93,16 +93,14 @@ describe("hoursWithBreakdown (H24)", () => {
     expect(await breakdown(undefined, { actorId: null }).then((r) => r.length)).toBe(2);
   });
 
-  it("leaves out pending-removal, anonymized and (for real callers) test accounts", async () => {
+  it("leaves out pending-removal and (for real callers) test accounts", async () => {
     const active = await createUser();
     const pendingRemoval = await createUser();
-    const anonymized = await createUser();
     const fixture = await createUser();
-    for (const id of [active, pendingRemoval, anonymized, fixture]) await door(id, "in", 0);
+    for (const id of [active, pendingRemoval, fixture]) await door(id, "in", 0);
     await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [
       pendingRemoval,
     ]);
-    await pool.query(`UPDATE users SET anonymized_at = now() WHERE id = $1`, [anonymized]);
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [fixture]);
 
     const real = await breakdown(undefined, { actorId: null });

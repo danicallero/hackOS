@@ -67,3 +67,10 @@ export function endsOfMotion(html: string): number[] {
   expect(ends.length).toBeGreaterThan(2);
   return ends;
 }
+
+/** `shown` is every text as the page must carry it; the pieces of these tests are in Galician. */
+export function expectEscaped(html: string, shown: string[]) {
+  expect(html).toContain('<html lang="gl">');
+  for (const text of shown) expect(html).toContain(text);
+  expect(html).not.toContain("<script");
+}

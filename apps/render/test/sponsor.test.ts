@@ -23,8 +23,6 @@ const fields = {
   package: "admin",
   lead: "Nimbora únese a HackUDC 2027 cun reto & un stand.",
   edition: "5ª edición",
-  infoLabel: "Máis info en:",
-  cta: "www.hackudc.com",
 };
 
 /** Every field at its maximum length, in plain words and in the widest letters. */
@@ -35,9 +33,6 @@ const longest = {
     package: "organización",
     lead: "Wolfram Maquinaria e Montaxes Galaicos achega un reto con premio, un stand no vestíbulo e mentores para acompañarte todo o fin de semana 27",
     edition: "Quinta edición",
-    infoLabel: "Coñece máis cousas aquí:",
-    cta: "hackudc.gpul.org/patroci",
-    qr: `https://hackudc.com/${"a".repeat(100)}`,
   },
   wide: Object.fromEntries(
     Object.entries(sponsorTemplate.fieldMaxLength ?? {}).map(([name, max]) => [
@@ -61,8 +56,7 @@ const INPUTS: [string, Record<string, string>][] = [
   ["longest texts", longest.words],
   ["widest letters", longest.wide],
   ["no optional field", { headline: "Welcome!", sponsor: "Nimbora" }],
-  ["no link", { headline: "Welcome!", sponsor: "Nimbora", lead: fields.lead }],
-  ["only the label", { headline: "Welcome!", sponsor: "Nimbora", infoLabel: "Stand 4" }],
+  ["no words", { ...fields, lead: "" }],
 ];
 const CASES = FORMATS.flatMap(([name, format]) =>
   INPUTS.map(([text, input]) => ({ name, format, text, input })),
@@ -92,20 +86,15 @@ function compose(
 
 /** The blocks that are drawn with these fields and must not touch each other. */
 function blocks(layout: SponsorLayout, input: Record<string, string>): Record<string, Box> {
-  const { lockup, tag, bubble, folder, lead, qr, pill } = layout;
+  const { lockup, tag, bubble, folder, lead } = layout;
   return {
     lockup,
     bubble,
     folder: folder.box,
     ...(input.edition && { tag }),
     ...(input.lead && { lead }),
-    ...((input.qr ?? input.cta) && { qr }),
-    ...((input.cta ?? input.infoLabel) && { pill }),
   };
 }
-
-const fontSize = (html: string, id: string) =>
-  Number(new RegExp(`id="${id}"[^>]*font-size:(\\d+)px`).exec(html)?.[1]);
 
 // #1420: the welcome of one sponsor.
 describe("sponsor template", () => {
@@ -142,7 +131,6 @@ describe("sponsor template", () => {
 
   it.each(CASES)("fits every text of $name in its block with $text", ({ format, input }) => {
     const layout = sponsorLayout(format, input);
-    const { html } = compose(input, format);
     const { name, tab } = layout.folder;
     const width = (text: string, size: number) => textWidth("interBold", text) * size;
 
@@ -165,10 +153,6 @@ describe("sponsor template", () => {
       expect(lines * size * 1.36).toBeLessThanOrEqual(height);
       expect(textWidth("interRegular", input.lead) * size).toBeLessThanOrEqual(room * lines);
     }
-    const address = input.cta ?? input.infoLabel;
-    if (address) {
-      expect(width(address, fontSize(html, "cta"))).toBeLessThanOrEqual(layout.pill.width - 56);
-    }
   });
 
   it.each(
@@ -176,15 +160,12 @@ describe("sponsor template", () => {
   )("sets no text of %s under 20 px, not even the longest", (formatId) => {
     const format = CAMPAIGN_FORMATS[formatId];
     const layout = sponsorLayout(format, longest.words);
-    const { html } = compose(longest.words, format);
     const sizes = {
       headline: layout.headline.size,
       edition: layout.tag.size,
       sponsor: layout.folder.name.size,
       package: layout.folder.tab.size,
       lead: layout.lead.size,
-      infoLabel: fontSize(html, "info-label"),
-      cta: fontSize(html, "cta"),
     };
     for (const [name, size] of Object.entries(sizes)) {
       expect(size * layout.scale, name).toBeGreaterThanOrEqual(20);
@@ -262,12 +243,9 @@ describe("sponsor template", () => {
     expect(html).not.toContain("<script");
   });
 
-  it("draws the QR code from its own field or the web address, and only then", () => {
-    expect(compose().html).toContain('id="qr-code"');
-    const { cta: _, ...noAddress } = fields;
-    expect(compose(noAddress).html).not.toContain('id="qr-code"');
-    expect(compose(noAddress).html).toMatch(/id="cta"[^>]*>Máis info en:</);
-    expect(compose({ ...noAddress, qr: "https://hackudc.com" }).html).toContain('id="qr-code"');
+  it("points the bubble at the octopus where it is under it, and at nobody beside it", () => {
+    expect(compose().html).not.toContain('id="tail"');
+    expect(compose(fields, CAMPAIGN_FORMATS.story).html).toContain('id="tail"');
   });
 
   it("asks only for the font weights the library loads", () => {
@@ -285,7 +263,6 @@ describe("sponsor template", () => {
       "brand-dir:characters/octopus.png",
       "brand-dir:characters/scallop.png",
       "brand-dir:illustrations/gallery-1.svg",
-      "brand-dir:illustrations/streetlight.svg",
       "brand-dir:logos/hackudc-2027-horizontal-cream.svg",
       "input:logo",
     ]);
@@ -300,7 +277,7 @@ describe("sponsor template", () => {
     const ends = [
       ...html.matchAll(/(\d+)ms (?:linear|cubic-bezier\([^)]*\)) ([\d.]+)s forwards/g),
     ].map(([, length, start]) => Number(length) / 1000 + Number(start));
-    expect(ends.length).toBeGreaterThan(8);
+    expect(ends.length).toBeGreaterThan(7);
     for (const end of ends) expect(end).toBeLessThanOrEqual(7.9);
   });
 });

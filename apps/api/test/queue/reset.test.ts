@@ -34,8 +34,8 @@ beforeEach(async () => {
         SET handoff_buffer_minutes = 5,
             schedule_start_at = NULL,
             schedule_end_at = NULL,
+            wish_opens_at = NULL,
             pre_call_notification_eta_minutes = 10,
-            requeue_prompt_default = 'ask',
             called_too_long_threshold_minutes = 10
       WHERE id = 1`,
   );
@@ -85,7 +85,6 @@ describe("POST /api/queue/admin/reset", () => {
       throw new Error("Expected two challenge fixtures");
     }
     const roomId = await createRoom({
-      status: "active",
       isPaused: false,
       maxInWaitingArea: 5,
     });
@@ -141,8 +140,8 @@ describe("POST /api/queue/admin/reset", () => {
       [entryId, judge],
     );
     await pool.query(
-      `INSERT INTO judging_session (judge_id, queue_entry_id, room_id, submitted_at)
-       VALUES ($1, $2, $3, now())`,
+      `INSERT INTO judging_session (judge_id, queue_entry_id, room_id)
+       VALUES ($1, $2, $3)`,
       [judge, entryId, roomId],
     );
     await pool.query(
@@ -159,8 +158,8 @@ describe("POST /api/queue/admin/reset", () => {
     await pool.query(
       `UPDATE queue_settings
           SET handoff_buffer_minutes = 12,
+              wish_opens_at = now(),
               pre_call_notification_eta_minutes = 3,
-              requeue_prompt_default = 'top',
               called_too_long_threshold_minutes = 20
         WHERE id = 1`,
     );
@@ -237,23 +236,20 @@ describe("POST /api/queue/admin/reset", () => {
     expect(challenges[1].title).toMatch(/^Challenge 2 /);
     expect(challenges.every((row) => row.group_members === 1)).toBe(true);
 
-    const room = (await pool.query(`SELECT status FROM rooms WHERE id = $1`, [roomId])).rows[0];
-    expect(room.status).toBe("paused");
     const roomState = (
       await pool.query(`SELECT * FROM room_queue_state WHERE room_id = $1`, [roomId])
     ).rows[0];
     expect(roomState).toMatchObject({
       is_paused: true,
       max_in_waiting_area: 2,
-      started_at: null,
     });
     const settings = (await pool.query(`SELECT * FROM queue_settings WHERE id = 1`)).rows[0];
     expect(settings).toMatchObject({
       handoff_buffer_minutes: 5,
       schedule_start_at: null,
       schedule_end_at: null,
+      wish_opens_at: null,
       pre_call_notification_eta_minutes: 10,
-      requeue_prompt_default: "ask",
       called_too_long_threshold_minutes: 10,
     });
 

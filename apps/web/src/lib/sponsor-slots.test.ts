@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { type SponsorActivityInput, sponsorSlotsApi } from "./sponsor-slots";
+import { type NewSponsorActivity, sponsorSlotsApi } from "./sponsor-slots";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -10,7 +10,7 @@ it("pressing again after a lost answer repeats the same request instead of addin
     .mockImplementation(async () => Response.json({ id: 1 }, { status: 201 }));
   vi.stubGlobal("fetch", fetchMock);
   const create = () =>
-    sponsorSlotsApi.createActivity(3, { title: "Demo" } as unknown as SponsorActivityInput);
+    sponsorSlotsApi.createActivity(3, { title: "Demo" } as unknown as NewSponsorActivity);
   await expect(create()).rejects.toThrow();
   await create();
   await create();

@@ -8,6 +8,11 @@ import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTil
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  DroppedAnswersAlert,
+  ReviewConflictAlert,
+} from "@/app/(app)/judging/review-conflict-alert";
+import { useReviewEdits } from "@/app/(app)/judging/use-review-edits";
 import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
@@ -27,6 +32,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { LinkButton } from "@/components/ui/link-button";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt-review";
 import { textForDisplay } from "@/lib/challenges";
@@ -48,6 +54,13 @@ import {
   type ReviewDetail,
   saveReviewFromOverview,
 } from "@/lib/queue";
+import {
+  type ReviewConflict,
+  type ReviewEdit,
+  reconcileReviewEdits,
+  reviewPatch,
+  unsentAnswers,
+} from "@/lib/review-draft";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
@@ -66,7 +79,14 @@ export default function ReviewDetailPage() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [notes, setNotes] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const {
+    actions: edits,
+    dirty,
+    pendingRef,
+    serverRef,
+  } = useReviewEdits(entryId, detail?.project.name ?? "");
+  const [conflict, setConflict] = useState<ReviewConflict | null>(null);
+  const [dropped, setDropped] = useState<ReviewEdit[] | null>(null);
   const [saving, setSaving] = useState<"draft" | "submit" | null>(null);
   const [submitChecked, setSubmitChecked] = useState(false);
   const [messageMissing, setMessageMissing] = useState(false);
@@ -83,9 +103,13 @@ export default function ReviewDetailPage() {
       try {
         const data = await getReviewDetail(entryId);
         setDetail(data);
-        setAnswers(normalizeAnswers(data.challenge.criteria, data.review.scores));
-        setNotes(data.review.notes ?? "");
-        setDirty(false);
+        const criteria = data.challenge.criteria;
+        const restored = edits.restore(data.review, criteria);
+        const patch = reviewPatch(restored.edits);
+        setConflict(restored.conflict);
+        setAnswers(normalizeAnswers(criteria, { ...data.review.scores, ...patch.scores }));
+        setNotes(String(patch.notes ?? data.review.notes ?? ""));
+        if (restored.dropped.length > 0) setDropped(restored.dropped);
       } catch (err) {
         setLoadError(err);
         setDetail(null);
@@ -93,12 +117,21 @@ export default function ReviewDetailPage() {
         setLoading(false);
       }
     },
-    [entryId],
+    [edits, entryId],
   );
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useUnsavedChangesGuard(dirty, { guardBrowserBack: true });
+  // Leaving inside the app was confirmed; only a reload or a closed tab brings the edits back.
+  useEffect(
+    () => () => {
+      if (pendingRef.current.size > 0) edits.discard();
+    },
+    [edits, pendingRef],
+  );
 
   const panel = useMemo(() => detail?.challenge.criteria ?? [], [detail?.challenge.criteria]);
   const requiredUnansweredCount = useMemo(
@@ -109,19 +142,37 @@ export default function ReviewDetailPage() {
   const [firstTooLong] = answersTooLong(panel, answers);
 
   const save = useCallback(
-    async (submit: boolean) => {
+    async (submit: boolean, overwrite = false) => {
       if (!detail) return;
       setSaving(submit ? "submit" : "draft");
       try {
-        await toast.promise(
-          saveReviewFromOverview(detail.entryId, { scores: answers, notes, submit }),
-          {
-            compactTitle: t("saveReview"),
-            loading: { title: submit ? t("submitReview") : t("saveReview") },
-            success: { title: submit ? t("reviewSubmitted") : t("evaluationUpdated") },
-            error: { title: t("couldNotSaveReview") },
-          },
-        );
+        const sent = new Map(pendingRef.current);
+        const before = serverRef.current;
+        const send = async () => {
+          const { review: latest } = await getReviewDetail(detail.entryId);
+          const found = reconcileReviewEdits(
+            { status: before.status, edits: sent },
+            latest,
+          ).conflict;
+          if (found && !overwrite) {
+            setConflict(found);
+            throw new Error(found);
+          }
+          const patch = reviewPatch(sent);
+          const unsent = submit ? unsentAnswers(panel, answers, latest) : {};
+          const saved = await saveReviewFromOverview(detail.entryId, {
+            ...patch,
+            scores: { ...unsent, ...patch.scores },
+            submit,
+          });
+          edits.settle(sent, saved);
+        };
+        await toast.promise(send(), {
+          compactTitle: t("saveReview"),
+          loading: { title: submit ? t("submitReview") : t("saveReview") },
+          success: { title: submit ? t("reviewSubmitted") : t("evaluationUpdated") },
+          error: { title: t("couldNotSaveReview") },
+        });
         await load(false);
       } catch {
         // toast.promise rejects after showing the failure.
@@ -129,7 +180,7 @@ export default function ReviewDetailPage() {
         setSaving(null);
       }
     },
-    [answers, detail, load, notes, t],
+    [answers, detail, edits, load, panel, pendingRef, serverRef, t],
   );
 
   const sendMessage = useCallback(async () => {
@@ -284,7 +335,8 @@ export default function ReviewDetailPage() {
                   disabled={saving !== null}
                   onChange={(value) => {
                     setAnswers((current) => ({ ...current, [question.key]: value }));
-                    setDirty(true);
+                    const text = question.kind === "short_text" || question.kind === "long_text";
+                    edits.edit(`scores.${question.key}`, value, text);
                   }}
                 />
               ))}
@@ -297,17 +349,29 @@ export default function ReviewDetailPage() {
                 disabled={saving !== null}
                 onChange={(event) => {
                   setNotes(event.target.value);
-                  setDirty(true);
+                  edits.edit("notes", event.target.value, true);
                 }}
               />
             </div>
           </div>
         )}
+        {dropped && <DroppedAnswersAlert answers={dropped} onDismiss={() => setDropped(null)} />}
+        {conflict && (
+          <ReviewConflictAlert
+            conflict={conflict}
+            disabled={saving !== null}
+            onDiscard={() => {
+              edits.discard();
+              void load(false);
+            }}
+            onKeep={() => void save(false, true)}
+          />
+        )}
         {panel.length > 0 && (
           <ActionGroup className="pt-4">
             {review.status !== "submitted" && (
               <Button
-                disabled={saving !== null}
+                disabled={saving !== null || conflict !== null}
                 onClick={() => {
                   if (requiredUnansweredCount > 0) {
                     setSubmitChecked(true);
@@ -322,7 +386,7 @@ export default function ReviewDetailPage() {
             )}
             <Button
               variant="outline"
-              disabled={saving !== null || !dirty}
+              disabled={saving !== null || conflict !== null || !dirty}
               onClick={() => (firstTooLong ? focusQuestion(firstTooLong) : void save(false))}
               loading={saving === "draft"}
             >

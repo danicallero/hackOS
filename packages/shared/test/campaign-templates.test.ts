@@ -34,7 +34,7 @@ describe("campaign template declarations (#1420)", () => {
   it("takes only a whole number, up to the most the template draws", () => {
     const { countdown } = CAMPAIGN_TEMPLATES;
     const problems = (number: string) =>
-      campaignFieldProblems(countdown, { number, after: "días", event: "HackUDC" });
+      campaignFieldProblems(countdown, { number, after: "días" });
     for (const number of ["1", "80", "999"]) expect(problems(number)).toEqual([]);
     for (const number of ["0", "-3", "03", "1.5", "3 ", "tres", "1000"]) {
       expect(problems(number)).toEqual([{ name: "number", reason: "not_number", max: 999 }]);

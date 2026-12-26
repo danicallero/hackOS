@@ -17,7 +17,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type Challenge, textForDisplay } from "@/lib/challenges";
+import { type Challenge, canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
@@ -79,6 +79,10 @@ export default function ChallengeDetailPage() {
       challenge={challenge}
       canAdmin={canAdmin}
       canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
+      canOpenQueue={canAccessSponsorWorkspace(
+        canAny(CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.SPONSORS_MANAGE),
+        Boolean(me?.isSponsorRep),
+      )}
       showJudgingRecord={canAny(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep)}
       onSaved={() => refetch()}
       renderHeader={({ preview, menuItems }) => (

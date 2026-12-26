@@ -21,6 +21,8 @@ export interface QueueEntry {
   repo_members?: QueueMember[];
   position: number | null;
   status: string;
+  /** H30: only on waiting entries. */
+  rest_ends_at?: string | null;
 }
 
 export interface QueueRoom extends LocalizedRoom {

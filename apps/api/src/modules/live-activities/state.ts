@@ -14,15 +14,13 @@ import { resolveLocation, resolveRoom } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { pool, type Queryable } from "../../db/pool.js";
-import type { myQueueStatus } from "../queue/reads.js";
+import type { ParticipantQueueStatus } from "../queue/reads.js";
 import { readLeadMinutes } from "./settings.js";
 
 /**
  * #966: shared by the read endpoint and the push worker so a remote update and a local refresh
  * never disagree.
  */
-
-type QueueStatus = Awaited<ReturnType<typeof myQueueStatus>>[number];
 
 /** `presenting`/`completed` are over for the participant. */
 const LIVE_QUEUE_STATUSES = new Set(["waiting", "called", "in_room"]);
@@ -65,7 +63,7 @@ export async function readJudgingWindow(db: Queryable = pool): Promise<JudgingWi
   };
 }
 
-function calledRank(status: QueueStatus): number {
+function calledRank(status: ParticipantQueueStatus): number {
   // The room the team is in outranks a call elsewhere, then the earliest call.
   return status.status === "in_room" ? 0 : 1;
 }
@@ -74,13 +72,14 @@ function calledRank(status: QueueStatus): number {
  * `called_at` arrives from pg as a Date despite its type; `String(date)` would order by
  * weekday.
  */
-function calledAtMs(status: QueueStatus): number {
+function calledAtMs(status: ParticipantQueueStatus): number {
   if (status.calledAt == null) return Number.POSITIVE_INFINITY;
   const ms = new Date(status.calledAt as unknown as string | Date).getTime();
   return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
 }
 
-function nearestQueue(live: QueueStatus[]): QueueStatus | undefined {
+/** By `queueStep`, so the queue shown never switches because of the clock alone. */
+function nearestQueue(live: ParticipantQueueStatus[]): ParticipantQueueStatus | undefined {
   const infinity = Number.POSITIVE_INFINITY;
   const called = live
     .filter((s) => s.status !== "waiting")
@@ -93,18 +92,18 @@ function nearestQueue(live: QueueStatus[]): QueueStatus | undefined {
     .filter((s) => s.status === "waiting")
     .sort(
       (a, b) =>
-        (a.etaMinutes ?? infinity) - (b.etaMinutes ?? infinity) ||
+        (a.queueStep ?? infinity) - (b.queueStep ?? infinity) ||
         (a.position ?? infinity) - (b.position ?? infinity) ||
         a.entryId - b.entryId,
     )[0];
 }
 
-/** H38, H29 */
+/** H38, H29. `queueStep` stands for the estimate when deciding whether anything changed. */
 export function selectQueueLiveProps(
-  statuses: QueueStatus[],
+  statuses: ParticipantQueueStatus[],
   language: Language,
   now: Date,
-): QueueLiveProps | null {
+): { props: QueueLiveProps; queueStep: number | null } | null {
   const live = statuses.filter((s) => LIVE_QUEUE_STATUSES.has(s.status));
   if (live.length === 0) return null;
 
@@ -114,7 +113,7 @@ export function selectQueueLiveProps(
   const isCalled = nearest.status !== "waiting";
   const otherQueues = live.length - 1;
   const calledMs = calledAtMs(nearest);
-  return {
+  const props: QueueLiveProps = {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "queue",
     phase: nearest.status as QueueLiveProps["phase"],
@@ -127,9 +126,10 @@ export function selectQueueLiveProps(
     labels: queueLiveLabels(language, otherQueues),
     updatedAt: now.toISOString(),
   };
+  return { props, queueStep: isCalled ? null : nearest.queueStep };
 }
 
-function calledFields(nearest: QueueStatus, calledMs: number, language: Language) {
+function calledFields(nearest: ParticipantQueueStatus, calledMs: number, language: Language) {
   const room = nearest.room && resolveRoom(nearest.room, language);
   return {
     position: null,
@@ -141,7 +141,7 @@ function calledFields(nearest: QueueStatus, calledMs: number, language: Language
   };
 }
 
-function waitingFields(nearest: QueueStatus) {
+function waitingFields(nearest: ParticipantQueueStatus) {
   return {
     position: nearest.position,
     etaMinutes: nearest.etaMinutes,
@@ -214,7 +214,7 @@ export async function loadScannedCounts(
        JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
        JOIN users u ON u.id = al.user_id
       WHERE al.activity_id = ANY($1::int[])
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       GROUP BY al.activity_id, u.is_test_account`,
     [activityIds],
   );
@@ -257,8 +257,12 @@ export function buildActivityLiveProps(
   };
 }
 
-/** Excludes `updatedAt` so only visible changes are pushed. */
-export function liveStateHash(props: LiveActivityProps): string {
+/**
+ * Only visible changes are pushed, so `updatedAt` is left out. The queue estimate falls every
+ * minute: `queueStep`, which moves only when the queue does, takes its place.
+ */
+export function liveStateHash(props: LiveActivityProps, queueStep: number | null = null): string {
   const { updatedAt: _ignored, ...rest } = props;
-  return createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 32);
+  const stable = rest.kind === "queue" ? { ...rest, etaMinutes: queueStep } : rest;
+  return createHash("sha256").update(JSON.stringify(stable)).digest("hex").slice(0, 32);
 }

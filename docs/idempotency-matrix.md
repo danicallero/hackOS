@@ -35,7 +35,6 @@ header remains optional; web and mobile clients send intent-stable keys automati
 | `POST /api/invites/user-links` | Guarded | Mints a fresh token and inserts a second reusable link and audit row on each execution. |
 | `PUT /api/invites/user-links/:id` | Guarded | Recomputes relative expiry from the current time and audits the edit on every execution. |
 | `POST /api/invites/user-links/:id/withdraw` | Naturally idempotent | A retry conflicts on the withdrawn marker before another update or audit row. |
-| `POST /api/invites/enterprise-links/:id/withdraw` | Naturally idempotent | A retry conflicts on the withdrawn marker before another update or audit row. |
 | `POST /api/applications` | Guarded | Inserts another form, initial form-version row, and audit row on each execution. |
 | `PATCH /api/applications/:id` | Guarded | A repeated schema update increments the form version and writes another immutable version and audit row. |
 | `DELETE /api/applications/:id` | Naturally idempotent | After the first delete, the retry returns not-found before repeating the cascade or audit. |

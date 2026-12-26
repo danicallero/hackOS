@@ -40,7 +40,7 @@ beforeEach(async () => {
       payload: { name: "Reported project" },
     })
   ).json().id;
-  await pool.query(`UPDATE event_config SET project_draft_visibility='attendees'`);
+  await pool.query(`UPDATE editions SET project_draft_visibility='attendees' WHERE is_current`);
 });
 
 afterAll(async () => {
@@ -89,7 +89,7 @@ describe("filing a report", () => {
   });
 
   it("answers 404 for a project the reporter cannot see and 403 without event access", async () => {
-    await pool.query(`UPDATE event_config SET project_draft_visibility='team_only'`);
+    await pool.query(`UPDATE editions SET project_draft_visibility='team_only' WHERE is_current`);
     expect((await report(reporter, { projectId, reason: "spam" })).statusCode).toBe(404);
     expect((await report(outsider, { projectId, reason: "spam" })).statusCode).toBe(403);
   });

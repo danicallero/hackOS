@@ -7,6 +7,7 @@ import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/diary";
 import type { DirectoryEntry } from "@/lib/directory";
+import { HEADLINE_MAX } from "@/lib/networking-profile";
 import { clearProfileSeeds, personSeed, seedPeople, seedRequester } from "@/lib/profile-seed";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
 import { zIndex } from "@/theme/tokens";
@@ -183,6 +184,15 @@ it("shows the whole profile with the saved note", async () => {
   expect(screen.getByRole("link", { name: "directoryWebsite, ana.dev" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("link", { name: "GitHub, github.com/ana" }));
   expect(open).toHaveBeenCalledWith("https://github.com/ana");
+});
+
+it("lets the longest headline wrap, centred and uncut (H55)", async () => {
+  const headline = "Robotics ".repeat(9).slice(0, HEADLINE_MAX).trim();
+  personResult = { ...profile, headline };
+  await renderMobile(<PersonProfileScreen />);
+  const line = await screen.findByText(headline);
+  expect(line.props.numberOfLines).toBeUndefined();
+  expect(StyleSheet.flatten(line.props.style).textAlign).toBe("center");
 });
 
 it("draws the photo itself behind the header (H44, H48)", async () => {

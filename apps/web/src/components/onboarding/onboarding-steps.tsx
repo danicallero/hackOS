@@ -6,8 +6,6 @@ import type {
   ResolvedOnboardingStep,
 } from "@hackos/shared/onboarding";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
-import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import Link from "next/link";
 import {
   createContext,
@@ -18,15 +16,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import { Confetti } from "@/components/common/confetti";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
-import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { JourneyDock } from "@/components/journey/journey-dock";
-import { JourneyCard, usePartHeading } from "@/components/journey/journey-stage";
+import { JourneyCard } from "@/components/journey/journey-stage";
 import {
   emailChoiceItems,
   initialEmailChoices,
@@ -34,16 +30,12 @@ import {
 } from "@/components/onboarding/notification-choices";
 import { useShareEvent } from "@/components/onboarding/share-card-preview";
 import { SocialSharing } from "@/components/onboarding/social-sharing";
-import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
-import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { NewTabNote } from "@/components/ui/new-tab-note";
-import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
-import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -63,7 +55,7 @@ export interface StepProps {
 }
 
 /**
- * `draft` saves without answering the step, for networking where only the explicit Create is
+ * `draft` saves without answering the step, for the guided ones where only the last button is
  * consent.
  */
 export interface LeaveHandle {
@@ -107,12 +99,10 @@ export const STEP_DESCRIPTIONS: Partial<Record<OnboardingStep, MessageKey>> = {
   share: "onboardingDescShare",
 };
 
-/** Why the event asks, at the top of the step; the networking and mentor ones open their question. */
+/** Why the event asks, at the top of the step; the guided ones say it on each page. */
 export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
   profile: "onboardingLeadProfile",
   dietary: "onboardingLeadDietary",
-  networking: "onboardingLeadNetworking",
-  mentor_profile: "onboardingLeadMentor",
   rsvp: "onboardingLeadRsvp",
 };
 
@@ -155,166 +145,6 @@ export function ProfileStep(props: StepProps) {
         submitLabel={t("onboardingContinue")}
       />
     </JourneyCard>
-  );
-}
-
-export function NetworkingStep({ decide, status }: StepProps) {
-  // Leaving with edits keeps them as a draft; only the explicit Create is consent.
-  const [dirty, setDirty] = useState(false);
-  const saveDraft = useRef<(() => Promise<boolean>) | null>(null);
-  const draft = useCallback(async () => (await saveDraft.current?.()) ?? true, []);
-  useLeaveHandle({ dirty, draft });
-  return (
-    <PublicProfileCard
-      onDirtyChange={setDirty}
-      onboarding={{
-        onFinished: (choice) => decide(choice === "create" ? "complete" : "decline"),
-        published: status === "completed",
-        saveDraft,
-      }}
-    />
-  );
-}
-
-/** Whether to mentor first, then what with, then when; reaching the end publishes. */
-export function MentorStep(props: StepProps) {
-  const { t } = useLocale();
-  const own = useOwnHelperProfile();
-  const [dirty, setDirty] = useState(false);
-  const published = props.status === "completed";
-  const [phase, setPhase] = useState<"ask" | "what" | "when">(published ? "what" : "ask");
-  const [answer, setAnswer] = useState<"mentor" | "decline" | null>(null);
-  const [unanswered, setUnanswered] = useState(false);
-  const canDecline = props.allowed.includes("decline");
-  // Only the last button is the opt-in: leaving through a marker keeps the edits unpublished.
-  const [publishing, setPublishing] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const heading = usePartHeading(phase);
-  const leaving = useRef<((saved: boolean) => void) | null>(null);
-  const save = useCallback((publish: boolean) => {
-    flushSync(() => setPublishing(publish));
-    root.current?.querySelector("form")?.requestSubmit();
-  }, []);
-  const draft = useCallback(
-    () =>
-      new Promise<boolean>((resolve) => {
-        leaving.current = resolve;
-        save(false);
-      }),
-    [save],
-  );
-  useLeaveHandle({ dirty, draft });
-  function finish() {
-    const leave = leaving.current;
-    leaving.current = null;
-    if (leave && !publishing) leave(true);
-    else props.decide("complete");
-  }
-  return (
-    <div ref={root} className="space-y-(--space-within-section)">
-      {phase === "ask" && (
-        <section aria-labelledby="onboarding-mentor-question" className="space-y-3">
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            id="onboarding-mentor-question"
-            className="type-section-title"
-          >
-            {t("onboardingMentorQuestion")}
-          </h2>
-          {canDecline ? (
-            <RadioGroup
-              label={t("onboardingMentorQuestion")}
-              required
-              error={unanswered ? t("onboardingMentorChoose") : undefined}
-              variant="card"
-              size="lg"
-              value={answer}
-              onValueChange={(value) => {
-                setAnswer(value);
-                setUnanswered(false);
-              }}
-              disabled={props.pending}
-            >
-              <RadioOption
-                value="mentor"
-                icon={HandHeartIcon}
-                label={t("onboardingMentorYes")}
-                description={t("onboardingMentorYesBody")}
-              />
-              <RadioOption
-                value="decline"
-                icon={ProhibitIcon}
-                label={t("onboardingNotTechnical")}
-                description={t("onboardingNotTechnicalBody")}
-              />
-            </RadioGroup>
-          ) : (
-            <p className="text-muted-foreground max-w-prose text-pretty">
-              {t("onboardingMentorYesBody")}
-            </p>
-          )}
-          <JourneyDock
-            pending={props.pending}
-            primary={
-              canDecline
-                ? {
-                    label: t("onboardingContinue"),
-                    onClick: () => {
-                      if (!answer) return setUnanswered(true);
-                      if (answer === "decline") props.decide("decline");
-                      else setPhase("what");
-                    },
-                  }
-                : // A choice with one option is that option's action, not a card to pick first.
-                  { label: t("onboardingMentorYes"), onClick: () => setPhase("what") }
-            }
-          />
-        </section>
-      )}
-      {phase !== "ask" && (
-        <div className="space-y-1">
-          <h2 ref={heading} tabIndex={-1} className="type-section-title">
-            {t(phase === "what" ? "onboardingMentorWhat" : "onboardingMentorWhen")}
-          </h2>
-          {phase === "when" && (
-            <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-              {t("onboardingMentorWhenBody")}
-            </p>
-          )}
-        </div>
-      )}
-      <JourneyCard hidden={phase === "ask"}>
-        <MentorProfileEditor
-          onDirtyChange={setDirty}
-          onSaved={finish}
-          guidedPhase={phase === "when" ? "when" : "what"}
-          publishOnSave={publishing || published}
-          // H62: each change saves on its own.
-          extra={
-            own.data?.eligible ? (
-              <AvailabilityEditor profile={own.data} onSaved={own.mutate} />
-            ) : null
-          }
-        />
-      </JourneyCard>
-      {phase === "what" && (
-        <JourneyDock
-          onBack={published ? undefined : () => setPhase("ask")}
-          primary={{ label: t("onboardingContinue"), onClick: () => setPhase("when") }}
-        />
-      )}
-      {phase === "when" && (
-        <JourneyDock
-          onBack={() => setPhase("what")}
-          primary={{
-            label: t(published ? "onboardingContinue" : "onboardingMentorPublish"),
-            onClick: () => save(true),
-          }}
-        />
-      )}
-      {phase !== "ask" && <ChangeLaterNote tab="mentoring" />}
-    </div>
   );
 }
 

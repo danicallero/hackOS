@@ -41,7 +41,7 @@ type RowOutcome = "sent" | "failed" | "parked" | "superseded";
 
 type LeasedRow = OutboxRow & { leased_until: string };
 
-const ACTIVE_USER = "u.account_state = 'active' AND u.anonymized_at IS NULL";
+const ACTIVE_USER = "u.account_state = 'active'";
 
 // Account removal locks the user before deleting its outbox rows, so claiming a row first would
 // deadlock against it. The candidate read is unlocked; the row is claimed under the user lock.

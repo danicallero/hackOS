@@ -119,11 +119,7 @@ describe("review fixture regeneration", () => {
       ["Tidal Lab", "in_room", "Review room A"],
     ]);
 
-    await pool.query(
-      `INSERT INTO event_config (id, project_gallery_audience) VALUES (1, 'staff')
-       ON CONFLICT (id) DO UPDATE SET project_gallery_opens_at = NULL,
-         project_gallery_audience = 'staff'`,
-    );
+    await pool.query(`UPDATE editions SET project_gallery_audience = 'staff' WHERE is_current`);
     const gallery = await a.inject({
       method: "GET",
       url: "/api/public/projects",

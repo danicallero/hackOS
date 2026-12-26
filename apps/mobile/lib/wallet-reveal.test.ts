@@ -43,8 +43,8 @@ describe("wallet button placement (H28)", () => {
   it("moves the avatar below the ticket button only where they would touch", () => {
     const place = { avatarSize: 96, buttonWidth: 112 };
     expect(accountAvatarDrop({ ...place, contentWidth: 375 })).toBe(0);
-    expect(accountAvatarDrop({ ...place, contentWidth: 320 })).toBe(36);
-    expect(accountAvatarDrop({ ...place, buttonWidth: 133, contentWidth: 375 })).toBe(36);
+    expect(accountAvatarDrop({ ...place, contentWidth: 320 })).toBe(44);
+    expect(accountAvatarDrop({ ...place, buttonWidth: 133, contentWidth: 375 })).toBe(44);
   });
 
   it("places a toolbar item from the edge it hangs on, the trailing one by default", () => {

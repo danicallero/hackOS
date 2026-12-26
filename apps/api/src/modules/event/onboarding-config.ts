@@ -11,6 +11,7 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
+import { lockEventSettings, readEventSettings, saveEventSettings } from "../../lib/event-info.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
@@ -84,16 +85,11 @@ export function registerOnboardingConfigRoutes(app: FastifyInstance): void {
       },
     },
     async () => {
-      const { rows } = await pool.query<{
-        event_key: string;
-        onboarding_config: OnboardingConfig;
-        onboarding_revision: number;
-      }>("SELECT event_key,onboarding_config,onboarding_revision FROM event_config WHERE id=1");
-      const row = rows[0];
+      const event = await readEventSettings(pool, "current");
       return {
-        eventKey: row?.event_key ?? "default",
-        revision: row?.onboarding_revision ?? 1,
-        config: row?.onboarding_config ?? {},
+        eventKey: event.event_key,
+        revision: event.onboarding_revision,
+        config: event.onboarding_config,
       };
     },
   );
@@ -124,19 +120,8 @@ export function registerOnboardingConfigRoutes(app: FastifyInstance): void {
         }
       }
       return withTransaction(async (client) => {
-        await client.query("INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING");
-        const { rows } = await client.query<{
-          event_key: string;
-          onboarding_config: OnboardingConfig;
-          onboarding_revision: number;
-        }>(
-          "SELECT event_key,onboarding_config,onboarding_revision FROM event_config WHERE id=1 FOR UPDATE",
-        );
-        const before = rows[0] ?? {
-          event_key: "default",
-          onboarding_config: {},
-          onboarding_revision: 1,
-        };
+        await lockEventSettings(client);
+        const before = await readEventSettings(client, "current");
         const previous = before.onboarding_config;
         const affectsFlow = ONBOARDING_STEPS.some((step) => {
           const old = previous[step];
@@ -151,10 +136,10 @@ export function registerOnboardingConfigRoutes(app: FastifyInstance): void {
           );
         });
         const revision = before.onboarding_revision + (affectsFlow ? 1 : 0);
-        await client.query(
-          "UPDATE event_config SET onboarding_config=$1::jsonb,onboarding_revision=$2 WHERE id=1",
-          [JSON.stringify(config), revision],
-        );
+        await saveEventSettings(client, {
+          onboarding_config: config,
+          onboarding_revision: revision,
+        });
         await audit(client, {
           actorId: req.userId,
           entityType: "event_config",
@@ -180,28 +165,20 @@ export const onboardingTexts: LocalizedContentSource = {
   type: "onboarding",
   currentEditionOnly: true,
   async list(db) {
-    const { rows } = await db.query<{ onboarding_config: OnboardingConfig }>(
-      "SELECT onboarding_config FROM event_config WHERE id = 1",
-    );
-    return rows.map((row) => ({
-      id: "1",
-      label: "",
-      content: welcomeContent(row.onboarding_config),
-    }));
+    const { onboarding_config } = await readEventSettings(db, "current");
+    return [{ id: "1", label: "", content: welcomeContent(onboarding_config) }];
   },
   async edit(actorId, id, change) {
     await withTransaction(async (client) => {
-      const { rows } = await client.query<{ onboarding_config: OnboardingConfig }>(
-        "SELECT onboarding_config FROM event_config WHERE id = $1 FOR UPDATE",
-        [id],
-      );
-      if (!rows[0]) throw new NotFoundError("Onboarding settings not found");
-      const next = change(welcomeContent(rows[0].onboarding_config));
+      if (id !== "1") throw new NotFoundError("Onboarding settings not found");
+      await lockEventSettings(client);
+      const { onboarding_config } = await readEventSettings(client, "current");
+      const next = change(welcomeContent(onboarding_config));
       await client.query(
-        `UPDATE event_config
-            SET onboarding_config = jsonb_set(onboarding_config, '{welcome,message}', $2::jsonb)
-          WHERE id = $1`,
-        [id, JSON.stringify(next.message)],
+        `UPDATE editions
+            SET onboarding_config = jsonb_set(onboarding_config, '{welcome,message}', $1::jsonb)
+          WHERE is_current`,
+        [JSON.stringify(next.message)],
       );
       await audit(client, {
         actorId,

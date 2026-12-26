@@ -8,4 +8,8 @@ describe("immersiveHeaderFrame", () => {
     });
     expect(immersiveHeaderFrame({ left: 64, right: 0 }).band).toEqual({ left: 64, right: 0 });
   });
+
+  it("frees the same room at both ends for a wide control, so the title stays centred", () => {
+    expect(immersiveHeaderFrame({ left: 0, right: 0 }, 96).title).toEqual({ left: 96, right: 96 });
+  });
 });

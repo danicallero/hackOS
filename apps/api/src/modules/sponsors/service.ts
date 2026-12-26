@@ -34,7 +34,7 @@ import type {
 
 const COLUMNS = `id, name, website, logo_url,
   COALESCE(logo_negative_url, logo_url) AS logo_negative_url, description, description_i18n, priority, kind, position,
-  visibility, available_from, director_id, stand_scannable, representative_limit, created_at`;
+  visibility, available_from, stand_scannable, representative_limit, created_at`;
 
 const COLUMN_FOR: Record<string, string> = {
   name: "name",
@@ -171,7 +171,7 @@ export async function getEnterpriseProfile(
                    THEN u.photo_key END AS photo_key
          FROM sponsors sp
          JOIN users u ON u.id = sp.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
          LEFT JOIN user_public_profiles p ON p.user_id = u.id
         WHERE sp.enterprise_id = $1
         ORDER BY sp.id`,
@@ -444,7 +444,7 @@ export async function listEnterpriseMembers(
        FROM sponsors s
        JOIN users u ON u.id = s.user_id
       WHERE s.enterprise_id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.name NULLS LAST, u.email`,
     [enterpriseId],
   );
@@ -488,7 +488,7 @@ async function lockActiveUser(client: Parameters<typeof lockRoleGraph>[0], userI
   await lockRoleGraph(client);
   const { rows } = await client.query(
     `SELECT id, name, surname, email FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -662,7 +662,7 @@ export async function listEnterpriseJudges(
        FROM enterprise_judge_links j
        JOIN users u ON u.id = j.user_id
       WHERE j.enterprise_id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.name NULLS LAST, u.surname NULLS LAST, u.email`,
     [enterpriseId],
   );
@@ -712,7 +712,7 @@ export async function addEnterpriseJudge(
          FROM enterprise_judge_links j
          JOIN users u ON u.id = j.user_id
         WHERE j.enterprise_id = $1 AND j.user_id = $2
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+          AND u.account_state = 'active'`,
       [enterpriseId, userId],
     );
     return { judge: judgeRow(judges[0]), ticketAccess };
@@ -779,7 +779,7 @@ export async function listJudgeCandidates(
   const syntheticOperator = await isSyntheticOperator(pool, actorId);
   const params: unknown[] = [syntheticOperator, search ? likeTokens(search) : null];
   const filter = `FROM users
-      WHERE account_state = 'active' AND anonymized_at IS NULL
+      WHERE account_state = 'active'
         AND is_test_account = $1
         AND ($2::text IS NULL OR ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$2")})`;
   // Unpaged callers keep the 500-row cap.

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { type BrandLibrary, findWorkspaceRoot } from "../src/brand/library.js";
@@ -19,5 +19,7 @@ it("the image copies every brand file the repo ships", async () => {
   const dockerfile = await readFile(join(repo, "apps/render/Dockerfile"), "utf8");
   const paths = repoFiles(HACKUDC_2027);
   expect(paths.length).toBeGreaterThan(0);
-  expect(paths.filter((path) => !dockerfile.includes(path))).toEqual([]);
+  const copied = (path: string) =>
+    [path, dirname(path)].some((source) => dockerfile.includes(`${source} `));
+  expect(paths.filter((path) => !copied(path))).toEqual([]);
 });

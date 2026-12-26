@@ -194,7 +194,6 @@ export function ActivityScannerScreen() {
       EVENTS.LOGISTICS_ACCREDITED,
       EVENTS.LOGISTICS_PRESENCE_SCAN,
       EVENTS.LOGISTICS_ACTIVITY_SCAN,
-      EVENTS.LOGISTICS_MEAL_SCAN_BATCH,
     ].map((event) => subscribeToServerEvent(event, loadInside, "logistics"));
     return () => {
       for (const unsubscribe of unsubscribes) unsubscribe();

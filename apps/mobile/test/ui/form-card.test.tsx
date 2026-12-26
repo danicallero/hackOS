@@ -73,12 +73,11 @@ describe("FormCard (H55, #935)", () => {
 
   it("centers the title between the X and the checkmark at the card's chrome top", async () => {
     await renderMobile(<Card dirty={false} onClosed={jest.fn()} />);
-    const title = StyleSheet.flatten(
-      screen.getByRole("header", { name: "Edit profile" }).props.style,
-    );
-    expect(title.textAlign).toBe("center");
-    expect(title.top).toBe(47 + 18);
-    expect(title.left).toBe(title.right);
+    const title = screen.getByRole("header", { name: "Edit profile" });
+    expect(StyleSheet.flatten(title.props.style).textAlign).toBe("center");
+    const box = StyleSheet.flatten(title.parent?.props.style);
+    expect(box.top).toBe(47 + 18);
+    expect(box.left).toBe(box.right);
     expect(screen.getByRole("button", { name: "cancel" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "save" })).toBeTruthy();
   });

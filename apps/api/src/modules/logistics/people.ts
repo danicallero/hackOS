@@ -52,7 +52,7 @@ export async function searchPeople(
       JOIN users u ON u.id = t.user_id
       JOIN user_event_access uea ON uea.user_id = u.id
      WHERE upper(t.token) = upper($1) AND t.event_key = current_edition()
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}`,
+       AND u.account_state = 'active'${fixtureFilter}`,
     [needle],
   );
   if (ticket.rows[0]) {
@@ -62,7 +62,7 @@ export async function searchPeople(
   const badge = await pool.query(
     `SELECT u.id FROM users u
       WHERE upper(u.badge_id) = upper($1) AND u.badge_event_key = current_edition()
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}`,
+        AND u.account_state = 'active'${fixtureFilter}`,
     [needle],
   );
   if (badge.rows[0]) {
@@ -74,7 +74,7 @@ export async function searchPeople(
       WHERE EXISTS (SELECT 1 FROM badge_id_history h
                      WHERE h.user_id = u.id AND h.event_key = current_edition()
                        AND upper(h.badge_id) = upper($1))
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}`,
+        AND u.account_state = 'active'${fixtureFilter}`,
     [needle],
   );
   if (history.rows.length > 0) {
@@ -92,7 +92,7 @@ export async function searchPeople(
   const tokens = likeTokens(needle);
   const fuzzy = await pool.query(
     `SELECT u.id FROM users u
-      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE u.account_state = 'active'
         ${fixtureFilter}
         AND (${matchesAllTokens("concat_ws(' ', u.name, u.surname, u.email)", "$2")}
          OR ${matchesAllTokens("concat_ws(' ', u.surname, u.name)", "$2")}
@@ -142,7 +142,7 @@ export async function listPeople(
          OR u.dni ILIKE $1
          OR (u.badge_event_key = current_edition() AND u.badge_id ILIKE $1))`;
   }
-  const where = `WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}${search}`;
+  const where = `WHERE u.account_state = 'active'${fixtureFilter}${search}`;
   const countParams = [...params];
   const paging = pageClause(page, params);
   const [{ rows }, totalResult] = await Promise.all([
@@ -220,8 +220,7 @@ async function loadResults(
     `SELECT ${select}
        FROM users u
       WHERE u.id = ANY($1::int[])
-        AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL${fixtureFilter}
+        AND u.account_state = 'active'${fixtureFilter}
       ORDER BY array_position($1::int[], u.id)`,
     [userIds],
   );

@@ -1,9 +1,8 @@
 import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import type pg from "pg";
-
 import type { Queryable } from "../../db/pool.js";
-
 import { pool } from "../../db/pool.js";
+import { readEventSettings } from "../../lib/event-info.js";
 
 import { NotFoundError } from "../../runtime/errors.js";
 
@@ -121,12 +120,6 @@ export function stripDietaryResponses(responses: Record<string, unknown>): Recor
   return sanitized;
 }
 
-/** H12 */
-async function readShirtSizes(): Promise<string[]> {
-  const { rows } = await pool.query(`SELECT shirt_sizes FROM event_config WHERE id = 1`);
-  return rows[0]?.shirt_sizes ?? ["XS", "S", "M", "L", "XL", "XXL"];
-}
-
 function shirtSizeField(sizes: string[]): TemplateField {
   return {
     key: "shirt_size",
@@ -144,7 +137,7 @@ async function augmentTemplate(
 ): Promise<TemplateField[]> {
   if (!askShirtSize) return template;
   if (template.some((f) => f.key === "shirt_size")) return template;
-  return [...template, shirtSizeField(await readShirtSizes())];
+  return [...template, shirtSizeField((await readEventSettings(pool, "viewed")).shirt_sizes)];
 }
 
 const FOOD_NOTES_FIELD: TemplateField = {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { I18nText } from "@hackos/shared/questions";
+import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -13,7 +14,7 @@ import {
 import { PublicationProperties } from "@/components/common/publication-properties";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TrackTiming } from "@/components/projects/track-timing";
+import { ChallengeTimes, useConfiguredTimes } from "@/components/queue/queue-times";
 import { FieldError } from "@/components/ui/field-error";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import {
@@ -28,9 +29,6 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-/** The queue's default for a track without its own target (H39). */
-const DEFAULT_TARGET_SECONDS = 480;
-
 type Patch = (body: Record<string, unknown>) => Promise<void>;
 
 /** H39, H44, H45 */
@@ -38,24 +36,24 @@ export function ChallengeProperties({
   challenge,
   canAdmin,
   canEditTiming,
+  canOpenQueue,
   onSaved,
 }: {
   challenge: Challenge;
   canAdmin: boolean;
   canEditTiming: boolean;
+  canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
+  const configured = useConfiguredTimes();
   const patch: Patch = async (body) => {
     await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
     await onSaved();
   };
-  const presentation = {
-    label: t("presentationTimePerTeam"),
-    hint: t("hintPresentationTime"),
-    value: t("judgingMinutes", {
-      minutes: String((challenge.target_seconds_per_team ?? DEFAULT_TARGET_SECONDS) / 60),
-    }),
+  const times = {
+    presentationSeconds: challenge.presentation_seconds,
+    preparationSeconds: challenge.preparation_seconds,
   };
   return (
     <PropertyList title={t("challengeDetails")}>
@@ -83,19 +81,53 @@ export function ChallengeProperties({
       )}
       {canAdmin && <MandatoryProperty challenge={challenge} onSave={patch} />}
       {canEditTiming ? (
-        <TrackTiming property={presentation} challengeId={challenge.id} onSaved={onSaved} />
+        <ChallengeTimes times={times} challengeId={challenge.id} onSaved={onSaved} />
       ) : (
-        <Property label={presentation.label} hint={presentation.hint}>
-          {presentation.value}
-        </Property>
+        configured(times).map(({ id, label, value, hint }) => (
+          <Property key={id} label={label} hint={hint}>
+            {value}
+          </Property>
+        ))
       )}
-      <NumberProperty
-        label={t("waitingRoomCapacity")}
-        hint={t("hintWaitingCapacity")}
-        value={challenge.max_in_waiting_area ?? null}
-        onSave={(maxInWaitingArea) => patch({ maxInWaitingArea })}
-      />
+      <WaitingCapacityProperty challenge={challenge} canOpenQueue={canOpenQueue} onSave={patch} />
     </PropertyList>
+  );
+}
+
+/** H46: a shared queue has one value for all its challenges, so it is only edited there. */
+function WaitingCapacityProperty({
+  challenge,
+  canOpenQueue,
+  onSave,
+}: {
+  challenge: Challenge;
+  canOpenQueue: boolean;
+  onSave: Patch;
+}) {
+  const { t } = useLocale();
+  const { max_in_waiting_area: capacity, queue } = challenge;
+  const label = t("waitingRoomCapacity");
+  if (queue?.shared) {
+    return (
+      <Property label={label} hint={t("hintWaitingCapacityShared")}>
+        <span>{capacity}</span>
+        {canOpenQueue && (
+          <Link href={`/queue/queues/${queue.id}`} className="underline underline-offset-2">
+            {t("waitingCapacityChangeInQueue")}
+          </Link>
+        )}
+      </Property>
+    );
+  }
+  return (
+    <NumberProperty
+      label={label}
+      hint={t("hintWaitingCapacity")}
+      value={capacity}
+      min={0}
+      required
+      onSave={(maxInWaitingArea) => onSave({ maxInWaitingArea })}
+    />
   );
 }
 

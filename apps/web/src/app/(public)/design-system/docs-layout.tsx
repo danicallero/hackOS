@@ -140,7 +140,7 @@ function RecordHeader() {
           userId={person.id}
           image={null}
           decorative
-          className="size-control"
+          className="size-header-mark"
         />
       }
       title={person.name}

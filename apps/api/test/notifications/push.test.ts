@@ -104,7 +104,7 @@ describe("push channel", () => {
       "ExponentPushToken[bbb]",
     ]);
     expect(messages[0]!.title).toBe("Go to the door of Sala 1");
-    expect(messages[0]!.body).toBe("Wait outside for General. Do not enter until we tell you to.");
+    expect(messages[0]!.body).toBe("It's for General. Wait outside until we tell you.");
     expect(messages[0]!.channelId).toBe("default");
     expect((await getOutboxRow(id)).status).toBe("sent");
     expect(info).not.toHaveBeenCalled();

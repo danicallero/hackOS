@@ -14,7 +14,7 @@ import { getRequestContext } from "../runtime/request-context.js";
  * Multi-edition request scope (docs/multi-edition-plan.md, H8).
  *
  * The viewed edition travels per request as `X-Edition: <event_key>`; without
- * it the API acts on the current edition (`event_config.event_key`). Only an
+ * it the API acts on the current edition (`editions.is_current`). Only an
  * explicit, non-current edition is stored on the AsyncLocalStorage request
  * context; `db/pool.ts` then sets the `hackos.edition` setting for the
  * statements of that request, so SQL reads it through `current_edition()`
@@ -63,7 +63,7 @@ export async function readScopedEdition(db: Queryable): Promise<EditionState | n
     is_current: boolean;
   }>(
     `SELECT e.event_key, e.name, e.status,
-            e.event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS is_current
+            e.is_current
        FROM editions e WHERE e.event_key = current_edition()`,
   );
   const row = rows[0];
@@ -111,7 +111,7 @@ async function loadEditionAccess(
 ): Promise<RequestedEditionAccess> {
   const { rows } = await db.query<RequestedEditionAccess>(
     `SELECT e.status,
-            e.event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS is_current,
+            e.is_current,
             EXISTS (SELECT 1 FROM edition_participation p WHERE p.user_id = $1 AND p.event_key = e.event_key) AS participated,
             ${GLOBAL_ADMIN_SQL} AS global_admin
        FROM editions e WHERE e.event_key = $2`,

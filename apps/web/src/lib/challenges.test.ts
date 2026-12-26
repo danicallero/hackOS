@@ -21,6 +21,8 @@ function baseChallenge(overrides: Partial<Challenge> = {}): Challenge {
       { key: "impact", label: "Impact", kind: "scale", min: 1, max: 5 },
     ] as never,
     target_seconds_per_team: null,
+    presentation_seconds: 480,
+    preparation_seconds: 120,
     max_in_waiting_area: null,
     visibility: "hidden",
     available_from: null,
