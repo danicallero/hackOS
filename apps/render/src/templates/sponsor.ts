@@ -47,7 +47,6 @@ export const sponsorTemplate: CampaignTemplate = {
     headline: "¡Bienvenido, patrocinador!",
     sponsor: "Nimbora",
     package: "admin",
-    lead: "Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte.",
     edition: "5ª edición",
   },
   compose: composeSponsor,

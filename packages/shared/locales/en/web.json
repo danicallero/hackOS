@@ -1653,7 +1653,6 @@
   "campaignField_number": "Number",
   "campaignField_before": "Text before the number",
   "campaignField_after": "Text after the number",
-  "campaignField_event": "What it counts down to",
   "campaignField_date": "Date",
   "campaignField_count": "Places",
   "campaignField_status": "Status",
