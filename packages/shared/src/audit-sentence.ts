@@ -161,6 +161,8 @@ export function auditActorPart(row: AuditEntryFacts, words: AuditWords): AuditPa
       : { text: words.gone.person };
   }
   const kind = row.actor_kind ?? "unknown";
+  // Their entries lose the author when an account is removed (H54).
+  if (kind === "user") return { text: words.gone.person };
   if (kind in words.actors) return { text: words.actors[kind as ActorKind] };
   return { text: row.source === "system" ? words.actors.system : words.actors.unknown };
 }

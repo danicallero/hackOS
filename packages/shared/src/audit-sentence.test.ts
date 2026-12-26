@@ -149,6 +149,9 @@ describe("audit sentences (H53)", () => {
     expect(say({ ...row, actor_kind: "unknown" }, names)).toBe(
       "Alguien sin identificar añadió a Pau al rol Hacker",
     );
+    expect(say({ ...row, actor_kind: "user" }, names)).toBe(
+      "Una persona que ya no está en hackOS añadió a Pau al rol Hacker",
+    );
     expect(say({ ...row, actor_id: 9, actor_name: null, actor_surname: null }, names)).toBe(
       "Una persona que ya no está en hackOS añadió a Pau al rol Hacker",
     );

@@ -44,7 +44,7 @@ certificate, help request, data-subject request, or a role or project
 membership whose payload names them. `audit_subject_user_id()` (migration
 `0004`) derives it on insert, and the same function backfilled history.
 Intentionally identity-free events have none, and account erasure removes
-every entry about the person along with the ones they performed.
+every entry about the person.
 
 ## What an entry means
 
@@ -110,9 +110,24 @@ Merchandising changes use the localized merchandising and instructions subjects.
 
 The database refuses to change what an entry says, who did it or when (migration `1035`). It only
 lets the saves of one edit join within 35 minutes, and a person, an IP, a device or a request be
-cleared. It refuses to delete entries unless the scrub of an account is doing it
-(`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
+cleared. It refuses to delete entries, or to clean their content and reason (migration `1037`),
+unless the scrub of an account is doing it (`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
 disable `h53_protect_audit_entry` for its own transaction and say why.
+
+## What is kept, and for how long
+
+- **IP and device:** cleared 90 days after the entry was written (`AUDIT_ORIGIN_DAYS`, daily job in
+  `modules/notifications/audit-retention.ts`). The rest of the entry stays.
+- **What a removed account did to others or to the event:** stays, by "someone who is no longer in
+  hackOS". `account-removal/audit-trace.ts` clears the person, the reason, the request, the IP and
+  the device. The stored content is minimized again and dropped whole when it holds the person's
+  id, email, DNI or any word of their name, so the sentence stays with less detail.
+- **What is about a removed account:** deleted, whoever did it. So is what they did about their own
+  place: accepting an invitation, answering a project's one or leaving a project.
+- **Demo accounts:** nothing they did is kept.
+
+An action that people do about themselves without a subject in its entry has to be added to
+`OWN_ACTIONS`.
 
 ## Related actions and editing noise
 
