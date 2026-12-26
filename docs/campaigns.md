@@ -506,7 +506,7 @@ it, everything reaches the same state later.
 | The campaign is archived | What is `scheduled` is canceled with `campaign_archived`, and restoring the campaign does not bring it back. What was sent goes on |
 | The edition closes | The same, with `edition_closed`. The result of what was already sent is still saved, but nothing is sent again |
 | The channel is disconnected at its time | `failed`: someone connects it and publishes it again |
-| Whoever scheduled it removes the account, or loses the permission | It goes out: the organization approved it. The name is cleared (H54) |
+| Whoever scheduled it removes the account, or loses the permission | `failed` with `campaign_publication_unauthorized` at its time, and whoever can publish is told. The name is cleared (H54) |
 | Review accounts | They have no channels, so nothing in their campaigns goes out. The worker checks it again |
 
 ### What later parts add
@@ -697,8 +697,8 @@ A campaign belongs to the organization, not to its author. Removing the author
 clears `created_by` in every edition, closed ones included, and keeps the
 campaign. The versions they saved and the files they uploaded also stay, with a
 null author, and so do the renders they asked for: a pending one is still made.
-The deliveries they created or approved keep their status, without the name, and what they
-scheduled still goes out.
+The deliveries they created or approved keep their status, without the name, but a post they
+scheduled does not go out.
 
 Review accounts see and change only campaigns created by review accounts, and
 nobody else sees those. Removing a review account deletes its campaigns, with
