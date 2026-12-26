@@ -200,7 +200,6 @@ export default function ScheduleScreen() {
   const { kinds: selectedKinds, scannableOnly } = listPrefs;
   const canScan = canScanActivities(me?.capabilities ?? []);
   const [searchQuery, setSearchQuery] = useState("");
-
   const unreadCount = useUnreadNotificationCount();
   const bellIcon = unreadCount > 0 ? "bell.badge" : "bell";
   const bellLabel =

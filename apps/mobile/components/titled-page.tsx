@@ -157,6 +157,9 @@ export function TitledPage({
   const placeholder = nativeSearch ? search?.placeholder : undefined;
   const onSearch = useRef(search?.onChange);
   onSearch.current = search?.onChange;
+  // The bar of a pane and the route's take turns: the field that appears goes on with the query.
+  const query = useRef("");
+  query.current = search?.query ?? "";
 
   const searchField = search && nativeBar && !nativeSearch ? search : undefined;
   const toggleSearch = useCallback(() => {
@@ -249,6 +252,7 @@ export function TitledPage({
                 : headerSearchOptions(
                     placeholder,
                     (text) => onSearch.current?.(text),
+                    () => query.current,
                     setSearchOpen,
                   ),
           }

@@ -179,6 +179,34 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     expect(header({ section: { title: "Today" } }).props.horizontalInset).toBe(title);
   });
 
+  it("hands the open search to the other header when the window changes (#1908)", async () => {
+    type Search = {
+      onChangeText: (event: { nativeEvent: { text: string } }) => void;
+      getInitialText: () => string;
+    };
+    setWindow(390, 844);
+    await renderMobile(<ScheduleScreen />);
+    // Cleared each time, so what is read is the search of the header that has just appeared.
+    const search = () => {
+      const last = mockSetOptions.mock.calls
+        .map(([options]) => options)
+        .findLast((options) => options.headerSearchBarOptions);
+      mockSetOptions.mockClear();
+      return last.headerSearchBarOptions as Search;
+    };
+    const route = search();
+    expect(route.getInitialText()).toBe("");
+    await act(async () => route.onChangeText({ nativeEvent: { text: "comida" } }));
+
+    await act(async () => setWindow(1180, 820));
+    const pane = search();
+    expect(pane.getInitialText()).toBe("comida");
+    await act(async () => pane.onChangeText({ nativeEvent: { text: "sábado" } }));
+
+    await act(async () => setWindow(390, 844));
+    expect(search().getInitialText()).toBe("sábado");
+  });
+
   it("keeps the alerts and add items in the detail pane bar", async () => {
     await renderMobile(<ScheduleScreen />);
     expect(detailItems().length).toBeGreaterThan(0);
