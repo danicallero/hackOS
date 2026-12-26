@@ -67,6 +67,11 @@ siguiente especifica cada variable individualmente.
 | `EDGE_NETWORK_NAME` | configuration | no | Existing Docker network used by a host-level tunnel/proxy when the optional shared ingress profile is enabled; defaults to the Compose-owned `hackos-edge`. |
 | `EDGE_NETWORK_EXTERNAL` | configuration | no | Set to `true` only when `EDGE_NETWORK_NAME` already exists. `proxy` joins it with the aliases `api` and `web`, and `minio` with its service name; the replicas, PostgreSQL and Valkey remain private. |
 | `HACKOS_DATA_DIR` | configuración | no | Ruta absoluta al volumen persistente; por defecto `/mnt/data`, con `postgres/` y `minio/` debajo. |
+| `COMPOSE_PROFILES` | configuration | no | `render` starts the campaign render worker with the rest. Empty by default: the service does not exist for Compose and its image is not pulled. See [campaign rendering](./campaign-render.md#render-worker). |
+| `HACKOS_BRAND_DIR` | configuration | with `render` | Absolute path on the host of the brand folder, which is not in the repo; `render` mounts it read-only and its user (uid 1000) has to be able to read it. |
+| `RENDER_WORKER_URL` | configuration | with `render` | Where the `worker` service finds the render worker: `http://render:3002` in Compose. Empty by default: asking for a render answers 503 `campaign_render_not_configured`. |
+| `RENDER_SECRET` | secret | with `render` or `RENDER_WORKER_URL` | Shared by the render worker and its caller, at least 32 characters. The render worker does not start without it, and `api` and `worker` count as not configured. |
+| `RENDER_TIMEOUT_SECONDS` | configuration | no | Longest render before it is killed, from 1 to 3600; 300 by default. |
 | `POSTGRES_USER`, `POSTGRES_DB` | configuración | sí | Identidad y base inicial de PostgreSQL; no son secretos. |
 | `MINIO_ROOT_USER`, `S3_ACCESS_KEY` | configuración | sí | Identificador administrativo de MinIO y nombre de la cuenta de aplicación; sus contraseñas pertenecen al fichero de secretos. |
 | `S3_BUCKET` | configuración | no | Bucket creado por `minio-init`, por defecto `hackos`. |
@@ -83,6 +88,7 @@ siguiente especifica cada variable individualmente.
 | `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME` | configuración | no | Remitente de los correos transaccionales (`auth.*`: verificación, contraseña, invitaciones; y la decisión de admisión). Si están vacíos se usa `MAIL_FROM_*`; si solo se define este remitente, también se usa para las notificaciones. En producción usa otro subdominio que las notificaciones; ver [`email-ses.md`](./email-ses.md). |
 | `MAIL_REPLY_TO` | configuración | no | Buzón vigilado para el `Reply-To` de todos los correos. |
 | `MAIL_SES_CONFIGURATION_SET` | configuración | no | Conjunto de configuración de Amazon SES (cabecera `X-SES-CONFIGURATION-SET`) que encamina rebotes y quejas. |
+| `MAIL_SES_EVENTS_TOPIC_ARN` | configuración | no | Tema de Amazon SNS donde ese conjunto publica entregas, rebotes y quejas. Lo reciben `api`, que atiende `POST /api/campaigns/email-events`, y `worker`, que marca los mensajes de campaña. Vacío: la ruta responde 503 y los envíos dicen que no hay datos del proveedor. Necesita `MAIL_SES_CONFIGURATION_SET`. Ver [`email-ses.md`](./email-ses.md#9-resultados-de-las-campañas). |
 | `SMTP_HOST`, `SMTP_PORT` | configuración | sí para SMTP | Host y puerto del relay SMTP. Por defecto usa `587` con STARTTLS; Amazon SES se configura aquí mediante su interfaz SMTP. |
 | `SMTP_TLS_SERVERNAME` | configuración | no | Nombre del certificado TLS cuando `SMTP_HOST` es una IP privada o un nombre interno; mantiene la validación del certificado del relay. |
 | `SMTP_USER`, `SMTP_PASS` | secreto | no | Credenciales opcionales del relay SMTP; se dejan vacías si el relay no autentica. |
@@ -131,9 +137,10 @@ variables agrupadas se detallan en las secciones siguientes.
 | `minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BROWSER=off` |
 | `minio-init` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` |
 | `migrate` | `NODE_ENV=production`, `DATABASE_URL`, `BETTER_AUTH_SECRET` |
-| `api` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities, traducción, observabilidad, límites operativos y fixtures API-only |
-| `worker` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth/URLs para enlaces, almacenamiento, Wallet, Live Activities, correo y tuning del worker |
+| `api` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities, traducción, observabilidad, límites operativos, fixtures API-only, `RENDER_WORKER_URL`, `RENDER_SECRET` |
+| `worker` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth/URLs para enlaces, almacenamiento, Wallet, Live Activities, correo, `RENDER_WORKER_URL`, `RENDER_SECRET` y tuning del worker |
 | `web` | `API_DOMAIN`, `WEB_DOMAIN`, `ANDROID_APP_CERT_SHA256` |
+| `render` (optional) | `RENDER_SECRET`, `RENDER_TIMEOUT_SECONDS`; its image fixes the rest |
 
 `DATABASE_URL` y `VALKEY_URL` se ensamblan dentro de Compose a partir de las
 credenciales del fichero de secretos. El puerto del API (`3000`) y el del web
@@ -233,8 +240,8 @@ El API no recibe variables de correo ni la cuenta root de MinIO.
 | Grupo | Variables |
 |---|---|
 | Proceso | `NODE_ENV=production`, `WORKERS_INLINE=false`, `LOG_LEVEL`, `APP_ENVIRONMENT`, `APP_RELEASE`, `LOG_EXPO_PUSH_TICKETS`, `LOG_EXPO_PUSH_UNSAFE_DEBUG`, `METRICS_PORT=9464`, `METRICS_HOST` (opcional, por defecto `0.0.0.0`) |
-| Pool y outbox | `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `NOTIFICATION_OUTBOX_BATCH_SIZE` |
-| Correo | `MAIL_PROVIDER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME`, `MAIL_REPLY_TO`, `MAIL_SES_CONFIGURATION_SET`, `SMTP_HOST`, `SMTP_TLS_SERVERNAME`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS` |
+| Pool y outbox | `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `NOTIFICATION_OUTBOX_BATCH_SIZE`, `CAMPAIGN_EMAIL_PER_MINUTE` (correos de campaña por minuto entre todos los workers, por defecto `300`; siempre por debajo de lo que admite el relay) |
+| Correo | `MAIL_PROVIDER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME`, `MAIL_REPLY_TO`, `MAIL_SES_CONFIGURATION_SET`, `MAIL_SES_EVENTS_TOPIC_ARN`, `SMTP_HOST`, `SMTP_TLS_SERVERNAME`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS` |
 | Wallet | El mismo bloque de Wallet que usa API, porque el worker empuja sincronizaciones de pases. |
 | Live Activities | El mismo bloque que API: el worker `live-activities` envía los pushes de APNs y Android. |
 

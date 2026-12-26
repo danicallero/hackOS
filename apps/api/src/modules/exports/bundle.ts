@@ -112,7 +112,8 @@ export async function buildExportBundle(
   ).rows;
   const notificationPreferences = (
     await db.query(
-      `SELECT category, channel, enabled FROM notification_preferences
+      `SELECT category, channel, enabled, decided_at, decided_via, consented_at, address_failed_at
+         FROM notification_preferences
         WHERE user_id = $1 ORDER BY category, channel`,
       [subjectUserId],
     )

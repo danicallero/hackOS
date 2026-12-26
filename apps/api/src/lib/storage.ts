@@ -1,4 +1,8 @@
 import {
+  AbortMultipartUploadCommand,
+  type CompletedPart,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   type GetObjectCommandOutput,
@@ -7,6 +11,7 @@ import {
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
+  UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { config } from "../config.js";
 import { ServiceUnavailableError } from "../runtime/errors.js";
@@ -29,14 +34,21 @@ export async function assertStorageReachable(timeoutMs = 2_000): Promise<void> {
   });
 }
 
+/** Both ends are included, as in HTTP. */
+export interface ByteRange {
+  start: number;
+  end: number;
+}
+
 /**
  * Fetch a PRIVATE object's bytes server-side. Downloads of application uploads
  * are PROXIED through the API rather than presigned, so the owner-or-staff check
  * runs on every request against the caller's session — a copied link grants
  * nothing to anyone who isn't authorized (H12).
  */
-export async function getObject(key: string): Promise<GetObjectCommandOutput> {
-  return s3.send(new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key }));
+export async function getObject(key: string, range?: ByteRange): Promise<GetObjectCommandOutput> {
+  const Range = range && `bytes=${range.start}-${range.end}`;
+  return s3.send(new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key, Range }));
 }
 
 function isObjectMissing(err: unknown): boolean {
@@ -53,9 +65,12 @@ function storageUnavailable(err: unknown): ServiceUnavailableError {
   return new ServiceUnavailableError("File storage is unavailable, try again");
 }
 
-export async function getObjectIfPresent(key: string): Promise<GetObjectCommandOutput | null> {
+export async function getObjectIfPresent(
+  key: string,
+  range?: ByteRange,
+): Promise<GetObjectCommandOutput | null> {
   try {
-    return await getObject(key);
+    return await getObject(key, range);
   } catch (err) {
     if (isObjectMissing(err)) return null;
     throw storageUnavailable(err);
@@ -105,6 +120,86 @@ export async function putObject(
     { abortSignal: AbortSignal.timeout(PUT_TIMEOUT_MS) },
   );
   return publicUrl(key);
+}
+
+/** S3 refuses parts under 5 MB, except the last one. */
+const PART_BYTES = 8 * 1024 * 1024;
+
+async function* inParts(chunks: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {
+  let pending: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of chunks) {
+    pending.push(chunk);
+    size += chunk.length;
+    if (size < PART_BYTES) continue;
+    yield Buffer.concat(pending);
+    pending = [];
+    size = 0;
+  }
+  if (size > 0) yield Buffer.concat(pending);
+}
+
+/** Bytes the store already has, but no object yet: nothing can read them until `publish`. */
+export interface StagedObject {
+  publish(): Promise<void>;
+  discard(): Promise<void>;
+}
+
+/**
+ * Sends a file of any size holding one part in memory. An error from `chunks` stops the upload and
+ * is rethrown, so whoever produces them can refuse the file halfway (#1420).
+ */
+export async function stageObject(
+  key: string,
+  contentType: string,
+  chunks: AsyncIterable<Buffer>,
+): Promise<StagedObject> {
+  const target = { Bucket: config.S3_BUCKET, Key: key };
+  const abortSignal = () => AbortSignal.timeout(PUT_TIMEOUT_MS);
+  const orUnavailable = (err: unknown): never => {
+    throw storageUnavailable(err);
+  };
+  const { UploadId } = await s3
+    .send(new CreateMultipartUploadCommand({ ...target, ContentType: contentType }), {
+      abortSignal: abortSignal(),
+    })
+    .catch(orUnavailable);
+  const upload = { ...target, UploadId };
+  const Parts: CompletedPart[] = [];
+
+  const discard = async () => {
+    try {
+      await s3.send(new AbortMultipartUploadCommand(upload), { abortSignal: abortSignal() });
+    } catch (err) {
+      // The caller is already failing for another reason, which must not be hidden.
+      if (!isObjectMissing(err)) {
+        console.error("[storage] could not discard an unfinished upload", err);
+      }
+    }
+  };
+  const publish = async () => {
+    await s3
+      .send(new CompleteMultipartUploadCommand({ ...upload, MultipartUpload: { Parts } }), {
+        abortSignal: abortSignal(),
+      })
+      .catch(orUnavailable);
+  };
+
+  try {
+    for await (const Body of inParts(chunks)) {
+      const PartNumber = Parts.length + 1;
+      const { ETag, ChecksumCRC32 } = await s3
+        .send(new UploadPartCommand({ ...upload, PartNumber, Body }), {
+          abortSignal: abortSignal(),
+        })
+        .catch(orUnavailable);
+      Parts.push({ PartNumber, ETag, ChecksumCRC32 });
+    }
+  } catch (err) {
+    await discard();
+    throw err;
+  }
+  return { publish, discard };
 }
 
 /**
@@ -176,7 +271,11 @@ export async function deleteSubjectUploadObjects(userId: number): Promise<void> 
 
 /** A missing object is not an error in S3. */
 export async function deleteObject(key: string): Promise<void> {
-  await deleteKeys([key]);
+  try {
+    await deleteKeys([key]);
+  } catch (err) {
+    throw storageUnavailable(err);
+  }
 }
 
 function publicUrl(key: string): string {

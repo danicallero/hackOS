@@ -141,6 +141,10 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
+function errorDetails(payload: unknown): unknown {
+  return (payload as ErrorEnvelope | null | undefined)?.error?.details;
+}
+
 function throwApiError(res: Response, payload: unknown, fallbackMessage = "Request failed"): never {
   if (
     res.status === 409 &&
@@ -201,11 +205,8 @@ async function performFetch<T>(path: string, options: RequestOptions): Promise<T
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     ...rest,
   });
-  if (intent) settleIntentKey(intent, res.status);
-
-  if (res.status === 204) return undefined as T;
-
   const payload = await readJson(res);
+  if (intent) settleIntentKey(intent, res.status, errorDetails(payload));
   if (!res.ok) throwApiError(res, payload);
   return payload as T;
 }
@@ -230,8 +231,57 @@ export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}
   );
 }
 
+/** For a file so large that the person follows it and can cancel it: it also gets more time. */
+interface TransferOptions {
+  signal?: AbortSignal;
+  /** Bytes so far. */
+  onProgress?: (bytes: number) => void;
+}
+
+const transferTimeout = ({ onProgress }: TransferOptions) =>
+  onProgress ? REQUEST_TIMEOUT_MS.bulk : REQUEST_TIMEOUT_MS.transfer;
+
+interface SendInit {
+  headers: Record<string, string>;
+  body: FormData;
+  signal: AbortSignal;
+}
+
+/** `fetch` cannot say how much of a body has been sent. */
+function sendWithProgress(
+  url: string,
+  { headers, body, signal }: SendInit,
+  onProgress: (bytes: number) => void,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", url);
+    request.withCredentials = true;
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => onProgress(event.loaded);
+    request.onload = () => {
+      const retryAfter = request.getResponseHeader("retry-after");
+      resolve(
+        new Response(request.responseText, {
+          status: request.status,
+          statusText: request.statusText,
+          headers: retryAfter ? { "retry-after": retryAfter } : {},
+        }),
+      );
+    };
+    request.onerror = () => reject(new TypeError("Network request failed"));
+    signal.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(body);
+  });
+}
+
 /** `apiFetch` JSON-stringifies bodies, which cannot carry `FormData`. */
-export async function apiUpload<T = unknown>(path: string, body: FormData): Promise<T> {
+export async function apiUpload<T = unknown>(
+  path: string,
+  body: FormData,
+  options: TransferOptions = {},
+): Promise<T> {
+  const { onProgress } = options;
   const intent = `POST ${path} ${[...body.entries()]
     .map(([name, value]) =>
       value instanceof File
@@ -239,28 +289,45 @@ export async function apiUpload<T = unknown>(path: string, body: FormData): Prom
         : `${name}:${value}`,
     )
     .join("|")}`;
-  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, null, async (signal) => {
-    const res = await fetch(buildUrl(path), {
-      method: "POST",
-      credentials: "include",
+  return withRequestTimeout(transferTimeout(options), options.signal, async (signal) => {
+    const init = {
       headers: { "Idempotency-Key": intentKey(intent), ...editionHeaders() },
       body,
       signal,
-    });
-    settleIntentKey(intent, res.status);
-
-    if (res.status === 204) return undefined as T;
-
+    };
+    const res = onProgress
+      ? await sendWithProgress(buildUrl(path), init, onProgress)
+      : await fetch(buildUrl(path), { method: "POST", credentials: "include", ...init });
     const payload = await readJson(res);
+    settleIntentKey(intent, res.status, errorDetails(payload));
     if (!res.ok) throwApiError(res, payload);
     return payload as T;
   });
 }
 
-interface DownloadOptions {
+interface DownloadOptions extends TransferOptions {
   method?: "GET" | "POST";
   /** A POST export carries an intent-stable `Idempotency-Key`. */
   body?: Json;
+}
+
+function downloadName(headers: Headers): string | undefined {
+  const disposition = headers.get("content-disposition") ?? "";
+  // The plain name has lost its accents.
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  return encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/.exec(disposition)?.[1];
+}
+
+function countBytes(res: Response, onProgress: (bytes: number) => void): Response {
+  let received = 0;
+  const counter = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      onProgress(received);
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(res.body?.pipeThrough(counter), { headers: res.headers });
 }
 
 /** Returns the headers for metadata such as `x-export-file-failures`. */
@@ -269,9 +336,9 @@ export async function apiDownload(
   fallbackName: string,
   options: DownloadOptions = {},
 ): Promise<Headers> {
-  const { method = "GET", body } = options;
+  const { method = "GET", body, onProgress } = options;
   const intent = method === "POST" ? `POST ${path} ${JSON.stringify(body ?? null)}` : null;
-  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, null, async (signal) => {
+  return withRequestTimeout(transferTimeout(options), options.signal, async (signal) => {
     const res = await fetch(buildUrl(path), {
       method,
       credentials: "include",
@@ -283,13 +350,48 @@ export async function apiDownload(
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       signal,
     });
-    if (intent) settleIntentKey(intent, res.status);
-    if (!res.ok) throwApiError(res, await readJson(res), "Download failed");
-    const name =
-      /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
-    saveBlob(await res.blob(), name);
+    const failure = res.ok ? undefined : await readJson(res);
+    if (intent) settleIntentKey(intent, res.status, errorDetails(failure));
+    if (!res.ok) throwApiError(res, failure, "Download failed");
+    const blob = await (onProgress ? countBytes(res, onProgress) : res).blob();
+    // Canceled while its last bytes were read: the caller was already told so.
+    signal.throwIfAborted();
+    saveBlob(blob, downloadName(res.headers) ?? fallbackName);
     return res.headers;
   });
+}
+
+/** The bytes of a private file, to show it in the page. */
+export async function apiFile(path: string, caller: AbortSignal): Promise<Blob> {
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, caller, async (signal) => {
+    const res = await fetch(buildUrl(path), {
+      credentials: "include",
+      headers: editionHeaders(),
+      signal,
+    });
+    if (!res.ok) throwApiError(res, await readJson(res), "Download failed");
+    return res.blob();
+  });
+}
+
+/**
+ * Why a private file does not show, or undefined when it can be read: `<img>` and `<video>` hide
+ * the answer. The file itself is not downloaded.
+ */
+export async function apiFileError(path: string): Promise<unknown> {
+  try {
+    await withRequestTimeout(REQUEST_TIMEOUT_MS.read, null, async (signal) => {
+      const res = await fetch(buildUrl(path), {
+        credentials: "include",
+        headers: editionHeaders(),
+        signal,
+      });
+      if (!res.ok) throwApiError(res, await readJson(res));
+      await res.body?.cancel();
+    });
+  } catch (error) {
+    return error;
+  }
 }
 
 /** A missing or malformed report is `null`: the download itself is still usable. */
