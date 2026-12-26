@@ -92,7 +92,7 @@ export function PageHeader({
   // phone's title row, so they form a bar above it, shared with the page's actions.
   const backRow = Boolean(leading && context);
   const titleBlock = cn(
-    "type-page-title min-w-0 text-balance max-md:wrap-anywhere",
+    "type-page-title min-w-0 text-balance max-md:wrap-anywhere md:wrap-break-word",
     // The first of two lines stays level with the buttons beside it.
     !leading &&
       (state || count === undefined) &&

@@ -1,0 +1,395 @@
+import type { CampaignAudienceCount } from "@hackos/shared/campaign-audience";
+import type { CampaignRecipientPage, CampaignSend } from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { getByRole, queryByRole } from "@testing-library/dom";
+import { act } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { setupEditorPage } from "../editor-test-kit";
+import CampaignDeliveryPage from "./[deliveryId]/page";
+import { PROGRESS_EVERY_MS } from "./[deliveryId]/send-progress";
+import { approved, audience, campaign, delivery, refusal, text } from "./delivery-test-data";
+
+const view = vi.hoisted(() => ({ caps: new Set<string>(), router: { push: vi.fn() } }));
+
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => view.router,
+  useParams: () => ({ id: "7", deliveryId: "5" }),
+}));
+vi.mock("next/link", () => import("@/test/next-link-mock"));
+vi.mock("@/lib/session", () => ({
+  useCan: (capability: string) => view.caps.has(capability),
+  useMe: () => ({ email: "alba@example.com" }),
+}));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
+
+const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND } = CAPABILITIES;
+const nobodyLeftOut = {
+  review_account: 0,
+  account_closed: 0,
+  no_verified_address: 0,
+  no_consent: 0,
+  duplicate_address: 0,
+};
+const range = (from: number) => ({ from, to: from + 4 });
+
+const counted = (changes: Partial<CampaignAudienceCount> = {}): CampaignAudienceCount => ({
+  recipients: range(120),
+  leftOut: {
+    review_account: range(0),
+    account_closed: range(0),
+    no_verified_address: range(0),
+    no_consent: range(35),
+    duplicate_address: range(0),
+  },
+  smallGroups: 0,
+  promotionalConsentApplied: true,
+  ...changes,
+});
+
+const recipients = (total: number): CampaignRecipientPage => ({
+  items: total > 0 ? [{ name: "Iria", surname: "Castro", language: "gl" }] : [],
+  total,
+  leftOut: { ...nobodyLeftOut, no_consent: 9 },
+});
+
+const sendOf = (changes: Partial<CampaignSend> = {}): CampaignSend => ({
+  revision: 4,
+  status: "sending",
+  stopReason: null,
+  startedBy: { name: "Noa", surname: "Lago" },
+  startedAt: "2026-12-01T10:00:00.000Z",
+  stoppedAt: null,
+  waiting: 80,
+  accepted: 41,
+  unconfirmed: 0,
+  failed: 0,
+  leftOut: { no_consent: 9 },
+  ...changes,
+});
+
+const stored = {
+  campaign: campaign(),
+  delivery: approved(),
+  count: counted(),
+  recipients: recipients(121) as CampaignRecipientPage | ApiError,
+  send: sendOf(),
+};
+const get = vi.mocked(api.get);
+const post = vi.mocked(api.post);
+const patch = vi.mocked(api.patch);
+const { button, input, saveButton, render, noButton, press, choose, shows, hides, save, person } =
+  setupEditorPage();
+let answerPost: (path: string) => unknown;
+
+function answer(path: string): unknown {
+  if (path.endsWith("/deliveries/5")) return stored.delivery;
+  if (path.endsWith("/audience/options")) {
+    return { applications: [{ id: 2, name: "Hackers" }], roles: [{ id: 3, name: "Volunteer" }] };
+  }
+  if (path.endsWith("/recipients")) {
+    if (stored.recipients instanceof ApiError) throw stored.recipients;
+    return stored.recipients;
+  }
+  if (path.endsWith("/send")) return stored.send;
+  return stored.campaign;
+}
+
+const open = () => render(<CampaignDeliveryPage />);
+const posts = (action: string) => post.mock.calls.filter(([path]) => path.endsWith(action));
+const lastChanges = () => patch.mock.calls.at(-1)?.[1];
+const can = (...capabilities: string[]) => {
+  view.caps = new Set(capabilities);
+};
+const openReview = async () => {
+  await open();
+  await press("campaignSendReview");
+};
+
+beforeEach(() => {
+  can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND);
+  Object.assign(stored, {
+    campaign: campaign(),
+    delivery: approved(),
+    count: counted(),
+    recipients: recipients(121),
+    send: sendOf(),
+  });
+  get.mockImplementation((async (path: string) => answer(path)) as typeof api.get);
+  answerPost = () => stored.delivery;
+  post.mockImplementation((async (path: string) => {
+    if (path.endsWith("/audience/count")) return stored.count;
+    if (path.endsWith("/email-preview")) return new Promise(() => {});
+    return answerPost(path);
+  }) as typeof api.post);
+});
+
+describe("who an email is for (#1420)", () => {
+  it("is built from groups, and saved only once each has its values", async () => {
+    stored.delivery = delivery(undefined, { audience: null });
+    await open();
+    expect(posts("/audience/count")).toHaveLength(0);
+    await press("campaignAudienceAddInclude");
+    await choose("menuitem", "campaignAudience_role");
+    shows("campaignAudienceGroupEmpty");
+    expect(saveButton().disabled).toBe(true);
+    await choose("combobox", /campaignAudience_role/);
+    await choose("option", "Volunteer");
+    await act(async () => person.user.keyboard("{Escape}"));
+    hides("campaignAudienceGroupEmpty");
+    patch.mockResolvedValue(delivery(undefined, { revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({
+      basedOn: 3,
+      audience: { version: 1, include: [{ type: "role", roleIds: [3] }], exclude: [] },
+    });
+  });
+
+  it("needs someone to include when there is only someone to exclude", async () => {
+    stored.delivery = delivery(undefined, { audience: null });
+    await open();
+    await press("campaignAudienceAddExclude");
+    await choose("menuitem", "campaignAudience_checked_in");
+    shows("campaignAudienceNobody");
+    expect(saveButton().disabled).toBe(true);
+    await press("removeItemLabel campaignAudience_checked_in");
+    expect(saveButton()).toBeNull();
+  });
+
+  it("is taken away when its last group is", async () => {
+    stored.delivery = delivery();
+    await open();
+    await press("removeItemLabel campaignAudience_attendance");
+    patch.mockResolvedValue(delivery(undefined, { audience: null, revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, audience: null });
+  });
+
+  it("says about how many it reaches, who is left out, and what is not counted", async () => {
+    stored.count = counted({ smallGroups: 1 });
+    await open();
+    shows("campaignAudienceReach 120 124");
+    shows("campaignLeftOut_no_consent");
+    hides("campaignLeftOut_account_closed");
+    shows("campaignAudienceSmallGroups 1");
+    expect(posts("/audience/count")[0]?.[1]).toEqual(audience);
+  });
+
+  it("does not tell nobody from a few", async () => {
+    stored.count = counted({ recipients: range(0) });
+    await open();
+    shows("campaignAudienceReachFew 5");
+  });
+
+  it("names what is gone, and asks for an audience before approving", async () => {
+    stored.delivery = delivery(undefined, {
+      audience: { ...audience, include: [{ type: "role", roleIds: [99] }] },
+      problems: [{ assetId: null, reason: "audience_unavailable" }],
+    });
+    await open();
+    shows("campaignDeliveryProblem_audience_unavailable");
+    shows("campaignAudienceGone");
+    await press("removeItemLabel campaignAudience_role");
+    hides("campaignDeliveryProblem_audience_unavailable");
+  });
+
+  it("is only read once the email is approved", async () => {
+    await open();
+    shows("campaignAudience_attendance: onboardingKindParticipant");
+    noButton("campaignAudienceAddInclude");
+  });
+});
+
+describe("a test of an email (#1420)", () => {
+  const openTest = async () => {
+    stored.delivery = delivery({ en: text(), gl: text() });
+    await open();
+    await press("campaignEmailTest");
+  };
+  const submit = () =>
+    act(async () => {
+      const panel = getByRole(document.body, "dialog");
+      await person.user.click(getByRole(panel, "button", { name: "campaignEmailTest" }));
+    });
+
+  it("goes to me by default, in the languages that are left", async () => {
+    await openTest();
+    await choose("checkbox", "GL");
+    answerPost = () => ({ revision: 3, messages: 1 });
+    await submit();
+    expect(posts("/email-test").map(([, body]) => body)).toEqual([
+      { to: ["alba@example.com"], languages: ["en"] },
+    ]);
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe("campaignEmailTestQueued 1");
+    expect(queryByRole(document.body, "dialog")).toBeNull();
+  });
+
+  it("names the addresses the API refused by position", async () => {
+    await openTest();
+    await act(async () => person.user.type(input("campaignEmailTestTo"), ", brais@example.com"));
+    answerPost = () => {
+      throw new ApiError(400, "validation", "raw", {
+        code: "campaign_email_test_recipient_refused",
+        refused: [1],
+      });
+    };
+    await submit();
+    shows("campaignEmailTestRefused brais@example.com");
+    await act(async () => person.user.type(input("campaignEmailTestTo"), "x"));
+    hides(/^campaignEmailTestRefused/);
+  });
+
+  it("does not send what is not an address, or more than five", async () => {
+    await openTest();
+    const field = input("campaignEmailTestTo");
+    await act(async () => person.user.type(field, " nope"));
+    shows("campaignEmailTestNotAddress nope");
+    await act(async () => person.user.clear(field));
+    await act(async () => person.user.click(field));
+    await act(async () =>
+      person.user.paste([1, 2, 3, 4, 5, 6].map((n) => `p${n}@example.com`).join(",")),
+    );
+    shows("campaignEmailTestTooMany 5");
+    await submit();
+    expect(posts("/email-test")).toHaveLength(0);
+  });
+
+  it("warns that unsaved changes are not in it", async () => {
+    stored.delivery = delivery();
+    await open();
+    await act(async () => person.user.type(input("campaignEmailSubject"), "!"));
+    await press("campaignEmailTest");
+    shows("campaignEmailTestSaved");
+  });
+});
+
+describe("sending an email (#1420)", () => {
+  it("shows who gets it, and sends to that exact number of that revision", async () => {
+    await openReview();
+    expect(getByRole(document.body, "dialog").textContent).toContain("Iria CastroGL");
+    expect(post.mock.calls.some(([path]) => path.endsWith("/send"))).toBe(false);
+    answerPost = () => sendOf();
+    await press("campaignSendTo 121");
+    expect(posts("/send").map(([, body]) => body)).toEqual([{ revision: 4, recipients: 121 }]);
+    expect(queryByRole(document.body, "dialog")).toBeNull();
+    shows("campaignEmailWasSent");
+    noButton("campaignSendReview");
+    noButton("campaignEmailCancel");
+    noButton("edit");
+  });
+
+  it("asks to confirm again when the number has changed", async () => {
+    await openReview();
+    answerPost = () => {
+      stored.recipients = recipients(122);
+      throw refusal("campaign_send_recipients_changed");
+    };
+    await press("campaignSendTo 121");
+    shows("apiError_campaign_send_recipients_changed");
+    answerPost = () => sendOf();
+    await press("campaignSendTo 122");
+    expect(posts("/send").at(-1)?.[1]).toEqual({ revision: 4, recipients: 122 });
+  });
+
+  it("cannot be sent to nobody", async () => {
+    stored.recipients = recipients(0);
+    await openReview();
+    shows("campaignSendNobody");
+    expect((button("send") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("goes back to the email when someone changed or sent it meanwhile", async () => {
+    await openReview();
+    answerPost = () => {
+      stored.delivery = approved(undefined, {
+        send: { status: "sending", startedAt: "2026-12-01T10:00:00.000Z" },
+      });
+      throw refusal("campaign_delivery_sent");
+    };
+    await press("campaignSendTo 121");
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe("apiError_campaign_delivery_sent");
+    expect(queryByRole(document.body, "dialog")).toBeNull();
+    shows("campaignEmailWasSent");
+  });
+
+  it("says why an approved email cannot go out any more", async () => {
+    stored.delivery = approved(undefined, {
+      problems: [{ assetId: null, reason: "audience_unavailable" }],
+    });
+    await open();
+    shows("campaignSendBlocked");
+    expect((button("campaignSendReview") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it.each([
+    ["someone who cannot send", () => can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE)],
+    ["a draft", () => Object.assign(stored, { delivery: delivery() })],
+    ["an archived campaign", () => Object.assign(stored, { campaign: campaign("archived") })],
+  ])("is not offered to %s", async (_case, arrange) => {
+    arrange();
+    await open();
+    noButton("campaignSendReview");
+  });
+});
+
+describe("a send under way (#1420)", () => {
+  const underWay = () =>
+    approved(undefined, { send: { status: "sending", startedAt: "2026-12-01T10:00:00.000Z" } });
+  const row = (label: string) =>
+    [...document.querySelectorAll("dt")].find((term) => term.textContent === label)
+      ?.nextElementSibling?.textContent;
+
+  it("reads its numbers again until it finishes", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      stored.delivery = underWay();
+      await open();
+      expect(row("campaignSendAccepted")).toBe("41");
+      stored.send = sendOf({ status: "finished", waiting: 0, accepted: 119, unconfirmed: 2 });
+      await act(async () => vi.advanceTimersByTimeAsync(PROGRESS_EVERY_MS));
+      expect(row("campaignSendAccepted")).toBe("119");
+      shows("campaignSendUnconfirmedHint");
+      noButton("campaignSendStop");
+      const reads = get.mock.calls.length;
+      await act(async () => vi.advanceTimersByTimeAsync(PROGRESS_EVERY_MS * 3));
+      expect(get.mock.calls).toHaveLength(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops only after confirming it", async () => {
+    stored.delivery = underWay();
+    await open();
+    await press("campaignSendStop");
+    expect(posts("/send/stop")).toHaveLength(0);
+    answerPost = () => sendOf({ status: "stopped", stopReason: "requested", waiting: 0 });
+    await press("campaignSendStop");
+    expect(posts("/send/stop")).toHaveLength(1);
+    shows("campaignSendStop_requested");
+  });
+
+  it("takes its content to another email, with its audience", async () => {
+    stored.delivery = underWay();
+    await open();
+    answerPost = () => delivery({}, { id: 9, revision: 1, audience: null });
+    patch.mockResolvedValue(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    expect(lastChanges()).toEqual({ basedOn: 1, email: { en: text() }, audience });
+  });
+
+  it("shows no numbers to someone who only reads", async () => {
+    can(CAMPAIGNS_READ);
+    stored.delivery = underWay();
+    await open();
+    shows("campaignSendSending");
+    hides("campaignSendAccepted");
+    expect(get.mock.calls.some(([path]) => path.endsWith("/send"))).toBe(false);
+  });
+});

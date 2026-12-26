@@ -1,0 +1,215 @@
+import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "@hackos/shared/campaign-render";
+
+/**
+ * #1420: what each campaign template takes, without how it draws it. The render app adds the
+ * composition to these same entries, so the API can check a piece without Chrome, HyperFrames
+ * or the templates' HTML, and both sides always agree (docs/campaign-render.md § Templates).
+ */
+export interface CampaignTemplateSpec {
+  id: string;
+  /** Raise it whenever the output changes, so a stored result can be reproduced. */
+  version: number;
+  requiredFields: readonly string[];
+  optionalFields: readonly string[];
+  /** Images the request must or can bring; none when left out. */
+  requiredImages?: readonly string[];
+  optionalImages?: readonly string[];
+  /** Tighter than the request's 500 characters where the layout only fits so much text. */
+  fieldMaxLength?: Readonly<Record<string, number>>;
+  /** Fields that choose between set values instead of showing words. */
+  fieldValues?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What the piece tells the public just by existing (H60). The request has to say it is
+   * already public (`confirmedPublic`), or there is no render.
+   */
+  reveals?: readonly CampaignPublicFact[];
+  /** The same, only when the request fills the field. */
+  fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
+}
+
+export const CAMPAIGN_TEMPLATES = {
+  announcement: {
+    id: "announcement",
+    version: 2,
+    requiredFields: ["headline"],
+    optionalFields: [
+      "edition",
+      "lead",
+      "place",
+      "dates",
+      "people",
+      "duration",
+      "infoLabel",
+      "cta",
+      "qr",
+      "stamp",
+      "organizer",
+      "partners",
+    ],
+    fieldMaxLength: {
+      headline: 40,
+      edition: 20,
+      lead: 120,
+      place: 36,
+      dates: 28,
+      people: 20,
+      duration: 20,
+      infoLabel: 24,
+      cta: 24,
+      // A link: longer ones still encode, but get too dense to scan from across a room.
+      qr: 120,
+      stamp: 24,
+      organizer: 16,
+      partners: 16,
+    },
+  },
+  "brand-sheet": {
+    id: "brand-sheet",
+    version: 1,
+    requiredFields: [],
+    optionalFields: [],
+  },
+  notice: {
+    id: "notice",
+    version: 1,
+    requiredFields: ["headline", "level"],
+    optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
+    fieldMaxLength: {
+      headline: 48,
+      label: 24,
+      detail: 100,
+      place: 32,
+      time: 24,
+      infoLabel: 24,
+      cta: 24,
+      qr: 120,
+    },
+    fieldValues: { level: ["info", "change", "urgent"] },
+  },
+  sample: {
+    id: "sample",
+    version: 1,
+    requiredFields: ["title"],
+    optionalFields: ["subtitle"],
+  },
+  sponsor: {
+    id: "sponsor",
+    version: 1,
+    requiredFields: ["headline", "sponsor"],
+    optionalFields: ["package", "lead", "edition", "infoLabel", "cta", "qr", "logoSurface"],
+    requiredImages: ["logo"],
+    fieldMaxLength: {
+      headline: 40,
+      sponsor: 40,
+      package: 12,
+      lead: 140,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+      qr: 120,
+    },
+    fieldValues: { logoSurface: ["light", "dark"] },
+  },
+  winners: {
+    id: "winners",
+    version: 1,
+    requiredFields: ["prize", "project"],
+    optionalFields: ["position", "team", "members", "sponsorLabel", "sponsor", "edition"],
+    optionalImages: ["project"],
+    fieldMaxLength: {
+      prize: 40,
+      project: 40,
+      team: 40,
+      members: 120,
+      sponsorLabel: 20,
+      sponsor: 32,
+      edition: 14,
+    },
+    fieldValues: { position: ["1", "2", "3"] },
+    reveals: ["winners"],
+    fieldReveals: { members: "member-names" },
+  },
+} as const satisfies Record<string, CampaignTemplateSpec>;
+
+export type CampaignTemplateId = keyof typeof CAMPAIGN_TEMPLATES;
+
+export function campaignTemplate(id: string): CampaignTemplateSpec | null {
+  return Object.hasOwn(CAMPAIGN_TEMPLATES, id)
+    ? CAMPAIGN_TEMPLATES[id as CampaignTemplateId]
+    : null;
+}
+
+export interface CampaignInputProblem {
+  name: string;
+  reason: "unknown" | "missing" | "too_long" | "not_allowed";
+  /** With `too_long`. */
+  max?: number;
+  /** With `not_allowed`. */
+  allowed?: readonly string[];
+}
+
+const named = (names: readonly string[], reason: "unknown" | "missing"): CampaignInputProblem[] =>
+  names.map((name) => ({ name, reason }));
+
+function textProblem(
+  { fieldMaxLength, fieldValues }: CampaignTemplateSpec,
+  name: string,
+  value: string,
+): CampaignInputProblem | null {
+  const max = fieldMaxLength?.[name] ?? CAMPAIGN_FIELD_MAX_LENGTH;
+  if (value.length > max) return { name, reason: "too_long", max };
+  const allowed = fieldValues?.[name];
+  return allowed && !allowed.includes(value) ? { name, reason: "not_allowed", allowed } : null;
+}
+
+/** Everything a template would refuse in the texts of a piece; empty when it can draw them. */
+export function campaignFieldProblems(
+  template: CampaignTemplateSpec,
+  fields: Readonly<Record<string, string>>,
+): CampaignInputProblem[] {
+  const { requiredFields, optionalFields } = template;
+  const isKnown = (name: string) => requiredFields.includes(name) || optionalFields.includes(name);
+  const names = Object.keys(fields);
+  return [
+    ...named(
+      names.filter((name) => !isKnown(name)),
+      "unknown",
+    ),
+    ...named(
+      requiredFields.filter((name) => !fields[name]?.trim()),
+      "missing",
+    ),
+    ...names
+      .filter(isKnown)
+      .map((name) => textProblem(template, name, fields[name] ?? ""))
+      .filter((problem) => problem !== null),
+  ];
+}
+
+export function campaignImageProblems(
+  { requiredImages = [], optionalImages = [] }: CampaignTemplateSpec,
+  names: readonly string[],
+): CampaignInputProblem[] {
+  const known = [...requiredImages, ...optionalImages];
+  return [
+    ...named(
+      names.filter((name) => !known.includes(name)),
+      "unknown",
+    ),
+    ...named(
+      requiredImages.filter((name) => !names.includes(name)),
+      "missing",
+    ),
+  ];
+}
+
+/** What a piece with these texts tells the public before its time, unless it is public already. */
+export function campaignRevealedFacts(
+  { reveals = [], fieldReveals = {} }: CampaignTemplateSpec,
+  fields: Readonly<Record<string, string>>,
+): CampaignPublicFact[] {
+  const byFields = Object.entries(fieldReveals)
+    .filter(([name]) => fields[name]?.trim())
+    .map(([, fact]) => fact);
+  return [...new Set([...reveals, ...byFields])];
+}

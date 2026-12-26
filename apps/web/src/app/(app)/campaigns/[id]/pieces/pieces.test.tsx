@@ -1,0 +1,610 @@
+import type {
+  Campaign,
+  CampaignAsset,
+  CampaignPiece,
+  CampaignPieceContent,
+  CampaignPieceDetail,
+  CampaignRender,
+} from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
+import { act } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
+import { setupEditorPage } from "../editor-test-kit";
+import CampaignPage from "../page";
+import CampaignPiecePage from "./[pieceId]/page";
+
+const view = vi.hoisted(() => ({
+  caps: new Set<string>(),
+  push: vi.fn(),
+  live: { scope: "", notify: () => {} },
+}));
+
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  apiDownload: vi.fn(),
+  apiFile: vi.fn(),
+  apiUpload: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: view.push, replace: vi.fn() }),
+  useParams: () => ({ id: "7", pieceId: "3" }),
+  usePathname: () => "/campaigns/7",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => import("@/test/next-link-mock"));
+vi.mock("@/lib/session", () => ({
+  useCan: (capability: string) => view.caps.has(capability),
+}));
+vi.mock("@/lib/use-event-source", () => ({
+  useEventSource: (scope: string, options: { onEvent: (event: object) => void }) => {
+    view.live = { scope, notify: () => options.onEvent({}) };
+    return { connected: true, hasConnected: true };
+  },
+}));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
+
+const at = "2026-12-01T10:00:00.000Z";
+const text = (fields: Record<string, string>, images: Record<string, number> = {}) => ({
+  fields,
+  images,
+});
+
+function campaign(status: Campaign["status"] = "active"): Campaign {
+  return { id: 7, name: "Sponsors", objective: null, status, createdAt: at, updatedAt: at };
+}
+
+function piece(
+  content: CampaignPieceContent = { en: text({ headline: "Hello", sponsor: "Example Labs" }) },
+  {
+    number = 1,
+    template = 1,
+    ...changes
+  }: Partial<CampaignPiece> & {
+    number?: number;
+    template?: number;
+  } = {},
+): CampaignPieceDetail {
+  const languages = Object.keys(content) as CampaignPiece["languages"];
+  const templateId = changes.templateId ?? "sponsor";
+  return {
+    id: 3,
+    campaignId: 7,
+    name: "Example Labs",
+    templateId,
+    status: "active",
+    latestVersion: number,
+    languages,
+    createdAt: at,
+    updatedAt: at,
+    ...changes,
+    version: {
+      number,
+      template: { id: templateId, version: template },
+      languages,
+      author: { name: "Alba", surname: "Rey" },
+      createdAt: at,
+      content,
+      missing: {},
+    },
+  };
+}
+
+const file = (changes: Partial<CampaignRender> = {}): CampaignRender => ({
+  id: 11,
+  campaignId: 7,
+  pieceId: 3,
+  version: 1,
+  template: { id: "sponsor", version: 1 },
+  language: "en",
+  format: "square",
+  output: "png",
+  status: "queued",
+  progress: 0,
+  error: null,
+  assetId: null,
+  author: null,
+  createdAt: at,
+  startedAt: null,
+  finishedAt: null,
+  ...changes,
+});
+
+const image = (id: number, changes: Partial<CampaignAsset> = {}) =>
+  ({
+    id,
+    kind: "image",
+    origin: "uploaded",
+    fileName: `logo-${id}.png`,
+    ...changes,
+  }) as CampaignAsset;
+
+const listOf = <Item,>(...items: Item[]) => ({ items, total: items.length });
+const refusal = (code: string, details: object = {}, status = 409) =>
+  new ApiError(status, "conflict", "raw", { code, ...details });
+
+/** What the API holds; a test changes it to be someone else working at the same time. */
+const stored = {
+  campaign: campaign(),
+  piece: piece(),
+  pieces: listOf<CampaignPiece>(),
+  archived: listOf<CampaignPiece>(),
+  versions: {} as Record<number, CampaignPieceDetail["version"]>,
+  renders: listOf<CampaignRender>(),
+  assets: listOf<CampaignAsset>(),
+};
+const get = vi.mocked(api.get);
+const post = vi.mocked(api.post);
+const patch = vi.mocked(api.patch);
+const {
+  dom,
+  person,
+  button,
+  input,
+  render: open,
+  noButton,
+  press,
+  choose,
+  shows,
+  hides,
+  save,
+  write,
+} = setupEditorPage();
+
+function answer(path: string, query: { status?: string; kind?: string } = {}): unknown {
+  const version = /versions\/(\d+)$/.exec(path)?.[1];
+  if (version) return stored.versions[Number(version)];
+  if (path.endsWith("/versions")) return listOf(...Object.values(stored.versions));
+  if (path.endsWith("/renders")) return stored.renders;
+  if (path.endsWith("/assets"))
+    return listOf(...stored.assets.items.filter(({ kind }) => !query.kind || kind === query.kind));
+  if (path.endsWith("/deliveries")) return listOf();
+  if (path.endsWith("/pieces"))
+    return query.status === "archived" ? stored.archived : stored.pieces;
+  return path.endsWith("/pieces/3") ? stored.piece : stored.campaign;
+}
+
+const lastPost = () => post.mock.calls.at(-1) as [string, Record<string, unknown>];
+
+beforeEach(() => {
+  view.caps = new Set([
+    CAPABILITIES.CAMPAIGNS_READ,
+    CAPABILITIES.CAMPAIGNS_WRITE,
+    CAPABILITIES.CAMPAIGNS_RENDER,
+  ]);
+  Object.assign(stored, {
+    campaign: campaign(),
+    piece: piece(),
+    pieces: listOf(),
+    archived: listOf(),
+    versions: { 1: piece().version },
+    renders: listOf(),
+    assets: listOf(),
+  });
+  get.mockImplementation((async (
+    path: string,
+    options?: { query?: { status?: string; kind?: string } },
+  ) => answer(path, options?.query)) as typeof api.get);
+  vi.mocked(apiFile).mockResolvedValue(new Blob(["x"]));
+});
+
+describe("pieces of a campaign (#1420)", () => {
+  it("lists them, each opening its editor, and the archived ones apart", async () => {
+    stored.pieces = listOf(piece());
+    stored.archived = listOf(piece(undefined, { id: 4, name: "Old one", status: "archived" }));
+    await open(<CampaignPage />);
+    const link = getByRole(dom.container, "link", { name: /^Example Labs/ });
+    expect(link.getAttribute("href")).toBe("/campaigns/7/pieces/3");
+    hides("Old one");
+    await press("campaignPiecesArchived");
+    shows("Old one");
+  });
+
+  it("creates one from a template in the author's language, once, and opens it", async () => {
+    let finish = (_created: CampaignPieceDetail) => {};
+    post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
+    await open(<CampaignPage />);
+    await press("newCampaignPiece");
+    await press("createCampaignPiece");
+    expect(getAllByRole(document.body, "alert")).toHaveLength(2);
+    expect(post).not.toHaveBeenCalled();
+
+    await choose("combobox", /^campaignPieceTemplate/);
+    await choose("option", "campaignTemplate_announcement");
+    await act(async () => person.user.type(input("name"), " Launch{Enter}{Enter}"));
+    await act(async () => finish(piece()));
+    expect(post.mock.calls).toEqual([
+      [
+        "/api/campaigns/7/pieces",
+        {
+          name: "Launch",
+          template: { id: "announcement", version: 2 },
+          content: { en: text({}) },
+        },
+      ],
+    ]);
+    expect(view.push).toHaveBeenCalledWith("/campaigns/7/pieces/3");
+  });
+
+  it("archives one, which moves to the other list", async () => {
+    stored.pieces = listOf(piece());
+    post.mockImplementation((async () => {
+      const archived = piece(undefined, { status: "archived" });
+      Object.assign(stored, { pieces: listOf(), archived: listOf(archived) });
+      return archived;
+    }) as typeof api.post);
+    await open(<CampaignPage />);
+    await press("campaignPiecesArchived");
+    await press("rowActionsAria Example Labs");
+    await choose("menuitem", "archive");
+    expect(lastPost()[0]).toBe("/api/campaigns/7/pieces/3/archive");
+    shows("noActiveCampaignPieces");
+    shows("Example Labs");
+  });
+
+  it.each([
+    ["someone who only reads", "active", CAPABILITIES.CAMPAIGNS_RENDER],
+    ["an archived campaign", "archived", CAPABILITIES.CAMPAIGNS_WRITE],
+  ] as const)("offers no change to %s", async (_who, status, capability) => {
+    view.caps = new Set([CAPABILITIES.CAMPAIGNS_READ, capability]);
+    stored.campaign = campaign(status);
+    stored.pieces = listOf(piece());
+    await open(<CampaignPage />);
+    shows("Example Labs");
+    noButton("newCampaignPiece");
+    noButton(/rowActionsAria/);
+  });
+});
+
+describe("writing a piece (#1420)", () => {
+  it("shows what its template takes, with the length each text can have", async () => {
+    await open(<CampaignPiecePage />);
+    shows("campaignPieceTextLength 5 40");
+    await write("campaignField_headline", "x".repeat(43));
+    shows("campaignPieceTextOver 3");
+    expect(input("campaignField_headline").getAttribute("aria-invalid")).toBe("true");
+    await choose("combobox", /^campaignField_logoSurface/);
+    await choose("option", "campaignValue_logoSurface_dark");
+    post.mockResolvedValue(piece(undefined, { number: 2 }));
+    await save();
+    expect(lastPost()).toEqual([
+      "/api/campaigns/7/pieces/3/versions",
+      {
+        basedOn: 1,
+        templateVersion: 1,
+        content: {
+          en: text({
+            headline: "x".repeat(43),
+            sponsor: "Example Labs",
+            logoSurface: "dark",
+          }),
+        },
+      },
+    ]);
+  });
+
+  it("adds a language from another one, with what is still missing beside the field", async () => {
+    await open(<CampaignPiecePage />);
+    await choose("tab", /GL/);
+    shows("campaignPieceNoLanguage GL");
+    await press("campaignPieceCopyLanguage EN");
+    await act(async () => person.user.clear(input("campaignField_headline")));
+    shows("Hello");
+    await write("campaignField_headline", "Ola");
+    post.mockResolvedValue(piece());
+    await save();
+    expect(lastPost()[1].content).toEqual({
+      en: text({ headline: "Hello", sponsor: "Example Labs" }),
+      gl: text({ headline: "Ola", sponsor: "Example Labs" }),
+    });
+  });
+
+  it("keeps as unsaved what is typed while a save is on its way", async () => {
+    let finish = (_saved: CampaignPieceDetail) => {};
+    post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
+    await open(<CampaignPiecePage />);
+    await write("campaignField_headline", "First");
+    await save();
+    await act(async () => person.user.type(input("campaignField_headline"), " and more"));
+    const saved = { en: text({ headline: "First", sponsor: "Example Labs" }) };
+    await act(async () => finish(piece(saved, { number: 2 })));
+    expect(input("campaignField_headline").value).toBe("First and more");
+    await save();
+    expect(lastPost()[1]).toMatchObject({ basedOn: 2 });
+  });
+
+  it("renames it without a new version", async () => {
+    const { version: _version, ...renamed } = piece(undefined, { name: "Welcome" });
+    patch.mockResolvedValue(renamed);
+    await open(<CampaignPiecePage />);
+    await press("name: Example Labs");
+    await act(async () => person.user.clear(input("name")));
+    await act(async () => person.user.type(input("name"), "Welcome{Enter}"));
+    expect(patch).toHaveBeenCalledWith("/api/campaigns/7/pieces/3", { name: "Welcome" });
+    expect(getByRole(dom.container, "heading", { level: 1 }).textContent).toBe("Welcome");
+    expect(input("campaignField_headline").value).toBe("Hello");
+  });
+
+  it("keeps what the template no longer takes until someone removes it", async () => {
+    stored.piece = piece({ en: text({ headline: "Hello", slogan: "Old words" }) });
+    post.mockResolvedValue(piece());
+    await open(<CampaignPiecePage />);
+    shows("Old words");
+    await press("remove");
+    await save();
+    expect(lastPost()[1].content).toEqual({ en: text({ headline: "Hello" }) });
+  });
+
+  it("only reads for someone who cannot write", async () => {
+    view.caps = new Set([CAPABILITIES.CAMPAIGNS_READ]);
+    await open(<CampaignPiecePage />);
+    shows("Hello");
+    expect(queryByRole(document.body, "textbox")).toBeNull();
+    for (const name of ["archive", "campaignGenerateFiles", /^name/]) noButton(name);
+  });
+
+  it("reads a piece whose template is gone, without offering to change it", async () => {
+    stored.piece = piece({ en: text({ slogan: "Old words" }) }, { templateId: "retired" });
+    await open(<CampaignPiecePage />);
+    shows("apiError_campaign_template_unknown");
+    shows("Old words");
+    noButton("campaignGenerateFiles");
+  });
+});
+
+describe("a piece that changes while someone writes (#1420)", () => {
+  const theirs = () =>
+    piece({ en: text({ headline: "Theirs", sponsor: "Example Labs" }) }, { number: 2 });
+  /** Someone else changes the API's side, and the next save is refused. */
+  async function refused(code: string, change: object, details = {}) {
+    await open(<CampaignPiecePage />);
+    await write("campaignField_headline", "Mine");
+    Object.assign(stored, change);
+    post.mockRejectedValueOnce(refusal(code, details));
+    await save();
+    expect(input("campaignField_headline").value).toBe("Mine");
+  }
+
+  it("takes a newer version by itself only when nothing was written", async () => {
+    await open(<CampaignPiecePage />);
+    patch.mockRejectedValue(refusal("campaign_piece_changed"));
+    stored.piece = theirs();
+    await press("name: Example Labs");
+    await act(async () => person.user.type(input("name"), " 2{Enter}"));
+    expect(input("campaignField_headline").value).toBe("Theirs");
+    hides(/campaignPieceConflict/);
+  });
+
+  it("saves mine on top of theirs", async () => {
+    await refused("campaign_piece_changed", { piece: theirs() });
+    shows("campaignPieceConflict Alba Rey 2");
+    expect(document.querySelector("[data-shortcut-save]")?.hasAttribute("disabled")).toBe(true);
+    const mine = { en: text({ headline: "Mine", sponsor: "Example Labs" }) };
+    post.mockResolvedValue(piece(mine, { number: 3 }));
+    await press("campaignPieceKeepMine");
+    expect(lastPost()[1]).toMatchObject({ basedOn: 2, content: mine });
+    hides(/campaignPieceConflict/);
+  });
+
+  it("discards mine only after confirming it", async () => {
+    await refused("campaign_piece_changed", { piece: theirs() });
+    person.discard = false;
+    await press("campaignPieceUseTheirs");
+    expect(input("campaignField_headline").value).toBe("Mine");
+    person.discard = true;
+    await press("campaignPieceUseTheirs");
+    expect(input("campaignField_headline").value).toBe("Theirs");
+    hides(/campaignPieceConflict/);
+  });
+
+  it.each([
+    [
+      "campaign",
+      "campaign_archived",
+      { campaign: campaign("archived") },
+      "campaignRestore",
+      "/api/campaigns/7/restore",
+      campaign(),
+    ],
+    [
+      "piece",
+      "campaign_piece_archived",
+      { piece: piece(undefined, { status: "archived" }) },
+      "campaignPieceRestore",
+      "/api/campaigns/7/pieces/3/restore",
+      piece(),
+    ],
+  ] as const)("restores an archived %s and keeps the text to save it", async (...args) => {
+    const [, code, change, action, path, restored] = args;
+    await refused(code, change);
+    post.mockResolvedValueOnce(restored);
+    await press(action);
+    expect(lastPost()[0]).toBe(path);
+    hides("campaignRestoreToSave");
+    hides(`apiError_${code}`);
+    post.mockResolvedValueOnce(theirs());
+    await save();
+    expect(lastPost()[1]).toMatchObject({ content: { en: { fields: { headline: "Mine" } } } });
+  });
+
+  it("saves with a template newer than this page, then asks to reload it", async () => {
+    await refused("campaign_template_changed", {}, { currentVersion: 2 });
+    shows("campaignPieceTemplateChanged");
+    const mine = { en: text({ headline: "Mine", sponsor: "Example Labs" }) };
+    post.mockResolvedValue(piece(mine, { number: 2, template: 2 }));
+    await press("campaignPieceSaveWithTemplate");
+    expect(lastPost()[1]).toMatchObject({ templateVersion: 2, content: mine });
+    hides("campaignPieceTemplateChanged");
+    shows("campaignPieceOldPage");
+  });
+
+  it("starts from an old version on top of the latest one, also while in conflict", async () => {
+    stored.versions = { 1: piece().version, 2: theirs().version };
+    await refused("campaign_piece_changed", { piece: theirs() });
+    await press("versionHistory");
+    await press(/^campaignPieceVersion 1/);
+    await press("campaignPieceStartFromVersion");
+    expect(input("campaignField_headline").value).toBe("Hello");
+    hides(/campaignPieceConflict/);
+    post.mockResolvedValue(piece(undefined, { number: 3 }));
+    await save();
+    expect(lastPost()[1]).toMatchObject({ basedOn: 2 });
+  });
+});
+
+describe("images of a piece (#1420)", () => {
+  const picker = () => document.querySelector('input[type="file"]') as HTMLInputElement;
+
+  it("offers only uploaded images and puts the chosen one in the piece", async () => {
+    stored.assets = listOf(
+      image(21),
+      image(22, { kind: "video", fileName: "clip.mp4" }),
+      image(23, { origin: "generated", fileName: "made.png" }),
+    );
+    post.mockResolvedValue(piece());
+    await open(<CampaignPiecePage />);
+    await press("campaignChooseImage");
+    hides("clip.mp4");
+    hides("made.png");
+    await press("logo-21.png");
+    await save();
+    expect(lastPost()[1].content).toMatchObject({ en: { images: { logo: 21 } } });
+  });
+
+  it("uploads one and uses it, and refuses one too big without sending it", async () => {
+    vi.mocked(apiUpload).mockResolvedValue(image(30));
+    await open(<CampaignPiecePage />);
+    await press("campaignChooseImage");
+    const big = new File(["x"], "big.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 6 * 1024 * 1024 });
+    await act(async () => person.user.upload(picker(), big));
+    shows("fileTooLarge 5");
+    expect(apiUpload).not.toHaveBeenCalled();
+    await act(async () =>
+      person.user.upload(picker(), new File(["x"], "a.png", { type: "image/png" })),
+    );
+    expect(vi.mocked(apiUpload).mock.calls[0][0]).toBe("/api/campaigns/7/assets");
+    expect(getByRole(document.body, "img", { name: "campaignImage_logo" })).toBeTruthy();
+  });
+});
+
+describe("files of a piece (#1420)", () => {
+  const generate = async () => {
+    await press("campaignGenerateFiles");
+    await choose("checkbox", /campaignFormat_square/);
+    await press("campaignGenerateCount 1");
+  };
+
+  it("asks for the chosen languages, formats and outputs of the saved version", async () => {
+    post.mockResolvedValue(listOf(file()));
+    await open(<CampaignPiecePage />);
+    await generate();
+    expect(lastPost()).toEqual([
+      "/api/campaigns/7/pieces/3/versions/1/renders",
+      { languages: ["en"], formats: ["square"], outputs: ["png"] },
+    ]);
+  });
+
+  it("waits for the changes to be saved", async () => {
+    await open(<CampaignPiecePage />);
+    await write("campaignField_headline", "Mine");
+    expect(button("campaignGenerateFiles").hasAttribute("disabled")).toBe(true);
+    shows("campaignFilesSaveFirst");
+  });
+
+  it("follows the progress live, to the file", async () => {
+    stored.renders = listOf(file());
+    await open(<CampaignPiecePage />);
+    shows("campaignFileQueued");
+    expect(view.live.scope).toBe("campaigns");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const event = async (change: Partial<CampaignRender>) => {
+      stored.renders = listOf(file(change));
+      await act(async () => {
+        view.live.notify();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+    };
+    try {
+      await event({ status: "running", progress: 40 });
+      const bar = getByRole(dom.container, "progressbar");
+      expect(bar.getAttribute("aria-valuenow")).toBe("40");
+      await event({ status: "succeeded", progress: 100, assetId: 50 });
+    } finally {
+      vi.useRealTimers();
+    }
+    shows("campaignFileReady");
+    await press(/^campaignDownloadFile/);
+    expect(vi.mocked(apiDownload).mock.calls[0][0]).toBe("/api/campaigns/7/assets/50/file");
+  });
+
+  it("cancels one that has not finished", async () => {
+    stored.renders = listOf(file());
+    post.mockResolvedValue(file({ status: "canceled" }));
+    await open(<CampaignPiecePage />);
+    stored.renders = listOf(file({ status: "canceled" }));
+    await press(/^campaignCancelFile/);
+    expect(lastPost()[0]).toBe("/api/campaigns/7/renders/11/cancel");
+    shows("campaignFileCanceled");
+  });
+
+  it("says why one failed and asks for just that one again", async () => {
+    stored.renders = listOf(file({ status: "failed", error: "campaign_render_timeout" }));
+    post.mockResolvedValue(listOf(file()));
+    await open(<CampaignPiecePage />);
+    shows("apiError_campaign_render_timeout");
+    await press(/^campaignGenerateAgain/);
+    expect(lastPost()[1]).toEqual({ languages: ["en"], formats: ["square"], outputs: ["png"] });
+  });
+
+  it("shows each problem in its language and field, until it is changed", async () => {
+    stored.piece = piece({ en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) });
+    const missing = { language: "gl", reason: "missing" };
+    const problems = [
+      { ...missing, part: "field", name: "sponsor" },
+      { ...missing, part: "image", name: "logo" },
+    ];
+    post.mockRejectedValue(refusal("campaign_render_invalid", { problems }, 400));
+    await open(<CampaignPiecePage />);
+    await press("campaignGenerateFiles");
+    await choose("checkbox", /campaignFormat_square/);
+    await press("campaignGenerateCount 2");
+    const tab = getByRole(document.body, "tab", { name: /GL.*campaignPieceProblems 2/ });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(getAllByRole(dom.container, "alert")).toHaveLength(2);
+    await vi.waitFor(() =>
+      expect(document.activeElement?.id).toBe(input("campaignField_sponsor").id),
+    );
+    await write("campaignField_sponsor", "Example Labs");
+    expect(getAllByRole(dom.container, "alert")).toHaveLength(1);
+  });
+
+  it("explains calmly that this server cannot generate files", async () => {
+    post.mockRejectedValue(refusal("campaign_render_not_configured", {}, 503));
+    await open(<CampaignPiecePage />);
+    await generate();
+    shows("campaignRenderNotConfigured");
+    expect(queryByRole(document.body, "alert")).toBeNull();
+    noButton("campaignGenerateFiles");
+  });
+
+  it("keeps the panel and the choice when there are too many in the queue", async () => {
+    post.mockRejectedValue(refusal("campaign_render_limit"));
+    await open(<CampaignPiecePage />);
+    await generate();
+    expect(getByRole(document.body, "alert").textContent).toBe("apiError_campaign_render_limit");
+    expect(button("campaignGenerateCount 1")).toBeTruthy();
+  });
+
+  it("leaves someone without permission to render only the finished files", async () => {
+    view.caps = new Set([CAPABILITIES.CAMPAIGNS_READ, CAPABILITIES.CAMPAIGNS_WRITE]);
+    stored.renders = listOf(file(), file({ id: 12, status: "succeeded", assetId: 50 }));
+    await open(<CampaignPiecePage />);
+    noButton("campaignGenerateFiles");
+    noButton(/^campaignCancelFile/);
+    expect(button(/^campaignDownloadFile/)).toBeTruthy();
+  });
+});
