@@ -35,6 +35,7 @@ jest.mock("./scanner-sync", () => ({
       activityStates: [],
     },
     localError: null,
+    pendingSave: null,
   }),
 }));
 
@@ -100,6 +101,64 @@ describe("useScannerSync (shared store across mounted screens)", () => {
 
     await first.unmount();
     await second.unmount();
+  });
+
+  describe("a slow save (#2004)", () => {
+    const syncResult = (
+      localError: Error | null,
+      pendingSave: Promise<Error | null> | null = null,
+    ) => ({
+      snapshot: { generatedAt: "t", people: [], activities: [], activityStates: [] },
+      localError,
+      pendingSave,
+    });
+
+    it("does not warn while it runs, and warns if it ends up failing", async () => {
+      let end!: (error: Error | null) => void;
+      const save = new Promise<Error | null>((resolve) => {
+        end = resolve;
+      });
+      mockSynchronizeScanner.mockResolvedValueOnce(syncResult(null, save));
+      const { result, unmount } = await renderHook(() => useScannerSync());
+      expect(result.current.serverSnapshot).not.toBeNull();
+      expect(result.current.localError).toBeNull();
+
+      await act(async () => end(new Error("disk full")));
+      expect(result.current.localError?.message).toBe("disk full");
+      await unmount();
+    });
+
+    it("clears an earlier warning by itself when it finishes", async () => {
+      let end!: (error: Error | null) => void;
+      const save = new Promise<Error | null>((resolve) => {
+        end = resolve;
+      });
+      mockSynchronizeScanner
+        .mockResolvedValueOnce(syncResult(new Error("disk full")))
+        .mockResolvedValueOnce(syncResult(null, save));
+      const { result, unmount } = await renderHook(() => useScannerSync());
+      await act(async () => void (await result.current.sync()));
+      expect(result.current.localError?.message).toBe("disk full");
+
+      await act(async () => end(null));
+      expect(result.current.localError).toBeNull();
+      await unmount();
+    });
+
+    it("does not let an old save clear a newer failure", async () => {
+      let end!: (error: Error | null) => void;
+      const save = new Promise<Error | null>((resolve) => {
+        end = resolve;
+      });
+      mockSynchronizeScanner
+        .mockResolvedValueOnce(syncResult(null, save))
+        .mockResolvedValueOnce(syncResult(new Error("queue locked")));
+      const { result, unmount } = await renderHook(() => useScannerSync());
+      await act(async () => void (await result.current.sync()));
+      await act(async () => end(null));
+      expect(result.current.localError?.message).toBe("queue locked");
+      await unmount();
+    });
   });
 
   it("keeps syncing while at least one screen is still mounted, and stops once all unmount", async () => {

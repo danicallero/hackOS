@@ -63,7 +63,7 @@ export function CategoryManager() {
       await action();
       expireServerStatePrefix(["helpdesk", "topics"]);
       toast.success(success, { compactTitle: toastTitle });
-      load();
+      void load();
       return true;
     } catch (cause) {
       toast.error(apiErrorText(cause, t, failure), toastTitle);

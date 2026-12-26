@@ -122,6 +122,39 @@ const QUEUE = {
   shared: false,
   evaluationStarted: false,
 };
+const EVENT_DATES = {
+  name: "HackUDC",
+  timezone: "Europe/Madrid",
+  showStartCountdown: false,
+  eventReminder: null,
+  eventStartsAt: "2027-02-26T16:00:00.000Z",
+  eventEndsAt: "2027-02-28T17:00:00.000Z",
+  presenceAutoEntryAt: null,
+  hackingStartsAt: "2027-02-26T20:00:00.000Z",
+  hackingEndsAt: "2027-02-28T08:00:00.000Z",
+  projectDraftsOpenAt: null,
+  projectSubmissionsCloseAt: null,
+  projectGalleryOpensAt: null,
+  judgingStartsAt: null,
+  judgingEndsAt: null,
+  applications: [],
+};
+const timing = { value: 60, default: 60 };
+const LIVE_ACTIVITIES = {
+  maxConcurrent: 2,
+  leadMinutes: 15,
+  defaultLeadMinutes: 15,
+  timings: {
+    deadlineLead: timing,
+    deadlineClosing: timing,
+    accreditationLead: timing,
+    accreditationTail: timing,
+  },
+  roles: [{ id: 1, name: "Staff" }],
+  kinds: ["activity", "attendee_activity", "queue", "accreditation", "deadline"].map(
+    (kind, priority) => ({ kind, priority, enabled: true, roleIds: [1], requiredCapability: null }),
+  ),
+};
 const twice = <T extends { id: number }>(first: T, change: Partial<T>) => [
   first,
   { ...first, id: 2, ...change },
@@ -273,6 +306,33 @@ for (const width of [390, 1280])
       await page.goto("/my-applications");
       const row = page.locator("main li").filter({ hasText: "Participants" });
       await expectFullWash(page, row.getByRole("link"), [row.getByRole("button")]);
+    });
+
+    test("the rows that fold in the event settings", async ({ page }) => {
+      await stub(page, [CAPABILITIES.EVENT_MANAGE], {
+        "/api/event/dates": EVENT_DATES,
+        "/api/notifications/automation": {
+          scheduleRemindersEnabled: false,
+          scheduleReminderLeadMinutes: 15,
+          defaultScheduleReminderLeadMinutes: 15,
+        },
+        "/api/live-activities/settings": LIVE_ACTIVITIES,
+      });
+      await page.goto("/settings/event?tab=dates");
+      const date = page.locator("#date-eventStartsAt");
+      await expectFullWash(page, date);
+      await date.click();
+      await expect(date).toHaveAttribute("aria-expanded", "true");
+      await expectFullWash(page, date);
+      await page.goto("/settings/event?tab=notifications");
+      const kind = page
+        .locator("main li")
+        .filter({ has: page.locator("[aria-expanded]") })
+        .first();
+      await expectFullWash(page, kind.locator("[aria-expanded]"), [
+        kind.getByRole("button", { name: /reorder/i }),
+        kind.getByRole("switch"),
+      ]);
     });
 
     test("the documented rows", async ({ page }) => {

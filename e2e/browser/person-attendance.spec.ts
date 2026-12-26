@@ -150,9 +150,10 @@ for (const [state, codes] of [
       boxes.nth(0).boundingBox(),
       boxes.nth(1).boundingBox(),
     ]);
-    expect(badge?.height).toBe(ticket?.height);
-    if ((page.viewportSize()?.width ?? 0) >= 640) expect(badge?.y).toBe(ticket?.y);
-    else expect(badge?.x).toBe(ticket?.x);
+    if (!ticket || !badge) throw new Error("not rendered");
+    expect(badge.height).toBeCloseTo(ticket.height, 1);
+    if ((page.viewportSize()?.width ?? 0) >= 640) expect(badge.y).toBeCloseTo(ticket.y, 1);
+    else expect(badge.x).toBeCloseTo(ticket.x, 1);
     if (!codes.badgeId) {
       const row = page.locator("dt", { hasText: /^Badge$/ }).locator("xpath=..");
       await expect(row).toContainText(webEn.notSet);

@@ -60,7 +60,7 @@ describe("pane header options (H55)", () => {
 
   it("gives every trailing action its own glass circle, with a gap between", () => {
     const status = queueStatusBarItem({
-      health: { attention: 0, saved: 0 },
+      health: { needsAttention: false, saved: 0 },
       label: "Ready",
       onPress: jest.fn(),
     });
@@ -68,7 +68,7 @@ describe("pane header options (H55)", () => {
       accessibilityLabel: "Filter",
       active: false,
       onSelect: jest.fn(),
-      rows: [{ id: "all", label: "All", selected: true }],
+      items: [{ id: "all", label: "All", selected: true }],
     });
     const items = paneRootHeaderOptions({ title: "x", trailing: [filter, status] })
       .unstable_headerRightItems()
@@ -88,7 +88,7 @@ describe("pane header options (H55)", () => {
     const onPress = jest.fn();
     // The symbol never changes; the badge carries the queue state.
     const status = queueStatusBarItem({
-      health: { attention: 1, saved: 3 },
+      health: { needsAttention: true, saved: 3 },
       label: "Attention",
       onPress,
     });
@@ -99,8 +99,8 @@ describe("pane header options (H55)", () => {
       badge: { value: "!" },
     });
     expect(
-      queueStatusBarItem({ health: { attention: 0, saved: 3 }, label: "Ready", onPress }).badge
-        ?.value,
+      queueStatusBarItem({ health: { needsAttention: false, saved: 3 }, label: "Ready", onPress })
+        .badge?.value,
     ).toBe("3");
     status.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -110,7 +110,7 @@ describe("pane header options (H55)", () => {
       accessibilityLabel: "Filter",
       active: true,
       onSelect,
-      rows: [
+      items: [
         { id: "all", label: "All", selected: false },
         { id: "role:Staff", label: "Staff", selected: true },
       ],
@@ -121,7 +121,7 @@ describe("pane header options (H55)", () => {
     actions[1]?.onPress();
     expect(onSelect).toHaveBeenCalledWith("role:Staff");
     const idle = queueStatusBarItem({
-      health: { attention: 0, saved: 0 },
+      health: { needsAttention: false, saved: 0 },
       label: "Ready",
       onPress,
     });
@@ -134,7 +134,7 @@ describe("pane header options (H55)", () => {
     expect(statusShowsLabel(STATUS_LABEL_MIN_PANE_WIDTH - 1, false)).toBe(false);
     expect(statusShowsLabel(900, true)).toBe(false);
     const wide = queueStatusBarItem({
-      health: { attention: 0, saved: 0 },
+      health: { needsAttention: false, saved: 0 },
       label: "Ready",
       onPress: jest.fn(),
       showLabel: true,

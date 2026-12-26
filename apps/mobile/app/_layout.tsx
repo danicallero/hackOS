@@ -1,6 +1,6 @@
 import { EVENTS } from "@hackos/shared/events";
 import { useFonts } from "expo-font";
-import { type Href, usePathname, useRootNavigationState, useRouter } from "expo-router";
+import { type Href, useRootNavigationState, useRouter } from "expo-router";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-navigation";
 import { Stack } from "expo-router/stack";
 import * as SplashScreen from "expo-splash-screen";
@@ -16,55 +16,37 @@ import { AlertHost } from "@/components/alert-host";
 import { AppBackGesture } from "@/components/app-back-gesture";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { LanguageSync } from "@/components/language-sync";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
 import {
   glassSheetOptions,
   helpSheetOptions,
   nativeStackScreenOptions,
-  sheetPresentation,
   transparentDetailHeaderOptions,
 } from "@/components/navigation";
+import { OnboardingPrompts } from "@/components/onboarding-prompts";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
 import { SessionState } from "@/components/session-state";
+import { SystemBars } from "@/components/system-bars";
 import { UpgradeRequiredScreen } from "@/components/upgrade-required-screen";
 import { useColorScheme } from "@/components/useColorScheme";
 import { ApiModeProvider, useApiMode } from "@/lib/api-mode";
 import { signOut } from "@/lib/auth-client";
 import { collectCompanyTagHref, takePendingCompanyTag } from "@/lib/company-tag-link";
-import { isSupportedLanguage, LocaleProvider, useLocale } from "@/lib/i18n";
+import { LocaleProvider, useLocale } from "@/lib/i18n";
 import { useLiveActivities } from "@/lib/live-activities/use-live-activities";
 import { useMaintenancePhase } from "@/lib/maintenance";
 import { MeProvider, useMeContext } from "@/lib/me-context";
 import { canEnterMobileApp, isMobileAccessDenied } from "@/lib/mobile-access";
 import { setNfcShield } from "@/lib/nfc-reader";
-import {
-  NOTIFICATION_ONBOARDING_PATH,
-  shouldPresentNotificationOnboarding,
-} from "@/lib/notification-onboarding";
-import {
-  setNotificationPermissionGate,
-  useNotificationPermissionGate,
-} from "@/lib/notification-permission-gate";
+import { useNotificationPermissionGate } from "@/lib/notification-permission-gate";
 import { setupNotificationListeners } from "@/lib/notifications-setup";
-import {
-  journeySteps,
-  type LocalOnboarding,
-  ONBOARDING_PATH,
-  type OnboardingJourney,
-  readLocalOnboarding,
-  readOnboarding,
-  shouldPresentOnboarding,
-} from "@/lib/onboarding-journey";
-import {
-  PROFILE_TASKS_PATH,
-  promptableProfileTasks,
-  shouldPresentProfileTasks,
-} from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
 import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
 import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
 import { retryPendingRosterWipe } from "@/lib/storage-usage";
@@ -77,11 +59,13 @@ import { warmWalletCache } from "@/lib/wallet-cache";
 import { colors, navigationCanvas, radius, type } from "@/theme";
 import { useOrientationPolicy } from "@/theme/screen-orientation";
 
-export { ErrorBoundary } from "expo-router";
+export { ErrorBoundary } from "@/components/app-error-screen";
 
 import { zIndex } from "@/theme/tokens";
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch((cause) =>
+  console.warn("Could not hold the splash screen", cause),
+);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -106,7 +90,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded) {
-      SplashScreen.hideAsync();
+      SplashScreen.hideAsync().catch((cause) =>
+        console.warn("Could not hide the splash screen", cause),
+      );
     }
   }, [loaded]);
 
@@ -116,6 +102,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <SystemBars />
       <LocaleProvider>
         <ApiModeProvider>
           <RootLayoutSession />
@@ -135,7 +122,7 @@ export default function RootLayout() {
 function StacklessScreen({ children }: { children: ReactNode }) {
   const sideInsets = useSideInsets();
   return (
-    <AdaptiveFrame fill padSides={false}>
+    <AdaptiveFrame padSides={false}>
       <View
         style={{
           backgroundColor: colors.background,
@@ -200,7 +187,7 @@ function RootLayoutSessionContents() {
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
-      <AdaptiveFrame fill={!authenticated} padSides={false}>
+      <AdaptiveFrame padSides={false}>
         <AppBackGesture>
           <RootLayoutNav
             authenticated={authenticated}
@@ -288,16 +275,6 @@ function PersonalEventStream({ authenticated }: { authenticated: boolean }) {
       },
     });
   }, [enabled, me?.id, scheduleRefresh]);
-  return null;
-}
-
-/** H7 */
-function LanguageSync() {
-  const { me } = useMeContext();
-  const { setLanguage } = useLocale();
-  useEffect(() => {
-    if (me && isSupportedLanguage(me.language)) setLanguage(me.language);
-  }, [me, setLanguage]);
   return null;
 }
 
@@ -435,182 +412,6 @@ function NotificationListeners() {
   return null;
 }
 
-function useForeground(): boolean {
-  const [foreground, setForeground] = useState(AppState.currentState === "active");
-  useEffect(() => {
-    const update = (state: string) => setForeground(state === "active");
-    update(AppState.currentState);
-    const subscription = AppState.addEventListener("change", update);
-    return () => subscription.remove();
-  }, []);
-  return foreground;
-}
-
-/**
- * One first-entry prompt at a time. The onboarding journey goes first and covers food,
- * attendance and notifications; the older sheets only serve what it does not (a new RSVP
- * offer or email choice later on), and wait until the journey has been read.
- */
-function OnboardingPrompts({
-  authenticated,
-  sessionPending,
-}: {
-  authenticated: boolean;
-  sessionPending: boolean;
-}) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { me, offline } = useMeContext();
-  const navigationState = useRootNavigationState();
-  const [journey, setJourney] = useState<OnboardingJourney | null | "failed">(null);
-  const [local, setLocal] = useState<LocalOnboarding | null>(null);
-  const foreground = useForeground();
-  const entitled = authenticated && Boolean(me?.hasEventAccess) && !offline;
-  const meId = me?.id;
-
-  useEffect(() => {
-    if (!entitled || meId === undefined) return;
-    let active = true;
-    Promise.all([readOnboarding(), readLocalOnboarding(meId)])
-      .then(([next, answers]) => {
-        if (!active) return;
-        setLocal(answers);
-        setJourney(next);
-      })
-      // A failed read never blocks the older sheets: the journey is optional.
-      .catch(() => active && setJourney("failed"));
-    return () => {
-      active = false;
-    };
-  }, [entitled, meId]);
-
-  const steps = journeySteps(journey === "failed" ? null : journey, me, local);
-  const journeyRead = journey !== null;
-  const asksNotifications = steps.includes("notifications");
-  useEffect(() => {
-    if (!entitled) return;
-    setNotificationPermissionGate(
-      !journeyRead ? "unknown" : asksNotifications ? "onboarding" : "free",
-    );
-  }, [entitled, journeyRead, asksNotifications]);
-  const present =
-    authenticated &&
-    shouldPresentOnboarding({
-      me,
-      offline,
-      navigationReady: Boolean(navigationState?.key),
-      sessionPending,
-      foreground,
-      pathname,
-      steps,
-    });
-  const requestedFrom = useRef<string | null>(null);
-  useEffect(() => {
-    if (!present || requestedFrom.current === pathname) return;
-    requestedFrom.current = pathname;
-    router.push(ONBOARDING_PATH);
-  }, [pathname, present, router]);
-  useEffect(() => {
-    if (requestedFrom.current !== pathname) requestedFrom.current = null;
-  }, [pathname]);
-
-  // Until the journey is read (or while it still has steps) the older sheets stay quiet. The
-  // email sheet only stands in for a journey that cannot be read: its step already asked.
-  const olderSheets = journey !== null && steps.length === 0;
-  if (!olderSheets) return null;
-  return (
-    <>
-      <ProfileTasksPrompt authenticated={authenticated} sessionPending={sessionPending} />
-      {journey === "failed" ? (
-        <NotificationOnboardingPrompt
-          authenticated={authenticated}
-          sessionPending={sessionPending}
-        />
-      ) : null}
-    </>
-  );
-}
-
-/**
- * #933: once per session after a fresh /api/me, never over a scanner.
- */
-function ProfileTasksPrompt({
-  authenticated,
-  sessionPending,
-}: {
-  authenticated: boolean;
-  sessionPending: boolean;
-}) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { me, offline } = useMeContext();
-  const navigationState = useRootNavigationState();
-  const present =
-    authenticated &&
-    shouldPresentProfileTasks({
-      me,
-      offline,
-      navigationReady: Boolean(navigationState?.key),
-      sessionPending,
-      pathname,
-    });
-  const tasks = me ? promptableProfileTasks(me).join(",") : "";
-  // Only guards the frames between push and the route change, not the session.
-  const requestedFrom = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!present || requestedFrom.current === pathname) return;
-    requestedFrom.current = pathname;
-    router.push({ pathname: PROFILE_TASKS_PATH, params: { tasks } });
-  }, [pathname, present, router, tasks]);
-
-  useEffect(() => {
-    if (requestedFrom.current !== pathname) requestedFrom.current = null;
-  }, [pathname]);
-
-  return null;
-}
-
-/** H51: once per session, after the profile sheet and never over a scanner. */
-function NotificationOnboardingPrompt({
-  authenticated,
-  sessionPending,
-}: {
-  authenticated: boolean;
-  sessionPending: boolean;
-}) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { me, offline } = useMeContext();
-  const navigationState = useRootNavigationState();
-  const base = {
-    me,
-    offline,
-    navigationReady: Boolean(navigationState?.key),
-    sessionPending,
-    pathname,
-  };
-  const present =
-    authenticated &&
-    shouldPresentNotificationOnboarding({
-      ...base,
-      profileTasksPending: shouldPresentProfileTasks(base),
-    });
-  const requestedFrom = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!present || requestedFrom.current === pathname) return;
-    requestedFrom.current = pathname;
-    router.push(NOTIFICATION_ONBOARDING_PATH);
-  }, [pathname, present, router]);
-
-  useEffect(() => {
-    if (requestedFrom.current !== pathname) requestedFrom.current = null;
-  }, [pathname]);
-
-  return null;
-}
-
 /**
  * #935: a company-tag link opened while signed out (`app/s/[code].tsx`) is
  * collected once the account may enter the app.
@@ -697,6 +498,9 @@ function RootLayoutNav({
   const safeInsets = useSideInsets();
   const { refetch } = useMeContext();
   const showRestoringSession = useDelayedVisibility(!me && loading, 500);
+  const accessDenied =
+    isMobileAccessDenied(authenticated, me?.hasEventAccess) && !helperAccess.eligible;
+  const showCheckingAccess = useDelayedVisibility(accessDenied && !helperAccess.error, 500);
   const canEnterApp = canEnterMobileApp(authenticated, me?.hasEventAccess);
   // One page color for every screen: the navigation theme canvas is a fixed black, so a screen
   // that paints nothing itself would show it (pitch black on Mac and iPad) beside the grouped page.
@@ -787,11 +591,15 @@ function RootLayoutNav({
   // Access is part of the navigation guard, not just an asynchronous sign-out
   // side effect. This prevents an ineligible account from mounting any event
   // screen during the frame(s) before MobileAccessGate revokes its session.
-  if (isMobileAccessDenied(authenticated, me?.hasEventAccess) && !helperAccess.eligible) {
-    if (helperAccess.error)
+  if (accessDenied) {
+    if (helperAccess.error || showCheckingAccess)
       return (
         <View style={[{ flex: 1 }, sidePadding]}>
-          <SessionState loading={false} error={helperAccess.error} onRetry={helperAccess.retry} />
+          <SessionState
+            loading={!helperAccess.error}
+            error={helperAccess.error}
+            onRetry={helperAccess.retry}
+          />
         </View>
       );
     return <View style={{ backgroundColor: colors.background, flex: 1 }} />;
@@ -830,6 +638,7 @@ function RootLayoutNav({
             // The page draws its own title on the onboarding's wash; the bar keeps only Back.
             options={washPageOptions}
           />
+          <Stack.Screen name="others/dietary" options={washPageOptions} />
           <Stack.Screen name="others/notification-settings/index" options={washPageOptions} />
           <Stack.Screen name="others/notification-settings/[category]" options={washPageOptions} />
           <Stack.Screen
@@ -844,10 +653,6 @@ function RootLayoutNav({
           <Stack.Screen name="others/statistics" options={washPageOptions} />
           <Stack.Screen name="others/stands" options={{ ...largeTitle, title: t("standsTitle") }} />
           <Stack.Screen name="others/stand/[id]" options={{ ...largeTitle, title: "" }} />
-          <Stack.Screen
-            name="others/sync-queue"
-            options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
-          />
           <Stack.Screen name="others/storage" options={washPageOptions} />
           <Stack.Screen name="others/legal" options={washPageOptions} />
           <Stack.Screen
@@ -857,7 +662,10 @@ function RootLayoutNav({
           <Stack.Screen name="others/licenses/[name]" options={compactTitle} />
           <Stack.Screen name="others/delete-account" options={washPageOptions} />
           <Stack.Screen name="others/person/[id]" options={profileOptions} />
-          <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
+          <Stack.Screen
+            name="others/person/presence/[id]"
+            options={transparentDetailHeaderOptions}
+          />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
             <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
@@ -865,14 +673,33 @@ function RootLayoutNav({
             <Stack.Screen name="help-desk/new-request" options={formCardOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
+            <Stack.Screen
+              name="activities/[id]"
+              options={{
+                ...fixedScrollHeaderOptions(t("scannerScanActivity")),
+                headerShown: isRealLiquidGlassAvailable(),
+                headerBackVisible: false,
+              }}
+            />
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
             <Stack.Screen name="activities/person/[id]" options={profileOptions} />
-            <Stack.Screen name="activities/person/presence/[id]" options={profileOptions} />
+            <Stack.Screen
+              name="activities/person/presence/[id]"
+              options={transparentDetailHeaderOptions}
+            />
           </Stack.Protected>
           <Stack.Protected guard={isOperator(capabilities)}>
             <Stack.Screen name="scan/people/index" options={scannerDirectory} />
             <Stack.Screen name="scan/person/[id]" options={profileOptions} />
-            <Stack.Screen name="scan/person/presence/[id]" options={profileOptions} />
+            <Stack.Screen
+              name="scan/person/presence/[id]"
+              options={transparentDetailHeaderOptions}
+            />
+            <Stack.Screen
+              name="scan/sync-queue"
+              options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
+            />
+            <Stack.Screen name="scan/scan-log" options={largeTitle} />
           </Stack.Protected>
           <Stack.Screen
             name="projects"
@@ -900,10 +727,6 @@ function RootLayoutNav({
               ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
-          />
-          <Stack.Screen
-            name="profile-tasks"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
           />
           <Stack.Screen name="onboarding" options={onboardingOptions} />
           <Stack.Screen name="notification-onboarding" options={onboardingOptions} />
