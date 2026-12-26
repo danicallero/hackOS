@@ -2,6 +2,7 @@ import type { Language } from "@hackos/shared/locale";
 import {
   filledLanguages,
   TRANSLATION_SOURCE_ORDER,
+  type TranslationChange,
   type TranslationDrafts,
 } from "@hackos/shared/translation";
 import { useCallback, useState } from "react";
@@ -15,6 +16,7 @@ import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import {
   type ReviewedText,
   type ReviewText,
@@ -41,6 +43,8 @@ interface TargetText {
   draft: string;
   isOutdated: boolean;
   isApproved: boolean;
+  /** Someone typed it here, so it may take the place of a written text. */
+  isTyped: boolean;
 }
 
 /** An outdated text left as it is can be approved too: someone checked that it still fits. */
@@ -150,6 +154,8 @@ function TargetRow({
           </Text>
           {item.isApproved && !isPending(item) ? (
             <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
+          ) : item.isOutdated ? (
+            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationOutdated")}</Text>
           ) : null}
         </View>
         <InkTextInput
@@ -224,6 +230,8 @@ export function TranslationReviewSheet({
   texts,
   drafts,
   tint,
+  keepsWritten = false,
+  onSave,
   onApply,
   onClose,
 }: {
@@ -232,20 +240,32 @@ export function TranslationReviewSheet({
   drafts: TranslationDrafts;
   /** The wash of the form that opened it, when it has one. */
   tint?: string;
+  /** The button for all leaves out what would replace a written text: that one is approved alone. */
+  keepsWritten?: boolean;
+  /** For a record already saved: approving saves there, and what is left can wait. */
+  onSave?: (changes: TranslationChange[]) => Promise<unknown>;
   onApply: (approved: ReviewedText[]) => void;
   onClose: () => void;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const [requested] = useState(() =>
     texts.filter((text) => filledLanguages(text.values).length > 0),
   );
   const [targets, setTargets] = useState<TargetText[] | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const read = useCallback(() => drafts.load(requested, suggestTranslations), [drafts, requested]);
-  const suggestions = useRead(read, (results) =>
+  const [partialError, setPartialError] = useState<Error | null>(null);
+  const read = useCallback(async () => {
+    setPartialError(null);
+    const { translations, error } = await drafts.loadEach(requested, suggestTranslations);
+    if (translations.length === 0 && error) throw error;
+    return { translations, error };
+  }, [drafts, requested]);
+  const suggestions = useRead(read, ({ translations, error }) => {
+    setPartialError(error ? toError(error) : null);
     setTargets(
-      results.flatMap(({ key, source, outdated, suggestions: suggested }) => {
+      translations.flatMap(({ key, source, outdated, suggestions: suggested }) => {
         const text = requested.find((item) => item.key === key);
         if (!text || !source) return [];
         return TRANSLATION_SOURCE_ORDER.filter((language) => language !== source).map((target) => ({
@@ -259,22 +279,29 @@ export function TranslationReviewSheet({
           draft: suggested[target] ?? text.values[target],
           isOutdated: outdated.includes(target),
           isApproved: false,
+          isTyped: false,
         }));
       }),
-    ),
-  );
+    );
+  });
+  const loadError = suggestions.error ?? partialError;
 
   async function approve(items: TargetText[]) {
     setSaving(true);
     try {
-      await recordReviewed(
-        items.map(({ source, sourceText, target, draft }) => ({
-          source,
-          sourceText,
-          target,
-          targetText: draft.trim(),
-        })),
-      );
+      const changes = items.map(({ key, source, sourceText, target, current, draft }) => ({
+        field: key,
+        source,
+        sourceText,
+        target,
+        previousText: current,
+        targetText: draft.trim(),
+      }));
+      if (onSave) await onSave(changes);
+      else
+        await recordReviewed(
+          changes.map(({ field: _field, previousText: _previous, ...pair }) => pair),
+        );
       onApply(items.map(({ key, target, draft }) => ({ key, target, text: draft.trim() })));
       setTargets(
         (current) =>
@@ -284,7 +311,7 @@ export function TranslationReviewSheet({
               : item,
           ) ?? null,
       );
-      if (items.length === ready.length) onClose();
+      if (items === ready || items.length === pending.length) onClose();
     } catch (cause) {
       showFailure(cause, t("couldNotApproveTranslation"), () => void approve(items));
     } finally {
@@ -301,7 +328,7 @@ export function TranslationReviewSheet({
         { ...text, source: item.source, retranslate: [item.target] },
       ]);
       const suggestion = result?.suggestions[item.target];
-      if (suggestion) write(item, suggestion);
+      if (suggestion) write(item, suggestion, false);
     } catch (cause) {
       showFailure(cause, apiErrorText(cause, t, t("couldNotTranslate")), () => {
         void retranslate(item);
@@ -311,27 +338,46 @@ export function TranslationReviewSheet({
     }
   }
 
-  function write({ id, key, target }: TargetText, draft: string) {
+  function write({ id, key, target }: TargetText, draft: string, isTyped: boolean) {
     drafts.write(key, target, draft);
     setTargets(
-      (current) => current?.map((item) => (item.id === id ? { ...item, draft } : item)) ?? null,
+      (current) =>
+        current?.map((item) => (item.id === id ? { ...item, draft, isTyped } : item)) ?? null,
     );
   }
-  const ready = (targets ?? []).filter(isPending);
+  const pending = (targets ?? []).filter(isPending);
+  const ready = keepsWritten
+    ? pending.filter((item) => item.current.trim() === "" || item.isTyped)
+    : pending;
 
-  const confirm = {
-    busy: saving,
-    ...(ready.length > 0
+  const later = { label: t(onSave ? "later" : "close"), onPress: onClose };
+  const confirm =
+    ready.length > 0
       ? {
-          label: t("approveAllTranslations", { count: String(ready.length) }),
+          busy: saving,
+          label: onSave
+            ? t("saveTranslations")
+            : t("approveAllTranslations", { count: String(ready.length) }),
           onPress: () => void approve(ready),
+          ...(onSave ? { secondary: later } : {}),
         }
-      : { label: t("close"), onPress: onClose }),
-  };
+      : {
+          ...(pending.length > 0 || targets === null ? later : { ...later, label: t("close") }),
+          busy: saving,
+        };
   const content = (
     <>
-      {suggestions.error ? (
-        <RequestFeedback error={suggestions.error} onRetry={suggestions.retry} />
+      {onSave ? (
+        <Text style={{ ...type.subhead, color: ink.secondaryLabel, paddingHorizontal: space.lg }}>
+          {t("savedMissingTranslations")}
+        </Text>
+      ) : null}
+      {loadError ? (
+        <RequestFeedback
+          error={loadError}
+          message={t("couldNotTranslate")}
+          onRetry={suggestions.retry}
+        />
       ) : targets === null ? (
         <RequestFeedback loading />
       ) : null}
@@ -346,7 +392,7 @@ export function TranslationReviewSheet({
                 key={item.id}
                 item={item}
                 disabled={saving}
-                onWrite={(draft) => write(item, draft)}
+                onWrite={(draft) => write(item, draft, draft.trim() !== item.current.trim())}
                 onRetranslate={() => void retranslate(item)}
                 onApprove={() => void approve([item])}
               />

@@ -90,12 +90,9 @@ const typeTitle = async (value: string) => {
 const chooseInMenu = async (role: string, name: string) => {
   await press(
     await until(() => {
-      const trigger = document.querySelector('[aria-haspopup="menu"][data-slot="button"]');
-      const button =
-        trigger ??
-        [...document.querySelectorAll("button")].find((candidate) =>
-          /^(Writing language|Idioma de escritura): /.test(candidate.textContent ?? ""),
-        );
+      const button = [...document.querySelectorAll("button")].find((candidate) =>
+        /^Título, Idioma de escritura: /.test(candidate.textContent ?? ""),
+      );
       if (!button) throw new Error("No writing-language menu");
       return button;
     }),

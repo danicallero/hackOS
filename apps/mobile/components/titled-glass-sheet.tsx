@@ -13,6 +13,8 @@ export interface SheetConfirm {
   label: string;
   busy?: boolean;
   onPress: () => void;
+  /** The way out without it, under the main button. */
+  secondary?: { label: string; onPress: () => void };
 }
 
 export function TitledGlassSheet({
@@ -38,12 +40,17 @@ export function TitledGlassSheet({
       <SheetScaffold
         title={title}
         onClose={onClose}
-        footerHeight={confirm ? ROW_MIN_HEIGHT : 0}
+        footerHeight={
+          confirm
+            ? ROW_MIN_HEIGHT * (confirm.secondary ? 2 : 1) + (confirm.secondary ? space.sm : 0)
+            : 0
+        }
         footer={
           confirm ? (
             <View
               style={{
                 bottom: Math.max(space.lg, insets.bottom),
+                gap: space.sm,
                 left: space.lg,
                 position: "absolute",
                 right: space.lg,
@@ -55,6 +62,13 @@ export function TitledGlassSheet({
                 busy={confirm.busy}
                 onPress={confirm.onPress}
               />
+              {confirm.secondary ? (
+                <ActionButton
+                  label={confirm.secondary.label}
+                  disabled={confirm.busy}
+                  onPress={confirm.secondary.onPress}
+                />
+              ) : null}
             </View>
           ) : null
         }
