@@ -16,6 +16,8 @@ import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
 
 import type { DeletedQueueEntryNotification } from "../queue/notify.js";
 
+import { detachFromAuditLog } from "./audit-trace.js";
+
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
 
 export async function guaranteedMinutesAtRemoval(
@@ -540,15 +542,25 @@ export async function scrubRelationships(
     [userId],
   );
 
-  // Actor attribution is sacrificed rather than kept as an identity bridge. Ids are matched only
+  // Entries about the person go; no identity bridge is kept. Ids are matched only
   // under user-reference keys: a bare number would hit unrelated rows.
   const idPattern = `"(userId|user_id|subjectUserId|subject_user_id|actorId|actor_id|targetId|target_id|authorId|author_id|judgeId|judge_id|staffId|staff_id|createdBy|created_by|assignedBy|assigned_by|setBy|set_by|linkedBy|linked_by|loggedBy|logged_by|scannedBy|scanned_by|requestedBy|requested_by|submittedBy|submitted_by|referrerUserId|referrer_user_id|directorId|director_id)"[[:space:]]*:[[:space:]]*("${userId}"|${userId})([,}])`;
   const memberIdsPattern = `"memberUserIds"[[:space:]]*:[^]]*(^|[,[])[[:space:]]*"?${userId}"?[[:space:]]*([,]])`;
   // Some producers put identifiers in composite entity ids. Names are not searched: common names
   // would delete unrelated rows.
-  const identityTokens = [...emails, user.dni]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => `%${value}%`);
+  const identifiers = [...emails, user.dni].filter((value): value is string => Boolean(value));
+  const identityTokens = identifiers.map((value) => `%${value}%`);
+  // The database refuses to delete or clean entries without it (H53).
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'on', true)`);
+  // Nothing a demo account did is worth keeping.
+  if (!user.is_test_account) {
+    await detachFromAuditLog(client, {
+      id: userId,
+      name: user.name,
+      surname: user.surname,
+      identifiers,
+    });
+  }
   await client.query(
     `WITH removed AS (DELETE FROM audit_log
       WHERE actor_id = $1 OR initiated_by = $1 OR subject_user_id = $1
@@ -594,6 +606,7 @@ export async function scrubRelationships(
       scheduleOwnerAuditEntityIds,
     ],
   );
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'off', true)`);
   await client.query(
     `DELETE FROM idempotency_keys
       WHERE (
