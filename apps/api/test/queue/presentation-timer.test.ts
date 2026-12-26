@@ -59,7 +59,6 @@ async function bringInWithTeamWaiting(schedule: { targetSeconds: number; minutes
     schedule.targetSeconds,
   ]);
   const waiting = await createRepoWithTeam();
-  await pool.query("UPDATE repos SET eligibility_override=true");
   await enqueueRepo(challenge, waiting.repoId, 2);
   await pool.query(
     "UPDATE queue_settings SET schedule_end_at=now()+make_interval(mins => $1) WHERE id=1",

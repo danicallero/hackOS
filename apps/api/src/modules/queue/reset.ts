@@ -221,7 +221,6 @@ export async function resetJudgingData(
       idempotencyParams,
     );
 
-    await client.query(`UPDATE rooms SET status = 'paused' WHERE ${IN_EDITION.rooms}`);
     await client.query(`
       INSERT INTO room_queue_state (room_id, is_paused)
       SELECT r.id, true
@@ -232,9 +231,8 @@ export async function resetJudgingData(
     `);
     await client.query(`
       UPDATE room_queue_state
-         SET is_paused = true,
-             started_at = NULL
-       WHERE ${IN_EDITION.roomChildren}
+         SET is_paused = true
+        WHERE ${IN_EDITION.roomChildren}
     `);
     await client.query(`
       UPDATE queue_settings
@@ -242,7 +240,6 @@ export async function resetJudgingData(
              schedule_start_at = NULL,
              schedule_end_at = NULL,
              pre_call_notification_eta_minutes = 10,
-             requeue_prompt_default = 'ask',
              called_too_long_threshold_minutes = 10
        WHERE id = 1
          AND current_edition() = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default')

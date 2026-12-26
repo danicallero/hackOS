@@ -848,11 +848,6 @@ async function deleteDiscardedResponse(
   actorId: number,
 ): Promise<void> {
   const { kept, discarded } = sides;
-  await client.query(
-    `UPDATE application_responses SET referrer_application_id = NULL
-      WHERE referrer_application_id = $1`,
-    [discarded.id],
-  );
   await client.query(`DELETE FROM applicant_reviews WHERE response_id = $1`, [discarded.id]);
   await client.query(`DELETE FROM application_responses WHERE id = $1`, [discarded.id]);
   await client.query(
