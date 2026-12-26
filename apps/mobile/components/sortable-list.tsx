@@ -53,7 +53,6 @@ export function SortableList<K extends string>({
   renderRow,
   handleText,
   separatorInset,
-  separateFirst = false,
   rowStyle,
   handleSide = "leading",
 }: {
@@ -63,7 +62,6 @@ export function SortableList<K extends string>({
   renderRow: (key: K) => ReactNode;
   handleText: (key: K, index: number) => SortableHandleText;
   separatorInset: number;
-  separateFirst?: boolean;
   rowStyle?: ViewStyle;
   handleSide?: "leading" | "trailing";
 }) {
@@ -97,7 +95,6 @@ export function SortableList<K extends string>({
           active={active}
           text={handleText(key, index)}
           separatorInset={separatorInset}
-          separateFirst={separateFirst}
           rowStyle={rowStyle}
           handleSide={handleSide}
           onMove={(delta) => onReorder(moveKey(keys, key, delta))}
@@ -120,7 +117,6 @@ function SortableRow({
   active,
   text,
   separatorInset,
-  separateFirst,
   rowStyle,
   handleSide,
   onMove,
@@ -136,7 +132,6 @@ function SortableRow({
   active: SharedValue<string | null>;
   text: SortableHandleText;
   separatorInset: number;
-  separateFirst: boolean;
   rowStyle?: ViewStyle;
   handleSide: "leading" | "trailing";
   onMove: (delta: number) => void;
@@ -200,7 +195,7 @@ function SortableRow({
     opacity: withTiming(active.value === id ? 1 : 0, { duration }),
   }));
   const separatorStyle = useAnimatedStyle(() => ({
-    opacity: (separateFirst || (slots.value[id] ?? 0) > 0) && active.value === null ? 1 : 0,
+    opacity: (slots.value[id] ?? 0) > 0 && active.value === null ? 1 : 0,
   }));
 
   function onAccessibilityAction(event: AccessibilityActionEvent) {

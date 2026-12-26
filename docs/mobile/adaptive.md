@@ -30,7 +30,7 @@ view controller): it needs a native rebuild and is a no-op in older development 
 
 ### Orientation
 
- `app.json` no longer locks portrait: the lock made Android
+`app.json` does not lock portrait: a lock there makes Android
 12L+ letterbox the app on an unfolded display and Android 16 ignores it there.
 `theme/screen-orientation.ts` (`expo-screen-orientation`) locks portrait while the
 *physical display's* smallest side is under 600 dp and its long side is at least 1.6
@@ -48,7 +48,10 @@ is rebuilt (the lookup fails soft).
 modal route). A sheet's content is capped at 720 dp on compact and medium windows and at
 960 dp on expanded ones. The root navigator always gets the whole window, in portrait too:
 navigation and backdrops belong at the display edge, and each screen caps its own reading
-column (`useParticipantLayout`, `useOperatorListColumn`). Schedule uses a proportional list beside
+column (`useParticipantLayout`; `useReadingColumn` for the tabs and the staff lists). Every list stops
+at the reading width, 720 dp and 960 dp on expanded windows, staff lists included: only a grid, which
+adds columns, fills the window. Where a list has a detail, the spare room is for the two side by side.
+Schedule uses a proportional list beside
 a detail column capped at 760 dp and aligned to the divider. The Scanner
 profile uses the same alignment and its photo hero spans the full pane.
 Company profiles, Help requests, the project editor and My queue center their
@@ -64,6 +67,9 @@ The Schedule, the Scanner and the project gallery are one `TwoPane` (`components
 keep clear. `TwoPane` draws the list, the hairline and the detail, or the placeholder while nothing
 is chosen; the list keeps its place in the tree at every width. A screen passes `nativeBars: false`
 where it has no native bar to give its panes (no Liquid Glass, iPad app on Mac).
+The list's title, Back, filter and search are in the list's bar, and the window's controls stand over the list
+only, so the detail's bar title starts on the line of its own content. While the detail scrolls, its bar
+is painted with its own wash and ends at the hairline.
 `scripts/check-patterns.mjs` rejects `listDetailLayout` in any other screen or component.
 
 #### Scanner list/detail
@@ -85,15 +91,15 @@ on the display. Standalone person routes
 keep the hidden native title as the back-chevron label.
 The meal/activity scan result shows the same photo. On iOS the pane is its own
 native stack (`components/pane-people-stack.ios.tsx`, an independent react-navigation tree):
-its root bar carries the title, role filter and sync status, `People` is pushed with the native
-large title, back item, integrated search and filter, and the route's header is hidden
+its root bar carries the role filter and sync status beside the title the page draws, `People` is pushed with the native
+back item, integrated search and filter over the same page the tab has, and the route's header is hidden
 (`headerShown: false`) because a native bar over the pane swallows touches on RN chrome drawn
 under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
-`lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
+`lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`).
 An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
 ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
 The scanner surface (`NfcScannerSurface`) doesn't scroll at the standard text sizes: it measures its
-own height and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
+own height, takes off the bar, the title and the tab bar, and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
 a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
 text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
 so the actions can always be reached (#1906). `useNativeBarClearance` gives `topInset`: beside a side
@@ -149,13 +155,17 @@ keeps horizontal bars on the inner display in portrait. On a foldable iPhone wit
 Liquid Glass, `modules/system-tab-bar`'s `SystemSideBar` hosts a `UITabBarController`
 over the whole window, so UIKit places the column around the camera: the direct tabs
 are `UITab`s, and the overflow is a separate prominent tab (iOS 27) whose `UIMenu`
-opens from it. It takes touches only on its tabs. The overflow's menu button must
+opens from it. It takes touches only on its tabs. The controller is attached and
+sized only at layout, never on entering the window, by autoresizing or to an empty size. A page
+covered while the phone unfolds comes back with its old size and grows in the same pass, and UIKit
+drops the column of a controller narrower than the window until the next resize (#1923). The overflow's menu button must
 already stand over that tab before the touch: a button moved there on press opens its
 menu in the window's top corner. It is used only while the system reports a vertical
 bar edge. Android, older systems and binaries without the module use the JS
 `VerticalTabBar` (symbol only, overflow circle underneath); the number of direct tabs
 follows the height left below the indicators (`routerTabBarVerticalBudget`).
-iPad and the iPad app on Mac keep bottom tabs as the window changes size. The
+iPad and the iPad app on Mac keep bottom tabs as the window changes size, and have no side column
+(`theme/fold-region.ts`), although a resized iPad window reports a bar edge. The
 Mac path ignores UIKit’s vertical-bar trait because it can promote the side-bar
 controller to a top tab bar that overlaps the screen header.
 Other iOS landscape windows at least 600 pt tall without a system column keep a 64 pt
@@ -173,8 +183,19 @@ finder pane beside the scanner keeps it.
 
  The iOS 26 close button dismisses the search controller and
 empties the field without a cancel or text-change event, so lists stayed filtered.
-`patches/react-native-screens@4.31.0.patch` reports the empty text when editing ends;
-keep it when upgrading until upstream does.
+`patches/react-native-screens@4.31.0.patch` reports the empty text when the controller is
+dismissed, also when the keyboard was already gone (#1908); keep it when upgrading until
+upstream does.
+
+### A search that changes header
+
+Schedule's search is in the route header on a narrow window and in the list pane's own on a wide one,
+so unfolding the Duo mid-search replaces the field, and a new one starts empty over a list that is
+still filtered (#1908). `headerSearchOptions` takes `getInitialText` for a screen that does this:
+`patches/expo-router@57.0.21.patch` opens the new field with that text, once its stack is on screen.
+A search collapsed into its button refuses the keyboard, so `focus` in the `react-native-screens`
+patch opens it through its controller.
+Screens that keep one header, such as Gallery, do not need it.
 
 ### System behavior kept
 
@@ -187,27 +208,24 @@ Insets come from `react-native-safe-area-context`, per edge.
 
  The navigation theme paints the same page background behind
 floating bars and sidebars, avoiding a visible seam with the navigation library's
-default canvas on iPad and Duo. Help desk, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
-(`lib/screen-header-options.ts`) with a fixed `SCREEN_TITLE` leading title and native soft
-scroll-edge blur: clear at rest, blurred under scrolling content, without a permanent material
-background. Their list stays first in the native descendant chain. The hidden native navigation title uses a measurement-only font size so it does not
-compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
-and My projects use automatic list insets, with their scroll view before toolbar
-portals in a full-height page container. The
-two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
-and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
+default canvas on iPad and Duo. Every page draws its own title
+([page titles](./ui.md#page-titles)) under `fixedScrollHeaderOptions`
+(`lib/screen-header-options.ts`): a transparent bar with the native soft
+scroll-edge blur, clear at rest and blurred under scrolling content, without a permanent material
+background. The scroll view stays first in the native descendant chain. The
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the filter menu
+and the native integrated search beside the title; the detail pane's bar holds the alerts and add
 items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
 visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
-position depends on a header height. Android and iPad on Mac keep per-column title bands, with
-`components/system-blur.tsx` (`expo-blur`, a native dependency) behind the detail title.
+position depends on a header height. Android and iPad on Mac draw the bar of each column.
 
 ### Fold and island (iOS 27.1)
 
  `modules/fold-region` reads `UIView.reservedRegions(kind:)`
 for the key window: `getPose()` asynchronously returns the fold, Dynamic Island and vertical-bar
-edge in window points; regions are `null` before iOS 27.1 or when none is active. The module emits
-pose changes and polls natively every 400 ms because moving the hinge changes neither window size
-nor traits. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
+edge in window points; regions are `null` before iOS 27.1 or when none is active. The module polls
+natively every 400 ms, because moving the hinge changes neither window size nor traits, and emits
+only a pose that changed. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
 so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's

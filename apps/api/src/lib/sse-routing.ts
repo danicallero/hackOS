@@ -47,15 +47,7 @@ const DOMAIN_RULES: readonly DomainRule[] = [
   ],
   // Sponsor-owned enterprises and challenges have their own authenticated
   // workspace topic; public-facing writes are mirrored separately.
-  [
-    underPath(
-      "/api/enterprises",
-      "/api/challenges",
-      "/api/invites/enterprise-links",
-      "/api/sponsor-pages",
-    ),
-    SSE_TOPICS.SPONSORS,
-  ],
+  [underPath("/api/enterprises", "/api/challenges", "/api/sponsor-pages"), SSE_TOPICS.SPONSORS],
   // These catalogs are maintained by logistics staff and consumed by the
   // application/profile/scanner read models (H7, H12, H22-H27).
   [
@@ -137,6 +129,8 @@ export function directoryMutationForPath(url: string): boolean {
     /^\/api\/users\/[^/]+\/anonymize$/.test(path) ||
     // H61: the helper profile edits the shared bio and the card's categories.
     path === "/api/me/helper-profile" ||
+    // H18: declining the public profile during onboarding withdraws it.
+    path === "/api/me/onboarding/networking" ||
     /^\/api\/users\/[^/]+$/.test(path) ||
     mutationDomainForPath(path) === SSE_TOPICS.PROJECTS ||
     path === "/api/challenges/visibility" ||

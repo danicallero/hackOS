@@ -105,7 +105,7 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
         )
       : run(
           () => logisticsApi.checkInUser({ userId: person.userId, badgeId, method: "manual" }),
-          t("badgeAssigned", { badgeId, name: personName(person) }),
+          t("badgeAssigned", { badgeId, name: personName(person, t) }),
           t("checkInFailed"),
         );
   const remove = () =>

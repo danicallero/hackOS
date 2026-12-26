@@ -9,17 +9,18 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useLanguageChoice } from "@/hooks/use-language-choice";
 import { languageName, useLocale } from "@/lib/i18n";
 import { LANGS } from "@/lib/locale";
 import type { Language } from "@/lib/types";
 
 /** The options of a menu, or of a submenu inside another one. */
 export function LanguageMenuItems() {
-  const { language, setLanguage } = useLocale();
+  const { language, chooseLanguage } = useLanguageChoice();
   return (
     <DropdownMenuRadioGroup
       value={language}
-      onValueChange={(value) => setLanguage(value as Language)}
+      onValueChange={(value) => chooseLanguage(value as Language)}
     >
       {LANGS.map((item) => (
         <DropdownMenuRadioItem key={item} value={item}>
@@ -36,7 +37,7 @@ export function LanguageSelect() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost">
+        <Button variant="ghost" iconOnly="phone">
           <TranslateIcon aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("language")}: </span>
           <span className="max-sm:sr-only">{language.toUpperCase()}</span>

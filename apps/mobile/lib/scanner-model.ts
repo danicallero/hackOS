@@ -101,7 +101,12 @@ export function requestForScanPayload(
       path: "/api/presence/scan",
       method: "POST",
       headers,
-      body: { badgeId: payload.badgeId, kind: payload.direction, scannedAt: payload.scannedAt },
+      body: {
+        badgeId: payload.badgeId,
+        expectedUserId: payload.expectedUserId,
+        kind: payload.direction,
+        scannedAt: payload.scannedAt,
+      },
     };
   }
   if (payload.kind === "presence_signal") {

@@ -7,6 +7,8 @@ import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
+import { jsonBody } from "../json-body";
+import { toError } from "../to-error";
 import { reconcileLiveActivities } from "./sync";
 
 const PATH = "/api/me/live-activities/preferences";
@@ -48,8 +50,7 @@ export function useLiveActivityKinds(active: boolean) {
         setError(null);
       }
     } catch (cause) {
-      if (seq === latest.current)
-        setError(cause instanceof Error ? cause : new Error(String(cause)));
+      if (seq === latest.current) setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -74,8 +75,7 @@ export function useLiveActivityKinds(active: boolean) {
       try {
         const response = await apiFetch<MyLiveActivityPreferences>(PATH, {
           method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
+          ...jsonBody(body),
         });
         if (seq === latest.current) setState(response);
         await reconcileLiveActivities().catch(() => undefined);

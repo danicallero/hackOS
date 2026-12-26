@@ -71,7 +71,7 @@ export async function createRequest(input: CreateRequestInput): Promise<DataSubj
       // account-removal serialization are enforced here too.
       const { rows: subjectRows } = await client.query(
         `SELECT id FROM users
-          WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+          WHERE id = $1 AND account_state = 'active'
           FOR UPDATE`,
         [input.subjectUserId],
       );

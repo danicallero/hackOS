@@ -245,13 +245,10 @@ of inventing them, and treat "at rest" and "scrolled" as separate checks.
 Reuse `fixedScrollHeaderOptions` in `lib/screen-header-options.ts` for a fixed
 section title. The accepted composition is a transparent native stack header,
 `headerLargeTitle: false`, `headerBlurEffect: "none"` and
-`scrollEdgeEffects: { top: "soft" }`, with no opaque `headerStyle`. Put the
-visible `screenTitleElement` in a leading `Stack.Toolbar.View` with
-`hidesSharedBackground`; keep the native navigation title populated but
-transparent. The shared helper sizes its hidden native title to 1 pt,
-so it does not compete with the visible title and the controls. Keep
-that detail when reproducing this exact header; do not change the visible
-`SCREEN_TITLE` typography.
+`scrollEdgeEffects: { top: "soft" }`, with no opaque `headerStyle`. The
+visible title is drawn by the page (`TitledPage`); the native
+navigation title stays populated for Back, and the shared helper draws an
+empty view in its place so a screen reader finds one heading.
 
 Use the same options in the route layout and screen; a static opaque layout
 can contradict the screen. Apply the root options via `navigation.setOptions`

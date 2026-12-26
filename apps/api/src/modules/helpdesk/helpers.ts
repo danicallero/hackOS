@@ -93,7 +93,7 @@ export function scheduledNowSql(userRef: string): string {
 /** Review fixtures stay out of every listing. */
 export const LISTED_HELPER_WHERE = `
   hp.published
-  AND u.account_state = 'active' AND u.anonymized_at IS NULL
+  AND u.account_state = 'active'
   AND u.is_test_account = false
   AND ${eligibleSql("u.id")}`;
 
@@ -110,12 +110,12 @@ export const KIND_SQL = `
     WHEN EXISTS (SELECT 1 FROM sponsors s JOIN enterprises se ON se.id = s.enterprise_id
                   WHERE s.user_id = u.id AND se.event_key = current_edition()) THEN 'sponsor'
     WHEN EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-                  WHERE ur.user_id = u.id AND r.name = 'Mentor' AND r.deleted_at IS NULL
+                  WHERE ur.user_id = u.id AND r.seed_key = 'mentor' AND r.deleted_at IS NULL
                     AND (ur.event_key IS NULL OR ur.event_key = current_edition()))
       OR EXISTS (SELECT 1 FROM application_responses ar
                    JOIN applications ap ON ap.id = ar.application_id AND ap.event_key = current_edition()
                    JOIN application_grants_roles agr ON agr.application_id = ar.application_id
-                   JOIN roles r ON r.id = agr.role_id AND r.name = 'Mentor' AND r.deleted_at IS NULL
+                   JOIN roles r ON r.id = agr.role_id AND r.seed_key = 'mentor' AND r.deleted_at IS NULL
                   WHERE ar.user_id = u.id AND ar.status IN ('accepted', 'confirmed'))
       THEN 'mentor'
     ELSE 'staff'
@@ -274,7 +274,7 @@ export async function suggestedAvailability(db: Queryable): Promise<Availability
                  THEN hacking_starts_at ELSE event_starts_at END AS starts_at,
             CASE WHEN hacking_starts_at IS NOT NULL AND hacking_ends_at IS NOT NULL
                  THEN hacking_ends_at ELSE event_ends_at END AS ends_at
-       FROM event_config WHERE id = 1`,
+       FROM edition_settings WHERE event_key = current_edition()`,
   );
   const row = rows[0];
   if (!row?.starts_at || !row.ends_at) return null;
@@ -357,7 +357,7 @@ export async function challengeLimit(db: Queryable, userId: number): Promise<num
 /** H54 removal takes the same lock. */
 async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -792,7 +792,7 @@ export async function getHelper(userId: number): Promise<HelperDetail> {
   const { rows } = await pool.query<CardRow>(
     `SELECT ${CARD_COLUMNS}
        FROM users u LEFT JOIN user_public_profiles pp ON pp.user_id = u.id
-      WHERE u.id = $1 AND u.anonymized_at IS NULL`,
+      WHERE u.id = $1`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("Helper not found");

@@ -140,7 +140,9 @@ capability-key syntax (`queue:admin`).
 All translation resources under `packages/shared/locales/{en,es,gl}/` are
 canonical runtime JSON and must be edited directly. The four namespaces are
 `common.json`, `web.json`, `mobile.json`, and `email.json`; `check-copy.mjs`
-validates their locale coverage and copy rules.
+validates their locale coverage and copy rules. A text both apps show with the same words goes in
+`common.json`, and a key no source names is removed: the check rejects both. When a shared text needs each
+app's own name for a place, it quotes it with `$t(key)`, and every app must have that key.
 
 How to write is in `/design-system`: Writing (voice, words, errors, empty
 places, confirmations, numbers, dates and people), `button#writing` for what a

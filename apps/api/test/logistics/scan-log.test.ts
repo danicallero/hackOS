@@ -83,14 +83,12 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
   });
 
   it("GET /api/me/logistics/stats reports hourly buckets, busiest hour, first scan and night scans", async () => {
-    await pool.query(
-      `INSERT INTO event_config (id, event_key, timezone) VALUES (1, 'default', 'Europe/Madrid')`,
-    );
+    await pool.query(`UPDATE editions SET timezone = 'Europe/Madrid' WHERE is_current`);
     const subjects = [await checkIn(operatorA, "S-H1"), await checkIn(operatorA, "S-H2")];
     subjects.push(await checkIn(operatorA, "S-H3"), await checkIn(operatorA, "S-H4"));
     // Madrid is UTC+1 in winter, so night differs from UTC.
     const times = [
-      "2026-02-26T23:10:00Z",
+      "2026-02-26T23:10:00.250Z",
       "2026-02-26T23:50:00Z",
       "2026-02-27T05:15:00Z",
       "2026-02-27T09:05:00Z",
@@ -110,7 +108,7 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       totalCount: 4,
-      firstScanAt: "2026-02-26T23:10:00.000Z",
+      firstScanAt: "2026-02-26T23:10:00.250Z",
       lastScanAt: "2026-02-27T09:05:00.000Z",
       hourly: [
         { hour: "2026-02-26T23:00:00.000Z", count: 2 },

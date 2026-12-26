@@ -156,7 +156,7 @@ describe("Help desk tab root (H64-H67)", () => {
       [["helpdesk:request"], ["helpHelpers"]],
       [
         ["helpdesk:request", "helpdesk:offer"],
-        ["helpHelpers", "helpMyProfile"],
+        ["helpHelpers", "helpDeskMySupportProfile"],
       ],
     ]) {
       mockCaps = caps;
@@ -202,7 +202,7 @@ describe("Help desk tab root (H64-H67)", () => {
     expect(screen.getByText("list:help:null")).toBeTruthy();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByLabelText("helpRequest")).toBeNull();
-    await fireEvent.press(screen.getByText("helpMyProfile"));
+    await fireEvent.press(screen.getByText("helpDeskMySupportProfile"));
     expect(mockPush).toHaveBeenCalledWith("/helper-profile");
   });
   it("lets a person with both capabilities switch between helping and their requests", async () => {
@@ -220,7 +220,7 @@ describe("Help desk tab root (H64-H67)", () => {
     await render(<HelpDeskScreen />);
     expect(screen.queryByText(/^list:/)).toBeNull();
     expect(screen.queryByLabelText("helpRequest")).toBeNull();
-    expect(screen.queryByText("helpMyProfile")).toBeNull();
+    expect(screen.queryByText("helpDeskMySupportProfile")).toBeNull();
     await fireEvent.press(screen.getByText("helpCoverage"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/help-desk/coverage");
   });
@@ -277,13 +277,12 @@ describe("Help desk tab root (H64-H67)", () => {
       expect(screen.getByText("filter:enabled:false")).toBeTruthy();
     }
   });
-  it("starts the help view in queue order with the queue's statuses, never cancelled or mineOnly", async () => {
+  it("starts the help view in queue order with the queue's statuses, never cancelled", async () => {
     mockCaps = ["helpdesk:offer"];
     mockEligible = true;
     mockOwn = [{ id: 1, status: "open" }];
     await render(<HelpDeskScreen />);
     expect(screen.getByText("selected:sort:null")).toBeTruthy();
     expect(screen.queryByLabelText("status:cancelled")).toBeNull();
-    expect(screen.queryByLabelText("mineOnly")).toBeNull();
   });
 });
