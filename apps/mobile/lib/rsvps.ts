@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "./api";
+import { jsonBody } from "./json-body";
 import { useCachedApi } from "./use-cached-api";
 
 export type RsvpAnswer = "yes" | "no" | "unsure";
@@ -45,8 +46,7 @@ export function useRsvps(userId: number | null) {
     try {
       const next = await apiFetch<Response>("/api/me/rsvps", {
         method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ answers }),
+        ...jsonBody({ answers }),
       });
       resource.setData(next);
       setDraft({});

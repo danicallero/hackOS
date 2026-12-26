@@ -3,7 +3,10 @@ import type { TvPulse, TvPulseBucket } from "@hackos/shared/tv-pulse";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { NAME_SHARED_SQL, SURNAME_SHARED_SQL } from "../../lib/shared-identity.js";
+import { liveUserSql } from "../../lib/sql-predicates.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import {
@@ -22,23 +25,12 @@ export async function assertActiveMember(userId: number, repoId: number): Promis
   if (!rowCount) throw new ForbiddenError("Only project members can manage the GitHub link");
 }
 
-/**
- * Either end may be open. Event settings describe the current edition only; other editions use
- * their dates from `editions`.
- */
+/** Either end may be open. */
 export async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
-  const { rows } = await pool.query(
-    `SELECT COALESCE(hacking_starts_at, event_starts_at) AS "from",
-            COALESCE(hacking_ends_at, event_ends_at) AS "to"
-       FROM event_config WHERE id = 1 AND event_key = current_edition()
-     UNION ALL
-     SELECT starts_at, ends_at FROM editions
-      WHERE event_key = current_edition()
-        AND event_key IS DISTINCT FROM (SELECT event_key FROM event_config WHERE id = 1)`,
-  );
+  const event = await readEventSettings(pool, "viewed");
   return {
-    from: rows[0]?.from ? new Date(rows[0].from).toISOString() : null,
-    to: rows[0]?.to ? new Date(rows[0].to).toISOString() : null,
+    from: (event.hacking_starts_at ?? event.event_starts_at)?.toISOString() ?? null,
+    to: (event.hacking_ends_at ?? event.event_ends_at)?.toISOString() ?? null,
   };
 }
 
@@ -504,10 +496,13 @@ export async function leaderboard() {
            FROM c FULL JOIN p ON p.k = c.k
        )
        SELECT substr(md5(j.k), 1, 12) AS id,
-              COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), j.login) AS name,
+              COALESCE(CASE WHEN ${NAME_SHARED_SQL} THEN
+                NULLIF(trim(concat_ws(' ', u.name, CASE WHEN ${SURNAME_SHARED_SQL} THEN u.surname END)), '')
+              END, j.login) AS name,
               j.commits, j.prs AS "pullRequests", j.merged
          FROM j LEFT JOIN github_accounts ga ON lower(ga.login) = j.k
-         LEFT JOIN users u ON u.id = ga.user_id
+         LEFT JOIN users u ON u.id = ga.user_id AND ${liveUserSql()}
+         LEFT JOIN user_public_profiles p ON p.user_id = u.id
         ORDER BY j.commits DESC, j.prs DESC, name LIMIT ${TOP}`,
       window,
     ),

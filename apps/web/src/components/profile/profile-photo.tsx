@@ -25,18 +25,25 @@ const BADGE = cn(
 export function ProfilePhoto({
   size = "md",
   variant = "avatar",
+  hidden = false,
   publicProfile,
 }: {
   size?: "md" | "lg";
   variant?: "avatar" | "button";
-  publicProfile?: { onShown: () => void; onBusyChange: (busy: boolean) => void };
+  /** Shows who sees the profile gets with the photo switched off; it can still be changed. */
+  hidden?: boolean;
+  publicProfile?: {
+    onShown: () => void;
+    onBusyChange: (busy: boolean) => void;
+    savesSwitch?: boolean;
+  };
 } = {}) {
   const { me, refresh } = useSessionContext();
   const { t } = useLocale();
   const { input, pick, remove, pending, error } = usePhotoUpload(
     "/api/me/photo",
     refresh,
-    publicProfile?.onShown,
+    publicProfile,
   );
   const onBusyChange = publicProfile?.onBusyChange;
   useEffect(() => {
@@ -58,7 +65,7 @@ export function ProfilePhoto({
           <UserAvatar
             userId={me.id}
             name={name}
-            image={me.image}
+            image={hidden ? null : me.image}
             className={size === "lg" ? "size-28" : "size-16"}
           />
         ) : null}

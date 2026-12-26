@@ -2,7 +2,8 @@ import type { Queryable } from "../../db/pool.js";
 import { auditMany } from "../../lib/audit.js";
 import { ConflictError } from "../../runtime/errors.js";
 
-const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
+/** H8: default roles are found by `seed_key`; admins may rename them. */
+const ATTENDEE_SEED_KEYS = ["mentor", "participant"] as const;
 
 export interface EffectiveRole {
   name: string;
@@ -31,22 +32,6 @@ export async function getEffectiveRole(
   const row = rows[0] as { name: string } | undefined;
   if (!row?.name) return null;
   return { name: row.name };
-}
-
-/** H59 */
-export async function mentorOrParticipantType(
-  db: Queryable,
-  userId: number,
-): Promise<"mentor" | "participant" | null> {
-  const { rows: activeRows } = await db.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
-    [userId],
-  );
-  if (!activeRows[0]) return null;
-  const effective = await getEffectiveRole(db, userId);
-  if (effective?.name === ATTENDEE_ROLE_NAMES.mentor) return "mentor";
-  if (effective?.name === ATTENDEE_ROLE_NAMES.participant) return "participant";
-  return null;
 }
 
 /** H8 */
@@ -128,8 +113,7 @@ export async function computeMembershipFlags(
        ) AS sole_sponsor_enterprise_id
        FROM users u
       WHERE u.id = $1
-        AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
     [userId],
   );
   const row = rows[0];
@@ -162,17 +146,15 @@ export async function assignAttendeeRole(
   category: "mentor" | "participant",
   actorId: number,
 ): Promise<void> {
-  const targetRoleName = ATTENDEE_ROLE_NAMES[category];
   const { rows: targetRows } = await client.query(
     `SELECT id FROM roles
-      WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL
-      ORDER BY position DESC LIMIT 1`,
-    [targetRoleName],
+      WHERE seed_key = $1 AND deleted_at IS NULL`,
+    [category],
   );
   const targetRoleId = targetRows[0]?.id as number | undefined;
   if (!targetRoleId) {
     throw new ConflictError(
-      `The seeded ${targetRoleName} role is missing or deleted — restore it before classifying attendees`,
+      `The default ${category} role is missing or deleted — restore it before classifying attendees`,
       { category },
     );
   }
@@ -182,9 +164,9 @@ export async function assignAttendeeRole(
       USING roles r
      WHERE ur.role_id = r.id AND ur.user_id = $1
        AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-       AND r.name = ANY($3::text[]) AND r.id <> $2
+       AND r.seed_key = ANY($3::text[]) AND r.id <> $2
      RETURNING ur.role_id, ur.source`,
-    [userId, targetRoleId, [ATTENDEE_ROLE_NAMES.mentor, ATTENDEE_ROLE_NAMES.participant]],
+    [userId, targetRoleId, ATTENDEE_SEED_KEYS],
   );
   await auditMany(
     client,

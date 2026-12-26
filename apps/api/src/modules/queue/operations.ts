@@ -36,6 +36,7 @@ import {
   placeEntryBehindHead,
   type RequeuePosition,
 } from "./ordering.js";
+import { findTeamRest, type TeamRest } from "./rest.js";
 import type { QueueEntryRow } from "./types.js";
 
 const RE_ENTER_FROM = ["completed", "cancelled", "disqualified"];
@@ -387,6 +388,24 @@ async function assertTeamCanTakeRoom(
   }
 }
 
+/** A team already called had its rest decided then. */
+async function teamRestOnCall(
+  client: PoolClient,
+  entry: QueueEntryRow,
+  restConfirmed: boolean | undefined,
+): Promise<TeamRest | null> {
+  if (entry.status !== "waiting") return null;
+  const rest = await findTeamRest(client, entry.repo_id);
+  if (rest && restConfirmed === false) {
+    throw new ConflictError("Team is resting after its last presentation", {
+      entryId: entry.id,
+      code: ERROR_REASONS.TEAM_RESTING,
+      ...rest,
+    });
+  }
+  return rest;
+}
+
 async function placeEntryInRoom(
   client: PoolClient,
   entryId: number,
@@ -418,6 +437,8 @@ export async function manualCall(
   targetStatus: "called" | "in_room",
   roomId: number,
   reason: string | undefined,
+  /** false asks for the rest warning; absent, from a release without it, calls straight away. */
+  restConfirmed?: boolean,
 ): Promise<QueueEntryRow> {
   let publishCalled: (() => Promise<void>) | null = null;
   let scopedMarker: boolean | null = null;
@@ -432,6 +453,7 @@ export async function manualCall(
     const room = await lockTargetRoom(client, entry, roomId);
     assertManualCallTransition(entry, targetStatus, roomId);
     await assertTeamCanTakeRoom(client, entry, fixtureMarker);
+    const skippedRest = await teamRestOnCall(client, entry, restConfirmed);
     const updated = await placeEntryInRoom(client, entryId, roomId, targetStatus);
 
     await clearWaitingSiblingPrecall(client, entry);
@@ -444,7 +466,11 @@ export async function manualCall(
       newStatus: targetStatus,
       action: "manual_call",
       reason,
-      metadata: { roomId, manual: true },
+      metadata: {
+        roomId,
+        manual: true,
+        ...(skippedRest ? { restMinutesSkipped: skippedRest.minutesLeft } : {}),
+      },
     });
     await audit(client, {
       actorId,

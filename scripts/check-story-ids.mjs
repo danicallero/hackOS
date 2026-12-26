@@ -9,7 +9,6 @@ const SKIP_DIRS = new Set([
   ".next",
   ".turbo",
   "build",
-  "coverage",
   "dist",
   "migration-history",
   "node_modules",
@@ -27,7 +26,11 @@ const failures = [];
 function walk(dir) {
   // H55: CNG output includes third-party Pods/Gradle sources, not project stories.
   if (dir === "apps/mobile/ios" || dir === "apps/mobile/android") return;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const isPackage = entries.some((entry) => entry.name === "package.json");
+  for (const entry of entries) {
+    // A test coverage report sits next to package.json; elsewhere "coverage" is a page.
+    if (isPackage && entry.name === "coverage") continue;
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
       continue;

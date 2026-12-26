@@ -636,6 +636,11 @@ export const WRITING_LANGUAGE_DOC: ComponentDoc = {
     requiredProp("onWriting", "(language: Language) => void", "dsPropOnChange"),
     requiredProp("filled", "ReadonlySet<Language>", "dsPropWritingLanguageFilled"),
     prop("onTranslate", "() => void", "dsPropWritingLanguageTranslate"),
+    prop(
+      "move",
+      "{ written: ReadonlySet<Language>; onMove: (to: Language) => void }",
+      "dsPropWritingLanguageMove",
+    ),
     booleanProp("modified", "dsPropWritingLanguageModified"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("size", '"xs"', "dsPropWritingLanguageSize"),

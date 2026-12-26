@@ -3,6 +3,7 @@ import { resolveLocation } from "@hackos/shared/localized-text";
 import * as Notifications from "expo-notifications";
 import { apiFetch } from "./api";
 import { formatEventTime } from "./event-time";
+import { jsonBody } from "./json-body";
 import type { NotificationPreferences } from "./notification-preferences";
 import { getRegisteredPushToken, registerForPushNotifications } from "./push";
 import { fetchPublicSchedule, resolveScheduleText, type ScheduleItem } from "./schedule";
@@ -166,8 +167,7 @@ async function reconcile({
   if (!token) return;
   await apiFetch("/api/me/local-reminders", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
+    ...jsonBody({
       token,
       leadMinutes: settings.leadMinutes,
       items: scheduled.map(({ id, startsAtMs }) => ({ id, startsAtMs })),
