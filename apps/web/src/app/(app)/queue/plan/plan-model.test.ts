@@ -1,3 +1,4 @@
+import { judgingOutlook } from "@hackos/shared/judging-day";
 import type { JudgingPlannerData, PlannerQueue, PlannerRoom } from "@hackos/shared/judging-plan";
 import { describe, expect, it } from "vitest";
 import {
@@ -17,6 +18,8 @@ import {
   newRoomName,
   type PlanDraft,
   planView,
+  queueEnd,
+  queueLack,
   removeTrial,
   rename,
   setRoomCount,
@@ -319,7 +322,7 @@ describe("projects still to come (H29)", () => {
   });
 
   it("is not something to apply, and the places at the door are", () => {
-    const outlook = new Map([[1, { id: 1, places: 3, usualEnd: 0, badEnd: 0 }]]);
+    const outlook = new Map([[1, { id: 1, rooms: 1, places: 3, usualEnd: 0 }]]);
     const draft = withDoorPlaces(expecting(100), few, view(few, expecting(100)), outlook);
     expect(eventChanges(few, expecting(100))).toEqual([]);
     expect(eventChanges(few, draft)).toMatchObject([{ queueId: 1, field: "doorPlaces", to: 3 }]);
@@ -374,8 +377,133 @@ describe("setRoomCount (H39)", () => {
     expect(roomsOf(count(EMPTY_PLAN, data, 1, 0), data, 1)).toEqual(["Room 11"]);
     const own = view(data, EMPTY_PLAN).queues[0];
     if (!own) throw new Error("no queue");
-    expect(withRoomCount(own, 1).rooms).toMatchObject([{ busyFor: 3 }]);
-    expect(withRoomCount(own, 3).rooms).toHaveLength(3);
+    const days = dayInput(data, view(data, EMPTY_PLAN));
+    const compared = (rooms: number) => withRoomCount(days, own, rooms).queues[0]?.rooms;
+    expect(compared(1)).toMatchObject([{ busyFor: 3 }]);
+    expect(compared(3)).toHaveLength(3);
+  });
+});
+
+describe("the end of each queue and of the whole (H29, H39)", () => {
+  const general = (teams: number) => queue(1, teams, { mandatory: true });
+  const trial = addTrialQueue(EMPTY_PLAN, {
+    name: "New",
+    teams: 25,
+    presentationMinutes: 5,
+    preparationMinutes: 2,
+    doorPlaces: 2,
+  });
+  const trialId = trial.trialQueues[0]!.id;
+  const inside = (teamId: number) => ({ busy: true, inside: { teamId, minutesLeft: 4 } });
+  const started = { started: true, now: "2027-02-28T12:00:00.000Z" };
+  const cases: [string, JudgingPlannerData, PlanDraft][] = [
+    ["one room", event({ queues: [general(20)], rooms: [room(11, 1)] }), EMPTY_PLAN],
+    ["a queue that does not fit", event(), EMPTY_PLAN],
+    [
+      "several rooms",
+      event({
+        queues: [general(40), queue(2, 28), queue(3, 27)],
+        rooms: [room(11, 1), room(12, 1), room(13, 2), room(14, 3)],
+      }),
+      EMPTY_PLAN,
+    ],
+    [
+      "people in two teams",
+      event({
+        sharedPeople: [
+          [1, 2, 3],
+          [7, 9],
+        ],
+      }),
+      EMPTY_PLAN,
+    ],
+    ["a trial queue", event(), addTrialRoom(trial, "Tent", trialId)],
+    ["projects to come", event(), { ...EMPTY_PLAN, projects: 90 }],
+    ["another spread of them", event(), { ...EMPTY_PLAN, projects: 90, seed: 5 }],
+    ["no hours", event({ startsAt: null, endsAt: null }), EMPTY_PLAN],
+    [
+      "during the judging",
+      event({
+        ...started,
+        queues: [queue(1, 12, { mandatory: true, toPlace: [], placed: upTo(12) }), queue(2, 5)],
+        rooms: [room(11, 1, inside(30)), room(12, 2)],
+      }),
+      EMPTY_PLAN,
+    ],
+    [
+      "only the last team is left, inside",
+      event({ ...started, queues: [general(0)], rooms: [room(11, 1, inside(30))] }),
+      EMPTY_PLAN,
+    ],
+  ];
+
+  it.each(cases)("agree with %s", (_name, data, draft) => {
+    const now = view(data, draft);
+    const plan = judgingOutlook(dayInput(data, now));
+    const outlook = { status: "ready" as const, plans: [plan] };
+    const ends = now.queues.map(({ id }) => queueEnd(now, id, outlook) ?? 0);
+    expect(plan.usualEnd).toBeGreaterThan(0);
+    expect(Math.max(...ends)).toBe(plan.usualEnd);
+    expect(plan.badEnd).toBeGreaterThanOrEqual(plan.usualEnd);
+
+    const lacks = now.queues.flatMap((own) => queueLack(now, own, outlook) ?? []);
+    const { length } = now;
+    if (length === null || plan.badEnd <= length) expect(lacks).toEqual([]);
+    // Nobody is said to be late while the whole is in time.
+    if (length !== null && plan.usualEnd <= length)
+      expect(lacks.some((own) => own.late)).toBe(false);
+  });
+
+  it("lack as many rooms, one by one, as the whole", () => {
+    const data = event({
+      queues: [general(40), queue(2, 36), queue(3, 5)],
+      rooms: [room(11, 1), room(12, 2), room(13, 3)],
+    });
+    const now = view(data, EMPTY_PLAN);
+    const outlook = {
+      status: "ready" as const,
+      plans: [judgingOutlook(dayInput(data, now))],
+    };
+    const lacks = now.queues.map((own) => queueLack(now, own, outlook));
+    expect(lacks).toEqual([
+      { missing: 1, needed: 2, late: true },
+      { missing: 1, needed: 2, late: false },
+      null,
+    ]);
+    expect(now.plan.roomsNeeded).toBe(now.plan.rooms + 2);
+  });
+
+  it("are the same in the comparison, and hold still for a small change", () => {
+    const data = event();
+    const now = view(data, EMPTY_PLAN);
+    const days = dayInput(data, now);
+    const [first] = judgingOutlook(days).queues;
+    expect(judgingOutlook(withRoomCount(days, now.queues[0]!, 1)).queues[0]).toEqual(first);
+    const ends = [40, 41, 42, 43, 44].map((teams) => {
+      const next = event({ queues: [general(teams), queue(2, 12)], projects: teams });
+      return judgingOutlook(dayInput(next, view(next, EMPTY_PLAN))).queues[0]!.usualEnd;
+    });
+    ends.slice(1).forEach((end, index) => {
+      const step = end - ends[index]!;
+      // One team more is one turn of six minutes more.
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThanOrEqual(12);
+    });
+  });
+
+  it("wait for the days instead of giving an hour that would change", () => {
+    const now = view(event(), EMPTY_PLAN);
+    expect(queueEnd(now, 1, { status: "working", plans: [] })).toBeUndefined();
+    expect(queueEnd(now, 1, { status: "failed", plans: [] })).toBeNull();
+    // The last days are from before it had a room.
+    const before = {
+      usualEnd: 0,
+      badEnd: 0,
+      queues: [{ id: 1, rooms: 0, usualEnd: 0, places: 1 }],
+    };
+    expect(queueEnd(now, 1, { status: "working", plans: [before] })).toBeUndefined();
+    const roomless = view(event({ rooms: [] }), EMPTY_PLAN);
+    expect(queueEnd(roomless, 1, { status: "working", plans: [] })).toBeNull();
   });
 });
 

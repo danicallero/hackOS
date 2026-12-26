@@ -1,7 +1,8 @@
 "use client";
 
-import { planQueue } from "@hackos/shared/judging-plan";
+import type { DayInput } from "@hackos/shared/judging-day";
 import { PlainButton } from "@/components/common/plain-button";
+import { SkeletonInline } from "@/components/common/skeletons";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PlanBar, planScale } from "./plan-bar";
@@ -12,6 +13,7 @@ import {
   servingRooms,
   withRoomCount,
 } from "./plan-model";
+import { useOutlook } from "./use-outlook";
 
 const ROW = "grid w-full grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center gap-3";
 
@@ -22,11 +24,13 @@ const Heard = ({ children }: { children: string }) => <span className="sr-only">
 export function PlanCompare({
   queue,
   view,
+  days,
   time,
   onChoose,
 }: {
   queue: PlanQueueView;
   view: PlanView;
+  days: DayInput;
   time: (minutes: number) => string;
   onChoose: (count: number) => void;
 }) {
@@ -36,13 +40,16 @@ export function PlanCompare({
   const needed = plan.queues.get(queue.id)?.roomsNeeded ?? now;
   const from = Math.max(1, fewestPossible(queue), Math.min(now, needed) - 1);
   const to = Math.max(now, needed) + 2;
-  const options = Array.from({ length: to - from + 1 }, (_, index) => {
-    const count = from + index;
-    return { count, ...planQueue(withRoomCount(queue, count), null) };
-  });
+  const counts = Array.from({ length: to - from + 1 }, (_, index) => from + index);
+  const { status, plans } = useOutlook(counts.map((count) => withRoomCount(days, queue, count)));
+  const played = plans.flatMap((plan) => plan.queues.filter((own) => own.id === queue.id));
+  const options = counts.map((count) => ({
+    count,
+    end: played.find((own) => own.rooms === count)?.usualEnd,
+  }));
   const scale = planScale(
     length,
-    options.map((option) => option.finishesIn ?? 0),
+    options.map(({ end }) => end ?? 0),
   );
   return (
     <div>
@@ -52,9 +59,8 @@ export function PlanCompare({
         <span className="text-right">{t("judgingPlanEndLabel")}</span>
       </div>
       <ul aria-label={t("judgingPlanCompareRooms")}>
-        {options.map(({ count, finishesIn }) => {
-          const late = length !== null && finishesIn !== null && finishesIn > length;
-          const end = finishesIn === null ? "" : time(finishesIn);
+        {options.map(({ count, end }) => {
+          const late = length !== null && end !== undefined && end > length;
           return (
             <li key={count} className="border-b">
               <PlainButton
@@ -71,10 +77,11 @@ export function PlanCompare({
                   <Heard>{t("judgingPlanRoomsLabel")}</Heard>
                   {count}
                 </span>
-                <PlanBar finish={finishesIn} scale={scale} />
+                <PlanBar finish={end ?? null} scale={scale} />
                 <span className={cn("pr-1 text-right", late && "text-destructive")}>
                   <Heard>{t("judgingPlanEndLabel")}</Heard>
-                  {end}
+                  {end !== undefined && time(end)}
+                  {end === undefined && status === "working" && <SkeletonInline className="w-10" />}
                 </span>
               </PlainButton>
             </li>

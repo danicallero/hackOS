@@ -7014,7 +7014,6 @@
   "judgingPlanTeams": "{count} equipos",
   "judgingPlanRooms_one": "{count} sala",
   "judgingPlanRooms": "{count} salas",
-  "judgingPlanUntil": "acaba {time}",
   "judgingPlanNoRoomYet": "Sen sala",
   "judgingPlanSpareRooms": "{count} salas libres",
   "judgingPlanSpareRooms_one": "{count} sala libre",

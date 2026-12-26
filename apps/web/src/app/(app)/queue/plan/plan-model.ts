@@ -15,6 +15,7 @@ import {
   spreadTeams,
   USUAL_SPREAD,
 } from "@hackos/shared/judging-spread";
+import type { PlanOutlook } from "./use-outlook";
 
 /**
  * H29, H39: the plan kept in the browser. It only holds what differs from the event, so everything
@@ -474,15 +475,51 @@ export function setRoomCount(
   return next;
 }
 
-/** What the queue would be like with `count` rooms, to compare before choosing. */
-export function withRoomCount(queue: PlanQueueView, count: number) {
-  const { rooms, ...input } = planInput(queue);
+/** The same days with `count` rooms in the queue, to compare before choosing. */
+export function withRoomCount(input: DayInput, queue: PlanQueueView, count: number): DayInput {
   const open = { doorPlaces: queue.doorPlaces, busyFor: 0 };
-  const kept = [...rooms].sort((a, b) => b.busyFor - a.busyFor).slice(0, count);
   return {
     ...input,
-    rooms: Array.from({ length: count }, (_, index) => kept[index] ?? open),
+    queues: input.queues.map((own) => {
+      if (own.id !== queue.id) return own;
+      const kept = [...own.rooms].sort((a, b) => b.busyFor - a.busyFor).slice(0, count);
+      return { ...own, rooms: Array.from({ length: count }, (_, index) => kept[index] ?? open) };
+    }),
   };
+}
+
+/**
+ * When the queue usually ends, from the same days as the answer for the whole judging. Null when
+ * there is nothing to say, undefined while it is worked out.
+ */
+export function queueEnd(
+  view: PlanView,
+  id: number,
+  { status, plans: [outlook] }: PlanOutlook,
+): number | null | undefined {
+  // Null without a room, and 0 when nobody is left.
+  if (!view.plan.queues.get(id)?.finishesIn) return null;
+  const own = outlook?.queues.find((queue) => queue.id === id);
+  // The last days may be from before it had a room.
+  if (own && own.rooms > 0) return own.usualEnd;
+  return status === "failed" ? null : undefined;
+}
+
+/** What a queue lacks, said while the whole may end late, so the rows add up to the answer. */
+export function queueLack(
+  view: PlanView,
+  queue: PlanQueueView,
+  outlook: PlanOutlook,
+): { missing: number; needed: number; late: boolean } | null {
+  const { length, plan } = view;
+  const { finishesIn, roomsNeeded } = plan.queues.get(queue.id) ?? {};
+  const needed = roomsNeeded ?? 0;
+  const missing = needed - servingRooms(queue).length;
+  const withoutRoom = finishesIn === null;
+  const mayBeLate = length !== null && (outlook.plans[0]?.badEnd ?? 0) > length;
+  if (missing <= 0 || !(withoutRoom || mayBeLate)) return null;
+  const end = queueEnd(view, queue.id, outlook) ?? 0;
+  return { missing, needed, late: withoutRoom || end > (length ?? end) };
 }
 
 /**
@@ -546,6 +583,7 @@ export function dayInput(data: JudgingPlannerData, view: PlanView): DayInput {
   return {
     projects: view.projects,
     days: view.days,
+    teams: view.queues.map((queue) => queue.teams),
     sharedPeople: data.sharedPeople,
     sharedProjects: view.spread.sharedProjects,
     byChallenges: challengesOf(view.spread, view.queues),

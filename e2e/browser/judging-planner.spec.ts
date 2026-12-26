@@ -169,7 +169,12 @@ test("gives a spare room to a late queue and applies it to the event", async ({
   await expect(answer).toContainText("Not enough time. It would take 3 rooms");
   await expect(page.getByRole("button", { name: "Apply to the event" })).toHaveCount(0);
 
+  // The answer starts with the end of the last queue.
   const row = queueRow(page, 1);
+  await expect(answer).toHaveAttribute("data-plan-answer", "ready");
+  const [end] = (await answer.innerText()).match(/\d{1,2}:\d{2}/) ?? [];
+  if (!end) throw new Error("no end");
+  await expect(row).toContainText(end);
   await expect(row.locator("[data-plan-late]")).toBeVisible();
   await expect(row).toContainText("1 room short");
   await startPlanning(page);

@@ -186,8 +186,9 @@ plan with the ones to expect: the places of the participant forms, or the people
 a form has no limit, at three people per team. The projects that are not there yet are
 spread over the queues. Nobody knows which challenge will be the popular one, so the
 teams in the list are only one possible spread, and **Simulate another spread** draws a
-different one. The answer on top, the rooms and the teams at the doors come from 40 spreads
-and do not depend on the one shown. For a challenge that is always full, tick **It
+different one. The end of each queue, and so the first hour on top, is for the spread shown.
+The last hour, the rooms and the teams at the doors come from 40 spreads and do not depend
+on it. For a challenge that is always full, tick **It
 usually fills up** in its panel.
 
 Real projects always count, and they shape the rest more and more as they arrive. A typed
@@ -213,13 +214,15 @@ Each spread is played as one day, minute by minute:
 | From the call to the door | 2 to 4 minutes, and 10 more for one team in five |
 | Each turn | 80 to 120% of its time |
 | Rest between two rooms | The one of the event |
-| Usual end | The average of the 40 days |
+| End of each queue | The middle one of the 40 days, with the teams the list shows |
+| Usual end | The one of the last queue |
 | Bad day | One day in ten ends later |
 | Rooms a queue needs | Those that finish it on a bad day with a sixth of the time to spare |
 | Teams at each door | The fewest, from 1 to 3, that end within 10 minutes of the best |
 
-The end of each queue in the list is the estimate with everybody on time, so the answer
-on top is usually a little later.
+So the first hour on top is always the end of the last queue in the list. The rooms each
+queue lacks are said only while the whole may end late, and with the queues that have rooms
+to spare they add up to the number on top.
 
 ## Rest between rooms
 

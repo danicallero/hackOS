@@ -20,6 +20,7 @@ export function useOutlook(inputs: DayInput[]): PlanOutlook {
   const key = JSON.stringify(inputs);
   useEffect(() => {
     let worker: Worker | undefined;
+    const wait = last.current.length > 0 ? SETTLES_MS : 0;
     const timer = setTimeout(() => {
       try {
         worker = new Worker(new URL("./day.worker.ts", import.meta.url));
@@ -33,7 +34,7 @@ export function useOutlook(inputs: DayInput[]): PlanOutlook {
       };
       worker.onerror = () => setDone({ key, plans: null });
       worker.postMessage(JSON.parse(key));
-    }, SETTLES_MS);
+    }, wait);
     return () => {
       clearTimeout(timer);
       worker?.terminate();

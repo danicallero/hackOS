@@ -76,6 +76,7 @@ describe("150 projects with ten company queues (H29, H39)", () => {
   const input = (roomsOf: (index: number) => number, doorPlaces: number): DayInput => ({
     projects: 150,
     days,
+    teams: days[0] ?? [],
     queues: event.map(({ mandatory }, index) => ({
       id: index + 1,
       mandatory,
