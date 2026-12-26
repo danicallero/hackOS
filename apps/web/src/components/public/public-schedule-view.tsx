@@ -44,7 +44,18 @@ import { useSessionContext } from "@/lib/session";
 export function PublicScheduleView() {
   const { t, language } = useLocale();
   const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [items, setItems] = useState<PublicScheduleItem[] | null>(null);
+  const [loaded, setLoaded] = useState<PublicScheduleItem[] | null>(null);
+  // H50: resolved on render, so everything below reads plain texts in the language of the moment.
+  // `place` is the location's own value: a chosen filter outlives a change of language.
+  const items = useMemo(
+    () =>
+      loaded?.map((item) => ({
+        ...item,
+        ...resolveScheduleText(item, language),
+        place: item.location,
+      })) ?? null,
+    [loaded, language],
+  );
   const [eventLoading, setEventLoading] = useState(true);
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [eventError, setEventError] = useState<unknown>(null);
@@ -83,14 +94,13 @@ export function PublicScheduleView() {
     setScheduleError(null);
     try {
       const { items } = await logisticsApi.viewerSchedule();
-      // H50: resolved here so everything downstream keeps reading plain title/description.
-      setItems(items.map((item) => ({ ...item, ...resolveScheduleText(item, language) })));
+      setLoaded(items);
     } catch (error) {
       setScheduleError(error);
     } finally {
       setScheduleLoading(false);
     }
-  }, [language]);
+  }, []);
 
   useEffect(() => {
     void Promise.all([loadEvent(), loadSchedule()]);
@@ -111,7 +121,7 @@ export function PublicScheduleView() {
           matchesScheduleKindFilter(item, kindFilter) &&
           matchesScheduleCompanyFilter(item, companyFilter) &&
           (!attendanceFilter.size || attendanceFilter.has(answers.get(item.id) ?? "")) &&
-          (!locations.length || locations.includes(item.location ?? "")) &&
+          (!locations.length || locations.includes(item.place ?? "")) &&
           normalizeSearchText(
             `${item.title} ${item.description ?? ""} ${item.location ?? ""} ${scheduleLinksText(item)}`,
           ).includes(normalizeSearchText(search)),
@@ -203,14 +213,14 @@ export function PublicScheduleView() {
       value: locations,
       onChange: setLocations,
       options: [
-        ...new Set(
-          (items ?? [])
-            .map((item) => item.location)
-            .filter((location): location is string => Boolean(location)),
+        ...new Map(
+          (items ?? []).flatMap((item) =>
+            item.place ? [[item.place, item.location || item.place] as const] : [],
+          ),
         ),
       ]
-        .sort((a, b) => a.localeCompare(b, language))
-        .map((location) => ({ value: location, label: location })),
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, language)),
     },
   ].filter((filter) => filter.options.length > 0);
 

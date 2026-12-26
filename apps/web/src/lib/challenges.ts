@@ -26,6 +26,9 @@ export interface Challenge {
   judging_panel_criteria: Question[] | null;
   /** H39. */
   target_seconds_per_team: number | null;
+  /** H39: its own target, or the one its queue applies while it has none. */
+  presentation_seconds: number;
+  preparation_seconds: number;
   /** H46: its queue's. */
   max_in_waiting_area: number | null;
   queue?: { id: number; name: string; shared: boolean } | null;

@@ -1,9 +1,11 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
+import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idParams } from "../../lib/schemas.js";
-import { NotFoundError } from "../../runtime/errors.js";
+import { ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import {
   assertCanManageEnterpriseJudging,
   requireEnterpriseJudgeManager,
@@ -30,6 +32,7 @@ import {
   updateQueueGroupBody,
 } from "./schemas.js";
 import { clearQueueGroup, enqueueQueueGroup } from "./service.js";
+import { roomWaitingCapacity } from "./waiting-capacity.js";
 
 const enterpriseParam = { source: "params", field: "id" } as const;
 const enterpriseIdParam = idParams;
@@ -40,6 +43,25 @@ async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): P
   if (enterpriseId == null) throw new NotFoundError("Queue group not found", { queueGroupId });
   await assertCanManageEnterpriseJudging(req, enterpriseId);
   return fixtureMarker;
+}
+
+/**
+ * H46: whoever may edit the queue may edit the rooms serving it. Returns that queue, which the
+ * caller compares again once it holds the room's lock; null when the room serves none.
+ */
+export async function authorizeRoomCapacity(
+  req: FastifyRequest,
+  roomId: number,
+): Promise<number | null> {
+  const serving = await roomWaitingCapacity(pool, roomId);
+  if (serving) {
+    await authorizeQueueGroup(req, serving.queue_group_id);
+    return serving.queue_group_id;
+  }
+  if (!(await userHasCapability(getRequestAuthorizationContext(req), CAPABILITIES.QUEUE_ADMIN))) {
+    throw new ForbiddenError("Not allowed to edit this room's waiting capacity", { roomId });
+  }
+  return null;
 }
 
 /**
