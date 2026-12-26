@@ -359,12 +359,11 @@ describe("publishing a post (H53, #1420)", () => {
       publication: attempt({
         status: "failed",
         error: "social_content_rejected",
-        providerReason: "Too bright",
+        providerReason: "Too bright.",
       }),
     });
     await open();
-    shows(/apiError_social_content_rejected/);
-    shows("campaignPublicationProviderSays Too bright");
+    shows("campaignPublicationProviderSays apiError_social_content_rejected Too bright");
     button("campaignPublishReview");
     await press("edit");
     input("campaignEmailBody");

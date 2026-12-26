@@ -2122,7 +2122,7 @@
   "campaignPublicationPublished": "Publicada",
   "campaignPublicationFailed": "Non se publicou",
   "campaignPublicationFailedHint": "Publícaa agora ou elixe outra hora.",
-  "campaignPublicationProviderSays": "Resposta da rede: {reason}",
+  "campaignPublicationProviderSays": "{failure}: «{reason}».",
   "campaignPublicationWaitsFor": "Aínda non saíu. {reason}",
   "campaignPublicationUnknown": "Sen confirmar",
   "campaignPublicationRisk_may_be_published": "Non se sabe se chegou a publicarse. Mírao na rede e di que ves.",

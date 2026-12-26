@@ -2123,7 +2123,7 @@
   "campaignPublicationPublished": "Published",
   "campaignPublicationFailed": "Not published",
   "campaignPublicationFailedHint": "Publish it now or choose another time.",
-  "campaignPublicationProviderSays": "The network's answer: {reason}",
+  "campaignPublicationProviderSays": "{failure}: “{reason}”.",
   "campaignPublicationWaitsFor": "It hasn't gone out yet. {reason}",
   "campaignPublicationUnknown": "Unconfirmed",
   "campaignPublicationRisk_may_be_published": "Nobody knows if it was published. Look at the network and say what you see.",

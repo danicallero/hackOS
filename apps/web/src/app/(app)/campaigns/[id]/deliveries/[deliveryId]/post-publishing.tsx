@@ -96,6 +96,14 @@ function Attempt({
   const { status, error, providerReason, risk, url, author, createdAt } = publication;
   const channel = publication.content?.channel ?? delivery.post?.channel;
   const reason = apiReasonText(error, t);
+  const sentence = (text: string) => text.replace(/\.$/, "");
+  const failure =
+    reason && providerReason
+      ? t("campaignPublicationProviderSays", {
+          failure: sentence(reason),
+          reason: sentence(providerReason),
+        })
+      : (reason ?? t("campaignPublicationFailedHint"));
   return (
     <div className="space-y-3">
       <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -108,24 +116,17 @@ function Attempt({
         </span>
       </p>
       {status === "failed" && (
-        <ContextualError
-          message={
-            <>
-              {reason ?? t("campaignPublicationFailedHint")}
-              {providerReason && (
-                <span className="mt-1 block wrap-anywhere">
-                  {t("campaignPublicationProviderSays", { reason: providerReason })}
-                </span>
-              )}
-            </>
-          }
-        />
+        <p className="text-sm text-pretty wrap-anywhere text-muted-foreground">{failure}</p>
       )}
       {status === "scheduled" && reason && (
-        <p className="text-sm text-pretty">{t("campaignPublicationWaitsFor", { reason })}</p>
+        <p className="text-sm text-pretty text-muted-foreground">
+          {t("campaignPublicationWaitsFor", { reason })}
+        </p>
       )}
       {status === "accepted" && (
-        <p className="text-sm text-pretty">{t("campaignPublicationAcceptedHint")}</p>
+        <p className="text-sm text-pretty text-muted-foreground">
+          {t("campaignPublicationAcceptedHint")}
+        </p>
       )}
       {risk && <p className="text-sm text-pretty">{t(`campaignPublicationRisk_${risk}`)}</p>}
       {url && channel && (
