@@ -34,6 +34,8 @@ export interface QueueEntry {
   precalled_at: string | null;
   /** Only on room queue projections. */
   eta_minutes?: number | null;
+  /** H30: only on waiting entries of the queue reads. */
+  rest_ends_at?: string | null;
   created_at: string;
   updated_at: string;
   repo_name?: string;
@@ -211,6 +213,7 @@ export interface QueueGroupQueue {
     status: QueueStatus;
     position: number | null;
     called_at: string | null;
+    rest_ends_at?: string | null;
     assigned_room_id: number | null;
     room_name: string | null;
     room_name_i18n?: I18nText | null;
@@ -287,6 +290,8 @@ export interface RepoChallenge {
   position: number | null;
   called_at: string | null;
   eta_minutes: number | null;
+  /** H30 */
+  rest_ends_at?: string | null;
   room_id: number | null;
   room_name: string | null;
   room_name_i18n?: I18nText | null;
@@ -378,6 +383,10 @@ const idem = (key?: string) => (key ? { headers: { "Idempotency-Key": key } } : 
 /** H46: null returns the room to its queue's value. */
 export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number | null) =>
   api.patch(`/api/queue/rooms/${roomId}/state`, { maxInWaitingArea });
+
+/** H35: the answer names the rooms that changed. */
+export const switchAllRooms = (action: "pause" | "resume", idempotencyKey: string) =>
+  api.post<{ roomIds: number[] }>(`/api/queue/rooms/${action}-all`, {}, idem(idempotencyKey));
 
 export const pauseRoom = (roomId: number, idempotencyKey?: string) =>
   api.post(`/api/queue/rooms/${roomId}/pause`, {}, idem(idempotencyKey));

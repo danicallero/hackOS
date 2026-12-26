@@ -15,6 +15,8 @@ import {
 
 jest.mock("./api", () => ({ apiFetch: jest.fn() }));
 
+const at = { now: 0, clock: (ms: number) => `+${ms / 60_000}` };
+
 it("serializes in-flight autosaves and sends newer edits using the returned revision (H20)", async () => {
   let finish!: (value: { revision: number }) => void;
   const save = jest
@@ -150,11 +152,13 @@ describe("project state and queue status (H19-H21)", () => {
   });
 
   it("joins a waiting entry's position and estimate and marks a call as a warning", () => {
-    expect(queueStatusOf({ status: "waiting", position: 2, etaMinutes: 10 }, t)).toEqual({
-      label: "queuePosition(2), queueEtaMinutes(10)",
+    expect(
+      queueStatusOf({ status: "waiting", position: 2, etaMinutes: 10, readAt: 0 }, at, t),
+    ).toEqual({
+      label: "queuePosition(2), queueEtaAtTime(queueEtaMinutes(10),+10)",
       tone: "neutral",
     });
-    expect(queueStatusOf({ status: "called" }, t)).toEqual({
+    expect(queueStatusOf({ status: "called" }, at, t)).toEqual({
       label: "queueStatusCalled",
       tone: "warning",
     });
@@ -171,7 +175,7 @@ describe("pickProjectFace (H19)", () => {
 
 describe("queueStatusOf names the room (H29)", () => {
   const t = ((key: string, vars?: Record<string, string>) => `${key}${vars?.n ?? ""}`) as never;
-  const status = (entry: Parameters<typeof queueStatusOf>[0]) => queueStatusOf(entry, t).label;
+  const status = (entry: Parameters<typeof queueStatusOf>[0]) => queueStatusOf(entry, at, t).label;
   it("adds the door or room of a called or presenting entry, and nothing when unknown", () => {
     expect(status({ status: "called", room: { name: "2.4", location: "Floor 2" } })).toBe(
       "queueStatusCalled, 2.4",
@@ -181,7 +185,9 @@ describe("queueStatusOf names the room (H29)", () => {
     expect(status({ status: "waiting", position: 1, room: { name: "2.4" } })).toBe(
       "queuePosition1",
     );
-    expect(status({ status: "waiting", position: 1, etaMinutes: 10 })).toMatch(/^queuePosition1, /);
+    expect(status({ status: "waiting", position: 1, etaMinutes: 10, readAt: 0 })).toMatch(
+      /^queuePosition1, /,
+    );
   });
 });
 
@@ -206,31 +212,38 @@ describe("queuePlaceOf (H29, H38)", () => {
   const t = ((key: string, vars?: Record<string, string>) =>
     `${key}(${Object.values(vars ?? {}).join("|")})`) as never;
   it("gives the place and the time left while the team waits", () => {
-    expect(queuePlaceOf({ status: "waiting", position: 3, etaMinutes: 25 }, t)).toMatchObject({
+    expect(
+      queuePlaceOf({ status: "waiting", position: 3, etaMinutes: 25, readAt: 0 }, at, t),
+    ).toMatchObject({
       eta: "queueEtaMinutes(25)",
+      etaAtTime: "queueEtaAtTime(queueEtaMinutes(25)|+25)",
       next: false,
       position: 3,
       short: "3",
     });
-    expect(queuePlaceOf({ status: "waiting", position: 1, etaMinutes: 10 }, t).next).toBe(true);
+    expect(
+      queuePlaceOf({ status: "waiting", position: 1, etaMinutes: 10, readAt: 0 }, at, t).next,
+    ).toBe(true);
   });
   it("gives the door or room to go to once the team is called", () => {
     const room = { name: "2.4" };
-    expect(queuePlaceOf({ status: "called", position: 1, room }, t)).toMatchObject({
+    expect(queuePlaceOf({ status: "called", position: 1, room }, at, t)).toMatchObject({
       eta: null,
       next: false,
       position: null,
       short: "queueListDoor(2.4)",
       tone: "warning",
     });
-    expect(queuePlaceOf({ status: "in_room", room }, t).short).toBe("queueListEnter(2.4)");
-    expect(queuePlaceOf({ status: "presenting", room }, t).short).toBe("queueListPresenting(2.4)");
+    expect(queuePlaceOf({ status: "in_room", room }, at, t).short).toBe("queueListEnter(2.4)");
+    expect(queuePlaceOf({ status: "presenting", room }, at, t).short).toBe(
+      "queueListPresenting(2.4)",
+    );
   });
   it("names the state when there is neither place nor room", () => {
-    expect(queuePlaceOf({ status: "waiting", position: null }, t).short).toBe(
+    expect(queuePlaceOf({ status: "waiting", position: null }, at, t).short).toBe(
       "queueStatusWaiting()",
     );
-    expect(queuePlaceOf({ status: "called", room: null }, t).short).toBe("queueStatusCalled()");
+    expect(queuePlaceOf({ status: "called", room: null }, at, t).short).toBe("queueStatusCalled()");
   });
 });
 
