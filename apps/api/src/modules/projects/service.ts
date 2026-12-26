@@ -692,7 +692,7 @@ export async function updateRepo(
     const before = await lockRepoForUpdate(db, actorId, id, participant, patch);
     const wish = patch.presentationTimingPreference;
     if (wish !== undefined && wish !== before.presentation_timing_preference)
-      await assertJudgingWishOpen(db, id);
+      await assertJudgingWishOpen(db, id, participant);
     await db.query(
       `UPDATE repos SET name=$2,description=$3,github_url=$4,demo_url=$5,presentation_timing_preference=$6 WHERE id=$1`,
       [id, ...mergedRepoFields(before, patch)],

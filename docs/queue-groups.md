@@ -265,7 +265,7 @@ calculation, without a database; `queue/draw.ts` reads, draws and writes.
 | Never | the same people in two rooms at once: each queue is played as it will be called (H30), counting people shared between projects |
 | What it looks for, in order | the [rest between rooms](#rest-between-rooms); no wait of more than about an hour between two presentations of the same people; the time each team asked for |
 | Chance | a random 128-bit seed. It shuffles the teams and gives each one the luck that decides a contested time. Neither the id nor the submission date counts |
-| A team in several queues | its wish is compared with the midpoint between its first and last presentation; a shared queue counts it once |
+| The hours of a wish | the ones the team saw when it chose ([projects](./projects.md#when-the-team-would-like-to-present)), measured on its first presentation. A shared queue counts it once |
 | Delays | it prefers places that still meet the wish when rooms run from 15% faster to 30% slower |
 | When not everything fits | it keeps the best result it found and reports how many teams have little rest or a long wait |
 

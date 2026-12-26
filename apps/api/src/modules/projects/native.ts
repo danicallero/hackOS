@@ -430,7 +430,15 @@ export async function nativeProjects(
       canInspect: inspectable.has(id),
       ...view,
       ...projectActions(project, ownMember, editionStatus !== "closed", phase),
-      ...(privateView ? { judgingWish: wishOf(id, eventKey, editionStatus !== "closed") } : {}),
+      ...(privateView
+        ? {
+            judgingWish: wishOf(id, {
+              eventKey,
+              editionOpen: editionStatus !== "closed",
+              ownMember,
+            }),
+          }
+        : {}),
       ...winnersFor(winnerRows, id),
       members: visibleMembers(members.rows, id, {
         privateView,

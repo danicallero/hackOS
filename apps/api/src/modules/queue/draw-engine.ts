@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { thirdsOf } from "./wish-hours.js";
 
 /**
  * H29, H30: the draw that gives every waiting team its place, in all the queues at once. Pure: the
@@ -24,13 +25,12 @@ export interface DrawQueue {
 
 export interface DrawInput {
   queues: DrawQueue[];
-  teams: { id: number; wish: JudgingWish }[];
+  /** `firstWithin`: minutes it has for its first presentation (`wish-hours.ts`); null, no wish. */
+  teams: { id: number; wish: JudgingWish; firstWithin: number | null }[];
   /** Teams that share a person, who can only be in one of them at a time (H30). */
   sharedPeople: number[][];
   /** H30: from the end of a presentation until its people can be called again (`rest.ts`). */
   handoffMinutes: number;
-  /** The judging window, or null to use the time the queues take. */
-  window: { start: number; end: number } | null;
 }
 
 export interface PlannedTurn {
@@ -143,24 +143,14 @@ interface Problem {
   luck: number[];
 }
 
-/** Queue finish times when nobody blocks anybody. */
-function longestQueue(queues: readonly DrawQueue[]): number {
-  return Math.max(
-    0,
-    ...queues.map(
-      (queue) =>
-        Math.ceil((queue.placed.length + queue.toPlace.length) / queue.rooms) * queue.cycleMinutes,
-    ),
-  );
-}
-
-/** The outer thirds are open, so finishing after the window still counts as late. */
-function wantedTimes(wish: JudgingWish, window: { start: number; end: number }) {
-  const third = (window.end - window.start) / 3;
-  if (wish === "early") return { from: Number.NEGATIVE_INFINITY, to: window.start + third };
-  if (wish === "middle") return { from: window.start + third, to: window.end - third };
-  if (wish === "late") return { from: window.end - third, to: Number.POSITIVE_INFINITY };
-  return null;
+/** The outer thirds are open: a team called past the end of its hours is still late. */
+function wantedTimes({ wish, firstWithin }: DrawInput["teams"][number]) {
+  if (wish === "no_preference" || firstWithin === null) return null;
+  const { from, to } = thirdsOf(firstWithin)[wish];
+  return {
+    from: wish === "early" ? Number.NEGATIVE_INFINITY : from,
+    to: wish === "late" ? Number.POSITIVE_INFINITY : to,
+  };
 }
 
 function agendasFor(input: DrawInput, teamIndex: Map<number, number>, turnsOfTeam: number[][]) {
@@ -210,7 +200,6 @@ function buildProblem(input: DrawInput, random: Random): Problem {
   for (const [index, agenda] of agendas.entries()) {
     for (const turn of agenda) agendasOfTurn[turn]?.push(index);
   }
-  const window = input.window ?? { start: 0, end: longestQueue(input.queues) };
   return {
     teamIds: teams.map((team) => team.id),
     queues,
@@ -218,7 +207,7 @@ function buildProblem(input: DrawInput, random: Random): Problem {
     agendas,
     agendasOfTurn,
     turnsOfTeam,
-    wanted: teams.map((team) => wantedTimes(team.wish, window)),
+    wanted: teams.map(wantedTimes),
     luck: teams.map((_, index) => 0.5 + (index + 1) / teams.length),
   };
 }
@@ -279,34 +268,32 @@ function agendaCost(problem: Problem, index: number): number {
   return cost;
 }
 
-/** A team in several challenges asks for its presentations as a whole, so their middle counts. */
-function middleOf(problem: Problem, team: number): number {
+/** What the wish is about: the middle of the first presentation of the team. */
+function firstTurn(problem: Problem, team: number): number {
   let first = Number.POSITIVE_INFINITY;
-  let last = Number.NEGATIVE_INFINITY;
   for (const index of problem.turnsOfTeam[team]!) {
     const turn = problem.turns[index]!;
-    first = Math.min(first, turn.start);
-    last = Math.max(last, turn.start + problem.queues[turn.queue]!.cycle);
+    first = Math.min(first, turn.start + problem.queues[turn.queue]!.cycle / 2);
   }
-  return (first + last) / 2;
+  return first;
 }
 
 function minutesFromWish(problem: Problem, team: number): number {
   const wanted = problem.wanted[team]!;
   if (!wanted || problem.turnsOfTeam[team]!.length === 0) return 0;
-  const middle = middleOf(problem, team);
-  return Math.max(0, wanted.from - middle, middle - wanted.to);
+  const first = firstTurn(problem, team);
+  return Math.max(0, wanted.from - first, first - wanted.to);
 }
 
 /** From 0, safe if the rooms run early or late by the allowance, to 1, on the edge of the third. */
 function edgeRisk(problem: Problem, team: number): number {
   const wanted = problem.wanted[team]!;
   if (!wanted || problem.turnsOfTeam[team]!.length === 0) return 0;
-  const middle = middleOf(problem, team);
+  const first = firstTurn(problem, team);
   const latest = wanted.to / RUNS_LATE;
   const earliest = wanted.from / RUNS_EARLY;
-  if (wanted.to > 0 && middle > latest) return (middle - latest) / (wanted.to - latest);
-  if (wanted.from > 0 && middle < earliest) return (earliest - middle) / (earliest - wanted.from);
+  if (wanted.to > 0 && first > latest) return (first - latest) / (wanted.to - latest);
+  if (wanted.from > 0 && first < earliest) return (earliest - first) / (earliest - wanted.from);
   return 0;
 }
 

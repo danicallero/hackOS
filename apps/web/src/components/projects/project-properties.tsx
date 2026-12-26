@@ -1,7 +1,19 @@
 "use client";
 
-import { type JudgingWish, judgingWishOptions } from "@hackos/shared/judging-wish";
-import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
+import {
+  type JudgingWish,
+  type JudgingWishState,
+  judgingWishOptions,
+  judgingWishText,
+  msUntilOpens,
+} from "@hackos/shared/judging-wish";
+import { useEffect, useState } from "react";
+import {
+  Property,
+  PropertyList,
+  SelectProperty,
+  TextProperty,
+} from "@/components/common/property-list";
 import { api } from "@/lib/api";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -26,7 +38,7 @@ export function ProjectProperties({
   staff: boolean;
   onSaved: (changes: Changes) => void;
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const wish = staff && !project.canEdit ? undefined : project.judgingWish;
   if (!project.canEdit && !wish) return null;
   async function patch({ githubUrl, ...changes }: Changes) {
@@ -51,15 +63,10 @@ export function ProjectProperties({
         />
       )}
       {wish && (
-        <SelectProperty
-          label={t(wish.drawn ? "judgingWishAsked" : "judgingWish")}
-          value={project.presentationTimingPreference}
-          options={judgingWishOptions(wish.times, t, (instant) =>
-            formatEventDate(instant, language, "clock"),
-          )}
-          disabled={!wish.canEdit}
-          hint={t(wish.drawn ? "judgingWishDrawn" : "judgingWishHint")}
-          onSave={(value) => patch({ presentationTimingPreference: value as JudgingWish })}
+        <JudgingWishProperty
+          project={project}
+          initial={wish}
+          onSave={(presentationTimingPreference) => patch({ presentationTimingPreference })}
         />
       )}
       {staff && project.canEdit && (
@@ -70,5 +77,69 @@ export function ProjectProperties({
         />
       )}
     </PropertyList>
+  );
+}
+
+/** H20 */
+function JudgingWishProperty({
+  project,
+  initial,
+  onSave,
+}: {
+  project: NativeProject;
+  initial: JudgingWishState;
+  onSave: (wish: JudgingWish) => Promise<void>;
+}) {
+  const { t, language } = useLocale();
+  const [wish, setWish] = useState(initial);
+  useEffect(() => setWish(initial), [initial]);
+  useEffect(() => {
+    if (!wish.opensAt) return;
+    let active = true;
+    const timer = setTimeout(
+      () => {
+        nativeProjects
+          .get(project.id)
+          .then(({ judgingWish }) => active && judgingWish && setWish(judgingWish))
+          // The next visit reads it again, and the server decides in any case.
+          .catch(() => undefined);
+      },
+      msUntilOpens(wish.opensAt, Date.now()),
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [wish, project.id]);
+
+  const clock = (instant: string) => formatEventDate(instant, language, "clock");
+  const { label, hint } = judgingWishText(wish, t, {
+    clock,
+    day: (instant) => formatEventDate(instant, language, "weekdayDay"),
+  });
+  const options = judgingWishOptions(wish.times, t, clock);
+  if (wish.opensAt) {
+    const saved = options.find(
+      ({ value }) => value !== "no_preference" && value === project.presentationTimingPreference,
+    );
+    return (
+      <Property label={label} hint={t("judgingWishHint")}>
+        <div>
+          {saved && <p>{saved.name}</p>}
+          <p>{hint}</p>
+        </div>
+      </Property>
+    );
+  }
+  return (
+    <SelectProperty
+      label={label}
+      value={project.presentationTimingPreference}
+      options={options}
+      disabled={!wish.canEdit}
+      hint={wish.allBefore ? t("judgingWishHint") : hint}
+      note={wish.allBefore ? hint : undefined}
+      onSave={(value) => onSave(value as JudgingWish)}
+    />
   );
 }

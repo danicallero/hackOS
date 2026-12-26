@@ -18,6 +18,7 @@ import {
   plainShuffle,
   SCENARIOS,
   timetableWithoutSkips,
+  withHours,
 } from "./queue-draw-scenarios.js";
 
 const EVENTS = 20;
@@ -49,7 +50,7 @@ function row(name: string, results: ReturnType<typeof measure>[], extra = "") {
   return `| ${name} | ${average("wishes")}% | ${average("clashes")} | ${average("tight")} | ${average("long")} | ${average("shortest")} | ${average("longest")} | ${average("finish")} |${extra}`;
 }
 
-/** The queues go faster or slower than planned; the judging hours stay. */
+/** The queues go faster or slower than planned; the hours each team chose stay. */
 const PACES: Record<string, (queueId: number) => number> = {
   "15% faster": () => 0.85,
   "as planned": () => 1,
@@ -117,13 +118,12 @@ function checkChance(name: string, wishOfTeam: (id: number) => JudgingWish) {
   const submitted = new Map(teams.map((team) => [team.id, random()]));
   const toPlace = teams.map((team) => team.id);
   const turn = { rooms: 1, cycleMinutes: 5, preparationMinutes: 2, placed: [] };
-  const event: DrawInput = {
+  const event = withHours({
     queues: [{ id: 1, ...turn, toPlace }],
     teams,
     sharedPeople: [],
     handoffMinutes: 5,
-    window: null,
-  };
+  });
   const met = new Map(toPlace.map((id) => [id, 0]));
   const places = new Map(toPlace.map((id) => [id, 0]));
   const third: Record<JudgingWish, number> = { early: 0, no_preference: 0, middle: 1, late: 2 };

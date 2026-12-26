@@ -1,3 +1,4 @@
+import type { JudgingWishState } from "@hackos/shared/judging-wish";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -7,7 +8,7 @@ import { setupPropertyRows } from "@/test/property-rows";
 import { ProjectProperties } from "./project-properties";
 
 vi.mock("@/lib/native-projects", () => ({
-  nativeProjects: { update: vi.fn().mockResolvedValue({}) },
+  nativeProjects: { update: vi.fn().mockResolvedValue({}), get: vi.fn() },
   invalidateProjectReads: vi.fn(),
 }));
 vi.mock("@/lib/i18n", () => ({
@@ -27,6 +28,9 @@ const project = {
   judgingWish: {
     canEdit: true,
     drawn: false,
+    opensAt: null,
+    several: false,
+    allBefore: null,
     times: {
       early: { from: "2100-05-10T08:00:00Z", until: "2100-05-10T09:30:00Z" },
       middle: { from: "2100-05-10T09:30:00Z", until: "2100-05-10T11:00:00Z" },
@@ -34,6 +38,14 @@ const project = {
     },
   },
 } as NativeProject;
+const waiting: JudgingWishState = {
+  canEdit: false,
+  drawn: false,
+  opensAt: "2100-05-09T16:00:00Z",
+  several: false,
+  times: null,
+  allBefore: null,
+};
 const onSaved = vi.fn();
 const render = (staff: boolean, canEdit = true, wish = project.judgingWish) =>
   act(async () =>
@@ -74,10 +86,42 @@ describe("what a project record lets you change (H18, H21)", () => {
   });
 
   it("shows the judging time without a way to change it after the draw (H20)", async () => {
-    await render(false, false, { canEdit: false, drawn: true, times: null });
+    await render(false, false, { ...waiting, opensAt: null, drawn: true });
     expect(labels()).toEqual(["judgingWishAsked"]);
     expect(dom.container.textContent).toContain("judgingWishNone");
     expect(dom.container.querySelector('[role="combobox"]')).toBeNull();
+  });
+
+  it("says from when the team can choose, and offers it when the time comes (H20)", async () => {
+    vi.useFakeTimers({ now: new Date("2100-05-09T15:59:00Z") });
+    try {
+      vi.mocked(nativeProjects.get).mockResolvedValue(project);
+      await render(false, false, waiting);
+      expect(dom.container.textContent).toContain("judgingWishOpens");
+      expect(dom.container.querySelector('[role="combobox"]')).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(59_000));
+      expect(nativeProjects.get).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTimeAsync(2_000));
+      expect(dom.container.querySelector('[role="combobox"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names the first presentation in several challenges, and says when there are few teams", async () => {
+    await render(false, false, {
+      ...waiting,
+      canEdit: true,
+      opensAt: null,
+      several: true,
+      allBefore: "2100-05-10T08:50:00Z",
+    });
+    expect(labels()).toEqual(["judgingWishFirst"]);
+    expect(dom.container.textContent).toContain("judgingWishFewTeams");
+    await pick("judgingWishFirst", "judgingWishLate");
+    expect(nativeProjects.update).toHaveBeenCalledWith(10, {
+      presentationTimingPreference: "late",
+    });
   });
 
   it("shows nothing to staff who cannot edit", async () => {

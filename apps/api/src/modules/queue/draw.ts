@@ -186,22 +186,27 @@ export type StoredDraw = {
   scheduled: number;
   queueGroupId: number | null;
   summary: DrawSummary;
-  input: Omit<DrawInput, "teams"> & { wishes: Record<Wish, number[]> };
+  input: Omit<DrawInput, "teams"> & {
+    wishes: Record<Wish, number[]>;
+    /** Team and minutes. */
+    firstWithin: [number, number | null][];
+  };
   order: { id: number; teams: number[] }[];
 };
 
 function storedInput({ teams, ...input }: DrawInput): StoredDraw["input"] {
   const wishes: Record<Wish, number[]> = { no_preference: [], early: [], middle: [], late: [] };
   for (const team of teams) wishes[team.wish].push(team.id);
-  return { ...input, wishes };
+  return { ...input, wishes, firstWithin: teams.map((team) => [team.id, team.firstWithin]) };
 }
 
 /** With its seed, repeats the draw of an audit entry. */
-export function inputOfStoredDraw({ input: { wishes, ...input } }: StoredDraw): DrawInput {
+export function inputOfStoredDraw({ input: { wishes, firstWithin, ...input } }: StoredDraw) {
+  const minutes = new Map(firstWithin);
   const teams = (Object.entries(wishes) as [Wish, number[]][]).flatMap(([wish, ids]) =>
-    ids.map((id) => ({ id, wish })),
+    ids.map((id) => ({ id, wish, firstWithin: minutes.get(id) ?? null })),
   );
-  return { ...input, teams };
+  return { ...input, teams } satisfies DrawInput;
 }
 
 async function applyDraw(

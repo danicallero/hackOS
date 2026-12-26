@@ -222,8 +222,10 @@ until editing closes, and when it closes the last submitted version is the one
 that counts. On mobile this lives in a My Projects tab together with my queue
 status (H38).
 We can also say roughly when we would like to be judged: at the start, around
-the middle or at the end, with the real times. It is a wish, not a promise, and
-any member can change it until the places are drawn (H29), even after
+the middle or at the end, with the approximate hours, which come from how many
+teams are in our challenges. In several challenges they are those of our first
+presentation. It is a wish, not a promise, and any member can change it from
+the moment the organization sets until the places are drawn (H29), even after
 submitting.
 
 **H21. Correct projects, teams and challenges, even live**

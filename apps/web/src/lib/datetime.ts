@@ -64,6 +64,7 @@ const DATE_PRESETS = {
   weekdayDayMonthText: { weekday: "short", day: "numeric", month: "short" },
   weekdayDayMonthLong: { weekday: "long", day: "numeric", month: "long" },
   weekdayLong: { weekday: "long" },
+  weekdayDay: { weekday: "long", day: "numeric" },
   monthLong: { month: "long" },
   monthYearLong: { month: "long", year: "numeric" },
   dateLong: { day: "numeric", month: "long", year: "numeric" },

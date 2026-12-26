@@ -1,4 +1,3 @@
-/** H20: which third of the judging hours a team would like to present in. */
 export type JudgingWish = "no_preference" | "early" | "middle" | "late";
 
 type Span = { from: string; until: string };
@@ -8,8 +7,14 @@ export interface JudgingWishState {
   canEdit: boolean;
   /** The project has its places, so the wish can no longer change them. */
   drawn: boolean;
-  /** Null while the event has no judging hours. */
+  /** From when the team can choose, while it still has to wait. */
+  opensAt: string | null;
+  /** In several challenges the times are those of the first presentation. */
+  several: boolean;
+  /** Null after the draw, without a judging start or a challenge, and with few teams. */
   times: { early: Span; middle: Span; late: Span } | null;
+  /** With too few teams for `times`: when the first presentation will have started by. */
+  allBefore: string | null;
 }
 
 const NAMES = [
@@ -19,12 +24,24 @@ const NAMES = [
   ["late", "judgingWishLate"],
 ] as const;
 
-type WishKey = (typeof NAMES)[number][1] | "judgingWishRange";
+type WishKey =
+  | (typeof NAMES)[number][1]
+  | "judgingWishRange"
+  | "judgingWish"
+  | "judgingWishFirst"
+  | "judgingWishAsked"
+  | "judgingWishAskedFirst"
+  | "judgingWishHint"
+  | "judgingWishFewTeams"
+  | "judgingWishOpens"
+  | "judgingWishDrawn";
 
-/** `label` reads "At the start, 10:00 to 11:30", or only the name without judging hours. */
+type Translate = (key: WishKey, values?: Record<string, string>) => string;
+
+/** `label` reads "At the start, about 10:00 to 11:30", or only the name without times. */
 export function judgingWishOptions(
   times: JudgingWishState["times"],
-  t: (key: WishKey, values?: Record<string, string>) => string,
+  t: Translate,
   clock: (instant: string) => string,
 ) {
   return NAMES.map(([value, key]) => {
@@ -36,3 +53,31 @@ export function judgingWishOptions(
     return { value: value as JudgingWish, name, range, label: range ? `${name}, ${range}` : name };
   });
 }
+
+/** The name of the row and the note under it, the same on web and mobile. */
+export function judgingWishText(
+  { drawn, several, opensAt, allBefore }: JudgingWishState,
+  t: Translate,
+  format: { clock: (instant: string) => string; day: (instant: string) => string },
+): { label: string; hint: string } {
+  if (drawn)
+    return {
+      label: t(several ? "judgingWishAskedFirst" : "judgingWishAsked"),
+      hint: t("judgingWishDrawn"),
+    };
+  const label = t(several ? "judgingWishFirst" : "judgingWish");
+  if (opensAt)
+    return {
+      label,
+      hint: t("judgingWishOpens", { day: format.day(opensAt), time: format.clock(opensAt) }),
+    };
+  if (allBefore)
+    return { label, hint: t("judgingWishFewTeams", { time: format.clock(allBefore) }) };
+  return { label, hint: t("judgingWishHint") };
+}
+
+const LONGEST_TIMER = 2_147_483_647;
+
+/** When to ask again. Never at once, since a clock ahead of the server's would keep asking. */
+export const msUntilOpens = (opensAt: string, now: number) =>
+  Math.min(LONGEST_TIMER, Math.max(10_000, Date.parse(opensAt) - now + 1_000));

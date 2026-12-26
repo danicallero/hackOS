@@ -102,6 +102,8 @@ export const queueSettingsBody = z.object({
   handoffBufferMinutes: z.number().int().min(0).max(60).optional(),
   scheduleStartAt: z.coerce.date().optional().nullable(),
   scheduleEndAt: z.coerce.date().optional().nullable(),
+  /** H20: null, from the creation of the project. */
+  wishOpensAt: z.coerce.date().optional().nullable(),
   preCallNotificationEtaMinutes: z.coerce.number().int().min(0).max(240).optional(),
   // H34, #203
   calledTooLongThresholdMinutes: z.coerce.number().int().min(1).max(240).optional(),

@@ -1,4 +1,10 @@
-import type { DrawInput, DrawResult, JudgingWish } from "../src/modules/queue/draw-engine.js";
+import type {
+  DrawInput,
+  DrawQueue,
+  DrawResult,
+  JudgingWish,
+} from "../src/modules/queue/draw-engine.js";
+import { firstWithin, queueMinutes } from "../src/modules/queue/wish-hours.js";
 
 /** Invented events to try the draw on (H29, H30). The same shape and number always give the same. */
 export interface Scenario {
@@ -7,6 +13,8 @@ export interface Scenario {
   /** Rooms of the busiest queue; the rest get theirs in proportion to their teams. */
   rooms: number;
   maxChallengesPerTeam: number;
+  /** 2: some challenges are popular. More: most teams are in a few and the others stay short. */
+  unevenness: number;
   /** Share of the teams that ask for early, middle and late. */
   wishes: { early: number; middle: number; late: number };
 }
@@ -17,14 +25,17 @@ export const SCENARIOS: Record<string, Scenario> = {
   "60 teams, 6 challenges, up to 3 rooms": scenario(60, 6, 3),
   "150 teams, 10 challenges, 1 room": scenario(150, 10, 1),
   "150 teams, 10 challenges, up to 4 rooms": scenario(150, 10, 4),
+  "60 teams, 6 very uneven challenges, 1 room": scenario(60, 6, 1, 4),
+  "150 teams, 10 very uneven challenges, up to 3 rooms": scenario(150, 10, 3, 4),
 };
 
-function scenario(teams: number, challenges: number, rooms: number): Scenario {
+function scenario(teams: number, challenges: number, rooms: number, unevenness = 2): Scenario {
   return {
     teams,
     challenges,
     rooms,
     maxChallengesPerTeam: Math.min(4, challenges),
+    unevenness,
     wishes: { early: 0.45, middle: 0.1, late: 0.15 },
   };
 }
@@ -58,8 +69,8 @@ export function inventEvent(shape: Scenario, seed = 1): DrawInput {
   for (const { id } of teams) {
     const wanted = 1 + Math.floor(random() ** 1.5 * shape.maxChallengesPerTeam);
     const chosen = new Set<number>();
-    // Squared, so the first challenges are much more popular than the last ones.
-    while (chosen.size < wanted) chosen.add(Math.floor(random() ** 2 * shape.challenges));
+    while (chosen.size < wanted)
+      chosen.add(Math.floor(random() ** shape.unevenness * shape.challenges));
     for (const challenge of chosen) queued[challenge]?.push(id);
   }
   const busiest = Math.max(...queued.map((ids) => ids.length));
@@ -78,10 +89,39 @@ export function inventEvent(shape: Scenario, seed = 1): DrawInput {
   const sharedPeople = teams.flatMap(({ id }) =>
     id < shape.teams && random() < 0.1 ? [[id, id + 1]] : [],
   );
-  const finish = Math.max(
-    ...queues.map((queue) => Math.ceil(queue.toPlace.length / queue.rooms) * queue.cycleMinutes),
-  );
-  return { queues, teams, sharedPeople, handoffMinutes: 5, window: { start: 0, end: finish } };
+  return withHours({ queues, teams, sharedPeople, handoffMinutes: 5 });
+}
+
+/** The hours each team saw when it chose, from the teams of its queues. */
+export function withHours(
+  input: Omit<DrawInput, "teams"> & { teams: { id: number; wish: JudgingWish }[] },
+): DrawInput {
+  const minutes = (queue: DrawQueue) => {
+    const room = { paused: false, capacity: 0, atDoor: 0, team: null };
+    return queueMinutes(
+      {
+        presentationMinutes: queue.cycleMinutes - queue.preparationMinutes,
+        preparationMinutes: queue.preparationMinutes,
+        started: false,
+        rooms: Array.from({ length: queue.rooms }, () => room),
+      },
+      queue.placed.length + queue.toPlace.length,
+    );
+  };
+  const queues = input.queues.map((queue) => ({
+    teams: new Set([...queue.placed, ...queue.toPlace]),
+    minutes: minutes(queue),
+  }));
+  return {
+    ...input,
+    teams: input.teams.map((team) => {
+      const own = queues.filter((queue) => queue.teams.has(team.id));
+      return {
+        ...team,
+        firstWithin: own.length > 0 ? firstWithin(own.map((queue) => queue.minutes)) : null,
+      };
+    }),
+  };
 }
 
 /** The order before the draw existed: by id, with early first, middle in the middle, late last. */

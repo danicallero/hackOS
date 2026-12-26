@@ -170,6 +170,8 @@ export const ERROR_REASONS = {
   QUEUE_DRAW_STARTED: "queue_draw_started",
   /** 409: the judging places were drawn, so the wish no longer counts (H20). */
   JUDGING_WISH_CLOSED: "judging_wish_closed",
+  JUDGING_WISH_NOT_OPEN: "judging_wish_not_open",
+  JUDGING_WISH_OPENS_TOO_LATE: "judging_wish_opens_too_late",
   /** 409: the room has no queue to hold teams for (H46). */
   ROOM_WITHOUT_QUEUE: "room_without_queue",
   /** 403: a company cannot change the public content of a visible challenge (H44). */

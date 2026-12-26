@@ -1,12 +1,18 @@
-import { type JudgingWish, judgingWishOptions } from "@hackos/shared/judging-wish";
-import { useState } from "react";
+import {
+  type JudgingWish,
+  judgingWishOptions,
+  judgingWishText,
+  msUntilOpens,
+} from "@hackos/shared/judging-wish";
+import { useEffect, useState } from "react";
 import { InfoRow, Section } from "@/components/native-ui";
 import { PickRow } from "@/components/pick-row";
+import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { apiMutation } from "@/lib/api-mutation";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import type { NativeProject } from "@/lib/projects";
+import { type NativeProject, parseNativeProject } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
 
 /** H20: when the team would like to present. It stays open after submitting, until the draw. */
@@ -16,11 +22,35 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
     project.presentationTimingPreference ?? "no_preference",
   );
   const [saving, setSaving] = useState(false);
-  const state = project.judgingWish;
+  const [state, setState] = useState(project.judgingWish);
+  useEffect(() => setState(project.judgingWish), [project.judgingWish]);
+  useEffect(() => {
+    if (!state?.opensAt) return;
+    let active = true;
+    const timer = setTimeout(
+      () => {
+        apiFetch<unknown>(`/api/me/projects/${project.id}`)
+          .then((read) => active && setState(parseNativeProject(read).judgingWish))
+          // The next visit reads it again, and the server decides in any case.
+          .catch(() => undefined);
+      },
+      msUntilOpens(state.opensAt, Date.now()),
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [state, project.id]);
   if (!state) return null;
-  const options = judgingWishOptions(state.times, t, (instant) =>
-    formatEventTime(instant, language, { hour: "2-digit", minute: "2-digit" }),
-  );
+  const clock = (instant: string) =>
+    formatEventTime(instant, language, { hour: "2-digit", minute: "2-digit" });
+  const { label, hint } = judgingWishText(state, t, {
+    clock,
+    // Together, some languages put the number first: "9 Sunday".
+    day: (instant) =>
+      `${formatEventTime(instant, language, { weekday: "long" })} ${formatEventTime(instant, language, { day: "numeric" })}`,
+  });
+  const options = judgingWishOptions(state.times, t, clock);
   const chosen = options.find((option) => option.value === wish) ?? options[0];
 
   async function choose(next: JudgingWish) {
@@ -41,11 +71,11 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
   }
 
   return (
-    <Section footer={t(state.drawn ? "judgingWishDrawn" : "judgingWishHint")}>
+    <Section footer={hint}>
       {state.canEdit ? (
         <PickRow
           icon="clock"
-          label={t("judgingWish")}
+          label={label}
           detail={chosen.range ?? undefined}
           value={chosen.name}
           saving={saving}
@@ -60,11 +90,7 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
           }}
         />
       ) : (
-        <InfoRow
-          icon="clock"
-          label={t(state.drawn ? "judgingWishAsked" : "judgingWish")}
-          value={chosen.label}
-        />
+        <InfoRow icon="clock" label={label} value={chosen.name} />
       )}
     </Section>
   );

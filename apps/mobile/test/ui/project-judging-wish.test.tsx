@@ -1,3 +1,4 @@
+import type { JudgingWishState } from "@hackos/shared/judging-wish";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockMutation = jest.fn();
@@ -9,6 +10,11 @@ jest.mock("@/lib/show-failure", () => ({
   showFailure: (...args: unknown[]) => mockFailure(...args),
 }));
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
+const mockFetch = jest.fn();
+jest.mock("@/lib/api", () => ({
+  ...jest.requireActual("@/lib/api"),
+  apiFetch: (...args: unknown[]) => mockFetch(...args),
+}));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/components/app-menu", () => {
   const React = jest.requireActual("react");
@@ -52,6 +58,9 @@ const project = {
   judgingWish: {
     canEdit: true,
     drawn: false,
+    opensAt: null,
+    several: false,
+    allBefore: null,
     times: {
       early: { from: "2100-05-10T08:00:00Z", until: "2100-05-10T09:30:00Z" },
       middle: { from: "2100-05-10T09:30:00Z", until: "2100-05-10T11:00:00Z" },
@@ -59,6 +68,16 @@ const project = {
     },
   },
 } as unknown as NativeProject;
+
+const waiting: JudgingWishState = {
+  canEdit: false,
+  drawn: false,
+  opensAt: "2100-05-09T16:00:00Z",
+  several: false,
+  times: null,
+  allBefore: null,
+};
+const withWish = (judgingWish: JudgingWishState): NativeProject => ({ ...project, judgingWish });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -94,11 +113,33 @@ describe("when a team would like to present (H20)", () => {
         project={{
           ...project,
           presentationTimingPreference: "late",
-          judgingWish: { canEdit: false, drawn: true, times: null },
+          judgingWish: { ...waiting, opensAt: null, drawn: true },
         }}
       />,
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByText(/drawn/)).toBeTruthy();
+  });
+
+  it("says from when the team can choose, in the event's zone", async () => {
+    await renderMobile(<ProjectJudgingWish project={withWish(waiting)} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText(/You can choose from Sunday 9 at (18:00|06:00 PM)/)).toBeTruthy();
+  });
+
+  it("names the first presentation in several challenges, and says when there are few teams", async () => {
+    await renderMobile(
+      <ProjectJudgingWish
+        project={withWish({
+          ...waiting,
+          canEdit: true,
+          opensAt: null,
+          several: true,
+          allBefore: "2100-05-10T08:50:00Z",
+        })}
+      />,
+    );
+    expect(screen.getByText("Your first presentation")).toBeTruthy();
+    expect(screen.getByText(/before 10:50/)).toBeTruthy();
   });
 });

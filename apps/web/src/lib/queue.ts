@@ -76,6 +76,8 @@ export interface QueueSettings {
   handoff_buffer_minutes: number;
   schedule_start_at: string | null;
   schedule_end_at: string | null;
+  /** H20: from when teams choose when to present; null, from the creation of the project. */
+  wish_opens_at: string | null;
   pre_call_notification_eta_minutes: number;
   called_too_long_threshold_minutes: number;
 }
@@ -411,6 +413,7 @@ export const updateQueueSettings = (body: {
   handoffBufferMinutes?: number;
   scheduleStartAt?: string | null;
   scheduleEndAt?: string | null;
+  wishOpensAt?: string | null;
   preCallNotificationEtaMinutes?: number;
   calledTooLongThresholdMinutes?: number;
 }) => api.patch<QueueSettings>("/api/queue/settings", body);

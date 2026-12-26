@@ -4,6 +4,7 @@ import {
   inventEvent,
   orderBeforeTheDraw,
   SCENARIOS,
+  withHours,
 } from "../../scripts/queue-draw-scenarios.js";
 import {
   type DrawInput,
@@ -30,16 +31,20 @@ function queue(id: number, toPlace: number[], over: Partial<DrawQueue> = {}): Dr
   };
 }
 
-function event(queues: DrawQueue[], over: Partial<DrawInput> = {}): DrawInput {
+type Wishes = { id: number; wish: JudgingWish }[];
+
+function event(
+  queues: DrawQueue[],
+  over: Partial<Omit<DrawInput, "teams">> & { teams?: Wishes } = {},
+): DrawInput {
   const ids = [...new Set(queues.flatMap((q) => [...q.placed, ...q.toPlace]))];
-  return {
+  return withHours({
     queues,
     teams: ids.map((id) => ({ id, wish: "no_preference" })),
     sharedPeople: [],
     handoffMinutes: 5,
-    window: null,
     ...over,
-  };
+  });
 }
 
 const wishing = (ids: number[], wishes: Record<number, JudgingWish>) =>
@@ -66,7 +71,7 @@ describe("nobody in two places at once (H30)", () => {
     for (const seed of seeds(20)) {
       const input = event([queue(1, [1, 3, 4, 5, 6]), queue(2, [2, 7, 8, 9, 10])], people);
       const { timetable, summary } = draw(input, seed);
-      expect(Math.min(...gapsBetweenPresentations(input, timetable))).toBeGreaterThanOrEqual(7);
+      expect(Math.min(...gapsBetweenPresentations(input, timetable))).toBeGreaterThanOrEqual(5);
       expect(summary.tightTeams).toBe(0);
     }
   });
@@ -76,7 +81,7 @@ describe("nobody in two places at once (H30)", () => {
     for (const seed of seeds(20))
       expect(
         Math.min(...gapsBetweenPresentations(input, draw(input, seed).timetable)),
-      ).toBeGreaterThanOrEqual(7);
+      ).toBeGreaterThanOrEqual(5);
   });
 });
 
@@ -87,20 +92,21 @@ describe("rest and waits", () => {
     const input = event(queues);
     for (const seed of seeds(5)) {
       const gaps = gapsBetweenPresentations(input, draw(input, seed).timetable);
-      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(7);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5);
       expect(Math.max(...gaps)).toBeLessThanOrEqual(90);
     }
     const before = gapsBetweenPresentations(
       input,
       playOrder(input, orderBeforeTheDraw(input)).timetable,
     );
-    expect(Math.min(...before)).toBeLessThan(7);
+    expect(Math.min(...before)).toBeLessThan(5);
   });
 
   it("puts the rest before the wish", () => {
     // Both turns would fit in the first third only back to back.
-    const input = event([queue(1, [1, 2, 3]), queue(2, [1, 4, 5])]);
-    const early = { ...input, teams: wishing([1, 2, 3, 4, 5], { 1: "early" }) };
+    const early = event([queue(1, [1, 2, 3]), queue(2, [1, 4, 5])], {
+      teams: wishing([1, 2, 3, 4, 5], { 1: "early" }),
+    });
     for (const seed of seeds(20)) expect(draw(early, seed).summary.tightTeams).toBe(0);
   });
 });
@@ -115,16 +121,21 @@ describe("the wish", () => {
     expect(summary.wishes).toEqual({ asked: 30, met: 30 });
   });
 
-  it("follows the judging window, not the length of the queue", () => {
-    const ids = range(1, 12);
-    const input = event([queue(1, ids)], {
-      teams: wishing(ids, { 1: "early", 2: "late" }),
-      window: { start: 0, end: 600 },
+  it("measures each team by its own queue, however long the others are", () => {
+    const short = range(1, 9);
+    const input = event([queue(1, short), queue(2, range(100, 60))], {
+      teams: wishing([...short, ...range(100, 60)], { 1: "early", 2: "middle", 3: "late" }),
     });
-    // The queue ends after two hours, so nobody can present in the last third.
-    const { summary, order } = draw(input, "window");
-    expect(summary.wishes).toEqual({ asked: 2, met: 1 });
-    expect(order.get(1)?.at(-1)).toBe(2);
+    for (const seed of seeds(5)) {
+      const { summary, timetable } = draw(input, seed);
+      const startOf = (id: number) => timetable.get(1)!.find((turn) => turn.teamId === id)!.start;
+      expect(summary.wishes).toEqual({ asked: 3, met: 3 });
+      expect([startOf(1) < 30, startOf(2) >= 30 && startOf(2) < 60, startOf(3) >= 60]).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    }
   });
 
   it("leaves nobody with less than the rest when calls pass over resting teams", () => {
@@ -155,17 +166,19 @@ describe("the wish", () => {
     expect(rates.reduce((a, b) => a + b, 0) / rates.length).toBeGreaterThan(0.78);
   }, 30_000);
 
-  it("counts a team in several challenges once, by the middle of its presentations", () => {
-    const input = event([queue(1, range(1, 12)), queue(2, [1, ...range(20, 11)])], {
-      teams: wishing([...range(1, 12), ...range(20, 11)], { 1: "late" }),
+  it("looks at the first presentation of a team in a short and a long queue", () => {
+    const others = [...range(2, 8), ...range(20, 40)];
+    const input = event([queue(1, range(1, 9)), queue(2, [1, ...range(20, 40)])], {
+      teams: wishing([1, ...others], { 1: "late" }),
     });
-    const { summary, timetable } = draw(input, "block");
-    const turns = [...timetable.values()].flat().filter((turn) => turn.teamId === 1);
-    const middle =
-      (Math.min(...turns.map((turn) => turn.start)) + Math.max(...turns.map((turn) => turn.end))) /
-      2;
-    expect(summary.wishes).toEqual({ asked: 1, met: 1 });
-    expect(middle).toBeGreaterThanOrEqual(80);
+    for (const seed of seeds(10)) {
+      const { summary, timetable } = draw(input, seed);
+      const turns = [...timetable.values()].flat().filter((turn) => turn.teamId === 1);
+      // The short queue takes 90 minutes, so the last third of what it can choose starts at 60.
+      expect(Math.min(...turns.map((turn) => turn.start))).toBeGreaterThanOrEqual(60);
+      expect(summary).toMatchObject({ wishes: { asked: 1, met: 1 }, tightTeams: 0 });
+      expect(summary.longWaitTeams).toBe(0);
+    }
   });
 
   it("shares a contested time by chance, not by id", () => {

@@ -3,6 +3,7 @@ import { ConflictError } from "../../runtime/errors.js";
 import type { DrawInput, JudgingWish } from "./draw-engine.js";
 import { canReturnToQueue, type GenerationPair, pairKey } from "./enqueue.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
+import { readTeamHours } from "./wish-hours.js";
 
 /** Every queue of the edition when empty. The others still count: their teams are busy there. */
 export interface DrawScope {
@@ -64,12 +65,11 @@ async function readSettings(client: Queryable, fixtureMarker: boolean) {
   const { rows } = await client.query<{
     handoff_buffer_minutes: number;
     schedule_start_at: Date | null;
-    schedule_end_at: Date | null;
     now: Date;
     audit_id: string;
     last_draw_id: number | null;
   }>(
-    `SELECT qs.handoff_buffer_minutes, qs.schedule_start_at, qs.schedule_end_at, now() AS now,
+    `SELECT qs.handoff_buffer_minutes, qs.schedule_start_at, now() AS now,
             scope.audit_id,
             (SELECT max(id)::int FROM audit_log
               WHERE entity_type = 'queue_draw' AND entity_id = scope.audit_id) AS last_draw_id
@@ -167,7 +167,12 @@ async function readTeams(client: Queryable, repoIds: number[]) {
       ORDER BY repo_ids`,
     [repoIds],
   );
-  return { teams: wishes.rows, sharedPeople: people.rows.map((row) => row.repo_ids) };
+  const hours = await readTeamHours(client, repoIds);
+  const teams = wishes.rows.map((team) => ({
+    ...team,
+    firstWithin: hours.get(team.id)?.firstWithin ?? null,
+  }));
+  return { teams, sharedPeople: people.rows.map((row) => row.repo_ids) };
 }
 
 /** Who holds a place in one queue, and who has none and wants one. H46: a team has one turn. */
@@ -223,8 +228,6 @@ function groupOf(
   };
 }
 
-const minutesBetween = (from: Date, to: Date) => (to.getTime() - from.getTime()) / 60_000;
-
 /** `now` repeats the moment of an earlier read, so that only real changes tell two reads apart. */
 export async function loadDrawState(
   client: Queryable,
@@ -247,7 +250,7 @@ export async function loadDrawState(
   const { teams, sharedPeople } = await readTeams(client, [
     ...new Set(groups.flatMap(({ placed, toPlace }) => [...placed, ...toPlace])),
   ]);
-  const { schedule_start_at: opens, schedule_end_at: closes } = settings;
+  const { schedule_start_at: opens } = settings;
   const readAt = now ?? settings.now;
   const startsAt = opens && opens > readAt ? opens : readAt;
   const facts = {
@@ -262,10 +265,6 @@ export async function loadDrawState(
       placed,
       toPlace,
     })),
-    window:
-      opens && closes
-        ? { start: minutesBetween(startsAt, opens), end: minutesBetween(startsAt, closes) }
-        : null,
   };
   const targets = groups
     .map(({ group }) => group)
@@ -273,8 +272,9 @@ export async function loadDrawState(
   return {
     input: facts,
     targets,
+    // Without the hours: they move with the clock once somebody is presenting.
     fingerprint: JSON.stringify([
-      facts,
+      { ...facts, teams: teams.map(({ id, wish }) => [id, wish]) },
       targets.map((group) => [group.id, group.challengeIds, [...group.newPairKeys]]),
       entries.map((entry) => [entry.id, entry.status]),
     ]),
