@@ -116,7 +116,8 @@ async function addSearch(
 function addFilters(conditions: Conditions, filters: AuditFilters): void {
   const { requestId, entityType, entityId, actorId, subjectUserId, userId } = filters;
   if (requestId) conditions.add((ref) => `al.request_id = ${ref(requestId)}::uuid`);
-  if (entityType) conditions.add((ref) => `al.entity_type = ${ref(entityType)}`);
+  // Every code is lower case, so only what was asked for needs folding.
+  if (entityType) conditions.add((ref) => `al.entity_type = ${ref(entityType.toLowerCase())}`);
   if (entityId) conditions.add((ref) => `al.entity_id = ${ref(entityId)}`);
   if (filters.area) {
     const types = auditEntityTypesIn(filters.area);
@@ -136,8 +137,8 @@ function addFilters(conditions: Conditions, filters: AuditFilters): void {
       return `(al.subject_user_id = ${id} OR al.actor_id = ${id} OR al.initiated_by = ${id})`;
     });
   }
-  if (filters.action) conditions.add((ref) => `al.action = ${ref(filters.action)}`);
-  const { events } = filters;
+  const { action, events } = filters;
+  if (action) conditions.add((ref) => `al.action = ${ref(action.toLowerCase())}`);
   if (events?.length) {
     conditions.add(
       (ref) =>
