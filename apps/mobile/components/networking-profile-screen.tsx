@@ -1,11 +1,7 @@
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, StyleSheet, Text, View } from "react-native";
-import {
-  initialWindowMetrics,
-  SafeAreaInsetsContext,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -83,11 +79,6 @@ export default function NetworkingProfileScreen() {
   const [previewing, setPreviewing] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // The profile page hides Android's status bar, and a modal's top inset then drops to 0.
-  const previewInsets =
-    process.env.EXPO_OS === "android"
-      ? { ...insets, top: Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0) }
-      : insets;
   const side = useSideInsets();
   const chromeTop = useCardChromeTop();
   const { t } = useLocale();
@@ -692,14 +683,12 @@ export default function NetworkingProfileScreen() {
                 <InkContext.Provider value={PAGE_INK}>
                   {previewing && profile && draft ? (
                     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-                      <SafeAreaInsetsContext.Provider value={previewInsets}>
-                        <PersonProfileScreen
-                          preview={{
-                            person: scannedEntry(profile, draft),
-                            onClose: () => setPreviewing(false),
-                          }}
-                        />
-                      </SafeAreaInsetsContext.Provider>
+                      <PersonProfileScreen
+                        preview={{
+                          person: scannedEntry(profile, draft),
+                          onClose: () => setPreviewing(false),
+                        }}
+                      />
                       <View
                         pointerEvents="box-none"
                         style={{
