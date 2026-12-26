@@ -1,0 +1,1117 @@
+{
+  "said": {
+    "user": {
+      "attendee_role_set": "{actor} dio a {person} el rol de asistencia de {value}",
+      "primary_email_changed": "{actor} cambió el correo de {person}",
+      "profile_update": "{actor} editó el perfil de {person}",
+      "rsvp.updated": "{actor} cambió la asistencia de {person} a las actividades",
+      "meal_plan.updated": "{actor} cambió las comidas de {person}",
+      "staff_notes_updated": "{actor} editó las notas internas sobre {person}",
+      "user.photo_removed": "{actor} quitó la foto de {person}",
+      "user.photo_updated": "{actor} cambió la foto de {person}",
+      "account_removal_cancelled": "{actor} canceló la eliminación de la cuenta de {person}",
+      "removal_pin_requested": "{actor} pidió un código para eliminar la cuenta de {person}",
+      "removal_pin_static_available": "{actor} abrió la eliminación de la cuenta de prueba de {person}",
+      "create_superadmin": "{actor} creó a {person} como administración total",
+      "grant_superadmin": "{actor} dio a {person} todos los permisos",
+      "anonymized": "{actor} anonimizó la cuenta de {person}",
+      "delete": "{actor} eliminó la cuenta de {person}",
+      "gallery_consent": "{actor} cambió cómo sale {person} en la galería",
+      "secondary_email_admin_set": "{actor} puso un segundo correo a {person}",
+      "secondary_email_link_requested": "{actor} pidió vincular otro correo",
+      "secondary_email_verification_requested": "{actor} pidió verificar otro correo",
+      "secondary_email_verified": "{actor} verificó otro correo",
+      "promotional_mail.allowed": "{actor} permitió el correo promocional de {person}",
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}"
+    },
+    "user_public_profile": {
+      "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
+      "public_profile.updated": "{actor} cambió la visibilidad del perfil público de {person}"
+    },
+    "mentor_profile": {
+      "mentor_profile.updated": "{actor} cambió el perfil de mentoría de {person}"
+    },
+    "github_account": {
+      "link": "{actor} vinculó su cuenta de GitHub",
+      "unlink": "{actor} desvinculó la cuenta de GitHub de {person}"
+    },
+    "onboarding_step_state": {
+      "onboarding.step_decided": "{actor} respondió pasos del registro inicial"
+    },
+    "content_report": {
+      "content_report.created": "{actor} denunció un contenido",
+      "content_report.actioned": "{actor} resolvió una denuncia",
+      "content_report.dismissed": "{actor} descartó una denuncia"
+    },
+    "role": {
+      "assign_user": "{actor} añadió a {person} al rol {role}",
+      "remove_user": "{actor} quitó a {person} del rol {role}",
+      "create": "{actor} creó el rol {role}",
+      "reorder": "{actor} cambió de sitio el rol {role}",
+      "reset_to_default": "{actor} devolvió al rol {role} sus permisos de origen",
+      "restore": "{actor} recuperó el rol {role}",
+      "set_capabilities": "{actor} cambió los permisos del rol {role}",
+      "soft_delete": "{actor} eliminó el rol {role}",
+      "delete": "{actor} eliminó el rol {role}",
+      "update": "{actor} editó el rol {role}"
+    },
+    "role_grant_rule": {
+      "create": "{actor} creó una regla que da o quita el rol {role}",
+      "delete": "{actor} eliminó una regla que daba o quitaba el rol {role}",
+      "update": "{actor} editó una regla que da o quita el rol {role}"
+    },
+    "permission_group": {
+      "add_include": "{actor} cambió un grupo de permisos",
+      "add_member": "{actor} añadió a {person} a un grupo de permisos",
+      "create": "{actor} creó un grupo de permisos",
+      "delete": "{actor} eliminó un grupo de permisos",
+      "instantiate_template": "{actor} creó un grupo de permisos desde una plantilla",
+      "remove_include": "{actor} cambió un grupo de permisos",
+      "remove_member": "{actor} quitó a {person} de un grupo de permisos",
+      "reset_template": "{actor} devolvió un grupo de permisos a su plantilla",
+      "set_capabilities": "{actor} cambió los permisos de un grupo",
+      "update": "{actor} editó un grupo de permisos"
+    },
+    "invite": {
+      "accept": "{actor} aceptó su invitación",
+      "create": "{actor} invitó a {value}",
+      "expire": "{actor} anuló la invitación de {value}",
+      "regenerate": "{actor} cambió el enlace de la invitación de {value}",
+      "renew": "{actor} alargó la invitación de {value}",
+      "resend": "{actor} volvió a enviar la invitación de {value}"
+    },
+    "user_invite_link": {
+      "accept": "{actor} aceptó una invitación por enlace",
+      "create": "{actor} creó un enlace de invitación",
+      "update": "{actor} editó un enlace de invitación",
+      "withdraw": "{actor} retiró un enlace de invitación"
+    },
+    "enterprise_invite_link": {
+      "create": "{actor} creó un enlace para invitar a una empresa",
+      "withdraw": "{actor} retiró un enlace para invitar a una empresa"
+    },
+    "application": {
+      "created": "{actor} creó el formulario {application}",
+      "updated": "{actor} editó el formulario {application}",
+      "deleted": "{actor} eliminó el formulario {application}",
+      "decision_wave_activated": "{actor} abrió la tanda {value} de decisiones de {application}",
+      "decision_wave_completed": "{actor} terminó una tanda de decisiones de {application}",
+      "decision_wave_created": "{actor} creó la tanda {value} de decisiones de {application}",
+      "decision_wave_deleted": "{actor} eliminó una tanda de decisiones de {application}"
+    },
+    "application_response": {
+      "confirmed": "{actor} confirmó la plaza de {person} en {application}",
+      "declined": "{actor} renunció a la plaza de {person} en {application}",
+      "decided_accepted": "{actor} aceptó la solicitud de {person} para {application}, sin avisar todavía",
+      "decided_rejected": "{actor} rechazó la solicitud de {person} para {application}, sin avisar todavía",
+      "decision_resent": "{actor} volvió a enviar a {person} la decisión sobre {application}",
+      "decision_sent": "{actor} envió a {person} la decisión sobre {application}: {value}",
+      "decision_wave_moved": "{actor} cambió de tanda la decisión de {person} en {application}",
+      "draft_deleted": "{actor} eliminó el borrador de {person} para {application}",
+      "duplicate_merged": "{actor} juntó dos solicitudes de {person} para {application}",
+      "edited": "{actor} editó las respuestas de {person} en {application}",
+      "expired": "A {person} se le pasó el plazo para confirmar su plaza en {application}",
+      "export_file_unreadable": "No se pudo exportar un archivo de {person} en {application}",
+      "moved_to_waitlist": "{actor} puso a {person} en la lista de espera de {application}",
+      "re_accepted": "{actor} volvió a aceptar a {person} en {application}",
+      "rejection_reason_updated": "{actor} cambió el motivo del rechazo de {person} en {application}",
+      "returned_to_draft": "{actor} devolvió a {person} su solicitud para {application} para que la corrija",
+      "reverted_to_accepted": "{actor} cambió a aceptada la solicitud de {person} para {application}, sin avisar todavía",
+      "reverted_to_rejected": "{actor} cambió a rechazada la solicitud de {person} para {application}, sin avisar todavía",
+      "reverted_to_review": "{actor} deshizo la decisión sobre la solicitud de {person} para {application}",
+      "reverted_to_submitted": "{actor} deshizo la revisión de la solicitud de {person} para {application}",
+      "review_started": "{actor} empezó a revisar la solicitud de {person} para {application}",
+      "review_scored": "{actor} puntuó la solicitud de {person} para {application}",
+      "staff_notes_updated": "{actor} editó las notas internas de la solicitud de {person} para {application}",
+      "spot_revoked": "{actor} retiró a {person} su plaza en {application}",
+      "submitted": "{actor} envió la solicitud de {person} para {application}",
+      "waitlist_withdrawn": "{actor} sacó a {person} de la lista de espera de {application}"
+    },
+    "application_late_grant": {
+      "granted": "{actor} dejó a {person} enviar su solicitud para {application} fuera de plazo",
+      "revoked": "{actor} quitó a {person} el permiso para enviar su solicitud para {application} fuera de plazo"
+    },
+    "application_duplicate_case": {
+      "cancelled": "{actor} canceló una propuesta sobre dos solicitudes repetidas",
+      "dismissed": "{actor} descartó que dos solicitudes fueran de la misma persona",
+      "kept_separate": "{actor} decidió mantener separadas dos solicitudes parecidas",
+      "merge_proposed": "{actor} propuso juntar dos solicitudes de la misma persona",
+      "merged": "{actor} juntó dos solicitudes de la misma persona",
+      "removal_proposed": "{actor} propuso eliminar una solicitud repetida",
+      "removal_refused": "No se pudo eliminar una solicitud repetida",
+      "removed": "{actor} eliminó una solicitud repetida"
+    },
+    "project": {
+      "assign": "{actor} cambió las asignaciones del proyecto {project}",
+      "challenge_add": "{actor} apuntó el proyecto {project} al reto {challenge}",
+      "challenge_remove": "{actor} quitó el proyecto {project} del reto {challenge}",
+      "create": "{actor} creó el proyecto {project}",
+      "decide_edits": "{actor} respondió a la petición de cambios del proyecto {project}",
+      "request_edits": "{actor} pidió poder editar el proyecto {project}",
+      "delete": "{actor} eliminó el proyecto {project}",
+      "file_upload": "{actor} subió un archivo al proyecto {project}",
+      "invite": "{actor} invitó a {person} al proyecto {project}",
+      "invite_response": "{actor} respondió a la invitación al proyecto {project}",
+      "leave": "{actor} dejó el proyecto {project}",
+      "member_add": "{actor} añadió a {person} al proyecto {project}",
+      "member_remove": "{actor} quitó a {person} del proyecto {project}",
+      "save_draft": "{actor} editó el borrador del proyecto {project}",
+      "submit": "{actor} entregó el proyecto {project}",
+      "update": "{actor} editó el proyecto {project}",
+      "withdraw_submission": "{actor} retiró la entrega del proyecto {project}"
+    },
+    "project_form": {
+      "update": "{actor} editó el formulario de los proyectos"
+    },
+    "project_github_link": {
+      "link": "{actor} vinculó un repositorio de GitHub al proyecto {project}",
+      "unlink": "{actor} desvinculó el repositorio de GitHub del proyecto {project}"
+    },
+    "submission": {
+      "add_member": "{actor} añadió a {person} a un proyecto",
+      "remove_member": "{actor} quitó a {person} de un proyecto"
+    },
+    "repo": {
+      "any": "{actor} cambió el proyecto {project}"
+    },
+    "planned_work_group": {
+      "any": "{actor} cambió un grupo de trabajo anterior a los proyectos"
+    },
+    "event": {
+      "project_submission_rules": "{actor} cambió las reglas de entrega de proyectos"
+    },
+    "challenge": {
+      "alert.send": "{actor} envió un aviso a los equipos del reto {challenge}",
+      "bulk_add_repos": "{actor} apuntó varios proyectos al reto {challenge}",
+      "bulk_remove_repos": "{actor} quitó varios proyectos del reto {challenge}",
+      "created": "{actor} creó el reto {challenge}",
+      "updated": "{actor} editó el reto {challenge}",
+      "deleted": "{actor} eliminó el reto {challenge}",
+      "restored": "{actor} recuperó una versión anterior del reto {challenge}",
+      "judging_timing": "{actor} cambió los minutos por equipo del reto {challenge}",
+      "published": "{actor} publicó el reto {challenge}",
+      "unpublished": "{actor} ocultó el reto {challenge}",
+      "scheduled_reveal": "El reto {challenge} se publicó a la hora prevista"
+    },
+    "challenge_winner": {
+      "set": "{actor} eligió al proyecto {project} como ganador del reto {challenge}",
+      "remove": "{actor} quitó al proyecto {project} como ganador del reto {challenge}"
+    },
+    "challenge_winner_publication": {
+      "publish": "{actor} publicó los ganadores del reto {challenge}",
+      "schedule": "{actor} cambió cuándo se publican los ganadores del reto {challenge}",
+      "scheduled_publish": "Los ganadores del reto {challenge} se publicaron a la hora prevista"
+    },
+    "attempt_review": {
+      "review.submit": "{actor} entregó su evaluación del proyecto {project} en el reto {challenge}",
+      "review.update": "{actor} editó su evaluación del proyecto {project} en el reto {challenge}"
+    },
+    "queue_entry": {
+      "add_challenge": "{actor} puso el proyecto {project} en la cola del reto {challenge}",
+      "remove_from_challenge": "{actor} sacó el proyecto {project} de la cola del reto {challenge}",
+      "enqueue": "{actor} puso el proyecto {project} en la cola del reto {challenge}",
+      "queue_regenerate": "{actor} devolvió el proyecto {project} a la cola del reto {challenge} al generar las colas",
+      "re_enter": "{actor} devolvió el proyecto {project} a la cola del reto {challenge}",
+      "call_next": "{actor} llamó al siguiente equipo del reto {challenge}, {project}",
+      "manual_call": "{actor} llamó al equipo de {project} para el reto {challenge} fuera de orden",
+      "notify_enter": "{actor} avisó al equipo de {project} de que entre a presentar el reto {challenge}",
+      "remind_waiting_room": "{actor} recordó al equipo de {project} que espere en la puerta para el reto {challenge}",
+      "bring_in": "{actor} hizo pasar al equipo de {project} para el reto {challenge}",
+      "start": "{actor} empezó la presentación de {project} para el reto {challenge}",
+      "complete": "{actor} terminó la presentación de {project} para el reto {challenge}",
+      "pause_timer": "{actor} paró el tiempo de {project} en el reto {challenge}",
+      "resume_timer": "{actor} siguió con el tiempo de {project} en el reto {challenge}",
+      "send_back_to_waiting": "{actor} mandó al equipo de {project} de vuelta a la puerta en el reto {challenge}",
+      "requeue": "{actor} mandó al equipo de {project} al final de la cola del reto {challenge}",
+      "pause_room_requeue": "El equipo de {project} volvió a la cola del reto {challenge} al parar la sala",
+      "no_show": "{actor} marcó que el equipo de {project} no se presentó al reto {challenge}",
+      "move_to_position": "{actor} cambió el puesto de {project} en la cola del reto {challenge}",
+      "move_to_top": "{actor} puso a {project} al principio de la cola del reto {challenge}",
+      "skip": "{actor} saltó el turno de {project} en el reto {challenge}",
+      "cancel": "{actor} canceló el turno de {project} en el reto {challenge}",
+      "disqualify": "{actor} descalificó a {project} del reto {challenge}",
+      "queue_clear": "{actor} vació la cola del reto {challenge}, donde estaba {project}",
+      "queue_redraw": "{actor} repitió el sorteo y cambió el puesto de {project} en el reto {challenge}",
+      "review.message_team": "{actor} escribió al equipo de {project} sobre el reto {challenge}",
+      "queue.operator.arrival_acknowledged": "{actor} marcó que el equipo de {project} había llegado",
+      "reconcile_project": "{actor} actualizó el proyecto {project} en la cola"
+    },
+    "queue_group": {
+      "queue_group.rename": "{actor} cambió el nombre de la cola {queue}",
+      "queue_group.clear": "{actor} vació la cola {queue}",
+      "queue_group.merge": "{actor} juntó varios retos en la cola {queue}",
+      "queue_group.set_rooms": "{actor} cambió las salas de la cola {queue}",
+      "queue_group.split": "{actor} separó los retos de la cola {queue}",
+      "queue_group.update": "{actor} editó la cola {queue}"
+    },
+    "queue_draw": {
+      "draw": "{actor} sorteó los puestos de las colas",
+      "redraw": "{actor} repitió el sorteo de los puestos de las colas"
+    },
+    "queue_reset": {
+      "reset": "{actor} borró las colas, los proyectos y las evaluaciones"
+    },
+    "queue_settings": {
+      "update": "{actor} cambió los ajustes de las colas"
+    },
+    "room": {
+      "assign_enterprise": "{actor} asignó la sala {room} a {company}",
+      "remove_enterprise": "{actor} dejó la sala {room} sin {company}",
+      "assign_queue_group": "{actor} asignó la sala {room} a la cola {queue}",
+      "remove_queue_group": "{actor} quitó la sala {room} de la cola {queue}",
+      "assign_challenge": "{actor} asignó la sala {room} al reto {challenge}",
+      "remove_challenge": "{actor} quitó la sala {room} del reto {challenge}",
+      "create": "{actor} creó la sala {room}",
+      "delete": "{actor} eliminó la sala {room}",
+      "update": "{actor} editó la sala {room}",
+      "update_translations": "{actor} editó las traducciones de la sala {room}",
+      "queue_state": "{actor} cambió cuántos equipos esperan en la puerta de la sala {room}",
+      "pause": "{actor} paró la sala {room}",
+      "resume": "{actor} volvió a abrir la sala {room}"
+    },
+    "room_judge": {
+      "assign": "{actor} asignó un juez a una sala",
+      "remove": "{actor} quitó un juez de una sala"
+    },
+    "enterprise": {
+      "created": "{actor} creó la empresa {company}",
+      "updated": "{actor} editó la empresa {company}",
+      "deleted": "{actor} eliminó la empresa {company}",
+      "judge_added": "{actor} añadió a {person} como juez de {company}",
+      "judge_removed": "{actor} quitó a {person} como juez de {company}",
+      "member_added": "{actor} añadió a {person} a la empresa {company}",
+      "member_removed": "{actor} quitó a {person} de la empresa {company}",
+      "logo_updated": "{actor} cambió el logotipo de {company}",
+      "negative_logo_updated": "{actor} cambió el logotipo para fondo oscuro de {company}",
+      "reordered": "{actor} cambió el orden de las empresas",
+      "scheduled_reveal": "La empresa {company} se publicó a la hora prevista",
+      "slot_claim_limit": "{actor} cambió cuántos huecos puede reservar {company}",
+      "stand.scannable_changed": "{actor} cambió si se puede escanear el stand de {company}",
+      "stand_tag.added": "{actor} añadió una etiqueta al stand de {company}",
+      "stand_tag.labelled": "{actor} cambió el nombre de una etiqueta del stand de {company}",
+      "stand_tag.reassigned": "{actor} pasó una etiqueta de otro stand al de {company}",
+      "stand_tag.removed": "{actor} quitó una etiqueta del stand de {company}",
+      "sponsor_rsvps.dietary_read": "{actor} consultó las dietas de {company}"
+    },
+    "sponsor_faq": {
+      "updated": "{actor} editó las preguntas frecuentes de las empresas"
+    },
+    "sponsor_merch": {
+      "created": "{actor} añadió merchandising de {company}",
+      "updated": "{actor} editó merchandising de {company}",
+      "deleted": "{actor} eliminó merchandising de {company}",
+      "restored": "{actor} recuperó una versión anterior del merchandising de {company}"
+    },
+    "sponsor_page_instructions": {
+      "updated": "{actor} editó las instrucciones para las empresas"
+    },
+    "sponsor_activity": {
+      "create": "{actor} creó la charla {thing} de {company}",
+      "update": "{actor} editó la charla {thing} de {company}",
+      "delete": "{actor} eliminó la charla {thing} de {company}",
+      "update_translations": "{actor} editó las traducciones de la charla {thing} de {company}"
+    },
+    "sponsor_slot_settings": {
+      "update": "{actor} cambió cuántos huecos puede reservar cada empresa"
+    },
+    "schedule": {
+      "create": "{actor} creó la actividad {activity}",
+      "update": "{actor} editó la actividad {activity}",
+      "delete": "{actor} eliminó la actividad {activity}",
+      "rsvp_settings.updated": "{actor} cambió la confirmación de asistencia de la actividad {activity}",
+      "scheduled_reveal": "La actividad {activity} se publicó a la hora prevista",
+      "set_publish_at": "{actor} cambió cuándo se publican varias actividades",
+      "set_visibility": "{actor} cambió quién ve varias actividades",
+      "slot_assign": "{actor} dio a {company} el hueco {activity}",
+      "slot_claim": "{actor} reservó para {company} el hueco {activity}",
+      "slot_place": "{actor} puso una charla de {company} en el hueco {activity}",
+      "slot_release": "{actor} dejó libre el hueco {activity} de {company}",
+      "update_translations": "{actor} editó las traducciones de la actividad {activity}"
+    },
+    "schedule_owner": {
+      "create": "{actor} puso a {person} a cargo de la actividad {activity}",
+      "delete": "{actor} quitó a una persona a cargo de la actividad {activity}"
+    },
+    "accreditation": {
+      "check_in": "{actor} acreditó a {person}"
+    },
+    "badge": {
+      "assign": "{actor} dio una acreditación a {person}",
+      "reassign_released": "La acreditación de {person} pasó a otra persona",
+      "remove": "{actor} quitó la acreditación a {person}",
+      "rotate": "{actor} cambió la acreditación de {person}"
+    },
+    "presence": {
+      "manual_time_log": "{actor} anotó una {value} de {person}",
+      "edit_time_log": "{actor} corrigió una {value} de {person}",
+      "delete_time_log": "{actor} eliminó una {value} de {person}",
+      "event_end_auto_exit": "{person} salió al terminar el evento"
+    },
+    "presence_activity": {
+      "manual_create": "{actor} anotó que {person} fue a {activity}",
+      "manual_update": "{actor} corrigió la asistencia de {person} a {activity}",
+      "manual_delete": "{actor} eliminó la asistencia de {person} a {activity}"
+    },
+    "activity": {
+      "repeat_override": "{actor} dejó a {person} entrar otra vez a {activity}"
+    },
+    "meal": {
+      "repeat_override": "{actor} dejó a {person} repetir {activity}"
+    },
+    "meal_entitlement": {
+      "bulk_grant_confirmed": "{actor} dio comidas a quien había confirmado",
+      "grant": "{actor} dio comidas a {person}",
+      "revoke": "{actor} quitó comidas a {person}"
+    },
+    "dietary_overview": {
+      "view": "{actor} consultó las dietas"
+    },
+    "help_request": {
+      "created": "{actor} pidió ayuda",
+      "edited": "{actor} editó una petición de ayuda",
+      "cancelled": "{actor} canceló una petición de ayuda",
+      "claimed": "{actor} se ocupó de la petición de ayuda de {person}",
+      "released": "{actor} dejó libre la petición de ayuda de {person}",
+      "resolved": "{actor} cerró la petición de ayuda de {person}"
+    },
+    "help_topic": {
+      "created": "{actor} creó el tema de ayuda {thing}",
+      "deleted": "{actor} eliminó el tema de ayuda {thing}",
+      "merged": "{actor} juntó varios temas de ayuda en {thing}",
+      "duplicates_dismissed": "{actor} descartó unos temas de ayuda repetidos",
+      "renamed": "{actor} cambió el nombre del tema de ayuda {thing}"
+    },
+    "helpdesk_schedule": {
+      "replaced": "{actor} cambió el horario de ayuda"
+    },
+    "helper_profile": {
+      "availability_updated": "{actor} cambió cuándo puede ayudar {person}",
+      "updated": "{actor} cambió en qué puede ayudar {person}"
+    },
+    "announcement": {
+      "create": "{actor} creó el aviso {thing}",
+      "update": "{actor} editó el aviso {thing}",
+      "delete": "{actor} eliminó el aviso {thing}",
+      "fixture_scope_marked": "{actor} marcó un aviso como de prueba"
+    },
+    "event_email_reminder": {
+      "scheduled": "{actor} programó el correo que recuerda el evento",
+      "cancelled": "{actor} canceló el correo que recuerda el evento",
+      "expired": "El correo que recuerda el evento no salió, porque ya había empezado",
+      "queued": "Salió el correo que recuerda el evento"
+    },
+    "email": {
+      "test_email_sent": "{actor} envió un correo de prueba"
+    },
+    "notification_automation_settings": {
+      "update": "{actor} cambió los avisos automáticos"
+    },
+    "live_activity_settings": {
+      "update": "{actor} cambió los avisos en directo del móvil"
+    },
+    "attendance_certificate": {
+      "certificate.sign_upload": "{actor} subió un certificado firmado de {person}",
+      "certificate.issue": "{actor} emitió un certificado para {person}",
+      "certificate.revoke": "{actor} anuló un certificado de {person}",
+      "certificate.supersede": "{actor} sustituyó un certificado de {person}"
+    },
+    "certificate_approval": {
+      "certificate.approve": "{actor} aprobó las horas de {person} para su certificado"
+    },
+    "certificate_settings": {
+      "certificate_settings.update": "{actor} cambió los ajustes de los certificados"
+    },
+    "certificate_type": {
+      "certificate_type.create": "{actor} creó el certificado {thing}",
+      "certificate_type.update": "{actor} editó el certificado {thing}"
+    },
+    "wallet_artwork": {
+      "uploaded": "{actor} cambió una imagen del pase"
+    },
+    "wallet_operation": {
+      "alert_queued": "{actor} envió un aviso a los pases",
+      "refresh_queued": "{actor} actualizó los pases de todo el mundo"
+    },
+    "wallet_pass": {
+      "issued": "{actor} sacó un pase para {person}",
+      "voided": "{actor} anuló un pase de {person}"
+    },
+    "wallet_pass_device": {
+      "registered": "{person} añadió su pase a un móvil",
+      "unregistered": "{person} quitó su pase de un móvil",
+      "updated": "El pase de {person} se actualizó en un móvil"
+    },
+    "wallet_access_token": {
+      "issued": "{actor} abrió su pase desde un enlace"
+    },
+    "wallet_settings": {
+      "artwork_reset": "{actor} quitó una imagen propia del pase",
+      "reset_to_environment": "{actor} devolvió el pase a los ajustes de la instalación",
+      "updated": "{actor} cambió los ajustes del pase"
+    },
+    "edition": {
+      "activated": "{actor} cambió la edición en marcha a {edition}",
+      "adopted": "{actor} cambió la clave de la edición {edition}",
+      "closed": "{actor} cerró la edición {edition}",
+      "created": "{actor} creó la edición {edition}",
+      "reopened": "{actor} volvió a abrir la edición {edition}",
+      "updated": "{actor} editó la edición {edition}"
+    },
+    "event_config": {
+      "onboarding.config_updated": "{actor} cambió los pasos del registro inicial",
+      "update": "{actor} cambió el idioma de las pantallas",
+      "updated": "{actor} cambió los ajustes del evento"
+    },
+    "tv_slot": {
+      "any": "{actor} cambió lo que sale en las pantallas"
+    },
+    "statistics_scope_panel": {
+      "access_changed": "{actor} cambió quién ve una estadística"
+    },
+    "statistics_scope_role_access": {
+      "access_removed": "{actor} quitó a un rol el acceso a unas estadísticas"
+    },
+    "application_statistics_panel": {
+      "access_changed": "{actor} cambió quién ve una estadística"
+    },
+    "application_statistics_role_access": {
+      "access_removed": "{actor} quitó a un rol el acceso a unas estadísticas"
+    },
+    "university": {
+      "created": "{actor} añadió la universidad {thing}",
+      "updated": "{actor} cambió el nombre de la universidad {thing}",
+      "deleted": "{actor} eliminó la universidad {thing}",
+      "merged": "{actor} juntó varias universidades en {thing}",
+      "duplicates_dismissed": "{actor} descartó unas universidades repetidas",
+      "normalized": "{actor} juntó varias universidades en {thing}"
+    },
+    "university_degree": {
+      "created": "{actor} añadió el grado {thing}",
+      "updated": "{actor} cambió el nombre del grado {thing}",
+      "deleted": "{actor} eliminó el grado {thing}",
+      "merged": "{actor} juntó varios grados en {thing}",
+      "duplicates_dismissed": "{actor} descartó unos grados repetidos",
+      "normalized": "{actor} juntó varios grados en {thing}"
+    },
+    "food_intolerance": {
+      "created": "{actor} añadió la intolerancia {thing}",
+      "updated": "{actor} editó la intolerancia {thing}",
+      "deleted": "{actor} eliminó la intolerancia {thing}"
+    },
+    "form_library": {
+      "duplicates_dismissed": "{actor} descartó unas respuestas repetidas",
+      "curate": "{actor} revisó una lista de respuestas",
+      "propose": "{actor} propuso una respuesta nueva para una lista"
+    },
+    "data_subject_request": {
+      "requested": "{actor} pidió los datos o la eliminación de {person}",
+      "export_processing": "Se están preparando los datos de {person}",
+      "export_completed": "Los datos de {person} ya se pueden descargar",
+      "export_failed": "No se pudieron preparar los datos de {person}",
+      "export_expired": "Caducó la descarga de los datos de {person}",
+      "deletion_processing": "Se está eliminando la cuenta de {person}",
+      "deletion_completed": "Se eliminó la cuenta de {person}",
+      "deletion_failed": "No se pudo eliminar la cuenta de {person}",
+      "deletion_expired": "Caducó la petición de eliminar la cuenta de {person}",
+      "fixture_scope_marked": "{actor} marcó una petición de datos como de prueba"
+    },
+    "anonymous_participant": {
+      "anonymized": "Se eliminó una cuenta y quedaron solo datos anónimos"
+    },
+    "review_fixture_generation": {
+      "regenerated": "{actor} creó de nuevo las cuentas de prueba"
+    },
+    "activity_export": {
+      "export": "{actor} exportó la asistencia a actividades"
+    },
+    "application_batch_export": {
+      "export": "{actor} exportó solicitudes"
+    },
+    "application_field_export": {
+      "export": "{actor} exportó los archivos de {application}"
+    },
+    "certificate_export": {
+      "export": "{actor} exportó los certificados"
+    },
+    "meal_plan_export": {
+      "export": "{actor} exportó quién viene a {activity}"
+    },
+    "presence_export": {
+      "export": "{actor} exportó las entradas y salidas"
+    },
+    "project_export": {
+      "export": "{actor} exportó los proyectos"
+    },
+    "stand_codes": {
+      "stand_codes.exported": "{actor} exportó los códigos de los stands"
+    },
+    "campaign": {
+      "created": "{actor} creó la campaña {thing}",
+      "updated": "{actor} editó la campaña {thing}",
+      "archived": "{actor} archivó la campaña {thing}",
+      "restored": "{actor} restauró la campaña {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} creó la pieza {thing}",
+      "updated": "{actor} editó la pieza {thing}",
+      "version_saved": "{actor} guardó una versión de la pieza {thing}",
+      "archived": "{actor} archivó la pieza {thing}",
+      "restored": "{actor} restauró la pieza {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} subió un archivo a una campaña",
+      "generated": "{actor} generó un archivo de una campaña",
+      "archived": "{actor} archivó un archivo de una campaña",
+      "restored": "{actor} restauró un archivo de una campaña",
+      "deleted": "{actor} eliminó un archivo de una campaña"
+    },
+    "campaign_render": {
+      "requested": "{actor} pidió un archivo de una pieza",
+      "canceled": "{actor} canceló un archivo de una pieza"
+    },
+    "campaign_delivery": {
+      "created": "{actor} creó la entrega {thing}",
+      "updated": "{actor} editó la entrega {thing}",
+      "approved": "{actor} aprobó la entrega {thing}",
+      "approval_withdrawn": "{actor} retiró la aprobación de la entrega {thing}",
+      "canceled": "{actor} canceló la entrega {thing}",
+      "test_requested": "{actor} envió una prueba del correo {thing}",
+      "recipients_viewed": "{actor} miró quién recibe el correo {thing}",
+      "send_started": "{actor} envió el correo {thing}",
+      "send_stopped": "{actor} detuvo el envío del correo {thing}"
+    }
+  },
+  "self": {
+    "user": {
+      "primary_email_changed": "{actor} cambió su correo",
+      "profile_update": "{actor} editó su perfil",
+      "rsvp.updated": "{actor} cambió su asistencia a las actividades",
+      "meal_plan.updated": "{actor} cambió sus comidas",
+      "user.photo_removed": "{actor} quitó su foto",
+      "user.photo_updated": "{actor} cambió su foto",
+      "account_removal_cancelled": "{actor} canceló la eliminación de su cuenta",
+      "removal_pin_requested": "{actor} pidió un código para eliminar su cuenta",
+      "promotional_mail.allowed": "{actor} permitió el correo promocional",
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional"
+    },
+    "user_public_profile": {
+      "public_profile.updated": "{actor} cambió la visibilidad de su perfil público"
+    },
+    "mentor_profile": {
+      "mentor_profile.updated": "{actor} cambió su perfil de mentoría"
+    },
+    "github_account": {
+      "unlink": "{actor} desvinculó su cuenta de GitHub"
+    },
+    "application_response": {
+      "confirmed": "{actor} confirmó su plaza en {application}",
+      "declined": "{actor} renunció a su plaza en {application}",
+      "draft_deleted": "{actor} eliminó su borrador para {application}",
+      "edited": "{actor} editó sus respuestas en {application}",
+      "submitted": "{actor} envió su solicitud para {application}",
+      "waitlist_withdrawn": "{actor} dejó la lista de espera de {application}"
+    },
+    "help_request": {
+      "resolved": "{actor} cerró su petición de ayuda"
+    },
+    "helper_profile": {
+      "availability_updated": "{actor} cambió cuándo puede ayudar",
+      "updated": "{actor} cambió en qué puede ayudar"
+    },
+    "attendance_certificate": {
+      "certificate.issue": "{actor} sacó su certificado"
+    },
+    "wallet_pass": {
+      "issued": "{actor} sacó su pase"
+    },
+    "data_subject_request": {
+      "requested": "{actor} pidió sus datos o eliminar su cuenta"
+    }
+  },
+  "bare": {
+    "user": {
+      "attendee_role_set": "{actor} cambió el rol de asistencia de {person}"
+    },
+    "invite": {
+      "create": "{actor} invitó a una persona",
+      "expire": "{actor} anuló una invitación",
+      "regenerate": "{actor} cambió el enlace de una invitación",
+      "renew": "{actor} alargó una invitación",
+      "resend": "{actor} volvió a enviar una invitación"
+    },
+    "application": {
+      "decision_wave_activated": "{actor} abrió una tanda de decisiones de {application}",
+      "decision_wave_created": "{actor} creó una tanda de decisiones de {application}"
+    },
+    "application_response": {
+      "decision_sent": "{actor} envió a {person} la decisión sobre {application}"
+    },
+    "presence": {
+      "manual_time_log": "{actor} anotó una entrada o salida de {person}",
+      "edit_time_log": "{actor} corrigió una entrada o salida de {person}",
+      "delete_time_log": "{actor} eliminó una entrada o salida de {person}"
+    }
+  },
+  "areas": {
+    "people": "Personas",
+    "roles": "Roles e invitaciones",
+    "applications": "Solicitudes",
+    "projects": "Proyectos",
+    "judging": "Colas y evaluaciones",
+    "companies": "Empresas",
+    "schedule": "Horario",
+    "presence": "Acreditación y presencia",
+    "helpdesk": "Mesa de ayuda",
+    "announcements": "Avisos",
+    "certificates": "Certificados",
+    "wallet": "Pases",
+    "event": "Ajustes del evento",
+    "libraries": "Listas",
+    "privacy": "Datos y privacidad",
+    "exports": "Exportaciones",
+    "campaigns": "Campañas"
+  },
+  "nouns": {
+    "role": "rol",
+    "room": "sala",
+    "queue": "cola",
+    "challenge": "reto",
+    "project": "proyecto",
+    "company": "empresa",
+    "application": "formulario",
+    "edition": "edición",
+    "activity": "actividad|hueco",
+    "thing": "*"
+  },
+  "one": {
+    "person": "una persona",
+    "role": "un rol",
+    "room": "una sala",
+    "queue": "una cola",
+    "challenge": "un reto",
+    "project": "un proyecto",
+    "company": "una empresa",
+    "application": "un formulario",
+    "edition": "una edición",
+    "activity": "una actividad",
+    "thing": ""
+  },
+  "gone": {
+    "thing": "que ya no existe",
+    "person": "una persona que ya no está en hackOS",
+    "named": "{name} (ya no existe)"
+  },
+  "actors": {
+    "system": "El sistema",
+    "token": "Alguien con un enlace",
+    "device": "Un móvil",
+    "anonymous": "Alguien sin sesión",
+    "unknown": "Alguien sin identificar"
+  },
+  "join": {
+    "changes": "{sentence}: {fields}",
+    "change": "{field}, de {before} a {after}",
+    "set": "{field}, {after}",
+    "cleared": "{field}, antes {before}",
+    "more": "{names} y {count} más"
+  },
+  "fields": {
+    "name": "Nombre",
+    "title": "Título",
+    "label": "Nombre",
+    "description": "Descripción",
+    "criteria": "Criterios",
+    "prizes": "Premios",
+    "observations": "Observaciones",
+    "body": "Texto",
+    "message": "Mensaje",
+    "notes": "Notas",
+    "items": "Preguntas y respuestas",
+    "location": "Lugar",
+    "item": "Artículo",
+    "email": "Correo",
+    "surname": "Apellidos",
+    "dni": "DNI",
+    "language": "Idioma",
+    "primaryLanguage": "Idioma original",
+    "tvLanguage": "Idioma de las pantallas",
+    "shirtSize": "Talla de camiseta",
+    "foodIntolerances": "Intolerancias",
+    "foodIntoleranceNotes": "Notas sobre la comida",
+    "hasPhoto": "Foto",
+    "status": "Estado",
+    "state": "Acceso",
+    "submissionStatus": "Entrega",
+    "decision": "Decisión",
+    "visibility": "Visibilidad",
+    "published": "Publicado",
+    "isVisible": "Visible para el resto",
+    "eventAccess": "Acceso al evento",
+    "isProtected": "Protegido",
+    "position": "Puesto",
+    "priority": "Orden",
+    "rank": "Puesto",
+    "capabilities": "Permisos",
+    "memberIds": "Personas",
+    "memberUserIds": "Integrantes",
+    "userId": "Persona",
+    "subjectUserId": "Persona",
+    "authorId": "Autoría",
+    "approvedBy": "Lo aprobó",
+    "reassignedTo": "Pasó a",
+    "speakerUserIds": "Ponentes",
+    "guestSpeakers": "Ponentes de fuera",
+    "recipientUserIds": "Destinatarios",
+    "roleId": "Rol",
+    "sourceRoleId": "Por tener el rol",
+    "roleIds": "Roles",
+    "grantedRoleIds": "Roles que recibió",
+    "grantsRoleIds": "Roles que da",
+    "audienceRoleIds": "Roles que lo pueden pedir",
+    "exemptRoleIds": "Roles sin mínimo de horas",
+    "triggerEvent": "Motivo automático",
+    "action": "Qué hace",
+    "enabled": "Activo",
+    "source": "De dónde vino",
+    "challengeId": "Reto",
+    "challengeIds": "Retos",
+    "demoChallengeId": "Reto que hay que presentar",
+    "repoId": "Proyecto",
+    "roomId": "Sala",
+    "rooms": "Salas",
+    "queueGroupId": "Cola",
+    "mergedFromGroupIds": "Colas que se juntaron",
+    "enterpriseId": "Empresa",
+    "enterpriseIds": "Empresas",
+    "applicationId": "Formulario",
+    "applicationIds": "Formularios",
+    "activityId": "Actividad",
+    "activityIds": "Actividades",
+    "scheduleId": "Actividad",
+    "topicIds": "Temas de ayuda",
+    "intoleranceIds": "Intolerancias",
+    "universityId": "Universidad",
+    "typeId": "Tipo de certificado",
+    "createdAt": "Creado",
+    "startsAt": "Empieza",
+    "endsAt": "Termina",
+    "publishAt": "Se publica",
+    "availableFrom": "Se publica",
+    "expiresAt": "Caduca",
+    "dueDate": "Fecha límite",
+    "openAt": "Apertura",
+    "closeAt": "Cierre",
+    "closesAt": "Cierre",
+    "rsvpDate": "Día",
+    "occurredAt": "Hora",
+    "scannedAt": "Hora",
+    "scheduledAt": "Se envía",
+    "approvedAt": "Aprobado",
+    "winnersPublishAt": "Se publican",
+    "winnersPublishedAt": "Publicados",
+    "decisionSentAt": "Aviso de la decisión",
+    "capacity": "Plazas",
+    "confirmationWindowHours": "Horas para confirmar",
+    "askShirtSize": "Pregunta la talla",
+    "askFoodIntolerances": "Pregunta las intolerancias",
+    "waitlistEnabled": "Lista de espera",
+    "attendanceKind": "Viene como",
+    "template": "Preguntas",
+    "sections": "Apartados",
+    "responses": "Respuestas",
+    "formVersion": "Versión del formulario",
+    "activeDecisionWave": "Tanda abierta",
+    "decisionWave": "Tanda",
+    "deletedResponses": "Solicitudes eliminadas",
+    "returnOnSend": "Se le devuelve para corregir",
+    "allowResubmitAfterClose": "Puede reenviar tras el cierre",
+    "autoAcceptOnResubmit": "Se acepta al reenviar",
+    "autoAccept": "Se acepta al enviar",
+    "applicationRoleRevoked": "Perdió el rol",
+    "lateGrant": "Con permiso fuera de plazo",
+    "rejectionReason": "Motivo del rechazo",
+    "score": "Nota",
+    "scores": "Notas por criterio",
+    "comments": "Comentarios",
+    "githubUrl": "Repositorio",
+    "demoUrl": "Demo",
+    "fullName": "Repositorio",
+    "login": "Cuenta de GitHub",
+    "isPrivate": "Privado",
+    "presentationTimingPreference": "Cuándo prefiere presentar",
+    "preparationSeconds": "Tiempo entre equipos",
+    "targetSeconds": "Tiempo por equipo",
+    "targetSecondsPerTeam": "Tiempo por equipo",
+    "presentationTotalSeconds": "Duración de la presentación",
+    "maxInWaitingArea": "Equipos en la puerta",
+    "roomMaxInWaitingArea": "Equipos en la puerta de la sala",
+    "queueMaxInWaitingArea": "Equipos en la puerta de la cola",
+    "displayName": "Nombre",
+    "judgingPanelCriteria": "Criterios de evaluación",
+    "mandatory": "Obligatorio",
+    "isPaused": "En pausa",
+    "paused": "En pausa",
+    "recipientCount": "Personas avisadas",
+    "recipients": "Personas avisadas",
+    "target": "A quién",
+    "cleared": "Equipos que salieron",
+    "projects": "Proyectos",
+    "projectMembers": "Integrantes",
+    "queueEntries": "Turnos en las colas",
+    "reviews": "Evaluaciones",
+    "winners": "Ganadores",
+    "judgingSessions": "Presentaciones",
+    "queueGroups": "Colas",
+    "website": "Web",
+    "kind": "Tipo",
+    "type": "Tipo",
+    "variant": "Versión",
+    "scannable": "Se puede escanear",
+    "standScannable": "Se puede escanear el stand",
+    "claimLimit": "Huecos que puede reservar",
+    "representativeLimit": "Representantes como máximo",
+    "shared": "La ven otras empresas",
+    "requiresScan": "Se escanea la entrada",
+    "audiences": "Quién lo ve",
+    "liveActivityAudience": "Aviso en directo",
+    "contactNote": "Contacto",
+    "sponsorSlot": "Hueco para empresas",
+    "sponsorReference": "Referencia para la empresa",
+    "freeTextName": "Nombre",
+    "kinds": "Quién",
+    "attending": "Va a venir",
+    "method": "Cómo",
+    "badgeId": "Acreditación",
+    "timesEaten": "Veces que ya había entrado",
+    "takenOffline": "Sin conexión",
+    "intervals": "Horas",
+    "windows": "Horario",
+    "eventAccessOnly": "Solo con acceso al evento",
+    "open": "Abierto",
+    "configured": "Con horario",
+    "ownChallengesOnly": "Solo sus retos",
+    "names": "Nombres",
+    "moved": "Fichas que cambiaron",
+    "suggested": "Propuesto por una persona",
+    "notifyUsers": "Avisa a la gente",
+    "screenPlacement": "En las pantallas",
+    "channels": "Canales",
+    "scheduleRemindersEnabled": "Avisos antes de cada actividad",
+    "scheduleReminderLeadMinutes": "Con cuánta antelación",
+    "leadMinutes": "Con cuánta antelación",
+    "maxConcurrent": "Avisos a la vez",
+    "minHours": "Horas mínimas",
+    "minReviewHours": "Horas para poder revisarlo",
+    "awardHours": "Horas que se reconocen",
+    "certifiedHours": "Horas",
+    "issuerName": "Quién lo emite",
+    "issuerTaxId": "NIF de quien lo emite",
+    "attendancePolicy": "Asistencia que pide",
+    "identityPolicy": "DNI",
+    "demoRequirement": "Presentación que pide",
+    "selfService": "Cada cual saca el suyo",
+    "allowGuests": "También para invitados",
+    "requiresActivity": "Pide una actividad",
+    "requiresEventEnd": "Solo al terminar el evento",
+    "reason": "Motivo",
+    "purpose": "Pase",
+    "platform": "Móvil",
+    "slot": "Imagen",
+    "backgroundColor": "Color de fondo",
+    "foregroundColor": "Color del texto",
+    "labelColor": "Color de los títulos",
+    "showDirections": "Cómo llegar",
+    "showSchedule": "Horario",
+    "websiteUrl": "Web",
+    "scheduleUrl": "Enlace al horario",
+    "eventKey": "Clave de la edición",
+    "isCurrent": "En marcha",
+    "tagline": "Lema",
+    "timezone": "Zona horaria",
+    "eventStartsAt": "Empieza el evento",
+    "eventEndsAt": "Termina el evento",
+    "hackingStartsAt": "Empieza el hackathon",
+    "hackingEndsAt": "Termina el hackathon",
+    "showStartCountdown": "Cuenta atrás para empezar",
+    "projectDraftsOpenAt": "Apertura de proyectos",
+    "projectSubmissionsCloseAt": "Cierre de entregas",
+    "projectDraftVisibility": "Quién ve los borradores",
+    "projectGalleryOpensAt": "Apertura de la galería",
+    "projectGalleryAudience": "Quién ve la galería",
+    "projectMaxTeamSize": "Personas por equipo",
+    "projectGithubRequired": "GitHub obligatorio",
+    "presenceAutoEntryAt": "Entrada automática",
+    "presenceCertaintyWindowMinutes": "Tiempo que se da por presente",
+    "judgingStartsAt": "Empiezan las evaluaciones",
+    "judgingEndsAt": "Terminan las evaluaciones",
+    "venueName": "Lugar",
+    "venueLatitude": "Latitud",
+    "venueLongitude": "Longitud",
+    "passFrontFields": "Datos delante del pase",
+    "passBackFields": "Datos detrás del pase",
+    "passFieldLabels": "Nombres de los datos del pase",
+    "passFieldVisibility": "Datos visibles del pase",
+    "shirtSizes": "Tallas de camiseta",
+    "wifiSsid": "Red wifi",
+    "wifiPassword": "Contraseña del wifi",
+    "requireSponsorShirtSize": "Talla obligatoria para empresas",
+    "requireSponsorDietary": "Dieta obligatoria para empresas",
+    "requireStaffShirtSize": "Talla obligatoria para la organización",
+    "requireStaffDietary": "Dieta obligatoria para la organización",
+    "mealPlanCutoffHours": "Horas para cambiar las comidas",
+    "eventReminder": "Correo que recuerda el evento",
+    "maxRedeems": "Usos como máximo",
+    "redeemedCount": "Usos",
+    "expiresInMinutes": "Dura",
+    "directoryVisible": "Sale en el directorio",
+    "sharedCv": "CV compartido",
+    "hadHeadline": "Tenía presentación",
+    "hadBio": "Tenía biografía",
+    "hadLocationNote": "Tenía lugar",
+    "headline": "Presentación",
+    "bio": "Biografía",
+    "socialLinks": "Redes",
+    "socialCount": "Redes que enseñaba",
+    "role": "Rol de asistencia",
+    "format": "Formato",
+    "statuses": "Estados",
+    "excludePersonalData": "Sin datos personales",
+    "responseCount": "Solicitudes",
+    "documentCount": "Archivos",
+    "failedDocumentCount": "Archivos que faltaron",
+    "fileCount": "Archivos",
+    "failedCount": "Archivos que faltaron",
+    "count": "Cuántos",
+    "codeCount": "Códigos",
+    "enterpriseCount": "Empresas",
+    "updated": "Actividades que cambiaron",
+    "steps": "Pasos",
+    "campaignId": "Campaña",
+    "objective": "Objetivo",
+    "pieceId": "Pieza",
+    "version": "Versión",
+    "leftOut": "Fuera del envío",
+    "notSent": "Sin enviar",
+    "promotionalMail": "Correo promocional"
+  },
+  "values": {
+    "draft": "borrador",
+    "review": "en revisión",
+    "waitlist": "en lista de espera",
+    "waitlist_internal": "en lista de espera, sin avisar",
+    "accepted_internal": "aceptada, sin avisar",
+    "rejected_internal": "rechazada, sin avisar",
+    "accepted": "aceptada",
+    "rejected": "rechazada",
+    "confirmed": "plaza confirmada",
+    "declined": "renunció a la plaza",
+    "expired": "fuera de plazo",
+    "submitted": "entregado",
+    "not_submitted": "sin entregar",
+    "invited": "con invitación",
+    "active": "activo",
+    "closed": "cerrada",
+    "open": "abierto",
+    "claimed": "en marcha",
+    "resolved": "cerrada",
+    "cancelled": "cancelado",
+    "dismissed": "descartado",
+    "actioned": "resuelta",
+    "pending": "pendiente",
+    "processing": "en marcha",
+    "completed": "terminado",
+    "failed": "con un fallo",
+    "approved": "aceptado",
+    "denied": "denegado",
+    "merged": "juntadas",
+    "removed": "eliminada",
+    "kept_separate": "separadas",
+    "waiting": "en la cola",
+    "called": "en la puerta",
+    "in_room": "en la sala",
+    "presenting": "presentando",
+    "returned_to_queue": "de vuelta en la cola",
+    "no_show": "no se presentó",
+    "skipped": "saltado",
+    "disqualified": "descalificado",
+    "visible": "visible",
+    "shown": "visible",
+    "hidden": "oculto",
+    "published": "publicado",
+    "allow": "permitido",
+    "deny": "denegado",
+    "inherit": "sin marcar",
+    "deferred": "para más tarde",
+    "in": "entrada",
+    "out": "salida",
+    "participant": "participante",
+    "mentor": "mentor",
+    "sponsor": "empresa",
+    "staff": "organización",
+    "collaborator": "entidad colaboradora",
+    "grant": "da el rol",
+    "revoke": "quita el rol",
+    "qr": "código QR",
+    "nfc": "NFC",
+    "manual": "a mano",
+    "es": "castellano",
+    "gl": "gallego",
+    "en": "inglés",
+    "none": "no",
+    "embedded": "dentro de la pantalla",
+    "fullscreen": "a pantalla completa",
+    "team_only": "solo el equipo",
+    "attendees": "quien asiste",
+    "public": "todo el mundo",
+    "optional": "opcional",
+    "required": "obligatorio",
+    "any": "cualquiera",
+    "mandatory": "los retos obligatorios",
+    "challenge": "un reto concreto",
+    "no_preference": "sin preferencia",
+    "early": "al principio",
+    "middle": "a la mitad",
+    "late": "al final",
+    "self": "cada cual",
+    "bulk": "en bloque",
+    "export": "copia de los datos",
+    "deletion": "eliminar la cuenta",
+    "ticket": "entrada",
+    "badge": "acreditación",
+    "apple": "iPhone",
+    "google": "Android",
+    "totebag": "en la bolsa",
+    "stand": "en el stand",
+    "participation": "participación",
+    "hours": "horas",
+    "activities": "actividades",
+    "accepted_spot": "plaza aceptada",
+    "appleIcon": "icono en iPhone",
+    "appleLogo": "logotipo en iPhone",
+    "appleStrip": "franja en iPhone",
+    "appleBackground": "fondo en iPhone",
+    "appleThumbnail": "miniatura en iPhone",
+    "appleFooter": "pie en iPhone",
+    "googleDetail": "detalle en Android",
+    "googleLogo": "logotipo en Android",
+    "googleWideLogo": "logotipo ancho en Android",
+    "googleHero": "cabecera en Android",
+    "in_app": "en hackOS",
+    "push": "en el móvil",
+    "email": "por correo",
+    "discord": "por Discord",
+    "reduced": "resumen",
+    "full": "completo",
+    "negative": "para fondo oscuro",
+    "archived": "archivado",
+    "queued": "en espera",
+    "canceled": "cancelado"
+  },
+  "plain": {
+    "yes": "sí",
+    "no": "no",
+    "empty": "vacío",
+    "private": "contenido privado",
+    "other": "{actor} hizo un cambio que hackOS ya no registra"
+  }
+}

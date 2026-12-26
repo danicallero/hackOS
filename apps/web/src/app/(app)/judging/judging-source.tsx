@@ -15,6 +15,7 @@ import * as queue from "@/lib/queue";
 type QueueApi = Pick<
   typeof queue,
   | "listRooms"
+  | "listQueueGroups"
   | "getRoomView"
   | "getRoomPace"
   | "getChallengeProgress"
@@ -75,6 +76,7 @@ export const liveJudgingSource: JudgingSource = {
   reviewScope,
   api: {
     listRooms: () => queue.listRooms(),
+    listQueueGroups: () => queue.listQueueGroups(),
     listChallenges: () =>
       api.get<{ challenges: Challenge[] }>("/api/challenges").then((body) => body.challenges),
     getRoomView: (...args) => queue.getRoomView(...args),

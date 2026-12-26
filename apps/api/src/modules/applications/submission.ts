@@ -55,7 +55,7 @@ async function updateExistingDraft(
   app: ApplicationRow,
   existing: ResponseRow,
   invited: boolean,
-  responses: Record<string, unknown>,
+  responses: Record<string, unknown> = existing.responses,
 ): Promise<ResponseRow> {
   if (existing.status !== "draft") {
     throw new ConflictError("This application has already been submitted", {
@@ -86,14 +86,14 @@ async function updateExistingDraft(
 export async function saveDraft(
   userId: number,
   applicationId: number,
-  responses: Record<string, unknown>,
+  responses?: Record<string, unknown>,
 ): Promise<ResponseRow> {
   return withTransaction(async (client) => {
     // Removal locks the user row before scrubbing responses; the same order here stops a draft being
     // written after the account enters removal_pending.
     const { rows: userRows } = await client.query(
       `SELECT id FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [userId],
     );
@@ -114,7 +114,12 @@ export async function saveDraft(
       `INSERT INTO application_responses
          (user_id, application_id, application_form_version_id, responses, status)
        VALUES ($1, $2, $3, $4::jsonb, 'draft') RETURNING *`,
-      [userId, applicationId, currentForm.id, JSON.stringify(canonicalCityAnswers(responses))],
+      [
+        userId,
+        applicationId,
+        currentForm.id,
+        JSON.stringify(canonicalCityAnswers(responses ?? {})),
+      ],
     );
     return { ...inserted.rows[0], can_delete_draft: true };
   });
@@ -142,7 +147,7 @@ export async function deleteDraft(userId: number, applicationId: number): Promis
   await withTransaction(async (client) => {
     const user = await client.query(
       `SELECT id FROM users
-       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+       WHERE id = $1 AND account_state = 'active'
        FOR UPDATE`,
       [userId],
     );
@@ -215,7 +220,7 @@ async function requireVerifiedSubmitter(
 ): Promise<{ language: string }> {
   const { rows } = await client.query(
     `SELECT email_verified, language FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -301,7 +306,7 @@ async function resolveFoodData(
   if (!alreadyOnProfile) return foodFromSubmission(input, merged);
   const { rows } = await client.query(
     `SELECT food_intolerances, food_intolerance_notes FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   return {

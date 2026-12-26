@@ -11,6 +11,7 @@ describe("activityScan query budget", () => {
   it("scans an offline replayable badge in fewer queries and stays idempotent", async () => {
     const { activityScan } = await import("../../src/modules/logistics/activities.js");
     const { pool } = await import("../../src/db/pool.js");
+    const scanner = await createUser();
     const meal = await createMeal();
     const uid = await createUser();
     await assignBadge(uid, "Q-1");
@@ -23,13 +24,13 @@ describe("activityScan query budget", () => {
 
     let first: Awaited<ReturnType<typeof activityScan>> | undefined;
     const queries = await countQueries(async () => {
-      first = await activityScan(null, meal, input);
+      first = await activityScan(scanner, meal, input);
     });
     expect(first?.status).toBe(200);
     expect(first?.body).toMatchObject({ registered: true, firstTime: true, timesEaten: 1 });
-    expect(queries).toBeLessThanOrEqual(12);
+    expect(queries).toBeLessThanOrEqual(13);
 
-    const replay = await activityScan(null, meal, input);
+    const replay = await activityScan(scanner, meal, input);
     expect(replay.status).toBe(200);
     expect(replay.body).toMatchObject({ firstTime: false, repeat: false, timesEaten: 1 });
     const rows = await pool.query(`SELECT count(*)::int AS n FROM activity_logs`);
@@ -38,14 +39,15 @@ describe("activityScan query budget", () => {
 
   it("keeps the intolerance labels on the card", async () => {
     const { activityScan } = await import("../../src/modules/logistics/activities.js");
+    const scanner = await createUser();
     const meal = await createMeal();
     const uid = await createUser();
     await assignBadge(uid, "Q-2");
     const gluten = await createIntolerance(uid);
     await setIntolerances(uid, [gluten]);
-    const r = await activityScan(null, meal, { badgeId: "Q-2", allowRepeat: false });
+    const r = await activityScan(scanner, meal, { badgeId: "Q-2", allowRepeat: false });
     expect(r.body.card.intolerances.map((i) => i.id)).toEqual([gluten]);
-    const again = await activityScan(null, meal, { badgeId: "Q-2", allowRepeat: false });
+    const again = await activityScan(scanner, meal, { badgeId: "Q-2", allowRepeat: false });
     expect(again.status).toBe(409);
     expect(again.body.card.intolerances.map((i) => i.id)).toEqual([gluten]);
   });

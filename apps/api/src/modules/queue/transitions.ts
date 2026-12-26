@@ -38,18 +38,20 @@ import { type NotifiedPerson, prepareTeamCalled, repoMemberIds, roomFor } from "
 import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
+import { notRestingSql } from "./rest.js";
 import type { QueueEntryRow } from "./types.js";
+import { DEFAULT_WAITING_CAPACITY, ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
 // H29, H30
 
 async function lockRoomForCall(client: PoolClient, roomId: number) {
   // Queue-group lock before the room-state lock, the order room assignment uses.
-  const groupRes = await client.query(
-    `SELECT qg.max_in_waiting_area
+  const { rows: servingRows } = await client.query<{ max_in_waiting_area: number }>(
+    `SELECT ${ROOM_WAITING_CAPACITY_SQL} AS max_in_waiting_area
        FROM room_queue_groups rqg
        JOIN queue_groups qg ON qg.id = rqg.queue_group_id
       WHERE rqg.room_id = $1
-      FOR SHARE OF qg`,
+      FOR SHARE OF qg, rqg`,
     [roomId],
   );
   const stateRes = await client.query(
@@ -63,11 +65,10 @@ async function lockRoomForCall(client: PoolClient, roomId: number) {
   );
   const room = roomRes.rows[0];
   if (!room) throw new NotFoundError("Room not found", { roomId });
-  const groupLimit = groupRes.rows[0]?.max_in_waiting_area;
   return {
     state: {
       ...stateRes.rows[0],
-      max_in_waiting_area: groupLimit ?? stateRes.rows[0].max_in_waiting_area,
+      max_in_waiting_area: servingRows[0]?.max_in_waiting_area ?? DEFAULT_WAITING_CAPACITY,
     },
     room,
   };
@@ -158,6 +159,7 @@ async function selectCallCandidates(
       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
       WHERE qe.challenge_id = ANY($1) AND qe.status = 'waiting'
+        AND ${notRestingSql("qe.repo_id")}
         AND NOT EXISTS (
           SELECT 1
             FROM queue_entries sib
@@ -193,10 +195,12 @@ async function claimCandidate(
   )
     return null;
   try {
+    // The rest again, after the occupancy check: a presentation can finish since the candidates
+    // were read.
     const res = await client.query<QueueEntryRow>(
       `UPDATE queue_entries
          SET status = 'called', assigned_room_id = $1, called_at = now(), precalled_at = NULL
-       WHERE id = $2 AND status = 'waiting'
+       WHERE id = $2 AND status = 'waiting' AND ${notRestingSql("repo_id")}
        RETURNING *`,
       [roomId, candidate.id],
     );
@@ -227,7 +231,7 @@ async function callCandidate(
 }
 
 /**
- * Skips repos blocked by H30 without losing their position. null when the room is at
+ * Skips repos blocked by H30 or resting without losing their position. null when the room is at
  * capacity (unless `force`) or nobody is eligible.
  */
 export async function callNextForRoom(
@@ -319,7 +323,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
       const { rows: userRows } = await client.query(
         `SELECT id, name, language FROM users
         WHERE id = ANY($1)
-          AND account_state = 'active' AND anonymized_at IS NULL`,
+          AND account_state = 'active'`,
         [memberIds],
       );
       const people = new Map<number, NotifiedPerson>(
@@ -353,7 +357,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
          FROM notification_preferences np
          JOIN users u ON u.id = np.user_id
         WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
           AND u.is_test_account = $2`,
         [QUEUE_STAFF_CATEGORY, fixtureMarker],
       );

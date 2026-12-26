@@ -190,7 +190,7 @@ it("the title of a page is PageTitle (H55)", () => {
     "components/page-title.tsx": 1,
     // No page of the app is open yet.
     "components/auth-ui.tsx": 1,
-    "components/onboarding-journey-screen.tsx": 1,
+    "components/onboarding-frame.tsx": 1,
     // A person's name, centred under or over their photo.
     "components/person-hero-page.tsx": 1,
     "components/profile-card.tsx": 1,

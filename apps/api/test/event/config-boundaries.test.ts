@@ -22,7 +22,7 @@ describe("event settings boundaries (H45)", () => {
 
   it("audits the reminder that was scheduled before the save, not the new one (H53)", async () => {
     await pool.query(
-      "INSERT INTO event_config (id, name, event_starts_at) VALUES (1, 'HackUDC', now() + interval '30 days')",
+      "UPDATE editions SET name = 'HackUDC', starts_at = now() + interval '30 days', name_is_placeholder = false WHERE is_current",
     );
     const first = new Date(Date.now() + 86_400_000).toISOString();
     const second = new Date(Date.now() + 2 * 86_400_000).toISOString();

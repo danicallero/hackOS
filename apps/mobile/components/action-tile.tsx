@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { washSurface } from "@/components/activity-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
@@ -110,6 +110,8 @@ export function ActionTile({
 /** One under another at accessibility text sizes, where a third of the width breaks a word. */
 export function ActionTiles({ children }: { children: ReactNode }) {
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  // An empty row would still take the gap of the page on both sides.
+  if (!Children.toArray(children).length) return null;
   return (
     <View style={{ flexDirection: stacked ? "column" : "row", gap: space.sm }}>{children}</View>
   );
