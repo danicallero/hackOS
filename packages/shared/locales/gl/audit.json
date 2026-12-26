@@ -669,6 +669,11 @@
     "unknown": "Alguén sen identificar"
   },
   "join": {
+    "given": "deu {names}",
+    "taken": "quitou {names}",
+    "denied": "denegou {names}",
+    "freed": "deixou de denegar {names}",
+    "same": "sen cambiar nada",
     "changes": "{sentence}: {fields}",
     "change": "{field}, de {before} a {after}",
     "set": "{field}, {after}",

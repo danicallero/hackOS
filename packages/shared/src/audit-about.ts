@@ -247,6 +247,16 @@ const NOT_REFS: ReadonlySet<string> = new Set([
 export const isAuditEdit = (row: AuditFacts) =>
   Object.keys(auditData(row.before)).length > 0 && Object.keys(auditData(row.after)).length > 0;
 
+/** A permission that one side leaves out was inherited there, so taking it away is a change too. */
+function fillInherited(...sides: [ReturnType<typeof readSide>, ReturnType<typeof readSide>]) {
+  const listed = new Map(
+    sides.flatMap((side) => [...side].filter(([, { type }]) => type === "capability")),
+  );
+  for (const side of sides)
+    for (const [key, entry] of listed)
+      if (!side.has(key)) side.set(key, { ...entry, value: "inherit" });
+}
+
 /**
  * What the entry recorded, field by field: only what differs in an edit, everything in a creation or
  * a deletion. Fields without words are left to the technical details.
@@ -255,6 +265,8 @@ export function auditChanges(row: AuditFacts): AuditChange[] {
   const edit = isAuditEdit(row);
   const before = readSide(row.before);
   const after = readSide(row.after);
+  const listsAll = [row.before, row.after].every((side) => "capabilities" in auditData(side));
+  if (listsAll) fillInherited(before, after);
   const about = auditAbout(row);
   const changes: AuditChange[] = [];
   // An edit may keep the whole record before it and only the new values after it.
@@ -286,7 +298,9 @@ export function auditChanges(row: AuditFacts): AuditChange[] {
   for (const name of new Set((row.changed_fields ?? []).map(auditFieldName))) {
     const field = name.replace(/I18n$/, "");
     if (!edit && (before.size > 0 || after.size > 0) && !isListed(row, name)) continue;
-    if (!isField(field) || shown.has(field) || before.has(field) || after.has(field)) continue;
+    if (!isField(field) || shown.has(field)) continue;
+    const sides = [before.get(field), after.get(field)].filter((side) => side !== undefined);
+    if (!sides.every((side) => isPrivateValue(side.value))) continue;
     if (field === "capabilities" || field === "steps") continue;
     shown.add(field);
     changes.push({

@@ -669,6 +669,11 @@
     "unknown": "Alguien sin identificar"
   },
   "join": {
+    "given": "dio {names}",
+    "taken": "quitó {names}",
+    "denied": "denegó {names}",
+    "freed": "dejó de denegar {names}",
+    "same": "sin cambiar nada",
     "changes": "{sentence}: {fields}",
     "change": "{field}, de {before} a {after}",
     "set": "{field}, {after}",
