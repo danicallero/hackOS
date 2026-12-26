@@ -158,6 +158,7 @@ export function MenuOptionRow({
         style={{ flex: 1 }}
         trailing={
           <MenuView
+            accessibilityLabel={`${label}, ${value}`}
             actions={actions}
             onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
           >
@@ -377,6 +378,7 @@ export function LanguageMenu({
   translateLabel,
   translateEnabled,
   tag,
+  move,
 }: {
   current: Language;
   onSelect: (language: Language) => void;
@@ -386,9 +388,14 @@ export function LanguageMenu({
   translateLabel: string;
   translateEnabled: boolean;
   tag: (language: Language) => string;
+  /** Files the text under the language it is really in; with text already there, both swap. */
+  move: { written: Language[]; onMove: (to: Language) => void };
 }) {
   const ink = useInk();
-  const { t } = useLocale();
+  const { t, language: reader } = useLocale();
+  // Inside a sentence only English writes a language with a capital.
+  const inSentence = (language: Language) =>
+    reader === "en" ? tag(language) : tag(language).toLowerCase();
   return (
     <View style={{ alignItems: "center", flexDirection: "row" }}>
       {onTranslate && modified ? (
@@ -401,6 +408,7 @@ export function LanguageMenu({
         />
       ) : null}
       <MenuView
+        accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
         actions={[
           ...FORM_LANGUAGES.map((language) => ({
             id: language,
@@ -417,10 +425,23 @@ export function LanguageMenu({
                 },
               ]
             : []),
+          ...(move.written.includes(current)
+            ? FORM_LANGUAGES.filter((language) => language !== current).map((language) => ({
+                id: `move-${language}`,
+                title: t(
+                  move.written.includes(language) ? "swapTextWithLanguage" : "textIsInLanguage",
+                  { language: inSentence(language) },
+                ),
+                image: "arrow.left.arrow.right" as const,
+              }))
+            : []),
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (nativeEvent.event === "translate") onTranslate?.();
-          else onSelect(nativeEvent.event as Language);
+          const { event } = nativeEvent;
+          const target = FORM_LANGUAGES.find((language) => event === `move-${language}`);
+          if (target) move.onMove(target);
+          else if (event === "translate") onTranslate?.();
+          else onSelect(event as Language);
         }}
       >
         <View

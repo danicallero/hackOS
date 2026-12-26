@@ -20,6 +20,7 @@ import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { ACTION_HEIGHT } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
+import { PageTitle } from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
@@ -121,14 +122,7 @@ export function WashPage({
                 }}
               >
                 {symbol ? <DriftingSymbol name={symbol} top={insets.top + space.sm} /> : null}
-                <Text
-                  accessibilityRole="header"
-                  selectable
-                  dynamicTypeRamp="largeTitle"
-                  style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
-                >
-                  {title}
-                </Text>
+                <PageTitle title={title} color={colors.onBackdrop} />
                 {lead ? (
                   <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
                     {lead}

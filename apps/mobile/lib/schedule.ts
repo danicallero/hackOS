@@ -81,7 +81,12 @@ export type {
   ScheduleTranslations,
 } from "@hackos/shared/schedule-form";
 
-import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
+import type {
+  ScheduleInput,
+  ScheduleTranslationChanges,
+  ScheduleTranslations,
+} from "@hackos/shared/schedule-form";
+import { jsonBody } from "./json-body";
 
 /** H48. */
 export interface ScheduleSpeaker {
@@ -124,8 +129,7 @@ export async function saveScheduleTranslations(
 ): Promise<AdminScheduleItem> {
   return apiFetch<AdminScheduleItem>(`/api/schedule/${id}/translations`, {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ translations }),
+    ...jsonBody({ translations }),
   });
 }
 
@@ -161,19 +165,20 @@ export type ScheduleCreateInput = ScheduleInput & {
 export async function createScheduleItem(body: ScheduleCreateInput): Promise<AdminScheduleItem> {
   return apiFetch<AdminScheduleItem>("/api/schedule", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...jsonBody(body),
   });
 }
 
+/** H50: an edit saves every language in one step. */
+export type ScheduleSubmission = ScheduleInput & { translations?: ScheduleTranslationChanges };
+
 export async function updateScheduleItem(
   id: number,
-  body: Partial<ScheduleInput>,
+  body: ScheduleSubmission,
 ): Promise<AdminScheduleItem> {
   return apiFetch<AdminScheduleItem>(`/api/schedule/${id}`, {
     method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...jsonBody(body),
   });
 }
 
@@ -217,8 +222,7 @@ export async function saveScheduleRsvp(
 ): Promise<void> {
   await apiFetch(`/api/schedule/${scheduleId}/rsvp`, {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
+    ...jsonBody({
       enabled: next.enabled,
       kinds: current.kinds,
       roleIds: next.roleIds,
@@ -236,8 +240,7 @@ export async function addScheduleOwner(
 ): Promise<ScheduleOwner> {
   return apiFetch<ScheduleOwner>(`/api/schedule/${scheduleId}/owners`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
+    ...jsonBody(input),
   });
 }
 
@@ -256,7 +259,7 @@ export function scheduleDurationLabel(
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
   return remainder
-    ? t("scheduleDurationHoursMinutes", { hours: String(hours), minutes: String(remainder) })
+    ? t("presenceHoursMinutesValue", { hours: String(hours), minutes: String(remainder) })
     : t("scheduleDurationHours", { hours: String(hours) });
 }
 

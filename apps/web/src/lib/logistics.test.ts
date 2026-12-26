@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logisticsApi } from "./logistics";
+import type { Translate } from "./i18n";
+import { logisticsApi, personName } from "./logistics";
 
 describe("logisticsApi.publicSchedule", () => {
   afterEach(() => {
@@ -38,4 +39,11 @@ describe("logisticsApi.viewerSchedule (H59)", () => {
       expect.objectContaining({ credentials: "include" }),
     );
   });
+});
+
+it("names an account without a name in the reader's language", () => {
+  const t = ((key: string, params?: { id: number }) => `${key}:${params?.id ?? ""}`) as Translate;
+  expect(personName({ name: "Ada", surname: "Lovelace" }, t)).toBe("Ada Lovelace");
+  expect(personName({ name: null, surname: null, userId: 12 }, t)).toBe("userNumberFallback:12");
+  expect(personName({ name: null, surname: null }, t)).toBe("unknownPerson:");
 });

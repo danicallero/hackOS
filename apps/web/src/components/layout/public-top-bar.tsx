@@ -80,7 +80,7 @@ export function PublicTopBar({
             <LinkButton
               // The landing has its own primary action.
               variant={pathname === "/" && status !== "authenticated" ? "outline" : "default"}
-              className="max-sm:px-2.5"
+              iconOnly="phone"
               href={
                 status === "authenticated"
                   ? "/event"

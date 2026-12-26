@@ -10,20 +10,16 @@ import { BadRequestError } from "../../runtime/errors.js";
  * translated here, at the edge; everything stored and served otherwise is role tags.
  */
 
-const SEEDED_ROLE = { sponsor: "Sponsor", mentor: "Mentor" } as const;
+const SEED_KEYS = ["sponsor", "mentor"] as const;
 
 type RoleTag = `role:${number}`;
 
 async function seededRoleTags(): Promise<Map<string, RoleTag>> {
-  const { rows } = await pool.query<{ id: number; name: string }>(
-    `SELECT id, name FROM roles WHERE is_seeded AND deleted_at IS NULL AND name = ANY($1)`,
-    [Object.values(SEEDED_ROLE)],
+  const { rows } = await pool.query<{ id: number; seed_key: string }>(
+    `SELECT id, seed_key FROM roles WHERE deleted_at IS NULL AND seed_key = ANY($1)`,
+    [SEED_KEYS],
   );
-  return new Map(
-    Object.entries(SEEDED_ROLE).flatMap(([legacy, name]) =>
-      rows.filter((role) => role.name === name).map((role) => [legacy, `role:${role.id}` as const]),
-    ),
-  );
+  return new Map(rows.map((role) => [role.seed_key, `role:${role.id}` as const]));
 }
 
 const isLegacy = (tag: string) => (LEGACY_SCHEDULE_AUDIENCES as readonly string[]).includes(tag);

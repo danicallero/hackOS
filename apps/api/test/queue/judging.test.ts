@@ -388,6 +388,37 @@ describe("review text-field leases (issue #850)", () => {
     expect(saved.statusCode).toBe(200);
   });
 
+  it("keeps the notes lease when only a score is saved (H46)", async () => {
+    const challengeId = await createChallenge({
+      judgingPanelCriteria: [
+        {
+          key: "points",
+          kind: "scale",
+          label: { en: "Points", es: "Puntos", gl: "Puntos" },
+          min: 0,
+          max: 10,
+        },
+      ],
+    });
+    const { repoId } = await createRepoWithTeam();
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
+    await lease(entryId, judgeA, "notes");
+    const { pool } = await import("../../src/db/pool.js");
+    const saved = await app.inject({
+      method: "PATCH",
+      url: `/api/queue/entries/${entryId}/review`,
+      headers: asUser(judgeA),
+      payload: { scores: { points: 4 }, releaseLeases: true },
+    });
+    expect(saved.statusCode).toBe(200);
+    const held = await pool.query(
+      `SELECT field_key FROM judging_field_leases WHERE queue_entry_id = $1 AND judge_id = $2`,
+      [entryId, judgeA],
+    );
+    expect(held.rows).toEqual([{ field_key: "notes" }]);
+    expect((await lease(entryId, judgeB, "notes")).statusCode).toBe(409);
+  });
+
   it("releases a lease on save, blur, session exit and expiry recovery", async () => {
     const entryId = await setupTextEntry();
     await lease(entryId, judgeA, "notes");

@@ -60,11 +60,7 @@ export function SessionState({
           accessibilityRole="progressbar"
           style={{ alignItems: "center", gap: 18 }}
         >
-          <AuthHeader
-            art="key"
-            title={t("sessionRestoringTitle")}
-            description={t("sessionRestoringDescription")}
-          />
+          <AuthHeader art="key" title={t("sessionRestoringTitle")} />
           <AppActivityIndicator color={colors.interactiveText} />
         </View>
         {offlineAction}

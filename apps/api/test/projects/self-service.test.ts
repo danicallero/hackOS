@@ -166,7 +166,7 @@ describe("POST /api/me/projects/:id/invites (H19/H20)", () => {
       headers: asUser(invitee),
     });
     expect(named.json().invites[0].invitedBy).toBe("Test User Organizer");
-    await pool.query(`UPDATE users SET anonymized_at=now() WHERE id=$1`, [owner]);
+    await pool.query(`UPDATE users SET account_state='removal_pending' WHERE id=$1`, [owner]);
     const removed = await server.inject({
       method: "GET",
       url: "/api/me/projects/invites",

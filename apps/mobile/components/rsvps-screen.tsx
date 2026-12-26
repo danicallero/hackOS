@@ -41,7 +41,7 @@ export default function RsvpsScreen() {
     <WashPage
       wash="ceremony"
       symbol="calendar.badge.checkmark"
-      title={t("profileRsvpTitle")}
+      title={t("onboardingStepRsvp")}
       lead={rsvps.data?.items.length === 0 ? undefined : t("rsvpLead")}
       dock={
         rsvps.changed ? (

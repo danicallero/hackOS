@@ -140,7 +140,7 @@ function RecordHeader() {
           userId={person.id}
           image={null}
           decorative
-          className="size-control"
+          className="size-header-mark"
         />
       }
       title={person.name}
@@ -589,7 +589,7 @@ function LayoutDemo() {
       <PageSection prominent title={t("eventTitle")}>
         <p className="text-muted-foreground text-sm">{t("surfaceTagline")}</p>
       </PageSection>
-      <PageSection prominent title={t("designSystemSampleProperties")}>
+      <PageSection prominent title={t("propertiesTitle")}>
         <p className="text-muted-foreground text-sm">{t("designSystemSampleInfoBody")}</p>
       </PageSection>
     </PageLayout>

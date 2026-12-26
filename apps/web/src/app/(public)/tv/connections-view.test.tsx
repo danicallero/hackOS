@@ -85,7 +85,6 @@ describe("ConnectionsView", () => {
     expect(container.querySelector("[data-testid=graph]")).not.toBeNull();
     expect(container.textContent).toContain("connectionsTotalPeople");
     expect(container.textContent).toContain("connectionsTotalLinks");
-    expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
   it("shows the friendly empty state", async () => {
@@ -95,12 +94,6 @@ describe("ConnectionsView", () => {
     await render();
     expect(container.textContent).toContain("connectionsEmpty");
     expect(container.querySelector("[data-testid=graph]")).toBeNull();
-  });
-
-  it("does not call out a truncated snapshot: the totals already say what exists", async () => {
-    getTvConnections.mockResolvedValue(snapshot({ truncated: true }));
-    await render();
-    expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
   it("shows an error only when nothing was ever loaded", async () => {

@@ -1,13 +1,12 @@
 import { projectCreationHold } from "@hackos/shared/event-dates";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { withReadAt } from "@hackos/shared/queue-ladder";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
-import { usePullRefresh } from "@/components/app-refresh-control";
+import { useCallback, useEffect, useState } from "react";
+import { Platform, View } from "react-native";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { CoachMark, useCoachMark } from "@/components/coach-mark";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { ListScreenHeader } from "@/components/list-screen-header";
 import { QueueReveal } from "@/components/my-queue-screen";
 import { EmptyState } from "@/components/native-ui";
 import { NewProjectModal } from "@/components/new-project-screen";
@@ -21,6 +20,7 @@ import {
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useReveal } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { TitledPage } from "@/components/titled-page";
 import { useColorScheme } from "@/components/useColorScheme";
 import { apiFetch } from "@/lib/api";
 import { hasOpenQueueEntry } from "@/lib/coach-mark";
@@ -40,11 +40,9 @@ import {
   settleProjectDrafts,
   winsOf,
 } from "@/lib/projects";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
+import { useWaitClock } from "@/lib/use-wait-clock";
 import { colors, space } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
 
 function isInQueue({ status }: ProjectQueueEntry) {
   return ["waiting", "called", "in_room", "presenting"].includes(status);
@@ -77,11 +75,8 @@ function useCreationHoldText(held: boolean): string | null {
 export function MyProjectsScreen() {
   const navigation = useNavigation();
   const { t, language } = useLocale();
-  const readable = useParticipantLayout("list");
+  const at = useWaitClock();
   const router = useRouter();
-  const scrollRef = useRef<ScrollView>(null);
-  const trueTop = useTrueTopScroll(scrollRef);
-  const bottomInset = useRouterTabBarScrollBottomInset();
   const { me } = useMeContext();
   const cachePrefix = `user:${me?.id ?? "unknown"}`;
   const fetchProjects = useCallback(async () => {
@@ -96,7 +91,7 @@ export function MyProjectsScreen() {
   // Shares My queue's cache entry, so either screen warms the other offline.
   const fetchQueue = useCallback(async () => {
     const entries = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
-    return Array.isArray(entries) ? entries : [];
+    return Array.isArray(entries) ? withReadAt(entries) : [];
   }, []);
   const options = { enabled: me !== null, backgroundRevalidationMs: 0, cacheFirst: true };
   const mine = useCachedApi(`${cachePrefix}:projects`, fetchProjects, options);
@@ -109,7 +104,6 @@ export function MyProjectsScreen() {
     () => Promise.all([loadMine(), loadInvites(), loadQueue()]).then(() => undefined),
     [loadMine, loadInvites, loadQueue],
   );
-  const refreshControl = usePullRefresh(load);
   const projects = mine.data?.projects ?? null;
   const canCreate = mine.data?.canCreate ?? false;
   const empty = projects?.length === 0 && !mine.error;
@@ -198,8 +192,8 @@ export function MyProjectsScreen() {
         title:
           project.challenges.find((item) => queueEntryOf([entry], project.id, item))?.title ??
           entry.challengeTitle,
-        label: queueStatusOf(place, t).label,
-        place: queuePlaceOf(place, t),
+        label: queueStatusOf(place, at, t).label,
+        place: queuePlaceOf(place, at, t),
       };
     });
     const queued = new Set(
@@ -213,42 +207,30 @@ export function MyProjectsScreen() {
   }
   return (
     <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ListScreenHeader
+      <TitledPage
         title={t("projects")}
+        gap={space.xxl}
+        onRefresh={load}
         actions={[
           {
             icon: "photo.on.rectangle",
             label: t("gallery"),
-            separate: true,
             onPress: openGallery,
           },
           {
             icon: "list.number",
             label: t("projectQueue"),
-            separate: true,
             anchor: queueReveal.anchor,
             onPress: openQueue,
           },
+          canCreate && "gap",
           canCreate && {
             icon: "plus",
             label: t("createProject"),
-            separate: true,
+            prominent: true,
             onPress: openNew,
           },
         ]}
-      />
-      <ScrollView
-        ref={scrollRef}
-        {...trueTop.scrollProps}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        refreshControl={refreshControl}
-        contentContainerStyle={{
-          gap: 24,
-          paddingTop: space.sm,
-          ...readable.content,
-          paddingBottom: bottomInset + 24,
-        }}
       >
         <StaleDataBanner updatedAt={staleSince} />
         {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
@@ -293,7 +275,7 @@ export function MyProjectsScreen() {
             })}
           </RowList>
         ) : null}
-      </ScrollView>
+      </TitledPage>
       {canCreate ? (
         <NewProjectModal visible={creating} onClose={closeNew} onCreated={created} />
       ) : null}
