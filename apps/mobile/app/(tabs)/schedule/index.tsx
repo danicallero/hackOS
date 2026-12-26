@@ -70,8 +70,8 @@ import {
   resolveScheduleText,
   SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
-  type ScheduleInput,
   type ScheduleItem,
+  type ScheduleSubmission,
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
@@ -459,7 +459,7 @@ export default function ScheduleScreen() {
   }
 
   async function submitForm(
-    values: ScheduleInput,
+    values: ScheduleSubmission,
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ): Promise<AdminScheduleItem> {
     let result: AdminScheduleItem;
@@ -892,7 +892,7 @@ function AdminScheduleFormLoader({
   target: "create" | ScheduleItem | null;
   onClose: () => void;
   onSubmit: (
-    values: ScheduleInput,
+    values: ScheduleSubmission,
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ) => Promise<AdminScheduleItem>;
   onSaved: (item: AdminScheduleItem) => void | Promise<void>;

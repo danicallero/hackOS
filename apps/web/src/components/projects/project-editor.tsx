@@ -400,7 +400,7 @@ export function ProjectEditor({
                 ) : (
                   statusPanel
                 )}
-                <ProjectProperties {...properties} stacked />
+                <ProjectProperties {...properties} />
               </>
             }
             index={[

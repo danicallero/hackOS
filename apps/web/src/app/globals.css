@@ -48,6 +48,7 @@
   --spacing-control-xs: var(--control-height-inline);
   --spacing-control: var(--control-height-default);
   --spacing-control-lg: var(--control-height-prominent);
+  --spacing-header-mark: var(--header-mark-size);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -1371,6 +1372,17 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
   .turn-cheers {
     animation: turn-cheers 3.2s ease-in-out;
+  }
+}
+
+/*
+ * docs/ui-standard.md §2: outside the layers, so no class of a caller makes a field smaller on touch.
+ * A title being edited is already larger.
+ */
+@media (pointer: coarse) {
+  :is(input, textarea, select, [contenteditable="true"]):not(.text-2xl) {
+    font-size: var(--font-size-touch-field);
+    line-height: 1.5;
   }
 }
 

@@ -44,6 +44,7 @@ import {
   enqueueLocalScan,
   failScan,
   forgetRejectedScan,
+  markScanAttempt,
   noteRetryableError,
   pendingScans,
 } from "./scanner-db";
@@ -54,6 +55,7 @@ import type { PendingScan, ScanPayload } from "./scanner-types";
 const mockApiFetch = apiFetch as jest.Mock;
 const mockPendingScans = pendingScans as jest.Mock;
 const mockApplySnapshot = applyScannerSnapshot as jest.Mock;
+const mockMarkAttempt = markScanAttempt as jest.Mock;
 const mockFailScan = failScan as jest.Mock;
 const mockNoteRetryable = noteRetryableError as jest.Mock;
 const mockGetClockSkewMs = getClockSkewMs as jest.Mock;
@@ -463,6 +465,24 @@ describe("synchronizeScanner", () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith(
       "/api/accreditation/remove",
       expect.objectContaining({ body: expect.stringContaining("scan-2") }),
+    );
+  });
+
+  it("counts the attempt before sending, so a lost answer is known about next time (H25)", async () => {
+    mockPendingScans.mockResolvedValue([badgeRemoval("scan-1")]);
+    mockApiFetch.mockRejectedValueOnce(new TypeError("Network request failed"));
+    mockApiFetch.mockResolvedValueOnce({
+      generatedAt: "t0",
+      people: [],
+      activities: [],
+      activityStates: [],
+    });
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockMarkAttempt).toHaveBeenCalledWith("scan-1", OWNER_USER_ID);
+    expect(mockMarkAttempt.mock.invocationCallOrder[0]).toBeLessThan(
+      mockApiFetch.mock.invocationCallOrder[0],
     );
   });
 

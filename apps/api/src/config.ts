@@ -288,9 +288,6 @@ const envSchema = z.object({
    */
   RATE_LIMIT_SCAN_MAX: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_SCAN_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
-  /** Counts batch requests, not scans: each batch carries up to 100. */
-  RATE_LIMIT_MEAL_BATCH_MAX: z.coerce.number().int().positive().default(60),
-  RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   RATE_LIMIT_SNAPSHOT_MAX: z.coerce.number().int().positive().default(20),
   RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
 

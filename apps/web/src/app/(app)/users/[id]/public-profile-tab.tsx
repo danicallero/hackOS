@@ -2,6 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { savedSocials } from "@hackos/shared/social-links";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId, useRef, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
@@ -21,8 +22,8 @@ import {
   ProfileTextFields,
   ProfileVisibilityFields,
   type PublicProfile,
+  profileBody,
   type Settings,
-  savedLinks,
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
@@ -77,8 +78,8 @@ export function PublicProfileTab({
   const dirty = Boolean(
     stored &&
       settings &&
-      JSON.stringify({ ...settings, socials: savedLinks(settings.socials) }) !==
-        JSON.stringify({ ...stored, socials: savedLinks(stored.socials) }),
+      JSON.stringify({ ...settings, socials: savedSocials(settings.socials) }) !==
+        JSON.stringify({ ...stored, socials: savedSocials(stored.socials) }),
   );
   useUnsavedChangesGuard(dirty);
   const formId = useId();
@@ -107,13 +108,7 @@ export function PublicProfileTab({
   }
 
   async function write(body: Settings) {
-    return api.put<PublicProfile>(path, {
-      ...body,
-      headline: body.headline.trim() || null,
-      locationNote: body.locationNote.trim() || null,
-      bio: body.bio.trim() || null,
-      socials: savedLinks(body.socials),
-    });
+    return api.put<PublicProfile>(path, profileBody(body));
   }
 
   async function mutate(action: "save" | "sharing" | "photo" | "cv") {

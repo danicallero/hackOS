@@ -35,7 +35,7 @@ import {
   requiredProp,
 } from "./doc-kit";
 import { BUTTON_SIZES, BUTTON_VARIANTS, union } from "./doc-props";
-import { FLUSH_PROP } from "./docs-button-family";
+import { FLUSH_PROP, ICON_ONLY_PROP } from "./docs-button-family";
 import { designSystemHref } from "./samples";
 
 const TEXT_SIZES = BUTTON_SIZES.filter((size) => !size.startsWith("icon"));
@@ -227,6 +227,7 @@ export const BUTTON_DOC: ComponentDoc = {
       description: "dsPropSize",
     },
     FLUSH_PROP,
+    ICON_ONLY_PROP,
     booleanProp("loading", "dsPropLoading"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("type", '"submit" | "button" | "reset"', "dsPropButtonType", '"submit"'),

@@ -54,7 +54,7 @@ async function loadDecisionPoolRows(
      JOIN users u ON u.id = r.user_id
      LEFT JOIN applicant_reviews ar ON ar.response_id = r.id
      WHERE r.application_id = $1 AND r.status = ANY($2)
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL
+       AND u.account_state = 'active'
        AND u.is_test_account = false
      GROUP BY r.id, u.name, u.email
      ORDER BY r.id`,

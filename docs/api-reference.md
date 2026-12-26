@@ -102,14 +102,22 @@ silent success. Clients branch on `details.code` (names in
 `packages/shared/src/error-reasons.ts`) and never show `message`. Classes, shape
 and reason copy: [errors](./api/errors.md).
 
+### Updates keep what they leave out
+
+A `PUT` or `PATCH` body never has a Zod `.default(...)`: an omitted field keeps its
+stored value, and `null` or an empty list clears it. Defaults belong to the create
+schema. `.partial()` does not remove them, so declare the shared fields without
+defaults and add them only for creation, as `notifications/schemas.ts` does.
+`test/update-defaults.test.ts` fails on a new one.
+
 ### Audit (H53)
 
 Any sensitive mutation calls `audit(client, { actorId, entityType, entityId,
 action, before?, after? })` (`lib/audit.ts`) **inside the same transaction** as
 the domain write, never after commit. Reading the trail needs `audit:read`
 (`GET /api/audit`: rows carry `actor_id`, null for system writes, plus
-`actor_name`/`actor_surname`/`actor_email` joined from `users`; `actorQuery`
-filters by name or email). Policy and action catalog: [Audit trail](./audit-trail.md).
+`actor_name`/`actor_surname`/`actor_email` joined from `users`; `search`
+matches names of people and things). Policy and action catalog: [Audit trail](./audit-trail.md).
 
 ### Concurrency & idempotency (`plan/07` §2)
 
@@ -138,8 +146,7 @@ topics and the shared read cache: [realtime and caching](./api/realtime.md).
 Background work uses two patterns. Repeatable BullMQ ticks drain durable
 Postgres tables such as `notification_outbox`, due confirmations, scheduled
 reveals, room queues, and schedule reminders. Event-driven BullMQ jobs carry
-explicit payloads for account-removal retries, data-subject requests, meal-scan
-batches, wallet sync, and queue participant invalidations. Each processor
+explicit payloads for account-removal retries, data-subject requests, wallet sync, and queue participant invalidations. Each processor
 defines its own idempotency/retry behavior; see
 [`background-workers.md`](./background-workers.md) for the complete map.
 

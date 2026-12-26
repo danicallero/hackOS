@@ -77,13 +77,23 @@ afterEach(() => {
   container.remove();
 });
 
-async function render(saved: EventDatesConfig) {
-  apiMock.get
-    .mockReset()
-    .mockImplementation(async (path: string) =>
-      path === "/api/event/dates" ? saved : { name: saved.name, timezone: saved.timezone },
-    );
-  apiMock.patch.mockImplementation(async () => saved);
+async function render(saved: EventDatesConfig, restMinutes = 5, wishOpensAt: string | null = null) {
+  let queueSettings = { handoff_buffer_minutes: restMinutes, wish_opens_at: wishOpensAt };
+  apiMock.get.mockReset().mockImplementation(async (path: string) => {
+    if (path === "/api/event/dates") return saved;
+    if (path === "/api/queue/settings") return queueSettings;
+    return { name: saved.name, timezone: saved.timezone };
+  });
+  type Body = { handoffBufferMinutes?: number; wishOpensAt?: string | null };
+  apiMock.patch.mockImplementation(async (path: string, body: Body) => {
+    if (path !== "/api/queue/settings") return saved;
+    queueSettings = {
+      handoff_buffer_minutes: body.handoffBufferMinutes ?? queueSettings.handoff_buffer_minutes,
+      wish_opens_at:
+        body.wishOpensAt === undefined ? queueSettings.wish_opens_at : body.wishOpensAt,
+    };
+    return queueSettings;
+  });
   await act(async () =>
     root.render(
       <EventConfigProvider>
@@ -102,7 +112,7 @@ const rowsInOrder = () =>
   );
 
 function input(kind: "date" | "time") {
-  return container.querySelector(`input[data-part="${kind}"]`) as HTMLInputElement;
+  return container.querySelector(`[id^=date-] input[data-part="${kind}"]`) as HTMLInputElement;
 }
 
 async function type(target: HTMLInputElement, value: string) {
@@ -304,5 +314,91 @@ describe("submissions closing after judging starts (H17, H39)", () => {
     await toggle("projectSubmissionsCloseAt");
     expect(document.getElementById("date-projectSubmissionsCloseAt-error")).not.toBeNull();
     expect(warning()).toBeNull();
+  });
+});
+
+describe("rest between rooms (H30)", () => {
+  const field = () => document.getElementById("judging-rest") as HTMLInputElement | null;
+  const saveButton = () =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === "saveChanges");
+
+  it("loads beside the dates and saves only itself", async () => {
+    await render(filled, 7);
+    expect(field()?.value).toBe("7");
+    expect(container.textContent).toContain("judgingRestHint");
+    await type(field() as HTMLInputElement, "0");
+    await save();
+    expect(apiMock.patch.mock.calls).toEqual([
+      ["/api/queue/settings", { handoffBufferMinutes: 0 }],
+    ]);
+    expect(field()?.value).toBe("0");
+    expect(saveButton()).toBeUndefined();
+  });
+
+  it.each(["61", "-1", "2.5", ""])("does not save %j", async (value) => {
+    await render(filled);
+    await type(field() as HTMLInputElement, value);
+    expect(container.textContent).toContain("timingRangeError");
+    await save();
+    expect(apiMock.patch).not.toHaveBeenCalled();
+  });
+
+  it("leaves a larger value stored earlier alone", async () => {
+    await render(filled, 90);
+    expect(field()?.value).toBe("90");
+    expect(container.textContent).not.toContain("timingRangeError");
+  });
+
+  it("keeps what could not be saved, and says why", async () => {
+    await render(filled);
+    apiMock.patch.mockRejectedValue(new Error("down"));
+    await type(field() as HTMLInputElement, "12");
+    await save();
+    expect(container.textContent).toContain("couldNotSaveJudgingRest");
+    expect(field()?.value).toBe("12");
+  });
+
+  it("is not read nor shown without queue administration", async () => {
+    session.capabilities = [CAPABILITIES.EVENT_MANAGE];
+    await render(filled);
+    expect(field()).toBeNull();
+    expect(apiMock.get).not.toHaveBeenCalledWith("/api/queue/settings", expect.anything());
+    expect(apiMock.get).not.toHaveBeenCalledWith("/api/queue/settings");
+  });
+});
+
+describe("from when teams choose when to present (H20)", () => {
+  const field = () => document.getElementById("judging-wish-opens") as HTMLInputElement;
+  const part = (kind: "date" | "time") =>
+    field()
+      .closest('[data-slot="datetime-input"]')
+      ?.querySelector(`[data-part="${kind}"]`) as HTMLInputElement;
+
+  it("is saved in the event's time zone, alone, and emptied again", async () => {
+    await render(filled);
+    expect(field().value).toBe("");
+    await type(part("date"), "2027-02-26");
+    await type(part("time"), "18:00");
+    await save();
+    expect(apiMock.patch.mock.calls).toEqual([
+      ["/api/queue/settings", { wishOpensAt: "2027-02-26T17:00:00.000Z" }],
+    ]);
+    await type(part("date"), "");
+    await leave(part("date"));
+    await save();
+    expect(apiMock.patch.mock.calls.at(-1)).toEqual(["/api/queue/settings", { wishOpensAt: null }]);
+  });
+
+  it("cannot be after the judging starts, as it is being edited", async () => {
+    await render(
+      { ...filled, judgingStartsAt: "2027-02-28T09:00:00.000Z" },
+      5,
+      "2027-02-27T17:00:00.000Z",
+    );
+    expect(container.textContent).not.toContain("apiError_judging_wish_opens_too_late");
+    await type(part("date"), "2027-02-28");
+    expect(container.textContent).toContain("apiError_judging_wish_opens_too_late");
+    await save();
+    expect(apiMock.patch).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
+import { saveAvailability } from "@/hooks/use-own-helper-profile";
 import { api } from "@/lib/api";
 import { setEventTimeZone } from "@/lib/event-time";
 import type { MyHelperProfile } from "@/lib/help-desk";
@@ -26,7 +27,8 @@ function Editor({ initial = profile }: { initial?: MyHelperProfile }) {
   return (
     <AvailabilityEditor
       profile={current}
-      onSaved={(next) => {
+      onSave={async (intervals) => {
+        const next = await saveAvailability(intervals);
         saved(next);
         setCurrent(next);
       }}

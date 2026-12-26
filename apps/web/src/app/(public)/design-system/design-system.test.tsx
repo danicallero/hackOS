@@ -16,6 +16,11 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
   return { ...i18n, useLocale: () => locale };
 });
 
+vi.mock("@/lib/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/session")>()),
+  useSessionContext: () => ({ me: null, refresh: async () => {} }),
+}));
+
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),

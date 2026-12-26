@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import type { TvPulse } from "@hackos/shared/tv-pulse";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
@@ -316,7 +317,7 @@ export function ProjectRanking({ rows, limit }: { rows: GithubRow[]; limit: numb
 }
 
 const axisFormat = (language: string, timezone: string) =>
-  new Intl.DateTimeFormat(language, {
+  dateFormat(language, {
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",

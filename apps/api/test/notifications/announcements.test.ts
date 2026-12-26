@@ -265,6 +265,136 @@ describe("announcement CRUD (H50)", () => {
   });
 });
 
+describe("a partial update keeps what it leaves out (#2037)", () => {
+  async function setup() {
+    const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
+    const send = async (method: "POST" | "PUT", path: string, payload: object) =>
+      app.inject({
+        method,
+        url: `/api/announcements${path}`,
+        headers: asUser(adminId),
+        payload,
+      });
+    const read = async (id: number) =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/api/announcements/${id}`,
+          headers: asUser(adminId),
+        })
+      ).json();
+    return { send, read };
+  }
+
+  const translations = {
+    es: { title: "Cena", body: "En la carpa" },
+    gl: { title: "Cea", body: "Na carpa" },
+  };
+
+  it("keeps notifications, audience, channels, screen, translations and dates", async () => {
+    const { send, read } = await setup();
+    const role = await createRole([]);
+    const { rows } = await pool.query(
+      `INSERT INTO food_intolerances (label) VALUES ('{"en":"Gluten"}') RETURNING id`,
+    );
+    const created = await send("POST", "", {
+      title: "Cena",
+      body: "En la carpa",
+      translations,
+      notifyUsers: true,
+      screenPlacement: "fullscreen",
+      publishAt: iso(3_600_000),
+      expiresAt: iso(7_200_000),
+      roleIds: [role],
+      intoleranceIds: [rows[0].id],
+      channels: ["push"],
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const id = created.json().id;
+    const before = await read(id);
+
+    const updated = await send("PUT", `/${id}`, { expiresAt: iso(10_800_000) });
+    expect(updated.statusCode, updated.body).toBe(200);
+    const { expires_at: movedTo, updated_at: _touched, ...rest } = await read(id);
+    const { expires_at: movedFrom, updated_at: _created, ...stored } = before;
+    expect(rest).toEqual(stored);
+    expect(movedTo).not.toBe(movedFrom);
+  });
+
+  it("keeps the chosen people", async () => {
+    const { send, read } = await setup();
+    const person = await createUser();
+    const created = await send("POST", "", {
+      title: "t",
+      body: "b",
+      notifyUsers: true,
+      publishAt: iso(3_600_000),
+      recipientUserIds: [person],
+    });
+    const id = created.json().id;
+    expect((await send("PUT", `/${id}`, { title: "t2" })).statusCode).toBe(200);
+    const stored = await read(id);
+    expect(stored.recipients.map((r: { id: number }) => r.id)).toEqual([person]);
+    expect(stored.notify_users).toBe(true);
+  });
+
+  it("replaces a value sent explicitly, null and empty lists included", async () => {
+    const { send, read } = await setup();
+    const role = await createRole([]);
+    const created = await send("POST", "", {
+      title: "t",
+      body: "b",
+      notifyUsers: true,
+      screenPlacement: "embedded",
+      publishAt: iso(3_600_000),
+      expiresAt: iso(7_200_000),
+      roleIds: [role],
+    });
+    const id = created.json().id;
+    const cleared = await send("PUT", `/${id}`, {
+      notifyUsers: false,
+      publishAt: null,
+      expiresAt: null,
+      roleIds: [],
+    });
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(await read(id)).toMatchObject({
+      notify_users: false,
+      publish_at: null,
+      expires_at: null,
+      role_ids: [],
+      screen_placement: "embedded",
+    });
+  });
+
+  it("checks the result against the stored values", async () => {
+    const { send } = await setup();
+    const created = await send("POST", "", {
+      title: "t",
+      body: "b",
+      notifyUsers: true,
+      publishAt: iso(3_600_000),
+    });
+    const res = await send("PUT", `/${created.json().id}`, { expiresAt: iso(7_200_000) });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("still fills in the defaults when creating", async () => {
+    const { send } = await setup();
+    const created = await send("POST", "", { title: "t", body: "b" });
+    expect(created.json()).toMatchObject({
+      translations: {},
+      notify_users: false,
+      screen_placement: "none",
+      publish_at: null,
+      expires_at: null,
+      role_ids: [],
+      intolerance_ids: [],
+      channels: ["in_app", "email", "push"],
+    });
+  });
+});
+
 describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
   it("rejects a screen window ending at or before it starts (H50)", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);

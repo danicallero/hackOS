@@ -1,6 +1,7 @@
 "use client";
 
 import { isSimpleEmail } from "@hackos/shared/forms";
+import { intlLocales } from "@hackos/shared/intl";
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { CalendarIcon } from "@phosphor-icons/react/dist/csr/Calendar";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -818,7 +819,7 @@ function LanguageInMenu() {
 
 function LanguageNames({ translated = false }: { translated?: boolean }) {
   const { language } = useLocale();
-  const names = new Intl.DisplayNames(language, { type: "language" });
+  const names = new Intl.DisplayNames(intlLocales(language), { type: "language" });
   return (
     <ul className="w-full max-w-48 divide-y rounded-control border text-sm">
       {LANGS.map((code) => (

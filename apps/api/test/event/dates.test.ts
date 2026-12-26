@@ -130,7 +130,9 @@ describe("event dates (H17, H39, H47)", () => {
     const manager = await createUserWithCapabilities(ALL);
     const day = 86_400_000;
     const at = (days: number) => new Date(Date.now() + days * day).toISOString();
-    await pool.query("INSERT INTO event_config (id, name) VALUES (1, 'Ejemplo')");
+    await pool.query(
+      "UPDATE editions SET name = 'Ejemplo', name_is_placeholder = false WHERE is_current",
+    );
     const scheduled = await patch(manager, {
       eventStartsAt: at(30),
       eventReminderScheduledAt: at(29),
@@ -147,8 +149,10 @@ describe("event dates (H17, H39, H47)", () => {
   it("lets other dates be saved while an older order stays broken (H8)", async () => {
     const queueAdmin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
     await pool.query(
-      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at, project_submissions_close_at)
-       VALUES (1, '2027-02-26T20:00Z', '2027-02-28T08:00Z', '2027-02-25T08:00Z')`,
+      `UPDATE editions
+          SET hacking_starts_at = '2027-02-26T20:00Z', hacking_ends_at = '2027-02-28T08:00Z',
+              project_submissions_close_at = '2027-02-25T08:00Z'
+        WHERE is_current`,
     );
     const { judgingStartsAt, judgingEndsAt } = IN_ORDER;
     expect((await patch(queueAdmin, { judgingStartsAt, judgingEndsAt })).statusCode).toBe(200);

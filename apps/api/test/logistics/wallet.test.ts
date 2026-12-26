@@ -225,18 +225,15 @@ describe("H28 Apple Wallet PassKit", () => {
     );
     await setUserUniversity(uid, university.rows[0].id);
     await pool.query(
-      `INSERT INTO event_config
-          (id, name, tagline, hacking_starts_at, venue_name, venue_latitude, venue_longitude,
-           pass_back_fields, pass_front_fields)
-       VALUES (1, 'hackUDC', 'Build something great', '2026-02-27T16:30:00+01:00',
-               'Facultade de Informática, UDC', 43.3332, -8.4115,
-               '[{"label":"Schedule","value":"https://example.com/schedule"}]'::jsonb,
-               '[{"label":"Table","value":"B12"}]'::jsonb)
-       ON CONFLICT (id) DO UPDATE SET
-         name = EXCLUDED.name, tagline = EXCLUDED.tagline, hacking_starts_at = EXCLUDED.hacking_starts_at,
-         venue_name = EXCLUDED.venue_name, venue_latitude = EXCLUDED.venue_latitude,
-         venue_longitude = EXCLUDED.venue_longitude, pass_back_fields = EXCLUDED.pass_back_fields,
-         pass_front_fields = EXCLUDED.pass_front_fields`,
+      `UPDATE editions
+          SET name = 'hackUDC', tagline = 'Build something great',
+              hacking_starts_at = '2026-02-27T16:30:00+01:00',
+              venue_name = 'Facultade de Informática, UDC', venue_latitude = 43.3332,
+              venue_longitude = -8.4115,
+              pass_back_fields = '[{"label":"Schedule","value":"https://example.com/schedule"}]'::jsonb,
+              pass_front_fields = '[{"label":"Table","value":"B12"}]'::jsonb,
+              name_is_placeholder = false
+        WHERE is_current`,
     );
     await issueTicket(uid, "ticket-wallet-fields");
 
@@ -322,9 +319,9 @@ describe("H28 Apple Wallet PassKit", () => {
     const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser({ name: "Ada", email: "ada@test.local" });
     await pool.query(
-      `INSERT INTO event_config (id, pass_field_labels)
-       VALUES (1, '{"participant":"Hacker","email":"Contact"}'::jsonb)
-       ON CONFLICT (id) DO UPDATE SET pass_field_labels = EXCLUDED.pass_field_labels`,
+      `UPDATE editions
+          SET pass_field_labels = '{"participant":"Hacker","email":"Contact"}'::jsonb
+        WHERE is_current`,
     );
     await issueTicket(uid, "ticket-wallet-labels");
 
@@ -726,9 +723,10 @@ describe("H28 Apple Wallet PassKit", () => {
     const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser();
     await pool.query(
-      `INSERT INTO event_config (id, name, event_starts_at, hacking_starts_at)
-       VALUES (1, 'hackUDC', NULL, NULL)
-       ON CONFLICT (id) DO UPDATE SET event_starts_at = NULL, hacking_starts_at = NULL`,
+      `UPDATE editions
+          SET name = 'hackUDC', starts_at = NULL, hacking_starts_at = NULL,
+              name_is_placeholder = false
+        WHERE is_current`,
     );
     await issueTicket(uid, "ticket-no-date");
     const res = await app.inject({
@@ -997,17 +995,13 @@ describe("H28 Google Wallet", () => {
     const uid = await createUser({ name: "Wallet" });
     await pool.query(`UPDATE users SET surname = 'Holder' WHERE id = $1`, [uid]);
     await pool.query(
-      `INSERT INTO event_config
-          (id, name, venue_name, venue_latitude, venue_longitude,
-           event_starts_at, event_ends_at, hacking_starts_at, hacking_ends_at)
-       VALUES (1, 'hackUDC 2026', 'Facultade de Informática', 42.2437866, -8.6952099,
-               '2026-09-06T15:00:00Z', '2026-09-07T18:00:00Z',
-               '2026-09-06T19:00:00Z', '2026-09-06T22:00:00Z')
-       ON CONFLICT (id) DO UPDATE SET
-         name = EXCLUDED.name, venue_name = EXCLUDED.venue_name,
-         venue_latitude = EXCLUDED.venue_latitude, venue_longitude = EXCLUDED.venue_longitude,
-         event_starts_at = EXCLUDED.event_starts_at, event_ends_at = EXCLUDED.event_ends_at,
-         hacking_starts_at = EXCLUDED.hacking_starts_at, hacking_ends_at = EXCLUDED.hacking_ends_at`,
+      `UPDATE editions
+          SET name = 'hackUDC 2026', venue_name = 'Facultade de Informática',
+              venue_latitude = 42.2437866, venue_longitude = -8.6952099,
+              starts_at = '2026-09-06T15:00:00Z', ends_at = '2026-09-07T18:00:00Z',
+              hacking_starts_at = '2026-09-06T19:00:00Z',
+              hacking_ends_at = '2026-09-06T22:00:00Z', name_is_placeholder = false
+        WHERE is_current`,
     );
     await issueTicket(uid, "ticket-google-event-fields");
 
@@ -1064,7 +1058,9 @@ describe("H28 Google Wallet", () => {
 
     // Overflow past three card rows stays in details.
     await pool.query(
-      `UPDATE event_config SET pass_front_fields='[{"label":"Table","value":"B12"}]'::jsonb WHERE id=1`,
+      `UPDATE editions
+          SET pass_front_fields='[{"label":"Table","value":"B12"}]'::jsonb
+        WHERE is_current`,
     );
     await processWalletSync({ data: { passIds: [pass.rows[0].id], action: "refresh" } } as never);
     const frontClass = JSON.parse(
@@ -1088,9 +1084,9 @@ describe("H28 Google Wallet", () => {
 
     // PATCH must clear removed fields, or saved passes keep stale data.
     await pool.query(
-      `UPDATE event_config SET event_starts_at=NULL, event_ends_at=NULL,
+      `UPDATE editions SET starts_at=NULL, ends_at=NULL,
          hacking_starts_at=NULL, hacking_ends_at=NULL, venue_name=NULL,
-         venue_latitude=NULL, venue_longitude=NULL WHERE id=1`,
+         venue_latitude=NULL, venue_longitude=NULL WHERE is_current`,
     );
     await processWalletSync({ data: { passIds: [pass.rows[0].id], action: "refresh" } } as never);
     const classPatches = fetchMock.mock.calls.filter(

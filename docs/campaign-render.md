@@ -13,8 +13,8 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, `scene.ts`, the canvas, galleries and characters around them, and `canvas.ts`, the canvas, measured texts and flying gulls of the activity, countdown and meal pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `notice`, `winners`, `information`, `activity`, `countdown`, `places-left` and `meal` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -64,6 +64,9 @@ the files through `BrandStage`, which copies the ones a composition uses next to
 `index.html` and records the SHA-256 of each in the result. A template that uses art from
 the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
+Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
+`apps/render/art/` and the library names them with `repo(…)`.
+
 ## Templates
 
 A template is two files: its entry in `CAMPAIGN_TEMPLATES` says what it takes, and
@@ -88,7 +91,7 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
 | `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
-| `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out |
+| `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
 
@@ -98,13 +101,14 @@ copy of its own.
 
 - **Layout per format.** `screen` and `x-landscape` keep the poster's geometry, scaled so
   every block with words fits the safe zone; the sky, the MLH badge hanging from the top
-  edge and the streetlight's post still reach the edges. `square`, `instagram-post`,
-  `story` and `screen-vertical` stack the same blocks at the same sizes: lockup, the framed
-  text, then the address card, Emilia on the streetlight beside the QR card, and the
-  organizer row at the bottom, with the post going behind it. The square has no height left
-  under the text, so its QR card docks on the frame's right edge beside the facts, with the
-  address card under it; with the published text
-  every format shows the code at 300 px or more, and with the longest texts at 290 or more.
+  edge and the streetlight's post still reach the edges. `square` and `instagram-post` stack
+  the same blocks at the same sizes: lockup, the framed text, then the address card, Emilia on
+  the streetlight beside the QR card, and the organizer row at the bottom, with the post going
+  behind it. The square has no height left under the text, so its QR card docks on the frame's
+  right edge beside the facts, with the address card under it. `story` and `screen-vertical` set
+  the words larger, with the facts in one column: the screen docks its QR card beside the last
+  ones, and the story gives that place to Emilia on a larger streetlight. The bubble's tail
+  points at whoever is speaking: the shrimp, or Emilia where there is none.
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
@@ -123,12 +127,11 @@ galleries behind. It takes one image, `logo` (required).
 | `headline` (required) | 40 | The welcome in the speech bubble, as in `announcement` |
 | `sponsor` (required) | 40 | The name on the cover, in one line or two |
 | `package` | 12 | The code tag on the tab; `root`, `<root>` and `</root>` are the same. The tab is red for `root`, navy for `admin`, sky for `user` and cream for `collab`; any other name gets the red one, and without it the tab is plain |
-| `lead` | 140 | A short paragraph, shrunk to its box |
+| `lead` | 140 | A short paragraph, shrunk to its box; without it the folder and the crab take its height |
 | `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta` | 24, 24 | The address card, as in `announcement` |
-| `qr` | 120 | What the QR code opens; without it, the web address. With neither there is no code |
 | `logoSurface` | | `light` (white, the default) or `dark` (navy): the sheet behind the logo |
 
+- **No link.** The piece welcomes someone; it has no address and no QR code.
 - **The logo.** Any proportion: it is drawn whole, as large as the sheet allows with 36 units
   clear on every side, above the tab or, when that makes it larger, down to the cover beside
   it. White, so a logo saved on a white box shows no box; a light logo without a
@@ -136,8 +139,8 @@ galleries behind. It takes one image, `logo` (required).
   cropped to the drawing, since empty margins make it look smaller, and at least 1000 px on
   its long side.
 - **Layout per shape.** Wide formats put the text on the left and the folder as tall as the
-  frame on the right, with the crab on the streetlight; near-square ones put the text and the
-  QR code in a column beside the folder; taller ones put them in a row under it. The choice
+  frame on the right, with the crab under the text; the others put the folder across the whole
+  piece, with the text under it and the octopus saying the welcome. The choice
   depends on the aspect ratio and the safe zone, not on the format's name. No text goes under
   20 px in the six formats, even at its maximum length.
 - **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
@@ -180,7 +183,7 @@ character under it says them.
 | `level` (required) | | `info`, `change` or `urgent` |
 | `label` | 24 | A short word beside the sign, such as «Urgente» |
 | `detail` | 100 | One sentence under the headline |
-| `place`, `time` | 32, 24 | A card each, with a pin and a clock |
+| `place`, `time` | 32, 24 | A card each, with a pin and a clock, as wide as its words |
 | `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `announcement` |
 
 - **Levels.** Each has its own color, sign and character: a cream panel, a round «i» and
@@ -190,20 +193,21 @@ character under it says them.
 - **Motion.** The words are there from the first frame to the last, so a screen never shows
   an empty notice; only the sign and the character move. No cycle is shorter than a second
   and nothing blinks, below the three flashes a second that can trigger a seizure.
-- **Layout per shape.** Wide and near-square formats put facts, character and QR code in a
-  row under the panel; taller ones stack them, with the character on the address card.
+- **Layout per shape.** Facts, character and QR code go in a row under the panel, the facts
+  side by side in wide formats and one over the other in the rest. The character stands on the
+  red streetlight and the panel's tail ends just over its head.
 
 ### `winners`
 
-One prize and the project that won it (H60), with the whole 2027 cast celebrating. It takes
-one optional image, `project`, shown whole; without it the medal takes its place.
+One prize and the project that won it (H60), over a trophy drawn for it
+(`apps/render/art/trophy.png`). It takes one optional image, `project`, shown whole; without it the medal takes its place.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `prize` (required) | 40 | The prize or category, in the bubble |
+| `prize` (required) | 40 | The prize or category, on its card |
 | `project` (required) | 40 | The project, on the ribbon |
 | `position` | | `1`, `2` or `3`: the number on a gold, silver or bronze medal; a star without it |
-| `team` | 40 | The team's name |
+| `team` | 40 | The team's name, over the members' names on the same card; either one shows without the other |
 | `members` | 120 | The members' names, written as they should read; see below |
 | `sponsorLabel`, `sponsor` | 20, 32 | Who gives the prize, such as «Premio de Nimbora» |
 | `edition` | 14 | Red tag beside the lockup |
@@ -211,7 +215,7 @@ one optional image, `project`, shown whole; without it the medal takes its place
 It **reveals a result**, so it needs `--confirm-public winners`, and `members` needs
 `--confirm-public member-names` too (next section). The prize comes in first, then the
 project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
-confetti and the cast close their own cycles, so a screen can loop it.
+confetti and the trophy close their own cycles, so a screen can loop it.
 
 ## What a piece reveals
 
@@ -230,7 +234,7 @@ browser: it fills it in after looking these up
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has `gallery_show_name`; the surname also needs their public profile to share it | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts` |
+| `member-names` | Each member is active and has a public profile; the surname only when that profile shows it | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
 too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed
@@ -240,20 +244,18 @@ whoever approves the piece to catch.
 
 An informative post with 2 to 6 short numbered points: the mentors, the prizes, how to get
 there, where people come from. The points are the windows of one of A Coruña's galleries, drawn
-with the edition's own art; one of the cast tells the headline and a drawing stands on the
-cornice. It takes one optional image, `photo` (a group photo, a map).
+with the edition's own art, and a drawing stands on the cornice. It takes one optional image, `photo` (a group photo, a map).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | The speech bubble, as in `announcement` |
+| `headline` (required) | 40 | Arvo capitals, as large as their place allows |
 | `item1`, `item2` (required), `item3` … `item6` | 28 | The heading of each point |
 | `item1Detail` … `item6Detail` | 50 | A line under the heading |
 | `item1Figure` … `item6Figure` | 7 | A big red figure: a prize, a percentage |
 | `lead` | 100 | A short introduction |
-| `illustration` | | `lighthouse` (the default), `compass`, `crab`, `shrimp` or `seagull` |
-| `speaker` | | Who tells the headline: `emilia` (the default), `crab`, `shrimp`, `octopus` or `scallop` |
+| `illustration` | | `lighthouse` (the default), `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`, for how to get there) |
 | `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta` | 24, 24 | The address card, as in `announcement` |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 | `qr` | 80 | What the QR code opens; without it, the web address. With neither there is no code. The shorter, the better it scans |
 
 - **Points.** Numbered in the order they come, without gaps: with `item4` left out, `item5` is
@@ -264,11 +266,10 @@ cornice. It takes one optional image, `photo` (a group photo, a map).
   drawings, the gallery's carved fans and balustrade, one or two columns, and the figure beside
   the text or over it. A short list gives its spare height to the drawings. No text goes under
   20 px in the six formats with six points at their maximum length.
-- **Layout per shape.** Wide formats put the text and the speaker on the left and the gallery on the
-  right; near-square ones put the drawings beside the bubble; taller ones, under it.
+- **Layout per shape.** Wide formats put the text on the left and the gallery on the right;
+  near-square ones put the drawings beside the headline; taller ones, under it.
 - **The photo** is shown whole, in its proportions; one more extreme than 2:1 or 7:10 gets a mat.
-  With a photo the drawing is only added when the request names one, and in near-square formats
-  it then takes the speaker's place.
+  With a photo the drawing is only added when the request names one.
 - **10 seconds**, two more than the others, because there is more to read. The gallery is there
   from the first frame with its windows unlit; they light up one by one by 2.6 s and the still is
   taken at 5 s. From 8.8 s everything goes back, so the last frame is the first.
@@ -276,9 +277,8 @@ cornice. It takes one optional image, `photo` (a group photo, a map).
 
 One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
 the 2027 poster. The navy stub says when and where, with the time as the largest text of the
-piece; the rest of the ticket says what it is and who gives it. The crab holds the ticket or
-looks out from behind it, the shrimp stands on the QR card, a gull flies by and A Coruña's
-galleries are behind. It takes one optional image, `photo`.
+piece; the rest of the ticket says what it is and who gives it. A laptop stands by the ticket,
+a gull flies by and A Coruña's galleries are behind. It takes one optional image, `photo`.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -290,15 +290,14 @@ galleries are behind. It takes one optional image, `photo`.
 | `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
 | `lead` | 110 | A short paragraph under the ticket |
 | `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 
 - **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
   middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
   that place on the ticket.
-- **Layout per shape.** Wide formats lay the ticket down with the QR code in a column on the
-  right and the crab standing under it. Near-square ones lay it across the piece, and taller
-  ones stand it up with the stub on top; both put the words and the QR code in a row under it.
-  The shrimp needs height over the QR card, so only wide and very tall formats have it.
+- **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
+  between the words and the address under it. Near-square ones lay it down too, with the laptop
+  on top; taller ones stand it up with the stub on top and have no room for the laptop.
 - **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
   of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
   back into the stub, so the last frame is the first.
@@ -306,7 +305,7 @@ galleries are behind. It takes one optional image, `photo`.
 ### `countdown`
 
 How much is left until something, on a tear-off calendar that two gulls carry over the sea
-beside the Tower of Hercules, with the ribbon of the 2027 cover for the date. It is not the
+beside the Tower of Hercules, with the date in large letters. It is not the
 places-left counter: that one is a dark photo with an amber number, this one a light scene
 with a red number on paper.
 
@@ -315,10 +314,9 @@ with a red number on paper.
 | `number` (required) | | A whole number from 1 to 999 |
 | `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
 | `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
-| `event` (required) | 40 | What it counts down to, connecting word included: «para HackUDC 2027» |
-| `date`, `place` | 28, 36 | The ribbon; either one shows without the other |
+| `date`, `place` | 28, 36 | The date in Arvo and the place under it; either one shows without the other |
 | `edition` | 14 | Red tag by the lockup |
-| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 
 - **The number is the request's.** The template never reads the clock: the same request must
   give the same file on any day, so whoever asks for the piece works out what is left. The words
@@ -329,8 +327,9 @@ with a red number on paper.
 - **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
   and the next, and it lands on the real number at 3.3 s. The words around the number come with
   that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
-  9.2 s the gulls take the calendar away, so the last frame is the first; what it counts down
-  to, the date and the links are on screen the whole time.
+  9.2 s the gulls take the calendar away, so the last frame is the first; the date
+  and the address are on screen the whole time.
+
 ### `places-left`
 
 How many places are left, a copy of the covers HackUDC made for the last weeks of the 2027
@@ -365,6 +364,26 @@ permission to be published and never goes in the repo.
   settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
   matches the first, with the photo and Emilia, and a screen can loop the MP4.
 
+### `meal`
+
+What there is to eat, when and where: one to three dishes, each drawn over its name.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 32 | «¡A comer!», «Hora de cenar» |
+| `day`, `time` (required) | 18, 13 | On the navy card, with the time as its largest text |
+| `place` | 32 | On the same card, with the map icon |
+| `dish1` (required), `dish2`, `dish3` | 32 each | The name of each dish, all at one size |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`; a dish without one shows its name alone |
+| `edition` | 14 | Red tag beside the lockup |
+
+- **Layout per shape.** Wide and near-square formats stand the dishes on one table with their
+  names written on it. Taller ones give each dish a shelf, with the drawing on alternate sides;
+  a single dish keeps the table and takes the whole width.
+- **8 seconds.** The day, the time and the place are on screen the whole time. The dishes are
+  served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
+  last frame is the first.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
@@ -372,12 +391,9 @@ permission to be published and never goes in the repo.
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
 address card, with their CSS, so every 2027 piece draws them alike.
 
-### Scene (`src/blocks/scene.ts`)
+### Canvas (`src/blocks/canvas.ts`)
 
-The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
-tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
-the page HyperFrames plays.
-What `activity` and `countdown` share around those parts: `canvasAt` scales a canvas in design
+What `activity`, `countdown` and `meal` share around those parts: `canvasAt` scales a canvas in design
 units to a format and gives its safe zone in those units, `fitText` measures a text to a box
 (width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
 `sceneDocument` writes the composition.
@@ -461,8 +477,14 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template countdown --format story --locale es --output mp4 --field before=Faltan \
-  --field number=3 --field after=días --field event="para HackUDC 2027" \
+  --field number=3 --field after=días \
   --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template meal --format story --locale es --output png --field headline="¡A comer!" \
+  --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
+  --field dish1=Hamburguesa --field dish1Drawing=burger \
+  --field dish2=Tortilla --field dish2Drawing=tortilla --out renders/meal.png
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png

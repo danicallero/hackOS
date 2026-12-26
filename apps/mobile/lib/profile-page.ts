@@ -28,9 +28,9 @@ const mix = (from: number, to: number, progress: number) => {
 /** Offsets from the bar's button row centre, for the 100 pt avatar they were measured with. */
 const AVATAR_BELOW_ROW = 40;
 const REFERENCE_AVATAR = 100;
-const NAME_TOP_BELOW_ROW = 99;
-/** The two lines' boxes overlap by this much, which their own leading absorbs. */
-const STATUS_TUCK = 1;
+/** The name starts `space.md` under the avatar, and the status `space.xxs` under the name. */
+const NAME_TOP_BELOW_ROW = 102;
+const STATUS_BELOW_NAME = 4;
 /** The page's own content begins this far under the header's last line (status, else name). */
 const CONTENT_BELOW_HEADER = 20;
 /** The name shrinks into the bar's title over the last 36 pt before it docks. */
@@ -103,7 +103,7 @@ export function profilePageLayout({
   const avatarCentreY = row + AVATAR_BELOW_ROW + grow / 2;
   const nameTop = row + NAME_TOP_BELOW_ROW + grow;
   const nameCentreY = nameTop + nameHeight / 2;
-  const statusCentreY = nameTop + nameHeight - STATUS_TUCK + statusHeight / 2;
+  const statusCentreY = nameTop + nameHeight + STATUS_BELOW_NAME + statusHeight / 2;
   const headerFoot = hasStatus ? statusCentreY + statusHeight / 2 : nameTop + nameHeight;
   const contentTop = headerFoot + CONTENT_BELOW_HEADER;
   return {

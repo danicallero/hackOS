@@ -8,7 +8,6 @@ const entry = {
   assigned_room_id: null,
   status: "waiting",
   position: 1,
-  priority: 0,
   call_count: 0,
   called_at: null,
   presentation_started_at: null,

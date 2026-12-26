@@ -46,7 +46,7 @@ export async function repositoryAccessForUser(
 ): Promise<RepositoryAccessScope> {
   if (userId == null) throw new UnauthorizedError();
   const { rows: activeRows } = await pool.query<{ is_test_account: boolean }>(
-    `SELECT is_test_account FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT is_test_account FROM users WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   if (!activeRows[0]) throw new UnauthorizedError("This account is closed or being removed");

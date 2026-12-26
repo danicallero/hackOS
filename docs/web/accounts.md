@@ -27,13 +27,15 @@ is confirmed (H15), is the onboarding journey below.
 steps and allowed decisions; web components receive `StepProps` and persist
 answers through `lib/onboarding.ts`. Steps reuse:
 `components/profile/personal-details.tsx` (`part` and `onSaved`),
-`components/profile/wallet-section.tsx`, `components/onboarding/notification-choices.tsx`.
+`components/profile/wallet-section.tsx`, `components/help-desk/availability-editor.tsx`, `components/onboarding/notification-choices.tsx`.
 Every step renders inside `JourneyStage` and puts its actions in `JourneyDock`
 (`components/journey/`), which takes the step's own buttons only: Back and
 "Remind me later" belong to the stage. A route that needs the whole window wraps its
 content in an element with `data-immersive-page`.
 Questions whose options need a consequence spelled out use `RadioGroup` with
-`variant="card" size="lg"` and an `icon` per `RadioOption`.
+`variant="card" size="lg"`; an `icon` per `RadioOption` only where it tells them apart.
+Steps with one question per page (`networking-step.tsx`, `mentor-step.tsx`) are built from
+`guide-page.tsx` and `hooks/use-guided-profile.ts`.
 
 Acceptance and verification email links keep bearer tokens in URL fragments.
 Their landing pages clear the fragment and require a deliberate action before

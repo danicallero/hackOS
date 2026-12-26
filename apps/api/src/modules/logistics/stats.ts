@@ -28,7 +28,7 @@ async function aggregateActivities(
        FROM activities a
        LEFT JOIN activity_logs al ON al.activity_id = a.id
        LEFT JOIN users u ON u.id = al.user_id
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        AND u.account_state = 'active' AND u.is_test_account = false
        LEFT JOIN schedule s ON s.id = a.schedule_id
       WHERE a.event_key = current_edition() AND (${where})
       GROUP BY a.id, a.name, a.category, a.primary_language, a.name_i18n, a.description_i18n, s.starts_at
@@ -99,7 +99,7 @@ export async function scannableSummary(category?: "meal" | "activity"): Promise<
               AS "accreditedPeople"
        FROM users u
        LEFT JOIN attended at ON at.user_id = u.id
-      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false`,
+      WHERE u.account_state = 'active' AND u.is_test_account = false`,
     [scannableCategoriesParam()],
   );
   return rows[0] as ScannableSummary;
@@ -112,7 +112,7 @@ export async function accreditationCountsByRole() {
        FROM users u
        LEFT JOIN user_effective_role_name uern ON uern.user_id = u.id
       WHERE u.badge_event_key = current_edition()
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
         AND u.is_test_account = false
       GROUP BY role ORDER BY role`,
   );
@@ -127,7 +127,7 @@ export async function hourlyFlow() {
          SELECT min(c.checked_in_at) AS first_check_in
            FROM check_in_logs c
            JOIN users u ON u.id = c.user_id
-            AND u.account_state = 'active' AND u.anonymized_at IS NULL
+            AND u.account_state = 'active'
             AND u.is_test_account = false
           WHERE c.event_key = current_edition()
           GROUP BY c.user_id
@@ -141,7 +141,7 @@ export async function hourlyFlow() {
        FROM activity_logs al
        JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
        JOIN users u ON u.id = al.user_id
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        AND u.account_state = 'active' AND u.is_test_account = false
       WHERE ${scannableActivitySql()}
       GROUP BY 1, 2 ORDER BY 1`,
     [scannableCategoriesParam()],
@@ -188,7 +188,7 @@ export async function logisticsStats() {
   const accredited = await pool.query(
     `SELECT count(*)::int AS n FROM users
       WHERE badge_event_key = current_edition()
-        AND account_state = 'active' AND anonymized_at IS NULL
+        AND account_state = 'active'
         AND is_test_account = false`,
   );
   const occ = await occupancyEstimate({ actorId: null });
@@ -277,7 +277,7 @@ export async function scannerRoleStats(actorId?: number): Promise<
               ) AS has_event_access
          FROM users u
          LEFT JOIN user_effective_role_name uern ON uern.user_id = u.id
-        WHERE u.account_state = 'active' AND u.anonymized_at IS NULL ${subjectScope}
+        WHERE u.account_state = 'active' ${subjectScope}
      )
      SELECT role,
             count(*) FILTER (WHERE has_event_access)::int AS eligible,

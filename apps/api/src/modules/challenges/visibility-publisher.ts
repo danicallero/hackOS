@@ -24,17 +24,17 @@ export async function runScheduledVisibilityPublisherOnce(): Promise<{
       ...challenges.map((id) => ({
         actorId: null,
         source: "system",
-        entityType: "challenge",
+        entityType: "challenge" as const,
         entityId: id,
-        action: "scheduled_reveal",
+        action: "scheduled_reveal" as const,
         after: { visibility: "visible" },
       })),
       ...enterprises.map((id) => ({
         actorId: null,
         source: "system",
-        entityType: "enterprise",
+        entityType: "enterprise" as const,
         entityId: id,
-        action: "scheduled_reveal",
+        action: "scheduled_reveal" as const,
         after: { visibility: "visible" },
       })),
     ]);

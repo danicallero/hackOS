@@ -44,6 +44,7 @@ export function createDemoSource(
     projectHref: (repoId) => `/judging/demo/projects/${repoId}`,
     api: {
       listRooms: () => respond(() => engine.listRooms()),
+      listQueueGroups: () => respond(() => []),
       listChallenges: () => respond(() => [challenge]),
       getRoomView: () => respond(() => engine.roomView()),
       getRoomPace: () => respond(() => engine.pace()),
@@ -53,7 +54,8 @@ export function createDemoSource(
         respond(() => engine.entryAction(entryId, action, body)),
       moveQueueEntryToPosition: (entryId, position) =>
         respond(() => engine.moveTo(entryId, position)),
-      setRoomWaitingQuota: (_roomId, quota) => respond(() => engine.setWaitingQuota(quota)),
+      setRoomWaitingQuota: (_roomId, quota) =>
+        respond(() => engine.setWaitingQuota(quota ?? undefined)),
       pauseRoom: () => respond(() => engine.setPaused(true)),
       resumeRoom: () => respond(() => engine.setPaused(false)),
       getReview: (entryId) => respond(() => engine.review(entryId)),

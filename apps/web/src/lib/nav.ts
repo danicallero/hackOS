@@ -345,7 +345,9 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
       "countdownToStartLabel",
     ] as const
   ).map(eventDate(CAPABILITIES.EVENT_MANAGE)),
-  ...(["judgingStartsLabel", "judgingEndsLabel"] as const).map(eventDate(CAPABILITIES.QUEUE_ADMIN)),
+  ...(["judgingStartsLabel", "judgingEndsLabel", "judgingRestMinutes"] as const).map(
+    eventDate(CAPABILITIES.QUEUE_ADMIN),
+  ),
   eventDate(CAPABILITIES.PRESENCE_MANAGE)("automaticEntryTime"),
   deep(inEventTab("event"), "name"),
   deep(inEventTab("event"), "taglineLabel"),

@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  fieldsReferenceKnownSections,
-  libraryDeletionsSchema,
-  sectionsSchema,
-  templateSchema,
-} from "./forms.js";
+import { libraryDeletionsSchema, sectionsSchema, templateSchema } from "./forms.js";
 
 /** #1006-#1009 */
 export const PROJECT_STATUSES = ["draft", "submitted"] as const;
@@ -25,12 +20,9 @@ export const projectFormSchema = z
   .object({
     template: templateSchema,
     library_deletions: libraryDeletionsSchema.optional(),
-    sections: sectionsSchema.default([]),
+    sections: sectionsSchema.optional(),
   })
-  .strict()
-  .refine((form) => fieldsReferenceKnownSections(form.template, form.sections), {
-    message: "Field sections must reference a defined section",
-  });
+  .strict();
 export type ProjectForm = z.infer<typeof projectFormSchema>;
 export const projectDraftSchema = z
   .object({

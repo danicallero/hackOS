@@ -9,7 +9,7 @@ import {
   expectIdempotentReplay,
   useTestApp,
 } from "../helpers.js";
-import { createEntrant, createOwnedChallenge } from "./fixtures.js";
+import { createEntrant, createOwnedChallenge, groupOf } from "./fixtures.js";
 
 /** H74 */
 
@@ -70,7 +70,14 @@ async function seedHistory() {
 }
 
 async function row(id: number) {
-  const { rows } = await pool.query(`SELECT * FROM challenges WHERE id = $1`, [id]);
+  const { rows } = await pool.query(
+    `SELECT c.*, qg.max_in_waiting_area
+       FROM challenges c
+       JOIN queue_group_challenges qgc ON qgc.challenge_id = c.id
+       JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+      WHERE c.id = $1`,
+    [id],
+  );
   return rows[0];
 }
 
@@ -109,6 +116,32 @@ describe("restore a challenge version (H74)", () => {
       [String(id)],
     );
     expect(audits).toEqual([{ actor_id: admin }]);
+  });
+
+  it("leaves a shared queue's waiting capacity alone when restoring an old version (H46)", async () => {
+    const { admin, id, first } = await seedHistory();
+    const { rows } = await pool.query(
+      `INSERT INTO challenges (author, title) SELECT author, 'Second' FROM challenges WHERE id = $1
+       RETURNING id`,
+      [id],
+    );
+    await pool.query(
+      `UPDATE queue_group_challenges SET queue_group_id = $1 WHERE challenge_id = $2`,
+      [await groupOf(id), rows[0].id],
+    );
+
+    const res = await restore(admin, id, first);
+
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await row(id)).toMatchObject({ title: "First", max_in_waiting_area: 5 });
+    // The capacity is the only difference left, and it cannot be restored here.
+    const versions = await (await getApp()).inject({
+      method: "GET",
+      url: `/api/challenges/${id}/versions`,
+      headers: asUser(admin),
+    });
+    const listed = versions.json().versions as Array<{ id: number; restorable: boolean }>;
+    expect(listed.find((version) => version.id === first)?.restorable).toBe(false);
   });
 
   it("refuses another company, an anonymous caller and another challenge's version", async () => {

@@ -47,3 +47,64 @@ test("#1005 leaves immutable SQL history and ordinary live-activity reconciliati
     assert.equal(check().status, 0);
   });
 });
+
+test("H54 rejects the retired users.anonymized_at outside migrations", () => {
+  for (const file of [
+    "apps/api/src/new.ts",
+    "apps/api/scripts/new.mjs",
+    "apps/api/test/new.test.ts",
+  ]) {
+    fixture((write, check) => {
+      write(file, "const sql = `SELECT 1 FROM users u WHERE u.anonymized_at IS NULL`;");
+      const result = check();
+      assert.equal(result.status, 1, file);
+      assert.match(result.stderr, /names the retired column anonymized_at/);
+    });
+  }
+  fixture((write, check) => {
+    write("apps/api/db/migrations/0001_new.sql", "ALTER TABLE users DROP COLUMN anonymized_at;");
+    write(
+      "apps/api/src/new.ts",
+      "const sql = `SELECT 1 FROM users WHERE account_state = 'active'`;",
+    );
+    assert.equal(check().status, 0);
+  });
+});
+
+test("H45 rejects the retired event_config table but not its audit entity type", () => {
+  for (const sql of ["SELECT 1 FROM event_config", "UPDATE event_config SET name = 'x'"]) {
+    fixture((write, check) => {
+      write("apps/api/test/new.test.ts", `const sql = "${sql}";`);
+      const result = check();
+      assert.equal(result.status, 1, sql);
+      assert.match(result.stderr, /uses retired event settings/);
+    });
+  }
+  fixture((write, check) => {
+    write("apps/api/src/new.ts", 'const entry = { entityType: "event_config" };');
+    assert.equal(check().status, 0);
+  });
+});
+
+test("H8 rejects finding a default role by name", () => {
+  for (const contents of [
+    "const sql = `SELECT id FROM roles r WHERE r.name = 'Hacker'`;",
+    "const sql = `SELECT id FROM roles WHERE lower(name) IN ('sponsor')`;",
+    'const hidden = role.name.toLowerCase() !== "sponsor";',
+    'const pill = person.role === "Mentor";',
+  ]) {
+    fixture((write, check) => {
+      write("apps/api/src/new.ts", contents);
+      const result = check();
+      assert.equal(result.status, 1, contents);
+      assert.match(result.stderr, /finds a default role by name/);
+    });
+  }
+  fixture((write, check) => {
+    write(
+      "apps/api/src/new.ts",
+      "const sql = `SELECT 1 FROM roles WHERE seed_key = 'mentor'`; if (kind === \"sponsor\") {}",
+    );
+    assert.equal(check().status, 0);
+  });
+});

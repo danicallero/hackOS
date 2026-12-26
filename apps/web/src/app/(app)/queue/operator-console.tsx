@@ -8,8 +8,9 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
-import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { LaneGrid, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { MoreMenu } from "@/components/common/more-menu";
+import { useManualCall } from "@/components/common/use-manual-call";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { LinkButton } from "@/components/ui/link-button";
@@ -47,6 +48,7 @@ export function QueueOperatorConsole({
 }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState<string | null>(null);
+  const manualCall = useManualCall();
   const activeRooms = useMemo(() => rooms.filter((room) => !room.state?.is_paused), [rooms]);
   const pausedRooms = useMemo(() => rooms.filter((room) => room.state?.is_paused), [rooms]);
   const allRows = useMemo(
@@ -82,11 +84,14 @@ export function QueueOperatorConsole({
         toast.success(t("queueWaitingRoomReminderSent"), { compactTitle: t("toastRemindTeam") });
       } else if (action === "manual-call") {
         if (!roomId) return;
-        await entryAction(entry.id, "manual-call", {
+        const called = await manualCall.call({
+          entryId: entry.id,
+          team: entry.repo_name ?? t("repoNumber", { id: entry.repo_id }),
           targetStatus: "called",
           roomId,
           reason: "Queue operations: manually added to waiting room",
         });
+        if (!called) return;
         toast.success(t("teamAddedWaiting"), { compactTitle: t("toastCallTeam") });
       } else if (action === "requeue") {
         if (entry.status === "waiting") {
@@ -151,7 +156,7 @@ export function QueueOperatorConsole({
       {above}
       {activeRooms.length > 0 && (
         <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <LaneGrid className="pt-2 md:grid-cols-2 xl:grid-cols-3">
             {activeRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -163,7 +168,7 @@ export function QueueOperatorConsole({
                 t={t}
               />
             ))}
-          </div>
+          </LaneGrid>
         </LaneSection>
       )}
       {pausedRooms.length > 0 && (
@@ -177,7 +182,7 @@ export function QueueOperatorConsole({
             </LinkButton>
           }
         >
-          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <LaneGrid className="pt-2 md:grid-cols-2 xl:grid-cols-3">
             {pausedRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -189,9 +194,10 @@ export function QueueOperatorConsole({
                 t={t}
               />
             ))}
-          </div>
+          </LaneGrid>
         </LaneSection>
       )}
+      {manualCall.question}
     </div>
   );
 }
@@ -220,19 +226,24 @@ function RoomLane({
   const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
-    <section data-room={room.room.id} aria-label={name} className="min-w-0">
-      <div className="flex min-h-12 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate type-section-title" {...titleWhenCut(name)}>
-            {name}
-          </h3>
-          <p className="truncate type-meta" {...titleWhenCut(queueName)}>
-            {queueName}
-          </p>
+    <section data-slot="lane" data-room={room.room.id} aria-label={name}>
+      <div>
+        <div className="flex min-h-12 items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate type-section-title" {...titleWhenCut(name)}>
+              {name}
+            </h3>
+            <p className="truncate type-meta" {...titleWhenCut(queueName)}>
+              {queueName}
+            </p>
+          </div>
         </div>
-      </div>
-      <Lane className="mt-2">
-        <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
+        <LaneSection
+          title={t("judgingAtDoor")}
+          count={called.length}
+          headingLevel={4}
+          className="mt-2"
+        >
           <LaneRows
             numbered
             entries={called}
@@ -248,25 +259,25 @@ function RoomLane({
             )}
           />
         </LaneSection>
-        <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
-          <LaneRows
-            numbered
-            entries={queued}
-            render={(entry) => (
-              <QueueEntryMenu
-                entry={entry}
-                roomId={room.room.id}
-                canOperate={canOperate}
-                busy={busy}
-                onAction={onAction}
-                t={t}
-                includeManualCall={!paused}
-                includeNotify={false}
-              />
-            )}
-          />
-        </LaneSection>
-      </Lane>
+      </div>
+      <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
+        <LaneRows
+          numbered
+          entries={queued}
+          render={(entry) => (
+            <QueueEntryMenu
+              entry={entry}
+              roomId={room.room.id}
+              canOperate={canOperate}
+              busy={busy}
+              onAction={onAction}
+              t={t}
+              includeManualCall={!paused}
+              includeNotify={false}
+            />
+          )}
+        />
+      </LaneSection>
     </section>
   );
 }
@@ -282,7 +293,8 @@ function LaneRows({
 }) {
   const { t } = useLocale();
   if (entries.length === 0) {
-    return <EmptyLine>{t("judgingNoTeams")}</EmptyLine>;
+    // As tall as one row of the list.
+    return <EmptyLine className="py-4">{t("judgingNoTeams")}</EmptyLine>;
   }
   return (
     <ul className="divide-y divide-border">

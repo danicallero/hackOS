@@ -24,10 +24,11 @@ beforeEach(async () => {
   await truncateAll();
   app ??= await buildTestApp();
   await pool.query(
-    `INSERT INTO event_config (id, name, venue_name, event_starts_at, event_ends_at)
-     VALUES (1, 'HackUDC', 'Facultad de Informática', '2026-02-27T09:00:00Z', '2026-03-01T17:00:00Z')
-     ON CONFLICT (id) DO UPDATE SET name = 'HackUDC', venue_name = 'Facultad de Informática',
-       event_starts_at = '2026-02-27T09:00:00Z', event_ends_at = '2026-03-01T17:00:00Z'`,
+    `UPDATE editions
+        SET name = 'HackUDC', venue_name = 'Facultad de Informática',
+            starts_at = '2026-02-27T09:00:00Z', ends_at = '2026-03-01T17:00:00Z',
+            name_is_placeholder = false
+      WHERE is_current`,
   );
   await pool.query(
     `UPDATE certificate_settings SET min_hours = 1, min_review_hours = NULL, award_hours = NULL`,

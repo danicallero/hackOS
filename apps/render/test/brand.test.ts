@@ -43,7 +43,7 @@ describe("HACKUDC_2027", () => {
       .map(({ source }) => source)
       .filter((source) => source.from === "repo")
       .map((source) => source.path);
-    for (const path of repoPaths) expect(path).toMatch(/^apps\/web\/public\//);
+    for (const path of repoPaths) expect(path).toMatch(/^apps\/(?:web\/public|render\/art)\//);
   });
 });
 

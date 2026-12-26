@@ -53,6 +53,7 @@ COPY apps/web/public/fonts/hackudc-2027/arvo-regular.woff2 apps/web/public/fonts
   ./repo/apps/web/public/fonts/hackudc-2027/
 COPY apps/web/public/icons/brand-mark.svg ./repo/apps/web/public/icons/
 COPY apps/web/public/errors/emilia-404.png ./repo/apps/web/public/errors/
+COPY apps/render/art ./repo/apps/render/art
 
 ENV NODE_ENV=production \
   HOME=/tmp \

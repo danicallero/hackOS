@@ -112,7 +112,18 @@ describe("SponsorProgramme (H68, H69)", () => {
     slotsApi.assignmentOptions.mockReset().mockResolvedValue({
       emptyContent: null,
       companies: [
-        { id: 1, name: "Acme", activities: [{ id: 7, title: "Rust at scale", scheduleId: 10 }] },
+        {
+          id: 1,
+          name: "Acme",
+          activities: [
+            {
+              id: 7,
+              title: "Rust at scale",
+              scheduleId: 10,
+              content: talk(7, 10, "Rust at scale"),
+            },
+          ],
+        },
       ],
     });
   });
@@ -275,6 +286,7 @@ describe("SponsorProgramme (H68, H69)", () => {
       guestSpeakers: [],
       speakerUserIds: [],
       scheduleId: undefined,
+      titleLanguage: "es",
     });
   });
 });

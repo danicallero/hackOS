@@ -6,17 +6,18 @@ describe("roleFilterOptionsFromRoster", () => {
   it("derives one row per distinct role present on the roster, sorted by label", () => {
     const options = roleFilterOptionsFromRoster(
       [
+        { role: "Participant" },
         { role: "Day Staff" },
         { role: "Event Director" },
         { role: "Day Staff" },
-        { role: "Participant" },
       ],
       (role) => roleDisplayName(role, t),
     );
-    expect(options.map((option) => option.value).sort()).toEqual(
-      ["Day Staff", "Event Director", "Participant"].sort(),
-    );
-    expect(new Set(options.map((option) => option.value)).size).toBe(options.length);
+    expect(options.map((option) => option.value)).toEqual([
+      "Day Staff",
+      "Event Director",
+      "Participant",
+    ]);
   });
 
   it("omits people with no visible role from the filter list", () => {
@@ -57,13 +58,3 @@ describe("roleDisplayName", () => {
     expect(roleDisplayName(null, t)).toBe("t:roleUnassigned");
   });
 });
-
-/**
- * Regression guard against re-drift (H8): every screen that renders or
- * filters by a person's role must derive it through this module (or
- * scanner-group-filter.ts's exact role matching) instead of quietly growing its own
- * hardcoded badge_category-era enum again. A prior round already unified
- * these screens onto the shared derivation; this locks that in at the
- * source-text level so a future change can't reintroduce a second,
- * inconsistent code path without failing a test.
- */
