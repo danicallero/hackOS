@@ -4,6 +4,7 @@
 
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
+import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
@@ -53,6 +54,7 @@ export function RoomsTable({
     {
       id: "location",
       header: t("locationLabel"),
+      width: "w-[21%]",
       sortValue: (room) => room.location ?? "",
       attribute: (room) => room.location,
       className: "text-muted-foreground",
@@ -61,9 +63,18 @@ export function RoomsTable({
     {
       id: "enterprise",
       header: t("roomEnterpriseColumn"),
+      width: "w-[21%]",
       sortValue: (room) => room.enterprise_name ?? "",
       attribute: (room) => room.enterprise_name,
       cell: (room) => room.enterprise_name,
+    },
+    {
+      id: "queue",
+      header: t("columnQueue"),
+      width: "w-[21%]",
+      sortValue: (room) => room.queue_name ?? "",
+      attribute: (room) => room.queue_name,
+      cell: (room) => room.queue_name,
     },
     {
       id: "status",
@@ -132,6 +143,12 @@ export function RoomsTable({
             <span className="inline-flex min-w-0 items-center gap-1">
               <BuildingsIcon className="size-3.5 shrink-0" aria-label={t("roomEnterpriseColumn")} />
               {room.enterprise_name}
+            </span>
+          )}
+          {room.queue_name && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <ListNumbersIcon className="size-3.5 shrink-0" aria-label={t("columnQueue")} />
+              {room.queue_name}
             </span>
           )}
           <RoomStatus status={room.status} />

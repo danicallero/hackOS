@@ -268,8 +268,7 @@ samples takes 10 minutes per team (8-minute target plus 2-minute setup).
 `queue/estimates.ts` reads its inputs in one query for any number of queues.
 Project status, participant queue status, room views, TV, Live Activities,
 operator room pace, the pre-call pump and the judging demo all use them; never
-write the arithmetic again. `queue_group_pace()` is no longer read and stays only
-for the release that may be rolled back to.
+write the arithmetic again.
 
 **What the wait means.** The minutes until the team is *called*, when a place
 frees at a room's door ([capacity](./queue-groups.md#waiting-room-capacity)), not

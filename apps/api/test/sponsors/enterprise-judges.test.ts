@@ -16,13 +16,13 @@ async function createEnterpriseWithChallenge(name: string) {
     name,
   ]);
   const rep = await createUser();
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, rep],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    rep,
+  ]);
   const challenge = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [sponsor.rows[0].id, `${name} challenge`],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+    [enterprise.rows[0].id, `${name} challenge`],
   );
   return {
     enterpriseId: Number(enterprise.rows[0].id),

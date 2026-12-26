@@ -94,10 +94,9 @@ describe("names in the audit log (H53)", () => {
     const reader = await readerWith(CAPABILITIES.PROJECTS_READ);
     const repo = await project("Marea");
     const company = await insert("INSERT INTO enterprises (name) VALUES ('Marusía')");
-    const sponsor = await insert("INSERT INTO sponsors (enterprise_id) VALUES ($1)", [company]);
-    const target = await insert("INSERT INTO challenges (title, author) VALUES ($1, $2)", [
+    const target = await insert("INSERT INTO challenges (title, enterprise_id) VALUES ($1, $2)", [
       "Mejor app",
-      sponsor,
+      company,
     ]);
     const turn = await insert(
       "INSERT INTO queue_entries (challenge_id, repo_id, position) VALUES ($1, $2, 1)",

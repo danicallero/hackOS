@@ -22,6 +22,7 @@ const room = (id: number, overrides: Partial<Room> = {}) =>
     status: "paused",
     enterprise_id: 10,
     enterprise_name: id === 7 ? "ACME" : "Globex",
+    queue_name: id === 7 ? "Open data" : null,
     ...overrides,
   }) as Room;
 
@@ -93,6 +94,17 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
       (cell) => cell.textContent,
     );
     expect(names).toEqual(["Room 7", "Room 8", "Room 10"]);
+  });
+
+  it("says which queue each room serves, blank when none (H46)", () => {
+    const cells = [...container.querySelectorAll("tbody tr")].map((row) =>
+      [...row.querySelectorAll("td")].slice(1, 3).map((cell) => cell.textContent),
+    );
+    expect(cells).toEqual([
+      ["ACME", "Open data"],
+      ["Globex", ""],
+      ["Globex", ""],
+    ]);
   });
 
   it("hides the columns every room shares", () => {
