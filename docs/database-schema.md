@@ -359,7 +359,7 @@ erDiagram
 | `room_enterprises` | The company a room is lent to, at most one | queue |
 | `room_queue_groups` | The queue a room serves now, at most one, and the room's own waiting limit if it has one | queue |
 | `room_queue_state` | Whether the room is paused | queue |
-| `queue_settings` | The only row: the judging window and call timings | queue |
+| `queue_settings` | The only row: the judging window, the call timings and from when teams choose their time | queue |
 | `judging_session` | A judge with an entry open. No `ended_at` means they are judging now | queue |
 | `judging_field_leases` | A short lock on one question while a judge types | queue |
 | `attempt_review` | The evaluation of an entry, shared by its judges | queue |

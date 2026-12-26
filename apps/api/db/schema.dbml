@@ -1315,6 +1315,7 @@ Table queue_settings {
   requeue_prompt_default text [not null, default: `'ask'::text`]
   schedule_end_at "timestamp with time zone"
   schedule_start_at "timestamp with time zone"
+  wish_opens_at "timestamp with time zone" [note: 'From when teams can choose when to present (H20); NULL means from the creation of the project.']
 }
 
 Table repos {

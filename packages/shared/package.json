@@ -48,6 +48,7 @@
     "./event-time-store": "./src/event-time-store.ts",
     "./forms": "./src/forms.ts",
     "./help-desk": "./src/help-desk.ts",
+    "./judging-wish": "./src/judging-wish.ts",
     "./queue-ladder": "./src/queue-ladder.ts",
     "./queue-estimate": "./src/queue-estimate.ts",
     "./held-list": "./src/held-list.ts",
