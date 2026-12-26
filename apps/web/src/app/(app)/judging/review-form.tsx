@@ -198,6 +198,13 @@ export function ReviewForm({
   );
 
   const loadInitialReview = useEffectEvent(() => loadRemote());
+  // H50: with `t` as a dependency, a change of language would close the evaluation and reopen it.
+  const showLoadError = useEffectEvent((err: unknown) =>
+    setSaveError(apiErrorText(err, t, t("couldNotLoadReview"))),
+  );
+  const sayNotSaved = useEffectEvent(() =>
+    toast.error(t("couldNotSaveReview"), { compactTitle: t("saveReview") }),
+  );
 
   useEffect(() => {
     if (!entryId) return;
@@ -219,7 +226,7 @@ export function ReviewForm({
         : Promise.resolve(null),
     ])
       .catch((err) => {
-        if (!cancelled) setSaveError(apiErrorText(err, t, t("couldNotLoadReview")));
+        if (!cancelled) showLoadError(err);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -231,13 +238,11 @@ export function ReviewForm({
       const left = edits.leave();
       const flushed =
         canJudge && left.edits.size > 0
-          ? saveReviewEdits(api, entryId, left).catch(() => {
-              toast.error(t("couldNotSaveReview"), { compactTitle: t("saveReview") });
-            })
+          ? saveReviewEdits(api, entryId, left).catch(() => sayNotSaved())
           : Promise.resolve();
       if (canJudge) void flushed.then(() => api.closeSession(entryId)).catch(() => undefined);
     };
-  }, [api, edits, entryId, canJudge, roomId, t]);
+  }, [api, edits, entryId, canJudge, roomId]);
 
   const refreshLeases = useCallback(
     async (id: number) => {

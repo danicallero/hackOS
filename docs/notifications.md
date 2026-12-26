@@ -77,6 +77,12 @@ Delivery reaches one of three mutually exclusive targets, resolved by
   the TV wall is anonymous, so "screen-placed and only visible to some
   accounts" isn't a real state.
 
+`PUT /api/announcements/:id` keeps the stored value of every field the request
+leaves out; only creation fills in defaults. A value sent explicitly replaces
+the stored one: `null` clears `publishAt` or `expiresAt`, and an empty list
+clears an audience. The rules above are checked on the result, not only on the
+fields sent.
+
 `GET /api/announcements` (the admin list, newest first) returns every
 announcement of the viewed edition; with `limit` (1..200) and `offset` it returns
 one page plus `total`. The web reads it whole in pages of 200; published mobile

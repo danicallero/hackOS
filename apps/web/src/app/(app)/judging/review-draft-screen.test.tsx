@@ -2,7 +2,9 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ReviewDetailPage from "@/app/(app)/queue/reviews/[entryId]/page";
+import { LanguageSelect } from "@/components/common/language-select";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { languageName, translateMessage } from "@/lib/i18n";
 import type { RoomView } from "@/lib/queue";
 import { clearReviewDrafts, keepReviewEdits, setReviewDraftOwner } from "@/lib/review-draft";
 import { notifySignOut } from "@/lib/sign-out-events";
@@ -31,6 +33,7 @@ function desk(active: boolean) {
   screen.net.reply("GET /api/queue/rooms/3/view", view);
   return screen.open(
     <SidebarProvider>
+      <LanguageSelect />
       <JudgingWorkspace />
     </SidebarProvider>,
     [CAPABILITIES.JUDGE_PANEL],
@@ -47,6 +50,13 @@ function leaveDraft(userId = 1) {
     edits: new Map([["scores.score", { value: 6, base: null, text: false }]]),
   });
 }
+const blockStorage = () =>
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get: () => {
+      throw new DOMException("blocked", "SecurityError");
+    },
+  });
 const drafts = () => Object.keys(localStorage).filter((key) => key.includes("review-draft"));
 const saves = () => screen.net.requests(`PATCH ${REVIEW}`).map(({ body }) => body);
 const pressed = (value: string) =>
@@ -123,13 +133,31 @@ describe("a judge's unsaved evaluation (H36)", () => {
     expect(saves()).toEqual([]);
   });
 
-  it("is still saved when the browser blocks storage", async () => {
-    Object.defineProperty(window, "localStorage", {
-      configurable: true,
-      get: () => {
-        throw new DOMException("blocked", "SecurityError");
-      },
+  it("survives a change of language, even when nothing can store it (H50)", async () => {
+    blockStorage();
+    screen.net.reply(`PATCH ${REVIEW}`, () => apiFailure(503, "unavailable"));
+    await desk(true);
+    await screen.click("button", "6");
+    await screen.until(() => expect(saves()).toHaveLength(1));
+    const reads = screen.net.requests(`GET ${REVIEW}`).length;
+
+    screen.net.reply("PATCH /api/me", {});
+    screen.net.reply("GET /api/me", {
+      id: 1,
+      language: "gl",
+      capabilities: [CAPABILITIES.JUDGE_PANEL],
+      hasEventAccess: true,
     });
+    await screen.click("button", /: EN$/);
+    await screen.click("menuitemradio", languageName("gl"));
+    await screen.shows(translateMessage("gl", "retry"));
+    await screen.until(() => expect(screen.net.requests("GET /api/me")).toHaveLength(2));
+    await pressed("6");
+    expect(screen.net.requests(`GET ${REVIEW}`)).toHaveLength(reads);
+  });
+
+  it("is still saved when the browser blocks storage", async () => {
+    blockStorage();
     await desk(true);
     await screen.click("button", "6");
     await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 }, submit: false }]));

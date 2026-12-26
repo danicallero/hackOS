@@ -42,18 +42,34 @@ function inRange(value: string, min: number, max: number) {
 export function TrackTiming({
   challengeId,
   onSaved,
-  property,
+  properties,
+  challengeTitle,
   source = liveTrackTiming,
 }: {
   challengeId: number;
   onSaved?: () => void;
-  /** Opens from a row of the record's property list instead of a button. */
-  property?: { label: string; value: string; hint: string };
+  /** Opens from rows of the record's property list instead of a button. */
+  properties?: { id: string; label: string; value: string; hint: string }[];
+  /** Where several challenges have their button on the same screen. */
+  challengeTitle?: string;
   /** Where the timing is stored; the judging demo keeps its own (H39). */
   source?: TrackTimingSource;
 }) {
   const { t } = useLocale();
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggers = useRef(new Map<string, HTMLButtonElement | null>());
+  const opener = useRef("");
+  const heading = challengeTitle
+    ? t("judgingTrackTimingOf", { challenge: challengeTitle })
+    : t("judgingTrackTiming");
+  const trigger = (id: string) => ({
+    ref: (node: HTMLButtonElement | null) => {
+      triggers.current.set(id, node);
+    },
+    open: () => {
+      opener.current = id;
+      setOpen(true);
+    },
+  });
   const [open, setOpen] = useState(false);
   const [timing, setTiming] = useState<TrackTimingValues | null>(null);
   const [target, setTarget] = useState("");
@@ -111,15 +127,17 @@ export function TrackTiming({
   }
   return (
     <>
-      {property ? (
-        <DialogProperty {...property} ref={triggerRef} onOpen={() => setOpen(true)} />
+      {properties ? (
+        properties.map(({ id, ...property }) => (
+          <DialogProperty key={id} {...property} ref={trigger(id).ref} onOpen={trigger(id).open} />
+        ))
       ) : (
         <IconButton
           type="button"
-          ref={triggerRef}
-          label={t("judgingTrackTiming")}
+          ref={trigger("button").ref}
+          label={heading}
           variant="ghost"
-          onClick={() => setOpen(true)}
+          onClick={trigger("button").open}
         >
           <PencilSimpleIcon aria-hidden="true" />
         </IconButton>
@@ -131,9 +149,9 @@ export function TrackTiming({
         size="wide"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          triggerRef.current?.focus();
+          triggers.current.get(opener.current)?.focus();
         }}
-        title={t("judgingTrackTiming")}
+        title={heading}
         footer={
           <Button loading={busy} disabled={!timing} onClick={() => void save()}>
             {t("saveTrackTiming")}
@@ -143,7 +161,7 @@ export function TrackTiming({
         <div className="space-y-(--space-within-section)">
           <section className="space-y-3">
             <div>
-              <h3 className="type-label">{t("judgingConfiguredPace")}</h3>
+              <h3 className="type-label">{t("judgingConfiguredTimes")}</h3>
               <p className="text-muted-foreground text-sm text-pretty">
                 {t("judgingTimingShared")}
               </p>
@@ -151,7 +169,7 @@ export function TrackTiming({
             <RowGroup>
               <FieldRow
                 id="track-target"
-                label={t("judgingTargetMinutes")}
+                label={t("presentationTime")}
                 required
                 error={
                   attempted && targetInvalid
@@ -169,10 +187,11 @@ export function TrackTiming({
                   className="w-20"
                   onChange={(e) => setTarget(e.target.value)}
                 />
+                <span className="type-meta">{t("minutesUnit")}</span>
               </FieldRow>
               <FieldRow
                 id="track-preparation"
-                label={t("judgingPreparationMinutes")}
+                label={t("preparationTime")}
                 required
                 error={
                   attempted && preparationInvalid
@@ -190,16 +209,17 @@ export function TrackTiming({
                   className="w-20"
                   onChange={(e) => setPreparation(e.target.value)}
                 />
+                <span className="type-meta">{t("minutesUnit")}</span>
               </FieldRow>
             </RowGroup>
           </section>
           {timing && (
             <section className="space-y-3 border-t pt-4">
-              <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
+              <h3 className="type-label">{t("judgingMeasuredTimes")}</h3>
               <dl className="grid gap-x-(--space-within-section) gap-y-3 text-sm sm:grid-cols-2">
                 {timing.observed_presentation_minutes !== null && (
                   <div>
-                    <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
+                    <dt className="text-muted-foreground">{t("presentationTime")}</dt>
                     <dd className="font-medium tabular-nums">
                       {t("judgingMinutes", {
                         minutes: Number(timing.observed_presentation_minutes).toFixed(1),
@@ -209,7 +229,7 @@ export function TrackTiming({
                 )}
                 {timing.observed_preparation_minutes !== null && (
                   <div>
-                    <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
+                    <dt className="text-muted-foreground">{t("preparationTime")}</dt>
                     <dd className="font-medium tabular-nums">
                       {t("judgingMinutes", {
                         minutes: Number(timing.observed_preparation_minutes).toFixed(1),

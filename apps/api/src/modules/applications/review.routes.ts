@@ -689,7 +689,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Edit a response's form data",
         description:
-          "Staff correction of a response's submitted form answers. Validation uses the form's current field types and rules, matching the editor staff see.",
+          "Staff correction of a response's submitted form answers; without `responses` they stay as they are. Validation uses the form's current field types and rules, matching the editor staff see.",
         params: responseIdParamSchema,
         body: saveDraftSchema,
       },
