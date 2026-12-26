@@ -24,6 +24,7 @@ import {
   validAvailability,
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { publishMentorProfile } from "@/lib/mentor-profile";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useOptimisticWrites } from "@/lib/use-optimistic-writes";
@@ -94,12 +95,26 @@ export function HelperProfileSection({
       }),
     [enqueue, t],
   );
+  const saveMentorProfile = useCallback(
+    async (published: boolean) => {
+      try {
+        await publishMentorProfile(published);
+      } catch (cause) {
+        showFailure(
+          cause,
+          apiErrorText(cause, t, t("changesNotSaved")),
+          () => void saveMentorProfile(current()?.published ?? published),
+        );
+      }
+    },
+    [current, t],
+  );
   const saveCard = useCallback(
-    (
+    async (
       change: Partial<HelperProfile>,
       alerts: { ownChallengesOnly?: boolean; challengeIds?: number[] } = {},
-    ) =>
-      save({ ...change, ...alerts }, (target) =>
+    ) => {
+      const saved = await save({ ...change, ...alerts }, (target) =>
         apiMutation<HelperProfile>(
           "/api/me/helper-profile",
           {
@@ -109,8 +124,10 @@ export function HelperProfileSection({
           },
           "PUT",
         ),
-      ),
-    [save],
+      );
+      if (saved && change.published !== undefined) await saveMentorProfile(change.published);
+    },
+    [save, saveMentorProfile],
   );
   /** H66: one choice over the stored pair; "some" keeps the stored list for the picker. */
   const saveAlertScope = (scope: AlertScope) =>

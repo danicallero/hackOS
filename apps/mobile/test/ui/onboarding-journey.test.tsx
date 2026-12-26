@@ -298,6 +298,30 @@ describe("OnboardingJourneyScreen", () => {
     expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
   });
 
+  it("finishes mentoring by publishing the mentor profile the server asks for (H61)", async () => {
+    const api = mockApiFetch.getMockImplementation();
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) => {
+      if (path === "/api/me/helper-profile") return Promise.resolve({ published: true });
+      if (path === "/api/me/mentor-profile")
+        return Promise.resolve({ eligible: true, published: Boolean(init?.method) });
+      return api?.(path, init);
+    });
+    const view = await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Yes, I want to help"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await view.rerender(<OnboardingJourneyScreen />);
+    await waitFor(() => expect(mockBack).toHaveBeenCalled(), { timeout: 4000 });
+    expect(
+      mockApiFetch.mock.calls
+        .filter(([, init]) => init?.method)
+        .map(([path, init]) => [path, JSON.parse(init.body)]),
+    ).toEqual([
+      ["/api/me/mentor-profile", { published: true }],
+      ["/api/me/onboarding/mentor_profile", { action: "complete" }],
+    ]);
+  });
+
   it("puts a step off with Later", async () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
