@@ -98,7 +98,7 @@
   "accountDeleteStepErase": "Bórranse o teu perfil, a túa foto, o teu CV e os teus datos persoais.",
   "accountDeleteConfirmAlertTitle": "Eliminar a túa conta?",
   "accountDeleteOutcomeDelete": "Eliminación completa",
-  "accountDeleteOutcomeDeleteBody": "Non se conserva nada.",
+  "accountDeleteOutcomeDeleteBody": "Bórranse os teus datos. Os cambios que fixeches sobre outras persoas ou o evento quedan sen o teu nome.",
   "accountDeleteOutcomeAnonymize": "Peche con anonimización",
   "accountDeleteOutcomeAnonymizeBody": "Consérvanse datos anónimos de asistencia e demográficos, xa sen vínculo contigo.",
   "accountDeleteIntegrityWarning": "Algúns rexistros do evento non casan cunha acreditación; a organización revisaraos.",
