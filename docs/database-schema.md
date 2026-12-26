@@ -531,6 +531,14 @@ erDiagram
 
 Deep dive: [notifications](./notifications.md).
 
+## Campaigns
+
+| Table | One row is | Written by |
+|---|---|---|
+| `campaigns` | A campaign of one edition: name, objective, `active` or `archived` | campaigns |
+
+Deep dive: [campaigns](./campaigns.md).
+
 ## Live Activities
 
 ```mermaid
