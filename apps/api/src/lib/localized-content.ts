@@ -20,8 +20,6 @@ export interface LocalizedContentSource {
   detectSource?: boolean;
   /** The module drops a language with only some of its texts. */
   completeLanguages?: boolean;
-  /** A singleton that only describes the current edition. */
-  currentEditionOnly?: boolean;
   list(db: Queryable, actorId: number): Promise<LocalizedRecord[]>;
   /** `change` runs on the locked content and throws when it no longer applies. */
   edit(

@@ -7,6 +7,7 @@ import {
   type TargetingMode,
   targetingModeOf,
 } from "@hackos/shared/announcement-form";
+import { lacksTranslation } from "@hackos/shared/translation";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
@@ -14,14 +15,14 @@ import { MonitorIcon } from "@phosphor-icons/react/dist/csr/Monitor";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyLine } from "@/components/common/empty-state";
 import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { useFormTranslation } from "@/components/common/translation-review";
+import { TranslationReview, useFormTranslation } from "@/components/common/translation-review";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,7 +46,9 @@ import { LANGS } from "@/lib/locale";
 import type { AnnouncementInput, NotificationChannel } from "@/lib/notifications";
 import { notificationsApi } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import { recordReviewed } from "@/lib/translations";
 import type { Language } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
 const CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
@@ -60,6 +63,22 @@ function channelLabel(channel: NotificationChannel, t: Translate): string {
 }
 
 export const EMPTY_ANNOUNCEMENT_FORM: AnnouncementInput = emptyAnnouncementForm();
+
+function withText(
+  values: AnnouncementInput,
+  code: Language,
+  field: "title" | "body",
+  value: string,
+): AnnouncementInput {
+  return {
+    ...values,
+    ...(code === "es" ? { [field]: value } : {}),
+    translations: {
+      ...values.translations,
+      [code]: { ...values.translations[code], [field]: value },
+    },
+  };
+}
 
 /** H48, H50. Needs a `key` that changes with the edited entity so form state resets. */
 export function AnnouncementFormModal({
@@ -121,16 +140,8 @@ export function AnnouncementFormModal({
     LANGS.filter((code) => content[code].title.trim() || content[code].body.trim()),
   );
 
-  function writeIn(code: Language, field: "title" | "body", value: string) {
-    setValues((v) => ({
-      ...v,
-      ...(code === "es" ? { [field]: value } : {}),
-      translations: {
-        ...v.translations,
-        [code]: { ...v.translations[code], [field]: value },
-      },
-    }));
-  }
+  const writeIn = (code: Language, field: "title" | "body", value: string) =>
+    setValues((v) => withText(v, code, field, value));
   const edits = useTextEdits();
   const write = (field: "title" | "body", value: string) => {
     edits.mark(field, writingLanguage, content[writingLanguage][field], value);
@@ -149,6 +160,11 @@ export function AnnouncementFormModal({
     },
     edits,
   );
+
+  const [offering, setOffering] = useState(false);
+  const offer = useOverlayPresence(offering && contentTexts);
+  /** Approving and sending happen in one step, before the form renders again. */
+  const reviewed = useRef(values);
 
   const invalidWindow =
     Boolean(values.publishAt) &&
@@ -217,16 +233,32 @@ export function AnnouncementFormModal({
     setRecipients((r) => r.filter((u) => u.id !== userId));
   }
 
-  async function submit() {
+  /** H50: publishing sends it, so what it lacks is offered before and not after. */
+  function submit() {
+    const input = validInput(values);
+    if (!input) return;
+    const isWritten = contentTexts.some(
+      ({ key, values: written }) =>
+        written.es !== initial[key] ||
+        written.gl !== initial.translations.gl[key] ||
+        written.en !== initial.translations.en[key],
+    );
+    if (translation.available && isWritten && contentTexts.some(lacksTranslation)) {
+      reviewed.current = values;
+      setOffering(true);
+    } else void send(input);
+  }
+
+  function validInput(values: AnnouncementInput): AnnouncementInput | null {
     const publishAt = values.publishAt ? fromDatetimeLocal(values.publishAt) : null;
     const expiresAt = values.expiresAt ? fromDatetimeLocal(values.expiresAt) : null;
     if ((values.publishAt && !publishAt) || (values.expiresAt && !expiresAt)) {
       toast.error(t("enterValidDatesTimes"), t("toastAnnouncementDates"));
-      return;
+      return null;
     }
     if (invalidWindow) {
       document.getElementById("announcement-expires-at")?.focus();
-      return;
+      return null;
     }
     const completeLanguages = LANGS.filter((code) => {
       const translation = values.translations[code];
@@ -246,25 +278,29 @@ export function AnnouncementFormModal({
           values.translations[invalid].title.trim() ? "announcement-body" : "announcement-title",
         )
         ?.focus();
-      return;
+      return null;
     }
-    if (destinationProblem) return;
+    if (destinationProblem) return null;
     const translations = Object.fromEntries(
       completeLanguages.map((language) => [language, values.translations[language]]),
     ) as AnnouncementInput["translations"];
     const primaryLanguage = completeLanguages[0];
     const primary = values.translations[primaryLanguage];
     setContentError(null);
+    return {
+      ...values,
+      title: primary.title.trim(),
+      body: primary.body.trim(),
+      translations,
+      publishAt,
+      expiresAt: values.screenPlacement === "none" ? null : expiresAt,
+    };
+  }
+
+  async function send(input: AnnouncementInput) {
     setPending(true);
     try {
-      await onSubmit({
-        ...values,
-        title: primary.title.trim(),
-        body: primary.body.trim(),
-        translations,
-        publishAt,
-        expiresAt: values.screenPlacement === "none" ? null : expiresAt,
-      });
+      await onSubmit(input);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveAnnouncement")), t("publishAnnouncement"));
     } finally {
@@ -565,6 +601,33 @@ export function AnnouncementFormModal({
           )}
         </RowGroup>
         {translation.panel}
+        {offer.value && (
+          <TranslationReview
+            key={offer.key}
+            open={offer.open}
+            onOpenChange={setOffering}
+            title={t("translationsTitle")}
+            texts={offer.value}
+            canSuggest
+            keepsWritten
+            wholeLanguages
+            onApprove={async (approved) => {
+              await recordReviewed(approved);
+              reviewed.current = approved.reduce(
+                (current, { target, key, text }) =>
+                  withText(current, target, key as "title" | "body", text),
+                reviewed.current,
+              );
+              setValues(reviewed.current);
+              edits.clear(approved.map(({ key }) => key));
+            }}
+            onContinue={() => {
+              setOffering(false);
+              const input = validInput(reviewed.current);
+              if (input) void send(input);
+            }}
+          />
+        )}
         <p className="px-4 type-meta text-pretty">
           {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
         </p>

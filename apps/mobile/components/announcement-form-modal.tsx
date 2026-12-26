@@ -5,7 +5,7 @@ import {
   type TargetingMode,
   targetingModeOf,
 } from "@hackos/shared/announcement-form";
-import { filledLanguages } from "@hackos/shared/translation";
+import { filledLanguages, lacksTranslation } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
@@ -73,6 +73,21 @@ function targetingLabel(mode: TargetingMode, t: ReturnType<typeof useLocale>["t"
 
 export { announcementToForm } from "@hackos/shared/announcement-form";
 
+/** Spanish is also the announcement's own title and body. */
+function withTranslations(current: AnnouncementInput, approved: ReviewedText[]): AnnouncementInput {
+  const primary = { title: current.title, body: current.body };
+  const translations = { ...current.translations };
+  for (const { key, target, text } of approved) {
+    const field = key as "title" | "body";
+    if (target === "es") primary[field] = text;
+    translations[target] = {
+      ...(target === "es" ? primary : (translations[target] ?? { title: "", body: "" })),
+      [field]: text,
+    };
+  }
+  return { ...current, ...primary, translations };
+}
+
 /** H50, DELTA 0601: same field set and validation as the web AnnouncementFormModal. */
 export function AnnouncementFormModal({
   visible,
@@ -118,6 +133,10 @@ export function AnnouncementFormModal({
   const [error, setError] = useState<string | null>(null);
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [offering, setOffering] = useState(false);
+  /** Approving and sending happen in one step, before the form renders again. */
+  const reviewed = useRef(values);
+  reviewed.current = values;
   const [translationsOpen, setTranslationsOpen] = useState(false);
 
   const canTargetSpecific = values.screenPlacement === "none";
@@ -152,6 +171,7 @@ export function AnnouncementFormModal({
     setScheduledExpiry(Boolean(next.expiresAt));
     setTranslationsOpen(false);
     setReviewing(false);
+    setOffering(false);
     setError(null);
   }, [ready]);
 
@@ -200,19 +220,9 @@ export function AnnouncementFormModal({
   function applyTranslations(approved: ReviewedText[]) {
     edits.approved(approved);
     setTranslationsOpen(true);
-    setValues((current) => {
-      const primary = { title: current.title, body: current.body };
-      const translations = { ...current.translations };
-      for (const { key, target, text } of approved) {
-        const field = key as "title" | "body";
-        if (target === "es") primary[field] = text;
-        translations[target] = {
-          ...(target === "es" ? primary : (translations[target] ?? { title: "", body: "" })),
-          [field]: text,
-        };
-      }
-      return { ...current, ...primary, translations };
-    });
+    const next = withTranslations(reviewed.current, approved);
+    reviewed.current = next;
+    setValues(next);
   }
 
   function setTargetingMode(mode: TargetingMode) {
@@ -240,8 +250,23 @@ export function AnnouncementFormModal({
     }));
   }
 
-  async function save() {
-    if (destinationProblem) return;
+  /** H50: publishing sends it, so what it lacks is offered before and not after. */
+  function save() {
+    const input = validInput(values);
+    if (!input) return;
+    const before = initial ?? emptyAnnouncementForm();
+    const isWritten = reviewTexts.some(
+      ({ key, values: written }) =>
+        written.es !== before[key] ||
+        written.gl !== (before.translations.gl?.[key] ?? "") ||
+        written.en !== (before.translations.en?.[key] ?? ""),
+    );
+    if (translateAvailable && isWritten && reviewTexts.some(lacksTranslation)) setOffering(true);
+    else void send(input);
+  }
+
+  function validInput(values: AnnouncementInput): AnnouncementInput | null {
+    if (destinationProblem) return null;
     const languages = ["es", "gl", "en"] as const;
     const completeLanguages = languages.filter((language) => {
       const translation = values.translations[language];
@@ -255,7 +280,7 @@ export function AnnouncementFormModal({
     });
     if (completeLanguages.length === 0 || incompleteLanguage) {
       setError(t("announcementTranslationsRequired"));
-      return;
+      return null;
     }
     const translations = Object.fromEntries(
       completeLanguages.map((language) => [language, values.translations[language]]),
@@ -264,19 +289,23 @@ export function AnnouncementFormModal({
     const primary = values.translations[primaryLanguage];
     if (!primary) {
       setError(t("announcementSaveError"));
-      return;
+      return null;
     }
-    setPending(true);
     setError(null);
+    return {
+      ...values,
+      title: primary.title.trim(),
+      body: primary.body.trim(),
+      translations,
+      publishAt: scheduledSend ? values.publishAt : null,
+      expiresAt: values.screenPlacement !== "none" && scheduledExpiry ? values.expiresAt : null,
+    };
+  }
+
+  async function send(input: AnnouncementInput) {
+    setPending(true);
     try {
-      await onSubmit({
-        ...values,
-        title: primary.title.trim(),
-        body: primary.body.trim(),
-        translations,
-        publishAt: scheduledSend ? values.publishAt : null,
-        expiresAt: values.screenPlacement !== "none" && scheduledExpiry ? values.expiresAt : null,
-      });
+      await onSubmit(input);
     } catch {
       setError(t("announcementSaveError"));
     } finally {
@@ -289,7 +318,7 @@ export function AnnouncementFormModal({
       <FormModalShell
         visible={visible}
         onClose={onClose}
-        onSave={() => void save()}
+        onSave={save}
         pending={pending}
         placeholder={placeholder}
         saveDisabled={Boolean(destinationProblem)}
@@ -706,6 +735,20 @@ export function AnnouncementFormModal({
           drafts={edits.drafts}
           onApply={applyTranslations}
           onClose={() => setReviewing(false)}
+        />
+      ) : null}
+      {visible && offering ? (
+        <TranslationReviewSheet
+          texts={reviewTexts}
+          drafts={edits.drafts}
+          keepsWritten
+          onApply={applyTranslations}
+          onClose={() => setOffering(false)}
+          onContinue={() => {
+            setOffering(false);
+            const input = validInput(reviewed.current);
+            if (input) void send(input);
+          }}
         />
       ) : null}
     </>

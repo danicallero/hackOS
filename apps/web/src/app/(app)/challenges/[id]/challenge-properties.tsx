@@ -12,6 +12,7 @@ import {
   PropertyList,
 } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { ChallengeTimes, useConfiguredTimes } from "@/components/queue/queue-times";
@@ -29,7 +30,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-type Patch = (body: Record<string, unknown>) => Promise<void>;
+type Patch = (body: Record<string, unknown>) => Promise<Challenge>;
 
 /** H39, H44, H45 */
 export function ChallengeProperties({
@@ -48,8 +49,9 @@ export function ChallengeProperties({
   const { t, language } = useLocale();
   const configured = useConfiguredTimes();
   const patch: Patch = async (body) => {
-    await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
+    const saved = await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
     await onSaved();
+    return saved;
   };
   const times = {
     presentationSeconds: challenge.presentation_seconds,
@@ -62,6 +64,7 @@ export function ChallengeProperties({
         // The published text is frozen for the company (H44).
         disabled={!canAdmin && challenge.visibility === "visible"}
         onSave={patch}
+        onApproved={() => void onSaved()}
       />
       {canAdmin ? (
         <PublicationProperties
@@ -136,13 +139,16 @@ function TitleProperty({
   challenge,
   disabled,
   onSave,
+  onApproved,
 }: {
   challenge: Challenge;
   disabled: boolean;
   onSave: Patch;
+  onApproved: () => void;
 }) {
   const { t, language } = useLocale();
   const savedToast = useSavedToast();
+  const offerTranslations = useOfferTranslations();
   const saved = asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title));
   const [draft, setDraft] = useState<I18nText>(saved);
   const [open, setOpen] = useState(false);
@@ -159,9 +165,10 @@ function TitleProperty({
     }
     setPending(true);
     try {
-      await onSave({ titleI18n: trimmedI18n(draft) });
+      const { title_i18n: title } = await onSave({ titleI18n: trimmedI18n(draft) });
       savedToast(t("titleLabel"), () => onSave({ titleI18n: saved }));
       setOpen(false);
+      offerTranslations({ type: "challenge", id: challenge.id, content: { title }, onApproved });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailedGeneric")), t("titleLabel"));
     } finally {
