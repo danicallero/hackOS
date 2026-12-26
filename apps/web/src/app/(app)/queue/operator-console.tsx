@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { MoreMenu } from "@/components/common/more-menu";
+import { useManualCall } from "@/components/common/use-manual-call";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { LinkButton } from "@/components/ui/link-button";
@@ -47,6 +48,7 @@ export function QueueOperatorConsole({
 }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState<string | null>(null);
+  const manualCall = useManualCall();
   const activeRooms = useMemo(() => rooms.filter((room) => !room.state?.is_paused), [rooms]);
   const pausedRooms = useMemo(() => rooms.filter((room) => room.state?.is_paused), [rooms]);
   const allRows = useMemo(
@@ -82,11 +84,14 @@ export function QueueOperatorConsole({
         toast.success(t("queueWaitingRoomReminderSent"), { compactTitle: t("toastRemindTeam") });
       } else if (action === "manual-call") {
         if (!roomId) return;
-        await entryAction(entry.id, "manual-call", {
+        const called = await manualCall.call({
+          entryId: entry.id,
+          team: entry.repo_name ?? t("repoNumber", { id: entry.repo_id }),
           targetStatus: "called",
           roomId,
           reason: "Queue operations: manually added to waiting room",
         });
+        if (!called) return;
         toast.success(t("teamAddedWaiting"), { compactTitle: t("toastCallTeam") });
       } else if (action === "requeue") {
         if (entry.status === "waiting") {
@@ -192,6 +197,7 @@ export function QueueOperatorConsole({
           </div>
         </LaneSection>
       )}
+      {manualCall.question}
     </div>
   );
 }

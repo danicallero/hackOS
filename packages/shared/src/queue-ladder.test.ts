@@ -3,16 +3,19 @@ import en from "../locales/en/common.json" with { type: "json" };
 import es from "../locales/es/common.json" with { type: "json" };
 import gl from "../locales/gl/common.json" with { type: "json" };
 import { formatInZone } from "./event-time.js";
+import { callEstimates } from "./queue-estimate.js";
 import {
   compareQueueEntries,
   formatEta,
   formatEtaLine,
   formatEtaMinutes,
+  nextToCall,
   QUEUE_STATUSES,
   QUEUE_STEP_ORDER,
   type QueueEntry,
   type QueueStep,
   queueStepOf,
+  restMinutesLeft,
 } from "./queue-ladder";
 
 const none = { precalled: false, enterNotified: false };
@@ -153,6 +156,19 @@ describe("the wait of a queue (H29, H38)", () => {
     expect(formatEtaLine(wait(24), at(), say)).toBe(short);
   });
 
+  it("times the call of a resting team after its rest (H30)", () => {
+    const callIn = callEstimates({
+      presentationMinutes: 5,
+      preparationMinutes: 1,
+      startsInMinutes: 0,
+      started: true,
+      rooms: [{ paused: false, capacity: 1, atDoor: 0, team: null }],
+    });
+    expect(formatEta(wait(callIn(1)), at(), t)).toBe("Any moment");
+    expect(formatEta(wait(callIn(1, 11)), at(), t)).toBe("~11 min, around 17:25");
+    expect(formatEta(wait(callIn(1, 11)), at(4), t)).toBe("~7 min, around 17:25");
+  });
+
   it("counts the minutes down between reads and keeps the time of the call", () => {
     const later = (elapsed: number) => formatEta(wait(24), at(elapsed), t);
     expect(later(10)).toBe("~14 min, around 17:40");
@@ -171,5 +187,31 @@ describe("the wait of a queue (H29, H38)", () => {
     expect(formatEtaLine(wait(null), at(), t)).toBeNull();
     expect(formatEtaLine(wait(0), at(), t)).toBe("Any moment");
     expect(formatEtaLine(wait(24), at(), t)).toBe("Wait ~24 min, around 17:40");
+  });
+});
+
+describe("the rest between rooms (H30)", () => {
+  const now = Date.parse("2027-02-28T10:00:00Z");
+  const resting = (id: number, seconds: number) => ({
+    id,
+    rest_ends_at: new Date(now + seconds * 1000).toISOString(),
+  });
+
+  it("counts the minutes left, and none once it ended", () => {
+    expect(restMinutesLeft(resting(1, 121), now)).toBe(3);
+    expect(restMinutesLeft(resting(1, 0), now)).toBe(0);
+    expect(restMinutesLeft(resting(1, -60), now)).toBe(0);
+    expect(restMinutesLeft({ rest_ends_at: null }, now)).toBe(0);
+    expect(restMinutesLeft({}, now)).toBe(0);
+  });
+
+  it("names the first team that can be called", () => {
+    expect(nextToCall([resting(1, 60), { id: 2 }, { id: 3 }], now)?.id).toBe(2);
+    expect(nextToCall([resting(1, -1), { id: 2 }], now)?.id).toBe(1);
+  });
+
+  it("names the team whose rest ends first when all rest", () => {
+    expect(nextToCall([resting(1, 240), resting(2, 60), resting(3, 60)], now)?.id).toBe(2);
+    expect(nextToCall([], now)).toBeNull();
   });
 });

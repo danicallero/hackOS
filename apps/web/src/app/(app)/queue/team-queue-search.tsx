@@ -1,7 +1,12 @@
 "use client";
 
 import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
-import { formatEtaLine, type WaitClock, withReadAt } from "@hackos/shared/queue-ladder";
+import {
+  formatEtaLine,
+  restMinutesLeft,
+  type WaitClock,
+  withReadAt,
+} from "@hackos/shared/queue-ladder";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -16,6 +21,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
+import { useManualCall } from "@/components/common/use-manual-call";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -102,6 +108,7 @@ export function TeamQueueSearch({
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(false);
+  const manualCall = useManualCall();
   const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -162,16 +169,19 @@ export function TeamQueueSearch({
     setRunning(action);
     if (action === "disqualify" && !canAdmin) return;
     if (action !== "disqualify" && !canOperate) return;
-    if (action === "manual-call" && roomId == null) return;
 
     setBusyEntryId(entry.entry_id);
     try {
       if (action === "manual-call") {
-        await entryAction(entry.entry_id, "manual-call", {
+        if (roomId == null) return;
+        const called = await manualCall.call({
+          entryId: entry.entry_id,
+          team: selectedTeam?.repoName ?? t("repoNumber", { id: entry.repo_id }),
           targetStatus: "called",
           roomId,
           reason: "Queue operations: manually added to waiting room",
         });
+        if (!called) return;
         toast.success(t("teamAddedWaiting"), { compactTitle: t("toastCallTeam") });
       } else if (action === "move-top") {
         await entryAction(entry.entry_id, "move-top", {
@@ -299,6 +309,7 @@ export function TeamQueueSearch({
                 const eta = etaLabel(entry, at, t);
                 // #931, H30: occupancy includes shared members.
                 const { blocksMove, evaluating } = membershipBusyState(entry);
+                const rest = restMinutesLeft(entry, at.now);
                 return (
                   <div
                     key={entry.entry_id}
@@ -337,6 +348,15 @@ export function TeamQueueSearch({
                             })}
                           </StatusBadge>
                         )}
+                        {!entry.busy_room_name && rest > 0 && (
+                          <StatusBadge
+                            tone="warning"
+                            icon={<WarningIcon aria-hidden="true" />}
+                            className="text-xs"
+                          >
+                            {t("teamRestingMinutes", { count: rest })}
+                          </StatusBadge>
+                        )}
                       </div>
                     </div>
                     <TeamQueueActions
@@ -356,6 +376,7 @@ export function TeamQueueSearch({
           )}
         </div>
       )}
+      {manualCall.question}
     </Surface>
   );
 }

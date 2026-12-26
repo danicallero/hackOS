@@ -8,7 +8,8 @@ are next in the queue?
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
-Event-wide judging hours belong to Event settings → Dates and times.
+Event-wide judging hours belong to Event settings → Dates and times, and so does
+the [rest between rooms](#rest-between-rooms).
 
 Room configuration supports inline name, location and enterprise edits in the
 desktop table. At narrow widths, each row shows the room name and actions,
@@ -105,6 +106,19 @@ and the judging panel's `crossRoomSkips` labels each skip with
 only blocks calling into other rooms, so Manual add keeps that room enabled.
 Completed and disqualified rows carry no occupancy warning. A blocked move
 names the room where the shared member is being evaluated (`Busy in {room}`).
+
+## Rest between rooms
+
+A team that has just presented is not called to another room until its rest ends
+(H30). **Rest between rooms** is set in Event settings → Dates and times, after
+the judging dates: whole minutes from 0 to 60, where 0 means no rest. It needs
+`queue:admin`, is audited, and applies from the next call.
+
+The judging desk, its search, the team lookup and the queue page show
+“Resting, 3 min left” where they give other reasons for a wait. The team can
+still be called by hand: the screen says who is resting and for how long, and
+asks to confirm. The rules are in
+[queue groups](./queue-groups.md#rest-between-rooms).
 
 ## Data contract
 
@@ -267,3 +281,25 @@ Submitting asks for confirmation when a criterion has no answer, optional ones
 included, or when the presentation has not started: it lists what is missing and says
 that the team's turn ends (H36). Missing required criteria still block the button. The
 companion window does not check the start, because it reads the team's status only once.
+
+### Unsaved evaluations
+
+An answer or note stays in the judge's browser until the server confirms it, so a
+reload, a closed tab or a lost connection loses nothing (H36). `lib/review-draft.ts`
+stores one draft per person, edition and evaluation; `useReviewEdits` uses it in the
+judging desk, its companion window and `/queue/reviews/:entryId`. The demo stores nothing.
+
+- On return the edits are put back over the latest version. The desk saves them by
+  itself; the evaluation page waits for its Save button.
+- Each edit remembers what the server held when it began. If that answer is different
+  now, or the evaluation was submitted meanwhile, nothing is sent until the judge
+  chooses the latest version or their own changes. A change to another answer is not a
+  conflict. The same check runs after every lost connection.
+- An answer the form no longer accepts is not sent; the form says so and shows its text.
+- Drafts of evaluations that are not open are saved when the desk opens or the
+  connection returns. The desk lists those that cannot be saved.
+- A draft is removed when saved, when the judge leaves the evaluation page without
+  saving, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
+  An expired session keeps it for the same person.
+- With storage blocked or full the edits live in memory only, and the offline notice
+  asks to keep the form open.

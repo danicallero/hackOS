@@ -82,6 +82,7 @@
   "apiError_badge_unknown": "Acreditación no reconocida.",
   "apiError_badge_scan_before_assignment": "Este escaneo es anterior a la asignación actual de la acreditación.",
   "apiError_team_member_busy": "Un miembro del equipo ya está activo en otra sala.",
+  "apiError_team_resting": "Alguien del equipo está descansando tras otra presentación.",
   "apiError_representative_limit_reached": "Esta empresa ha alcanzado su límite de representantes. Contacta con la organización.",
   "apiError_github_repo_already_linked": "Este repositorio ya está enlazado a otro proyecto.",
   "apiError_certificate_not_available": "Los certificados aún no están disponibles.",

@@ -186,3 +186,28 @@ export function formatEtaLine(wait: QueueWait, at: WaitClock, t: EtaTranslate) {
   const minutes = minutesLeft(wait, at.now);
   return eta && minutes && minutes <= MAX_ETA_MINUTES ? t("queueEtaLine", { eta }) : eta;
 }
+
+/** `rest_ends_at` on the waiting entries of the room and queue reads (H30). */
+export interface RestingEntry {
+  rest_ends_at?: string | null;
+}
+
+/** 0 when the team can be called. */
+export function restMinutesLeft(entry: RestingEntry, now: number): number {
+  if (!entry.rest_ends_at) return 0;
+  return Math.max(0, Math.ceil((Date.parse(entry.rest_ends_at) - now) / 60_000));
+}
+
+/**
+ * The team a screen may name as next: the first one not resting or, when all rest, the first whose
+ * rest ends, which is the one the queue calls.
+ */
+export function nextToCall<T extends RestingEntry>(waiting: readonly T[], now: number): T | null {
+  const rested = waiting.find((entry) => restMinutesLeft(entry, now) === 0);
+  if (rested) return rested;
+  const endOf = (entry: T) => Date.parse(entry.rest_ends_at ?? "");
+  return waiting.reduce<T | null>(
+    (soonest, entry) => (soonest && endOf(soonest) <= endOf(entry) ? soonest : entry),
+    null,
+  );
+}

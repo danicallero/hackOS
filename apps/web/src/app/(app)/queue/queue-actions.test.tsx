@@ -54,6 +54,7 @@ describe("running the queue of every room (H29, H30, H34)", () => {
           targetStatus: "called",
           roomId: 1,
           reason: "Queue operations: manually added to waiting room",
+          restConfirmed: false,
         },
       ],
     ],
@@ -183,6 +184,19 @@ describe("finding one team across the queues (H29, H31, H37)", () => {
       targetStatus: "called",
       roomId: 1,
     });
+  });
+
+  it("marks a resting team and asks before calling it (H30)", async () => {
+    await search(membership(21, { rest_ends_at: new Date(Date.now() + 110_000).toISOString() }));
+    await screen.shows(text("teamRestingMinutes", { count: 2 }));
+    screen.net.reply("POST /api/queue/entries/21/manual-call", () =>
+      apiFailure(409, "conflict", { code: "team_resting", members: [], minutesLeft: 2 }),
+    );
+    await screen.click("button", text("queueManualAdd"));
+    await screen.click("menuitem", "Room 1");
+    await screen.find("alertdialog", text("teamRestingTitle", { team: "Team 21" }));
+    await screen.click("button", text("cancel"));
+    expect(screen.net.requests("POST /api/queue/entries/21/manual-call")).toHaveLength(1);
   });
 
   it("offers disqualifying only to who administers the queue", async () => {
