@@ -74,11 +74,18 @@ export function dateFormat(
   };
 }
 
-/** "Ana, Brais e Carme". */
+function conjunction(locale: string, names: string[]): string {
+  if (locale.startsWith("gl")) return " e ";
+  if (locale.startsWith("es")) return /^h?i(?!e)/i.test(names.at(-1) ?? "") ? " e " : " y ";
+  return names.length > 2 ? ", and " : " and ";
+}
+
+/** "Ana, Brais e Carme". Hermes, the engine of the phone app, has no `Intl.ListFormat`. */
 export function joinNames(locale: string, names: string[]): string {
-  if (!missesGalician(locale, Intl.ListFormat))
-    return new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  const ListFormat: typeof Intl.ListFormat | undefined = Intl.ListFormat;
+  if (ListFormat && !missesGalician(locale, ListFormat))
+    return new ListFormat(locale, { type: "conjunction" }).format(names);
   return names.length < 2
     ? names.join("")
-    : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+    : `${names.slice(0, -1).join(", ")}${conjunction(locale, names)}${names.at(-1)}`;
 }

@@ -62,7 +62,7 @@ vi.mock("@/hooks/use-rsvp-settings", () => ({
   }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const t = (key: string) => key;
+const t = (key: string, values?: { language?: string }) => values?.language ?? key;
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -90,7 +90,7 @@ let onSubmit: ReturnType<
       values: ScheduleInput,
       owners: unknown[],
       rsvp?: { enabled: true; kinds: RsvpKind[] },
-    ) => Promise<{ id: number }>
+    ) => Promise<PublicScheduleItem>
   >
 >;
 
@@ -128,9 +128,9 @@ beforeEach(() => {
         values: ScheduleInput,
         owners: unknown[],
         rsvp?: { enabled: true; kinds: RsvpKind[] },
-      ) => Promise<{ id: number }>
+      ) => Promise<PublicScheduleItem>
     >()
-    .mockResolvedValue({ id: 1 });
+    .mockResolvedValue({ id: 1 } as PublicScheduleItem);
 });
 
 afterEach(() => {
@@ -216,7 +216,7 @@ describe("ScheduleFormModal writing language", () => {
     const user = userEvent.setup();
     await render(base);
     const menu = [...document.querySelectorAll("button")].find((button) =>
-      button.textContent?.startsWith("writingLanguage: "),
+      button.textContent?.startsWith("titleLabel, writingLanguage: "),
     );
     await act(async () => user.click(menu as HTMLButtonElement));
     const galician = [...document.querySelectorAll('[role="menuitemradio"]')].find((item) =>
