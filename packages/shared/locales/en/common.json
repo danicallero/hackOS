@@ -206,7 +206,7 @@
   "apiError_campaign_delivery_not_email": "This delivery isn't an email.",
   "apiError_campaign_email_test_recipient_refused": "You can only send tests to people with access to campaigns and a verified email.",
   "apiError_campaign_email_test_too_heavy": "The images in this email are too heavy for a test. The limit is {{maxMb}} MB per language.",
-  "apiError_campaign_audience_group_unavailable": "The audience uses a form or role that is no longer available. Choose another one.",
+  "apiError_campaign_audience_group_unavailable": "The recipients include a form, role or person that is no longer available. Remove it.",
   "apiError_campaign_delivery_sent": "This delivery has already been sent, so it can't be changed.",
   "apiError_campaign_send_recipients_changed": "The number of recipients has changed. Check it and confirm again.",
   "apiError_campaign_send_not_found": "This delivery hasn't been sent yet.",

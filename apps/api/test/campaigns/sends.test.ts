@@ -78,6 +78,27 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     expect(reason(saved)).toBe("campaign_audience_group_unavailable");
   });
 
+  it("goes to someone chosen by hand, but is not saved with an account that is closed", async () => {
+    const { headers, path } = await withEmail();
+    const { people } = await reachable(2);
+    const [person, closed] = people as [number, number];
+    await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = $1", [closed]);
+    const choose = (basedOn: number, userIds: number[]) =>
+      call(headers, "PATCH", path, {
+        basedOn,
+        audience: { version: 1, include: [{ type: "people", userIds }], exclude: [] },
+      });
+    const refused = await choose(2, [person, closed]);
+    expect([refused.statusCode, refused.json().error.details]).toEqual([
+      400,
+      { code: "campaign_audience_group_unavailable", userIds: [closed] },
+    ]);
+    expect((await choose(2, [person])).json()).toMatchObject({ revision: 3, problems: [] });
+    const senderHeaders = asUser(await createSender());
+    const seen = await call(senderHeaders, "GET", `${path}/recipients`);
+    expect(seen.json()).toMatchObject({ items: [{ name: "Person 0" }], total: 1 });
+  });
+
   it("does not change in the database while the email is approved", async () => {
     await withApprovedEmail();
     for (const change of [

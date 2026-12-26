@@ -6,6 +6,7 @@ import { z } from "zod";
 export const CAMPAIGN_AUDIENCE_VERSION = 1;
 export const CAMPAIGN_AUDIENCE_MAX_GROUPS = 10;
 export const CAMPAIGN_AUDIENCE_MAX_IDS = 20;
+export const CAMPAIGN_AUDIENCE_MAX_PEOPLE = 100;
 
 /** H14: the states an applicant sees. A decision that was not sent yet counts as `review`. */
 export const CAMPAIGN_AUDIENCE_APPLICATION_STATUSES = [
@@ -32,7 +33,8 @@ function choices<T extends z.ZodType>(item: T, max: number) {
     .refine((values) => new Set(values).size === values.length, { message: "Must not repeat" });
 }
 
-const ids = choices(z.number().int().positive().max(MAX_INT4), CAMPAIGN_AUDIENCE_MAX_IDS);
+const id = z.number().int().positive().max(MAX_INT4);
+const ids = choices(id, CAMPAIGN_AUDIENCE_MAX_IDS);
 
 const groupSchema = z.discriminatedUnion("type", [
   z
@@ -54,6 +56,9 @@ const groupSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("role"), roleIds: ids }).strict(),
   z.object({ type: z.literal("sponsor_company") }).strict(),
   z.object({ type: z.literal("checked_in") }).strict(),
+  z
+    .object({ type: z.literal("people"), userIds: choices(id, CAMPAIGN_AUDIENCE_MAX_PEOPLE) })
+    .strict(),
 ]);
 
 /**
@@ -99,10 +104,21 @@ export interface CampaignAudienceRange {
 export interface CampaignAudienceCount {
   recipients: CampaignAudienceRange;
   leftOut: Record<CampaignAudienceLeftOutReason, CampaignAudienceRange>;
-  /** Chosen groups with too few people to count: no number here takes them into account. */
+  /**
+   * Chosen groups with too few people to count: no number here takes them into account. People
+   * chosen by hand are not in the numbers either, however many they are.
+   */
   smallGroups: number;
   /** True: people without consent for promotional email are in `leftOut`, not in `recipients`. */
   promotionalConsentApplied: boolean;
+}
+
+/** Someone to choose by hand. The address tells apart two people with the same name. */
+export interface CampaignAudiencePerson {
+  id: number;
+  name: string | null;
+  surname: string | null;
+  email: string;
 }
 
 export interface CampaignAudienceOptions {

@@ -6,8 +6,10 @@ import { requireCapability } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { campaignAudienceOptions, countCampaignAudience } from "./audience.js";
-import { actorOf, canRead, canWrite } from "./route-access.js";
+import { findAudiencePeople } from "./audience-people.js";
+import { actorOf, canRead, canSeeSend, canWrite } from "./route-access.js";
 import {
+  audiencePeopleQuery,
   campaignListQuery,
   campaignParams,
   createCampaignBody,
@@ -127,6 +129,25 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
     async (req) => campaignAudienceOptions(actorOf(req), req.params.id),
   );
 
+  r.get(
+    "/api/campaigns/:id/audience/people",
+    {
+      ...canSeeSend,
+      preHandler: [
+        canSeeSend.preHandler,
+        rateLimitGuard("campaign-audience-people", { windowSeconds: 60, max: 120 }, keyByUser),
+      ],
+      schema: {
+        params: campaignParams,
+        querystring: audiencePeopleQuery,
+        summary: "Find people to choose by hand for an email",
+        description:
+          "Active accounts to put in a `people` group of an audience, by name, surname or address (`q`, any order and without accents, up to 20), or the ones in `ids`, separated by commas, to name the people of a saved audience. An id that is missing from the answer is no longer available. It needs the permission to send, like seeing who receives an email. It does not say who agreed to promotional email: whoever did not gets nothing even when chosen by hand. A review account's campaign only finds review accounts. 120 a minute per person (H51, H54, #1420).",
+      },
+    },
+    async (req) => findAudiencePeople(actorOf(req), req.params.id, req.query),
+  );
+
   r.post(
     "/api/campaigns/:id/audience/count",
     {
@@ -144,7 +165,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: campaignAudienceSchema,
         summary: "Count an email audience",
         description:
-          "How many people an audience reaches: everyone in at least one `include` group, minus everyone in any `exclude` group, limited to `languages` when given. It stores nothing. Each number is a range of five (`from` and `to`, both included), never names or addresses. A chosen form state, role or kind with fewer than five people is left out of every number and only counted in `smallGroups`. `leftOut` tells why people get no email. People who have not agreed to promotional email are left out as `no_consent`. An application decision that was not sent yet counts as `review`. A form or role that is not available answers 400 `campaign_audience_group_unavailable`. Limited to 30 requests per minute and person (H54, #1420).",
+          "How many people an audience reaches: everyone in at least one `include` group, minus everyone in any `exclude` group, limited to `languages` when given. It stores nothing. Each number is a range of five (`from` and `to`, both included), never names or addresses. A chosen form state, role or kind with fewer than five people is left out of every number and only counted in `smallGroups`. People chosen by hand are never in the numbers. `leftOut` tells why people get no email. People who have not agreed to promotional email are left out as `no_consent`. An application decision that was not sent yet counts as `review`. A form or role that is not available answers 400 `campaign_audience_group_unavailable`. Limited to 30 requests per minute and person (H54, #1420).",
       },
     },
     async (req) => countCampaignAudience(actorOf(req), req.params.id, req.body),

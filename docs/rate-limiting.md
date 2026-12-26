@@ -51,6 +51,7 @@ whether the route is Better Auth's own or this app's.
 | one-click unsubscribe | `POST /api/unsubscribe/:token` | 10/min per link; 600/min per IP | SHA-256 of the token; client IP | fixed: mail providers send every request from a few addresses (#1420) |
 | sns-certificate | `POST /api/campaigns/email-events`, only when it has to download a certificate from Amazon | 10/min, then 503 | client IP | fixed: events come in bursts from few addresses and are not limited themselves (#1420) |
 | diary-scan | `POST /api/me/diary/scan` | 20/min | authenticated user id | fixed — caps badge UID enumeration through the attendee event diary (#935, [`diary.md`](./diary.md)) |
+| campaign audience people | `GET /api/campaigns/:id/audience/people` | 120/min | authenticated user id | fixed: one search per pause while typing (H51, #1420) |
 | campaign audience count | `POST /api/campaigns/:id/audience/count` | 30/min | authenticated user id | fixed: with the ranges of [`campaigns.md`](./campaigns.md), it limits comparing counts to learn about one person (H54, #1420) |
 | project invitation | `POST /api/me/projects/:id/invites` | 10 attempts/10min; one invitation per recipient/min | inviter; inviter and resolved recipient | fixed — successful idempotent replays do not consume the budget |
 | campaign email preview | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | 30/min | authenticated user id | fixed — reading a hostile body can take a second (H52, #1420) |

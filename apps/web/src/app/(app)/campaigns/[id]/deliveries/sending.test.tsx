@@ -1,4 +1,7 @@
-import type { CampaignAudienceCount } from "@hackos/shared/campaign-audience";
+import type {
+  CampaignAudienceCount,
+  CampaignAudiencePerson,
+} from "@hackos/shared/campaign-audience";
 import type {
   CampaignRecipientPage,
   CampaignScheduledSend,
@@ -84,12 +87,16 @@ const sendOf = (changes: Partial<CampaignSend> = {}): CampaignSend => ({
   ...changes,
 });
 
+const iria = { id: 31, name: "Iria", surname: "Castro", email: "iria@example.com" };
+const brais = { id: 32, name: "Brais", surname: null, email: "brais@example.com" };
+
 const stored = {
   campaign: campaign(),
   delivery: approved(),
   count: counted(),
   recipients: recipients(121) as CampaignRecipientPage | ApiError,
   send: sendOf(),
+  people: [iria] as CampaignAudiencePerson[] | ApiError,
 };
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
@@ -102,6 +109,10 @@ function answer(path: string): unknown {
   if (path.endsWith("/deliveries/5")) return stored.delivery;
   if (path.endsWith("/audience/options")) {
     return { applications: [{ id: 2, name: "Hackers" }], roles: [{ id: 3, name: "Volunteer" }] };
+  }
+  if (path.endsWith("/audience/people")) {
+    if (stored.people instanceof ApiError) throw stored.people;
+    return { items: stored.people };
   }
   if (path.endsWith("/recipients")) {
     if (stored.recipients instanceof ApiError) throw stored.recipients;
@@ -130,6 +141,7 @@ beforeEach(() => {
     count: counted(),
     recipients: recipients(121),
     send: sendOf(),
+    people: [iria],
   });
   get.mockImplementation((async (path: string) => answer(path)) as typeof api.get);
   answerPost = () => stored.delivery;
@@ -207,6 +219,78 @@ describe("who an email is for (#1420)", () => {
     shows("campaignAudienceGone");
     await press("removeItemLabel campaignAudience_role");
     hides("campaignDeliveryProblem_audience_unavailable");
+  });
+
+  const byHand = (...userIds: number[]) => ({
+    audience: { ...audience, include: [{ type: "people" as const, userIds }] },
+  });
+  const names = () => get.mock.calls.filter(([path]) => path.endsWith("/audience/people"));
+
+  it("can be people chosen one by one, who are not counted", async () => {
+    stored.delivery = delivery(undefined, { audience: null });
+    await open();
+    await press("campaignAudienceAddInclude");
+    await choose("menuitem", "campaignAudience_people");
+    await choose("combobox", "campaignAudience_people");
+    shows("typeToSearchUsers");
+    await act(async () => person.user.keyboard("iria"));
+    await vi.waitFor(() => shows("Iria Castro, iria@example.com"));
+    expect(names().map(([, options]) => options?.query)).toEqual([{ q: "iria" }]);
+    await choose("option", "Iria Castro, iria@example.com");
+    shows("iria@example.com");
+    expect(posts("/audience/count")).toHaveLength(0);
+    patch.mockResolvedValue(delivery(undefined, { ...byHand(31), revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, ...byHand(31) });
+    expect(names()).toHaveLength(1);
+  });
+
+  it("names who was chosen, says who is gone and lets each one be removed", async () => {
+    stored.people = [iria, brais];
+    stored.delivery = delivery(undefined, byHand(31, 32, 33));
+    await open();
+    expect(names()[0]?.[1]?.query).toEqual({ ids: "31,32,33" });
+    shows("Iria Castro");
+    await press("removeItemLabel campaignAudienceGone");
+    await press("removeItemLabel Iria Castro");
+    patch.mockResolvedValue(delivery(undefined, { ...byHand(32), revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, ...byHand(32) });
+  });
+
+  it("says that the people chosen by hand are apart from the number", async () => {
+    stored.delivery = delivery(undefined, {
+      audience: { ...audience, exclude: [{ type: "people", userIds: [31] }] },
+    });
+    await open();
+    shows("campaignAudiencePeopleApart 1");
+  });
+
+  it("only tells how many they are to someone who cannot send", async () => {
+    can(CAMPAIGNS_READ, CAMPAIGNS_WRITE);
+    stored.delivery = delivery(undefined, byHand(31, 32));
+    await open();
+    shows("campaignAudiencePeople 2");
+    expect(names()).toHaveLength(0);
+    await press("removeItemLabel campaignAudience_people");
+    await press("campaignAudienceAddInclude");
+    expect(queryByRole(document.body, "menuitem", { name: "campaignAudience_people" })).toBeNull();
+  });
+
+  it("names them in an approved email", async () => {
+    stored.delivery = approved(undefined, byHand(31));
+    await open();
+    shows("Iria Castro");
+  });
+
+  it("says when their names cannot be read, and reads them again", async () => {
+    stored.people = new ApiError(500, "internal", "raw");
+    stored.delivery = approved(undefined, byHand(31));
+    await open();
+    hides("Iria Castro");
+    stored.people = [iria];
+    await press("retry");
+    shows("Iria Castro");
   });
 
   it("is only read once the email is approved", async () => {

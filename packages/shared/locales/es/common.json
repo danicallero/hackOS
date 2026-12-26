@@ -206,7 +206,7 @@
   "apiError_campaign_delivery_not_email": "Esta entrega no es un correo.",
   "apiError_campaign_email_test_recipient_refused": "Solo puedes enviar pruebas a personas con acceso a campañas y el correo verificado.",
   "apiError_campaign_email_test_too_heavy": "Las imágenes de este correo pesan demasiado para una prueba. El máximo es {{maxMb}} MB por idioma.",
-  "apiError_campaign_audience_group_unavailable": "La audiencia usa un formulario o un rol que ya no está disponible. Elige otro.",
+  "apiError_campaign_audience_group_unavailable": "Los destinatarios incluyen un formulario, un rol o una persona que ya no está disponible. Quítalo.",
   "apiError_campaign_delivery_sent": "Esta entrega ya se ha enviado, así que no se puede cambiar.",
   "apiError_campaign_send_recipients_changed": "El número de destinatarios ha cambiado. Revísalo y confirma otra vez.",
   "apiError_campaign_send_not_found": "Esta entrega todavía no se ha enviado.",

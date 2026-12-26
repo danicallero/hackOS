@@ -20,14 +20,17 @@ import {
   optionName,
 } from "@/lib/campaign-audience-copy";
 import { useLocale } from "@/lib/i18n";
+import { AudiencePeople } from "./audience-people";
 
 /** One group of an audience, with what it is made of. */
 export function AudienceGroup({
+  campaignId,
   group,
   options,
   onChange,
   onRemove,
 }: {
+  campaignId: number;
   group: CampaignAudienceGroup;
   options: CampaignAudienceOptions;
   onChange: (group: CampaignAudienceGroup) => void;
@@ -40,16 +43,17 @@ export function AudienceGroup({
   return (
     <div className="flex items-start gap-3 px-1 py-2.5">
       <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-        <p className="flex min-h-control items-center type-subheading">{name}</p>
+        <p className="flex min-h-control items-center self-start type-subheading">{name}</p>
         <div className="grid min-w-0 gap-2">
           <GroupChoices
+            campaignId={campaignId}
             group={group}
             options={options}
             name={name}
             describedBy={flaw ? id : undefined}
             onChange={onChange}
           />
-          {flaw && <FieldError id={id}>{groupFlawText(flaw, t)}</FieldError>}
+          {flaw && <FieldError id={id}>{groupFlawText(flaw, group, t)}</FieldError>}
         </div>
       </div>
       <IconButton variant="ghost" label={t("removeItemLabel", { name })} onClick={onRemove}>
@@ -60,12 +64,14 @@ export function AudienceGroup({
 }
 
 function GroupChoices({
+  campaignId,
   group,
   options,
   name,
   describedBy,
   onChange,
 }: {
+  campaignId: number;
   group: CampaignAudienceGroup;
   options: CampaignAudienceOptions;
   name: string;
@@ -128,6 +134,16 @@ function GroupChoices({
           options={options.roles}
           value={group.roleIds}
           onChange={(roleIds) => onChange({ ...group, roleIds })}
+        />
+      );
+    case "people":
+      return (
+        <AudiencePeople
+          {...field}
+          label={name}
+          campaignId={campaignId}
+          userIds={group.userIds}
+          onChange={(userIds) => onChange({ ...group, userIds })}
         />
       );
     default:

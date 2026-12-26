@@ -45,6 +45,7 @@ interface SingleGroup {
   id?: number;
   kind?: string;
   statuses?: string[];
+  people?: number[];
 }
 
 /** `g` is the chosen group and `$2` the campaign's edition. */
@@ -56,6 +57,8 @@ const MEMBERS_SQL: Record<GroupType, string> = {
   sponsor_company: `JOIN enterprises e ON e.event_key = $2
       JOIN sponsors k ON k.enterprise_id = e.id AND k.user_id IS NOT NULL`,
   checked_in: `JOIN check_in_logs k ON k.event_key = $2 AND k.user_id IS NOT NULL`,
+  // The edition does not matter here, but Postgres refuses a parameter that no query names.
+  people: "JOIN LATERAL unnest(g.people) AS k(user_id) ON $2::text IS NOT NULL",
 };
 
 const ADDRESS_SQL = "lower(btrim(u.email))";
@@ -87,6 +90,8 @@ function singleGroups(group: CampaignAudienceGroup): SingleGroup[] {
           statuses: RESPONSE_STATUSES.filter((stored) => maskStatus(stored) === status),
         })),
       );
+    case "people":
+      return [{ type: group.type, people: group.userIds }];
     default:
       return [{ type: group.type }];
   }
@@ -104,10 +109,12 @@ function audienceQuery(scope: AudienceScope, audience: CampaignAudience, counted
   );
   const sql = `WITH groups AS (
     SELECT * FROM jsonb_to_recordset($1::jsonb)
-      AS g(n int, excluded boolean, type text, id int, kind text, statuses text[])
+      AS g(n int, excluded boolean, type text, id int, kind text, statuses text[], people int[])
   ), members AS MATERIALIZED (${members.join(" UNION ALL ")}
   ), large_groups AS (
+    -- H54: never a list chosen by hand. Four people who agreed and a fifth would tell if they did.
     SELECT m.n FROM members m JOIN users u ON u.id = m.user_id AND u.is_test_account = $3
+      JOIN groups g ON g.n = m.n AND g.type <> 'people'
      GROUP BY m.n HAVING count(DISTINCT m.user_id) >= ${CAMPAIGN_AUDIENCE_COUNT_STEP}
   ), chosen AS (
     SELECT * FROM members ${counted === "large" ? "WHERE n IN (SELECT n FROM large_groups)" : ""}
@@ -301,7 +308,8 @@ export async function countCampaignAudience(
     Record<CampaignAudienceLeftOutReason | "recipients" | "small_groups", number>
   >(
     `${sql} SELECT ${COUNTS_SQL},
-       ((SELECT count(*) FROM groups) - (SELECT count(*) FROM large_groups))::int AS small_groups
+       ((SELECT count(*) FROM groups WHERE type <> 'people')
+         - (SELECT count(*) FROM large_groups))::int AS small_groups
       FROM resolved`,
     params,
   );

@@ -525,7 +525,8 @@ Once there is one, `changeDelivery` refuses any change with `campaign_delivery_s
 ## Email audience
 
 Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
-`version: 1`) that names groups of people, never people or SQL. Today it can be
+`version: 1`) that names groups of people, and people chosen one by one by account id, never
+addresses or SQL. Today it can be
 built, counted and saved in an email delivery (table `campaign_delivery_audiences`,
 migration `1018_campaign_sends.sql`): `audience` in the same `PATCH` as the rest, or
 null to take it away. Changing it drops the approval, and the database refuses a change
@@ -556,6 +557,7 @@ an error and never means everyone.
 | `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
 | `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
 | `checked_in` | People accredited at the event | `check_in_logs` |
+| `people` | The accounts in `userIds`, up to 100, whatever they are in the edition | `users` |
 
 - A decision that was not sent yet counts as `review` (H14), so neither an email
   nor a count reveals it.
@@ -564,6 +566,11 @@ an error and never means everyone.
   `campaign_audience_group_unavailable`, also when the audience is resolved
   later. It is never skipped: skipping an excluded group would email its people.
 - Everything is read in the campaign's edition.
+- **People chosen by hand** follow every rule of the others: without consent they get nothing, and
+  exclude wins. `GET …/audience/people` finds them by name or address and needs `campaigns:send`,
+  because it shows who somebody is. Whoever can only edit sees how many there are and can remove them
+  all. Saving refuses an account that is closed or on the other side of the review accounts; one
+  that is closed later gets nothing.
 
 Each person appears once, and each address once (lower case, trimmed). An
 address is left out when any of its accounts is excluded. People in the audience
@@ -597,6 +604,8 @@ addresses. So that it says nothing about one person:
   five people is ignored in every number, included or excluded, and reported only
   as `smallGroups`. Otherwise, excluding the role of one known person and
   comparing two counts would tell whether they were rejected.
+- People chosen by hand are never in the numbers, even when they are more than five: four who
+  agreed to promotional email and a fifth would tell whether the fifth did.
 - It is limited to 30 requests per minute and person.
 
 The recipients of a send are exact and do take small groups into account. So exact

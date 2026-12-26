@@ -4,6 +4,7 @@ import type { CampaignDelivery, CampaignDeliveryDetail } from "@hackos/shared/ca
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { assertGroupsAvailable, readScope } from "./audience.js";
+import { assertPeopleAvailable } from "./audience-people.js";
 import { deliveryNotEmail } from "./delivery-errors.js";
 
 export async function readAudience(
@@ -33,7 +34,9 @@ export async function saveAudience(
   audience: CampaignAudience | null,
 ): Promise<void> {
   if (audience) {
-    await assertGroupsAvailable(client, await readScope(client, campaignId), audience);
+    const scope = await readScope(client, campaignId);
+    await assertGroupsAvailable(client, scope, audience);
+    await assertPeopleAvailable(client, scope, audience);
   }
   await client.query("DELETE FROM campaign_delivery_audiences WHERE delivery_id = $1", [id]);
   if (!audience) return;

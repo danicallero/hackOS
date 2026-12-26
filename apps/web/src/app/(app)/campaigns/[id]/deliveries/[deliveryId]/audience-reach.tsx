@@ -9,7 +9,7 @@ import { FigureList } from "@/components/common/figure-list";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { audienceApi, audienceCountKey } from "@/lib/campaign-audience";
+import { audienceApi, audienceCountKey, chosenByHand } from "@/lib/campaign-audience";
 import { leftOutText, rangeText } from "@/lib/campaign-audience-copy";
 import { useLocale } from "@/lib/i18n";
 
@@ -49,6 +49,7 @@ export function AudienceReach({
     );
   }
   const { recipients, leftOut, smallGroups } = current;
+  const byHand = chosenByHand([...audience.include, ...audience.exclude]);
   const reasons = CAMPAIGN_AUDIENCE_LEFT_OUT_REASONS.filter((reason) => leftOut[reason].from > 0);
   return (
     <div className="space-y-2">
@@ -60,6 +61,11 @@ export function AudienceReach({
       {smallGroups > 0 && (
         <p className="type-meta text-pretty">
           {t("campaignAudienceSmallGroups", { count: smallGroups })}
+        </p>
+      )}
+      {byHand > 0 && (
+        <p className="type-meta text-pretty">
+          {t("campaignAudiencePeopleApart", { count: byHand })}
         </p>
       )}
       {reasons.length > 0 && (

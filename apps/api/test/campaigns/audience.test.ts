@@ -222,6 +222,11 @@ describe("campaign audience: who is in it (H51, #1420)", () => {
       { version: 1, include: [{ type: "application", applicationIds: [1] }] },
       { version: 1, include: [{ type: "role", roleIds: [] }] },
       { version: 1, include: [{ type: "everyone" }] },
+      { version: 1, include: [{ type: "people", userIds: [] }] },
+      {
+        version: 1,
+        include: [{ type: "people", userIds: Array.from({ length: 101 }, (_, n) => n + 1) }],
+      },
       { version: 1, include: [{ type: "dietary", ids: [1] }] },
       { version: 1, include: [{ ...good, email: "ana@example.com" }] },
       { version: 1, include: [good], languages: [] },
@@ -394,6 +399,72 @@ describe("campaign audience: what a count tells (H54, #1420)", () => {
       expect((await count(asUser(reader), campaign, audience)).statusCode).toBe(200);
     }
     expect((await count(asUser(reader), campaign, audience)).statusCode).toBe(429);
+  });
+});
+
+describe("campaign audience: people chosen by hand (H51, H54, #1420)", () => {
+  const chosen = (...userIds: number[]): CampaignAudienceGroup => ({ type: "people", userIds });
+  const createDirector = () =>
+    createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ, CAPABILITIES.CAMPAIGNS_SEND]);
+  async function find(headers: Record<string, string>, campaign: number, query: string) {
+    const url = `/api/campaigns/${campaign}/audience/people?${query}`;
+    return (await getApp()).inject({ method: "GET", url, headers });
+  }
+
+  it("adds and takes out those people, with the rules of everybody else", async () => {
+    const campaign = await campaignOf(await createReader());
+    const roleId = await createRole();
+    const [first, second, third] = (await withRole(3, roleId)) as [number, number, number];
+    const outsider = await createReachable();
+    const silent = await createUser();
+    const role: CampaignAudienceGroup = { type: "role", roleIds: [roleId] };
+    const audience = audienceOf([role, chosen(outsider, silent, first)], {
+      exclude: [chosen(third)],
+    });
+    expect(await recipientIds(campaign, audience)).toEqual([first, second, outsider]);
+    expect(await recipientIds(campaign, audienceOf([chosen(outsider)]))).toEqual([outsider]);
+  });
+
+  it("never counts them, so the numbers do not tell who agreed", async () => {
+    const reader = await createReader();
+    const campaign = await campaignOf(reader);
+    const roleId = await createRole();
+    await withRole(6, roleId);
+    const others = await people(9);
+    const role: CampaignAudienceGroup = { type: "role", roleIds: [roleId] };
+    const ask = async (audience: CampaignAudience) =>
+      (await count(asUser(reader), campaign, audience)).json();
+    const alone = await ask(audienceOf([role]));
+    expect(alone).toMatchObject({ recipients: { from: 5, to: 9 }, smallGroups: 0 });
+    expect(await ask(audienceOf([role, chosen(...others)]))).toEqual(alone);
+    expect(await ask(audienceOf([chosen(...others)]))).toMatchObject({ recipients: none });
+  });
+
+  it("finds them by name or address, in any order and without accents", async () => {
+    const director = await createDirector();
+    const campaign = await campaignOf(director);
+    const ana = await createUser({ name: "Ana", email: "ana@example.com" });
+    await pool.query("UPDATE users SET surname = 'Pérez' WHERE id = $1", [ana]);
+    const closed = await createUser({ name: "Ana closed" });
+    const review = await createUser({ name: "Ana review" });
+    await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = $1", [closed]);
+    await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [review]);
+    const person = { id: ana, name: "Ana", surname: "Pérez", email: "ana@example.com" };
+    for (const query of ["q=perez%20ana", "q=ANA", "q=ana@example", `ids=${closed},${ana}`]) {
+      const res = await find(asUser(director), campaign, query);
+      expect(res.json(), query).toEqual({ items: [person] });
+    }
+    for (const query of ["", "q=a", "q=%20%20", "ids=x", "ids=99999999999", "q=ana&ids=1"]) {
+      expect((await find(asUser(director), campaign, query)).statusCode, query).toBe(400);
+    }
+  });
+
+  it("only names people for whoever can send", async () => {
+    const [reader, director] = [await createReader(), await createDirector()];
+    const campaign = await campaignOf(director);
+    expect((await find({}, campaign, "q=ana")).statusCode).toBe(401);
+    expect((await find(asUser(reader), campaign, "q=ana")).statusCode).toBe(403);
+    expect((await find(asUser(director), campaign + 1, "q=ana")).statusCode).toBe(404);
   });
 });
 
