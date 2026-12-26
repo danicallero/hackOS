@@ -1,0 +1,419 @@
+# Campaigns (#1420)
+
+A campaign groups the communication work for one goal of an edition: posts,
+videos, screens and email. The epic is #1420; it has no story of its own. The
+audit follows H53 and account removal follows H54.
+
+Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
+`packages/shared/src/campaigns.ts`. Tests: `apps/api/test/campaigns/`. Web:
+`apps/web/src/app/(app)/campaigns/`.
+
+## Shared model
+
+| Concept | What it is | State |
+|---|---|---|
+| **Campaign** | Name, objective and status, in one edition. Channels are optional and independent: a campaign can be email only, posts only or any mix | **Exists** |
+| **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
+| **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
+| **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
+| **Delivery** | An explicit choice of one content version and its assets for one destination (a social channel, a screen or an email audience) | Planned, not in the database |
+
+Rules the planned parts follow:
+
+- Generating, approving, scheduling and sending are different states of
+  different records. None of them is a campaign status.
+- A delivery pins exact versions. Rendering a piece again never changes a
+  delivery that was already approved or scheduled.
+- An email audience belongs to its delivery and is private; it is never treated
+  like a public channel or screen.
+- Every record belongs to a campaign, takes its edition from it and cannot be
+  reached from another edition.
+
+The rest of this page describes what exists today.
+
+## Campaign
+
+Table `campaigns` (migration `1009_campaigns.sql`).
+
+| Field | Rule |
+|---|---|
+| `name` | Required, up to 120 characters, one line. Not unique: the id tells two campaigns apart |
+| `objective` | Optional, up to 2000 characters. Blank is stored as null |
+| `status` | `active` or `archived` |
+| `event_key` | The edition viewed when it was created; it never changes |
+| `created_by` | Who created it. Internal: responses do not include it |
+
+```text
+active --archive--> archived
+active <--restore-- archived
+```
+
+Archiving hides nothing and deletes nothing: the campaign stays readable and
+listed (`status=active` leaves it out), and becomes read-only until someone
+restores it. There is no delete.
+
+## Piece
+
+Tables `campaign_pieces` and `campaign_piece_versions` (migration
+`1010_campaign_pieces.sql`). A piece has a name, a template, a status and the
+number of its latest version. Its content lives only in the versions.
+
+| Field | Rule |
+|---|---|
+| `name` | Same rule as a campaign's name. It labels the piece for the team and is in no version, so renaming it saves none |
+| `templateId` | Chosen on creation and never changed: another template takes other fields, so it is another piece |
+| `status` | `active` or `archived`, with the same archive and restore as a campaign. An archived piece keeps its versions and refuses new ones |
+| `latestVersion` | Starts at 1 and grows by one with each save, without gaps |
+
+### Versions
+
+A version keeps its number, the template and the template version it was written
+for, the content, its author and its date. It is never edited: a database trigger
+refuses it, and only the author can be cleared (H54). Deliveries and renders can
+point at a version and always find the same content.
+
+Saving sends the whole content and `basedOn`, the version the edit started from:
+
+- `basedOn` is the latest version: the content becomes the next version (201).
+- Someone saved in between: 409 `campaign_piece_changed` with `latestVersion`.
+  Nothing is saved or merged.
+- The content and the template version are the latest version's: 200, and nothing
+  is saved or audited. The order of the names does not count as a change.
+
+To go back to an old version, read it and save its content as a new one.
+
+### Content
+
+```json
+{
+  "es": { "fields": { "headline": "Bienvenida" }, "images": { "logo": 7 } },
+  "gl": { "fields": { "headline": "Benvida" }, "images": {} }
+}
+```
+
+Each language is a complete input for the template: text fields and images, both
+by name. The format and the output (PNG or MP4) belong to a render, not to the
+content.
+
+The API stores this without knowing the templates. It checks only general limits:
+at least one language, up to 30 names of each kind per language, names of 64
+characters (letters, digits, `-` and `_`) and texts of 2000. A blank field is left
+out. **Two things are not checked on save, but when a render is asked for:**
+
+- that the names, lengths and template version are the ones the template takes;
+- that each image id is an uploaded image of the same campaign. The id is only a
+  number here: never read an asset by it without that check.
+
+### Missing languages
+
+No language falls back to another. A version read from the API includes `missing`:
+each language without a variant, or without a field or image that another language
+has. It informs and does not block, because a field can be meant for one language
+only. A language without a variant cannot be rendered or sent. Using another
+language's text instead is an edit: someone copies it and saves a version.
+`missingCampaignPieceContent` in `packages/shared/src/campaigns.ts` computes it for
+the API and the web.
+
+## Asset
+
+Table `campaign_assets` (migration `1011_campaign_assets.sql`). An image or video
+that belongs to one campaign. `origin` is `uploaded` for a file made outside
+hackOS and `generated` for a [rendered piece](#render).
+
+| Field | Rule |
+|---|---|
+| `kind`, `mimeType` | `image` (PNG, JPEG or WebP) or `video` (MP4), taken from the bytes |
+| `sizeBytes` | Up to 5 MB for an image, the limit of every other upload, and up to 100 MB for a video (`CAMPAIGN_VIDEO_MAX_MB`) |
+| `width`, `height` | In pixels, as the file is seen: a turned photo or phone video has them already swapped |
+| `durationMs` | Videos only |
+| `sha256` | Of the stored bytes, which are never changed or compressed |
+| `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
+| `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
+
+### Uploading
+
+`POST /api/campaigns/:id/assets` takes one multipart file. The bytes go through the
+API, like every other upload: the bucket is never reachable from the browser.
+
+1. The campaign is checked before reading the file, and locked only at the end, so
+   a slow upload does not block anyone else's changes.
+2. The first bytes decide the type and its limit. The file name and the type the
+   browser declares are ignored. SVG, HTML, GIF, QuickTime and HEIC are refused.
+3. The file goes to storage in parts of 8 MB (S3 multipart upload), so a video is
+   never whole in memory. An image is, up to its 5 MB. Until the last step the
+   object does not exist and nothing can read it.
+4. The image header, or the MP4's description of its tracks
+   (`apps/api/src/lib/mp4.ts`), gives the size and duration. An MP4 that is cut
+   short, or has no video track, size or duration, is refused. The frames are not
+   decoded, so a file with damaged frames is accepted.
+5. With the campaign locked, the row and the audit entry are written, the object is
+   completed and the transaction commits.
+
+If the upload fails or is cut at any point, the parts are discarded and the same
+`Idempotency-Key` can be used again. If completing or committing fails, the object
+is deleted unless its row was saved. A process that dies halfway leaves unfinished
+parts, which MinIO deletes after a day. If it dies between completing the object
+and the commit, the object stays without a row, private, until the same request is
+retried or the campaign is deleted.
+
+Any proxy in front of the API must accept a body slightly over 100 MB. The Caddy
+service in `deploy/docker-compose.yml` sets no limit.
+
+### Reading
+
+`GET /api/campaigns/:id/assets/:assetId/file` checks `campaigns:read`, the edition
+and the campaign on every request; there is no public or signed address. Objects
+live under `campaigns/<campaign id>/`, a private prefix of the bucket. The answer
+has the stored type with `nosniff`, a `sandbox` policy and
+`Content-Disposition: attachment`: `<img>` and `<video>` show it, and opening its
+address downloads it, so a file never runs as a page of the API's origin. One
+`Range` is supported, for moving through a video.
+
+### Archiving and deleting
+
+A file that any version of a piece of its campaign uses, even an old one, cannot be
+deleted: 409 `campaign_asset_in_use`. The version must render the same later, and
+deliveries can point at it. Archiving is always possible and changes no version. A
+file that no version uses is deleted for good, row and object, so a wrong or private
+file can be taken back. If storage fails, the row stays and deleting can be retried.
+
+## Render
+
+Table `campaign_renders` (migration `1012_campaign_renders.sql`). A row is one file asked
+for from one version of a piece, in one language, format and output, and also the job that
+makes it. `POST …/versions/:number/renders` writes the rows and answers 202; the `worker`
+process makes them in the background (`render-worker.ts`) by calling the
+[render worker](./campaign-render.md#render-worker), and the web follows them.
+
+```text
+queued --accepted by the render worker--> running --> succeeded, with its asset
+   ^-- waits, or a try broke --------------/  \--> failed, with a reason
+queued or running --cancel, archive, closed edition--> canceled
+```
+
+### Before it is queued
+
+Every language, format and output of the request is checked together, and nothing is
+queued unless all of it can be made. `campaign_render_invalid` lists each problem with its
+language, its part (`language`, `field` or `image`), its name and its reason: `missing`,
+`unknown`, `too_long`, `not_allowed`, `not_number`, `not_found`, `not_image`, `not_uploaded` (a rendered
+file cannot be the image of another piece), `too_many_pixels` or `not_public`.
+
+What each template takes comes from `packages/shared/src/campaign-templates.ts`, which the
+renderer uses too, so the API needs neither Chrome nor the templates. A version saved for
+another version of its template is refused with `campaign_template_changed`: drawing it
+would silently give another image. Someone opens the piece, looks at it and saves it.
+
+### Asking twice
+
+Asking for a file that is queued or running returns the same render, whoever asks. So does
+asking for one that is already made while its asset is active: the version never changes
+and the template version is the same, so a new file would show the same thing and take
+minutes of the only render worker. To make it again, for instance after new brand art,
+archive or delete its asset first. A failed or canceled render is made again by asking.
+
+### The worker
+
+- **One worker per render.** It leases the row for 60 s with a token and renews it every
+  2 s. Whatever it writes needs that token, so a cancel, a lost lease or a deleted campaign
+  leave it without effect, and it hangs up, which kills the render on the other side.
+- **Restarts.** A worker that stops hands its render back at once. One that dies loses it
+  when the lease ends: if the render had started, that counts as a try.
+- **What does not count as a try:** the render worker being busy, not ready, stopping or
+  out of reach, or having another secret. The render waits what `Retry-After` says, up to
+  5 minutes, or 30 s.
+- **What does:** a cut connection, 30 s of silence, a 500 or a file whose size or SHA-256
+  is not the announced one. After 30 s and 60 s it tries again; the third one fails it.
+- **What fails it at once:** a refusal (422), a timeout, an image that is
+  no longer stored, and a template with another version in the render worker, which happens
+  while only one of the two images is deployed.
+- **The file** goes to storage in parts and appears together with its row, as uploads do.
+  Its key belongs to the render, so a worker that dies in between leaves nothing that the
+  next try does not replace. The asset has `origin` `generated` and keeps the author.
+  `made_with` keeps the brand files with their hashes and the engine version.
+- **Turns.** The next render is of whoever was served longest ago, so a long list delays the
+  others by one render each. A person can have 72 pending, two pieces in everything.
+
+`error` holds a reason with its copy in the three languages: why it failed or was canceled,
+or what a queued one is waiting for.
+
+### Results and names (H60, H18)
+
+A piece that tells a result, or who is in a team, is checked against what an anonymous
+visitor can see (`public-results.ts`): when it is asked for, when its turn comes and each
+time its file is downloaded. The project has to be a published winner, with that position
+if the piece gives one and a prize that is part of the challenge's title; `members` can only
+hold the names each person shows in the gallery. The answer is the same for a winner
+nobody has announced and for a project that won nothing. The request cannot say that
+something is public: the field is not accepted.
+
+**If it stops being public later**, the file is kept but nobody can download it: 409
+`campaign_result_not_public` until everything it tells is public again. The same happens if
+its render or its template no longer exist, because nobody can tell what it shows. Whoever
+delivers a file must call `assertStillPublic` first. Free text stays outside this check: see
+[what a piece reveals](./campaign-render.md#what-a-piece-reveals).
+
+### Progress
+
+The `campaigns` scope of `/api/realtime/stream` sends `campaign.render.changed` with the
+campaign and, for each render, its id, piece, status, progress, error and asset: never the
+name or the text. Progress is sent at most every 2 s. `GET …/renders` has the same state for
+a page that opens later or missed something.
+
+### Turning it on
+
+Off unless `RENDER_WORKER_URL` and `RENDER_SECRET` are set: asking answers 503
+`campaign_render_not_configured` with the missing names, and what is queued waits. See
+[`deploy/README.md`](../deploy/README.md#render-worker-optional-1420). On your computer, run
+`pnpm --filter @hackos/render worker` and give the API its address and secret.
+
+## Routes
+
+Request and response shapes are in `/documentation`.
+
+| Route | Capability | Result |
+|---|---|---|
+| `GET /api/campaigns` | `campaigns:read` | One page, newest first, with `total`. `status`, `limit` (1..200, 50 by default) and `offset` |
+| `POST /api/campaigns` | `campaigns:write` | 201 with the new active campaign |
+| `GET /api/campaigns/:id` | `campaigns:read` | The campaign, archived or not |
+| `PATCH /api/campaigns/:id` | `campaigns:write` | Changes the given fields only |
+| `POST /api/campaigns/:id/archive` | `campaigns:write` | The archived campaign |
+| `POST /api/campaigns/:id/restore` | `campaigns:write` | The active campaign |
+| `GET /api/campaigns/:id/pieces` | `campaigns:read` | One page of pieces, newest first, with `total` and no content. Same query as campaigns |
+| `POST /api/campaigns/:id/pieces` | `campaigns:write` | 201 with the piece and its version 1 |
+| `GET /api/campaigns/:id/pieces/:pieceId` | `campaigns:read` | The piece with its latest version |
+| `PATCH /api/campaigns/:id/pieces/:pieceId` | `campaigns:write` | The renamed piece, with the same versions |
+| `GET /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:read` | One page of versions, newest first, with `total` and no content |
+| `GET /api/campaigns/:id/pieces/:pieceId/versions/:number` | `campaigns:read` | One version with its content |
+| `POST /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:write` | 201 with the piece and its new version, or 200 when nothing changed |
+| `POST /api/campaigns/:id/pieces/:pieceId/archive` | `campaigns:write` | The archived piece |
+| `POST /api/campaigns/:id/pieces/:pieceId/restore` | `campaigns:write` | The active piece |
+| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns |
+| `POST /api/campaigns/:id/assets` | `campaigns:write` | 201 with the uploaded asset |
+| `GET /api/campaigns/:id/assets/:assetId` | `campaigns:read` | The asset's details |
+| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it |
+| `POST /api/campaigns/:id/assets/:assetId/archive` | `campaigns:write` | The archived asset |
+| `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
+| `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
+| `POST /api/campaigns/:id/pieces/:pieceId/versions/:number/renders` | `campaigns:render` | 202 with a render per language, format and output |
+| `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
+| `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |
+| `POST /api/campaigns/:id/renders/:renderId/cancel` | `campaigns:render` | The canceled render |
+
+| Reason (`details.code`) | Status | When |
+|---|---|---|
+| `campaign_not_found` | 404 | The id does not exist, or belongs to another edition or to the other side of the review-account boundary |
+| `campaign_archived` | 409 | Editing an archived campaign, or anything inside it |
+| `campaign_piece_not_found` | 404 | The campaign has no such piece |
+| `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
+| `campaign_piece_archived` | 409 | Renaming an archived piece or saving a version of it |
+| `campaign_piece_changed` | 409 | `basedOn` is not the latest version; `latestVersion` says which one is |
+| `campaign_asset_not_found` | 404 | The campaign has no such asset |
+| `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
+| `file_too_large` | 413 | Over the limit of its type; `maxMb` says which one applied |
+| `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece uses |
+| `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
+| `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
+| `campaign_template_unknown` | 400 | The piece's template does not exist |
+| `campaign_template_changed` | 409 | The template has another version since the piece was saved; `currentVersion` |
+| `campaign_render_limit` | 409 | The person already has 72 renders pending |
+| `campaign_render_not_found` | 404 | The campaign has no such render |
+| `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
+| `campaign_result_not_public` | 409 | Downloading a file that shows a result or a name that is not public now |
+
+## Permissions (H8)
+
+`campaigns:write` does not include `campaigns:read`; a role that edits
+campaigns needs both. The seeded Event Director and Media / Comms roles have
+both, and also `campaigns:render`, which asks for renders and cancels anyone's. It is
+its own capability because a render takes the only render worker for minutes. None of
+them approves or sends anything.
+
+## Web
+
+Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
+campaigns a page, newest first, in two views: Active and Archived
+(`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
+the side panel, the objective and the pieces in the main column.
+
+`campaigns:write` adds New campaign, the edits in place, Archive and Restore.
+Archiving runs at once with Undo. An archived campaign and a closed edition only
+read. If someone archives a campaign while another person edits it, the save is
+refused, the text stays in the editor and Restore appears so it can be saved.
+
+There is no search: the API does not have one, and the web would only search the
+page on screen. Changes made in another browser appear when the page is opened
+again; only renders send a realtime event.
+
+### Editor of a piece
+
+`/campaigns/:id/pieces/:pieceId` has a form per language and, below it, the files of the
+piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs
+no page. It needs its names in the three languages (`campaignTemplate_`, `campaignField_`,
+`campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
+`campaign-template-copy.ts` until they exist.
+
+- **Saving is not rendering.** A text over its limit, or a required one that is missing, can
+  be saved. When a render is refused, each problem appears in its language, beside its field.
+- **What was written is never lost.** The page only takes a newer version by itself when
+  nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
+  on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
+  after a `campaign_template_changed`, to save with the new template version.
+- **History** only reads. Starting from an old version loads it in the form, unsaved.
+- **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
+  through the API and shown from memory, because `<img>` cannot send the viewed edition.
+- **Files** follow `campaign.render.changed` and are read again after a reconnection. They
+  are made from the saved version, so unsaved changes have to be saved first. Asking and
+  canceling need `campaigns:render`; downloading only needs `campaigns:read`.
+
+## Concurrency and retries
+
+Every change locks the campaign row, so two people editing different fields
+both keep their change, and a simultaneous archive happens and is audited once.
+All mutations accept an `Idempotency-Key`; a retried create returns the same
+campaign.
+
+Every change to a piece takes the same lock (`lockActiveCampaign`), so an archive
+of the campaign and a save cannot cross, and one of two simultaneous saves wins.
+Uploads, archives and deletions of assets take it too: a file cannot be deleted
+while a version that uses it is being saved. An upload is stored once even if a
+retry with the same key runs beside the first request.
+
+## Audit (H53)
+
+Entity `campaign`, actions `created`, `updated`, `archived` and `restored`, in
+the same transaction as the change. An entry keeps the status and the names of
+the changed fields, never the name or objective text: a campaign can announce
+something that is not public yet. An edit that changes nothing writes nothing.
+
+Entity `campaign_piece`, actions `created`, `updated` (a new name), `version_saved`,
+`archived` and `restored`. An entry keeps the campaign, the status and the version numbers, never
+the name or the content, which the version history already has.
+
+Entity `campaign_asset`, actions `uploaded`, `archived`, `restored` and `deleted`. An
+entry keeps the campaign, the status, the kind and the size, never the file name. A
+rendered one is `generated`, without an actor.
+
+Entity `campaign_render`, actions `requested` and `canceled`. An entry keeps the campaign,
+the piece, the version, the language, the format and the output.
+
+## Closed editions
+
+Closing an edition does not change its campaigns, pieces or assets: they keep their status and
+stay readable with `campaigns:read`. `campaigns:write` is dropped, and the
+shared guard and the table trigger refuse every write with `edition_closed`.
+Reopening makes them editable again. Renders that were pending are canceled with
+`edition_closed`, and not even a superadmin can ask for one there.
+
+## Account removal and review accounts (H54)
+
+A campaign belongs to the organization, not to its author. Removing the author
+clears `created_by` in every edition, closed ones included, and keeps the
+campaign. The versions they saved and the files they uploaded also stay, with a
+null author, and so do the renders they asked for: a pending one is still made.
+
+Review accounts see and change only campaigns created by review accounts, and
+nobody else sees those. Removing a review account deletes its campaigns, with
+their pieces, versions, assets and renders, because without an author they would look like real
+ones. The campaign's whole storage prefix is emptied in the same step, with the
+campaign locked; if storage fails, the removal waits and is retried.
