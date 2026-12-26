@@ -121,7 +121,7 @@ test("keeps audit content visible in wide and compact layouts", async ({ page },
     if (width === 1024) {
       const rows = page.getByRole("link", { name: /Application form #1/ });
       await expect(rows).toHaveCount(2);
-      for (const label of [/^Entity:?$/, /^Actor:?$/, /^Source:?$/])
+      for (const label of [/^Item:?$/, /^Actor:?$/, /^Source:?$/])
         await expect(rows.first().getByText(label)).toBeVisible();
       expect(
         await page.evaluate(
@@ -198,7 +198,7 @@ test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     "#df863fb9-9aa8-4f90-9bc6-6b9b7f712afd",
   );
-  await expect(page.getByText(/^Shell Operator performed alert queued on /)).toBeVisible();
+  await expect(page.getByText(/^Shell Operator: alert queued, /)).toBeVisible();
   // Narrow screens list each change instead of tabling it.
   for (const value of ["Opening announcement", "Doors open at 09:00 in the main hall."])
     await expect(page.getByText(value).filter({ visible: true })).toBeVisible();

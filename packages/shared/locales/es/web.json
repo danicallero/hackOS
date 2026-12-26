@@ -2386,7 +2386,7 @@
   "capabilityDescriptionMealPlansExport": "Exportar el RSVP por persona con datos alimentarios",
   "capabilityDescriptionMealPlansManage": "Editar el RSVP de cualquier persona",
   "capabilityDescriptionQueueStatus": "Ver tu propia cola de evaluación y su estado",
-  "capabilityDescriptionQueueOperate": "Llamar, saltar, pausar y devolver equipos a la cola, o marcarlos ausentes",
+  "capabilityDescriptionQueueOperate": "Llamar, saltar, pausar y devolver equipos a la cola, o marcar ausencias",
   "capabilityDescriptionQueueAdmin": "Gestionar salas, asignaciones, configuración y descalificaciones",
   "capabilityDescriptionJudgePanel": "Hacer pasar a los equipos, iniciar las presentaciones y evaluarlas",
   "capabilityDescriptionJudgingExport": "Exportar puntuaciones y resultados de evaluación",
