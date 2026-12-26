@@ -54,6 +54,8 @@
   "queueEtaHours": "~{hours} h",
   "queueEtaHoursMinutes": "~{hours} h {minutes} min",
   "queueStepNameWaiting": "Waiting",
+  "queueHiddenUntil": "You'll see your turn when judging starts, on {day} at {time}.",
+  "queueHiddenUntilJudging": "You'll see your turn when judging starts.",
   "queueStepNameGetReady": "Coming up soon",
   "queueStepNameGoToDoor": "Go to the door",
   "queueStepNameEnterNow": "Your turn",

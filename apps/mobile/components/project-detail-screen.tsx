@@ -30,7 +30,7 @@ import {
   TeamStack,
   WashInk,
 } from "@/components/project-ui";
-import { QueuePlaceTile } from "@/components/queue-place";
+import { HiddenPlacesNote, QueuePlaceTile } from "@/components/queue-place";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
@@ -68,6 +68,7 @@ import { reportContent } from "@/lib/reports";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useProjectDraft } from "@/lib/use-project-draft";
+import { useQueueChanges } from "@/lib/use-queue-changes";
 import { useRead } from "@/lib/use-read";
 import { useWaitClock } from "@/lib/use-wait-clock";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -313,11 +314,18 @@ function ChallengeStates({
   const queueRead = useRead(project.isMember ? readEntries : null, (result) =>
     setEntries(Array.isArray(result) ? withReadAt(result) : []),
   );
+  useQueueChanges(project.isMember ? queueRead.retry : null);
+  const hidden = entries.find((entry) => entry.repoId === project.id && entry.hidden)?.hidden;
   if (!chosen.length) return null;
   return (
     <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
       {queueRead.error ? (
         <RequestFeedback error={queueRead.error} onRetry={queueRead.retry} />
+      ) : null}
+      {hidden ? (
+        <View style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
+          <HiddenPlacesNote hidden={hidden} />
+        </View>
       ) : null}
       {chosen.map((challenge, index) => {
         const presentation = project.presentations.find((item) => item.title === challenge.title);

@@ -114,6 +114,20 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getByText("Position")).toBeTruthy();
   });
 
+  it("says once when the places will be shown, with the challenges but no number or room", async () => {
+    const hidden = { hidden: { startsAt: "2027-01-10T09:00:00.000Z" } };
+    const nothing = { position: null, etaMinutes: null, rooms: [], ...hidden };
+    mockData = [entry(1, "waiting", nothing), entry(2, "waiting", nothing)];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(
+      screen.getAllByText(/^You'll see your turn when judging starts, on Sunday 10 at \d/),
+    ).toHaveLength(1);
+    expect(screen.getByText("Challenge 1")).toBeTruthy();
+    expect(screen.getByText("Challenge 2")).toBeTruthy();
+    expect(screen.queryByTestId("queue-position")).toBeNull();
+    expect(screen.queryByText(/~|2\.4/)).toBeNull();
+  });
+
   it("shows one card per project and challenge, the door first and judged teams last", async () => {
     mockData = [
       entry(1, "waiting"),

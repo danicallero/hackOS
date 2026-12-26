@@ -35,6 +35,7 @@ import {
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { QueueDrawResult, useQueueEnd } from "./queue-draw-result";
+import { QueuePlacesHint } from "./queue-places-hint";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
 interface EnterpriseQueues {
@@ -153,6 +154,7 @@ export function QueuesPanel({
 
   return (
     <div className="space-y-(--page-section-gap)">
+      {canAdmin && <QueuePlacesHint judged={groups.some((queue) => queue.evaluationStarted)} />}
       {draw && <QueueDrawResult draw={draw} onChanged={load} />}
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard

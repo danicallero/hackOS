@@ -3,6 +3,7 @@
 import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
   formatEtaLine,
+  hiddenPlacesText,
   QUEUE_CARD_STEPS,
   QUEUE_STEP_NAME,
   type QueueStep,
@@ -18,6 +19,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { type QueueTurn, useMyQueue } from "@/hooks/use-my-queue";
 import { useWaitClock } from "@/hooks/use-wait-clock";
+import { eventMoment } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import type { Tone } from "@/lib/tones";
@@ -43,11 +45,19 @@ const GUIDANCE = {
   done: null,
 } as const satisfies Record<QueueStep, string | null>;
 
+/** H38: before the judging starts there is no place to show, only when it will be there. */
+function useHiddenText(turns: QueueTurn[]) {
+  const { t, language } = useLocale();
+  const hidden = turns.find(({ entry }) => entry.hidden)?.entry.hidden;
+  return hidden ? hiddenPlacesText(hidden, t, eventMoment(language)) : null;
+}
+
 /** H29, H31, H38: what the team does now. Once it is called, the room is the headline. */
 function QueueLead({ turn }: { turn: QueueTurn }) {
   const { t } = useLocale();
   const { step, entry } = turn;
   const room = atRoom(turn) ? entry.room : null;
+  const hidden = useHiddenText([turn]);
   const guidance = GUIDANCE[step];
   const drawing = useDrawingMotion();
   return (
@@ -73,13 +83,36 @@ function QueueLead({ turn }: { turn: QueueTurn }) {
       )}
       {guidance && (
         <p className={cn("text-sm text-balance", room ? "font-medium" : "text-muted-foreground")}>
-          {t(guidance)}
+          {hidden ?? t(guidance)}
         </p>
       )}
       {atRoom(turn) && (
         <p className="text-sm text-muted-foreground wrap-anywhere">{entry.challengeTitle}</p>
       )}
     </div>
+  );
+}
+
+function WaitingRows({
+  turns,
+  href,
+  note = null,
+}: {
+  turns: QueueTurn[];
+  href?: (turn: QueueTurn) => string;
+  note?: string | null;
+}) {
+  const { t } = useLocale();
+  if (turns.length === 0) return null;
+  return (
+    <PageSection prominent title={t("myQueue")}>
+      {note && <p className="py-3 text-sm text-muted-foreground text-pretty">{note}</p>}
+      <RowList>
+        {turns.map((turn) => (
+          <WaitingRow key={turn.entry.entryId} turn={turn} href={href?.(turn)} />
+        ))}
+      </RowList>
+    </PageSection>
   );
 }
 
@@ -99,18 +132,20 @@ function WaitingRow({
   const className = "flex min-w-0 items-start gap-4 py-3";
   const content = (
     <>
-      <div className="w-16 shrink-0 text-center">
-        {done ? (
-          <CheckCircleIcon aria-hidden="true" className="mx-auto size-7 text-muted-foreground" />
-        ) : (
-          entry.position != null && (
-            <p>
-              <span className="type-figure block">{entry.position}</span>{" "}
-              <span className="type-meta">{t("queuePositionLabel")}</span>
-            </p>
-          )
-        )}
-      </div>
+      {!entry.hidden && (
+        <div className="w-16 shrink-0 text-center">
+          {done ? (
+            <CheckCircleIcon aria-hidden="true" className="mx-auto size-7 text-muted-foreground" />
+          ) : (
+            entry.position != null && (
+              <p>
+                <span className="type-figure block">{entry.position}</span>{" "}
+                <span className="type-meta">{t("queuePositionLabel")}</span>
+              </p>
+            )
+          )}
+        </div>
+      )}
       <div className="min-w-0 flex-1 space-y-1 text-sm">
         <p className="font-medium wrap-anywhere">{entry.challengeTitle}</p>
         {href && <p className="text-muted-foreground wrap-anywhere">{entry.repoName}</p>}
@@ -147,48 +182,31 @@ function WaitingRow({
 
 /** H38: a team's turns. The most urgent one takes the place of `children`, the project's state. */
 export function MyQueue({ projectId, children }: { projectId: number; children?: ReactNode }) {
-  const { t } = useLocale();
   const turns = useMyQueue({ enabled: true, projectId });
   const calls = turns.filter(atRoom);
   const leads = calls.length > 0 ? calls : turns.slice(0, 1);
   const rows = turns.filter((turn) => !atRoom(turn));
+  const hidden = useHiddenText(rows);
+  // Without a call the lead already says it.
+  const note = calls.length > 0 ? hidden : null;
   return (
     <>
       {leads.length === 0 && children}
       {leads.map((turn) => (
         <QueueLead key={`${turn.entry.entryId}-${turn.step}`} turn={turn} />
       ))}
-      {rows.length > 0 && (
-        <PageSection prominent title={t("myQueue")}>
-          <RowList>
-            {rows.map((turn) => (
-              <WaitingRow key={turn.entry.entryId} turn={turn} />
-            ))}
-          </RowList>
-        </PageSection>
-      )}
+      <WaitingRows turns={rows} note={note} />
     </>
   );
 }
 
 /** H38: on Home a call is already the first thing to do, so only the waiting is listed. */
 export function HomeQueue() {
-  const { t } = useLocale();
   const { me } = useSessionContext();
   const turns = useMyQueue({ enabled: me?.hasProject ?? false });
   const rows = turns.filter((turn) => !atRoom(turn) && turn.step !== "done");
-  if (rows.length === 0) return null;
+  const note = useHiddenText(rows);
   return (
-    <PageSection prominent title={t("myQueue")}>
-      <RowList>
-        {rows.map((turn) => (
-          <WaitingRow
-            key={turn.entry.entryId}
-            turn={turn}
-            href={`/my-project/${turn.entry.repoId}`}
-          />
-        ))}
-      </RowList>
-    </PageSection>
+    <WaitingRows turns={rows} note={note} href={({ entry }) => `/my-project/${entry.repoId}`} />
   );
 }

@@ -15,7 +15,7 @@ import {
   TextProperty,
 } from "@/components/common/property-list";
 import { api } from "@/lib/api";
-import { formatEventDate } from "@/lib/datetime";
+import { eventMoment } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 
@@ -112,12 +112,9 @@ function JudgingWishProperty({
     };
   }, [wish, project.id]);
 
-  const clock = (instant: string) => formatEventDate(instant, language, "clock");
-  const { label, hint } = judgingWishText(wish, t, {
-    clock,
-    day: (instant) => formatEventDate(instant, language, "weekdayDay"),
-  });
-  const options = judgingWishOptions(wish.times, t, clock);
+  const moment = eventMoment(language);
+  const { label, hint } = judgingWishText(wish, t, moment);
+  const options = judgingWishOptions(wish.times, t, moment.clock);
   if (wish.opensAt) {
     const saved = options.find(
       ({ value }) => value !== "no_preference" && value === project.presentationTimingPreference,

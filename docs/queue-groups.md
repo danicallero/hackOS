@@ -287,6 +287,30 @@ judging desk shows (H39), so it moves with the event.
 draw with a plain shuffle and with the order used before it, and checks that the
 chances are even. Run it when you change a weight.
 
+### When teams see their places
+
+Queues, rooms and the draw can be prepared days ahead: teams see nothing of them until the judging
+starts (H29, H38, H41). `places.ts` is the only place that decides it, and every read that reaches a
+team or a public screen asks there:
+
+- With a start (`queue_settings.schedule_start_at`), places are shown from that moment. Moving it
+  later hides them again.
+- Without a start, they are shown from the first call of a real team, because the pump may call at
+  any time. Clearing the queue afterwards hides them again.
+- A team that is called always sees its own call and room, and is notified. Its other queues and the
+  other teams stay hidden.
+- Review accounts (H54), other editions and a closed edition are never hidden.
+
+Hidden means not sent. `GET /api/queue/me` answers `hidden: { startsAt }` with no position, estimate,
+total or rooms, and the project reads answer a null position. `/api/tv/rooms` leaves out every room
+with nobody called or inside, and the upcoming teams of the rest. Pre-call warnings wait too. Staff
+reads are never cut, also for staff who take part, except on their own participant screens. Entry ids
+follow the project, not the drawn order.
+
+The start is a moment and not an event, so `pumpTick` compares the state with the last one it
+announced and queues one `queue-places-reveal` job when it changes. Open screens refresh within a
+pump tick, told in batches so that phones do not all ask in the same second.
+
 ### Rest between rooms
 
 After a presentation is completed, its team rests before any room calls it

@@ -54,6 +54,8 @@
   "queueEtaHours": "~{hours} h",
   "queueEtaHoursMinutes": "~{hours} h {minutes} min",
   "queueStepNameWaiting": "En espera",
+  "queueHiddenUntil": "Veréis vuestro turno cuando empiece la evaluación, el {day} a las {time}.",
+  "queueHiddenUntilJudging": "Veréis vuestro turno cuando empiece la evaluación.",
   "queueStepNameGetReady": "Pronto",
   "queueStepNameGoToDoor": "Id a la puerta",
   "queueStepNameEnterNow": "Vuestro turno",

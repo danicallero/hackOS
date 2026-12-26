@@ -9,6 +9,7 @@ import {
   formatEta,
   formatEtaLine,
   formatEtaMinutes,
+  hiddenPlacesText,
   nextToCall,
   QUEUE_STATUSES,
   QUEUE_STEP_ORDER,
@@ -17,6 +18,23 @@ import {
   queueStepOf,
   restMinutesLeft,
 } from "./queue-ladder";
+
+describe("hiddenPlacesText (H38)", () => {
+  const format = { clock: () => "10:00", day: () => "domingo 10" };
+  const say = (startsAt: string | null) =>
+    hiddenPlacesText(
+      { startsAt },
+      (key, vars = {}) => es[key].replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? ""),
+      format,
+    );
+
+  it("gives the day and the hour, or only the moment while there is no hour", () => {
+    expect(say("2027-01-10T09:00:00Z")).toBe(
+      "Veréis vuestro turno cuando empiece la evaluación, el domingo 10 a las 10:00.",
+    );
+    expect(say(null)).toBe("Veréis vuestro turno cuando empiece la evaluación.");
+  });
+});
 
 const none = { precalled: false, enterNotified: false };
 
