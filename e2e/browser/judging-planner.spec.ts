@@ -114,7 +114,7 @@ test("moves a room between queues with the keyboard, and never writes a trial qu
   page,
 }) => {
   const applied = await openPlan(page);
-  await page.getByRole("button", { name: "Compare rooms for Open data" }).focus();
+  await page.getByRole("button", { name: "Adjust Open data" }).focus();
   await page.keyboard.press("Enter");
   const panel = page.getByRole("dialog");
   await panel.getByRole("combobox", { name: "Bring a room" }).focus();

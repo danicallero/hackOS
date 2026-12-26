@@ -104,6 +104,8 @@ export function PlanList({
   onRooms: (queue: PlanQueueView, count: number) => void;
 }) {
   const { t } = useLocale();
+  // Until it is renamed, a trial room says so in its own name.
+  const trialPrefix = t("judgingPlanRoomName", { number: "" }).trim();
   const plannedOf = (queue: PlanQueueView) => view.plan.queues.get(queue.id);
   const scale = planScale(view.length, [
     ...view.queues.map((queue) => plannedOf(queue)?.finishesIn ?? 0),
@@ -125,7 +127,7 @@ export function PlanList({
         <span className="text-right">{t("judgingPlanEndLabel")}</span>
         <span className="invisible h-0">
           <Button variant="link" size="xs" tabIndex={-1}>
-            {t("judgingPlanCompare")}
+            {t("judgingPlanAdjust")}
           </Button>
         </span>
       </div>
@@ -149,7 +151,9 @@ export function PlanList({
                 <span className="block type-meta">
                   {queue.rooms
                     .map(({ name, trial }) =>
-                      trial ? t("judgingPlanTrialRoom", { room: name }) : name,
+                      trial && !name.startsWith(trialPrefix)
+                        ? t("judgingPlanTrialRoom", { room: name })
+                        : name,
                     )
                     .join(", ") || t("judgingPlanNoRoomYet")}
                 </span>
@@ -189,10 +193,8 @@ export function PlanList({
               </Fact>
               <div className="self-start justify-self-end max-md:order-first md:self-center">
                 <Button variant="link" size="xs" onClick={() => onOpen(queue.id)}>
-                  <span aria-hidden="true">{t("judgingPlanCompare")}</span>
-                  <span className="sr-only">
-                    {t("judgingPlanCompareOf", { queue: queue.name })}
-                  </span>
+                  <span aria-hidden="true">{t("judgingPlanAdjust")}</span>
+                  <span className="sr-only">{t("judgingPlanAdjustOf", { queue: queue.name })}</span>
                 </Button>
               </div>
             </li>

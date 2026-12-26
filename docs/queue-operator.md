@@ -157,8 +157,8 @@ top says when the judging ends and whether it fits.
 |---|---|
 | Try another number of projects | Type it in **Projects**. Every queue grows or shrinks with the event's own share; the teams of one queue can also be typed in its row |
 | Add or take a room | **−** and **+** in the row. Free rooms of the event go first, then trial ones |
-| See what one room changes | **Compare**: the same queue with fewer and more rooms, with its wait and its end. Pressing one chooses it |
-| Move a room by name, or change times and places at the door | The panel of the queue, which **Compare** or its name opens |
+| See what one room changes | **Adjust**: the same queue with fewer and more rooms, with its wait and its end. Pressing one chooses it |
+| Move a room by name, or change times and places at the door | The same panel, which the name of the queue also opens |
 | Give each queue the rooms it needs | **Use the rooms it takes**, under the sentence, when some queue lacks a room |
 | Try a queue that does not exist yet | **Add a trial queue** |
 | Start from an earlier edition, or change the start and the margin | **More options** |
@@ -167,7 +167,7 @@ top says when the judging ends and whether it fits.
 Nothing changes in the event until **Apply to the event**. It lists every change before
 and after, and saves all of them or none. If somebody changed the same thing in the
 meantime, it shows both and asks which one stays. Trial queues are never created; trial
-rooms only when ticked. A room with a team inside or at its door cannot move. The number
+rooms only when ticked, with the name you give them there. Two rooms cannot share a name. A room with a team inside or at its door cannot move. The number
 of teams, the hours and the margin stay in the plan.
 
 The plan is kept in the browser of whoever makes it, for each edition.

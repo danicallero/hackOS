@@ -21,6 +21,7 @@ import {
 } from "./plan-model";
 import { shortNumber } from "./plan-text";
 import { TrialMark } from "./trial-mark";
+import { TrialName, type TrialNaming } from "./trial-name";
 
 const FIELD = {
   doorPlaces: "judgingPlanDoorLabel",
@@ -63,6 +64,7 @@ export function PlanReview({
   view,
   pending,
   error,
+  naming,
   onDraft,
   onClose,
   onApply,
@@ -73,6 +75,7 @@ export function PlanReview({
   view: PlanView;
   pending: boolean;
   error: string | null;
+  naming: TrialNaming;
   onDraft: (draft: PlanDraft) => void;
   onClose: () => void;
   onApply: (trialRoomIds: ReadonlySet<number>) => void;
@@ -177,23 +180,37 @@ export function PlanReview({
             {draft.trialRooms.map((room) => {
               const queueId = room.queueId !== null && room.queueId > 0 ? room.queueId : null;
               return (
-                <div key={room.id} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`${field}-${room.id}`}
-                    checked={created.has(room.id)}
-                    disabled={pending}
-                    onCheckedChange={(checked) => {
-                      const next = new Set(created);
-                      if (checked === true) next.add(room.id);
-                      else next.delete(room.id);
-                      setCreated(next);
-                    }}
-                  />
-                  <Label htmlFor={`${field}-${room.id}`} className="font-normal">
-                    {queueId === null
-                      ? t("judgingPlanCreateSpareRoom", { room: room.name })
-                      : t("judgingPlanCreateRoom", { room: room.name, queue: queueName(queueId) })}
-                  </Label>
+                <div key={room.id} className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id={`${field}-${room.id}`}
+                      checked={created.has(room.id)}
+                      disabled={pending}
+                      onCheckedChange={(checked) => {
+                        const next = new Set(created);
+                        if (checked === true) next.add(room.id);
+                        else next.delete(room.id);
+                        setCreated(next);
+                      }}
+                    />
+                    <Label htmlFor={`${field}-${room.id}`} className="font-normal">
+                      {queueId === null
+                        ? t("judgingPlanCreateSpareRoom", { room: room.name })
+                        : t("judgingPlanCreateRoom", {
+                            room: room.name,
+                            queue: queueName(queueId),
+                          })}
+                    </Label>
+                  </div>
+                  {created.has(room.id) && (
+                    <TrialName
+                      id={room.id}
+                      name={room.name}
+                      bare
+                      disabled={pending}
+                      naming={naming}
+                    />
+                  )}
                 </div>
               );
             })}

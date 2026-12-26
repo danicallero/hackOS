@@ -37,8 +37,10 @@ import {
   editQueue,
   eventChanges,
   hasPlan,
+  isNameTaken,
   leaveRoom,
   moveRoom,
+  newQueueName,
   newRoomName,
   type PlanDraft,
   type PlanView,
@@ -209,6 +211,7 @@ function Workspace({
 
   const editing: PlanEditing = {
     rename: (id, name) => change((own) => rename(own, id, name)),
+    isNameTaken: (id, name) => isNameTaken(draft, data, id, name),
     remove: (id) => {
       setSelection(null);
       change((own) => removeTrial(own, id));
@@ -222,7 +225,7 @@ function Workspace({
   };
   const addQueue = () => {
     const next = addTrialQueue(draft, {
-      name: t("judgingPlanQueueName", { number: draft.trialQueues.length + 1 }),
+      name: newQueueName(draft, data, (number) => t("judgingPlanQueueName", { number })),
       teams: view.queues.length === 0 ? view.projects : 0,
       ...data.defaults,
     });
@@ -412,6 +415,7 @@ function Workspace({
         view={view}
         pending={applying}
         error={applyError}
+        naming={editing}
         onDraft={setDraft}
         onClose={() => setReviewing(false)}
         onApply={(trialRoomIds) => void apply(trialRoomIds)}

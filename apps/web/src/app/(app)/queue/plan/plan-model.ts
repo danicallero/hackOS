@@ -334,16 +334,39 @@ export function addTrialRoom(draft: PlanDraft, name: string, queueId: number | n
   };
 }
 
-/** The first "Room 9" that no room is called yet. */
-export function newRoomName(
+const sameName = (one: string, other: string) =>
+  one.trim().localeCompare(other.trim(), undefined, { sensitivity: "base" }) === 0;
+
+const firstFreeName = (taken: { name: string }[], nameOf: (number: number) => string) => {
+  let number = 1;
+  while (taken.some(({ name }) => sameName(name, nameOf(number)))) number += 1;
+  return nameOf(number);
+};
+
+/** The first "Trial room 1" that no room is called yet. */
+export const newRoomName = (
   draft: PlanDraft,
   data: JudgingPlannerData,
   roomName: (number: number) => string,
-): string {
-  const taken = new Set([...data.rooms, ...draft.trialRooms].map((room) => room.name));
-  let number = data.rooms.length + 1;
-  while (taken.has(roomName(number))) number += 1;
-  return roomName(number);
+) => firstFreeName([...data.rooms, ...draft.trialRooms], roomName);
+
+export const newQueueName = (
+  draft: PlanDraft,
+  data: JudgingPlannerData,
+  queueName: (number: number) => string,
+) => firstFreeName([...data.queues, ...draft.trialQueues], queueName);
+
+/** Two rooms, or two queues, with one name could not be told apart. */
+export function isNameTaken(
+  draft: PlanDraft,
+  data: JudgingPlannerData,
+  id: number,
+  name: string,
+): boolean {
+  const alike = draft.trialQueues.some((queue) => queue.id === id)
+    ? [...data.queues, ...draft.trialQueues]
+    : [...data.rooms, ...draft.trialRooms];
+  return alike.some((other) => other.id !== id && sameName(other.name, name));
 }
 
 export function rename(draft: PlanDraft, id: number, name: string): PlanDraft {

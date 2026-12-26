@@ -3,13 +3,10 @@
 import { turnsOfRooms } from "@hackos/shared/judging-plan";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useId, useState } from "react";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -29,52 +26,19 @@ import {
 import { PlanNumber } from "./plan-number";
 import { shortNumber } from "./plan-text";
 import { TrialMark } from "./trial-mark";
+import { TrialName, type TrialNaming } from "./trial-name";
 
 /** H29, H39: a queue of the plan. Each change counts at once, so there is nothing to save. */
 
 const NEW_ROOM = "new";
 
-export interface PlanEditing {
-  rename: (id: number, name: string) => void;
+export interface PlanEditing extends TrialNaming {
   remove: (queueId: number) => void;
   editQueue: (id: number, field: QueueField, value: number) => void;
   setRooms: (queue: PlanQueueView, count: number) => void;
   moveRoom: (roomId: number, queueId: number) => void;
   leaveRoom: (roomId: number) => void;
   addTrialRoom: (queueId: number) => void;
-}
-
-function TrialName({
-  id,
-  name,
-  bare,
-  rename,
-}: {
-  id: number;
-  name: string;
-  bare?: boolean;
-  rename: PlanEditing["rename"];
-}) {
-  const { t } = useLocale();
-  const field = useId();
-  const [text, setText] = useState(name);
-  return (
-    <div className="min-w-0 flex-1 space-y-2">
-      <Label htmlFor={field} className={bare ? "sr-only" : undefined}>
-        {t("name")}
-      </Label>
-      <Input
-        id={field}
-        maxLength={120}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          if (event.target.value.trim()) rename(id, event.target.value.trim());
-        }}
-        onBlur={() => setText(name)}
-      />
-    </div>
-  );
 }
 
 function RoomLine({
@@ -101,7 +65,7 @@ function RoomLine({
       <div className="min-w-0 flex-1 space-y-1">
         {room.trial ? (
           <div className="flex items-center gap-2">
-            <TrialName id={room.id} name={room.name} bare rename={editing.rename} />
+            <TrialName id={room.id} name={room.name} bare naming={editing} />
             <TrialMark />
           </div>
         ) : (
@@ -204,7 +168,7 @@ export function QueueDetail({
   ].filter((room) => !room.busy);
   return (
     <div className="space-y-(--page-section-gap)">
-      {queue.trial && <TrialName id={queue.id} name={queue.name} rename={editing.rename} />}
+      {queue.trial && <TrialName id={queue.id} name={queue.name} naming={editing} />}
       <PageSection title={t("judgingPlanCompareRooms")}>
         <PlanCompare
           queue={queue}
