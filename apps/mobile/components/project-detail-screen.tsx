@@ -1,5 +1,6 @@
 import { fieldUploadMaxMb, MAX_IMAGES_PER_FIELD, type TemplateField } from "@hackos/shared/forms";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { withReadAt } from "@hackos/shared/queue-ladder";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator } from "expo-image-manipulator";
@@ -67,6 +68,7 @@ import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useProjectDraft } from "@/lib/use-project-draft";
 import { useRead } from "@/lib/use-read";
+import { useWaitClock } from "@/lib/use-wait-clock";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
 
@@ -297,13 +299,14 @@ function ChallengeStates({
   draftState?: boolean;
 }) {
   const { t, language } = useLocale();
+  const at = useWaitClock();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const router = useRouter();
   // The same endpoint My queue reads: it knows the room a presentation was called to.
   const [entries, setEntries] = useState<ProjectQueueEntry[]>([]);
   const readEntries = useCallback(() => apiFetch<ProjectQueueEntry[]>("/api/queue/me"), []);
   const queueRead = useRead(project.isMember ? readEntries : null, (result) =>
-    setEntries(Array.isArray(result) ? result : []),
+    setEntries(Array.isArray(result) ? withReadAt(result) : []),
   );
   if (!chosen.length) return null;
   return (
@@ -322,20 +325,21 @@ function ChallengeStates({
               status,
               position: entry ? entry.position : presentation?.position,
               etaMinutes: entry?.etaMinutes,
+              readAt: entry?.readAt,
               room: entry?.room && resolveRoom(entry.room, language),
             }
           : null;
-        const place = live && !won ? queuePlaceOf(live, t) : null;
+        const place = live && !won ? queuePlaceOf(live, at, t) : null;
         const submitted = project.submissionStatus === "submitted";
         const label = won
           ? t("projectWinner")
           : live
-            ? queueStatusOf(live, t).label
+            ? queueStatusOf(live, at, t).label
             : draftState
               ? t(submitted ? "projectSubmitted" : "projectDraft")
               : null;
         // The tile already shows the place.
-        const caption = place?.position != null && place.eta ? place.eta : label;
+        const caption = place?.etaAtTime ?? label;
         return (
           <View key={challenge.id}>
             {index > 0 ? <Separator trailingInset={space.lg} /> : null}
