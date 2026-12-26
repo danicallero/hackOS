@@ -570,7 +570,9 @@ despite a working API.
   the default, `?tab=queues`, and administrator-only `?tab=configuration`):
   all rooms overview, the queues themselves, and room editing (H46). The Queues tab is the only place a judging
   queue that no room serves is reachable, and the only place a queue is named
-  or merged into a shared one. Its scope is the caller's own —
+  or merged into a shared one. For `queue:admin` it is also where the rooms are
+  planned ([queue-operator.md](queue-operator.md#queues-and-plan)); `?tab=plan` opens
+  it. Its scope is the caller's own —
   `GET /api/queue/groups` returns every queue for `queue:admin`/
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 

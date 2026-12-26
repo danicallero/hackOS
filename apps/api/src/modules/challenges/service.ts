@@ -846,8 +846,8 @@ export async function deleteChallenge(challengeId: number, actorId: number) {
           EXISTS (SELECT 1 FROM challenge_winners WHERE challenge_id = $1) AS has_winners,
           EXISTS (
             SELECT 1
-              FROM room_queue_groups rqg
-              JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+              FROM rooms rm
+              JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
              WHERE qgc.challenge_id = $1
           ) AS assigned_to_room`,
       [challengeId],

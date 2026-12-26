@@ -1,11 +1,13 @@
 import { toDatetimeLocal } from "@/lib/datetime";
+import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 /** The hours of the plan, and how much of them a queue takes. */
 
 /** So that the end of the judging never sits on the edge. */
 const AFTER_END = 15;
 /** Room for the label of the end, as shares of the width: it is centred, an hour starts at its mark. */
-const END_LABEL = { before: 0.2, after: 0.1 };
+const END_LABEL = { before: 0.24, after: 0.13 };
 
 export interface PlanScale {
   /** Minutes from side to side. */
@@ -49,17 +51,15 @@ function wholeHours(origin: string | null, { size, length }: PlanScale) {
 export function PlanHours({
   scale,
   origin,
-  end,
   time,
 }: {
   scale: PlanScale;
   origin: string | null;
-  /** The label of the end of the judging. */
-  end: string;
   time: (minutes: number) => string;
 }) {
+  const { t } = useLocale();
   return (
-    <span className="relative block h-5 tabular-nums">
+    <span className="relative block h-(--line-height-small) tabular-nums">
       {wholeHours(origin, scale).map((minute) => (
         <span key={minute} className="absolute" style={{ left: percent(minute, scale) }}>
           {time(minute)}
@@ -70,7 +70,7 @@ export function PlanHours({
           className="absolute -translate-x-1/2 font-semibold whitespace-nowrap text-foreground"
           style={{ left: percent(scale.length, scale) }}
         >
-          {end}
+          {t("judgingPlanEndMark", { time: time(scale.length) })}
         </span>
       )}
     </span>
@@ -81,27 +81,33 @@ export function PlanHours({
 export function PlanBar({
   finish,
   scale,
+  className = "h-9",
 }: {
   /** Null without a room. */
   finish: number | null;
   scale: PlanScale;
+  /** Its height: the bar stays in the middle and the line of the end takes all of it. */
+  className?: string;
 }) {
   const { length } = scale;
   const end = finish ?? 0;
   const onTime = length === null ? end : Math.min(end, length);
   return (
-    <span aria-hidden="true" className="relative block h-9">
-      <span className="absolute inset-y-2 bg-primary/60" style={place(0, onTime, scale)} />
+    <span aria-hidden="true" className={cn("relative block", className)}>
+      <span
+        className="absolute top-1/2 h-2.5 -translate-y-1/2 bg-primary/60"
+        style={place(0, onTime, scale)}
+      />
       {end > onTime && (
         <span
           data-plan-late=""
-          className="absolute inset-y-2 bg-destructive/20 outline -outline-offset-1 outline-destructive"
+          className="absolute top-1/2 h-2.5 -translate-y-1/2 bg-destructive/20 outline -outline-offset-1 outline-destructive"
           style={{ ...place(onTime, end, scale), ...STRIPES }}
         />
       )}
       {length !== null && (
         <span
-          className="absolute inset-y-0 border-l-2 border-foreground"
+          className="absolute inset-y-0 border-l border-foreground"
           style={{ left: percent(length, scale) }}
         />
       )}
