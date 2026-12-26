@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adviseDoors,
   type DayInput,
   type DayQueue,
   inventDay,
@@ -158,5 +159,72 @@ describe("simulateDays (H29)", () => {
     const [one, two] = [at(1), at(2)];
     expect(two.averageFinish).toBeLessThan(one.averageFinish);
     expect(two.queues[0]!.idleMinutes).toBeLessThan(one.queues[0]!.idleMinutes);
+  });
+});
+
+describe("invented projects of the same people (H30)", () => {
+  const pairs = (own: Partial<DayInput>) =>
+    inventDay({ ...event(0, []), projects: 60, ...own }, 0).sharedPeople;
+  const general = { ...event(0, []).queues[0], teams: 60 } as DayQueue;
+  const prize = { ...general, id: 2, teams: 20 };
+
+  it("shares people as often as past years, usually across queues", () => {
+    const shared = pairs({ queues: [general, prize], sharedProjects: 0.1 });
+    expect(shared.flat()).toHaveLength(6);
+    expect(new Set(shared.flat()).size).toBe(6);
+    expect(pairs({ queues: [general, prize] })).toEqual([]);
+  });
+
+  it("keeps their turns apart, as the draw does", () => {
+    const input: DayInput = {
+      ...event(0, []),
+      projects: 20,
+      queues: [
+        { ...general, teams: 20 },
+        { ...prize, teams: 8 },
+      ],
+      sharedProjects: 0.5,
+    };
+    const day = inventDay(input, 0);
+    const order = new Map(day.queues.map((queue) => [queue.id, queue.toPlace]));
+    const { turns } = playDay(input, order, day.sharedPeople, 0);
+    expect(day.sharedPeople.length).toBeGreaterThan(0);
+    for (const ids of day.sharedPeople) {
+      const own = ids.flatMap((id) => turns.get(id) ?? []).sort((a, b) => a.start - b.start);
+      for (const [index, turn] of own.entries())
+        expect(turn.start).toBeGreaterThanOrEqual(own[index - 1]?.end ?? 0);
+    }
+  });
+
+  it("enters as many queues as past projects did", () => {
+    const input = {
+      ...event(0, []),
+      projects: 60,
+      queues: [prize, { ...prize, id: 3 }, { ...prize, id: 4 }],
+      queuesPerProject: [[1, 1]] as [number, number][],
+    };
+    expect([...teamsByQueues(input)]).toEqual([[1, 60]]);
+  });
+});
+
+describe("adviseDoors (H34)", () => {
+  const advise = (own: Options) => {
+    const steps = adviseDoors(event(60, [4], { rooms: [2, 1], ...own }));
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    return step.value;
+  };
+
+  it("is one team when everybody comes on time, whatever the plan has now", () => {
+    expect(advise({ late: 0, doorPlaces: 3 })).toMatchObject([
+      { id: 1, places: 1, laterWithLess: null },
+      { id: 2, places: 1, laterWithLess: null },
+    ]);
+  });
+
+  it("is more when teams are late, and says what one less would cost", () => {
+    const [general] = advise({ late: 0.3 });
+    expect(general?.places).toBeGreaterThan(1);
+    expect(general?.laterWithLess).toBeGreaterThan(10);
   });
 });

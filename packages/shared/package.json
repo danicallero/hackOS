@@ -52,6 +52,7 @@
     "./queue-ladder": "./src/queue-ladder.ts",
     "./queue-estimate": "./src/queue-estimate.ts",
     "./queue-draw": "./src/queue-draw.ts",
+    "./judging-guess": "./src/judging-guess.ts",
     "./judging-plan": "./src/judging-plan.ts",
     "./judging-day": "./src/judging-day.ts",
     "./guided-profile": "./src/guided-profile.ts",

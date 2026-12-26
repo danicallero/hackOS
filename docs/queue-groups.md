@@ -311,6 +311,20 @@ rooms come from `packages/shared/src/judging-plan.ts`, which uses the estimate o
 judging desk. The invented days (`judging-day.ts`) run the real draw in a web worker, so
 they never load the API.
 
+`adviseDoors` plays the days with each number of places at the door, on the same draws.
+Invented projects share people as often as the known ones, or as past years when there is
+a guess, and their turns clash like in the draw (H30).
+
+The guess of past years is `packages/shared/src/judging-guess.ts`:
+
+| What | How |
+|---|---|
+| Weight of a year | Half of the next one |
+| Projects | Those of past years, rounded to 5. By accepted people when both years have them, once there are half as many as that year |
+| Teams of a queue | Its real teams, and its share of the projects still to come |
+| Share of a queue | The one its company had. For a new company, the middle one, or the one of its place among the new ones from 10 projects on |
+| Range | The furthest years, none with a single year |
+
 `POST /api/queue/planner/apply` (`queue/planner-apply.ts`) writes a plan in one
 transaction, through the same functions as the single changes: rooms and their company,
 places at the door, times and new rooms. Each change says what the organiser saw. If the

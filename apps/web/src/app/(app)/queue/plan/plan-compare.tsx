@@ -14,10 +14,12 @@ import {
   withRoomCount,
 } from "./plan-model";
 
-/** H39: the same queue with fewer and with more rooms. Pressing one chooses it. */
-
 const ROW = "grid w-full grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_3.5rem] items-center gap-3";
 
+/** The heading of the column, for whoever hears the button alone. */
+const Heard = ({ children }: { children: string }) => <span className="sr-only">{children} </span>;
+
+/** H39: the same queue with fewer and with more rooms. Pressing one chooses it. */
 export function PlanCompare({
   queue,
   view,
@@ -62,7 +64,6 @@ export function PlanCompare({
               <PlainButton
                 type="button"
                 aria-pressed={count === now}
-                aria-label={t("judgingPlanCompareOption", { count, end, wait })}
                 className={cn(
                   ROW,
                   "py-1 text-left text-sm tabular-nums hover:bg-muted",
@@ -70,10 +71,17 @@ export function PlanCompare({
                 )}
                 onClick={() => onChoose(count)}
               >
-                <span className="pl-2">{count}</span>
+                <span className="pl-2">
+                  <Heard>{t("judgingPlanRoomsLabel")}</Heard>
+                  {count}
+                </span>
                 <PlanBar finish={finishesIn} scale={scale} />
-                <span className="text-right">{wait}</span>
+                <span className="text-right">
+                  <Heard>{t("judgingPlanWait")}</Heard>
+                  {wait}
+                </span>
                 <span className={cn("pr-1 text-right", fits === false && "text-warning")}>
+                  <Heard>{t("judgingPlanEndLabel")}</Heard>
                   {end}
                 </span>
               </PlainButton>

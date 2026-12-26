@@ -1,4 +1,11 @@
-import type { DayInput } from "@hackos/shared/judging-day";
+import type { DayInput, DoorAdvice } from "@hackos/shared/judging-day";
+import {
+  expectedTeams,
+  type Guess,
+  guessJudging,
+  type JudgingGuess,
+  type PastYear,
+} from "@hackos/shared/judging-guess";
 import {
   type JudgingPlan,
   type JudgingPlannerData,
@@ -88,6 +95,8 @@ export interface PlanQueueView extends Record<QueueField, number> {
   observed: boolean;
   /** The figures of the event that the plan changes. */
   real: Partial<Record<QueueField, number>>;
+  /** The teams come from past years, not from a typed number. */
+  guess?: Guess;
   rooms: PlanRoomView[];
 }
 
@@ -98,6 +107,9 @@ export interface PlanView {
   projects: number;
   /** Of the event or of the earlier edition. Null when nobody has entered yet. */
   knownProjects: number;
+  /** Fills in what is still to come, until there are as many projects or somebody types. */
+  guess: JudgingGuess | null;
+  peoplePerTeam: number | null;
   /** ISO of minute 0: the start, or now once it has started. Null without hours. */
   origin: string | null;
   endsAt: string | null;
@@ -177,6 +189,17 @@ function realQueue(
   };
 }
 
+/** Null once there are as many projects as past years say, or no more can come. */
+export function activeGuess(data: JudgingPlannerData, years: PastYear[]): JudgingGuess | null {
+  if (data.started || !data.submissionsOpen) return null;
+  const guess = guessJudging(years, {
+    people: data.people,
+    projects: data.projects,
+    queues: data.queues.map((queue) => ({ ...queue, teams: countTeams(queue) })),
+  });
+  return guess && guess.projects.value > data.projects ? guess : null;
+}
+
 const shapeOf = (data: JudgingPlannerData, past: PastEditionShape | null): PlannerShape =>
   past ?? data;
 
@@ -185,6 +208,7 @@ function queueViews(
   past: PastEditionShape | null,
   draft: PlanDraft,
   projects: number,
+  guess: JudgingGuess | null,
 ): Omit<PlanQueueView, "rooms">[] {
   const known = shapeOf(data, past).projects;
   const scaled = (queue: PlannerQueue) =>
@@ -193,7 +217,13 @@ function queueViews(
       : scaledTeams({ teams: countTeams(queue), mandatory: queue.mandatory }, known, projects);
   const real = draft.source
     ? []
-    : data.queues.map((queue) => realQueue(queue, draft.queues[queue.id], scaled(queue)));
+    : data.queues.map((queue) => {
+        const share = projects > known ? guess?.shares.get(queue.id) : undefined;
+        const expected =
+          share && expectedTeams(share, { teams: countTeams(queue), projects: known }, projects);
+        const own = realQueue(queue, draft.queues[queue.id], expected?.value ?? scaled(queue));
+        return own.teams === expected?.value ? { ...own, guess: expected } : own;
+      });
   const trial = draft.trialQueues.map((queue) => {
     const copied = past?.queues.find((own) => own.id === queue.pastId);
     return {
@@ -270,10 +300,16 @@ export function planView(
   past: PastEditionShape | null,
   draft: PlanDraft,
   nameOf: (room: PlannerRoom) => string,
+  fromYears: JudgingGuess | null = null,
 ): PlanView {
-  const knownProjects = shapeOf(data, past).projects;
-  const projects = data.started && !past ? knownProjects : (draft.projects ?? knownProjects);
-  const bare = queueViews(data, past, draft, projects);
+  const guess = draft.source ? null : fromYears;
+  const shape = shapeOf(data, past);
+  const knownProjects = shape.projects;
+  const projects =
+    data.started && !past
+      ? knownProjects
+      : (draft.projects ?? guess?.projects.value ?? knownProjects);
+  const bare = queueViews(data, past, draft, projects, guess);
   const rooms = roomViews(data, draft, nameOf, new Map(bare.map((queue) => [queue.id, queue])));
   const queues = bare.map((queue) => ({
     ...queue,
@@ -286,6 +322,8 @@ export function planView(
     spareRooms: rooms.filter((room) => room.queueId === null),
     projects,
     knownProjects,
+    guess,
+    peoplePerTeam: shape.peoplePerTeam ?? data.peoplePerTeam ?? fromYears?.peoplePerTeam ?? null,
     ...hours,
     plan: judgingPlan(queues.map(planInput), minutes),
   };
@@ -496,6 +534,32 @@ export function suggestRooms(
   return unused.reduce((current, id) => removeTrial(current, id), next);
 }
 
+/** Each queue with the places its doors need, where they are known. */
+export const withDoorPlaces = (
+  draft: PlanDraft,
+  data: JudgingPlannerData,
+  view: PlanView,
+  advice: ReadonlyMap<number, DoorAdvice> | undefined,
+): PlanDraft =>
+  view.queues.reduce((next, queue) => {
+    const places = advice?.get(queue.id)?.places;
+    return places === undefined || places === queue.doorPlaces
+      ? next
+      : editQueue(next, data, queue.id, "doorPlaces", places);
+  }, draft);
+
+/** A number typed by hand always wins over the guess. */
+export const hidesGuess = (draft: PlanDraft) =>
+  draft.projects !== null || Object.values(draft.queues).some((edits) => edits.teams);
+
+export const backToGuess = (draft: PlanDraft): PlanDraft => ({
+  ...draft,
+  projects: null,
+  queues: Object.fromEntries(
+    Object.entries(draft.queues).map(([id, { teams: _typed, ...edits }]) => [id, edits]),
+  ),
+});
+
 /** Starts again from the queues and rooms of an earlier edition, all of them on trial. */
 export function planFromPast(
   eventKey: string,
@@ -549,6 +613,12 @@ export function dayInput(
     projects: view.projects,
     teams: shape.teams,
     sharedPeople: shape.sharedPeople,
+    sharedProjects: view.guess?.sharedProjects,
+    // Past years are counted without the challenge everybody presents to.
+    queuesPerProject: view.guess?.byChallenges.map(([challenges, share]) => [
+      challenges + (view.queues.some((queue) => queue.mandatory) ? 1 : 0),
+      share,
+    ]),
     handoffMinutes: data.handoffMinutes,
     ...luck,
     seed: draft.seed,

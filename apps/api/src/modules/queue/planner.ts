@@ -91,9 +91,23 @@ async function readPeoplePerTeam(client: Queryable, repoIds: number[]): Promise<
   return rows[0]?.average ?? null;
 }
 
+/** Takes part: a place offered or accepted. Null before the first one. */
+async function readPeople(client: Queryable, eventKey: string): Promise<number | null> {
+  const { rows } = await client.query<{ people: number }>(
+    `SELECT count(DISTINCT ar.user_id)::int AS people
+       FROM application_responses ar JOIN applications a ON a.id = ar.application_id
+      WHERE a.event_key = $1 AND a.attendance_kind = 'participant'
+        AND ar.status IN ('accepted', 'confirmed')`,
+    [eventKey],
+  );
+  return rows[0]?.people || null;
+}
+
 async function readPastEditions(client: Queryable) {
-  const { rows } = await client.query<{ eventKey: string; name: string }>(
-    `SELECT e.event_key AS "eventKey", e.name FROM editions e
+  const { rows } = await client.query<JudgingPlannerData["pastEditions"][number]>(
+    `SELECT e.event_key AS "eventKey", e.name,
+            extract(year FROM COALESCE(e.starts_at, e.created_at) AT TIME ZONE e.timezone)::int AS year
+       FROM editions e
       WHERE e.event_key <> current_edition() AND e.status <> 'draft'
         AND EXISTS (SELECT 1 FROM repos r JOIN project_challenges pc ON pc.repo_id = r.id
                      WHERE r.event_key = e.event_key AND r.submission_status = 'submitted'
@@ -198,6 +212,9 @@ export async function readJudgingPlanner(actorId: number): Promise<JudgingPlanne
         `SELECT current_edition() AS key`,
       );
       const eventKey = edition[0]!.key;
+      const { rows: open } = await client.query<{ open: boolean }>(
+        `SELECT ${SUBMISSIONS_OPEN_SQL} AS open FROM (SELECT current_edition() AS event_key) r`,
+      );
       const projects = await readProjects(client, state.fixtureMarker);
       const { queues, inside } = await plannerQueues(client, state, projects, eventKey);
       const rooms = await readRooms(client, state.fixtureMarker);
@@ -218,6 +235,8 @@ export async function readJudgingPlanner(actorId: number): Promise<JudgingPlanne
         handoffMinutes: state.input.handoffMinutes,
         projects: projects.length,
         drafts: projects.filter((project) => project.draft).length,
+        submissionsOpen: open[0]!.open,
+        people: await readPeople(client, eventKey),
         peoplePerTeam: await readPeoplePerTeam(
           client,
           projects.map((project) => project.id),
@@ -290,6 +309,8 @@ export async function readPastEditionShape(eventKey: string): Promise<PastEditio
           wish,
         })),
         sharedPeople: sharedPeople.map(numbered),
+        people: await readPeople(client, eventKey),
+        peoplePerTeam: await readPeoplePerTeam(client, repoIds),
         rooms: Object.fromEntries(rooms.map((row) => [row.id, row.rooms])),
       };
     },

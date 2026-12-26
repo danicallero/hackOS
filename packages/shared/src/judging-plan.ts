@@ -54,12 +54,15 @@ export interface PlannerShape {
   teams: { id: number; wish: JudgingWish }[];
   /** Teams that share a person (H30). */
   sharedPeople: number[][];
+  /** Accepted or confirmed to take part, null when nobody is. */
+  people: number | null;
+  peoplePerTeam: number | null;
 }
 
 export interface JudgingPlannerData extends PlannerShape {
   eventKey: string;
-  /** Earlier editions with projects, to start from. */
-  pastEditions: { eventKey: string; name: string }[];
+  /** Earlier editions with projects, the newest first. */
+  pastEditions: { eventKey: string; name: string; year: number }[];
   startsAt: string | null;
   endsAt: string | null;
   now: string;
@@ -68,7 +71,8 @@ export interface JudgingPlannerData extends PlannerShape {
   handoffMinutes: number;
   /** Of `projects`, those not submitted yet. */
   drafts: number;
-  peoplePerTeam: number | null;
+  /** More projects can still come. */
+  submissionsOpen: boolean;
   /** What a new queue starts with. */
   defaults: { presentationMinutes: number; preparationMinutes: number; doorPlaces: number };
   rooms: PlannerRoom[];

@@ -1,6 +1,7 @@
 "use client";
 
-import { intlLocales } from "@hackos/shared/intl";
+import { intlLocales, joinNames } from "@hackos/shared/intl";
+import type { JudgingGuess } from "@hackos/shared/judging-guess";
 import type { Language } from "@hackos/shared/locale";
 import { formatDurationMinutes, formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -75,5 +76,15 @@ export function queueTimes(queue: PlanQueueView, t: Translate, language: Languag
   return t("judgingPlanTurn", {
     presentation: shortNumber(queue.presentationMinutes, language),
     preparation: shortNumber(queue.preparationMinutes, language),
+  });
+}
+
+/** Where the guess comes from, and how far apart the years were. */
+export function guessHint({ years, projects }: JudgingGuess, t: Translate, language: Language) {
+  if (projects.range === null) return t("judgingPlanGuessOneYear", { year: String(years[0]) });
+  return t("judgingPlanGuess", {
+    years: joinNames(language, years.map(String)),
+    low: projects.range[0],
+    high: projects.range[1],
   });
 }

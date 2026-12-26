@@ -1,5 +1,7 @@
 "use client";
 
+import type { DoorAdvice } from "@hackos/shared/judging-day";
+import type { Guess } from "@hackos/shared/judging-guess";
 import { turnsOfRooms } from "@hackos/shared/judging-plan";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -14,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useLocale } from "@/lib/i18n";
+import { formatDurationMinutes } from "@/lib/datetime";
+import { type Translate, useLocale } from "@/lib/i18n";
 import { PlanCompare } from "./plan-compare";
 import {
   type PlanQueueView,
@@ -91,6 +94,54 @@ function RoomLine({
   );
 }
 
+const teamsGuess = ({ range }: Guess, t: Translate) =>
+  range === null || range[0] === range[1]
+    ? t("judgingPlanTeamsGuess")
+    : t("judgingPlanTeamsGuessRange", { low: range[0], high: range[1] });
+
+/** How many teams should wait at each door of the queue, why, and how many people that is. */
+function DoorHint({
+  advice,
+  queue,
+  peoplePerTeam,
+  onUse,
+}: {
+  advice: DoorAdvice | undefined;
+  queue: PlanQueueView;
+  peoplePerTeam: number | null;
+  onUse: (places: number) => void;
+}) {
+  const { t } = useLocale();
+  if (!advice) return <Hint className="col-span-2">{t("judgingPlanDoorWorking")}</Hint>;
+  const { places, laterWithLess } = advice;
+  const doors = queue.rooms.length;
+  const people = (teams: number) => Math.round(teams * (peoplePerTeam ?? 0));
+  const text = [
+    peoplePerTeam === null
+      ? t("judgingPlanDoorAdvice", { count: places })
+      : t("judgingPlanDoorAdvicePeople", { count: places, people: people(places) }),
+    laterWithLess === null
+      ? t("judgingPlanDoorEnough")
+      : t("judgingPlanDoorLess", {
+          count: places - 1,
+          time: formatDurationMinutes(laterWithLess, t),
+        }),
+    doors > 1 &&
+      peoplePerTeam !== null &&
+      t("judgingPlanDoorTotal", { count: doors, people: people(places * doors) }),
+  ];
+  return (
+    <div className="col-span-2 space-y-1" data-plan-door-advice="">
+      <Hint>{text.filter(Boolean).join(" ")}</Hint>
+      {places !== queue.doorPlaces && (
+        <Button variant="outline" size="xs" onClick={() => onUse(places)}>
+          {t("judgingPlanDoorUse", { count: places })}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function BringRoom({
   rooms,
   onRoom,
@@ -126,6 +177,7 @@ export function QueueDetail({
   view,
   teamsFixed,
   time,
+  advice,
   editing,
 }: {
   queue: PlanQueueView;
@@ -133,6 +185,8 @@ export function QueueDetail({
   /** The judging has started: the teams left are the ones there are. */
   teamsFixed: boolean;
   time: (minutes: number) => string;
+  /** Undefined until it is worked out. */
+  advice: DoorAdvice | undefined;
   editing: PlanEditing;
 }) {
   const { t, language } = useLocale();
@@ -149,9 +203,13 @@ export function QueueDetail({
         value={queue[name]}
         {...limits}
         hint={
-          real === undefined
-            ? undefined
-            : t("judgingPlanInTheEvent", { value: shortNumber(real, language) })
+          [
+            name === "teams" && queue.guess && teamsGuess(queue.guess, t),
+            real !== undefined &&
+              t("judgingPlanInTheEvent", { value: shortNumber(real, language) }),
+          ]
+            .filter(Boolean)
+            .join(". ") || undefined
         }
         disabled={name === "teams" && teamsFixed}
         onChange={(value) => editing.editQueue(queue.id, name, value)}
@@ -207,6 +265,14 @@ export function QueueDetail({
         <div className="grid grid-cols-2 items-start gap-4 pt-2">
           {field("teams", t("judgingPlanTeamsLabel"), { max: 2000 })}
           {field("doorPlaces", t("judgingPlanDoorLabel"), { max: 20 })}
+          {queue.rooms.length > 0 && queue.teams > 0 && (
+            <DoorHint
+              advice={advice}
+              queue={queue}
+              peoplePerTeam={view.peoplePerTeam}
+              onUse={(places) => editing.editQueue(queue.id, "doorPlaces", places)}
+            />
+          )}
           {field("presentationMinutes", t("judgingPlanPresentationLabel"), {
             min: 0.5,
             max: 120,

@@ -25,18 +25,22 @@ import { useLocale } from "@/lib/i18n";
 import { applyJudgingPlan, getJudgingPlanner, getPastJudging } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { PastYears } from "./past-years";
 import { type PlanEditing, QueueDetail } from "./plan-detail";
 import { PlanFields } from "./plan-fields";
 import { PlanList } from "./plan-list";
 import {
+  activeGuess,
   addTrialQueue,
   addTrialRoom,
+  backToGuess,
   changesToApply,
   dayInput,
   EMPTY_PLAN,
   editQueue,
   eventChanges,
   hasPlan,
+  hidesGuess,
   isNameTaken,
   leaveRoom,
   moveRoom,
@@ -50,6 +54,7 @@ import {
   rename,
   setRoomCount,
   suggestRooms,
+  withDoorPlaces,
   withoutApplied,
 } from "./plan-model";
 import { PlanReview } from "./plan-review";
@@ -57,6 +62,8 @@ import { type Luck, PlanSimulation } from "./plan-simulation";
 import { PlanTechnical } from "./plan-technical";
 import { planAnswer, usePlanTime } from "./plan-text";
 import { TrialMark } from "./trial-mark";
+import { useDoorAdvice } from "./use-door-advice";
+import { usePastYears } from "./use-past-years";
 import { useSimulatedDays } from "./use-simulated-days";
 
 /** H29, H39, H46: rooms, queues and end time of the judging, tried out before touching the event. */
@@ -162,9 +169,19 @@ function Workspace({
   const days = useSimulatedDays();
 
   const roomName = useCallback((number: number) => t("judgingPlanRoomName", { number }), [t]);
+  const pastYears = usePastYears(data.pastEditions);
+  const guess = useMemo(
+    () =>
+      activeGuess(
+        data,
+        pastYears.years.map((year) => year.past),
+      ),
+    [data, pastYears.years],
+  );
   const viewOf = useCallback(
-    (own: PlanDraft) => planView(data, past, own, (room) => resolveRoom(room, language).name),
-    [data, past, language],
+    (own: PlanDraft) =>
+      planView(data, past, own, (room) => resolveRoom(room, language).name, guess),
+    [data, past, language, guess],
   );
   const view = useMemo(() => viewOf(draft), [viewOf, draft]);
   const suggested = useMemo(() => {
@@ -192,6 +209,10 @@ function Workspace({
       late: luck.late / 100,
       missing: luck.missing / 100,
     }),
+  );
+  const [advice, suggestedAdvice] = useDoorAdvice(
+    missingRooms ? inputs : inputs.slice(0, 1),
+    (detail.value !== null || missingRooms) && view.plan.rooms > 0,
   );
   const [ownInput] = inputs;
   const key = JSON.stringify([
@@ -226,7 +247,10 @@ function Workspace({
   const addQueue = () => {
     const next = addTrialQueue(draft, {
       name: newQueueName(draft, data, (number) => t("judgingPlanQueueName", { number })),
-      teams: view.queues.length === 0 ? view.projects : 0,
+      teams:
+        view.queues.length === 0
+          ? view.projects
+          : Math.round(view.projects * (guess?.middleShare ?? 0)),
       ...data.defaults,
     });
     setDraft(next);
@@ -300,18 +324,32 @@ function Workspace({
           <PlanAnswer view={view} />
           {teamsAtDoors > 0 && (
             <p className="text-sm text-muted-foreground">
-              {data.peoplePerTeam === null
+              {view.peoplePerTeam === null
                 ? t("judgingPlanAtDoors", { count: teamsAtDoors })
                 : t("judgingPlanPeopleAtDoors", {
                     count: teamsAtDoors,
-                    people: Math.round(teamsAtDoors * data.peoplePerTeam),
+                    people: Math.round(teamsAtDoors * view.peoplePerTeam),
                   })}
             </p>
           )}
           {missingRooms && (
             <div className="pt-2">
-              <Button variant="outline" onClick={() => setDraft(suggested.draft)}>
-                {t("judgingPlanSuggest", { count: suggested.view.plan.rooms })}
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setDraft(
+                    withDoorPlaces(
+                      suggested.draft,
+                      data,
+                      suggested.view,
+                      suggestedAdvice ?? advice,
+                    ),
+                  )
+                }
+              >
+                {suggested.view.plan.rooms > view.plan.rooms
+                  ? t("judgingPlanSuggest", { count: suggested.view.plan.rooms })
+                  : t("judgingPlanShareRooms")}
               </Button>
             </div>
           )}
@@ -324,6 +362,14 @@ function Workspace({
         eventTime={(iso) => formatEventDate(iso, language, "dayMonthTime")}
         onDraft={(fields) => change((own) => ({ ...own, ...fields }))}
         onSource={(eventKey) => void chooseSource(eventKey)}
+        onGuess={
+          guess && !draft.source && hidesGuess(draft) ? () => change(backToGuess) : undefined
+        }
+        years={
+          !data.started && (
+            <PastYears years={pastYears.years} onAdd={pastYears.add} onRemove={pastYears.remove} />
+          )
+        }
       />
       {view.queues.length === 0 ? (
         <EmptyState
@@ -403,6 +449,7 @@ function Workspace({
             view={view}
             teamsFixed={data.started && !queue.trial}
             time={time}
+            advice={advice?.get(queue.id)}
             editing={editing}
           />
         </SidePanelEditor>

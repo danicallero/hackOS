@@ -4,6 +4,7 @@ import type { JudgingPlannerData } from "@hackos/shared/judging-plan";
 import { useId } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Disclosure } from "@/components/common/disclosure-button";
+import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import {
@@ -17,6 +18,7 @@ import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PlanDraft, PlanView } from "./plan-model";
 import { PlanNumber } from "./plan-number";
+import { guessHint } from "./plan-text";
 
 const THIS_EVENT = "event";
 
@@ -54,6 +56,8 @@ export function PlanFields({
   eventTime,
   onDraft,
   onSource,
+  onGuess,
+  years,
 }: {
   data: JudgingPlannerData;
   draft: PlanDraft;
@@ -62,17 +66,23 @@ export function PlanFields({
   eventTime: (iso: string) => string;
   onDraft: (change: Partial<PlanDraft>) => void;
   onSource: (eventKey: string | null) => void;
+  /** Goes back to the guess, when typed numbers hide it. */
+  onGuess: (() => void) | undefined;
+  /** The past years the guess uses. */
+  years: React.ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const source = useId();
   const typed = draft.projects !== null && draft.projects !== view.knownProjects;
   const projectsHint = draft.source
     ? t("judgingPlanPastProjects", { count: view.knownProjects })
     : typed
       ? t("judgingPlanTypedProjects", { count: view.knownProjects })
-      : data.drafts > 0
-        ? t("judgingPlanRealProjects", { count: data.drafts })
-        : t("judgingPlanEventProjects");
+      : view.guess
+        ? guessHint(view.guess, t, language)
+        : data.drafts > 0
+          ? t("judgingPlanRealProjects", { count: data.drafts })
+          : t("judgingPlanEventProjects");
   const inTheEvent = (own: string | null, now: string | null) =>
     own !== null && own !== now && now !== null
       ? t("judgingPlanInTheEvent", { value: eventTime(now) })
@@ -94,13 +104,23 @@ export function PlanFields({
     <div className="space-y-3">
       <div className={asksProjects ? row : "sm:w-64"}>
         {asksProjects && (
-          <PlanNumber
-            label={t("judgingPlanProjects")}
-            hint={projectsHint}
-            value={view.projects}
-            max={2000}
-            onChange={(projects) => onDraft({ projects })}
-          />
+          <div className="space-y-1">
+            <PlanNumber
+              label={t("judgingPlanProjects")}
+              hint={projectsHint}
+              value={view.projects}
+              max={2000}
+              onChange={(projects) => onDraft({ projects })}
+            />
+            {view.guess && draft.projects === null && (
+              <Hint>{t("judgingPlanRealSoFar", { count: view.knownProjects })}</Hint>
+            )}
+            {onGuess && (
+              <Button variant="link" size="xs" onClick={onGuess}>
+                {t("judgingPlanBackToGuess")}
+              </Button>
+            )}
+          </div>
         )}
         {startIsMissing && startField}
         <TimeField
@@ -142,6 +162,7 @@ export function PlanFields({
             </div>
           )}
         </div>
+        {years && <div className="pt-4">{years}</div>}
       </Disclosure>
     </div>
   );

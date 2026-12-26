@@ -159,10 +159,26 @@ top says when the judging ends and whether it fits.
 | Add or take a room | **−** and **+** in the row. Free rooms of the event go first, then trial ones |
 | See what one room changes | **Adjust**: the same queue with fewer and more rooms, with its wait and its end. Pressing one chooses it |
 | Move a room by name, or change times and places at the door | The same panel, which the name of the queue also opens |
-| Give each queue the rooms it needs | **Use the rooms it takes**, under the sentence, when some queue lacks a room |
+| Give each queue the rooms it needs | **Use the rooms it takes**, under the sentence, when some queue lacks a room. It also sets the places at the doors |
 | Try a queue that does not exist yet | **Add a trial queue** |
 | Start from an earlier edition, or change the start and the margin | **More options** |
 | See what happens when teams are late or missing | **What if teams are late?** plays 12 invented days in the browser and shows the usual end and the worst one |
+
+**How many teams should wait at each door.** The panel of a queue says it, and how many
+people that is. It plays the same invented days with 1, 2 and 3 teams at each door and
+takes the fewest that end within 10 minutes of the best. It uses the share of late teams chosen in **What if teams
+are late?**, 20% at first. Somebody with two projects may be counted twice.
+
+**Before there are projects**, the numbers are a guess from past years. The note under
+**Projects** says which years, how far apart they were and how many projects are real.
+The real ones always count, and the guess only fills in what is still to come: it leaves
+once there are as many or submissions close. A typed number wins until **Back to the
+guess**.
+
+The years are in **More options**. Earlier editions of this installation are already
+there. For a year on Devpost, choose its projects export (CSV): it is read in the browser,
+and only totals are kept, in that browser. Say which one was the general challenge and which prizes were judged with
+it, because tick boxes do not show that everybody presents to it.
 
 Nothing changes in the event until **Apply to the event**. It lists every change before
 and after, and saves all of them or none. If somebody changed the same thing in the

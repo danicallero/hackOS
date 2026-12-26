@@ -8,6 +8,7 @@ import type {
 } from "@hackos/shared/judging-plan";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
+import { createApplication, createResponse } from "../applications/fixtures.js";
 import {
   asUser,
   createUser,
@@ -110,6 +111,22 @@ describe("reading the planner", () => {
     expect(teamsOf(closed, await queueGroupOf(prize))).toEqual([submitted]);
   });
 
+  it("counts who was accepted or confirmed to take part, once each", async () => {
+    const applicationId = await createApplication();
+    const another = await createApplication();
+    const statuses = ["accepted", "confirmed", "review", "declined"];
+    const people: number[] = [];
+    for (const status of statuses) {
+      const userId = await createUser();
+      people.push(userId);
+      await createResponse(userId, applicationId, { status });
+    }
+    await createResponse(people[0]!, another, { status: "confirmed" });
+    expect((await planner()).people).toBe(2);
+    await query(`UPDATE applications SET attendance_kind = 'mentor'`);
+    expect((await planner()).people).toBeNull();
+  });
+
   it("leaves out the teams judged and says who is inside and for how long", async () => {
     const challengeId = await createChallenge();
     const room = await createRoom();
@@ -149,9 +166,16 @@ describe("reading the planner", () => {
     const queueId = await queueGroupOf(challengeId);
     await makeCurrentEdition("planner-next");
     adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
-    expect((await planner()).pastEditions.map((own) => own.eventKey)).toEqual([eventKey]);
+    const now = await planner();
+    expect(now.pastEditions).toMatchObject([{ eventKey, year: expect.any(Number) }]);
+    expect(now).toMatchObject({ people: null, submissionsOpen: true });
     const shape: PastEditionShape = (await get(`/api/queue/planner/editions/${eventKey}`)).json();
-    expect(shape).toMatchObject({ projects: 2, rooms: { [queueId]: 1 } });
+    expect(shape).toMatchObject({
+      projects: 2,
+      people: null,
+      peoplePerTeam: expect.any(Number),
+      rooms: { [queueId]: 1 },
+    });
     expect(shape.queues[0]?.toPlace).toEqual([1, 2]);
   });
 });
