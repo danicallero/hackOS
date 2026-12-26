@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "./api";
 import type { MyHelperProfile } from "./help-desk";
+import { toError } from "./to-error";
 
 /** H61: accepted mentors may prepare their profile before event-day access. */
 export function useHelperPreparationAccess(
@@ -26,7 +27,7 @@ export function useHelperPreparationAccess(
           setState({
             userId,
             eligible: false,
-            error: cause instanceof Error ? cause : new Error(String(cause)),
+            error: toError(cause),
           });
       });
     return () => {

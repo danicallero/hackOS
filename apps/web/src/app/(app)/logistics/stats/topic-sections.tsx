@@ -16,7 +16,7 @@ export const PHASE_TOPICS = {
   ],
   after: [
     { value: "participation", label: "topicPeople" },
-    { value: "activities", label: "topicMealsActivities" },
+    { value: "activities", label: "onboardingStepRsvp" },
     { value: "team", label: "topicTeam" },
   ],
 } as const satisfies Record<DataPhase, readonly { value: string; label: MessageKey }[]>;

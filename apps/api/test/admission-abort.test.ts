@@ -91,7 +91,12 @@ async function expectSettled(baseline: number) {
 function completedResponses() {
   return httpResponsesTotal
     .get()
-    .then((m) => m.values.filter((v) => "route" in v.labels && v.labels.route === route).length);
+    .then((m) =>
+      m.values.reduce(
+        (sum, v) => ("route" in v.labels && v.labels.route === route ? sum + v.value : sum),
+        0,
+      ),
+    );
 }
 
 describe("admission release on client abort (#1367)", () => {
@@ -115,6 +120,7 @@ describe("admission release on client abort (#1367)", () => {
 
   it("releases the lease of a request aborted during its handler", async () => {
     const baseline = await inFlight();
+    const completedBefore = await completedResponses();
     const entered = deferred();
     const unblock = deferred();
     const finished = deferred();
@@ -134,6 +140,7 @@ describe("admission release on client abort (#1367)", () => {
     await finished.promise;
     await new Promise((resolve) => setTimeout(resolve, 20));
     await expectSettled(baseline);
+    expect(await completedResponses()).toBe(completedBefore);
   });
 
   it("releases a request aborted while queued for admission", async () => {
@@ -145,6 +152,7 @@ describe("admission release on client abort (#1367)", () => {
         Math.ceil(config.requestAdmissionMaxConcurrent / 4),
       );
     const baseline = await inFlight();
+    const completedBefore = await completedResponses();
     const allEntered = deferred();
     const unblock = deferred();
     let entered = 0;
@@ -168,10 +176,12 @@ describe("admission release on client abort (#1367)", () => {
       expect(app.requestAdmission.activeCount).toBe(slots);
     } finally {
       for (const request of [...active, ...queued]) request.destroy();
+      await vi.waitFor(async () => expect(await inFlight()).toBe(baseline));
       unblock.resolve();
     }
     await expectSettled(baseline);
     expect(entered).toBe(slots);
+    expect(await completedResponses()).toBe(completedBefore);
   });
 
   it("releases the lease when the handler throws, and when the client leaves mid-error", async () => {

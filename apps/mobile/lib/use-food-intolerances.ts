@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "./api";
 import { readCachedValue, writeCachedValue } from "./offline-cache";
+import { toError } from "./to-error";
 
 export interface Intolerance {
   id: number;
@@ -26,7 +27,7 @@ export function useFoodIntolerances(enabled = true) {
       setError(null);
       void writeCachedValue(INTOLERANCES_CACHE_KEY, list);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
       // The rest of the profile remains usable without intolerance labels —
       // fall back to whatever was cached from the last successful fetch so
       // an offline first launch shows labels instead of raw numeric ids.

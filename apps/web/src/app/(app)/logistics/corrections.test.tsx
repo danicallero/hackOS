@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ApiError } from "@/lib/api";
 import type { AccreditationLookup } from "@/lib/logistics";
 import { useBadgeActions } from "../users/[id]/badge-actions";
 import { RecordExitModal } from "../users/views/record-exit-modal";
@@ -101,10 +102,10 @@ describe("badge corrections (H22, H23)", () => {
   });
 
   it("shows why a removal was rejected", async () => {
-    api.removeBadge.mockRejectedValue(new Error("nope"));
+    api.removeBadge.mockRejectedValue(new ApiError(403, "forbidden", "Forbidden"));
     await render(<BadgeActions person={accredited} onChanged={vi.fn()} />);
     await confirmRemoval();
-    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("apiErrorForbidden"));
   });
 
   it("assigns a typed code to someone without a badge", async () => {

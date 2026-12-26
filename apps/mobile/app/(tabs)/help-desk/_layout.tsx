@@ -1,15 +1,8 @@
 import { Redirect } from "expo-router";
 import { Stack } from "expo-router/stack";
-import { useTabStackScreenOptions } from "@/components/navigation";
+import { titledPageOptions, useTabStackScreenOptions } from "@/components/navigation";
 import { useMeContext } from "@/lib/me-context";
 import { canUseHelpDesk } from "@/lib/tabs";
-
-const fixedListOptions = {
-  headerLargeTitle: false,
-  headerShadowVisible: false,
-  headerTransparent: true,
-  scrollEdgeEffects: { top: "soft" },
-} as const;
 
 /** H61-H67. */
 export default function HelpDeskLayout() {
@@ -20,8 +13,8 @@ export default function HelpDeskLayout() {
   return (
     <Stack screenOptions={stackScreenOptions}>
       <Stack.Screen name="index" />
-      <Stack.Screen name="helpers" options={fixedListOptions} />
-      <Stack.Screen name="coverage" options={fixedListOptions} />
+      <Stack.Screen name="helpers" options={titledPageOptions("")} />
+      <Stack.Screen name="coverage" options={titledPageOptions("")} />
     </Stack>
   );
 }

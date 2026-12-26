@@ -183,7 +183,7 @@ export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => v
   );
 
   const reportLoadFailure = useEffectEvent((err: unknown) => {
-    toast.error(apiErrorText(err, t, t("couldNotLoadPreferencesToast")), t("columnsLabel"));
+    toast.error(apiErrorText(err, t, t("couldNotLoadPreferences")), t("columnsLabel"));
   });
 
   useEffect(() => {

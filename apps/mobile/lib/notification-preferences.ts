@@ -1,3 +1,4 @@
+import { apiMutation } from "./api-mutation";
 export type NotificationChannel = "in_app" | "email" | "push";
 
 export interface NotificationPreferenceOverride {
@@ -31,4 +32,12 @@ export function withNotificationOverrides(
     else overrides[index] = update;
   }
   return { ...prefs, overrides };
+}
+
+export function saveNotificationPreferences(preferences: NotificationPreferenceUpdate[]) {
+  return apiMutation<NotificationPreferences>(
+    "/api/me/notification-preferences",
+    { preferences },
+    "PUT",
+  );
 }

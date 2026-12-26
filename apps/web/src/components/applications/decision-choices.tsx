@@ -75,7 +75,7 @@ export function DecisionChoiceItems({
 }
 
 const RETURN_VARIANTS = [
-  ["returnToDraftOpen", false, false],
+  ["returnToDraft", false, false],
   ["returnToDraftLate", true, false],
   ["returnToDraftAutoAccept", true, true],
 ] as const;

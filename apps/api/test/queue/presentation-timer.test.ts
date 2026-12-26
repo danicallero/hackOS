@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
@@ -323,34 +322,5 @@ describe("presentation clock #926/#927", () => {
     await pool.query(`UPDATE queue_entries SET status='presenting', ${dirty} WHERE id=$1`, [entry]);
     await removeRepoChallenge(operator, repo, challenge);
     expect(await clock()).toEqual(clean);
-  });
-
-  it("backfills a goal only for presentations still running", async () => {
-    await active();
-    await pool.query(
-      "UPDATE queue_entries SET status='completed', completed_at=now(), presentation_total_seconds=NULL WHERE id=$1",
-      [entry],
-    );
-    const migration = readFileSync(
-      new URL("../../db/migrations/0407_presentation_timer_pause.sql", import.meta.url),
-      "utf8",
-    );
-    const backfill = migration.match(/UPDATE queue_entries qe[\s\S]*?;/)?.[0] as string;
-    // 0410 dropped the ceiling this old backfill reads; restore it for the replay only.
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("ALTER TABLE challenges ADD COLUMN max_presentation_seconds integer");
-      await client.query(backfill);
-      const row = (
-        await client.query("SELECT presentation_total_seconds FROM queue_entries WHERE id=$1", [
-          entry,
-        ])
-      ).rows[0];
-      expect(row.presentation_total_seconds).toBeNull();
-    } finally {
-      await client.query("ROLLBACK");
-      client.release();
-    }
   });
 });

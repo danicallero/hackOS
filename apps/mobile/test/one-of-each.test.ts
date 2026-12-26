@@ -96,6 +96,20 @@ it("a search inside a page is SearchField (H55)", () => {
   });
 });
 
+/** The library's own menu leaves its button without a name on iOS (#1974). */
+function libraryMenus(tree: ts.SourceFile) {
+  return tree.statements.filter(
+    (node) =>
+      ts.isImportDeclaration(node) &&
+      node.moduleSpecifier.getText().includes("@expo/ui/community/menu") &&
+      !node.importClause?.isTypeOnly,
+  ).length;
+}
+
+it("every menu is app-menu's (H55)", () => {
+  expect(countIn(["app", "components"], libraryMenus)).toEqual({});
+});
+
 const RULE_SIZE = /^(height|width|border(Top|Bottom|Left|Right|Start|End)?Width)$/;
 
 /** Half a point is 1.5 pixels at 3x: between two rows it came out as two pixels, one or none. */
@@ -147,5 +161,41 @@ it("the heading over a group is only written once (H55)", () => {
     "app/(tabs)/schedule/index.tsx": 1,
     "components/app-menu.tsx": 1,
     "components/native-ui.tsx": 1,
+  });
+});
+
+/** A heading as large as the title of a page. */
+function pageTitlesByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      /Text$/.test(node.tagName.getText()) &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /\btype\.(largeTitle|title)\b|\bSCREEN_TITLE\b|dynamicTypeRamp="(largeTitle|title1)"/.test(
+        node.getText(),
+      )
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("the title of a page is PageTitle (H55)", () => {
+  expect(countIn(["app", "components"], pageTitlesByHand)).toEqual({
+    // PageTitle itself, in the row of the buttons.
+    "components/page-title.tsx": 1,
+    // No page of the app is open yet.
+    "components/auth-ui.tsx": 1,
+    "components/onboarding-journey-screen.tsx": 1,
+    // A person's name, centred under or over their photo.
+    "components/person-hero-page.tsx": 1,
+    "components/profile-card.tsx": 1,
+    "components/profile-page.tsx": 1,
+    // On the row of the close button, over a page that opens out of a button.
+    "components/reveal-overlay.tsx": 1,
   });
 });
