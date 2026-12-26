@@ -110,7 +110,7 @@ function filterRow(row: PaneBarMenuAction | PaneBarSubmenu, index: number): Reac
       key={`${row.label}-${index}`}
       icon={row.icon?.name}
       inline={row.inline}
-      palette={row.layout === "palette"}
+      elementSize={row.elementSize}
       title={row.label}
     >
       {row.items.map((child, position) => filterRow(child, position))}

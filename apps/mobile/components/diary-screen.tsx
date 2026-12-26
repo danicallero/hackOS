@@ -635,8 +635,8 @@ export function DiaryScreen() {
       <WalletReveal
         wallet={wallet}
         initialPurpose="badge"
-        // The help and search capsule sit between the wallet item and the edge.
-        toolbar={glassAvailable ? { edge: "right", trailing: 120 } : undefined}
+        // Help and search sit between the wallet item and the edge.
+        toolbar={glassAvailable ? { edge: "right", trailing: 112 } : undefined}
       />
       <NfcReader
         visible={input === "nfc"}
@@ -691,7 +691,12 @@ export function DiaryScreen() {
             anchor: wallet.anchor,
             onPress: wallet.show,
           },
-          { icon: "questionmark", label: t("diaryHowItWorks"), onPress: tutorial.show },
+          {
+            icon: "questionmark",
+            label: t("diaryHowItWorks"),
+            separate: true,
+            onPress: tutorial.show,
+          },
         ]}
         search={{
           label: t("scheduleSearch"),

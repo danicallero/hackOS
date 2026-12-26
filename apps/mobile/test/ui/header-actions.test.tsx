@@ -110,6 +110,36 @@ it("gives a glass bar a filter iOS can fold, and keeps it open between choices (
   expect(onSelect).toHaveBeenCalledWith("meals");
 });
 
+it("puts a section of choices first, as wide buttons without a title (H55)", async () => {
+  mockGlass = true;
+  await renderBar(
+    <HeaderActions
+      right={[
+        {
+          filter: {
+            accessibilityLabel: "Filter",
+            active: false,
+            items: [
+              { id: "new", label: "Newest", submenu: "Sort", selected: false },
+              { id: "old", label: "Oldest", submenu: "Sort", selected: true },
+              { id: "none", label: "No groups", section: "Group", choice: true, selected: true },
+              { id: "role", label: "By role", section: "Group", choice: true, selected: false },
+              { id: "meals", label: "Meals", section: "Kind", selected: false },
+            ],
+            onSelect: jest.fn(),
+          },
+        },
+      ]}
+    />,
+  );
+  const rows = screen.getAllByRole("menuitem");
+  expect(rows.map((row) => row.props.isOn)).toEqual([true, false, false, true, false]);
+  const [grouped] = rows;
+  expect(grouped?.parent?.props).toMatchObject({ elementSize: "medium", inline: true, title: "" });
+  expect(rows.at(-1)?.parent?.props).toMatchObject({ inline: true, title: "Kind" });
+  expect(rows.at(-1)?.parent?.props.elementSize).toBeUndefined();
+});
+
 it("draws the filter and the buttons beside it at one size (H59, #1935)", async () => {
   await renderBar(
     <HeaderActions

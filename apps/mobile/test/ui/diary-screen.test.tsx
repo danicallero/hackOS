@@ -87,7 +87,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/segmented-control", () => ({
-  SEGMENTED_HEIGHT: 36,
+  SEGMENTED_HEIGHT: 32,
   SegmentedControl: ({
     values,
     onChange,

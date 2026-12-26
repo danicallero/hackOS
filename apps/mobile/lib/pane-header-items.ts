@@ -45,7 +45,8 @@ export interface PaneBarSubmenu {
   label: string;
   icon?: Icon;
   inline?: boolean;
-  layout?: "default" | "palette";
+  /** `medium` draws its rows side by side, the name under the symbol. Read by our patches. */
+  elementSize?: "medium";
   items: Array<PaneBarMenuAction | PaneBarSubmenu>;
 }
 
@@ -183,7 +184,14 @@ export function filterMenuBarItem({
   items: rows,
 }: BarFilter): PaneBarMenu {
   const titles = [...new Set(rows.flatMap((row) => (row.section ? [row.section] : [])))];
-  const loose = rows.filter((row) => !row.section);
+  const loose = filterMenuItems(
+    rows.filter((row) => !row.section),
+    onSelect,
+  );
+  const sections = titles.map((title) => {
+    const own = rows.filter((row) => row.section === title);
+    return { title, choice: own.every((row) => row.choice), items: filterMenuItems(own, onSelect) };
+  });
   return {
     type: "menu",
     label: accessibilityLabel,
@@ -192,17 +200,29 @@ export function filterMenuBarItem({
     ...(active ? { tintColor: colors.accent } : {}),
     menu: {
       items: [
-        ...filterMenuItems(loose, onSelect),
-        ...titles.map((title): PaneBarSubmenu => {
-          const own = rows.filter((row) => row.section === title);
-          return {
-            type: "submenu",
-            label: title,
-            inline: true,
-            ...(own.every((row) => row.choice) ? { layout: "palette" as const } : {}),
-            items: filterMenuItems(own, onSelect),
-          };
-        }),
+        // As in Photos: how the list is drawn comes first, as wide buttons without a title.
+        ...sections
+          .filter(({ choice }) => choice)
+          .map(
+            ({ items }): PaneBarSubmenu => ({
+              type: "submenu",
+              label: "",
+              inline: true,
+              elementSize: "medium",
+              items,
+            }),
+          ),
+        ...loose,
+        ...sections
+          .filter(({ choice }) => !choice)
+          .map(
+            ({ title, items }): PaneBarSubmenu => ({
+              type: "submenu",
+              label: title,
+              inline: true,
+              items,
+            }),
+          ),
       ],
     },
   };

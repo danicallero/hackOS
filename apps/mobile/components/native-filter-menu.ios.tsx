@@ -57,8 +57,8 @@ export function NativeFilterMenu({ items, accessibilityLabel, active, onSelect }
       )),
     ];
   };
-  const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
-    <ControlGroup key={title ?? "choice"} label={title}>
+  const renderChoice = (rows: FilterMenuProps["items"]) => (
+    <ControlGroup key={rows[0]?.id}>
       {rows.map((item) => (
         <Toggle
           key={item.id}
@@ -73,8 +73,8 @@ export function NativeFilterMenu({ items, accessibilityLabel, active, onSelect }
   );
   const renderSection = (section: (typeof sections)[number]) => {
     if (section.items.every((item) => item.choice)) {
-      // Directly in the menu, not inside a Section: only there SwiftUI draws the group as side-by-side buttons with the title under the symbol.
-      return renderChoice(section.items, section.title);
+      // Directly in the menu, not inside a Section: only there SwiftUI draws the group as side-by-side buttons with the name under the symbol.
+      return renderChoice(section.items);
     }
     return section.title ? (
       <Section key={section.title} title={section.title}>
