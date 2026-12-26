@@ -20,7 +20,7 @@ may use each other, never in a circle.
 | Layer, highest first | Folders | Owns |
 |---|---|---|
 | Administration | `editions`, `event`, `translation-review` | Configuring, resetting or reviewing everything else |
-| Journeys | `account`, `certificates`, `diary`, `exports`, `live-activities`, `onboarding`, `reminders`, `reports`, `statistics` | One screen, job or file built from several domains |
+| Journeys | `account`, `campaigns`, `certificates`, `diary`, `exports`, `live-activities`, `onboarding`, `reminders`, `reports`, `statistics` | One screen, job or file built from several domains |
 | Domains | `account-removal`, `applications`, `challenges`, `directory`, `helpdesk`, `logistics`, `projects`, `queue`, `realtime`, `rsvps`, `sponsors` | The hackathon's rules |
 | Services | `identity`, `notifications`, `translations`, `wallet` | Sign-in, messages, automatic translation and passes |
 | Foundations | `access`, `form-libraries`, `github`, `sponsor-access`, `telemetry` | Permissions and self-contained building blocks |

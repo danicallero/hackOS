@@ -5,6 +5,7 @@ import { AddressBookIcon } from "@phosphor-icons/react/dist/ssr/AddressBook";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
 import { BooksIcon } from "@phosphor-icons/react/dist/ssr/Books";
 import { BrainIcon } from "@phosphor-icons/react/dist/ssr/Brain";
+import { BroadcastIcon } from "@phosphor-icons/react/dist/ssr/Broadcast";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
@@ -578,6 +579,12 @@ export const WORKSPACES: Workspace[] = [
         href: "/announcements",
         icon: MegaphoneIcon,
         capability: CAPABILITIES.ANNOUNCEMENTS_MANAGE,
+      },
+      {
+        title: "campaigns",
+        href: "/campaigns",
+        icon: BroadcastIcon,
+        capability: CAPABILITIES.CAMPAIGNS_READ,
       },
       {
         title: "tvControl",

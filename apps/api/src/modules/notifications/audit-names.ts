@@ -61,6 +61,7 @@ const SOURCES: Record<AuditRefKind, NameSource> = {
       OR EXISTS (SELECT 1 FROM announcement_recipients r WHERE r.announcement_id = x.id)`,
   },
   talk: { table: "sponsor_activities", name: "x.title" },
+  campaign: { table: "campaigns", name: "x.name" },
 };
 
 /** What the reader may see beyond the log itself. */

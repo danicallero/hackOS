@@ -384,7 +384,8 @@ export function TextProperty({
   const shown =
     (date && value ? formatEventDate(fromDatetimeLocal(value), language, "dateTime") : value) ||
     emptyLabel;
-  if (disabled)
+  // Locking a value someone is editing must not throw away what they typed.
+  if (disabled && !editing)
     return (
       <Property label={label} hint={hint}>
         {shown ?? null}

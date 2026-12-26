@@ -95,6 +95,7 @@ export function useAuditHref(): (ref: AuditRef, row?: AuditFacts) => string | nu
           CAPABILITIES.APPLICATIONS_DECIDE,
         ),
       ],
+      campaign: [`/campaigns/${id}`, can(CAPABILITIES.CAMPAIGNS_READ)],
       schedule: ["/schedule", can(CAPABILITIES.SCHEDULE_MANAGE)],
       edition: ["/settings/event", can(CAPABILITIES.EVENT_MANAGE)],
     };
