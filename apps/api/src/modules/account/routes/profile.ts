@@ -21,6 +21,7 @@ import { assertFixtureSubjectScope } from "../../../lib/fixture-subject-scope.js
 import { idempotencyGuard, replayCompletedIdempotency } from "../../../lib/idempotency.js";
 import { languageSchema } from "../../../lib/language-schema.js";
 import { likeTokens, matchesAllTokens } from "../../../lib/like.js";
+import { personNameSchema } from "../../../lib/person-name.js";
 import { photoUrl } from "../../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../../runtime/errors.js";
@@ -96,8 +97,8 @@ const assignedRoleSchema = z.object({
 
 const selfPatchSchema = z
   .object({
-    name: z.string().min(1).max(200).optional(),
-    surname: z.string().min(1).max(200).optional(),
+    name: personNameSchema.optional(),
+    surname: personNameSchema.optional(),
     language: languageSchema.optional(),
     foodIntolerances: z.array(z.number().int()).optional(),
     foodIntoleranceNotes: z.string().max(2000).nullable().optional(),
