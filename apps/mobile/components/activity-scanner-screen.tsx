@@ -64,6 +64,7 @@ interface ActivityScanResult {
   scanId?: string;
   badgeId: string;
   ticketToken?: string;
+  expectedUserId?: number;
   count: number;
   person: ScannerPerson;
   state: "saved" | "confirmed" | "attention" | "repeat_pending";
@@ -264,6 +265,7 @@ export function ActivityScannerScreen() {
           scanId,
           badgeId,
           ticketToken,
+          expectedUserId,
           count: count + 1,
           person,
           state: "saved",
@@ -285,7 +287,14 @@ export function ActivityScannerScreen() {
 
   const registerAnother = useCallback(
     async (repeat: ActivityScanResult) => {
-      await store(repeat.person, repeat.badgeId, true, repeat.count, repeat.ticketToken);
+      await store(
+        repeat.person,
+        repeat.badgeId,
+        true,
+        repeat.count,
+        repeat.ticketToken,
+        repeat.expectedUserId,
+      );
       if (repeat.scanId) await discardScan(repeat.scanId);
     },
     [discardScan, store],
@@ -392,6 +401,7 @@ export function ActivityScannerScreen() {
           setResult({
             badgeId,
             ticketToken,
+            expectedUserId: queuedOwner?.userId,
             count,
             person: found.person,
             state: "repeat_pending",

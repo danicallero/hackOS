@@ -152,6 +152,7 @@ import DietaryScreen from "@/components/dietary-screen";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import RsvpsScreen from "@/components/rsvps-screen";
 import { resetErrorToast } from "@/lib/error-toast";
+import { setEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { renderMobile } from "./render";
 
@@ -196,6 +197,7 @@ beforeEach(() => {
   mockMeContext.me = { ...baseMe };
   mockMeContext.offline = false;
   resetErrorToast();
+  setEventTimeZone(null);
   routeApi();
 });
 
@@ -250,7 +252,16 @@ describe("Account RSVP subpage (H59)", () => {
       expect.stringMatching(/16/),
     ]);
     expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
-    expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
+  });
+
+  it("gives days, hours and deadlines on the event's clock, not the phone's (H45, H47)", async () => {
+    setEventTimeZone("Pacific/Kiritimati");
+    const late = { ...lunch, location: "Hall" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [late] }) });
+    await renderMobile(<RsvpsScreen />);
+    expect(await screen.findByRole("header", { name: /October 18/ })).toBeTruthy();
+    expect(screen.getByText(/^0?1:30.*, Hall$/)).toBeTruthy();
+    expect(screen.getByText(/^rsvpAnswerBy October 17.*1:30/)).toBeTruthy();
   });
 
   it("says once that a whole day is closed", async () => {

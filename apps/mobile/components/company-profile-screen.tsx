@@ -30,6 +30,7 @@ import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/lib/company";
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
@@ -117,6 +118,7 @@ export function CompanyProfileScreen() {
   const companyId = Number(id);
   const router = useRouter();
   const { t, language } = useLocale();
+  const eventZone = useEventTimeZone();
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const request = useRef(0);
@@ -319,10 +321,12 @@ export function CompanyProfileScreen() {
                   >
                     {entry
                       ? t("diaryCompanyCollectedOn", {
-                          date: new Date(entry.createdAt).toLocaleDateString(language, {
-                            day: "numeric",
-                            month: "long",
-                          }),
+                          date: formatEventTime(
+                            entry.createdAt,
+                            language,
+                            { day: "numeric", month: "long" },
+                            eventZone,
+                          ),
                         })
                       : t("diaryCompanyVisitBooth")}
                   </Text>

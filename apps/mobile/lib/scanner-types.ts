@@ -105,7 +105,14 @@ export type ScanPayload =
       assignedAt?: string;
     }
   | { kind: "badge_removal"; userId: number; currentBadgeId: string; reason: string }
-  | { kind: "presence"; badgeId: string; direction: "in" | "out"; scannedAt: string }
+  | {
+      kind: "presence";
+      badgeId: string;
+      /** The person on screen: the API rejects the scan if the badge ends up with someone else. Absent on scans an older app stored. */
+      expectedUserId?: number;
+      direction: "in" | "out";
+      scannedAt: string;
+    }
   | {
       kind: "activity";
       activityId: number;

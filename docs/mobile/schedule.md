@@ -106,8 +106,11 @@ The native pickers only speak the phone's zone, so `DateTimeField` feeds them
 the event wall clock as device-local fields (`toPickerDate`) and converts the
 result back (`fromPickerDate`); props and callbacks stay real instants. A
 terse zone name (e.g. "CEST") follows a time only when the zone differs from
-the phone's. Not yet converted: scan logs, scanner confirmations and sync
-queue timestamps, which describe when something happened on this device.
+the phone's. RSVP days and deadlines, inbox and announcement dates, the
+team queue history and the Android live activity follow it too. Not yet
+converted: scan logs, scanner confirmations, sync queue timestamps and the last
+scan in Statistics, which describe when something happened on this device; only
+those screens use `formatDeviceClock` (`pnpm check:patterns`).
 
 ## Activity detail
 

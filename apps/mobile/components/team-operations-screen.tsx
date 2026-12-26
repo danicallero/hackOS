@@ -37,7 +37,7 @@ import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
-import { formatDeviceClock } from "@/lib/clock-options";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
@@ -109,6 +109,15 @@ interface HistoryRow {
   actor_name: string | null;
   actor_surname: string | null;
 }
+
+const DATE_TIME: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  month: "numeric",
+  second: "2-digit",
+  year: "numeric",
+};
 
 const QUEUE_STAGE_RANK: Record<string, number> = {
   presenting: 0,
@@ -980,6 +989,7 @@ function QueueDetailView({
   t: ReturnType<typeof useLocale>["t"];
 }) {
   const { language } = useLocale();
+  const eventZone = useEventTimeZone();
   return (
     <>
       <Section>
@@ -1084,7 +1094,7 @@ function QueueDetailView({
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
                     {[
                       [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
-                      formatDeviceClock(row.created_at, language),
+                      formatEventTime(row.created_at, language, DATE_TIME, eventZone),
                     ]
                       .filter(Boolean)
                       .join(", ")}

@@ -116,6 +116,16 @@ describe("WalletScreen offline ticket (H28)", () => {
     expect(screen.queryByText("loading")).toBeNull();
   });
 
+  it.each([
+    ["ticket", "cached-ticket-token"],
+    ["badge", "BADGE-7"],
+  ] as const)("shows the code of the %s, never the other one", async (purpose, code) => {
+    mockApiFetch.mockResolvedValue({ ...cachedTicket, badgeId: "BADGE-7" });
+    mockReadCachedValue.mockResolvedValue(null);
+    await renderMobile(<WalletScreen onStage={mockOnStage} initialPurpose={purpose} />);
+    expect((await screen.findByTestId("wallet-qr")).props.children).toBe(code);
+  });
+
   it("shows loading when nothing is cached yet", async () => {
     mockApiFetch.mockReturnValue(new Promise(() => undefined));
     mockReadCachedValue.mockResolvedValue(null);

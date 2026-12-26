@@ -42,6 +42,7 @@ import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -729,6 +730,7 @@ function NotificationRow({
   scrollGesture?: NativeGesture;
 }) {
   const { t } = useLocale();
+  const eventZone = useEventTimeZone();
   const subject = payloadField(item.payload, "subject") ?? categoryLabel(item.category, t);
   const body = payloadField(item.payload, "body");
   const details = item.category === "helpdesk" ? [] : payloadDetails(item.payload, t);
@@ -813,10 +815,12 @@ function NotificationRow({
                     fontVariant: ["tabular-nums"],
                   }}
                 >
-                  {new Date(item.created_at).toLocaleDateString(language, {
-                    month: "short",
-                    day: "numeric",
-                  })}
+                  {formatEventTime(
+                    item.created_at,
+                    language,
+                    { month: "short", day: "numeric" },
+                    eventZone,
+                  )}
                 </Text>
               }
             >

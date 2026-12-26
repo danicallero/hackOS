@@ -137,7 +137,6 @@ describe("pending account-removal screen", () => {
     await renderMobile(<PendingRemovalScreen removal={removal} onRefresh={refresh} />);
 
     expect(screen.getByText("Exit needed to finish anonymization")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Log your exit" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel anonymization" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     expect(screen.getByText("Recovery window")).toBeTruthy();

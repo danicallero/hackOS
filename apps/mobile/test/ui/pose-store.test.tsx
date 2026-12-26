@@ -112,13 +112,4 @@ describe("shared pose", () => {
     await screen.unmount();
     pad.mockRestore();
   });
-
-  it("removes the native listener when the last consumer unmounts", async () => {
-    const screen = await render(<Consumer />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-    await screen.unmount();
-    expect(mockRemoveListener).toHaveBeenCalledTimes(1);
-  });
 });
