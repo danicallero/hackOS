@@ -26,12 +26,17 @@ import { useLocale } from "@/lib/i18n";
 import {
   clearQueue,
   generateQueue,
+  getQueueDraw,
   listQueueGroups,
+  type QueueDraw,
   type QueueGroup,
+  type QueuePlan,
   splitQueueGroup,
 } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { QueueDrawResult } from "./queue-draw-result";
+import { QueueAdvice, useQueuePlan } from "./queue-plan";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
 interface EnterpriseQueues {
@@ -78,9 +83,11 @@ function SharedQueueIcon() {
   );
 }
 
-/** H40, H46: the figure of the judging desk. */
-function EvaluatedTeams({ queue: { evaluatedTeams, totalTeams } }: { queue: QueueGroup }) {
+/** H40, H46: the figure of the judging desk, and before it the teams that will be in the queue. */
+function EvaluatedTeams({ queue, planned = 0 }: { queue: QueueGroup; planned?: number }) {
   const { t } = useLocale();
+  const { evaluatedTeams } = queue;
+  const totalTeams = Math.max(queue.totalTeams, planned);
   return (
     <PartOfTotal
       part={evaluatedTeams}
@@ -90,23 +97,44 @@ function EvaluatedTeams({ queue: { evaluatedTeams, totalTeams } }: { queue: Queu
   );
 }
 
-export function QueuesPanel() {
+export function QueuesPanel({
+  canAdmin,
+  revision,
+}: {
+  canAdmin: boolean;
+  /** Changes when the queues were generated from outside the panel. */
+  revision: number;
+}) {
   const { t } = useLocale();
   const [groups, setGroups] = useState<QueueGroup[] | null>(null);
+  const [draw, setDraw] = useState<QueueDraw | null>(null);
+  const [plan, setPlan] = useState<QueuePlan | null>(null);
   useScrollRestoration("queue-queues-list:scroll", groups !== null);
 
   const load = useCallback(async () => {
-    try {
-      setGroups(await listQueueGroups());
-    } catch (err) {
-      showErrorToast(err, t("couldNotLoadQueues"), { compactTitle: t("queueTeamQueues") });
-      setGroups((shown) => shown ?? []);
+    const [queues, lastDraw] = await Promise.allSettled([
+      listQueueGroups(),
+      canAdmin ? getQueueDraw() : null,
+    ]);
+    if (queues.status === "rejected")
+      showErrorToast(queues.reason, t("couldNotLoadQueues"), {
+        compactTitle: t("queueTeamQueues"),
+      });
+    if (lastDraw.status === "rejected")
+      showErrorToast(lastDraw.reason, t("queueDrawLoadFailed"), {
+        compactTitle: t("queueDrawTitle"),
+      });
+    setGroups((shown) => (queues.status === "fulfilled" ? queues.value : (shown ?? [])));
+    if (lastDraw.status === "fulfilled") {
+      setDraw(lastDraw.value?.canRedraw ? lastDraw.value.draw : null);
+      setPlan(lastDraw.value?.plan ?? null);
     }
-  }, [t]);
+  }, [canAdmin, t]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision means new queues.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, revision]);
 
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
@@ -132,10 +160,12 @@ export function QueuesPanel() {
 
   return (
     <div className="space-y-(--page-section-gap)">
+      {draw && <QueueDrawResult draw={draw} onChanged={load} />}
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
           enterprise={enterprise}
+          plan={plan}
           onChanged={load}
         />
       ))}
@@ -145,9 +175,11 @@ export function QueuesPanel() {
 
 function EnterpriseQueuesCard({
   enterprise,
+  plan,
   onChanged,
 }: {
   enterprise: EnterpriseQueues;
+  plan: QueuePlan | null;
   onChanged: () => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -159,6 +191,7 @@ function EnterpriseQueuesCard({
   const [queueActionBusyId, setQueueActionBusyId] = useState<number | null>(null);
 
   const configured = useConfiguredTimes();
+  const planned = useQueuePlan(plan);
 
   const { enterpriseId } = enterprise;
   const availableChallenges = enterprise.queues
@@ -257,6 +290,7 @@ function EnterpriseQueuesCard({
           <span className="min-w-0 flex-1">
             <span className="block truncate type-row-title">{queue.displayName}</span>
             {queue.shared && <span {...ROW_META}>{challengeTitles(queue)}</span>}
+            <QueueAdvice advice={planned?.advice(queue.id) ?? null} />
           </span>
         </span>
       ),
@@ -273,7 +307,7 @@ function EnterpriseQueuesCard({
       header: t("queueTeams"),
       width: "w-24",
       align: "right",
-      cell: (queue) => <EvaluatedTeams queue={queue} />,
+      cell: (queue) => <EvaluatedTeams queue={queue} planned={planned?.teams(queue.id)} />,
     },
     ...(["presentation", "preparation"] as const).map(
       (time): Column<QueueGroup> => ({
@@ -284,6 +318,18 @@ function EnterpriseQueuesCard({
         cell: (queue) => configured(queue).find(({ id }) => id === time)?.value,
       }),
     ),
+    ...(planned
+      ? [
+          {
+            id: "end",
+            header: planned.label,
+            width: "w-40",
+            align: "right",
+            // Wrapped, so a company without rooms keeps the column and its table lines up.
+            cell: (queue) => <span>{planned.end(queue.id)}</span>,
+          } satisfies Column<QueueGroup>,
+        ]
+      : []),
   ];
 
   return (
@@ -326,10 +372,18 @@ function EnterpriseQueuesCard({
             }
           >
             {queue.shared && <span>{challengeTitles(queue)}</span>}
+            <QueueAdvice advice={planned?.advice(queue.id) ?? null} />
             <MobileFacts
               items={[
                 { id: "rooms", label: t("rooms"), value: queue.rooms.length },
-                { id: "teams", label: t("queueTeams"), value: <EvaluatedTeams queue={queue} /> },
+                {
+                  id: "teams",
+                  label: t("queueTeams"),
+                  value: <EvaluatedTeams queue={queue} planned={planned?.teams(queue.id)} />,
+                },
+                ...(planned?.end(queue.id)
+                  ? [{ id: "end", label: planned.label, value: planned.end(queue.id) }]
+                  : []),
               ]}
             />
             <MobileFacts items={configured(queue)} />

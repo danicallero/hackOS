@@ -614,16 +614,96 @@ Table edition_participation {
   Note: 'Read-only database view.'
 }
 
+Table edition_settings {
+  event_ends_at "timestamp with time zone"
+  event_key text
+  event_starts_at "timestamp with time zone"
+  hacking_ends_at "timestamp with time zone"
+  hacking_starts_at "timestamp with time zone"
+  helpdesk_event_access_only boolean
+  is_current boolean
+  meal_plan_cutoff_hours integer
+  name text
+  onboarding_config jsonb
+  onboarding_revision integer
+  pass_back_fields jsonb
+  pass_field_labels jsonb
+  pass_field_visibility jsonb
+  pass_front_fields jsonb
+  presence_auto_entry_at "timestamp with time zone"
+  presence_certainty_window_minutes integer
+  project_draft_visibility text
+  project_drafts_open_at "timestamp with time zone"
+  project_gallery_audience text
+  project_gallery_opens_at "timestamp with time zone"
+  project_github_required boolean
+  project_max_team_size integer
+  project_submissions_close_at "timestamp with time zone"
+  require_sponsor_dietary boolean
+  require_sponsor_shirt_size boolean
+  require_staff_dietary boolean
+  require_staff_shirt_size boolean
+  shirt_sizes "text[]"
+  show_start_countdown boolean
+  tagline text
+  tagline_i18n jsonb
+  timezone text
+  tv_language text
+  venue_latitude "double precision"
+  venue_longitude "double precision"
+  venue_name text
+  wifi_password text
+  wifi_ssid text
+
+  Note: 'Read-only database view.'
+}
+
 Table editions {
   closed_at "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   ends_at "timestamp with time zone"
   event_key text [pk, not null]
+  hacking_ends_at "timestamp with time zone"
+  hacking_starts_at "timestamp with time zone"
+  helpdesk_event_access_only boolean [not null, default: `true`]
+  is_current boolean [not null, default: `false`, note: 'The edition the installation is running. At most one.']
+  meal_plan_cutoff_hours integer [not null, default: `24`, note: '#933: meal plans lock this many hours before each meal starts.']
   name text [not null]
-  settings_snapshot jsonb
+  name_is_placeholder boolean [not null, default: `false`, note: 'H45: nobody named the event, so `name` only labels the edition; passes and emails use the organisation name.']
+  onboarding_config jsonb [not null, default: `'{}'::jsonb`]
+  onboarding_revision integer [not null, default: `1`]
+  pass_back_fields jsonb [not null, default: `'[]'::jsonb`]
+  pass_field_labels jsonb [not null, default: `'{}'::jsonb`]
+  pass_field_visibility jsonb [not null, default: `'{}'::jsonb`]
+  pass_front_fields jsonb [not null, default: `'[]'::jsonb`]
+  presence_auto_entry_at "timestamp with time zone"
+  presence_certainty_window_minutes integer [not null, default: `720`]
+  project_draft_visibility text [not null, default: `'team_only'::text`]
+  project_drafts_open_at "timestamp with time zone"
+  project_gallery_audience text [not null, default: `'staff'::text`]
+  project_gallery_opens_at "timestamp with time zone"
+  project_github_required boolean [not null, default: `false`]
+  project_max_team_size integer
+  project_submissions_close_at "timestamp with time zone"
+  require_sponsor_dietary boolean [not null, default: `false`]
+  require_sponsor_shirt_size boolean [not null, default: `false`]
+  require_staff_dietary boolean [not null, default: `false`]
+  require_staff_shirt_size boolean [not null, default: `false`]
+  settings_snapshot jsonb [note: 'Unused: each edition keeps its settings in its own columns.']
+  shirt_sizes "text[]" [not null, default: `'{XS,S,M,L,XL,XXL}'::text[]`]
+  show_start_countdown boolean [not null, default: `false`]
   starts_at "timestamp with time zone"
   status text [not null, default: `'draft'::text`]
+  tagline text
+  tagline_i18n jsonb [note: 'H49: {"en","es","gl"} tagline; tagline mirrors the first non-empty one.']
+  timezone text [not null, default: `'Europe/Madrid'::text`]
+  tv_language text
   updated_at "timestamp with time zone" [not null, default: `now()`]
+  venue_latitude "double precision"
+  venue_longitude "double precision"
+  venue_name text
+  wifi_password text [note: 'H42: only the current edition has one; it is erased when another becomes current.']
+  wifi_ssid text
 }
 
 Table email_verification_tokens {
@@ -765,6 +845,8 @@ Table event_config {
   venue_name text
   wifi_password text
   wifi_ssid text
+
+  Note: 'Unused: a copy of the current edition for the previous release. The settings are in editions.'
 }
 
 Table event_email_reminders {
@@ -1315,6 +1397,7 @@ Table queue_settings {
   requeue_prompt_default text [not null, default: `'ask'::text`]
   schedule_end_at "timestamp with time zone"
   schedule_start_at "timestamp with time zone"
+  wish_opens_at "timestamp with time zone" [note: 'From when teams can choose when to present (H20); NULL means from the creation of the project.']
 }
 
 Table repos {

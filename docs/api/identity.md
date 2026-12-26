@@ -57,7 +57,7 @@ follow the account across devices.
 
 The same role record also carries the independent `event_access` entitlement
 bit. The canonical `user_event_access` projection makes `hasEventAccess` true
-only for an active, non-anonymized user when any assigned, non-deleted role has
+only for an active user when any assigned, non-deleted role has
 that bit enabled; it is an OR across roles and does not depend on role
 visibility, capability grants, application status, or sponsor/
 judge relationships. `hasEventAccess` is the single access signal returned by
@@ -87,7 +87,7 @@ it takes one first answer, then only staff change it, and `/api/me` reports
 `meal_plan` while a sponsor representative has an open offered
 meal without an answer. The meal plan is a facade over per-activity RSVPs ([`catering-rsvp.md`](../catering-rsvp.md)): eligible attendees (never registered participants) read and replace it through `GET`/`PUT
 /api/me/meal-plan`; a meal is offered when its activity kind has meal semantics,
-its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `event_config.meal_plan_cutoff_hours`
+its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `editions.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
 starts; responses carry it as `cutoffHours`. `PUT` ignores meals that ended or stopped being offered since the list
 was loaded, and locked meals that were never answered. Staff read a person's plan through `GET

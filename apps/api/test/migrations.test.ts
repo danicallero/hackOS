@@ -69,12 +69,12 @@ describe("consolidated migration baseline (H1-H59)", () => {
         );
         const defaults = await client.query<{
           roles: string;
-          event_config: string;
+          current_editions: string;
           queue_settings: string;
         }>(
           `SELECT
              (SELECT count(*)::text FROM roles) AS roles,
-             (SELECT count(*)::text FROM event_config) AS event_config,
+             (SELECT count(*)::text FROM editions WHERE is_current) AS current_editions,
              (SELECT count(*)::text FROM queue_settings) AS queue_settings`,
         );
         return { tables: tables.rows, defaults: defaults.rows[0] };
@@ -91,7 +91,11 @@ describe("consolidated migration baseline (H1-H59)", () => {
       "scanner_revoked_badges",
       "statistics_scope_panel_role_access",
     ]);
-    expect(contract.defaults).toEqual({ roles: "13", event_config: "1", queue_settings: "1" });
+    expect(contract.defaults).toEqual({
+      roles: "13",
+      current_editions: "1",
+      queue_settings: "1",
+    });
   });
 
   it("is a no-op after the first apply and protects its ledger checksum", async () => {
@@ -349,6 +353,20 @@ describe("consolidated migration baseline (H1-H59)", () => {
       ),
     );
     expect(rows).toEqual([]);
+  });
+
+  it("leaves users.anonymized_at to the column alone, so dropping it is one line (H54)", async () => {
+    await migrateFreshDatabase();
+    await withClient(async (client) => {
+      const { rows } = await client.query(
+        `SELECT proname AS object FROM pg_proc
+          WHERE pronamespace = 'public'::regnamespace AND prosrc ~ 'anonymized_at'`,
+      );
+      expect(rows).toEqual([]);
+      await client.query("BEGIN");
+      await client.query("ALTER TABLE users DROP COLUMN IF EXISTS anonymized_at");
+      await client.query("ROLLBACK");
+    });
   });
 
   it("rejects duplicate numeric prefixes", () => {

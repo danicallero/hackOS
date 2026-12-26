@@ -1336,10 +1336,19 @@ function typography(file) {
       )
         report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
       if (
-        (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
-        words.some((word) => /^(?:sm|md|lg|xl|2xl):text-(?:xs|sm)$/.test(word))
+        /^(?:Button|LinkButton)$/.test(tag ?? "") &&
+        words.some((word) => /^max-sm:(?:(?:w|size)-control$|px-(?!0$))/.test(word))
       )
-        report(node, "field text shrunk by width (pointer-fine:text-sm)");
+        report(node, 'padding of a button by width (iconOnly="phone")');
+      if (
+        (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
+        words.some((word) =>
+          /^(?:max-)?(?:sm|md|lg|xl|2xl|pointer-fine|pointer-coarse):text-(?:xs|sm|base)$/.test(
+            word,
+          ),
+        )
+      )
+        report(node, "field text sized by screen (globals.css keeps 16 px on touch)");
     }
     ts.forEachChild(node, (child) => visit(child, inner));
   };
@@ -1524,6 +1533,15 @@ for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
       violations.push(
         `${at(match.index)}: language set for this page only (use useLanguageChoice)`,
       );
+    for (const match of text.matchAll(
+      /\bnew Intl\.([A-Z]\w+)\([\s[]*(?:intlLocales|language|locale|LOCALE_CODES)\b|\.toLocale(?:Date|Time)?String\(\s*(?:language|locale|LOCALE_CODES)\b/g,
+    )) {
+      const helper = { DateTimeFormat: "dateFormat", ListFormat: "joinNames" }[match[1]];
+      if (helper || !match[0].endsWith("intlLocales"))
+        violations.push(
+          `${at(match.index)}: Chrome has no Galician and answers in its own language (use ${helper ?? "intlLocales"})`,
+        );
+    }
     if (!/\b(?:resolve[A-Z]\w+|pickText|displayText)\(/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     (function visit(node, stored) {

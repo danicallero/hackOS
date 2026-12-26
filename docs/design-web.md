@@ -1097,7 +1097,10 @@ The web onboarding takes the [mobile composition](./design-mobile.md#tokens-and-
   later, by step policy) at the leading edge, then Back and one primary at the
   trailing edge. The food step keeps Continue pressable: with something missing it
   stays, marks the question, moves focus to it and says what to answer. Declines are
-  single-choice cards answered with Continue, never extra footer links. The
+  single-choice cards answered with Continue, never extra footer links. A step with
+  several questions gives each its own page: `JourneyPage` puts the page's title, lead
+  and "Question n of m" in the stage, and what it fills in stays under the field, never
+  beside it. The
   overview has a quiet "Finish later" beside Start.
   Each step tints the canvas flat with its `--schedule-*` category, which also
   colours the symbol, the progress and the icons that explain a step; no gradient,

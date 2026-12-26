@@ -76,6 +76,8 @@ export interface QueueSettings {
   handoff_buffer_minutes: number;
   schedule_start_at: string | null;
   schedule_end_at: string | null;
+  /** H20: from when teams choose when to present; null, from the creation of the project. */
+  wish_opens_at: string | null;
   pre_call_notification_eta_minutes: number;
   called_too_long_threshold_minutes: number;
 }
@@ -411,6 +413,7 @@ export const updateQueueSettings = (body: {
   handoffBufferMinutes?: number;
   scheduleStartAt?: string | null;
   scheduleEndAt?: string | null;
+  wishOpensAt?: string | null;
   preCallNotificationEtaMinutes?: number;
   calledTooLongThresholdMinutes?: number;
 }) => api.patch<QueueSettings>("/api/queue/settings", body);
@@ -419,13 +422,6 @@ export const listQueueGroups = () =>
 /** H46 */
 export const listEnterprises = () =>
   api.get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises").then((r) => r.enterprises);
-export const enqueueAllChallengeQueues = (idempotencyKey?: string) =>
-  api.post<{
-    challenges: Array<{ challengeId: number; inserted: number; alreadyQueued: number }>;
-    inserted: number;
-    alreadyQueued: number;
-  }>("/api/queue/challenges/enqueue-all", {}, idem(idempotencyKey));
-
 interface QueueGenerationResult {
   challenges: Array<{
     challengeId: number;
@@ -437,6 +433,44 @@ interface QueueGenerationResult {
   revived: number;
   alreadyQueued: number;
 }
+
+export const generateAllQueues = () =>
+  api.post<QueueGenerationResult>("/api/queue/challenges/enqueue-all", {});
+
+/** H29: how the last draw of the places went. */
+export interface QueueDraw {
+  id: number;
+  teams: number;
+  wishes: { asked: number; met: number };
+  tightTeams: number;
+  longWaitTeams: number;
+  /** The rooms or the times have changed since; the figures already count the new ones. */
+  outdated: boolean;
+}
+
+/** H29, H39: when each queue ends with the rooms it has, until the first team is called. */
+export interface QueuePlan {
+  queues: {
+    queueGroupId: number;
+    teams: number;
+    rooms: number;
+    freeRooms: number;
+    minutes: number;
+    finishesAt: string | null;
+    endsLate: boolean;
+    roomsNeeded: number | null;
+  }[];
+  last: { queueGroupId: number; roomsToCatchUp: number } | null;
+}
+
+export const getQueueDraw = () =>
+  api.get<{ canRedraw: boolean; plan: QueuePlan | null; draw: QueueDraw | null }>(
+    "/api/queue/draw",
+  );
+
+/** `drawId` is the draw on screen, so a newer one is never thrown away unseen. */
+export const redrawQueues = (drawId: number) =>
+  api.post<QueueGenerationResult>("/api/queue/draw/redo", { drawId });
 
 export const generateQueue = (queueGroupId: number) =>
   api.post<QueueGenerationResult>(`/api/queue/groups/${queueGroupId}/generate`, {});

@@ -52,10 +52,10 @@ export async function truncateAll(): Promise<void> {
   resetStatement ??= await buildResetStatement();
   await pool.query(resetStatement);
   await pool.query(`DELETE FROM queue_settings; INSERT INTO queue_settings (id) VALUES (1)`);
-  // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
-  // written (docs/multi-edition-plan.md).
+  // As after a fresh install: one current edition that nobody has named.
   await pool.query(
-    `INSERT INTO editions (event_key, name, status) VALUES ('default', 'default', 'active')`,
+    `INSERT INTO editions (event_key, name, name_is_placeholder, status, is_current)
+     VALUES ('default', 'default', true, 'active', true)`,
   );
   // Direct SQL seeding emits no event, so shared read caches must not outlive the data.
   const { invalidateSharedCache } = await import("../src/lib/shared-cache.js");
@@ -63,6 +63,16 @@ export async function truncateAll(): Promise<void> {
     ["gallery", "content", "public-content", "tv"].map((namespace) =>
       invalidateSharedCache(namespace),
     ),
+  );
+}
+
+/** Makes another edition the current one, creating it if needed. */
+export async function makeCurrentEdition(eventKey: string, name = eventKey): Promise<void> {
+  await pool.query("UPDATE editions SET is_current = false WHERE is_current");
+  await pool.query(
+    `INSERT INTO editions (event_key, name, status, is_current) VALUES ($1, $2, 'active', true)
+     ON CONFLICT (event_key) DO UPDATE SET is_current = true`,
+    [eventKey, name],
   );
 }
 

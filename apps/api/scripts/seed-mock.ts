@@ -766,7 +766,7 @@ async function seedTickets(): Promise<void> {
     `SELECT DISTINCT u.id AS user_id FROM users u
       JOIN user_event_access uea ON uea.user_id = u.id
      WHERE u.email LIKE '%@example.com'
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+       AND u.account_state = 'active'`,
   );
   if (confirmed.rows.length === 0) {
     console.log(

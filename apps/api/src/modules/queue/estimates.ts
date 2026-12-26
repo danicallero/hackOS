@@ -112,7 +112,7 @@ export async function readQueueEstimates(
        FROM unnest($1::int[]) AS g(id)
       CROSS JOIN (SELECT schedule_start_at FROM queue_settings WHERE id = 1) qs
       CROSS JOIN (
-        SELECT COALESCE((SELECT timezone FROM event_config WHERE id = 1), 'UTC') AS name
+        SELECT (SELECT timezone FROM editions WHERE event_key = current_edition()) AS name
       ) zone
       CROSS JOIN LATERAL queue_group_timing(g.id) t
       CROSS JOIN LATERAL (
@@ -145,3 +145,7 @@ export async function readQueueEstimates(
   );
   return new Map(rows.map((row) => [row.queue_group_id, estimateOf(row, startingEntryId)]));
 }
+
+/** H39: on the whole minute, or a clock that drops the seconds shows 14:19 for 14:19:59.999. */
+export const finishTime = (now: number, minutes: number) =>
+  new Date(Math.round(now / 60_000 + minutes) * 60_000).toISOString();

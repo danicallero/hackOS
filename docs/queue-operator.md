@@ -123,6 +123,29 @@ only blocks calling into other rooms, so Manual add keeps that room enabled.
 Completed and disqualified rows carry no occupancy warning. A blocked move
 names the room where the shared member is being evaluated (`Busy in {room}`).
 
+## The draw
+
+**Generate queues** draws the places of every queue at once (H29). Until the first
+call, the **Queues** tab shows queue administrators how it went: how many teams got the
+time they asked for, how many have little rest between two rooms and how many wait more
+than an hour and a half. The time asked for is the one each team saw, for its first
+presentation.
+
+The table gives the expected end of each queue, or its length when there is no judging
+start, also before generating the queues. Under its name, a queue says when it has no
+room, when it would end after the judging and how many rooms it would need, or when it
+ends long after the others. These are warnings and block nothing. Everything follows the
+rooms at once. If they change after the draw, the result says so and already counts the
+new ones, and it can be drawn again until the first call.
+
+**Draw again** changes every place, so it asks to confirm. It disappears with the
+first call. Teams added later go to the end. The rules are in
+[queue groups](./queue-groups.md#the-draw).
+
+**Teams choose when to present from**, in Event settings → Dates and times, holds the
+choice back until there are more projects, because the hours come from how many there
+are. Empty, teams can choose from the creation of the project.
+
 ## Rest between rooms
 
 A team that has just presented is not called to another room until its rest ends

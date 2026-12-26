@@ -235,7 +235,7 @@ export async function confirmByToken(token: string, userId: number): Promise<Ema
       : null;
     const { rows: userRows } = await client.query(
       `SELECT name, surname, email FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
       [resp.user_id],
     );
     return {

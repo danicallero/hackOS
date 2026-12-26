@@ -136,3 +136,22 @@ export function paceFigures(
       : targetMinutes,
   };
 }
+
+const OPEN_ROOM: EstimateRoom = { paused: false, capacity: 0, atDoor: 0, team: null };
+
+/** H39: how many rooms the queue needs to be done in `minutes`; null when no number is enough. */
+export function roomsToEndWithin(
+  queue: EstimateQueue,
+  pendingTeams: number,
+  minutes: number,
+): number | null {
+  for (let count = Math.max(1, queue.rooms.length); count <= pendingTeams; count += 1) {
+    const added = Array.from({ length: count - queue.rooms.length }, () => OPEN_ROOM);
+    const { requiredMinutes } = paceFigures(
+      { ...queue, rooms: [...queue.rooms, ...added] },
+      { pendingTeams, remainingMinutes: null, targetMinutes: queue.presentationMinutes },
+    );
+    if (requiredMinutes <= minutes) return count;
+  }
+  return null;
+}

@@ -221,7 +221,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         pool.query(
           `SELECT COALESCE(r.decision_wave, 1)::int AS wave, count(*)::int AS n
            ${from}
-           WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+           WHERE u.account_state = 'active'
              AND u.is_test_account = false AND r.application_id = $1
              AND r.status::text = ANY($2::text[])
            GROUP BY 1 ORDER BY 1`,

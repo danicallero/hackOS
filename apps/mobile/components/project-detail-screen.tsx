@@ -20,6 +20,7 @@ import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
+import { ProjectJudgingWish } from "@/components/project-judging-wish";
 import {
   LockedMark,
   OpenSection,
@@ -854,6 +855,7 @@ export function ProjectEditor({
         />
         {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
         <ChallengeStates draftState project={project} chosen={chosen} />
+        <ProjectJudgingWish project={project} />
         <OpenSection title={t("projectTeam")}>
           <ProjectMembers project={{ ...project, members }} />
         </OpenSection>

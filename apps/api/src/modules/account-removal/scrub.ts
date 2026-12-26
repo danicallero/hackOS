@@ -35,7 +35,7 @@ export async function guaranteedMinutesAtRemoval(
     [userId, eventKey],
   );
   const { rows: eventRows } = await client.query<{ gap: number }>(
-    `SELECT presence_certainty_window_minutes AS gap FROM event_config WHERE id = 1`,
+    `SELECT presence_certainty_window_minutes AS gap FROM editions WHERE is_current`,
   );
   const { rows: nowRows } = await client.query<{ now: Date }>(`SELECT clock_timestamp() AS now`);
   const events = timeRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
@@ -48,11 +48,13 @@ export async function guaranteedMinutesPerEdition(
   client: pg.PoolClient,
   userId: number,
 ): Promise<{ eventKey: string; minutes: number }[]> {
-  const { rows } = await client.query<{ event_key: string }>(
-    `SELECT event_key FROM edition_participation WHERE user_id = $1
-     UNION SELECT event_key FROM time_logs WHERE user_id = $1
-     UNION SELECT event_key FROM check_in_logs WHERE user_id = $1
-     ORDER BY event_key`,
+  const { rows } = await client.query<{ event_key: string; gap: number }>(
+    `SELECT event_key, presence_certainty_window_minutes AS gap FROM editions
+      WHERE event_key IN (
+        SELECT event_key FROM edition_participation WHERE user_id = $1
+        UNION SELECT event_key FROM time_logs WHERE user_id = $1
+        UNION SELECT event_key FROM check_in_logs WHERE user_id = $1)
+      ORDER BY event_key`,
     [userId],
   );
   if (rows.length === 0) return [];
@@ -69,23 +71,20 @@ export async function guaranteedMinutesPerEdition(
       WHERE al.user_id = $1`,
     [userId],
   );
-  const { rows: settings } = await client.query<{ gap: number; now: Date }>(
-    `SELECT (SELECT presence_certainty_window_minutes FROM event_config WHERE id = 1) AS gap,
-            clock_timestamp() AS now`,
-  );
-  const cutoff = settings[0]?.now.getTime() ?? Date.now();
-  const gap = Number(settings[0]?.gap ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) * 60_000;
+  const { rows: clock } = await client.query<{ now: Date }>("SELECT clock_timestamp() AS now");
+  const cutoff = clock[0]?.now.getTime() ?? Date.now();
   const byEdition = new Map<string, PresenceEvent[]>();
   for (const row of timeRows) {
     const events = byEdition.get(row.event_key) ?? [];
     events.push({ t: Number(row.t), kind: row.kind });
     byEdition.set(row.event_key, events);
   }
-  return rows.map(({ event_key }) => ({
+  return rows.map(({ event_key, gap }) => ({
     eventKey: event_key,
     minutes: Math.floor(
-      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, { suspiciousGapMs: gap }) /
-        60_000,
+      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, {
+        suspiciousGapMs: gap * 60_000,
+      }) / 60_000,
     ),
   }));
 }
@@ -269,7 +268,7 @@ export async function scrubRelationships(
   const scheduleOwnerAuditEntityIds = scheduleOwnerRows.map(
     (row) => `${row.schedule_id}:${row.id}`,
   );
-  // #934: anonymized accounts keep the users row, so no cascade removes it.
+  // #934: a fixture reset keeps the users row, so no cascade removes it.
   await client.query(`DELETE FROM user_public_profiles WHERE user_id = $1`, [userId]);
   // H61-H66: claims held by the person reopen so the requester can still be helped.
   await client.query(`DELETE FROM help_request_recipients WHERE user_id = $1`, [userId]);
@@ -394,7 +393,7 @@ export async function scrubRelationships(
   // ownership rows for that account and only detach authorship from rows that
   // belong to somebody else (H54).
   await client.query(`DELETE FROM schedule_owners WHERE user_id = $1`, [userId]);
-  // H48: anonymized accounts keep the users row, so no cascade runs.
+  // H48: a fixture reset keeps the users row, so no cascade runs.
   await client.query(`DELETE FROM schedule_speakers WHERE user_id = $1`, [userId]);
   await client.query(
     `UPDATE sponsor_activities SET speaker_user_ids = array_remove(speaker_user_ids, $1)

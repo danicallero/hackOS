@@ -204,7 +204,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
         querystring: projectGalleryQuerySchema,
         summary: "List project gallery",
         description:
-          "Paginated no-store project gallery honoring SQL-clock opening, audience, draft visibility and each member's public profile, which decides their name, surname and photo, on every read (#1008,#1009). Its optional project-name search ignores case and accents. Optional winnersOnly=true filters published winners before pagination; with challengeId it matches winners of that challenge (H60). Project staff (PROJECTS_READ) may browse before it opens. Scoped to the viewed edition (X-Edition): the opening, audience and draft rules of event settings apply to the current edition only, while the submitted projects of a closed, past edition are public. Each project carries its `edition` (`eventKey`, `name`). The audience-independent projection is computed once and shared through Valkey (30 s TTL, invalidated by project, public-content and directory changes); the viewer's own projects are always read live. A refusal is 403 with `details.reason` `gallery_closed` (with `details.opensAt`, null while unscheduled, and the event `details.timeZone`) or `gallery_audience` (H18).",
+          "Paginated no-store project gallery honoring SQL-clock opening, audience, draft visibility and each member's public profile, which decides their name, surname and photo, on every read (#1008,#1009). Its optional project-name search ignores case and accents. Optional winnersOnly=true filters published winners before pagination; with challengeId it matches winners of that challenge (H60). Project staff (PROJECTS_READ) may browse before it opens. Scoped to the viewed edition (X-Edition): the opening, audience and draft rules are those of that edition, while the submitted projects of a closed, past edition are public. Each project carries its `edition` (`eventKey`, `name`). The audience-independent projection is computed once and shared through Valkey (30 s TTL, invalidated by project, public-content and directory changes); the viewer's own projects are always read live. A refusal is 403 with `details.reason` `gallery_closed` (with `details.opensAt`, null while unscheduled, and the event `details.timeZone`) or `gallery_audience` (H18).",
       },
     },
     async (q, reply) => {
@@ -212,7 +212,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
       await assertGalleryVisible(pool, q.userId);
       const phase = await projectPhase(pool);
       const viewer = await projectViewer(pool, q.userId);
-      // Plan §8.2: gallery rules in event_config govern the current edition only.
+      // Plan §8.2: a closed past edition shows its submitted projects and never its drafts.
       const draftVisibility = (await isArchivedEdition(pool)) ? "team_only" : phase.draftVisibility;
       const { page, pageSize, search, challengeId, winnersOnly } = q.query;
       // H18: the viewer-independent projection is shared per audience.

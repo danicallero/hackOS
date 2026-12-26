@@ -4,7 +4,7 @@ import { paceFigures, roomsInUseCount } from "@hackos/shared/queue-estimate";
 import { pool, type Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { queueRoomFixtureMarkers } from "./broadcast.js";
-import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
+import { finishTime, type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
@@ -20,7 +20,7 @@ const QUEUE_ENTRY_SELECT = `qe.*, r.name AS repo_name, r.description AS repo_des
  r.github_url AS repo_github_url,r.demo_url AS repo_demo_url,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('userId',u.id,'email',u.email,'name',u.name,'surname',u.surname,'image',CASE WHEN u.photo_key IS NOT NULL THEN '/api/users/'||u.id||'/photo?v='||left(regexp_replace(u.photo_key,'^.*/',''),12) END,'source','native','matchType','manual') ORDER BY u.name,u.id)
  FROM submissions s JOIN users u ON u.id=s.user_id
- WHERE s.repo_id=qe.repo_id AND s.status='active' AND u.account_state='active' AND u.anonymized_at IS NULL AND u.is_test_account=r.is_test_account),'[]'::jsonb) AS repo_members`;
+ WHERE s.repo_id=qe.repo_id AND s.status='active' AND u.account_state='active' AND u.is_test_account=r.is_test_account),'[]'::jsonb) AS repo_members`;
 
 /**
  * H29, H41, H46: a solo group's name follows its challenge's title; a merged group has its
@@ -559,7 +559,7 @@ export async function roomAssignments(roomId: number) {
        JOIN queue_groups qg ON qg.id = rqg.queue_group_id
        JOIN enterprise_judge_links j ON j.enterprise_id = qg.enterprise_id
        JOIN users u ON u.id = j.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
           AND u.is_test_account = false
        LEFT JOIN users a ON a.id = j.added_by
       WHERE rqg.room_id = $1
@@ -634,7 +634,7 @@ const participantQueueScopeSql = (userRef: string) => `
 WITH viewer AS (
    SELECT is_test_account
      FROM users
-    WHERE id = ${userRef} AND account_state = 'active' AND anonymized_at IS NULL
+    WHERE id = ${userRef} AND account_state = 'active'
  ), my_repos AS (
    SELECT s.repo_id
      FROM submissions s
@@ -643,7 +643,7 @@ WITH viewer AS (
      CROSS JOIN viewer v
     WHERE s.user_id = ${userRef} AND s.status = 'active'
       AND sr.event_key = current_edition()
-      AND su.account_state = 'active' AND su.anonymized_at IS NULL
+      AND su.account_state = 'active'
       AND su.is_test_account = v.is_test_account
       AND sr.is_test_account = v.is_test_account
  ), enterprise_markers AS (
@@ -978,7 +978,7 @@ export async function roomPace(
     judgingClosesAt: settings.schedule_end_at,
     estimatedFinishAt:
       pendingCount > 0 || queue.rooms.some((room) => room.team)
-        ? new Date(now + pace.requiredMinutes * 60000).toISOString()
+        ? finishTime(now, pace.requiredMinutes)
         : null,
     exceedsJudgingClose: pace.insufficientTime,
     estimatedCycleMinutes: timing.estimatedCycleMinutes,
@@ -1032,7 +1032,11 @@ async function loadRoomTrack(
 }
 
 /** Distinct teams, not rows. */
-async function countPendingTeams(db: Queryable, challengeIds: number[], fixtureMarker: boolean) {
+export async function countPendingTeams(
+  db: Queryable,
+  challengeIds: number[],
+  fixtureMarker: boolean,
+) {
   const { rows } = await db.query<{ n: number }>(
     `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
       WHERE challenge_id = ANY($1) AND status IN ('waiting', 'called')

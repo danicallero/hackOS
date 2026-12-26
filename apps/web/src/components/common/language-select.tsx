@@ -37,7 +37,7 @@ export function LanguageSelect() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost">
+        <Button variant="ghost" iconOnly="phone">
           <TranslateIcon aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("language")}: </span>
           <span className="max-sm:sr-only">{language.toUpperCase()}</span>
