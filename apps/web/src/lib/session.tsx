@@ -15,7 +15,7 @@ import { useEventSource } from "@/lib/use-event-source";
 import { ApiError, api } from "./api";
 import { API_URL } from "./env";
 import { setEventTimeZone } from "./event-time";
-import { setServerStateIdentity } from "./server-state";
+import { setServerStateIdentity, setServerStateLanguage } from "./server-state";
 import { registerSignOutListener } from "./sign-out-events";
 import { setSseIdentity } from "./sse-broker";
 import type { Me } from "./types";
@@ -28,7 +28,8 @@ interface SessionContextValue {
   status: SessionStatus;
   /** Lets pending-removal offer a retry without redirecting. */
   error: Error | null;
-  refresh: () => Promise<void>;
+  /** `fresh` when this client has just changed the account: a read already in flight is too old. */
+  refresh: (options?: { fresh?: boolean }) => Promise<void>;
   /** Includes the `*` admin wildcard (H8). */
   can: (capability: Capability) => boolean;
   canAny: (...capabilities: Capability[]) => boolean;
@@ -62,8 +63,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setError(null);
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (inFlight.current) return inFlight.current;
+  const refresh = useCallback(async ({ fresh = false }: { fresh?: boolean } = {}) => {
+    if (inFlight.current && !fresh) return inFlight.current;
 
     const request = (async () => {
       const currentRequest = ++requestId.current;
@@ -88,6 +89,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (currentRequest !== requestId.current) return;
         setSseIdentity(data.id, API_URL);
         setServerStateIdentity(data.id);
+        setServerStateLanguage(data.language);
         meRef.current = data;
         setEventTimeZone(data.eventTimezone);
         setMe(data);
@@ -149,8 +151,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(
     () =>
       subscribeViewedEdition(() => {
-        inFlight.current = null;
-        void refresh();
+        void refresh({ fresh: true });
       }),
     [refresh],
   );
