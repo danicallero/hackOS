@@ -45,7 +45,7 @@ async function balance(files) {
   }
   const shards = Array.from({ length: SHARDS }, () => ({ paths: [], cost: 0 }));
   for (const unit of [...units.values()].sort((a, b) => b.cost - a.cost)) {
-    const lightest = shards.reduce((least, shard) => (shard.cost < least.cost ? shard : least));
+    const [lightest] = [...shards].sort((a, b) => a.cost - b.cost);
     lightest.paths.push(...unit.paths);
     lightest.cost += unit.cost;
   }
