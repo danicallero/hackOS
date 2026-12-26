@@ -844,7 +844,7 @@ export async function inviteProjectMember(
 export async function myPendingInvites(userId: number) {
   return (
     await pool.query(
-      `SELECT r.id,r.id AS "projectId",r.name,NULLIF(trim(concat_ws(' ',inviter.name,inviter.surname)), '') AS "invitedBy" FROM submissions s JOIN repos r ON r.id=s.repo_id LEFT JOIN users inviter ON inviter.id=s.invited_by AND inviter.account_state='active' AND inviter.anonymized_at IS NULL WHERE s.user_id=$1 AND s.status='invited' ORDER BY s.created_at DESC`,
+      `SELECT r.id,r.id AS "projectId",r.name,NULLIF(trim(concat_ws(' ',inviter.name,inviter.surname)), '') AS "invitedBy" FROM submissions s JOIN repos r ON r.id=s.repo_id LEFT JOIN users inviter ON inviter.id=s.invited_by AND inviter.account_state='active' AND inviter.anonymized_at IS NULL WHERE s.user_id=$1 AND s.status='invited' AND r.event_key=current_edition() ORDER BY s.created_at DESC`,
       [userId],
     )
   ).rows;
@@ -853,7 +853,7 @@ async function respondInvite(userId: number, id: number, status: "active" | "dec
   return withTransaction(async (db) => {
     await db.query(`SELECT id FROM repos WHERE id=$1 FOR UPDATE`, [id]);
     const invited = await db.query(
-      `SELECT 1 FROM submissions WHERE repo_id=$1 AND user_id=$2 AND status='invited'`,
+      `SELECT 1 FROM submissions s JOIN repos r ON r.id=s.repo_id WHERE s.repo_id=$1 AND s.user_id=$2 AND s.status='invited' AND r.event_key=current_edition()`,
       [id, userId],
     );
     if (!invited.rowCount) throw new NotFoundError("Invitation not found");

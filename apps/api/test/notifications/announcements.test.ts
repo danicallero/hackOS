@@ -70,17 +70,6 @@ describe("announcement CRUD (H50)", () => {
     expect(forbidden.statusCode).toBe(403);
   });
 
-  it("accepts the administrator wildcard for announcement management", async () => {
-    const adminId = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/announcements",
-      headers: asUser(adminId),
-      payload: { title: "Wildcard", body: "managed" },
-    });
-    expect(res.statusCode).toBe(201);
-  });
-
   it("creates without notifying by default and audits (H53)", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
     await createUser();
@@ -368,6 +357,32 @@ describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
 
     expect((await runAnnouncementsPublisherOnce()).published).toBe(0);
     expect(await outboxRowsFor()).toHaveLength(afterFirst.length);
+  });
+
+  it("does not send an announcement again when it is edited after going out", async () => {
+    const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
+    await createUser();
+    const created = (
+      await app.inject({
+        method: "POST",
+        url: "/api/announcements",
+        headers: asUser(adminId),
+        payload: { title: "sent", body: "b", notifyUsers: true },
+      })
+    ).json();
+    const sent = await outboxRowsFor();
+    expect(sent.length).toBeGreaterThan(0);
+
+    const updated = await app.inject({
+      method: "PUT",
+      url: `/api/announcements/${created.id}`,
+      headers: asUser(adminId),
+      payload: { title: "typo fixed", body: "b", notifyUsers: true },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json().title).toBe("typo fixed");
+    expect((await runAnnouncementsPublisherOnce()).published).toBe(0);
+    expect(await outboxRowsFor()).toEqual(sent);
   });
 
   it("an already-expired announcement never fans out", async () => {

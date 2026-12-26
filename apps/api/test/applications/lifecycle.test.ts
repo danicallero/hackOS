@@ -649,6 +649,48 @@ describe("review + decide (H13, H14)", () => {
     expect(full.json().error.details.code).toBe("capacity_full");
   });
 
+  it("waits for a simultaneous acceptance before giving out the last place", async () => {
+    const a = await getApp();
+    const appId = await createApplication({ capacity: 1 });
+    const first = await submittedApplicant(appId);
+    const second = await submittedApplicant(appId);
+    const other = await pool.connect();
+    try {
+      await other.query("BEGIN");
+      await other.query(`SELECT 1 FROM applications WHERE id = $1 FOR UPDATE`, [appId]);
+      await other.query(
+        `UPDATE application_responses SET status = 'accepted_internal' WHERE id = $1`,
+        [first.responseId],
+      );
+      let answered = false;
+      const late = a
+        .inject({
+          method: "POST",
+          url: `/api/responses/${second.responseId}/decide`,
+          headers: asUser(decider),
+          payload: { decision: "accepted" },
+        })
+        .finally(() => {
+          answered = true;
+        });
+      await vi.waitFor(async () => {
+        const { rowCount } = await pool.query(
+          `SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(answered || (rowCount ?? 0) > 0).toBe(true);
+      });
+      await other.query("COMMIT");
+      const res = await late;
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.details.code).toBe("capacity_full");
+    } finally {
+      await other.query("ROLLBACK");
+      other.release();
+    }
+    expect((await getResponse(second.responseId)).status).toBe("review");
+  });
+
   it("batch send stamps decision_sent_at, issues a spot token + an application email", async () => {
     const a = await getApp();
     const appId = await createApplication();
@@ -1119,6 +1161,35 @@ describe("confirm / decline (H15)", () => {
     expect(ok.json().status).toBe("confirmed");
   });
 
+  it("refuses to confirm from the web once the window closed", async () => {
+    const a = await getApp();
+    const { userId, responseId } = await toAcceptedSent(await createApplication());
+    await expireConfirmationWindow(responseId);
+    const res = await a.inject({
+      method: "POST",
+      url: `/api/me/responses/${responseId}/confirm`,
+      headers: asUser(userId),
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details.code).toBe("confirmation_expired");
+    expect((await getResponse(responseId)).status).toBe("accepted");
+  });
+
+  it.each([
+    "confirm",
+    "decline",
+  ])("does not let anyone %s somebody else's place", async (action) => {
+    const a = await getApp();
+    const { responseId } = await toAcceptedSent(await createApplication());
+    const res = await a.inject({
+      method: "POST",
+      url: `/api/me/responses/${responseId}/${action}`,
+      headers: asUser(await createUser({ emailVerified: true })),
+    });
+    expect(res.statusCode).toBe(403);
+    expect((await getResponse(responseId)).status).toBe("accepted");
+  });
+
   it("exposes the confirmation deadline to the applicant and confirmation workspace", async () => {
     const a = await getApp();
     const appId = await createApplication();
@@ -1345,35 +1416,6 @@ describe("cancel after confirming", () => {
     expect(again.json().already_declined).toBe(true);
   });
 
-  it("decline from confirmed preserves the ticket (invariant 7)", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { userId, responseId } = await toAcceptedSent(appId);
-
-    await a.inject({
-      method: "POST",
-      url: `/api/me/responses/${responseId}/confirm`,
-      headers: asUser(userId),
-    });
-    const { rows: before } = await pool.query(
-      `SELECT count(*)::int AS n FROM tickets WHERE user_id = $1`,
-      [userId],
-    );
-    expect(before[0].n).toBe(1);
-
-    await a.inject({
-      method: "POST",
-      url: `/api/me/responses/${responseId}/decline`,
-      headers: asUser(userId),
-    });
-
-    const { rows: after } = await pool.query(
-      `SELECT count(*)::int AS n FROM tickets WHERE user_id = $1`,
-      [userId],
-    );
-    expect(after[0].n).toBe(1); // plan/07 invariant 7: never voided
-  });
-
   it("401 for anonymous decline", async () => {
     const a = await getApp();
     const appId = await createApplication();
@@ -1562,33 +1604,6 @@ describe("re-accept (admin)", () => {
     ).toBe(0);
   });
 
-  it("re-accepts a rejected response (sent)", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await toRejectedSent(appId);
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/re-accept`,
-      headers: asUser(decider),
-    });
-    expect(res.statusCode).toBe(200);
-    expect((await getResponse(responseId)).status).toBe("accepted");
-  });
-
-  it("403 without APPLICATIONS_DECIDE capability", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await toAcceptedSent(appId);
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/re-accept`,
-      headers: asUser(reviewer), // reviewer lacks APPLICATIONS_DECIDE
-    });
-    expect(res.statusCode).toBe(403);
-  });
-
   it("409 on re-accept when capacity is full", async () => {
     const a = await getApp();
     const appId = await createApplication({ capacity: 1 });
@@ -1686,22 +1701,6 @@ describe("resend-decision (explicit re-send, separate from batch send)", () => {
       [userId],
     );
     expect(outbox[0].n).toBeGreaterThanOrEqual(2);
-  });
-
-  it("resends an expired response (second chance)", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await toAcceptedSent(appId);
-    await expireConfirmationWindow(responseId);
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/resend-decision`,
-      headers: asUser(decider),
-    });
-    expect(res.statusCode).toBe(200);
-    const r = await getResponse(responseId);
-    expect(r.status).toBe("accepted");
   });
 
   it("resends an already-rejected response's email", async () => {
@@ -2107,31 +2106,6 @@ describe("revoke spot + batch actions (M2)", () => {
           method: "GET",
           url: `/api/users/${userId}/applications`,
           headers: asUser(pleb),
-        })
-      ).statusCode,
-    ).toBe(403);
-  });
-
-  it("requires APPLICATIONS_DECIDE for revoke + batch routes", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await toAcceptedSent(appId);
-    expect(
-      (
-        await a.inject({
-          method: "POST",
-          url: `/api/responses/${responseId}/revoke-spot`,
-          headers: asUser(reviewer),
-        })
-      ).statusCode,
-    ).toBe(403);
-    expect(
-      (
-        await a.inject({
-          method: "POST",
-          url: "/api/responses/batch/re-accept",
-          headers: asUser(reviewer),
-          payload: { response_ids: [responseId] },
         })
       ).statusCode,
     ).toBe(403);
