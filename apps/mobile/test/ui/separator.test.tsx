@@ -43,7 +43,6 @@ it("no new line between rows is drawn as a border or by hand (H55, #1977)", () =
     "components/auth-ui.tsx": 1,
     "components/help-desk/request-screen.tsx": 1,
     "components/help-desk/rows.tsx": 1,
-    "components/native-ui.tsx": 1,
     "components/schedule-detail-screen.tsx": 2,
     "components/team-operations-screen.tsx": 1,
   });

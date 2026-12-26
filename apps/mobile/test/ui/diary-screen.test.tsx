@@ -6,8 +6,9 @@ let mockNfcSupported = true;
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => mockNfcSupported }));
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { AccessibilityInfo, Alert } from "react-native";
+import { AccessibilityInfo, Alert, Dimensions } from "react-native";
 import { DiaryScreen } from "@/components/diary-screen";
+import type { FilterMenuProps } from "@/components/filter-menu";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry, DiaryScanResult } from "@/lib/diary";
 import type { SponsorCollection } from "@/lib/diary-sponsors";
@@ -16,6 +17,8 @@ import {
   setNotificationPermissionGate,
   setNotificationQuestionSettled,
 } from "@/lib/notification-permission-gate";
+import { readingColumn } from "@/theme/layout-participant";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 type MenuProps = {
@@ -28,6 +31,21 @@ jest.mock("@/components/app-menu", () => ({
   MenuView: (props: MenuProps & { children: unknown }) => {
     mockMenus.push(props);
     return props.children;
+  },
+}));
+// The drawn filter is a SwiftUI menu, whose rows jest cannot press.
+jest.mock("@/components/filter-menu", () => ({
+  FilterMenu: ({ accessibilityLabel, items, onSelect }: FilterMenuProps) => {
+    const { Pressable, Text, View } = require("react-native");
+    return (
+      <View accessibilityLabel={accessibilityLabel}>
+        {items.map((item) => (
+          <Pressable key={item.id} onPress={() => onSelect(item.id)}>
+            <Text>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    );
   },
 }));
 let mockNfc: { visible: boolean; onValue: (uid: string) => void; onClose: () => void } | null =
@@ -76,30 +94,7 @@ jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
 }));
-jest.mock("expo-router/stack", () => {
-  const { Pressable } = require("react-native");
-  const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
-    Spacer: () => null,
-    View: ({ children }: { children?: unknown }) => children ?? null,
-    Button: ({
-      accessibilityLabel,
-      selected,
-      onPress,
-    }: {
-      accessibilityLabel: string;
-      selected?: boolean;
-      onPress: () => void;
-    }) => (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ selected }}
-        onPress={onPress}
-      />
-    ),
-  });
-  return { __esModule: true, default: { Screen: () => null, Toolbar } };
-});
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/segmented-control", () => ({
   SegmentedControl: ({
     values,
@@ -168,7 +163,6 @@ jest.mock("react-native-reanimated", () => ({
 }));
 jest.mock("@/theme/colors", () => ({
   colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
-  fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/router-tabs-inset", () => ({
@@ -323,11 +317,21 @@ function WithNativeHeader() {
   );
 }
 
+/** Chooses a row of the last menu drawn that has it. */
+const chooseRow = (id: string) =>
+  act(async () => {
+    const menu = mockMenus.findLast(({ actions }) => actions.some((row) => row.id === id));
+    menu?.onPressAction?.({ nativeEvent: { event: id } } as never);
+  });
+
+const filterFavourites = async () =>
+  fireEvent.press(await screen.findByText("diaryShowFavourites"));
+
 describe("Wallet", () => {
-  it("opens the badge wallet from the header, beside the favorites star", async () => {
+  it("opens the badge wallet from the header, beside the filter", async () => {
     await renderMobile(<DiaryScreen />);
     expect(await screen.findByText("Ana S.")).toBeTruthy();
-    expect(screen.getByLabelText("diaryShowFavourites")).toBeTruthy();
+    expect(screen.getByLabelText("scheduleFilter")).toBeTruthy();
     expect(screen.queryByTestId("wallet-reveal")).toBeNull();
     await fireEvent.press(screen.getByLabelText("tabWallet"));
     expect(screen.getByTestId("wallet-reveal")).toBeTruthy();
@@ -335,27 +339,27 @@ describe("Wallet", () => {
     expect(mockWalletProps?.initialPurpose).toBe("badge");
   });
 
-  it("keeps the wallet button and the star on Companies", async () => {
+  it("keeps the wallet button and Favorites on Companies", async () => {
     await renderMobile(<DiaryScreen />);
     await fireEvent.press(await screen.findByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(screen.getByLabelText("diaryShowFavourites")).toBeTruthy();
+    expect(screen.getByLabelText("scheduleFilter")).toBeTruthy();
     expect(screen.getByLabelText("tabWallet")).toBeTruthy();
   });
 
   it.each([
     ["native bar", true],
     ["drawn header", false],
-  ])("keeps help right before the wallet on both segments, in the %s", async (_name, glass) => {
+  ])("keeps the wallet and the filter on both segments, in the %s", async (_name, glass) => {
     mockGlass = glass;
     const order = () =>
       screen
-        .getAllByLabelText(/^(tabWallet|diaryHowItWorks|diaryShowFavourites)$/)
+        .getAllByLabelText(/^(tabWallet|scheduleFilter)$/)
         .map((node) => node.props.accessibilityLabel);
     await renderMobile(<DiaryScreen />);
     await screen.findByText("Ana S.");
-    expect(order()).toEqual(["diaryHowItWorks", "tabWallet", "diaryShowFavourites"]);
+    expect(order()).toEqual(["tabWallet", "scheduleFilter"]);
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(order()).toEqual(["diaryHowItWorks", "tabWallet", "diaryShowFavourites"]);
+    expect(order()).toEqual(["tabWallet", "scheduleFilter"]);
   });
 });
 
@@ -580,7 +584,7 @@ describe("People", () => {
     expect(mockSetOptions).toHaveBeenCalledWith({ headerShown: false });
   });
 
-  it("uses the native header search and a favorites toolbar button on iOS 26", async () => {
+  it("uses the native header search and a filter on iOS 26", async () => {
     mockGlass = true;
     diary = [person(1, "José P.", { starred: true }), person(2, "Bea R.")];
     await renderMobile(<WithNativeHeader />);
@@ -604,7 +608,7 @@ describe("People", () => {
     await act(async () => nativeSearch()?.onCancelButtonPress());
     expect(nativeSearch()).toEqual(expect.objectContaining({ placement: "integratedButton" }));
     expect(screen.getByText("José P.")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("diaryShowFavourites"));
+    await filterFavourites();
     expect(screen.getByText("José P.")).toBeTruthy();
     expect(screen.queryByText("Bea R.")).toBeNull();
     expect(screen.getByRole("button", { name: "diaryScanNfc" })).toBeTruthy();
@@ -616,7 +620,7 @@ describe("People", () => {
     diary = [person(1, "Ana S.", { starred: true }), person(2, "Bea R.")];
     await renderMobile(<DiaryScreen />);
     await screen.findByText("Bea R.");
-    await fireEvent.press(screen.getByLabelText("diaryShowFavourites"));
+    await filterFavourites();
     expect(screen.getByText("Ana S.")).toBeTruthy();
     expect(screen.queryByText("Bea R.")).toBeNull();
   });
@@ -641,7 +645,7 @@ describe("People", () => {
     diary = saved;
     const bar = () => ({
       buttons: screen
-        .getAllByLabelText(/^(tabWallet|diaryHowItWorks|diaryShowFavourites)$/)
+        .getAllByLabelText(/^(tabWallet|scheduleFilter)$/)
         .map((node) => node.props.accessibilityLabel),
       search: nativeSearch()?.placement,
     });
@@ -661,7 +665,7 @@ describe("People", () => {
     await screen.findByText(shown);
     expect(bar()).toEqual(loading);
     expect(loading).toEqual({
-      buttons: ["diaryHowItWorks", "tabWallet", "diaryShowFavourites"],
+      buttons: ["tabWallet", "scheduleFilter"],
       search: "integratedButton",
     });
   });
@@ -685,7 +689,7 @@ describe("Companies", () => {
     await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "nobody" } }));
     expect(screen.getByText("scannerNoResults")).toBeTruthy();
     await act(async () => nativeSearch()?.onCancelButtonPress());
-    await fireEvent.press(screen.getByLabelText("diaryShowFavourites"));
+    await filterFavourites();
     expect(screen.getByText("Acmé")).toBeTruthy();
     expect(screen.queryByText("Zeta")).toBeNull();
   });
@@ -779,14 +783,14 @@ describe("First-visit tutorial (#935)", () => {
     setNotificationQuestionSettled(false);
   });
 
-  it("opens on the first visit, and the header reopens it after a skip", async () => {
+  it("opens on the first visit, and the scan menu reopens it after a skip", async () => {
     await renderMobile(<DiaryScreen />);
     expect(await screen.findByText(FIRST_STEP)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "queueHowItWorksSkip" }));
     expect(screen.queryByText(FIRST_STEP)).toBeNull();
     expect(mockSeenFlags.size).toBe(1);
 
-    await fireEvent.press(screen.getByRole("button", { name: "diaryHowItWorks" }));
+    await chooseRow("help");
     expect(screen.getByText(FIRST_STEP)).toBeTruthy();
   });
 
@@ -829,5 +833,24 @@ describe("Empty contacts (#935)", () => {
     expect(await screen.findByText("diaryEmptyDescription")).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
     expect(await screen.findByText("diaryCompaniesEmptyDescription")).toBeTruthy();
+  });
+});
+
+describe("Page title (H55)", () => {
+  const before = Dimensions.get("window");
+  const resize = (window: typeof before) =>
+    act(async () => Dimensions.set({ window, screen: window }));
+  afterEach(() => resize(before));
+
+  it.each([
+    [390, 844],
+    [820, 1180],
+    [1180, 820],
+  ])("stands on the line of the content under it at %i by %i", async (width, height) => {
+    await resize({ ...before, width, height });
+    await renderMobile(<DiaryScreen />);
+    const line = paintedSpan("page-title", width).left;
+    expect(line).toBe(readingColumn(width).lead);
+    expect(paintedSpan("diary-scan", width).left).toBe(line);
   });
 });

@@ -24,6 +24,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Text | `AppText` (`app-text`) |
 | Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
+| The title of a page | `PageTitle`, `usePageTitle`, `PageBarTitle` (`page-title`); `TitledPage` (`titled-page`) for its frame, `useReadingColumn` for a tab's column |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
@@ -147,8 +148,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   downwards. Draw the controls and title above it. No material slab, hairline,
   solid fill or hard clip, and no native bar added just to get a background. If
   the strength or reach is off, tune its height; do not swap the technique.
-  Android paints the page color instead. Native large-title bars keep UIKit's
-  own scroll edge effect. A screen with a native transparent header uses iOS 26's
+  Android paints the page color instead. A screen with a native transparent header uses iOS 26's
   soft scroll edge instead (`ScrollEdge` in `components/scroll-edge.tsx`,
   `fixedScrollHeaderOptions`) and draws no band of its own.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
@@ -165,7 +165,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
   Beside a side column the native bar is in the column and draws no edge over the page, so every
   scrolled title gets that painted band (#1915, `docs/mobile/ui.md` § Detail bar titles).
-- **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
+- **Mobile typography.** Auth headings and page titles
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
 - **Settings rows are three primitives (Apple HIG lists).** `ToggleRow` (a switch),
@@ -260,9 +260,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   display's edges ([how](./mobile/adaptive.md#full-bleed-backdrops-and-sheets)).
   Sheets keep their content cap. Every screen paints `colors.background` (stacks get it from
   `useTabStackScreenOptions` and the root navigator), never the fixed-black
-  navigation canvas. Top-level titles share one bar row beside a side column
-  (`useBarTitleOptions`). A capped form column in an expanded window starts at
-  the leading edge under the native title instead of floating centered.
+  navigation canvas. A page with one column stands in the middle of the window; a page
+  with panes keeps its list at the leading edge.
   Nothing may remount or reset on a resize, because foldables resize mid-task. Details in
   [`mobile.md`](./mobile/adaptive.md).
   iPad keeps bottom tabs in both orientations, never a sidebar. A foldable iPhone's
@@ -308,13 +307,17 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Let the native scroll inset clear that toolbar once; do not add a second
   floating-button row. Floating controls remain for camera/modal surfaces and
   the platform fallback, aligned within their own safe-area coordinate space.
-- A large title and the rows under it start on one line at every window size
-  ([`ui.md`](./mobile/ui.md#header-buttons)).
+- A title and the rows under it start on one line at every window size, and the
+  screen reader finds one heading for the page. A page with no Back has its title in
+  the row of the buttons, where it stays; a pushed page has it large under the bar.
+  A title that does not fit beside its buttons goes under them, never cut or shrunk.
+  It is `PageTitle`, never a text of a screen's own
+  ([`ui.md`](./mobile/ui.md#page-titles)).
 - Touch and layout: primary targets ≥ 44 pt; safe-area insets respected for
   fixed actions and scanner feedback; critical scan actions never depend on
   small overflow menus.
 - **Android chrome is not iOS chrome, and the code has to say so.**
-  `headerTransparent` / `headerLargeTitle` and `contentInsetAdjustmentBehavior`
+  `headerTransparent` and `contentInsetAdjustmentBehavior`
   are iOS-only: on Android they leave a floating header over unshifted content.
   Gate those options on `process.env.EXPO_OS === "ios"` and let Android keep its
   opaque compact app bar, or pad the scroll content by the full header height
@@ -635,7 +638,7 @@ form can be reviewed without opening anything.
   `BACKDROP_INK`, so an offline or failure notice reads on it in both appearances.
 - An accepted spot that waits for an answer by email or web does not take the pass
   off the stage (H15).
-- Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+- Account beside a navigation rail follows Contacts: trailing Ticket action, matching canvas and no root back button (H55). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
 
 ## Live Activities on iOS (#966)
 

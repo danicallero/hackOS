@@ -1,25 +1,27 @@
 import { SSE_TOPICS } from "@hackos/shared/events";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, useColorScheme, View } from "react-native";
-import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
-import type { FilterMenuProps } from "@/components/filter-menu";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import type { HeaderFilter } from "@/components/header-actions";
 import { ImageStrip } from "@/components/image-strip";
-import { ListScreenHeader } from "@/components/list-screen-header";
 import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
+import { PaneNativeStack } from "@/components/pane-native-stack";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
 import { ProjectRow, ProjectRowsSkeleton, ProjectThumb } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useScrollBleed } from "@/components/side-bleed";
+import { TitledPage } from "@/components/titled-page";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { useWinnerCardWidth, WinnerCard } from "@/components/winner-card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { filterMenuBarItem } from "@/lib/pane-header-items";
 import {
   fetchChallengeCatalogue,
   type GalleryPage,
@@ -27,10 +29,11 @@ import {
   type NativeProject,
   winsOf,
 } from "@/lib/projects";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { space } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
 
 /** H18: not open yet is a date, not a permission error. */
 export function galleryClosedNotice(
@@ -130,34 +133,36 @@ export function ProjectGalleryScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const generation = useRef(0);
-  const filterItems: FilterMenuProps["items"] = [
-    ...(challengeIds.length > 0
-      ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
-      : []),
-    ...challenges.map((item) => ({
-      id: String(item.id),
-      label: item.title,
-      selected: challengeIds.includes(item.id),
-    })),
-  ];
-  const selectChallenge = (id: string) =>
-    setChallengeIds((current) =>
-      id === "all"
-        ? []
-        : current.includes(Number(id))
-          ? current.filter((value) => value !== Number(id))
-          : [...current, Number(id)],
-    );
-  const filter = {
-    accessibilityLabel: t("projectChallenges"),
-    active: challengeIds.length > 0,
-    items: filterItems,
-    onSelect: selectChallenge,
-  };
+  const filter = useMemo<HeaderFilter["filter"]>(
+    () => ({
+      accessibilityLabel: t("projectChallenges"),
+      active: challengeIds.length > 0,
+      items: [
+        ...(challengeIds.length > 0
+          ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
+          : []),
+        ...challenges.map((item) => ({
+          id: String(item.id),
+          label: item.title,
+          selected: challengeIds.includes(item.id),
+        })),
+      ],
+      onSelect: (id) =>
+        setChallengeIds((current) =>
+          id === "all"
+            ? []
+            : current.includes(Number(id))
+              ? current.filter((value) => value !== Number(id))
+              : [...current, Number(id)],
+        ),
+    }),
+    [challengeIds, challenges, t],
+  );
+  const listOptions = useMemo(() => fixedScrollHeaderOptions(t("gallery")), [t]);
+  const paneItems = useMemo(() => [filterMenuBarItem(filter)], [filter]);
 
-  const panes = useTwoPane();
+  const panes = useTwoPane({ nativeBars: isRealLiquidGlassAvailable() && !isIPadAppOnMac() });
   const twoPane = panes.enabled;
-  const readable = useParticipantLayout("list");
   const load = useCallback(
     async (nextPage = 1, quiet = false) => {
       const request = ++generation.current;
@@ -244,7 +249,6 @@ export function ProjectGalleryScreen() {
     void load(1, true);
     void catalogue.retry();
   }, [load, catalogue.retry]);
-  const refreshControl = usePullRefresh(() => Promise.all([load(1, true), catalogue.retry()]));
   const streamDown = useStreamRefresh(refreshQuietly, {
     publicContent: true,
     domains: [SSE_TOPICS.PROJECTS, SSE_TOPICS.DIRECTORY],
@@ -280,109 +284,122 @@ export function ProjectGalleryScreen() {
   const winnerWidth = useWinnerCardWidth();
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
-  const showDetailPane = twoPane && projects.length > 0;
-  const column = showDetailPane ? { paddingHorizontal: space.lg } : readable.content;
-  const gutter = column.paddingHorizontal;
+  const filtered = !unfiltered;
+  // A search that finds nothing keeps both panes: its field stands in the bar of the list.
+  const showDetailPane = twoPane && (projects.length > 0 || filtered);
+  const nativePane = showDetailPane && panes.native;
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    // Options merge: what the page set on the route must not stay over the bar of its pane.
+    if (nativePane)
+      navigation.setOptions({ headerSearchBarOptions: undefined, headerShown: false });
+  }, [navigation, nativePane]);
   const bleed = useScrollBleed();
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
   const empty = !loading && projects.length === 0;
-  const filtered = Boolean(search.trim()) || challengeIds.length > 0;
   return (
-    <>
-      <ListScreenHeader
-        title={t("gallery")}
-        back="/(tabs)/queue"
-        column={column}
-        actions={[{ filter }]}
-        search={{
-          label: t("projectSearch"),
-          placeholder: t("projectSearch"),
-          query: search,
-          onChange: setSearch,
-        }}
-      />
-      <TwoPane
-        layout={{ ...panes, enabled: showDetailPane }}
-        placeholder={{ icon: "hammer", art: "build", title: t("galleryChooseProject") }}
-        detail={
-          selectedId !== null ? (
-            <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
-          ) : null
-        }
-      >
-        <ScrollView
-          testID="gallery-list"
-          refreshControl={refreshControl}
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          style={showDetailPane ? undefined : bleed.scroll}
-          contentContainerStyle={{
-            paddingVertical: 16,
-            ...(showDetailPane ? column : bleed.column(readable.content)),
-            gap: 20,
-            paddingBottom: 32,
+    <TwoPane
+      layout={{ ...panes, enabled: showDetailPane }}
+      placeholder={{ icon: "hammer", art: "build", title: t("galleryChooseProject") }}
+      detail={
+        selectedId !== null ? (
+          <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
+        ) : null
+      }
+    >
+      <PaneNativeStack enabled={nativePane} rootOptions={listOptions}>
+        <TitledPage
+          title={t("gallery")}
+          back="/(tabs)/queue"
+          pane={showDetailPane ? panes.pane : undefined}
+          paneItems={paneItems}
+          onRefresh={() => Promise.all([load(1, true), catalogue.retry()])}
+          actions={[{ filter }]}
+          search={{
+            label: t("projectSearch"),
+            placeholder: t("projectSearch"),
+            query: search,
+            onChange: setSearch,
           }}
         >
-          {catalogue.error ? (
-            <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
-          ) : null}
-          {error && !closed ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-          {closed ? <EmptyState icon="clock" art="clock" title={closed} /> : null}
-          {closed || error || !empty ? null : filtered ? (
-            <NoResultsState
-              onClear={challengeIds.length > 0 ? () => setChallengeIds([]) : undefined}
-            />
-          ) : (
-            <EmptyState icon="hammer" art="folder" title={t("projectNoProjects")} />
-          )}
-          {winners.length > 0 ? (
-            <View style={{ gap: space.sm }}>
-              <SectionTitle>{t("galleryWinners")}</SectionTitle>
-              <ImageStrip
-                tileWidth={winnerWidth}
-                gap={space.md}
-                inside={gutter - readable.content.paddingHorizontal}
-              >
-                {winners.map((project, index) => (
-                  <WinnerCard
-                    key={project.id}
-                    project={project}
-                    index={index}
-                    onOpen={openProject}
-                  />
-                ))}
-              </ImageStrip>
-            </View>
-          ) : null}
-          {projects.length > 0 ? (
-            <View>
-              {projects.map((project, index) => (
-                <GalleryRow
-                  key={project.id}
-                  project={project}
-                  sponsor={project.challenges[0] ? companies.get(project.challenges[0].id) : null}
-                  separated={index > 0}
-                  onOpen={openProject}
+          {({ column, contentStyle, scroll, title }) => (
+            <ScrollView
+              testID="gallery-list"
+              {...scroll}
+              style={[scroll.style, showDetailPane ? null : bleed.scroll]}
+              contentContainerStyle={{
+                ...contentStyle,
+                ...(showDetailPane ? null : bleed.column(column.content)),
+                gap: space.xl,
+              }}
+            >
+              {title}
+              {catalogue.error ? (
+                <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
+              ) : null}
+              {error && !closed ? (
+                <RequestFeedback error={error} onRetry={() => void load()} />
+              ) : null}
+              {closed ? <EmptyState icon="clock" art="clock" title={closed} /> : null}
+              {closed || error || !empty ? null : filtered ? (
+                <NoResultsState
+                  onClear={challengeIds.length > 0 ? () => setChallengeIds([]) : undefined}
                 />
-              ))}
-            </View>
-          ) : null}
-          {loading && projects.length === 0 && !error ? (
-            <ProjectRowsSkeleton />
-          ) : loading ? (
-            <RequestFeedback loading compact />
-          ) : null}
-          {loaded < total ? (
-            <ActionButton
-              label={t("projectMore")}
-              disabled={loading}
-              onPress={() => void load(page + 1)}
-            />
-          ) : null}
-        </ScrollView>
-      </TwoPane>
-    </>
+              ) : (
+                <EmptyState icon="hammer" art="folder" title={t("projectNoProjects")} />
+              )}
+              {winners.length > 0 ? (
+                <View style={{ gap: space.sm }}>
+                  <SectionTitle>{t("galleryWinners")}</SectionTitle>
+                  <ImageStrip
+                    tileWidth={winnerWidth}
+                    gap={space.md}
+                    edge={showDetailPane ? column.content.paddingHorizontal : undefined}
+                  >
+                    {winners.map((project, index) => (
+                      <WinnerCard
+                        key={project.id}
+                        project={project}
+                        index={index}
+                        onOpen={openProject}
+                      />
+                    ))}
+                  </ImageStrip>
+                </View>
+              ) : null}
+              {projects.length > 0 ? (
+                <View>
+                  {projects.map((project, index) => (
+                    <GalleryRow
+                      key={project.id}
+                      project={project}
+                      sponsor={
+                        project.challenges[0] ? companies.get(project.challenges[0].id) : null
+                      }
+                      separated={index > 0}
+                      onOpen={openProject}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              {loading && projects.length === 0 && !error ? (
+                <ProjectRowsSkeleton />
+              ) : loading ? (
+                <RequestFeedback loading compact />
+              ) : null}
+              {loaded < total ? (
+                <ActionButton
+                  label={t("projectMore")}
+                  disabled={loading}
+                  onPress={() => void load(page + 1)}
+                />
+              ) : null}
+            </ScrollView>
+          )}
+        </TitledPage>
+      </PaneNativeStack>
+    </TwoPane>
   );
 }

@@ -16,9 +16,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { ActionButton, AdaptiveBackButton } from "@/components/native-ui";
+import { HeaderActions } from "@/components/header-actions";
+import { ActionButton, LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
+import { BarRow } from "@/components/page-title";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -49,16 +51,13 @@ import { pendingActivityScans, pendingBadgeClaim } from "@/lib/scanner-model";
 import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@/lib/scanner-types";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
-import { useNativeBarClearance } from "@/lib/use-native-bar-clearance";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useRead } from "@/lib/use-read";
 import { useScannerSync } from "@/lib/use-scanner";
-import { radius, type } from "@/theme";
+import { MIN_TARGET, radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
-import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { SCREEN_TITLE } from "@/theme/screen-title";
-import { zIndex } from "@/theme/tokens";
+import { useReadingColumn } from "@/theme/layout-participant";
+import type { StatBlockLayout } from "@/theme/layout-screens";
 
 interface ActivityScanResult {
   scanId?: string;
@@ -71,8 +70,6 @@ interface ActivityScanResult {
   wasRepeat?: boolean;
 }
 
-/** Window width kept free for Back, the queue button and the bar's gutters beside the title. */
-const TOOLBAR_TITLE_RESERVE = 180;
 const RESULT_CARD_MARGIN = 20;
 
 export function ActivityScannerScreen() {
@@ -84,10 +81,9 @@ export function ActivityScannerScreen() {
   const activityId = Number(id);
   const router = useRouter();
   const { language, t } = useLocale();
-  const insets = useSafeAreaInsets();
-  const belowBar = useNativeBarClearance(insets.top + 56);
-  const { gutter } = useOperatorLayout(null);
-  const { width: windowWidth } = useWindowDimensions();
+  const _insets = useSafeAreaInsets();
+  const column = useReadingColumn();
+  const [drawnItems, setDrawnItems] = useState<number | null>(null);
   const glassAvailable = isRealLiquidGlassAvailable();
   const { me } = useMeContext();
   const ownerUserId = me?.id;
@@ -466,87 +462,27 @@ export function ActivityScannerScreen() {
           nfcReadSucceeded.current = false;
         }}
       />
-      {glassAvailable ? null : (
-        <AdaptiveBackButton
-          top={insets.top}
-          colorScheme="auto"
-          tintColor={colors.label}
-          onPress={goBack}
-        />
-      )}
       {glassAvailable ? (
-        queueStatus
-      ) : (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: "absolute",
-            top: insets.top,
-            right: gutter,
-            zIndex: zIndex.scannerControl,
-          }}
-        >
+        <>
+          <HeaderActions left={[{ icon: "chevron.left", label: t("back"), onPress: goBack }]} />
           {queueStatus}
-        </View>
-      )}
-      {glassAvailable ? (
-        // Same title treatment as the Scan tab. Back shares this group: a second
-        // left toolbar would replace it.
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button accessibilityLabel={t("back")} icon="chevron.left" onPress={goBack}>
-            <Stack.Toolbar.Label>{t("back")}</Stack.Toolbar.Label>
-          </Stack.Toolbar.Button>
-          <Stack.Toolbar.View hidesSharedBackground>
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-              adjustsFontSizeToFit
-              minimumFontScale={CHROME_MIN_FONT_SCALE}
-              testID={UI_TEST_IDS.scanner.result}
-              // A long name must truncate: an over-wide title makes UIKit move Back and the
-              // queue button into the bar's overflow menu.
-              style={{
-                color: colors.label,
-                maxWidth: Math.max(96, windowWidth - TOOLBAR_TITLE_RESERVE),
-                ...SCREEN_TITLE,
-              }}
-            >
-              {activityName}
-            </Text>
-          </Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
-      {glassAvailable ? null : (
-        <View
-          testID={UI_TEST_IDS.scanner.result}
-          // H55.
-          style={{
-            height: 44,
-            justifyContent: "center",
-            left: 72,
-            position: "absolute",
-            right: 140,
-            top: insets.top,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            selectable
-            numberOfLines={1}
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            adjustsFontSizeToFit
-            minimumFontScale={CHROME_MIN_FONT_SCALE}
-            dynamicTypeRamp="title2"
-            style={{ ...type.title2, color: colors.label }}
-          >
-            {activityName}
-          </Text>
-        </View>
+        </>
+      ) : (
+        <BarRow column={column}>
+          <LegacyBackButton onPress={goBack} />
+          <View onLayout={({ nativeEvent }) => setDrawnItems(nativeEvent.layout.width)}>
+            {queueStatus}
+          </View>
+        </BarRow>
       )}
       <View style={{ flex: 1 }}>
         <NfcScannerSurface
-          topInset={belowBar}
+          title={activityName}
+          titleKind="name"
+          titleTestID={UI_TEST_IDS.scanner.result}
+          column={column}
+          back
+          barEnd={(drawnItems ?? MIN_TARGET) + space.lg}
           header={(layout) => (
             <>
               {!activity && !activityLoaded ? <RequestFeedback loading compact /> : null}

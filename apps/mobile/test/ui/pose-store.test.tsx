@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react-native";
-import { Dimensions, Text, View } from "react-native";
+import { Dimensions, Platform, Text, View } from "react-native";
 
 let mockPose = {
   region: null as null | { x: number; y: number; width: number; height: number },
@@ -100,6 +100,17 @@ describe("shared pose", () => {
     });
     expect(screen.getByText("left:470:890")).toBeTruthy();
     await screen.unmount();
+  });
+
+  it("has no side column on an iPad, whatever edge a resized window reports (H55)", async () => {
+    const pad = jest.spyOn(Platform as { isPad: boolean }, "isPad", "get").mockReturnValue(true);
+    const screen = await render(<Consumer />);
+    await act(async () => {
+      mockOnChange?.({ region: null, barEdge: "left", occlusion: null });
+    });
+    expect(screen.getByText("null:none:none")).toBeTruthy();
+    await screen.unmount();
+    pad.mockRestore();
   });
 
   it("removes the native listener when the last consumer unmounts", async () => {
