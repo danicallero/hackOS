@@ -189,7 +189,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
           userId,
         ]);
         if (!lockedUser.rowCount) throw new NotFoundError("User not found");
-        await client.query("SELECT id FROM event_config WHERE id=1 FOR SHARE");
+        await client.query("SELECT 1 FROM editions WHERE event_key=current_edition() FOR SHARE");
         const current = await readOnboarding(client, userId);
         const resolved = current.steps.find((item) => item.step === step);
         if (!resolved) throw new NotFoundError("Onboarding step not applicable");

@@ -18,6 +18,8 @@ const challenge = (values: Partial<Challenge> = {}): Challenge => ({
   prizes: [{ name: "Drone" }],
   judging_panel_criteria: [{ key: "impact", label: "Impact", kind: "scale" }] as never,
   target_seconds_per_team: null,
+  presentation_seconds: 480,
+  preparation_seconds: 120,
   max_in_waiting_area: null,
   visibility: "hidden",
   available_from: null,

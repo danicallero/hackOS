@@ -140,6 +140,8 @@ export interface RoleSummary {
   isProtected: boolean;
   /** H8: seeded roles can be trashed, restored and reset to default. */
   isSeeded: boolean;
+  /** H8: which default role this is, whatever its name. */
+  seedKey?: string | null;
   /** A capability with no row is 'inherit'. */
   capabilities: { capability: string; state: PermissionState }[];
   memberIds: number[];
@@ -296,10 +298,17 @@ export interface InviteLookup {
   requireDietary: boolean;
 }
 
-interface ReusableInviteLink {
+/** H10 */
+export interface UserInviteLink {
   id: number;
   token: string;
   url: string;
+  kind: InviteKind;
+  enterpriseId: number | null;
+  enterpriseName: string | null;
+  applicationId: number | null;
+  applicationName: string | null;
+  roleIds: number[];
   maxRedeems: number | null;
   redeemedCount: number;
   remainingRedeems: number | null;
@@ -317,21 +326,6 @@ interface ReusableInviteLink {
     redeemedIp: string | null;
     redeemedUserAgent: string | null;
   }>;
-}
-
-export interface EnterpriseInviteLink extends ReusableInviteLink {
-  enterpriseId: number;
-  enterpriseName: string;
-}
-
-// H10
-export interface UserInviteLink extends ReusableInviteLink {
-  kind: InviteKind;
-  enterpriseId: number | null;
-  enterpriseName: string | null;
-  applicationId: number | null;
-  applicationName: string | null;
-  roleIds: number[];
 }
 
 export interface EnterpriseSummary {

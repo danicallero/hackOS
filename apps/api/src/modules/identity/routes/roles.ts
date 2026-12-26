@@ -77,6 +77,7 @@ const roleResponse = z.object({
   eventAccess: z.boolean(),
   isProtected: z.boolean(),
   isSeeded: z.boolean(),
+  seedKey: z.string().nullable(),
   capabilities: z.array(z.object({ capability: z.string(), state: permissionState })),
   memberIds: z.array(z.number()),
   deletedAt: z.string().nullable(),
@@ -110,7 +111,6 @@ async function loadRoles(db: pg.Pool | pg.PoolClient, roleIds: number[]) {
       WHERE ur.role_id = ANY($1::int[])
         AND (ur.event_key IS NULL OR ur.event_key = current_edition())
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
         AND u.is_test_account = false
       ORDER BY ur.user_id`,
     [roleIds],
@@ -142,6 +142,7 @@ async function loadRoles(db: pg.Pool | pg.PoolClient, roleIds: number[]) {
       eventAccess: role.event_access as boolean,
       isProtected: role.is_protected as boolean,
       isSeeded: role.is_seeded as boolean,
+      seedKey: role.seed_key as string | null,
       capabilities: capsByRole.get(roleId) ?? [],
       memberIds: membersByRole.get(roleId) ?? [],
       deletedAt: role.deleted_at ? new Date(role.deleted_at).toISOString() : null,
@@ -170,7 +171,6 @@ async function reconcileRoleMembers(client: pg.PoolClient, roleId: number): Prom
       WHERE ur.role_id = $1
         AND (ur.event_key IS NULL OR ur.event_key = current_edition())
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
       ORDER BY ur.user_id`,
     [roleId],
   );
@@ -203,8 +203,7 @@ async function announceRoleChange(roleId?: number, affectedUserIds: number[] = [
              JOIN users u ON u.id = ur.user_id
             WHERE ur.role_id = $1
               AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-              AND u.account_state = 'active'
-              AND u.anonymized_at IS NULL`,
+              AND u.account_state = 'active'`,
             [roleId],
           )
         ).rows.map((row) => row.user_id);
@@ -259,7 +258,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List roles by position",
         description:
-          "Lists non-deleted roles highest-position first (H8), excluding the dedicated internal Store-review operator roles from both active and deleted catalogs. Each role's memberIds contains active, non-anonymized real accounts only; synthetic Store-review fixtures are excluded. Invitation managers get this same read access to choose deferred role pre-assignments; only PERMISSIONS_MANAGE can mutate. Pass includeDeleted=true (PERMISSIONS_MANAGE only) to ALSO list soft-deleted roles, scoped to is_seeded=true ones only — the trash/restore panel only ever offers back roles from the seeded default catalog, never a custom role an admin created and later deleted. Non-deleted roles in the response are unaffected by this scoping.",
+          "Lists non-deleted roles highest-position first (H8), excluding the dedicated internal Store-review operator roles from both active and deleted catalogs. seedKey identifies a default role whatever its name, and is null for any other. Each role's memberIds contains active, non-anonymized real accounts only; synthetic Store-review fixtures are excluded. Invitation managers get this same read access to choose deferred role pre-assignments; only PERMISSIONS_MANAGE can mutate. Pass includeDeleted=true (PERMISSIONS_MANAGE only) to ALSO list soft-deleted roles, scoped to is_seeded=true ones only — the trash/restore panel only ever offers back roles from the seeded default catalog, never a custom role an admin created and later deleted. Non-deleted roles in the response are unaffected by this scoping.",
         querystring: z.object({ includeDeleted: z.coerce.boolean().default(false) }),
         response: { 200: z.array(roleResponse) },
       },
@@ -814,7 +813,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         await requireCapabilityPossessionForAssignment(client, actorId, roleId);
         const { rows: userRows } = await client.query(
           `SELECT id FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [userId],
         );
@@ -939,7 +938,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         const removesWildcard = await roleGrantsWildcard(client, roleId);
         const { rows: userRows } = await client.query(
           `SELECT id FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [userId],
         );

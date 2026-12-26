@@ -53,7 +53,7 @@ async function loadNotifyContext(
   const { rows: userRows } = await client.query(
     `SELECT id, name, language FROM users
       WHERE id = ANY($1)
-        AND account_state = 'active' AND anonymized_at IS NULL`,
+        AND account_state = 'active'`,
     [params.memberIds],
   );
   const people = new Map<number, NotifiedPerson>(
@@ -207,7 +207,7 @@ export async function prepareTeamCalled(
        FROM notification_preferences np
        JOIN users u ON u.id = np.user_id
       WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
         AND u.is_test_account = $2`,
     [QUEUE_STAFF_CATEGORY, fixtureMarker],
   );
@@ -336,7 +336,7 @@ export async function prepareTeamPreCalls(
   );
   const { rows: userRows } = await client.query<{ id: number; name: string | null }>(
     `SELECT id, name FROM users
-      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = ANY($1::int[]) AND account_state = 'active'`,
     [[...new Set(memberRows.map((row) => Number(row.user_id)))]],
   );
   const challengeName = new Map(challengeRows.map((row) => [Number(row.id), row.title]));
@@ -646,8 +646,7 @@ async function affectedParticipantIds(challengeIds: number[], fixtureMarker: boo
        JOIN users u ON u.id = members.user_id
       WHERE qe.challenge_id = ANY($1::int[])
         AND u.is_test_account = $2
-        AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
     [challengeIds, fixtureMarker],
   );
   return rows;

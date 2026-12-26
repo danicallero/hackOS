@@ -188,7 +188,9 @@ it("sponsor inspection and file policy include intended challenges before queue 
     own.challengeIds[0],
   ]);
   await pool.query(
-    `UPDATE event_config SET project_gallery_opens_at=NULL,project_draft_visibility='team_only'`,
+    `UPDATE editions
+        SET project_gallery_opens_at=NULL, project_draft_visibility='team_only'
+      WHERE is_current`,
   );
   const { canViewProject } = await import("../../src/modules/projects/policy.js");
   expect(await canViewProject(pool, own.repId, id)).toBe(true);

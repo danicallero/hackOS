@@ -11,6 +11,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import {
   LIVE_ACTIVITIES_BOUNDARY_JOB,
   LIVE_ACTIVITIES_KICK_JOB,
@@ -92,6 +93,7 @@ interface Desired {
   kind: LiveActivityKind;
   subject: string;
   props: LiveActivityProps;
+  queueStep?: number | null;
 }
 
 export interface LiveActivityTickDeps {
@@ -176,7 +178,8 @@ function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsA
   const { labels } = props;
   if (props.phase === "waiting") {
     const position = props.position != null ? `${labels.position} #${props.position}` : "";
-    const eta = props.etaMinutes != null ? `~${props.etaMinutes} ${labels.minutes}` : "";
+    const eta =
+      props.etaMinutes != null ? `~${Math.max(1, props.etaMinutes)} ${labels.minutes}` : "";
     return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(", ") };
   }
   const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
@@ -227,10 +230,10 @@ async function loadDevices(): Promise<DeviceRow[]> {
   >(
     `SELECT d.id, d.user_id, d.platform, d.push_to_start_token, d.expo_push_token,
             d.language, u.language AS user_language, u.is_test_account,
-            (d.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL) AS eligible
+            (d.enabled AND u.account_state = 'active') AS eligible
        FROM live_activity_devices d
        JOIN users u ON u.id = d.user_id
-      WHERE (d.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL)
+      WHERE (d.enabled AND u.account_state = 'active')
          OR EXISTS (
            SELECT 1 FROM live_activity_sessions s WHERE s.device_id = d.id AND s.ended_at IS NULL
          )
@@ -324,10 +327,7 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
 
   let timezone = "UTC";
   if (userIds.length > 0) {
-    const { rows } = await pool.query<{ timezone: string | null }>(
-      `SELECT timezone FROM event_config WHERE id = 1`,
-    );
-    timezone = rows[0]?.timezone || "UTC";
+    timezone = await getEventTimezone(pool);
   }
 
   const apns = apnsTransportForTick(deps.apns, devices);
@@ -573,7 +573,7 @@ async function startSession(
   const token = pushStartToken(device);
   if (!token || (device.platform === "ios" && !ctx.apns)) return;
   if (ctx.foreground.has(device.id)) return;
-  const hash = liveStateHash(want.props);
+  const hash = liveStateHash(want.props, want.queueStep);
   const claim = await claimStart(device, want, hash);
   if (!claim) return;
 
@@ -731,7 +731,7 @@ async function updateSession(
   session: SessionRow,
   want: Desired,
 ): Promise<void> {
-  const hash = liveStateHash(want.props);
+  const hash = liveStateHash(want.props, want.queueStep);
   if (session.state_hash === hash && !openEndedRefreshDue(ctx, session, want.kind)) return;
   const token = updateToken(ctx, device, session);
   if (!token) return;

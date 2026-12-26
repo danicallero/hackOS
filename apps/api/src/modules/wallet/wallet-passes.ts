@@ -64,7 +64,7 @@ async function assertEntitled(userId: number, purpose: Purpose): Promise<void> {
     const b = await pool.query(
       `SELECT CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
       [userId],
     );
     if (!b.rows[0]) throw new NotFoundError("User not found");
@@ -81,7 +81,7 @@ async function lockEntitledUser(
   // H54: the preflight above is advisory; this row lock is authoritative.
   const activeUser = await client.query(
     `SELECT 1 FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );

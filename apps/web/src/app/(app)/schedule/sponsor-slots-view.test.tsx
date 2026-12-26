@@ -210,6 +210,8 @@ describe("SponsorScheduleTab (H68)", () => {
       guestSpeakers: [],
       speakerUserIds: [],
       scheduleId: 10,
+      // H50
+      titleLanguage: "es",
     });
     expect(slotsApi.claim).not.toHaveBeenCalled();
     expect(document.querySelector("#talk-title")).toBeNull();
