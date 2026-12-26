@@ -16,14 +16,15 @@ Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file 
   [UI building blocks](./mobile/ui.md)). `zIndex` in `theme/tokens.ts` is the only
   ladder for numeric stacking; never write a literal `zIndex`. Every on/off
   control is `AppSwitch`. Every SF Symbol needs a Material alias in
-  `components/symbol.tsx`. A control smaller than 44 pt still gets a 44 pt hit
+  `lib/symbol-names.ts`: a name without one does not compile. A control smaller than 44 pt still gets a 44 pt hit
   area (#1168).
 - **Layout follows the window**, never a device model or fold posture
   ([foldables](./mobile/adaptive.md)).
 - **Failures say why.** Failed actions use `showError` / `showFailure`, Retry only
   for transient errors (R038); a failed load never reads as an empty list.
-- **Time.** Format with `formatClock`, `formatDeviceClock` or `formatEventTime`
-  (never `toLocaleTimeString`); schedule times are the event's clock (H45/H47).
+- **Time.** Dates and times are the event's clock (H45/H47): `formatEventTime`,
+  never `toLocaleTimeString`. The screens listed in
+  [event time](./mobile/schedule.md#event-time-h45h47) keep `formatDeviceClock`.
 - **Critical mutations** carry an `Idempotency-Key`; scanners persist it across
   retries and always act on the current edition.
 - **Copy** comes from `packages/shared/locales/{es,gl,en}` (`lib/i18n.tsx`).
@@ -44,7 +45,7 @@ Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file 
 | Account, profile editor, onboarding, RSVP, statistics, deletion | H7, H27, H54, H59 | [account](./mobile/account.md) |
 | Person and company profiles, photos, CV | H44, H45, H55 | [profiles](./mobile/profiles.md) |
 | Diary (Contacts tab) and company tags | #935 | [diary](./mobile/diary.md) |
-| Ticket/badge wallet, Apple and Google Wallet | H15, H28 | [wallet](./mobile/wallet.md) |
+| Ticket/badge wallet, Apple and Google Wallet | H28 | [wallet](./mobile/wallet.md) |
 | Projects, gallery, My queue | H16-H21, H38, H60 | [projects](./mobile/projects.md) |
 | Schedule, activity detail, schedule editing | H45, H47-H49, H59 | [schedule](./mobile/schedule.md) |
 | Notifications, settings, announcements, push, realtime | H50-H52 | [notifications](./mobile/notifications.md) |

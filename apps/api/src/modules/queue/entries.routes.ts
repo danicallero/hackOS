@@ -97,7 +97,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
         body: callNextBody,
         summary: "Call the next available team",
         description:
-          "Calls the next eligible waiting team, skipping teams whose members are already called, in a room or presenting in any room, including the destination. Skipped teams keep their position. Force bypasses waiting-area capacity only.",
+          "Calls the waiting team with the lowest queue position, whatever its earlier no-shows, skipping ineligible projects and teams whose members are already called, in a room or presenting in any room, including the destination. Skipped teams keep their position. Force bypasses waiting-area capacity only.",
       },
     },
     async (req) => {
@@ -393,7 +393,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // plan/07 §4: no ladder penalty.
+  // plan/07 §4: not a no-show, so `call_count` stays.
   typed.post(
     "/api/queue/entries/:entryId/skip",
     {
@@ -408,7 +408,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Send a team to the end of the queue",
         description:
-          "Voluntary skip: the team goes to the end of its queue without a no-show ladder penalty (plan/07 section 4).",
+          "Voluntary skip: the team goes to the end of its queue without counting as a no-show (plan/07 section 4).",
         params: entryIdParam,
         body: reasonBody,
       },

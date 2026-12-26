@@ -62,14 +62,17 @@ const CompactContext = createContext(false);
 /** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
+  heading = false,
   fold = true,
   stacked = false,
   compact = false,
   className,
   children,
 }: {
-  /** For assistive tech; the panel shows no heading. */
+  /** Only read aloud unless `heading`. */
   title: string;
+  /** Shows the title level with the controls beside it, so the first property meets the first row. */
+  heading?: boolean;
   fold?: boolean;
   stacked?: boolean;
   /** Read-only facts inside a row or panel: text size comes from the parent. */
@@ -83,7 +86,16 @@ export function PropertyList({
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
-    <section aria-label={title} className={cn("min-w-0", className)}>
+    <section
+      aria-label={title}
+      // A size container cannot be a subgrid, which compact lists use to share columns.
+      className={cn("min-w-0", !compact && "@container/properties", className)}
+    >
+      {heading && (
+        <div data-panel-heading="" className="mb-1 border-b pb-3">
+          <h2 className="flex min-h-control items-center type-section-title">{title}</h2>
+        </div>
+      )}
       <CompactContext.Provider value={compact}>
         <OpenEditors.Provider value={editors}>
           <dl
@@ -142,7 +154,7 @@ function Label({
       className={cn(
         "text-muted-foreground",
         !compact && cn("min-w-28 text-xs", PROPERTY_ROW),
-        hint && "flex items-start gap-1",
+        hint && cn("flex items-start gap-1", !compact && "justify-between"),
       )}
     >
       {htmlFor ? (
@@ -379,8 +391,8 @@ export function TextProperty({
       <Label htmlFor={editing ? id : undefined} required={required} hint={hint}>
         {label}
       </Label>
-      {/* A date and a time do not fit beside the label, so they open under it. */}
-      <dd className={cn("min-w-0", editing && date && "col-span-2")}>
+      {/* In a narrow panel a date, its time and the buttons do not fit beside the label. */}
+      <dd className={cn("min-w-0", editing && date && "@max-md/properties:col-span-2")}>
         {editing ? (
           <InlineTextForm
             ref={register}

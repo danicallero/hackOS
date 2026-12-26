@@ -609,7 +609,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
           }
           empty={{
             title: t("noUsersYet"),
-            art: "people",
+            art: "contacts",
           }}
           filteredEmpty={{ active: hasFilters, onClear: clearUserFilters }}
         />

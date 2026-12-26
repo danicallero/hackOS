@@ -4,8 +4,8 @@
 
 ### Linking a badge
 
-Physical badges now use NTAG213 NFC tags. Pairing and replacement on the
-person screen keep linking as a direct primary “Link with NFC” action. A
+Physical badges are NTAG213 NFC tags. Pairing and replacement on the
+person screen offer linking as a direct primary “Link with NFC” action. A
 compact ellipsis button to its right opens a native menu with the secondary
 “Scan QR code” and “Enter code” alternatives. The swipe-revealed Replace badge
 action opens a native system dialog with QR first, NFC as the preferred primary
@@ -42,7 +42,9 @@ with equivalent glass controls on Android. Both operational scanners use the sam
 controls. Checked-in is the general scanner's primary count; confirmed and inside
 remain secondary. Activity/meal scanners lead with total scans/servings, then
 unique people and repeat scans/extra servings. Building occupancy is a separate
-context metric. Both operational surfaces are fixed, non-scrolling layouts: statistics
+context metric. Both operational surfaces are fixed layouts that scroll only at accessibility
+text sizes ([adaptive](./adaptive.md)), fading out under the window's bar or below a
+pane's opaque one: statistics
 stay at the top, the NFC symbol occupies the center of the remaining space, and
 People Finder sits immediately above camera and manual entry at the bottom. Queue
 status is at the top right. The general scanner's role-filter trigger is a
@@ -93,8 +95,8 @@ toolbar view, aligned with the native Back button. Its symbol is always the
 sync arrows; a native badge carries the queue state: the number of scans saved
 on this device and not yet confirmed, or `!` (red) while a scan was rejected
 (`queueStatusBadge` in `lib/pane-header-items.ts`). The accessible label stays
-Ready or Needs attention. Tapping it opens the Device queue sheet,
-where the detailed queue state remains visible. The NFC symbol is centered between
+Ready or Needs attention. Tapping it opens the sync queue
+(`/scan/sync-queue`). The NFC symbol is centered between
 the statistics and camera/manual actions. The idle instruction is Tap to scan
 (es/gl: Toca para escanear); the three bottom actions sit just above the tab bar,
 using its published inset once plus 4 points. Earlier iOS and Android place both controls at

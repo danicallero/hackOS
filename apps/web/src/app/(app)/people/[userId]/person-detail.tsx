@@ -132,7 +132,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
       : { href: "/people", label: t("diary") };
     return (
       <PageState
-        art={missing ? "lost" : "warning"}
+        art={missing ? "lost" : "unplugged"}
         title={missing ? t("personNotFound") : t("couldNotLoadPerson")}
         description={missing ? undefined : apiErrorText(error, t, t("couldNotLoadPerson"))}
         back={origin}
@@ -352,7 +352,7 @@ export function PersonProfile({
             {helper.availability.length ? (
               <AvailabilityTimeline intervals={helper.availability} readOnly />
             ) : (
-              <EmptyState art="calendar" inline title={t("helpScheduleEmpty")} />
+              <EmptyState art="schedule" inline title={t("helpScheduleEmpty")} />
             )}
           </PageSection>
         )}

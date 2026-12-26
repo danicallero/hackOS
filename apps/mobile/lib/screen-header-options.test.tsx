@@ -8,8 +8,7 @@ import {
   STATUS_LABEL_MIN_PANE_WIDTH,
   statusShowsLabel,
 } from "@/lib/pane-header-items";
-import { paneRootHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
-import { SCREEN_TITLE } from "@/theme/screen-title";
+import { hiddenBarTitle, paneRootHeaderOptions } from "@/lib/screen-header-options";
 
 /**
  * The checks react-native-screens' `processBarButtonItems` runs on every bar item (expo-router
@@ -30,37 +29,21 @@ function validateBarItems(items: unknown[]) {
 }
 
 describe("pane header options (H55)", () => {
-  it("draws the title as plain SCREEN_TITLE text without a shared glass capsule", () => {
+  it("names a pane for Back and draws no title in its bar", () => {
     const options = paneRootHeaderOptions({ title: "Scanner", trailing: [] });
-    const [title] = options.unstable_headerLeftItems() as Array<{
-      element: { props: { style: unknown; children: unknown } };
-      hidesSharedBackground: boolean;
-    }>;
-    expect(title?.hidesSharedBackground).toBe(true);
-    expect(title?.element.props.style).toMatchObject(SCREEN_TITLE);
-    expect(title?.element.props.children).toBe("Scanner");
-    expect(options.headerShadowVisible).toBe(false);
-    expect(options.title).toBe("");
-  });
-
-  it("uses the same title element as every other top-level title", () => {
-    expect((screenTitleElement("Scanner").props as { style: unknown }).style).toMatchObject({
-      fontSize: SCREEN_TITLE.fontSize,
-      fontWeight: SCREEN_TITLE.fontWeight,
-      lineHeight: SCREEN_TITLE.lineHeight,
+    expect(options).toMatchObject({
+      headerTransparent: true,
+      title: "Scanner",
     });
-  });
-
-  it("drops a pane's title a little and leaves a full-window bar's title where it is", () => {
-    const style = (element: { props: unknown }) =>
-      (element.props as { style: { marginTop?: number } }).style;
-    expect(style(screenTitleElement("Scanner")).marginTop).toBe(5);
-    expect(style(screenTitleElement("Scanner", { inPane: false })).marginTop).toBeUndefined();
+    // UIKit makes a heading of any title it draws, seen or not: a view that says nothing replaces it.
+    expect(options.headerTitle).toBe(hiddenBarTitle);
+    expect(hiddenBarTitle().props).toMatchObject({ accessibilityElementsHidden: true });
+    expect(options).not.toHaveProperty("unstable_headerLeftItems");
   });
 
   it("gives every trailing action its own glass circle, with a gap between", () => {
     const status = queueStatusBarItem({
-      health: { attention: 0, saved: 0 },
+      health: { needsAttention: false, saved: 0 },
       label: "Ready",
       onPress: jest.fn(),
     });
@@ -68,7 +51,7 @@ describe("pane header options (H55)", () => {
       accessibilityLabel: "Filter",
       active: false,
       onSelect: jest.fn(),
-      rows: [{ id: "all", label: "All", selected: true }],
+      items: [{ id: "all", label: "All", selected: true }],
     });
     const items = paneRootHeaderOptions({ title: "x", trailing: [filter, status] })
       .unstable_headerRightItems()
@@ -77,10 +60,6 @@ describe("pane header options (H55)", () => {
     validateBarItems(
       paneRootHeaderOptions({ title: "x", trailing: [filter, status] }).unstable_headerRightItems(),
     );
-    validateBarItems(
-      paneRootHeaderOptions({ title: "x", trailing: [] }).unstable_headerLeftItems(),
-    );
-    // Actions keep their glass: only the title item hides its shared background.
     for (const item of [filter, status]) expect(item).not.toHaveProperty("hidesSharedBackground");
   });
 
@@ -88,7 +67,7 @@ describe("pane header options (H55)", () => {
     const onPress = jest.fn();
     // The symbol never changes; the badge carries the queue state.
     const status = queueStatusBarItem({
-      health: { attention: 1, saved: 3 },
+      health: { needsAttention: true, saved: 3 },
       label: "Attention",
       onPress,
     });
@@ -99,8 +78,8 @@ describe("pane header options (H55)", () => {
       badge: { value: "!" },
     });
     expect(
-      queueStatusBarItem({ health: { attention: 0, saved: 3 }, label: "Ready", onPress }).badge
-        ?.value,
+      queueStatusBarItem({ health: { needsAttention: false, saved: 3 }, label: "Ready", onPress })
+        .badge?.value,
     ).toBe("3");
     status.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -110,7 +89,7 @@ describe("pane header options (H55)", () => {
       accessibilityLabel: "Filter",
       active: true,
       onSelect,
-      rows: [
+      items: [
         { id: "all", label: "All", selected: false },
         { id: "role:Staff", label: "Staff", selected: true },
       ],
@@ -121,7 +100,7 @@ describe("pane header options (H55)", () => {
     actions[1]?.onPress();
     expect(onSelect).toHaveBeenCalledWith("role:Staff");
     const idle = queueStatusBarItem({
-      health: { attention: 0, saved: 0 },
+      health: { needsAttention: false, saved: 0 },
       label: "Ready",
       onPress,
     });
@@ -134,7 +113,7 @@ describe("pane header options (H55)", () => {
     expect(statusShowsLabel(STATUS_LABEL_MIN_PANE_WIDTH - 1, false)).toBe(false);
     expect(statusShowsLabel(900, true)).toBe(false);
     const wide = queueStatusBarItem({
-      health: { attention: 0, saved: 0 },
+      health: { needsAttention: false, saved: 0 },
       label: "Ready",
       onPress: jest.fn(),
       showLabel: true,

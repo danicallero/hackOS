@@ -105,6 +105,7 @@ export default function PublicChallengePage() {
   const prizes = asPrizes(challenge.prizes);
   return (
     <RecordLayout
+      startsWithText
       header={
         <ChallengeRecordHeader
           context={context}
@@ -125,19 +126,18 @@ export default function PublicChallengePage() {
           <PropertyList title={t("challenge")}>
             {winners.length > 0 && (
               <Property label={t("winnersTabLabel")}>
-                <ol className="min-w-0 flex-1 space-y-1">
+                <ul className="min-w-0 flex-1 space-y-1">
                   {winners.map((winner) => (
-                    <li key={winner.rank} className="flex min-w-0 items-baseline gap-2">
-                      <span className="text-muted-foreground tabular-nums">{winner.rank}.</span>
+                    <li key={winner.repoId}>
                       <Link
                         href={`/gallery/${winner.repoId}`}
-                        className="min-w-0 wrap-anywhere hover:underline"
+                        className="wrap-anywhere hover:underline"
                       >
                         {winner.repoName}
                       </Link>
                     </li>
                   ))}
-                </ol>
+                </ul>
               </Property>
             )}
             {prizes.length > 0 && (

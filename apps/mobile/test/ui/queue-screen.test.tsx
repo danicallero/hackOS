@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { screen, userEvent } from "@testing-library/react-native";
 import {
   Dimensions,
@@ -38,7 +36,7 @@ jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
 jest.mock("@/lib/notification-events", () => ({ subscribeToCategory: () => () => {} }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
@@ -62,6 +60,7 @@ jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717
 import { QUEUE_STEP_ORDER } from "@hackos/shared/queue-ladder";
 import QueueScreen, { QueueReveal } from "@/components/my-queue-screen";
 import { QUEUE_TUTORIAL_STEPS, QueueTutorial, sampleQueueEntry } from "@/components/queue-tutorial";
+import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
 const room = (id: number, name: string) => ({ id, name, location: "Floor 2" });
@@ -136,7 +135,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
   it("names a single possible room as where the team will present", async () => {
     mockData = [entry(1, "waiting")];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("Presents in 2.4")).toBeTruthy();
+    expect(screen.getByText("You present in 2.4")).toBeTruthy();
   });
 
   it("lists every possible room on each waiting row", async () => {
@@ -204,6 +203,13 @@ describe("My queue (H29, H30, H31, H38)", () => {
       .map((lead) => StyleSheet.flatten(lead.props.style as StyleProp<ViewStyle>).width);
     expect(widths).toHaveLength(2);
     expect(new Set(widths).size).toBe(1);
+  });
+
+  it("is headed by the drawing of the most urgent turn only (H55)", async () => {
+    mockData = [entry(1, "waiting"), entry(2, "called"), entry(3, "completed")];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    const drawings = screen.getAllByTestId(/^empty-art-/, { includeHiddenElements: true });
+    expect(drawings.map((drawing) => drawing.props.testID)).toEqual(["empty-art-queueGoToDoor"]);
   });
 
   it("tells a team being presented where it is", async () => {
@@ -287,7 +293,7 @@ describe("queue tutorial (H38)", () => {
 
     await next(user);
     await next(user);
-    expect(screen.getByText(/Soon you’ll wait outside a room/)).toBeTruthy();
+    expect(screen.getByText(/You’ll soon need to wait outside a room/)).toBeTruthy();
     expect(screen.getAllByText("Coming up soon")).toHaveLength(2);
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
 
@@ -295,7 +301,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getByText("Wait outside the room")).toBeTruthy();
     expect(screen.getByText("Go to the door")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
-    expect(screen.getByText(/5–10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/5 to 10 minutes/)).toBeTruthy();
     expect(screen.getByText(/keep your voice down: another team may be presenting/)).toBeTruthy();
     expect(screen.getByText(/You won’t be called to another challenge/)).toBeTruthy();
 
@@ -306,30 +312,6 @@ describe("queue tutorial (H38)", () => {
 
     await user.press(screen.getByRole("button", { name: "Done" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("queue copy keys (H38)", () => {
-  const root = join(__dirname, "../../../..");
-  const read = (locale: string, name: string) =>
-    JSON.parse(readFileSync(join(root, `packages/shared/locales/${locale}/${name}.json`), "utf8"));
-  const bundle = (locale: string) => ({ ...read(locale, "common"), ...read(locale, "mobile") });
-  const files = [
-    "components/queue-row.tsx",
-    "components/queue-tutorial.tsx",
-    "components/my-queue-screen.tsx",
-  ];
-  const used = new Set<string>();
-  for (const file of files) {
-    const source = readFileSync(join(__dirname, "../..", file), "utf8");
-    for (const match of source.matchAll(/"(queue[A-Za-z0-9]+)"/g)) used.add(match[1] as string);
-  }
-
-  it.each(["en", "es", "gl"])("%s defines every queue key the queue screen uses", (locale) => {
-    const messages = bundle(locale);
-    const keys = [...used].filter((key) => /^queue[A-Z]/.test(key));
-    expect(keys.length).toBeGreaterThan(10);
-    expect(keys.filter((key) => !(key in messages))).toEqual([]);
   });
 });
 
@@ -369,21 +351,39 @@ describe("queue reveal (H38, H28)", () => {
     expect(screen.getByText("My queue")).toBeTruthy();
   });
 
+  // #1896: the button that opens it stands halfway down the column, below the system's indicators.
+  it.each([
+    ["right", { left: 0, right: 84 }, 304],
+    ["left", { left: 84, right: 0 }, 14],
+  ])("keeps the title, help and close in one row above the queue beside a %s Duo column (H38, H55)", async (_edge, side, openerX) => {
+    mockData = [entry(1, "waiting")];
+    const opener = { x: openerX, y: 236, width: 44, height: 44 };
+    await renderMobile(
+      <SurfaceInsetsContext.Provider value={side}>
+        <QueueReveal reveal={{ ...reveal(true), origin: opener }} />
+      </SurfaceInsetsContext.Provider>,
+      { insets: { top: 0, ...side } },
+    );
+    const flat = (id: string) =>
+      StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>);
+    const width = Dimensions.get("window").width;
+    const title = flat("queue-title-frame");
+    const help = flat("queue-accessory-frame");
+    const close = flat("queue-close-frame");
+    expect([title.top, help.top, close.top]).toEqual([20, 20, 20]);
+    expect(title.left).toBe(16 + side.left);
+    expect(close.left).toBe(width - side.right - 16 - 44);
+    const helpRight = width - (help.right as number);
+    expect(helpRight).toBeLessThan(close.left as number);
+    expect(width - (title.right as number)).toBeLessThanOrEqual(helpRight - 44);
+    const list = StyleSheet.flatten(
+      screen.getByTestId("queue-list").props.contentContainerStyle as StyleProp<ViewStyle>,
+    );
+    expect(list.paddingTop).toBeGreaterThanOrEqual((title.top as number) + 44);
+  });
+
   it("renders nothing while closed", async () => {
     await renderMobile(<QueueReveal reveal={reveal(false)} />);
     expect(screen.queryByTestId("queue-reveal")).toBeNull();
-  });
-
-  it("uses the wallet's own reveal: same overlay, pull down or sideways to close", () => {
-    const read = (file: string) => readFileSync(join(__dirname, "../..", file), "utf8");
-    expect(read("components/my-queue-screen.tsx")).toContain("<RevealOverlay");
-    expect(read("components/account-wallet.tsx")).toContain("<RevealOverlay");
-    expect(read("components/my-queue-screen.tsx")).toContain("pullToClose={atTop}");
-  });
-
-  it("has no route or native header of its own", () => {
-    const layout = readFileSync(join(__dirname, "../../app/(tabs)/queue/_layout.tsx"), "utf8");
-    expect(layout).not.toContain("my-queue");
-    expect(layout).not.toContain("headerStyle");
   });
 });

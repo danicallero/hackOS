@@ -328,7 +328,7 @@ describe("answers", () => {
 });
 
 describe("staff read of one person's RSVPs (#933)", () => {
-  const read = (reader: number, target: number, path: "rsvps" | "meal-plan") =>
+  const read = (reader: number, target: number, path = "rsvps") =>
     app.inject({ method: "GET", url: `/api/users/${target}/${path}`, headers: asUser(reader) });
 
   it("gives meal-plans:manage and users:read the same meals and activities, unsure included", async () => {
@@ -359,11 +359,58 @@ describe("staff read of one person's RSVPs (#933)", () => {
       [unanswered, null, true],
     ]);
 
-    const plan = await read(reader, target, "meal-plan");
-    expect(plan.statusCode).toBe(200);
-    expect(plan.json().rsvps).toEqual(managed.json().items);
-    expect(plan.json().meals).toHaveLength(2);
-    expect((await read(reader, target, "rsvps")).statusCode).toBe(403);
+    const seen = await read(reader, target);
+    expect(seen.statusCode).toBe(200);
+    expect(seen.json()).toEqual(managed.json());
+    expect((await read(reader, target, "meal-plan")).json()).not.toHaveProperty("rsvps");
+  });
+
+  it("lets users:read see a participant's answers and correct none", async () => {
+    const target = await person("participant");
+    const talk = await activity({ category: "talk", kinds: ["participant"] });
+    await putAnswers(target, [{ activityId: talk, answer: "yes" }]);
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+
+    const seen = await read(reader, target);
+    expect(seen.statusCode).toBe(200);
+    expect(seen.json().items).toMatchObject([{ activityId: talk, answer: "yes" }]);
+    const correction = await app.inject({
+      method: "PUT",
+      url: `/api/users/${target}/rsvps`,
+      headers: asUser(reader),
+      payload: { answers: [{ activityId: talk, answer: "no" }] },
+    });
+    expect(correction.statusCode).toBe(403);
+    const outsider = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
+    expect((await read(outsider, target)).statusCode).toBe(403);
+  });
+
+  it("matches passes by activity and expects one only where people were scanned (H25, H26)", async () => {
+    const target = await person("sponsor");
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+    const ended = { startsInHours: -5, kinds: ["sponsor"] as Kind[] };
+    const lunch = await activity(ended);
+    const visit = await activity({ ...ended, category: "talk" });
+    const workshop = await activity({ ...ended, category: "talk" });
+    const dinner = await activity({ startsInHours: 5, kinds: ["sponsor"] });
+    const pool = await db();
+    await pool.query(`UPDATE activities SET requires_scan = true WHERE id = $1`, [workshop]);
+    await pool.query(
+      `INSERT INTO activity_logs (user_id, activity_id) VALUES ($1, $2), ($1, $2), ($1, $3)`,
+      [target, lunch, dinner],
+    );
+
+    const due = Object.fromEntries(
+      (await read(reader, target))
+        .json()
+        .items.map((i: { activityId: number; passDue: boolean }) => [i.activityId, i.passDue]),
+    );
+    expect(due).toEqual({ [lunch]: true, [visit]: false, [workshop]: true, [dinner]: false });
+    const { passes } = (await read(reader, target, "activity")).json();
+    expect(passes.map((p: { activityId: number }) => p.activityId).sort()).toEqual(
+      [lunch, lunch, dinner].sort(),
+    );
+    expect((await getItems(target))[0]).not.toHaveProperty("passDue");
   });
 
   it("names the items in the reader's language, also after a correction", async () => {
@@ -382,7 +429,6 @@ describe("staff read of one person's RSVPs (#933)", () => {
     await pool.query(`UPDATE users SET language = 'es' WHERE id = $1`, [manager]);
 
     expect((await read(manager, target, "rsvps")).json().items[0].name).toBe("Visita");
-    expect((await read(manager, target, "meal-plan")).json().rsvps[0].name).toBe("Visita");
     const saved = await app.inject({
       method: "PUT",
       url: `/api/users/${target}/rsvps`,

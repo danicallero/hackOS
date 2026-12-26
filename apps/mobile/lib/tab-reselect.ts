@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 /**
  * Pressing the tab that is already selected is UIKit's "return to the start" gesture. A tab's
  * screen subscribes with `useTabReselect(name, handler)` and resets its own state (the two-pane
- * Scanner and Activities clear their selected person or activity) (H55).
+ * Scanner clears its selected person) (H55).
  */
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();

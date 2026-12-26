@@ -4,6 +4,11 @@ import type {
 } from "@hackos/shared/live-activities";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
+import { jsonBody } from "../json-body";
+import { toError } from "../to-error";
 import { reconcileLiveActivities } from "./sync";
 
 const PATH = "/api/me/live-activities/preferences";
@@ -28,8 +33,7 @@ export function useLiveActivityKinds(active: boolean) {
   const [busyKind, setBusyKind] = useState<LiveActivityConfigKind | null>(null);
   const [loading, setLoading] = useState(active);
   const [error, setError] = useState<Error | null>(null);
-  const [actionError, setActionError] = useState<Error | null>(null);
-  const retryAction = useRef<(() => Promise<void>) | null>(null);
+  const { t } = useLocale();
   const saving = useRef(false);
   const [ordering, setOrdering] = useState(false);
   /** Only the latest change's response may replace the list. */
@@ -46,8 +50,7 @@ export function useLiveActivityKinds(active: boolean) {
         setError(null);
       }
     } catch (cause) {
-      if (seq === latest.current)
-        setError(cause instanceof Error ? cause : new Error(String(cause)));
+      if (seq === latest.current) setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -62,25 +65,24 @@ export function useLiveActivityKinds(active: boolean) {
     async (
       body: { kinds: KindPreference[] } | { order: LiveActivityConfigKind[] | null },
       optimistic: (prefs: MyLiveActivityPreferences) => MyLiveActivityPreferences,
+      retry: () => Promise<void>,
     ) => {
       if (saving.current) return;
       saving.current = true;
-      setActionError(null);
       const seq = ++latest.current;
       const previous = snapshot.current;
       if (previous) setState(optimistic(previous));
       try {
         const response = await apiFetch<MyLiveActivityPreferences>(PATH, {
           method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
+          ...jsonBody(body),
         });
         if (seq === latest.current) setState(response);
         await reconcileLiveActivities().catch(() => undefined);
       } catch (cause) {
         if (seq === latest.current) {
           setState(previous);
-          setActionError(cause instanceof Error ? cause : new Error(String(cause)));
+          showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void retry());
         }
       } finally {
         saving.current = false;
@@ -90,18 +92,21 @@ export function useLiveActivityKinds(active: boolean) {
         }
       }
     },
-    [setState],
+    [setState, t],
   );
 
   const toggle = useCallback(
     async (kind: LiveActivityConfigKind, enabled: boolean) => {
       if (saving.current) return;
-      retryAction.current = () => toggle(kind, enabled);
       setBusyKind(kind);
-      await save({ kinds: [{ kind, enabled }] }, (prefs) => ({
-        ...prefs,
-        kinds: prefs.kinds.map((item) => (item.kind === kind ? { ...item, enabled } : item)),
-      }));
+      await save(
+        { kinds: [{ kind, enabled }] },
+        (prefs) => ({
+          ...prefs,
+          kinds: prefs.kinds.map((item) => (item.kind === kind ? { ...item, enabled } : item)),
+        }),
+        () => toggle(kind, enabled),
+      );
     },
     [save],
   );
@@ -110,14 +115,17 @@ export function useLiveActivityKinds(active: boolean) {
   const reorder = useCallback(
     async (order: LiveActivityConfigKind[]) => {
       if (saving.current) return;
-      retryAction.current = () => reorder(order);
       setOrdering(true);
-      await save({ order }, (prefs) => ({
-        customOrder: true,
-        kinds: order
-          .map((kind) => prefs.kinds.find((item) => item.kind === kind))
-          .filter((item): item is KindPreference => item !== undefined),
-      }));
+      await save(
+        { order },
+        (prefs) => ({
+          customOrder: true,
+          kinds: order
+            .map((kind) => prefs.kinds.find((item) => item.kind === kind))
+            .filter((item): item is KindPreference => item !== undefined),
+        }),
+        () => reorder(order),
+      );
     },
     [save],
   );
@@ -125,19 +133,14 @@ export function useLiveActivityKinds(active: boolean) {
   /** Back to the organizer order; the response carries it. */
   const resetOrder = useCallback(async () => {
     if (saving.current) return;
-    retryAction.current = resetOrder;
     setOrdering(true);
-    await save({ order: null }, (prefs) => prefs);
+    await save({ order: null }, (prefs) => prefs, resetOrder);
   }, [save]);
 
   return {
     loading,
     error,
-    actionError,
     ready: state !== null,
-    retry: () => {
-      if (retryAction.current) void retryAction.current();
-    },
     kinds: active ? (state?.kinds ?? []) : [],
     customOrder: active && state?.customOrder === true,
     busyKind,

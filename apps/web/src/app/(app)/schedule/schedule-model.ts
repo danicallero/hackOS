@@ -81,27 +81,6 @@ export function timeInputValue(iso: string, timeZone: string = getEventTimeZone(
   return instantToWallClock(iso, timeZone).slice(11, 16);
 }
 
-/**
- * H59: lenient, e.g. "9", "930", "9.30" or "9h30"; out-of-range values are rejected rather than
- * wrapped.
- */
-export function parseTimeOfDay(raw: string): string | null {
-  const cleaned = raw
-    .trim()
-    .replace(/[.,;hH]/g, ":")
-    .replace(/:$/, "");
-  const match =
-    /^(\d{1,2})(?::(\d{1,2}))?$/.exec(cleaned) ??
-    /^(\d{1,2})(\d{2})$/.exec(cleaned.replace(/:/g, ""));
-  if (!match) return null;
-
-  const hours = Number(match[1]);
-  const minutes = match[2] === undefined ? 0 : Number(match[2]);
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null;
-  if (hours > 23 || minutes > 59) return null;
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-}
-
 export function withTimeOfDay(
   iso: string,
   hhmm: string,

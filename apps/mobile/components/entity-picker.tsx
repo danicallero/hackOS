@@ -2,9 +2,7 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LayoutAnimation, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { SheetModal, SheetScrollView } from "@/components/app-sheet";
 import {
   AVATAR,
   EntityAvatar,
@@ -14,14 +12,17 @@ import {
 import { type Ink, InkContext, useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import { GroupTitle, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
+import { SearchField } from "@/components/search-field";
+import { SearchablePickerSheet } from "@/components/searchable-picker";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -183,7 +184,7 @@ export function EntityPicker({
     try {
       await action();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed"));
+      setError(toError(cause));
     } finally {
       setPending(null);
     }
@@ -196,7 +197,7 @@ export function EntityPicker({
       <EntityText entity={entity} />
       {pending === `remove:${entity.key}` ? (
         <View style={{ alignItems: "center", minWidth: 44 }}>
-          <AppActivityIndicator size="small" color={colors.destructive} />
+          <AppActivityIndicator size="small" color={ink.destructive} />
         </View>
       ) : null}
     </>
@@ -231,43 +232,32 @@ export function EntityPicker({
   return (
     <>
       <View style={{ gap: space.sm }}>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.md,
-            minHeight: 44,
-            paddingLeft: space.lg,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={{ ...type.headline, color: ink.secondaryLabel, flex: 1 }}
-          >
-            {title}
-          </Text>
-          {items.length ? (
-            <GlassView
-              colorScheme={ink.scheme}
-              glassEffectStyle="regular"
-              isInteractive
-              style={{ borderRadius: radius.full, flexDirection: "row" }}
-            >
-              {reordering ? (
-                headerButton("checkmark", t("confirm"), () => setSorting(false))
-              ) : (
-                <>
-                  {sortable
-                    ? headerButton("arrow.up.arrow.down", t("pickerReorder"), () =>
-                        setSorting(true),
-                      )
-                    : null}
-                  {headerButton("plus", addLabel, () => setOpen(true))}
-                </>
-              )}
-            </GlassView>
-          ) : null}
-        </View>
+        <GroupTitle
+          title={title}
+          trailing={
+            items.length ? (
+              <GlassView
+                colorScheme={ink.scheme}
+                glassEffectStyle="regular"
+                isInteractive
+                style={{ borderRadius: radius.full, flexDirection: "row" }}
+              >
+                {reordering ? (
+                  headerButton("checkmark", t("confirm"), () => setSorting(false))
+                ) : (
+                  <>
+                    {sortable
+                      ? headerButton("arrow.up.arrow.down", t("pickerReorder"), () =>
+                          setSorting(true),
+                        )
+                      : null}
+                    {headerButton("plus", addLabel, () => setOpen(true))}
+                  </>
+                )}
+              </GlassView>
+            ) : null
+          }
+        />
         <Section>
           {items.length === 0 ? (
             <PressableFeedback
@@ -430,49 +420,12 @@ function EntityPickerRoute(props: PickerSheetProps) {
 }
 
 function EntityPickerModal(props: PickerSheetProps) {
-  const { t } = useLocale();
-  const insets = useSafeAreaInsets();
-  const ink = useInk();
   const [query, setQuery] = useState("");
   return (
-    <SheetModal
-      animationType="slide"
-      onRequestClose={props.onClose}
-      resizable
-      tint={ink.sheetTint}
-      visible
-    >
-      <View style={{ backgroundColor: ink.sheetTint ?? colors.background, flex: 1 }}>
-        <View style={{ height: 68, justifyContent: "center", paddingHorizontal: 76 }}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{ ...type.headline, color: ink.label, textAlign: "center" }}
-          >
-            {props.title}
-          </Text>
-        </View>
-        <FloatingGlassButton
-          top={space.lg}
-          side="right"
-          icon="checkmark"
-          accessibilityLabel={t("close")}
-          onPress={props.onClose}
-        />
-        <SheetScrollView
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            gap: space.xxl,
-            padding: space.lg,
-            paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
-          }}
-        >
-          <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
-          <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
-        </SheetScrollView>
-      </View>
-    </SheetModal>
+    <ModalSheet title={props.title} done onClose={props.onClose} resizable>
+      <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
+      <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
+    </ModalSheet>
   );
 }
 
@@ -513,7 +466,7 @@ function SearchedChoices({
         .catch((cause) => {
           if (current !== request.current) return;
           setFound([]);
-          setSearchError(cause instanceof Error ? cause : new Error("Search failed"));
+          setSearchError(toError(cause));
         })
         .finally(() => {
           if (current === request.current) setSearching(false);

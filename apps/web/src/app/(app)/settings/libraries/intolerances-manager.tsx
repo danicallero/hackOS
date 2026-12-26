@@ -160,7 +160,7 @@ export function IntolerancesManager() {
         toast.success(t("intoleranceAdded"), { compactTitle: t("toastSaveDietaryNeed") });
       }
       setEditing(undefined);
-      load();
+      void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveEntry")), t("toastSaveDietaryNeed"));
     }
@@ -261,7 +261,6 @@ export function IntolerancesManager() {
               <TableAddRow
                 label={t("addIntolerance")}
                 colSpan={3}
-                empty={filteredEntries.length === 0}
                 onClick={() => setEditing(null)}
               />
             )

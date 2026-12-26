@@ -12,7 +12,10 @@ jest.mock("@/modules/system-tab-bar", () => {
 });
 let mockBarEdge: "right" | null = null;
 jest.mock("@/lib/vertical-bar-edge", () => ({ useVerticalBarEdge: () => mockBarEdge }));
-jest.mock("expo-router", () => ({ usePathname: () => "/(tabs)/schedule" }));
+jest.mock("expo-router", () => ({
+  Color: { android: {}, ios: {} },
+  usePathname: () => "/(tabs)/schedule",
+}));
 jest.mock("expo-router/ui", () => require("./router-tabs-mocks").expoRouterUiMock());
 jest.mock("expo-glass-effect", () => ({
   GlassView: (props: object) => {
@@ -59,6 +62,13 @@ describe("system tab bar", () => {
 
     await act(async () => bar.props.onTabPress({ nativeEvent: { index: 1 } }));
     expect(onTabPress).toHaveBeenCalledWith(expect.objectContaining({ name: "scanner" }), false);
+  });
+
+  it("leaves the page beside the bar its touches (#1974)", async () => {
+    await renderMobile(<RouterTabs tabs={tabs} testID="bar" theme={routerTabsTheme} />);
+
+    for (const layer of ["bar-horizontal", "bar-direct-group"])
+      expect(screen.getByTestId(layer).props.pointerEvents).toBe("box-none");
   });
 
   it("puts the overflow 8 pt beside the glass, as tall as it is", async () => {

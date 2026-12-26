@@ -474,6 +474,26 @@ function DateTimeDemo() {
   );
 }
 
+/** `drawn` stands for the browser's own field, which the app never shows. */
+function WrittenDate({ drawn }: { drawn?: string }) {
+  const { t } = useLocale();
+  return (
+    <Field label={t("colCloses")}>
+      {(field) =>
+        drawn ? (
+          <Input {...field} readOnly value={drawn} />
+        ) : (
+          <Held initial="2026-12-23">
+            {(value, setValue) => (
+              <DateTimeInput {...field} type="date" value={value} onChange={setValue} />
+            )}
+          </Held>
+        )
+      }
+    </Field>
+  );
+}
+
 function ClosingDate({ named }: { named: boolean }) {
   const { t } = useLocale();
   return (
@@ -617,16 +637,24 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
     },
     prop("nullOption", "{ label: string; defaultValue?: () => string }", "dsPropDateTimeInputNull"),
     prop("suggestedDate", "string", "dsPropDateTimeInputSuggested", '""'),
+    prop("initialDay", "string", "dsPropDateTimeInputInitialDay"),
     prop("min / max", "string", "dsPropDateTimeInputRange"),
     prop("step", "number", "dsPropDateTimeInputStep"),
     prop("clearable", "boolean", "dsPropDateTimeInputClear", "true"),
     prop("onClear", "() => void", "dsPropDateTimeInputOnClear"),
+    prop("explains", "false", "dsPropDateTimeInputExplains"),
     booleanProp("aria-invalid", "dsPropInvalid"),
     booleanProp("disabled", "dsPropDateTimeInputDisabled"),
     ARIA_REQUIRED,
     ...FIELD_ID_PROPS,
   ],
   guidelines: [
+    {
+      rule: "dsRuleDateReads",
+      why: "dsRuleDateReadsWhy",
+      do: { text: "dsRuleDateReadsDo", demo: <WrittenDate /> },
+      dont: { text: "dsRuleDateReadsDont", demo: <WrittenDate drawn="12/23/2026" /> },
+    },
     {
       rule: "dsRuleDateNone",
       why: "dsRuleDateNoneWhy",
@@ -1274,7 +1302,7 @@ function FormRowsDemo({ variant }: { variant: "grouped" | "settings" }) {
   return (
     <div className="w-full max-w-xl">
       <FormRowsVariant value={variant}>
-        <RowGroup title={t("designSystemSampleProperties")}>
+        <RowGroup title={t("propertiesTitle")}>
           <FieldRow id={`${id}-email`} label={t("email")}>
             <Input id={`${id}-email`} type="email" defaultValue="ada@example.com" />
           </FieldRow>
@@ -1355,7 +1383,7 @@ function RowStates() {
   return (
     <Preview className="block space-y-6">
       <div className="max-w-xl">
-        <RowGroup title={t("designSystemSampleProperties")}>
+        <RowGroup title={t("propertiesTitle")}>
           <FieldRow
             id="rows-error"
             label={t("email")}
@@ -1463,7 +1491,7 @@ export const FORM_ROWS_DOC: ComponentDoc = {
     {
       name: "RowGroup title",
       type: "string",
-      sample: "designSystemSampleProperties",
+      sample: "propertiesTitle",
       description: "dsPropFormRowsTitle",
     },
     requiredProp("FieldRow id", "string", "dsPropFormRowsFieldId"),

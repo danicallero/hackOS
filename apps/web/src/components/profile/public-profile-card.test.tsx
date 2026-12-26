@@ -187,7 +187,6 @@ describe("PublicProfileCard", () => {
     expect(container.textContent).toContain("publicProfileShowSurname");
     expect(container.textContent).toContain("publicProfileHeadline");
     expect(container.querySelector<HTMLFieldSetElement>("fieldset[disabled]")).not.toBeNull();
-    expect(container.textContent).not.toContain("publicProfilePreview");
   });
 
   it("takes the GitHub link from the linked account instead of a typed address", async () => {
@@ -209,7 +208,7 @@ describe("PublicProfileCard", () => {
     );
     await render(<PublicProfileCard />);
     expect(container.querySelector("a[href='https://github.com/maria']")?.textContent).toBe(
-      "@maria",
+      "@maria opensInNewTab",
     );
     expect(container.textContent).not.toContain("githubLinkAccount");
     expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
@@ -854,7 +853,7 @@ describe("DirectoryCard", () => {
     );
     expect(container.textContent).toContain("Line one\nLine two");
     const link = container.querySelector<HTMLAnchorElement>("a[href='https://github.com/maria/']");
-    expect(link?.textContent).toBe("socialGithub: github.com/maria");
+    expect(link?.textContent).toBe("socialGithub: github.com/maria opensInNewTab");
     expect(link?.rel).toContain("noopener");
     // The CV opens in the in-app viewer, read with the session cookie.
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));

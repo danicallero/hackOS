@@ -127,7 +127,7 @@ function ReviewPopupInner() {
       {canScore ? (
         <ReviewPanelCard {...composerProps} />
       ) : (
-        <EmptyState inline art="star" title={t("reviewComposerUnavailable")} />
+        <EmptyState inline art="favourite" title={t("reviewComposerUnavailable")} />
       )}
     </div>
   );

@@ -126,7 +126,7 @@ export function TeamSearch({
                       loading={busy === `move-top-${entry.id}`}
                     >
                       <ArrowLineUpIcon aria-hidden="true" className="size-4" />
-                      {t("topOfQueue")}
+                      {t("queuePrioritize")}
                     </Button>
                     <Button
                       variant="outline"

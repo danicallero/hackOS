@@ -64,15 +64,17 @@ export const HELP_STATUS: Record<
   },
 };
 
-const chevron = (
-  <SymbolView
-    name="chevron.right"
-    tintColor={colors.tertiaryLabel}
-    size={12}
-    weight="semibold"
-    accessible={false}
-  />
-);
+function Chevron() {
+  return (
+    <SymbolView
+      name="chevron.right"
+      tintColor={colors.tertiaryLabel}
+      size={12}
+      weight="semibold"
+      accessible={false}
+    />
+  );
+}
 
 export function requestOwner(request: HelpRequest, fallback: string): string {
   return request.requester?.displayName ?? fallback;
@@ -138,7 +140,7 @@ export function RequestRow({
 
 /** H24: schedule and venue door are separate facts. */
 export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => string): string {
-  const presence = t(helper.present ? "helpInside" : "helpOutside");
+  const presence = t(helper.present ? "insideVenue" : "helpOutside");
   return helper.scheduledNow ? `${t("helpScheduledNow")}, ${presence}` : presence;
 }
 
@@ -175,13 +177,13 @@ export function HelperPresence({ helper }: { helper: HelperCard }) {
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       <View
         style={{
-          backgroundColor: helper.present ? colors.success : colors.tertiaryLabel,
+          backgroundColor: helper.present ? colors.success : colors.washTertiaryLabel,
           borderRadius: radius.full,
           height: 7,
           width: 7,
         }}
       />
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+      <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
         {t(helper.present ? "helpInsideShort" : "helpOutsideShort")}
       </Text>
     </View>
@@ -314,6 +316,7 @@ export function GroupHeader({
     <>
       <Text
         accessibilityRole="header"
+        dynamicTypeRamp="title3"
         style={{ ...type.title3, color: colors.label, flexShrink: 1 }}
       >
         {title}
@@ -404,8 +407,6 @@ export function HelpGroup({
   );
 }
 
-export const HELPER_ROW_INSET = 44 + space.md;
-
 /** H63. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
@@ -456,7 +457,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
             {identity ? <Meta icon="briefcase" text={identity} /> : null}
           </View>
         </View>
-        {chevron}
+        <Chevron />
       </PressableFeedback>
     </Link>
   );

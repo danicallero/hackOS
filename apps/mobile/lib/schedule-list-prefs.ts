@@ -34,8 +34,5 @@ const store = createPersistedPrefs<ScheduleListPrefs>({
   },
 });
 
-export const readScheduleListPrefs = store.read;
-export const writeScheduleListPrefs = store.write;
-export const resetScheduleListPrefs = store.reset;
 export const clearScheduleListPrefs = store.clear;
 export const useScheduleListPrefs = store.usePrefs;

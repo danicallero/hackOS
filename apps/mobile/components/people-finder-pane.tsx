@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -10,18 +11,15 @@ import Animated, {
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { colors, motion } from "@/theme";
-import { FINDER_HEADER_TOP } from "@/theme/layout-scan-pane";
 import { zIndex } from "@/theme/tokens";
 
 /** H22-H26, H55: mounts on first open and then stays, so closing only slides it away. */
 export function PeopleFinderPane({
-  backLabel,
   onClose,
   onSelect,
   open,
   requireBadge = false,
 }: {
-  backLabel: string;
   onClose: () => void;
   onSelect: (person: ScannerPerson) => void;
   open: boolean;
@@ -38,7 +36,10 @@ export function PeopleFinderPane({
   useEffect(() => {
     progress.set(
       reducedMotion
-        ? withTiming(open ? 1 : 0, { duration: motion.duration.fast })
+        ? withTiming(open ? 1 : 0, {
+            duration: motion.duration.fast,
+            reduceMotion: ReduceMotion.Never,
+          })
         : withSpring(open ? 1 : 0, { ...motion.springSoft, overshootClamping: true }),
     );
   }, [open, progress, reducedMotion]);
@@ -72,9 +73,7 @@ export function PeopleFinderPane({
       ]}
     >
       <PeopleDirectoryScreen
-        backLabel={backLabel}
-        embedded
-        headerTopInset={FINDER_HEADER_TOP}
+        pane="drawn"
         onClose={onClose}
         onSelect={onSelect}
         requireBadge={requireBadge}

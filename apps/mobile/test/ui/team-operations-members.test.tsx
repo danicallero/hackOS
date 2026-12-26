@@ -31,6 +31,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ entryId: "900", roomId: "4" }),
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ back: mockBack }),
+  useScrollToTop: () => {},
 }));
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), ApiError: class ApiError extends Error {} }));
@@ -55,11 +56,13 @@ jest.mock("@/theme/colors", () => ({
   },
 }));
 jest.mock("@/lib/i18n", () => ({
-  useLocale: () => ({ t: mockT }),
+  useLocale: () => ({ language: "en", t: mockT }),
 }));
 
 import { TeamOperationsScreen } from "@/components/team-operations-screen";
 import { apiFetch } from "@/lib/api";
+import { setEventTimeZone } from "@/lib/event-time";
+import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
 const mockApiFetch = apiFetch as jest.Mock;
@@ -112,6 +115,45 @@ describe("team member controls (H21)", () => {
     mockApiFetch.mockReset();
     mockSetOptions.mockClear();
     arrange();
+  });
+
+  it("reads the room again on a pull (H55)", async () => {
+    await renderMobile(<TeamOperationsScreen />);
+    await screen.findByText("Staff Added");
+    arrange([{ ...manualMember, surname: "Later" }]);
+    await pullToRefresh();
+    expect(await screen.findByText("Staff Later")).toBeTruthy();
+  });
+
+  it("times the queue history on the event's clock, not the phone's (H45, H47)", async () => {
+    setEventTimeZone("Pacific/Kiritimati");
+    const api = mockApiFetch.getMockImplementation()!;
+    const queue = {
+      entry_id: 900,
+      id: 7,
+      title: "Retos GPUL",
+      status: "waiting",
+      judging_rooms: [],
+    };
+    const row = { id: 1, action: "call", actor_name: "Staff", actor_surname: "Caller" };
+    mockApiFetch.mockImplementation((path: string) => {
+      if (path === "/api/queue/repos/44/challenges") return Promise.resolve([queue]);
+      if (path === "/api/queue/entries/900/history")
+        return Promise.resolve([{ ...row, created_at: "2026-08-22T12:00:00.000Z" }]);
+      return api(path);
+    });
+    await renderMobile(<TeamOperationsScreen />);
+    expect(await screen.findByText(/^Staff Caller, 8\/23\/2026/)).toBeTruthy();
+    setEventTimeZone(null);
+  });
+
+  it("offers a retry when the room cannot be read (H55)", async () => {
+    mockApiFetch.mockRejectedValue(new Error("Offline"));
+    await renderMobile(<TeamOperationsScreen />);
+    const retry = await screen.findByRole("button", { name: "retry" });
+    arrange();
+    await fireEvent.press(retry);
+    expect(await screen.findByText("Staff Added")).toBeTruthy();
   });
 
   it("gates roster mutations on projects:edit, not queue access", async () => {

@@ -3,6 +3,7 @@
 import { formatDateRangeInZone } from "@hackos/shared/event-time";
 import { SkeletonRegion } from "@/components/common/skeletons";
 import { LinkButton } from "@/components/ui/link-button";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -94,6 +95,7 @@ function EventFacts({
             className="underline underline-offset-4"
           >
             {event.venueName}
+            <NewTabNote />
           </a>
         ) : (
           event.venueName

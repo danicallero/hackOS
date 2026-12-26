@@ -1,5 +1,5 @@
-// Design-token ratchet for apps/mobile (H55, H59): raw hex colors, font sizes
-// and radii may not grow past the per-file baseline in
+// Design-token ratchet for apps/mobile (H55, H59): raw colors, font sizes, radii,
+// layers and elevation may not grow past the per-file baseline in
 // scripts/mobile-token-baseline.json. Migrating a file to `@/theme` lowers its
 // count; run with --update to record the lower numbers. docs/design-mobile.md.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -12,7 +12,10 @@ const rules = {
   hex: /["']#[0-9a-fA-F]{3,8}["']/g,
   fontWeight: /fontWeight:\s*["'](?:800|900)["']/g,
   radius: /[rR]adius: \d/g,
-  zIndex: /zIndex:\s*-?\d/g,
+  // A step of the ladder, or a condition that starts with one.
+  zIndex: /zIndex:(?!\s*zIndex\.|[^,\n]*\?\s*zIndex\.)/g,
+  elevation: /\belevation:/g,
+  rgba: /\brgba\(/g,
 };
 
 function* walk(dir) {

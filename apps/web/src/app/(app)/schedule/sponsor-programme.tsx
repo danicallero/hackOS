@@ -151,7 +151,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
           onClose={() => setAssigning(null)}
           onAssigned={() => {
             setAssigning(null);
-            refetch();
+            void refetch();
           }}
         />
       )}

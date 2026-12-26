@@ -7,6 +7,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { findLicense, LICENSES, type LicenseEntry } from "@/lib/licenses";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
+import { toError } from "@/lib/to-error";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -36,7 +37,7 @@ function SourceLink({ url }: { url: string }) {
       await WebBrowser.openBrowserAsync(url);
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     }
   }
   return (
@@ -94,6 +95,7 @@ export function LicensesScreen() {
             style={{ gap: 10, paddingHorizontal: 16, paddingVertical: 18 }}
           >
             <Text
+              dynamicTypeRamp="title3"
               style={{ color: colors.label, fontSize: type.title3.fontSize, fontWeight: "500" }}
             >
               {entry.name}
