@@ -10,7 +10,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 
 export type TrackTimingValues = {
   targetSeconds: number | null;
@@ -80,7 +80,8 @@ export function TrackTiming({
   const preparationInvalid = !inRange(preparation, 0, 30);
   const [failure, setFailure] = useState<{
     cause: unknown;
-    message: string;
+    /** Said on render: a load that depended on `t` would run again on a change of language and drop edits. */
+    fallback: MessageKey;
     retry: () => Promise<void>;
   } | null>(null);
   const load = useCallback(async () => {
@@ -95,11 +96,11 @@ export function TrackTiming({
     } catch (e) {
       setFailure({
         cause: e,
-        message: apiErrorText(e, t, t("couldNotLoadChallenge")),
+        fallback: "couldNotLoadChallenge",
         retry: load,
       });
     }
-  }, [challengeId, source, t]);
+  }, [challengeId, source]);
   useEffect(() => {
     if (open) void load();
   }, [load, open]);
@@ -120,7 +121,7 @@ export function TrackTiming({
       onSaved?.();
       setOpen(false);
     } catch (e) {
-      setFailure({ cause: e, message: apiErrorText(e, t, t("couldNotSaveProject")), retry: save });
+      setFailure({ cause: e, fallback: "couldNotSaveProject", retry: save });
     } finally {
       setBusy(false);
     }
@@ -257,7 +258,7 @@ export function TrackTiming({
           )}
           {failure && (
             <ContextualError
-              message={failure.message}
+              message={apiErrorText(failure.cause, t, t(failure.fallback))}
               error={failure.cause}
               onRetry={failure.retry}
             />

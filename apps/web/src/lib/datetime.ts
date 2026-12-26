@@ -1,10 +1,10 @@
 import {
-  dateLocales,
   formatInZone,
   instantToWallClock,
   wallClockToInstant,
   zoneOffsetMinutes,
 } from "@hackos/shared/event-time";
+import { type DateFormat, dateFormat } from "@hackos/shared/intl";
 import { getEventTimeZone } from "./event-time";
 import type { Translate } from "./i18n";
 import { LOCALE_CODES } from "./locale";
@@ -91,8 +91,8 @@ export function eventDateFormat(
   language: Language,
   preset: DatePreset,
   timeZone: string = getEventTimeZone(),
-): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(dateLocales(LOCALE_CODES[language]), {
+): DateFormat {
+  return dateFormat(LOCALE_CODES[language], {
     ...DATE_PRESETS[preset],
     timeZone,
   });
