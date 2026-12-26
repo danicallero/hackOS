@@ -51,7 +51,6 @@ export function TwoPane({
   placeholderBar,
 }: {
   layout: TwoPaneLayout;
-  /** The list. */
   children: ReactNode;
   /** For a list that slides something in from its edge, which must not cross the divider. */
   clipList?: boolean;

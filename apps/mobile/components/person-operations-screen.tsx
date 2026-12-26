@@ -36,6 +36,7 @@ import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
 import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
@@ -46,6 +47,7 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import type { ScannerPerson, ScannerSnapshot, ScanPayload } from "@/lib/scanner-types";
 import { useSideRegion } from "@/lib/side-region";
+import { toError } from "@/lib/to-error";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
 import { useScannerSync } from "@/lib/use-scanner";
@@ -257,8 +259,7 @@ export function PersonOperationsScreen({
           try {
             const details = await scannerFetch<PersonDetails>("/api/accreditation/lookup-user", {
               method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ userId }),
+              ...jsonBody({ userId }),
             });
             // Single setPerson call with the fully-merged result: setting the
             // local-only snapshot first and the enriched one after causes a
@@ -275,7 +276,7 @@ export function PersonOperationsScreen({
           } catch (cause) {
             // The local card stands in, without the fields only the server has.
             if (request === profileRequest.current) {
-              setDetailsError(cause instanceof Error ? cause : new Error(String(cause)));
+              setDetailsError(toError(cause));
             }
           } finally {
             if (request === profileRequest.current) setDetailsPending(false);
@@ -286,11 +287,11 @@ export function PersonOperationsScreen({
         setLoadState("ready");
       } catch (cause) {
         if (request !== profileRequest.current) return;
-        setLoadError(cause instanceof Error ? cause : new Error(t("requestError")));
+        setLoadError(toError(cause));
         setLoadState("error");
       }
     },
-    [canAccredit, t, userId],
+    [canAccredit, userId],
   );
 
   const refreshControl = usePullRefresh(() => Promise.all([load(), refreshPresence()]));

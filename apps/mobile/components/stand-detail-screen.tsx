@@ -18,10 +18,12 @@ import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -60,7 +62,7 @@ export function StandDetailScreen() {
       setMissing(found === null);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(toError(err));
     }
   }, [allowed, enterpriseId]);
 
@@ -80,10 +82,7 @@ export function StandDetailScreen() {
     try {
       await apiFetch(`/api/enterprises/${stand.enterpriseId}/stand-scannable`, {
         method: "PUT",
-        headers: {
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ scannable }),
+        ...jsonBody({ scannable }),
       });
       void haptic("light");
     } catch (err) {

@@ -7,6 +7,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { WashPage } from "@/components/wash-page";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 
 export default function LegalScreen() {
   const { t } = useLocale();
@@ -23,7 +24,7 @@ export default function LegalScreen() {
       await Linking.openURL(url);
       setLinkError(null);
     } catch (cause) {
-      setLinkError(cause instanceof Error ? cause : new Error(String(cause)));
+      setLinkError(toError(cause));
     } finally {
       setOpening(false);
     }

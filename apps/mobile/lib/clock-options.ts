@@ -44,7 +44,7 @@ export function pickerLocale(language: string): string | undefined {
   return extras.length > 0 ? `${locale}@${extras.join(";")}` : locale;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
+export const pad = (n: number) => String(n).padStart(2, "0");
 
 export function clockLabel(hour: number, minute: number, uses24: boolean, second?: number) {
   const tail = `${pad(minute)}${second === undefined ? "" : `:${pad(second)}`}`;

@@ -5,9 +5,10 @@ import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
-import { helpMutation, type MyHelperProfile } from "@/lib/help-desk";
+import type { MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
@@ -51,7 +52,7 @@ function HelperChallengePickerScreenBody() {
     }
     setBusy(true);
     try {
-      const saved = await helpMutation<MyHelperProfile<DirectoryEntry>>(
+      const saved = await apiMutation<MyHelperProfile<DirectoryEntry>>(
         "/api/me/helper-profile",
         {
           published: profile.published,

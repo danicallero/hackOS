@@ -71,6 +71,7 @@ import {
 } from "@/lib/onboarding-journey";
 import { notificationPermission, registerForPushNotifications } from "@/lib/push";
 import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
+import { toError } from "@/lib/to-error";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useEndAboveKeyboard, useKeyboardOpen } from "@/lib/use-keyboard-open";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
@@ -155,7 +156,7 @@ export default function OnboardingJourneyScreen() {
       );
       setQueue(journeySteps(journey, me, local));
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to load"));
+      setError(toError(cause));
     }
   }, [me, decided]);
 
@@ -732,7 +733,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      setError(toError(cause));
     } finally {
       setBusy(false);
     }

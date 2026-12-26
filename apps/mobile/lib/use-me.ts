@@ -12,6 +12,7 @@ import {
   writeCachedValue,
 } from "./offline-cache";
 import { clearProfileSeeds } from "./profile-seed";
+import { toError } from "./to-error";
 import type { Me } from "./types";
 
 /** GET /api/me is JSON data, so a value comparison can retain a stable context snapshot. */
@@ -30,21 +31,11 @@ export function profileCacheKeyForSession(sessionCookie: string): string {
 }
 
 /**
- * Loads GET /api/me and refetches on app foreground (H55: "al cambiar los
- * permisos de alguien, sus pestañas cambian sin reinstalar nada" — a
- * capability or role-derived event-access change made by an admin elsewhere
- * must show up here without a reinstall, so we refresh whenever the app comes
- * back to the foreground, plus whatever manual refetch() callers wire to
- * pull-to-refresh).
+ * GET /api/me, read again when the app comes back to the foreground, so a role or capability changed
+ * elsewhere shows without a reinstall (H55).
  *
- * A device with no connectivity must not get stuck on "verifying session"
- * forever: a fetch failure that isn't a confirmed 401 (i.e. the server was
- * never actually reached to rule the session invalid) falls back only to the
- * profile persisted for the exact current Better Auth session, so a staff
- * member can keep scanning offline without restoring another account's data.
- * If no session cookie is available, identity fallback is disabled. Only a
- * real 401 — the server reachable and saying the session is gone — clears the
- * matching cached profile and forces re-authentication.
+ * Only a 401 signs the person out. When the server cannot be reached, the profile saved for this same
+ * session stands in, so staff keep scanning offline and never see another account's data (H54).
  */
 export function useMe(enabled = true) {
   const [me, setMe] = useState<Me | null>(null);
@@ -261,7 +252,7 @@ export function useMe(enabled = true) {
         } else {
           setOffline(true);
         }
-        setError(err instanceof Error ? err : new Error("Failed to load profile"));
+        setError(toError(err));
         return meRef.current;
       } finally {
         if (activeController.current === controller) activeController.current = null;

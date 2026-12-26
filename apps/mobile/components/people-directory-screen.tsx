@@ -25,6 +25,7 @@ import {
 } from "@/lib/role-filters";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
+import { toError } from "@/lib/to-error";
 import { useFirstRowBelowBar } from "@/lib/use-first-row-below-bar";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
@@ -185,7 +186,7 @@ export function PeopleDirectoryScreen({
       setPeople(await listScannerPeople());
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error());
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -216,7 +217,7 @@ export function PeopleDirectoryScreen({
       // refresh spinning.
       await sync.sync();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error());
+      setError(toError(cause));
     }
   }
   const filtered = useMemo(() => {
