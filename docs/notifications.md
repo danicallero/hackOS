@@ -409,6 +409,89 @@ Subject, preheader, escaping and action URLs are preserved.
 These are transactional messages: campaign tracking and unsubscribe controls
 from marketing templates do not belong in this shared wrapper.
 
+`apps/api/test/notifications/transactional-mail.test.ts` records every template
+in the three languages byte for byte. After an intended copy or theme change, or
+a new template, update the record in the same commit:
+`pnpm --filter @hackos/api exec vitest run test/notifications/transactional-mail.test.ts -u`.
+
+### Rich body for campaign mail (H52, #1420)
+
+`renderRichEmail({ subject, preheader, body }, language)` in
+`notifications/rich-email.ts` returns the same `{ subject, html, text }` as a
+template, inside the same wrapper. Only the [test of a campaign email](./campaigns.md#test-send)
+sends it today: its outbox rows (`campaign.test`) name the delivery instead of a template of
+`email.json`, the campaigns module registers who makes them with `registerEmailSender`
+(`email-senders.ts`), and `sendRenderedEmail` in `channels/email.ts` sends the result from the notices
+sender. Two optional parts belong
+to one person: `greeting`, a line before the body, and `unsubscribeUrl`, a link in
+the footer that only promotional mail may have (H51).
+
+`body` is an `EmailDocument` (`packages/shared/src/email-document.ts`): blocks
+with meaning and no HTML, classes or styles. The renderer validates it again and
+throws when it is not valid, wherever it was stored.
+
+| Block | Fields |
+|---|---|
+| `paragraph` | `content` |
+| `heading` | `level` 2 or 3, `content`. The subject is the only first-level heading |
+| `list` | `ordered`, `items`; an item has `content` and optional nested `lists`, three levels in all |
+| `image` | `src`, `alt` (required, not blank), optional `width` up to the 520px column |
+| `button` | `label`, `href`; looks like the button of transactional mail |
+
+`content` is a sequence of `text` (with `bold` and `italic`), `link` and `break`.
+Text holds no line breaks, tabs or other control characters.
+
+- **Addresses:** absolute `http`, `https` or `mailto` to one address for links and
+  buttons, `http` or `https` for images. Addresses with credentials, spaces or
+  invisible characters are refused. The schema does not check where an image is
+  hosted; whoever stores the document does.
+- **Limits:** `EMAIL_DOCUMENT_LIMITS`. The whole document is at most 40,000
+  characters as JSON, because Gmail cuts messages over about 102 KB of HTML.
+- **Dark mode:** the wrapper's existing rules cover text, links and buttons. The
+  renderer adds no other color, so it needs no rule of its own.
+- **Plain text:** links as `label (address)`, buttons as `label: address`, images
+  as `[alternative text]`, lists with their markers and indentation.
+
+### Markdown and HTML for campaign mail (H52, #1420)
+
+`parseEmailContent(source, "markdown" | "html")` in
+`notifications/email-content/` turns what an organizer wrote into the
+`EmailDocument` above, and returns `{ document, warnings }`.
+[Campaign emails](./campaigns.md#email-content) use it, with a third argument that
+turns what the source calls an image into its address, or refuses it. It runs in the API, which stores and renders the content and cannot trust a
+document built by a browser. The limits and warning codes are in
+`packages/shared/src/email-content.ts`, for the editor.
+
+Markdown becomes HTML first, so both follow the same rules and the HTML allowed
+inside Markdown gets no special path. The document is then built again from
+nothing: only text and the attributes read by name (`href`, `src`, `alt`,
+`width`) can reach it.
+
+| Written as | Becomes |
+|---|---|
+| `#`, `##`, `h1`, `h2` | heading 2 |
+| `###` and deeper, `h3` to `h6` | heading 3 |
+| `**`, `strong`, `b`; `*`, `em`, `i` | bold; italic |
+| a link alone in its paragraph (Markdown or `<p>`) | button, as in the text templates; a visible address stays a link |
+| an image inside a paragraph | its own block, between the two halves of the text |
+| a line break in Markdown | a line break, as in the rest of hackOS |
+| a table | one line per row, cells joined with a vertical bar |
+
+- **Warnings:** each thing the email does not keep is reported as
+  `{ code, detail?, count }`, once per code and detail. `detail` comes from the
+  source: show it as text, never as HTML. After 50 entries the rest are counted
+  by code only.
+- **Text is kept** when only its element is unsupported (quotes, underline,
+  forms, unknown tags). Scripts, styles, frames, SVG, media and form fields go
+  with everything inside them.
+- **Refusals:** 400 with `email_content_empty`, `email_content_too_long` or
+  `email_content_too_complex` in `details.code`. The content is never cut to fit.
+- **Limits:** 20,000 characters of Markdown or 100,000 of HTML, 100 levels and
+  5,000 elements, and then the limits of the document.
+- **Not read:** CSS, except `font-weight` and `font-style` on `span` and the bold
+  and italic tags, which is how Google Docs copies them. Text hidden by a style
+  arrives visible. Any `style` gives an `attribute_removed` warning.
+
 Account-setup emails (H9/H10) identify the staff member sending or resending
 access and the configured event. They explain how to complete account creation
 without mentioning passwords, list the explicitly assigned roles (singular or

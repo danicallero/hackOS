@@ -10,7 +10,7 @@ const baseDatabaseUrl = new URL(
 
 // H53: balance measured CI suite time while keeping each domain together.
 const shardDirectories = [
-  ["queue", "diary", "event"],
+  ["queue", "diary", "event", "campaigns"],
   ["logistics", "sponsors"],
   ["applications", "certificates", "observability"],
   [

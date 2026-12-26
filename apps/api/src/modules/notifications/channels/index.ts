@@ -1,4 +1,5 @@
 import type { Queryable } from "../../../db/pool.js";
+import { emailSenderFor } from "../email-senders.js";
 import { PermanentDispatchError, SupersededDispatchError } from "../errors.js";
 import { QUEUE_CATEGORY } from "../service.js";
 import { type EmailPayload, hasRenderableContent } from "../templates.js";
@@ -62,6 +63,8 @@ export type Delivery = () => Promise<void>;
 
 export async function prepareDelivery(db: Queryable, row: OutboxRow): Promise<Delivery> {
   const payload = row.payload ?? {};
+  const send = row.channel === "email" && emailSenderFor(payload.template);
+  if (send) return () => send(row.user_id, payload);
   await assertDeliverable(db, row, payload);
   switch (row.channel) {
     case "in_app":
