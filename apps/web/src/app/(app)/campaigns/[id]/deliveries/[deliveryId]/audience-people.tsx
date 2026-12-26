@@ -37,7 +37,7 @@ function useChosenPeople(
   const find = (id: number) => people.find((other) => other.id === id);
   const nameOf = (id: number) => {
     const person = find(id);
-    if (person) return personName(person);
+    if (person) return personName({ ...person, userId: person.id }, t);
     return t(loading ? "loading" : "campaignAudienceGone");
   };
   return { people, nameOf, emailOf: (id: number) => find(id)?.email, error, loading, reload };

@@ -50,6 +50,10 @@ export function AudienceReach({
   }
   const { recipients, leftOut, smallGroups } = current;
   const byHand = chosenByHand([...audience.include, ...audience.exclude]);
+  const uncounted = [
+    smallGroups > 0 && t("campaignAudienceSmallGroups", { count: smallGroups }),
+    byHand > 0 && t("campaignAudiencePeopleApart", { count: byHand }),
+  ].filter(Boolean);
   const reasons = CAMPAIGN_AUDIENCE_LEFT_OUT_REASONS.filter((reason) => leftOut[reason].from > 0);
   return (
     <div className="space-y-2">
@@ -58,16 +62,9 @@ export function AudienceReach({
           ? t("campaignAudienceReach", { from: recipients.from, to: recipients.to })
           : t("campaignAudienceReachFew", { max: recipients.to + 1 })}
       </p>
-      {smallGroups > 0 && (
+      {uncounted.length > 0 && (
         <p className="type-meta text-pretty">
-          {t("campaignAudienceReachUncounted", {
-            parts: t("campaignAudienceSmallGroups", { count: smallGroups }),
-          })}
-        </p>
-      )}
-      {byHand > 0 && (
-        <p className="type-meta text-pretty">
-          {t("campaignAudiencePeopleApart", { count: byHand })}
+          {t("campaignAudienceReachUncounted", { parts: uncounted.join(", ") })}
         </p>
       )}
       {reasons.length > 0 && (

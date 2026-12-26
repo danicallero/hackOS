@@ -263,7 +263,7 @@ describe("who an email is for (#1420)", () => {
       audience: { ...audience, exclude: [{ type: "people", userIds: [31] }] },
     });
     await open();
-    shows("campaignAudiencePeopleApart 1");
+    shows("campaignAudienceReachUncounted campaignAudiencePeopleApart 1");
   });
 
   it("only tells how many they are to someone who cannot send", async () => {
