@@ -18,7 +18,7 @@ import {
   QUEUE_LIVE_ACTIVITY_SUBJECT,
   type QueueLiveProps,
 } from "@hackos/shared/live-activities";
-import { clockLabel, deviceUses24Hour } from "@/lib/clock-options";
+import { formatEventTime } from "@/lib/event-time";
 import type {
   LiveUpdateCard,
   LiveUpdateGlyph,
@@ -298,8 +298,7 @@ function chip(value: string): string {
 }
 
 function clock(iso: string): string {
-  const date = new Date(iso);
-  return clockLabel(date.getHours(), date.getMinutes(), deviceUses24Hour() ?? true);
+  return formatEventTime(iso, "en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
 function clamp01(value: number): number {

@@ -1,6 +1,11 @@
 /** H55, #935: shared by the person and company profile suites. Import it before the screen. */
 jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Screen: () => null } }));
-jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
+jest.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    language: "en",
+    t: (key: string, values?: { date?: string }) => (values?.date ? `${key} ${values.date}` : key),
+  }),
+}));
 jest.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
 jest.mock("@/lib/api", () => ({
   apiFetch: jest.fn(),

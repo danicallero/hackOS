@@ -80,6 +80,28 @@ describe("H24 presence scan + estimation", () => {
     expect(res.json().error.code).toBe("badge_unknown");
   });
 
+  it("rejects a scan whose badge ended up with someone else (H54)", async () => {
+    const intended = await createUser();
+    const owner = await createUser();
+    await assignBadge(owner, "P-MISMATCH");
+    const scan = (expectedUserId: number) =>
+      app.inject({
+        method: "POST",
+        url: "/api/presence/scan",
+        headers: asUser(doorStaff),
+        payload: { badgeId: "P-MISMATCH", kind: "in", expectedUserId },
+      });
+    const refused = await scan(intended);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.code).toBe("badge_owner_mismatch");
+    const logs = () =>
+      pool.query(`SELECT 1 FROM time_logs WHERE user_id = ANY($1)`, [[intended, owner]]);
+    expect((await logs()).rowCount).toBe(0);
+
+    expect((await scan(owner)).statusCode).toBe(200);
+    expect((await logs()).rowCount).toBe(1);
+  });
+
   it("rejects a backdated scan recorded before the current badge assignment", async () => {
     const uid = await createUser();
     await assignBadge(uid, "P-REPLACED-OLD");
