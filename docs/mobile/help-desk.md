@@ -157,7 +157,8 @@ hour, and touching a stretch opens it; the sheet sets one stretch by clock
 named beside it), with Remove for a saved one. There is no dragging. Nobody can
 be available before the hacking time (checked on the client and by the API). Saves
 are optimistic (controls never disable or fade while one is in flight, so toggles
-do not flicker); the server's last answer replaces the guess.
+do not flicker) and go out one after another (`lib/use-optimistic-writes.ts`): a refused
+change takes back only itself.
 
 ## Support team directory (H63)
 

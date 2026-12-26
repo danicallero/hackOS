@@ -231,21 +231,6 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     });
     expect(patched.json().name).toBe("Sala 2 bis");
     expect(patched.json().status).toBe("active");
-
-    const state = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/rooms/${roomId}/state`,
-      headers: asUser(adminId),
-      payload: { maxInWaitingArea: 3, desiredMinutesPerTeam: 15 },
-    });
-    expect(state.statusCode).toBe(200);
-    expect(state.json().max_in_waiting_area).toBe(3);
-    expect(state.json()).not.toHaveProperty("desired_minutes_per_team");
-    const { pool } = await import("../../src/db/pool.js");
-    expect(
-      (await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='judging_timing'`))
-        .rows[0].n,
-    ).toBe(0);
   });
 
   it("assigning a room to an enterprise auto-serves its one queue, unassigning clears both", async () => {

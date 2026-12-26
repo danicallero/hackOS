@@ -162,7 +162,7 @@ the dead-letter queue.
   `callNextForRoom` owns its own `withTransaction` and row/advisory locks; a
   later slot can therefore refill independently if an earlier call loses a
   race. `pumpTick` selects only rooms that can actually take a call (below
-  `max_in_waiting_area` with a waiting team in the queue they serve) in one
+  their waiting room capacity with a waiting team in the queue they serve) in one
   query, so full or idle rooms no longer cost a transaction every tick.
   Pre-call discovery is also deliberately outside a transaction;
   `claimPreCallsForGroup` then opens ONE transaction per queue group that has a

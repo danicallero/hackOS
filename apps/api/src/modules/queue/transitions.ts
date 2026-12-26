@@ -39,17 +39,18 @@ import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./orderi
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
 import type { QueueEntryRow } from "./types.js";
+import { DEFAULT_WAITING_CAPACITY, ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
 // H29, H30
 
 async function lockRoomForCall(client: PoolClient, roomId: number) {
   // Queue-group lock before the room-state lock, the order room assignment uses.
-  const groupRes = await client.query(
-    `SELECT qg.max_in_waiting_area
+  const { rows: servingRows } = await client.query<{ max_in_waiting_area: number }>(
+    `SELECT ${ROOM_WAITING_CAPACITY_SQL} AS max_in_waiting_area
        FROM room_queue_groups rqg
        JOIN queue_groups qg ON qg.id = rqg.queue_group_id
       WHERE rqg.room_id = $1
-      FOR SHARE OF qg`,
+      FOR SHARE OF qg, rqg`,
     [roomId],
   );
   const stateRes = await client.query(
@@ -63,11 +64,10 @@ async function lockRoomForCall(client: PoolClient, roomId: number) {
   );
   const room = roomRes.rows[0];
   if (!room) throw new NotFoundError("Room not found", { roomId });
-  const groupLimit = groupRes.rows[0]?.max_in_waiting_area;
   return {
     state: {
       ...stateRes.rows[0],
-      max_in_waiting_area: groupLimit ?? stateRes.rows[0].max_in_waiting_area,
+      max_in_waiting_area: servingRows[0]?.max_in_waiting_area ?? DEFAULT_WAITING_CAPACITY,
     },
     room,
   };

@@ -48,7 +48,7 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   observations: "challengeObservations",
   judging_panel_criteria: "versionFieldJudgingPanel",
   target_seconds_per_team: "versionFieldTiming",
-  max_in_waiting_area: "versionFieldWaitingAreaCap",
+  max_in_waiting_area: "waitingRoomCapacity",
   available_from: "versionFieldReveal",
 };
 

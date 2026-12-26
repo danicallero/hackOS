@@ -11,6 +11,7 @@ import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
 import { queuePositionsSql } from "./positions.js";
 import { callNextForRoom } from "./service.js";
+import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
 /**
  * plan/07 §5.1, H29, H35, H38. Automatic calls only run inside the judging schedule;
@@ -77,7 +78,7 @@ export async function pumpTick(): Promise<void> {
         AND (qs.schedule_end_at IS NULL OR qs.schedule_end_at > now())
         AND (SELECT count(*) FROM queue_entries called
               WHERE called.assigned_room_id = rqs.room_id AND called.status = 'called'
-            ) < COALESCE(qg.max_in_waiting_area, rqs.max_in_waiting_area)
+            ) < ${ROOM_WAITING_CAPACITY_SQL}
         AND EXISTS (
           SELECT 1
             FROM room_queue_groups rqg
