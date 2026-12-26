@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import {
+  CAMPAIGN_FIELD_MAX_LENGTH,
+  CAMPAIGN_FORMATS,
+  campaignRenderRequestSchema,
+} from "./campaign-render";
+
+// #1420: the six presets of the issue, with room left inside the safe zone.
+describe("CAMPAIGN_FORMATS", () => {
+  it("lists the six campaign presets with their sizes", () => {
+    const sizes = Object.fromEntries(
+      Object.entries(CAMPAIGN_FORMATS).map(([id, { width, height }]) => [id, `${width}x${height}`]),
+    );
+    expect(sizes).toEqual({
+      "instagram-post": "1080x1350",
+      square: "1080x1080",
+      story: "1080x1920",
+      "x-landscape": "1600x900",
+      screen: "1920x1080",
+      "screen-vertical": "1080x1920",
+    });
+  });
+
+  it("leaves at least half of each side inside the safe zone", () => {
+    for (const { width, height, safe } of Object.values(CAMPAIGN_FORMATS)) {
+      expect(width - safe.left - safe.right).toBeGreaterThan(width / 2);
+      expect(height - safe.top - safe.bottom).toBeGreaterThan(height / 2);
+    }
+  });
+});
+
+describe("campaignRenderRequestSchema", () => {
+  const request = {
+    template: "sample",
+    format: "story",
+    locale: "gl",
+    output: "mp4",
+    fields: { title: "HackUDC 2027" },
+  };
+
+  it("accepts a request and defaults the fields to none", () => {
+    expect(campaignRenderRequestSchema.parse(request)).toEqual(request);
+    const { fields: _, ...withoutFields } = request;
+    expect(campaignRenderRequestSchema.parse(withoutFields).fields).toEqual({});
+  });
+
+  it.each([
+    ["an unknown format", { format: "banner" }],
+    ["an unsupported language", { locale: "fr" }],
+    ["an unsupported output", { output: "gif" }],
+    ["a template name with a path", { template: "../sample" }],
+    ["a field name that is not an identifier", { fields: { "title-x": "a" } }],
+    ["a field over the limit", { fields: { title: "a".repeat(CAMPAIGN_FIELD_MAX_LENGTH + 1) } }],
+  ])("rejects %s", (_, change) => {
+    expect(campaignRenderRequestSchema.safeParse({ ...request, ...change }).success).toBe(false);
+  });
+});
