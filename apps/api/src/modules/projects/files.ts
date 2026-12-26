@@ -101,17 +101,17 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
       const thumbnail = photo ? `${key}.thumbnail.webp` : null;
       return withTransaction(async (db) => {
         await nativeEditable(db, q.userId as number, q.params.id);
-        await putObject(key, bytes, mime);
-        if (thumbnail)
-          await putObject(
-            thumbnail,
-            await sharp(bytes)
+        const thumbnailBytes = thumbnail
+          ? await sharp(bytes)
               .rotate()
               .resize({ width: 640, height: 480, fit: "inside", withoutEnlargement: true })
               .webp()
-              .toBuffer(),
-            "image/webp",
-          );
+              .toBuffer()
+          : null;
+        await Promise.all([
+          putObject(key, bytes, mime),
+          thumbnail && thumbnailBytes && putObject(thumbnail, thumbnailBytes, "image/webp"),
+        ]);
         await db.query(
           `INSERT INTO project_files(object_key,repo_id,uploaded_by,field_key,filename,mime_type,size_bytes,thumbnail_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(object_key) DO NOTHING`,
           [

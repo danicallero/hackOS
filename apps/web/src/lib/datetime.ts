@@ -51,19 +51,21 @@ const DATE_PRESETS = {
   date: { day: "numeric", month: "short", year: "numeric" },
   /** Explicit fields, not dateStyle/timeStyle, so browsers cannot swap "," for "at". */
   dateTime: {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   },
-  dayMonthTime: { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" },
+  dayMonthTime: { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" },
   dayMonth: { day: "numeric", month: "short" },
   /** Hourly chart buckets. */
   dayMonthHour: { day: "numeric", month: "short", hour: "2-digit" },
   weekdayDayMonthText: { weekday: "short", day: "numeric", month: "short" },
   weekdayDayMonthLong: { weekday: "long", day: "numeric", month: "long" },
   weekdayLong: { weekday: "long" },
+  monthLong: { month: "long" },
+  monthYearLong: { month: "long", year: "numeric" },
   dateLong: { day: "numeric", month: "long", year: "numeric" },
   weekdayClock: { weekday: "short", hour: "2-digit", minute: "2-digit" },
   weekdayClock24: { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false },

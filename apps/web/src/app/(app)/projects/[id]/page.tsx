@@ -3,7 +3,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/csr/ClipboardText";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
@@ -15,15 +14,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LinkButton } from "@/components/ui/link-button";
+import { useLoadErrorToast } from "@/hooks/use-load-error-toast";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
 import type { NativeProject } from "@/lib/native-projects";
 import { queueReviewsApi } from "@/lib/queue-reviews";
 import { useSessionContext } from "@/lib/session";
-import { showErrorToast } from "@/lib/toast";
+
 export default function StaffProjectPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLocale();
@@ -47,40 +48,32 @@ export default function StaffProjectPage() {
       }),
     { enabled: canReviews && Boolean(project) },
   );
-  const reviewsError = reviews.error;
-  const reloadReviews = reviews.reload;
-  // A toast, not an inline block: the error arrives after first paint and must not push the editor
-  // down (H72).
-  useEffect(() => {
-    if (!reviewsError) return;
-    showErrorToast(reviewsError, t("couldNotLoadReviews"), {
-      action: { label: t("retry"), onClick: reloadReviews },
-    });
-  }, [reviewsError, reloadReviews, t]);
+  useLoadErrorToast(reviews.error, reviews.reload, {
+    failed: "couldNotLoadReviews",
+    loaded: "reviewsLoaded",
+  });
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   if (resource.error)
     return (
       <PageState
         title={t("couldNotLoadProject")}
         description={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
-        onRetry={canRetry(resource.error) ? resource.reload : undefined}
+        error={resource.error}
+        onRetry={resource.reload}
       />
     );
   if (!project) return <SkeletonRecord />;
   const matchingReviews = (reviews.data ?? []).filter((row) => row.repoId === project.id);
   const reviewsPending = canReviews && !reviews.data && !reviews.error;
   const reviewAction = reviewsPending ? (
-    <Button variant="outline" disabled>
-      <ClipboardTextIcon aria-hidden="true" />
+    <Button variant="outline" loading>
       {t("review")}
     </Button>
   ) : matchingReviews.length === 1 ? (
-    <Button asChild variant="outline">
-      <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>
-        <ClipboardTextIcon aria-hidden="true" />
-        {t("review")}
-      </Link>
-    </Button>
+    <LinkButton variant="outline" href={`/queue/reviews/${matchingReviews[0].entryId}`}>
+      <ClipboardTextIcon aria-hidden="true" />
+      {t("review")}
+    </LinkButton>
   ) : matchingReviews.length > 1 ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

@@ -347,6 +347,26 @@ describe("queue Live Activity (H38)", () => {
     expect(rows[0].push_to_start_token).toBeNull();
   });
 
+  it("finishes the tick and frees its lock when the lock connection is lost (#1817)", async () => {
+    await openJudgingWindow();
+    const { userId } = await participantInQueue();
+    const device = await registerDevice(userId);
+    const { pool } = await import("../../src/db/pool.js");
+    const send = apns.send.bind(apns);
+    apns.send = async (request) => {
+      await pool.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_locks
+          WHERE locktype = 'advisory' AND objid = 966001
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+      );
+      return send(request);
+    };
+
+    expect(await tick()).toMatchObject({ skipped: false, started: 1 });
+    expect(await sessionsOf(device.id)).toHaveLength(1);
+    expect(await tick()).toMatchObject({ skipped: false });
+  });
+
   it("does nothing for iOS when APNs is not configured", async () => {
     await openJudgingWindow();
     const { userId } = await participantInQueue();

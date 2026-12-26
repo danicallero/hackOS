@@ -8,16 +8,17 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ShieldIcon } from "@phosphor-icons/react/dist/csr/Shield";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
+import { RowActions } from "@/components/common/row-actions";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { FieldError } from "@/components/ui/field-error";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useRoles } from "@/hooks/use-roles";
@@ -41,13 +42,14 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
     reload: reloadRoles,
   } = useRoles({ enabled: canManage });
   const [roleIdsToAdd, setRoleIdsToAdd] = useState<string[]>([]);
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const assignedIds = new Set(user.roles.map((r) => r.id));
   const addable = allRoles.filter((r) => !assignedIds.has(r.id));
 
   async function addRoles() {
-    if (roleIdsToAdd.length === 0) return;
+    if (roleIdsToAdd.length === 0) return setMissing(true);
     setBusy(true);
     const added: string[] = [];
     try {
@@ -88,24 +90,29 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         title={t("rolesTitle")}
         action={
           canManage && addable.length > 0 ? (
-            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
+            <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:flex-nowrap">
               <div className="min-w-52 flex-1 sm:w-64 sm:flex-none">
                 <MultiSelect
                   options={addable.map((role) => ({ value: String(role.id), label: role.name }))}
                   value={roleIdsToAdd}
-                  onChange={setRoleIdsToAdd}
+                  onChange={(ids) => {
+                    setRoleIdsToAdd(ids);
+                    setMissing(false);
+                  }}
+                  aria-invalid={missing || undefined}
+                  aria-describedby={missing ? "add-roles-error" : undefined}
                   disabled={busy}
                   placeholder={t("addRolePlaceholder")}
                   searchPlaceholder={t("searchRolesPlaceholder")}
                   emptyText={t("noRolesYet")}
                 />
+                {missing && (
+                  <FieldError id="add-roles-error" className="mt-1">
+                    {t("fieldRequired")}
+                  </FieldError>
+                )}
               </div>
-              <Button
-                variant="outline"
-                onClick={addRoles}
-                disabled={busy || roleIdsToAdd.length === 0}
-                loading={busy}
-              >
+              <Button variant="outline" onClick={addRoles} loading={busy}>
                 {t("addRoles")}
               </Button>
             </div>
@@ -115,14 +122,15 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         {rolesError != null && (
           <ContextualError
             className="mb-3"
-            message={t("couldNotLoadRoles")}
+            message={apiErrorText(rolesError, t, t("couldNotLoadRoles"))}
+            error={rolesError}
             onRetry={reloadRoles}
           />
         )}
         {user.roles.length === 0 ? (
-          <EmptyState art="shield" inline title={t("noRolesForUser")} />
+          <EmptyState art="locked" inline title={t("noRolesForUser")} />
         ) : (
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {user.roles.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-2">
                 <Link
@@ -133,16 +141,19 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
                   {r.name}
                 </Link>
                 {canManage && (
-                  <IconButton
-                    variant="ghost"
-                    size="icon-xs"
-                    loading={busy}
-                    onClick={() => removeRole(r.id)}
-                    className="text-muted-foreground"
-                    label={t("removeRoleAria", { name: r.name })}
-                  >
-                    <XIcon aria-hidden="true" className="size-3" />
-                  </IconButton>
+                  <RowActions
+                    menuLabel={t("rowActionsAria", { name: r.name })}
+                    actions={[
+                      {
+                        id: "remove",
+                        label: t("toastRemoveRole"),
+                        icon: <TrashIcon aria-hidden="true" />,
+                        destructive: true,
+                        loading: busy,
+                        onSelect: () => void removeRole(r.id),
+                      },
+                    ]}
+                  />
                 )}
               </li>
             ))}
@@ -153,9 +164,9 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
       <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
       <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
-          <EmptyState art="shield" inline title={t("noCapabilities")} />
+          <EmptyState art="locked" inline title={t("noCapabilities")} />
         ) : (
-          <ul className="grid gap-x-(--page-section-gap) gap-y-2 text-sm sm:grid-cols-2">
+          <ul className="grid gap-x-(--space-within-section) gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
               <li key={c}>{capabilityTitle(c, t)}</li>
             ))}
@@ -203,7 +214,7 @@ function EnterpriseMemberships({
     try {
       await api.post(`/api/enterprises/${enterpriseId}/members`, { userId });
       toast.success(t("enterpriseAdded"), { compactTitle: t("toastJoinCompany") });
-      loadMemberships();
+      void loadMemberships();
       await onChanged();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotAddEnterprise")), t("toastJoinCompany"));
@@ -217,7 +228,7 @@ function EnterpriseMemberships({
     try {
       await api.delete(`/api/enterprises/${enterpriseId}/members/${userId}`);
       toast.success(t("enterpriseUnlinked"), { compactTitle: t("toastUnassignCompany") });
-      loadMemberships();
+      void loadMemberships();
       await onChanged();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUnlinkEnterprise")), t("toastUnassignCompany"));
@@ -250,7 +261,8 @@ function EnterpriseMemberships({
       {Boolean(directoryFailed) && (
         <ContextualError
           className="mb-3"
-          message={t("couldNotLoadEnterprises")}
+          message={apiErrorText(directoryFailed, t, t("couldNotLoadEnterprises"))}
+          error={directoryFailed}
           onRetry={() => loadDirectory()}
         />
       )}
@@ -265,9 +277,9 @@ function EnterpriseMemberships({
           <SkeletonRows rows={2} compact />
         </SkeletonRegion>
       ) : enterprises.length === 0 ? (
-        <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
+        <EmptyState art="stand" inline title={t("noEnterpriseAffiliations")} />
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {enterprises.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 py-2">
               <Link
@@ -277,16 +289,19 @@ function EnterpriseMemberships({
                 {e.name}
               </Link>
               {canManage && (
-                <IconButton
-                  variant="ghost"
-                  size="icon-xs"
-                  loading={busy}
-                  onClick={() => void removeEnterprise(e.id)}
-                  className="text-muted-foreground"
-                  label={t("unlinkEnterpriseAria", { name: e.name })}
-                >
-                  <XIcon aria-hidden="true" className="size-3" />
-                </IconButton>
+                <RowActions
+                  menuLabel={t("rowActionsAria", { name: e.name })}
+                  actions={[
+                    {
+                      id: "remove",
+                      label: t("toastUnassignCompany"),
+                      icon: <TrashIcon aria-hidden="true" />,
+                      destructive: true,
+                      loading: busy,
+                      onSelect: () => void removeEnterprise(e.id),
+                    },
+                  ]}
+                />
               )}
             </li>
           ))}

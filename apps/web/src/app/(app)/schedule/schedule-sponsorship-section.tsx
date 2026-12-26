@@ -5,8 +5,8 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
+import { Alert } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -32,10 +32,9 @@ export function useSlotAssignment(
   slotId: number | undefined,
   claim: { id: number; name: string } | null,
 ) {
-  const { t } = useLocale();
   const [companies, setCompanies] = useState<AssignmentCompany[] | null>(null);
   const [emptyContent, setEmptyContent] = useState<SlotContent | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [draft, setDraft] = useState<{ enterpriseId?: number | null; activityId?: number | null }>(
     {},
   );
@@ -49,9 +48,9 @@ export function useSlotAssignment(
       setEmptyContent(result.emptyContent ?? null);
       setError(null);
     } catch (err) {
-      setError(apiErrorText(err, t, t("couldNotLoadAssignment")));
+      setError(err);
     }
-  }, [slotId, t]);
+  }, [slotId]);
 
   useEffect(() => {
     void load();
@@ -176,8 +175,12 @@ export function SlotAssignment({
 
   return (
     <>
-      {assignment.error && (
-        <ContextualError message={assignment.error} onRetry={() => void assignment.reload()} />
+      {Boolean(assignment.error) && (
+        <ContextualError
+          message={apiErrorText(assignment.error, t, t("couldNotLoadAssignment"))}
+          error={assignment.error}
+          onRetry={() => assignment.reload()}
+        />
       )}
       <RowGroup>
         <Row icon={BuildingsIcon} className="justify-between">
@@ -185,13 +188,14 @@ export function SlotAssignment({
             {t("slotCompanyLabel")}
           </Label>
           <Select
+            bare
             value={enterpriseId === null ? "free" : String(enterpriseId)}
             disabled={companies === null}
             onValueChange={(next) =>
               assignment.chooseCompany(next === "free" ? null : Number(next))
             }
           >
-            <SelectTrigger id="schedule-slot-company" className={`${BARE_FIELD} min-w-0`}>
+            <SelectTrigger id="schedule-slot-company">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -210,13 +214,14 @@ export function SlotAssignment({
               {t("slotActivityLabel")}
             </Label>
             <Select
+              bare
               value={activityId === null ? "none" : String(activityId)}
               disabled={companies === null}
               onValueChange={(next) =>
                 assignment.chooseActivity(next === "none" ? null : Number(next))
               }
             >
-              <SelectTrigger id="schedule-slot-activity" className={`${BARE_FIELD} min-w-0`}>
+              <SelectTrigger id="schedule-slot-activity">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -233,11 +238,9 @@ export function SlotAssignment({
       </RowGroup>
       {assignment.takesSlotAway && claim && (
         <Alert variant="warning" role="status">
-          <AlertDescription>
-            {enterpriseId === null
-              ? t("slotReleaseConsequence")
-              : t("slotReassignConsequence", { name: claim.name })}
-          </AlertDescription>
+          {enterpriseId === null
+            ? t("slotReleaseConsequence")
+            : t("slotReassignConsequence", { name: claim.name })}
         </Alert>
       )}
     </>

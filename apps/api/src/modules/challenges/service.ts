@@ -264,7 +264,7 @@ export async function listAllChallenges(fixtureMarker = false) {
 
 async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number): Promise<number> {
   const enterprise = await db.query(`SELECT id FROM enterprises WHERE id = $1`, [enterpriseId]);
-  if (!enterprise.rows[0]) throw new NotFoundError("Enterprise not found", { enterpriseId });
+  if (!enterprise.rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
 
   const existing = await db.query(
     `SELECT id

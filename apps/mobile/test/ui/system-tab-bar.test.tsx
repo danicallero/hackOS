@@ -12,7 +12,10 @@ jest.mock("@/modules/system-tab-bar", () => {
 });
 let mockBarEdge: "right" | null = null;
 jest.mock("@/lib/vertical-bar-edge", () => ({ useVerticalBarEdge: () => mockBarEdge }));
-jest.mock("expo-router", () => ({ usePathname: () => "/(tabs)/schedule" }));
+jest.mock("expo-router", () => ({
+  Color: { android: {}, ios: {} },
+  usePathname: () => "/(tabs)/schedule",
+}));
 jest.mock("expo-router/ui", () => require("./router-tabs-mocks").expoRouterUiMock());
 jest.mock("expo-glass-effect", () => ({
   GlassView: (props: object) => {

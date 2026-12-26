@@ -57,7 +57,7 @@ describe("help desk hours (H64)", () => {
       userEvent.click(getByRole(container, "button", { name: "helpDeskHoursAdd" })),
     );
     // The prefill starts after the last window so it never opens overlapping.
-    expect((getByLabelText(dialog(), "helpDeskFrom") as HTMLInputElement).value).toBe(
+    expect((getByLabelText(dialog(), /^helpDeskFrom/) as HTMLInputElement).value).toBe(
       "2027-02-27T16:00",
     );
     await typeInto("helpDeskTo", "2027-02-27T18:00");
@@ -116,11 +116,12 @@ describe("help desk hours (H64)", () => {
     await typeInto("helpDeskFrom", "2027-02-27T11:00");
     await typeInto("helpDeskTo", "2027-02-27T13:00");
     expect(dialog().textContent).toContain("helpDeskHoursOverlap");
-    expect(
-      getByRole(dialog(), "button", { name: "helpDeskHoursAdd" }).hasAttribute("disabled"),
-    ).toBe(true);
+    const submit = () =>
+      act(async () => userEvent.click(getByRole(dialog(), "button", { name: "helpDeskHoursAdd" })));
+    await submit();
     await typeInto("helpDeskTo", "2027-02-27T10:30");
     expect(dialog().textContent).toContain("helpDeskIntervalOrder");
+    await submit();
     expect(api.put).not.toHaveBeenCalled();
   });
   it("removes a window with the remaining ones, and an emptied schedule means always open", async () => {
@@ -131,7 +132,9 @@ describe("help desk hours (H64)", () => {
         container.querySelector<HTMLButtonElement>('button[aria-label^="helpDeskEditInterval "]')!,
       ),
     );
-    await act(async () => userEvent.click(getByRole(dialog(), "button", { name: "remove" })));
+    await act(async () =>
+      userEvent.click(getByRole(dialog(), "button", { name: "helpDeskHoursRemove" })),
+    );
     expect(api.put).toHaveBeenCalledWith("/api/helpdesk/schedule", {
       windows: [],
       eventAccessOnly: true,

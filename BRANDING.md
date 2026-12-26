@@ -16,7 +16,7 @@ event's deployment must replace them with its own before going live.
 | Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
 | Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, the flag of the `ship` drawing in `packages/shared/src/mascot-art.ts`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
-| Empty-state mascot drawings (web only) | `packages/shared/src/mascot-art.ts` (`EMILIA_ART`), chosen in `apps/web/src/lib/brand-artwork.ts` |
+| Mascot drawings of empty states, and Emilia and her friends (crab, scallop, shrimp) on the auth footer (web only) | `packages/shared/src/mascot-art.ts` (`EMILIA_ART`, `EMILIA_STANDING`, `EMILIA_FRIENDS`), chosen in `apps/web/src/lib/brand-artwork.ts` and `apps/mobile/lib/brand-artwork.ts` |
 | Event lockup in the onboarding header | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand/hackudc-lockup.svg` |
 | Event lockup in the mobile onboarding journey | `BRAND_EVENT_LOCKUP` in `apps/mobile/lib/brand-artwork.ts`, `apps/mobile/assets/brand/hackudc-lockup.svg` |
 | Link preview card | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/icons/brand-mark.svg`, `apps/web/public/brand/hackudc-lockup.svg` |

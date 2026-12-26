@@ -4,12 +4,6 @@ import type { ReactNode } from "react";
 export interface PaneNativeStackProps {
   enabled: boolean;
   rootOptions: NativeStackNavigationOptions;
-  pushed?: {
-    open: boolean;
-    onClose: () => void;
-    options?: NativeStackNavigationOptions;
-    render: () => ReactNode;
-  };
   bleedRight?: number;
   transparent?: boolean;
   /** Its scroll view should be the direct child. */

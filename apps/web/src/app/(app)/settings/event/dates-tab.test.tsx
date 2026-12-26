@@ -97,10 +97,12 @@ async function render(saved: EventDatesConfig) {
 const row = (key: string) => document.getElementById(`date-${key}`) as HTMLButtonElement;
 const toggle = (key: string) => act(async () => row(key).click());
 const rowsInOrder = () =>
-  [...container.querySelectorAll("button[aria-expanded]")].map((button) => button.id.slice(5));
+  [...container.querySelectorAll("button[id^=date-][aria-expanded]")].map((button) =>
+    button.id.slice(5),
+  );
 
 function input(kind: "date" | "time") {
-  return container.querySelector(`input[type="${kind}"]`) as HTMLInputElement;
+  return container.querySelector(`input[data-part="${kind}"]`) as HTMLInputElement;
 }
 
 async function type(target: HTMLInputElement, value: string) {
@@ -109,6 +111,10 @@ async function type(target: HTMLInputElement, value: string) {
     target.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+const leave = (target: HTMLInputElement) =>
+  act(async () => {
+    target.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
 
 const choice = (label: string) =>
   [...container.querySelectorAll("label")]
@@ -147,7 +153,7 @@ describe("event dates (H17, H47, H49)", () => {
     await toggle("eventStartsAt");
     await type(input("date"), "2027-02-26");
     await toggle("hackingStartsAt");
-    expect(input("date").value).toBe("2027-02-26");
+    expect(input("date").value).toBe("26 Feb 2027");
     expect(input("time").value).toBe("");
     await type(input("time"), "12:00");
     await toggle("hackingEndsAt");
@@ -212,7 +218,7 @@ describe("dates that follow another (H17, H24)", () => {
     await render(filled);
     await toggle("projectSubmissionsCloseAt");
     await choose("chooseDateAndTime");
-    expect([input("date").value, input("time").value]).toEqual(["2027-02-28", "09:00"]);
+    expect([input("date").value, input("time").value]).toEqual(["28 Feb 2027", "09:00"]);
     await type(input("time"), "10:30");
     await save();
     expect(apiMock.patch).toHaveBeenCalledWith("/api/event/dates", {
@@ -228,7 +234,8 @@ describe("dates that follow another (H17, H24)", () => {
   it("follows again when its own date is left blank", async () => {
     await render({ ...filled, projectSubmissionsCloseAt: "2027-02-28T09:30:00.000Z" });
     await toggle("projectSubmissionsCloseAt");
-    await type(input("time"), "");
+    await type(input("date"), "");
+    await leave(input("date"));
     expect(input("time").value).toBe("");
     await toggle("projectSubmissionsCloseAt");
     expect(row("projectSubmissionsCloseAt").textContent).toContain("whenHackingEnds");

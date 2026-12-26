@@ -2,10 +2,11 @@ import "./scanner-pane-mocks";
 import { fireEvent, screen } from "@testing-library/react-native";
 
 const mockScreenOptions = jest.fn();
+const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   usePathname: () => "/scan",
   useLocalSearchParams: () => ({}),
-  useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-router/stack", () => ({
@@ -20,7 +21,6 @@ jest.mock("expo-router/stack", () => ({
 // The iOS build mounts the pane as a native stack with its own bar; jest renders the same
 // contract: the pane's title and trailing items come from the host, as props of the pane.
 jest.mock("@/components/pane-people-stack", () => ({
-  NATIVE_PANE_STACK: true,
   PanePeopleStack: (props: {
     children: unknown;
     enabled: boolean;
@@ -41,16 +41,20 @@ jest.mock("@/components/pane-people-stack", () => ({
     );
   },
 }));
+jest.mock("@/components/pane-native-stack", () => ({
+  ...jest.requireActual("@/components/pane-native-stack"),
+  NATIVE_PANE_STACK: true,
+}));
 jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,
   isRealLiquidGlassAvailable: () => true,
 }));
 jest.mock("@/components/QrCamera", () => ({ QrCamera: () => null }));
 jest.mock("@/components/person-operations-screen", () => ({ PersonOperationsScreen: () => null }));
-jest.mock("@/components/scanner-transaction-status", () => ({
-  ScannerQueueStatus: (props: { triggerless?: boolean; open?: boolean }) => {
+jest.mock("@/components/scanner-queue-button", () => ({
+  ScannerQueueButton: () => {
     const { Text } = require("react-native");
-    return <Text>{`queue-sheet:triggerless=${props.triggerless}:open=${props.open}`}</Text>;
+    return <Text>route-queue-button</Text>;
   },
 }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerPeople: async () => [] }));
@@ -76,11 +80,11 @@ describe("scanner native pane stack (H22, H55)", () => {
     );
     // The pane's own bar owns the title and the sync status; the route's toolbar does not.
     expect(screen.getByText("pane-bar:tabScan")).toBeTruthy();
-    // Real bar items (a menu and a button), never custom RN views; the button opens the sheet.
+    // Real bar items (a menu and a button), never custom RN views; the button opens the queue.
     expect(screen.getByText("bar-item:menu")).toBeTruthy();
-    expect(screen.getByText("queue-sheet:triggerless=true:open=false")).toBeTruthy();
+    expect(screen.queryByText("route-queue-button")).toBeNull();
     await fireEvent.press(screen.getByText("bar-item:button"));
-    expect(screen.getByText("queue-sheet:triggerless=true:open=true")).toBeTruthy();
+    expect(mockPush).toHaveBeenCalledWith("/scan/sync-queue");
   });
 
   it("keeps the route header in a compact window", async () => {

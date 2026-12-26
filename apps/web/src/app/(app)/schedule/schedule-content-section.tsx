@@ -5,10 +5,9 @@ import { useFormTranslation } from "@/components/common/translation-review";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { useTextEdits } from "@/hooks/use-text-edits";
 import { useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import type { ScheduleInput, ScheduleTranslations } from "@/lib/logistics";
 import type { Language } from "@/lib/types";
-
-export const LANGUAGES = ["es", "gl", "en"] as const;
 
 const FIELD_LABELS = {
   title: "titleLabel",
@@ -68,7 +67,7 @@ export function useScheduleContent({
     edits,
   );
   const filled = new Set<Language>(
-    LANGUAGES.filter((language) => FIELDS.some((field) => read(language, field).trim())),
+    LANGS.filter((language) => FIELDS.some((field) => read(language, field).trim())),
   );
   const languageMenu = (
     <WritingLanguageMenu

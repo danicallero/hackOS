@@ -1,13 +1,13 @@
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { StyleSheet, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { useInk } from "@/components/form-ink";
 import { SkeletonGroup, SkeletonSection } from "@/components/skeleton";
 import { ErrorNotice, OfflineNotice } from "@/components/status-notice";
 import { ApiError } from "@/lib/api";
 import { apiErrorCopy } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
-import { isOfflineError } from "@/lib/offline-error";
-import { colors } from "@/theme/colors";
+import { isOfflineError, isTransientError } from "@/lib/offline-error";
 
 function errorKey(error: Error) {
   if (error instanceof ApiError) {
@@ -28,10 +28,12 @@ export function RequestFeedback({
   error?: Error | null;
   loading?: boolean;
   compact?: boolean;
+  /** Shown only when trying again can help (R038). */
   onRetry?: () => void;
   message?: string;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   if (loading && !compact) {
     return (
       <SkeletonGroup>
@@ -49,8 +51,8 @@ export function RequestFeedback({
         accessibilityRole="progressbar"
         style={styles.container}
       >
-        <AppActivityIndicator color={colors.accent} />
-        <Text selectable style={[styles.message, { color: colors.secondaryLabel }]}>
+        <AppActivityIndicator color={ink.action} />
+        <Text selectable style={[styles.message, { color: ink.secondaryLabel }]}>
           {t("loading")}
         </Text>
       </View>
@@ -58,24 +60,25 @@ export function RequestFeedback({
   }
 
   if (!error) return null;
+  const retry = isTransientError(error) ? onRetry : undefined;
 
   // #1367: the device is online but the server did not answer in time.
   if (error instanceof RequestTimeoutError) {
-    return <ErrorNotice message={t("apiError_client_read_timeout")} onRetry={onRetry} />;
+    return <ErrorNotice message={t("apiError_client_read_timeout")} onRetry={retry} />;
   }
 
   // No status means the device is offline, not the server.
-  if (isOfflineError(error)) return <OfflineNotice onReconnect={onRetry} />;
+  if (isOfflineError(error)) return <OfflineNotice onReconnect={retry} />;
 
   return (
     <ErrorNotice
       message={(error instanceof ApiError ? apiErrorCopy(error, t) : message) ?? t(errorKey(error))}
-      onRetry={onRetry}
+      onRetry={retry}
     />
   );
 }
 
 const styles = StyleSheet.create({
   container: { alignItems: "center", gap: 10, padding: 16 },
-  message: { opacity: 0.7, textAlign: "center" },
+  message: { textAlign: "center" },
 });

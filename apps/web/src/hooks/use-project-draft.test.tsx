@@ -55,7 +55,7 @@ describe("project autosave", () => {
     await act(async () => snapshot.change("summary", "mine"));
     await act(async () => vi.advanceTimersByTimeAsync(700));
     expect(snapshot.values.summary).toBe("mine");
-    expect(snapshot.error).toBe("projectDraftConflict");
+    expect(snapshot.error?.message).toBe("projectDraftConflict");
     await act(async () => snapshot.change("summary", "still mine"));
     await act(async () => vi.advanceTimersByTimeAsync(2000));
     expect(saveDraft).toHaveBeenCalledTimes(1);

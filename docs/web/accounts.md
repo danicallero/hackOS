@@ -32,8 +32,8 @@ Every step renders inside `JourneyStage` and puts its actions in `JourneyDock`
 (`components/journey/`), which takes the step's own buttons only: Back and
 "Remind me later" belong to the stage. A route that needs the whole window wraps its
 content in an element with `data-immersive-page`.
-Questions whose options need a consequence spelled out use
-`components/common/choice-card.tsx` (`ChoiceCard`).
+Questions whose options need a consequence spelled out use `RadioGroup` with
+`variant="card" size="lg"` and an `icon` per `RadioOption`.
 
 Acceptance and verification email links keep bearer tokens in URL fragments.
 Their landing pages clear the fragment and require a deliberate action before

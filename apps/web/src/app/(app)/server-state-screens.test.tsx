@@ -138,6 +138,7 @@ describe("settled requests across screen remounts (#1503)", () => {
         <Tabs value="artwork">
           <WalletRuntimeEditor
             view="artwork"
+            onInvalid={() => {}}
             registerSave={noop}
             onDirtyChange={noop}
             onSave={noop}

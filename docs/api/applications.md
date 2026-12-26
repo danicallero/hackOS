@@ -23,7 +23,9 @@ place does not. Owners can permanently delete a never-submitted draft from
 operation never deletes submitted responses or drafts returned by staff.
 The list, response read and draft-save endpoints expose `can_delete_draft` from the status and
 audit history (returning a response clears its submission timestamp).
-An actionable draft shows its discard action instead of a duplicate status badge.
+The page has two columns, one below the other under 1280 px: the person's responses, each
+row a link with its status and discarding in its `⋯` menu, and the open forms, each with its
+Apply button. Closed forms go in their own group below.
 The open form also offers discard beside its title on desktop and mobile;
 the global email-verification banner is the only verification notice, and
 submission stays disabled until verification. Discarding stops new autosaves, waits
@@ -177,7 +179,7 @@ Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
 return 409 with `details.reason` and `details.code` set to
 `university_in_use` or `degree_in_use`. Clients show localized guidance
-to consolidate into another catalog value first. Creation and rename
+to merge into another catalog value first. Creation and rename
 trim surrounding whitespace and collapse internal whitespace. Account
 removal detaches degree/university proposal authorship while preserving
 catalog entries used by other applicants.

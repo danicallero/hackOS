@@ -2,33 +2,34 @@
 
 // H11, H12: the applicant must know there is no place before filling in and before submitting.
 
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { useEffect, useRef } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 
 export function WaitlistFormNotice() {
   const { t } = useLocale();
   return (
-    <Alert variant="warning" role="status">
-      <HourglassIcon aria-hidden="true" />
-      <AlertTitle>{t("waitlistFormTitle")}</AlertTitle>
-      <AlertDescription className="whitespace-pre-line">{t("waitlistFormDesc")}</AlertDescription>
+    <Alert variant="warning" role="status" icon={<HourglassIcon />} title={t("waitlistFormTitle")}>
+      <p className="whitespace-pre-line">{t("waitlistFormDesc")}</p>
     </Alert>
   );
 }
 
 export function WaitlistAck({
   checked,
+  missing,
   disabled,
   onChange,
 }: {
   checked: boolean;
+  /** Submitting was tried without ticking it. */
+  missing: boolean;
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -37,17 +38,19 @@ export function WaitlistAck({
     <div className="flex w-full items-start gap-2">
       <Checkbox
         id="waitlist-ack"
+        aria-required
         checked={checked}
         onCheckedChange={(value) => onChange(value === true)}
         disabled={disabled}
+        aria-invalid={missing}
+        aria-describedby={missing ? "waitlist-ack-error" : undefined}
       />
-      <Label htmlFor="waitlist-ack" className="text-pretty font-normal leading-snug">
-        {t("waitlistAckLabel")}
-        <span aria-hidden="true" className="text-destructive">
-          {" "}
-          *
-        </span>
-      </Label>
+      <div className="min-w-0 space-y-(--space-related)">
+        <Label htmlFor="waitlist-ack" required className="text-pretty font-normal">
+          {t("waitlistAckLabel")}
+        </Label>
+        {missing && <FieldError id="waitlist-ack-error">{t("waitlistAckMissing")}</FieldError>}
+      </div>
     </div>
   );
 }
@@ -71,7 +74,7 @@ export function WithdrawWaitlistModal({
       title={t("withdrawFromWaitlistQuestion")}
       description={t("withdrawFromWaitlistDesc")}
       cancelLabel={t("stayOnWaitlist")}
-      confirmLabel={t("yesWithdrawFromWaitlist")}
+      confirmLabel={t("leaveWaitlist")}
       destructive
       pending={pending}
       onConfirm={onConfirm}
@@ -87,19 +90,14 @@ export function SubmissionNotice({ waitlist, sender }: { waitlist: boolean; send
     ref.current?.scrollIntoView({ block: "nearest" });
   }, []);
   return (
-    <Alert ref={ref} variant={waitlist ? "default" : "success"}>
-      {waitlist ? (
-        <EnvelopeSimpleIcon aria-hidden="true" />
-      ) : (
-        <CheckCircleIcon aria-hidden="true" />
-      )}
-      <AlertDescription>
-        <p className="text-pretty">
-          {waitlist
-            ? `${t("waitlistSenderNotice", { sender })} ${t("waitlistJoinedSpam")}`
-            : `${t("applicationSubmissionNoticeDecision", { sender })} ${t("applicationSubmissionNoticeSpam")}`}
-        </p>
-      </AlertDescription>
+    <Alert
+      ref={ref}
+      variant={waitlist ? "default" : "success"}
+      icon={waitlist ? <EnvelopeSimpleIcon /> : undefined}
+    >
+      {waitlist
+        ? `${t("waitlistSenderNotice", { sender })} ${t("waitlistJoinedSpam")}`
+        : `${t("applicationSubmissionNoticeDecision", { sender })} ${t("applicationSubmissionNoticeSpam")}`}
     </Alert>
   );
 }

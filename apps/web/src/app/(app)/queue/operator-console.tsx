@@ -1,26 +1,22 @@
 "use client";
 
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
+import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
-import Link from "next/link";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { LinkButton } from "@/components/ui/link-button";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 import { operatorRowsForRooms, queuedTeams, sortOperatorRows } from "./operator-console-model";
 
@@ -131,14 +127,9 @@ export function QueueOperatorConsole({
   ];
 
   return (
-    <div className="flex flex-col gap-(--page-section-gap)">
-      <LiveBar
-        className="flex-wrap"
-        connected={connected}
-        hasConnected={hasConnected}
-        action={toolbar}
-      >
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
+    <div className="flex flex-col gap-(--space-within-section)">
+      <LiveBar connected={connected} hasConnected={hasConnected} action={toolbar}>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--space-within-section) gap-y-1 text-sm">
           {figures.map((figure) =>
             figure.value === undefined ? (
               <span key={figure.id} data-figure={figure.id} className="font-semibold tabular-nums">
@@ -160,7 +151,7 @@ export function QueueOperatorConsole({
       {above}
       {activeRooms.length > 0 && (
         <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {activeRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -181,12 +172,12 @@ export function QueueOperatorConsole({
           count={pausedRooms.length}
           headingLevel={2}
           action={
-            <Button variant="outline" size="xs" asChild>
-              <Link href="/judging">{t("queueOpenJudgingDesk")}</Link>
-            </Button>
+            <LinkButton variant="outline" size="xs" href="/judging">
+              {t("queueOpenJudgingDesk")}
+            </LinkButton>
           }
         >
-          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {pausedRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -232,10 +223,10 @@ function RoomLane({
     <section data-room={room.room.id} aria-label={name} className="min-w-0">
       <div className="flex min-h-12 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base leading-6 font-semibold" title={name}>
+          <h3 className="truncate type-section-title" {...titleWhenCut(name)}>
             {name}
           </h3>
-          <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
+          <p className="truncate type-meta" {...titleWhenCut(queueName)}>
             {queueName}
           </p>
         </div>
@@ -243,6 +234,7 @@ function RoomLane({
       <Lane className="mt-2">
         <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
           <LaneRows
+            numbered
             entries={called}
             render={(entry) => (
               <CalledTeamActions
@@ -293,17 +285,15 @@ function LaneRows({
     return <EmptyLine>{t("judgingNoTeams")}</EmptyLine>;
   }
   return (
-    <ul className="divide-y divide-border/60">
-      {entries.map((entry, index) => {
+    <ul className="divide-y divide-border">
+      {entries.map((entry) => {
         const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate type-label" title={name}>
+              <p className="min-w-0 truncate type-label" {...titleWhenCut(name)}>
                 {numbered && (
-                  <span className="text-muted-foreground mr-2 tabular-nums">
-                    {entry.position ?? index + 1}
-                  </span>
+                  <span className="text-muted-foreground mr-2 tabular-nums">{entry.position}</span>
                 )}
                 {name}
               </p>
@@ -378,38 +368,32 @@ function QueueEntryMenu({
 }) {
   const disabled = !canOperate || Boolean(busy?.endsWith(`-${entry.id}`));
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton variant="ghost" size="icon-xs" disabled={disabled} label={t("moreActions")}>
-          <DotsThreeIcon aria-hidden="true" weight="bold" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {includeNotify && (
-          <DropdownMenuItem onSelect={() => void onAction(entry, "notify-enter")}>
-            <DoorOpenIcon aria-hidden="true" className="size-4" />
-            {t("queueNotifyEntrance")}
-          </DropdownMenuItem>
-        )}
-        {includeManualCall && (
-          <DropdownMenuItem onSelect={() => void onAction(entry, "manual-call", roomId)}>
-            <UsersIcon aria-hidden="true" className="size-4" />
-            {t("queueManualAdd")}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => void onAction(entry, "top")}>
-          <ListBulletsIcon aria-hidden="true" className="size-4 rotate-180" />
-          {t("queuePrioritize")}
+    <MoreMenu variant="ghost" size="icon-xs" disabled={disabled}>
+      {includeNotify && (
+        <DropdownMenuItem onSelect={() => void onAction(entry, "notify-enter")}>
+          <DoorOpenIcon aria-hidden="true" className="size-4" />
+          {t("queueNotifyEntrance")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void onAction(entry, "requeue")}>
-          <ListBulletsIcon aria-hidden="true" className="size-4" />
-          {t("queueMoveToEnd")}
+      )}
+      {includeManualCall && (
+        <DropdownMenuItem onSelect={() => void onAction(entry, "manual-call", roomId)}>
+          <UsersIcon aria-hidden="true" className="size-4" />
+          {t("queueManualAdd")}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
-          {t("absent")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+      <DropdownMenuItem onSelect={() => void onAction(entry, "top")}>
+        <ArrowLineUpIcon aria-hidden="true" className="size-4" />
+        {t("queuePrioritize")}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => void onAction(entry, "requeue")}>
+        <ArrowLineDownIcon aria-hidden="true" className="size-4" />
+        {t("queueMoveToEnd")}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
+        <WarningIcon aria-hidden="true" className="size-4" />
+        {t("toastMarkAbsent")}
+      </DropdownMenuItem>
+    </MoreMenu>
   );
 }

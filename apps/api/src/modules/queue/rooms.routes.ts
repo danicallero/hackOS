@@ -161,7 +161,7 @@ async function lockRoomAndEnterprise(client: PoolClient, roomId: number, enterpr
   const enterprise = (
     await client.query(`SELECT id FROM enterprises WHERE id = $1 FOR UPDATE`, [enterpriseId])
   ).rows[0];
-  if (!enterprise) throw new NotFoundError("Enterprise not found", { enterpriseId });
+  if (!enterprise) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
 async function upsertRoomEnterprise(
@@ -272,23 +272,98 @@ async function assignRoomToEnterprisePool(
   return { roomId, enterpriseId, queueGroupId, beforeTopology, afterTopology };
 }
 
+async function removeRoomFromEnterprisePool(
+  client: PoolClient,
+  userId: number,
+  roomId: number,
+  requestAudit: AuditRequestContext,
+) {
+  await lockRoomAndServingQueues(client, userId, roomId);
+  const beforePool = (
+    await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1 FOR UPDATE`, [roomId])
+  ).rows[0];
+  const beforeServing = (
+    await client.query(`SELECT * FROM room_queue_groups WHERE room_id = $1 FOR UPDATE`, [roomId])
+  ).rows[0];
+  const beforeTopology = await captureQueueTopology(client, [
+    beforeServing?.queue_group_id == null ? null : Number(beforeServing.queue_group_id),
+  ]);
+  await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
+  await client.query(`DELETE FROM room_enterprises WHERE room_id = $1`, [roomId]);
+  await audit(client, {
+    actorId: userId,
+    entityType: "room",
+    entityId: roomId,
+    action: "remove_enterprise",
+    before: beforePool,
+    ...requestAudit,
+  });
+  if (beforeServing) {
+    await audit(client, {
+      actorId: userId,
+      entityType: "room",
+      entityId: roomId,
+      action: "remove_queue_group",
+      before: beforeServing,
+      ...requestAudit,
+    });
+  }
+  const afterTopology = {
+    queueGroupIds: [],
+    challengeIds: [],
+  } satisfies QueueTopologySnapshot;
+  return { queueGroupId: null, beforeTopology, afterTopology };
+}
+
+/** H46: null when the room already belongs there; assigning again would drop its serving queue. */
+async function moveRoomToEnterprise(
+  client: PoolClient,
+  userId: number,
+  roomId: number,
+  enterpriseId: number | null,
+  requestAudit: AuditRequestContext,
+) {
+  const { rows } = await client.query<{ enterprise_id: number }>(
+    `SELECT enterprise_id FROM room_enterprises WHERE room_id = $1`,
+    [roomId],
+  );
+  if ((rows[0]?.enterprise_id ?? null) === enterpriseId) return null;
+  return enterpriseId === null
+    ? removeRoomFromEnterprisePool(client, userId, roomId, requestAudit)
+    : assignRoomToEnterprisePool(client, userId, roomId, enterpriseId, requestAudit);
+}
+
+async function announceRoomMove(
+  roomId: number,
+  move: {
+    queueGroupId: number | null;
+    beforeTopology: QueueTopologySnapshot;
+    afterTopology: QueueTopologySnapshot;
+  } | null,
+): Promise<void> {
+  if (!move) return;
+  await emitQueueTopologyChanged(move.beforeTopology, move.afterTopology);
+  if (move.queueGroupId != null) await scheduleTopUp(roomId);
+}
+
 export function registerRoomsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
   typed.post(
     "/api/queue/rooms",
     {
-      preHandler: requireCapability(CAPABILITIES.QUEUE_ADMIN),
+      preHandler: [requireCapability(CAPABILITIES.QUEUE_ADMIN), idempotencyGuard],
       config: { routeAccessPolicy: { kind: "capability", capability: CAPABILITIES.QUEUE_ADMIN } },
       schema: {
         body: createRoomBody,
         summary: "Create a judging room",
         description:
-          "Creates a named judging room in the paused state. The name and the optional location are one text or one per language (`nameI18n`, `locationI18n`); the room's numeric id is its stable internal identifier.",
+          "Creates a named judging room in the paused state. The name and the optional location are one text or one per language (`nameI18n`, `locationI18n`); the room's numeric id is its stable internal identifier. With `enterpriseId` the room also joins that enterprise's pool in the same transaction, as in `POST /api/queue/rooms/:roomId/enterprise`; if that fails, no room is created.",
       },
     },
     async (req, reply) => {
-      const room = await withTransaction(async (client) => {
+      const userId = actor(req.userId);
+      const { room, move } = await withTransaction(async (client) => {
         const { rows } = await client.query(
           `INSERT INTO rooms (name, name_i18n, location, location_i18n)
            VALUES ($1, $2, $3, $4) RETURNING *`,
@@ -299,15 +374,23 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           rows[0].id,
         ]);
         await audit(client, {
-          actorId: actor(req.userId),
+          actorId: userId,
           entityType: "room",
           entityId: rows[0].id,
           action: "create",
           after: roomTextsOf(rows[0]),
           ...auditRequest(req),
         });
-        return rows[0];
+        const move = await moveRoomToEnterprise(
+          client,
+          userId,
+          rows[0].id,
+          req.body.enterpriseId ?? null,
+          auditRequest(req),
+        );
+        return { room: rows[0], move };
       });
+      await announceRoomMove(room.id, move);
       reply.code(201);
       return room;
     },
@@ -403,48 +486,58 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
   typed.patch(
     "/api/queue/rooms/:roomId",
     {
-      preHandler: requireCapability(CAPABILITIES.QUEUE_ADMIN),
+      preHandler: [requireCapability(CAPABILITIES.QUEUE_ADMIN), idempotencyGuard],
       config: { routeAccessPolicy: { kind: "capability", capability: CAPABILITIES.QUEUE_ADMIN } },
       schema: {
         params: roomIdParam,
         body: updateRoomBody,
         summary: "Update a judging room",
         description:
-          "Updates the room's name and optional location (one text, or one per language in `nameI18n` and `locationI18n`), or the legacy status field. The numeric room id remains unchanged.",
+          "Updates the room's name and optional location (one text, or one per language in `nameI18n` and `locationI18n`), the enterprise it belongs to, or the legacy status field. Everything is saved in one transaction or not at all. Changing `enterpriseId` works as `POST` and `DELETE /api/queue/rooms/:roomId/enterprise` do: the room stops serving its queue, and serves the new enterprise's only queue when it has exactly one. Sending the current enterprise changes nothing. The numeric room id remains unchanged.",
       },
     },
     async (req) => {
       const fields = req.body;
       const userId = actor(req.userId);
-      return withTransaction(async (client) => {
+      const { roomId } = req.params;
+      const { room, move } = await withTransaction(async (client) => {
+        // Before the room's own lock: queue groups are locked first.
+        const move =
+          fields.enterpriseId === undefined
+            ? null
+            : await moveRoomToEnterprise(
+                client,
+                userId,
+                roomId,
+                fields.enterpriseId,
+                auditRequest(req),
+              );
         const existing = (
           await client.query(
             `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [req.params.roomId],
+            [roomId],
           )
         ).rows[0];
         if (!existing) throw new NotFoundError("Room not found");
-        await assertFixtureQueueScope(client, userId, "room", req.params.roomId);
+        await assertFixtureQueueScope(client, userId, "room", roomId);
         const { rows } = await client.query(
           `UPDATE rooms SET name = $1, name_i18n = $2, location = $3, location_i18n = $4, status = $5
             WHERE id = $6 RETURNING *`,
-          [
-            ...roomTextValues(fields, existing),
-            fields.status ?? existing.status,
-            req.params.roomId,
-          ],
+          [...roomTextValues(fields, existing), fields.status ?? existing.status, roomId],
         );
         await audit(client, {
           actorId: userId,
           entityType: "room",
-          entityId: req.params.roomId,
+          entityId: roomId,
           action: "update",
           before: { ...roomTextsOf(existing), status: existing.status },
           after: { ...roomTextsOf(rows[0]), status: rows[0].status },
           ...auditRequest(req),
         });
-        return rows[0];
+        return { room: rows[0], move };
       });
+      await announceRoomMove(roomId, move);
+      return room;
     },
   );
 
@@ -554,8 +647,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const result = await withTransaction((client) =>
         assignRoomToEnterprisePool(client, userId, roomId, enterpriseId, auditRequest(req)),
       );
-      await emitQueueTopologyChanged(result.beforeTopology, result.afterTopology);
-      if (result.queueGroupId != null) await scheduleTopUp(roomId);
+      await announceRoomMove(roomId, result);
       reply.code(201);
       return {
         roomId: result.roomId,
@@ -580,48 +672,10 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     async (req) => {
       const { roomId } = req.params;
       const userId = actor(req.userId);
-      const result = await withTransaction(async (client) => {
-        await lockRoomAndServingQueues(client, userId, roomId);
-        const beforePool = (
-          await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1 FOR UPDATE`, [
-            roomId,
-          ])
-        ).rows[0];
-        const beforeServing = (
-          await client.query(`SELECT * FROM room_queue_groups WHERE room_id = $1 FOR UPDATE`, [
-            roomId,
-          ])
-        ).rows[0];
-        const beforeTopology = await captureQueueTopology(client, [
-          beforeServing?.queue_group_id == null ? null : Number(beforeServing.queue_group_id),
-        ]);
-        await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
-        await client.query(`DELETE FROM room_enterprises WHERE room_id = $1`, [roomId]);
-        await audit(client, {
-          actorId: userId,
-          entityType: "room",
-          entityId: roomId,
-          action: "remove_enterprise",
-          before: beforePool,
-          ...auditRequest(req),
-        });
-        if (beforeServing) {
-          await audit(client, {
-            actorId: userId,
-            entityType: "room",
-            entityId: roomId,
-            action: "remove_queue_group",
-            before: beforeServing,
-            ...auditRequest(req),
-          });
-        }
-        const afterTopology = {
-          queueGroupIds: [],
-          challengeIds: [],
-        } satisfies QueueTopologySnapshot;
-        return { beforeTopology, afterTopology };
-      });
-      await emitQueueTopologyChanged(result.beforeTopology, result.afterTopology);
+      const result = await withTransaction((client) =>
+        removeRoomFromEnterprisePool(client, userId, roomId, auditRequest(req)),
+      );
+      await announceRoomMove(roomId, result);
       return { ok: true };
     },
   );

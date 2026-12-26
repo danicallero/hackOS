@@ -56,8 +56,10 @@ The check only knows what the environment file declares:
 `api` and `worker` write JSON logs to stdout; the
 [Docker Loki logging driver](./production-capacity.md#finding-production-logs-in-the-existing-grafana)
 ships them to Loki. Every line has `service`, `environment` (the Compose project) and
-`release` (the image tag). Unexpected errors (HTTP 500, failed jobs, crashes)
-are logged once and counted in `hackos_errors_total{source}`.
+`release` (the image tag). Unexpected errors (HTTP 500, failed jobs, crashes,
+lost Postgres connections) are logged and counted in `hackos_errors_total{source}`.
+A lost connection has source `database`; the request or job using it also reports
+its own failure.
 
 - Errors are serialized from an allow list: no `pg` `detail`, `where` or
   `parameters`, which carry row values.

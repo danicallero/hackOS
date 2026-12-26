@@ -21,7 +21,7 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
         {applicationStatusLabel(response.status, t, response.return_on_send)}
       </StatusBadge>
       {response.status === "waitlist" && (
-        <span className="text-muted-foreground text-xs">
+        <span className="type-meta">
           {t(
             response.waitlist_origin === "direct"
               ? "waitlistOriginDirect"
@@ -32,10 +32,13 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
         </span>
       )}
       {rejectedBefore && (
-        <span className="inline-flex items-center gap-1 text-xs">
-          <ArrowCounterClockwiseIcon className="text-warning size-3.5" aria-hidden="true" />
+        <StatusBadge
+          tone="warning"
+          icon={<ArrowCounterClockwiseIcon aria-hidden="true" />}
+          className="text-xs"
+        >
           {t("rejectedBefore")}
-        </span>
+        </StatusBadge>
       )}
     </div>
   );
@@ -59,8 +62,8 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <div className="space-y-0.5">
-          <div className="font-medium">{r.name}</div>
-          <div className="text-muted-foreground text-xs">{r.email}</div>
+          <div className="type-row-title">{r.name}</div>
+          <div className="type-meta">{r.email}</div>
         </div>
       ),
     },
@@ -82,10 +85,10 @@ export function buildResponseColumns({
           {r.reviews.some((review) => review.author_id === meId && review.score != null) && (
             <CheckCircleIcon className="text-success size-3.5" aria-label={t("reviewedByYou")} />
           )}
-          {fmtScore(r.avg_score)}
-          {r.review_count > 0 && (
-            <span className="text-muted-foreground text-xs">, {r.review_count}</span>
-          )}
+          <span>
+            {fmtScore(r.avg_score)}
+            {r.review_count > 0 && <span className="type-meta">, {r.review_count}</span>}
+          </span>
         </span>
       ),
     },

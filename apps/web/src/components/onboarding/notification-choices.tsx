@@ -2,8 +2,7 @@
 
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { ContextualError } from "@/components/common/contextual-error";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { SwitchRow } from "@/components/common/form-rows";
 import { useLocale } from "@/lib/i18n";
 import type { NotificationChannel, PreferencesResponse } from "@/lib/notifications";
 
@@ -54,19 +53,18 @@ export function NotificationChoices({
           : t("notificationOnboardingNoApp")}
       </p>
       {error && <ContextualError message={error} />}
-      <div className="divide-y divide-border/60">
+      <div className="divide-y divide-border">
         {NOTIFICATION_CATEGORIES.map((category) => (
-          <div key={category} className="flex items-center justify-between gap-3 py-3">
-            <Label htmlFor={`onboarding-email-${category}`} className="font-normal">
-              {labels[category]}
-            </Label>
-            <Switch
-              id={`onboarding-email-${category}`}
-              checked={email[category] ?? false}
-              disabled={pending || emailLocked(prefs, category)}
-              onCheckedChange={(checked) => onChange({ ...email, [category]: checked })}
-            />
-          </div>
+          <SwitchRow
+            key={category}
+            plain
+            className="py-3"
+            id={`onboarding-email-${category}`}
+            label={labels[category]}
+            checked={email[category] ?? false}
+            disabled={pending || emailLocked(prefs, category)}
+            onCheckedChange={(checked) => onChange({ ...email, [category]: checked })}
+          />
         ))}
       </div>
     </div>

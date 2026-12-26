@@ -1,7 +1,7 @@
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { apiFetch } from "./api";
 import type { NotificationPreferences } from "./notification-preferences";
-import { isScannerPath } from "./profile-tasks";
+import { isScannerPath } from "./scanner-path";
 import { registerSignOutListener } from "./sign-out-events";
 import type { Me } from "./types";
 
@@ -33,19 +33,16 @@ export function shouldPresentNotificationOnboarding({
   navigationReady,
   sessionPending,
   pathname,
-  profileTasksPending,
 }: {
   me: Me | null;
   offline: boolean;
   navigationReady: boolean;
   sessionPending: boolean;
   pathname: string;
-  /** The profile-tasks sheet is due; it goes first. */
-  profileTasksPending: boolean;
 }): boolean {
   if (!me || offline || !navigationReady || sessionPending) return false;
   if (!me.hasEventAccess || me.accountState !== "active") return false;
-  if (!me.notificationOnboardingRequired || profileTasksPending) return false;
+  if (!me.notificationOnboardingRequired) return false;
   if (handledUserIds.has(me.id)) return false;
   if (pathname === "/" || pathname === NOTIFICATION_ONBOARDING_PATH) return false;
   return !isScannerPath(pathname);

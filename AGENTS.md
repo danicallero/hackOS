@@ -21,6 +21,10 @@ Always, before writing code:
 2. `plan/07-datos-relevantes-ers.md`: hard invariants.
 3. `.claude/reflections/lessons.md`: past corrections.
 4. `HANDOFF.md` at the worktree root, if present.
+5. For anything with an interface, the `/design-system` entries for what you
+   touch: `pnpm design-system` lists them and `pnpm design-system button modal`
+   prints them (needs the web app running; `WEB_URL` if it is not on port 3001).
+   It is the documentation of the interface and wins over `docs/`.
 
 Then only the row for your task. `plan/historias-hackos.md` is the functional
 source of truth and wins over every other doc; read the stories for your area
