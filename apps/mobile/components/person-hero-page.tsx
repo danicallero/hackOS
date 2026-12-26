@@ -13,8 +13,8 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
+import { useParticipantLayout } from "@/theme/layout-participant";
 import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
-import { useOperatorListColumn } from "@/theme/layout-screens";
 import { zIndex } from "@/theme/tokens";
 
 const CONTENT_PADDING = space.lg;
@@ -72,7 +72,7 @@ export function PersonHeroPage({
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const side = useSideInsets();
-  const listColumn = useOperatorListColumn();
+  const { content: column } = useParticipantLayout("detail");
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const [viewportWidth, setViewportWidth] = useState(measured.viewport);
   const [headerWidth, setHeaderWidth] = useState(measured.header);
@@ -127,13 +127,13 @@ export function PersonHeroPage({
         {...scrollProps}
         contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
         contentContainerStyle={{
-          alignSelf: embedded ? "stretch" : listColumn.alignSelf,
+          alignSelf: embedded ? "stretch" : column.alignSelf,
           gap: 22,
-          maxWidth: embedded ? undefined : listColumn.maxWidth,
+          maxWidth: embedded ? undefined : column.maxWidth,
           paddingBottom: Math.max(40, tabBarBottomInset + 16),
           paddingLeft: CONTENT_PADDING + contentSideInsets.left,
           paddingRight: CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
-          width: listColumn.width,
+          width: column.width,
           paddingTop,
         }}
         style={{

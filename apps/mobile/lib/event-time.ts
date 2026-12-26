@@ -12,6 +12,7 @@ import {
 import { createEventTimeZoneStore } from "@hackos/shared/event-time-store";
 import { useSyncExternalStore } from "react";
 import { formatClock } from "@/lib/clock-options";
+import { pad } from "./clock-options";
 
 const { setEventTimeZone, getEventTimeZone, subscribe } = createEventTimeZoneStore();
 
@@ -46,7 +47,6 @@ export function toPickerDate(instant: Date, timeZone: string = getEventTimeZone(
 }
 
 export function fromPickerDate(picked: Date, timeZone: string = getEventTimeZone()): Date {
-  const pad = (n: number) => String(n).padStart(2, "0");
   const wall = `${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}T${pad(
     picked.getHours(),
   )}:${pad(picked.getMinutes())}:${pad(picked.getSeconds())}`;

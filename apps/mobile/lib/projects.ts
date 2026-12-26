@@ -1,6 +1,7 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
+import { apiMutation } from "@/lib/api-mutation";
 import { apiFetch } from "./api";
 import type { EmptyArtKind } from "./brand-artwork";
 import type { Lang, MessageKey } from "./i18n";
@@ -256,15 +257,6 @@ export interface GalleryPage {
   pageSize: number;
 }
 
-export function projectMutation<T>(path: string, method: string, body?: unknown) {
-  return apiFetch<T>(path, {
-    method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  });
-}
-
 /** H20: serialize saves so newer answers survive older request completion. */
 export class ProjectDraftWriter {
   private responses: Record<string, unknown>;
@@ -324,10 +316,14 @@ export function projectDraftWriter(project: Pick<NativeProject, "id" | "revision
   const existing = draftWriters.get(project.id);
   if (existing && (existing.dirty || existing.saving)) return existing;
   const writer = new ProjectDraftWriter(project.revision, project.responses, (answers, revision) =>
-    projectMutation<{ revision: number }>(`/api/me/projects/${project.id}/draft`, "PUT", {
-      responses: answers,
-      revision,
-    }),
+    apiMutation<{ revision: number }>(
+      `/api/me/projects/${project.id}/draft`,
+      {
+        responses: answers,
+        revision,
+      },
+      "PUT",
+    ),
   );
   draftWriters.set(project.id, writer);
   return writer;

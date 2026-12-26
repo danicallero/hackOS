@@ -1,8 +1,9 @@
 import "./env.js";
 import { S3Client } from "@aws-sdk/client-s3";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { asUser, createUser, useTestApp } from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, createResponse } from "./fixtures.js";
 
 const getApp = useTestApp();
@@ -112,5 +113,24 @@ describe("private upload download (H12)", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const broken = await a.inject({ method: "GET", url, headers: asUser(userId) });
     expect(broken.statusCode).toBe(503);
+  });
+
+  it("refuses somebody else's file without review access and never asks storage for it", async () => {
+    const owner = await createUser({ emailVerified: true });
+    const stranger = await createUser({ emailVerified: true });
+    const reviewer = await createUserWithCapabilities([CAPABILITIES.APPLICATIONS_REVIEW]);
+    const storage = vi
+      .spyOn(S3Client.prototype, "send")
+      .mockRejectedValue(s3Error("NotFound", 404) as never);
+    const url = `/api/files/download?key=${encodeURIComponent(`uploads/1/${owner}/cv.pdf`)}`;
+    const a = await getApp();
+    expect((await a.inject({ method: "GET", url, headers: asUser(stranger) })).statusCode).toBe(
+      403,
+    );
+    expect((await a.inject({ method: "GET", url })).statusCode).toBe(401);
+    expect(storage).not.toHaveBeenCalled();
+    expect((await a.inject({ method: "GET", url, headers: asUser(reviewer) })).statusCode).toBe(
+      404,
+    );
   });
 });

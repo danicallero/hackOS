@@ -26,7 +26,6 @@ export function PanePeopleStack(props: PanePeopleStackProps) {
 }
 
 function NativePaneStack({
-  backLabel,
   children,
   onClose,
   onSelect,
@@ -76,9 +75,7 @@ function NativePaneStack({
             >
               {() => (
                 <PeopleDirectoryScreen
-                  backLabel={backLabel}
-                  embedded
-                  nativeHeader
+                  pane="native"
                   onSelect={onSelect}
                   requireBadge={requireBadge}
                 />

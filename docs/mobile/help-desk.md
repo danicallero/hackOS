@@ -192,7 +192,7 @@ full-height bar is an hour inside the event with nobody, and a line marks now.
 
 ## Native chrome and building blocks
 
-The tab root uses the shared fixed title (`fixedScrollHeaderOptions`, [shell](./shell.md)); pushed pages and sheets retain their native titles. Every help desk page and sheet uses one header
+`HelpPage` is a [`TitledPage`](./ui.md#page-titles), on the tab root and on pushed pages; sheets retain their native titles. Every help desk page and sheet uses one header
 configuration, the People/Account one: a transparent native header with the
 soft scroll-edge effect, no `headerStyle` color and no custom blur, with the
 `ScrollView` as the screen's direct child. Sheets (`new-request`,

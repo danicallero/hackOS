@@ -211,7 +211,7 @@ export function SponsorTalkPanel({
                     aria-invalid={checked && !company}
                     aria-describedby={checked && !company ? "talk-company-error" : undefined}
                   >
-                    <SelectValue placeholder={t("sponsorTalkSelectCompany")} />
+                    <SelectValue placeholder={t("selectEnterprisePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {companies.map((option) => (

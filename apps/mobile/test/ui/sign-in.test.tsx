@@ -121,6 +121,25 @@ describe("native sign-in UI contract", () => {
     alert.mockRestore();
   });
 
+  it("opens the app for a correct password (H4)", async () => {
+    mockRefetch.mockResolvedValue({ hasEventAccess: true, accountState: "active" });
+    const user = userEvent.setup();
+    await renderMobile(<SignInScreen />);
+
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.email), " person@example.com ");
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.password), "secret");
+    await user.press(screen.getByTestId(UI_TEST_IDS.auth.submit));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockSignInEmail).toHaveBeenCalledWith({
+      email: "person@example.com",
+      password: "secret",
+    });
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(UI_TEST_IDS.auth.error)).toBeNull();
+  });
+
   it("signs out and routes an authenticated account without mobile access to the modal", async () => {
     mockApiFetch
       .mockResolvedValueOnce({ name: "HackUDC 2026" })

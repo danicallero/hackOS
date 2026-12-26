@@ -13,6 +13,7 @@ import {
 import {
   type NotificationChannel,
   type NotificationPreferences,
+  saveNotificationPreferences,
   withNotificationOverrides,
 } from "./notification-preferences";
 import { useCachedApi } from "./use-cached-api";
@@ -22,16 +23,6 @@ const VALID_CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
 /** Drops any stale channel a device cached before a channel was retired (e.g. the old Discord channel). */
 export function validChannels(channels: NotificationChannel[]): NotificationChannel[] {
   return channels.filter((channel) => VALID_CHANNELS.includes(channel));
-}
-
-function savePreferences(
-  preferences: Array<{ category: string; channel: NotificationChannel; enabled: boolean }>,
-) {
-  return apiFetch<NotificationPreferences>("/api/me/notification-preferences", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ preferences }),
-  });
 }
 
 /**
@@ -117,7 +108,7 @@ export function useNotificationPreferences() {
     const run = queue.current.then(async () => {
       setSavingKey(`${category}:${changes[0]?.channel}`);
       try {
-        const saved = await savePreferences(overrides);
+        const saved = await saveNotificationPreferences(overrides);
         if (latest.current === next) {
           setData(saved);
           emitNotificationPreferenceChange(saved);

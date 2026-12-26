@@ -2,6 +2,7 @@ import { socialUrlOf } from "@hackos/shared/social-links";
 import { apiFetch } from "./api";
 import type { DirectoryEntry } from "./directory";
 import { createIdempotencyKey } from "./idempotency-key";
+import { jsonBody } from "./json-body";
 
 /**
  * The public profile other attendees read after scanning the owner's badge
@@ -119,19 +120,21 @@ function putNetworkingProfile(
   const invalid = invalidSocialIds(draft.socials);
   return apiFetch<NetworkingProfile>("/api/me/public-profile", {
     method: "PUT",
-    headers: { "content-type": "application/json", "Idempotency-Key": idempotencyKey },
-    body: JSON.stringify({
-      directoryVisible: draft.directoryVisible,
-      showSurname: draft.showSurname,
-      showPhoto: draft.showPhoto,
-      showProject: draft.showProject,
-      showGithub: draft.showGithub,
-      headline: draft.headline.trim() || null,
-      locationNote: draft.locationNote.trim() || null,
-      bio: draft.bio.trim() || null,
-      socials: savedSocials(draft.socials.filter((link) => !invalid.includes(link.id))),
-      ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
-      ...(completeOnboarding ? { completeOnboarding: true } : {}),
-    }),
+    ...jsonBody(
+      {
+        directoryVisible: draft.directoryVisible,
+        showSurname: draft.showSurname,
+        showPhoto: draft.showPhoto,
+        showProject: draft.showProject,
+        showGithub: draft.showGithub,
+        headline: draft.headline.trim() || null,
+        locationNote: draft.locationNote.trim() || null,
+        bio: draft.bio.trim() || null,
+        socials: savedSocials(draft.socials.filter((link) => !invalid.includes(link.id))),
+        ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
+        ...(completeOnboarding ? { completeOnboarding: true } : {}),
+      },
+      { "Idempotency-Key": idempotencyKey },
+    ),
   });
 }

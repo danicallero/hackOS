@@ -22,8 +22,9 @@ Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file 
   ([foldables](./mobile/adaptive.md)).
 - **Failures say why.** Failed actions use `showError` / `showFailure`, Retry only
   for transient errors (R038); a failed load never reads as an empty list.
-- **Time.** Format with `formatClock`, `formatDeviceClock` or `formatEventTime`
-  (never `toLocaleTimeString`); schedule times are the event's clock (H45/H47).
+- **Time.** Dates and times are the event's clock (H45/H47): `formatEventTime`,
+  never `toLocaleTimeString`. The screens listed in
+  [event time](./mobile/schedule.md#event-time-h45h47) keep `formatDeviceClock`.
 - **Critical mutations** carry an `Idempotency-Key`; scanners persist it across
   retries and always act on the current edition.
 - **Copy** comes from `packages/shared/locales/{es,gl,en}` (`lib/i18n.tsx`).

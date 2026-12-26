@@ -47,7 +47,7 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     // Granting through the API needs an outranking manager (covered in crud.test.ts).
     await pool.query(
       `INSERT INTO application_grants_roles (application_id, role_id) VALUES ($1, $2)`,
-      [appId, await createRole([], { name: "Participant", isSeeded: true })],
+      [appId, await createRole([], { name: "Participant", seedKey: "participant" })],
     );
 
     const apply = async (userId: number, extra: Record<string, unknown> = {}) => {

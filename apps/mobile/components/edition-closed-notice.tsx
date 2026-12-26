@@ -8,5 +8,5 @@ export function EditionClosedNotice() {
   const { me } = useMeContext();
   const edition = me?.edition;
   if (edition?.status !== "closed") return null;
-  return <InfoNotice icon="lock.fill" text={t("editionClosedNotice", { name: edition.name })} />;
+  return <InfoNotice icon="lock.fill" text={t("editionClosedReadOnly", { name: edition.name })} />;
 }
