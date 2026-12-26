@@ -879,7 +879,7 @@ function RecordFieldsGuideline({ complete }: { complete: boolean }) {
           </KeyFacts>
         }
       />
-      <PropertyList title={t("designSystemSampleProperties")} fold={false}>
+      <PropertyList title={t("propertiesTitle")} fold={false}>
         {complete && (
           <TextProperty
             label={t("name")}

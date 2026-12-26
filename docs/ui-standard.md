@@ -240,7 +240,8 @@ Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.
 
 **Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
-rows 32; `compact` for read-only facts inside a list row or panel); main column
+rows 32; `heading` shows its title level with the toolbar beside it, so the first
+property meets the first row; `compact` for read-only facts inside a list row or panel); main column
 sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,

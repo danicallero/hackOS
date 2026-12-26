@@ -89,7 +89,7 @@ export function RecordLayout({
           {aside && (
             <aside
               className={cn(
-                "min-w-0 lg:sticky lg:top-6 lg:order-last",
+                "min-w-0 lg:sticky lg:top-6 lg:order-last lg:has-data-panel-heading:mt-0",
                 startsWithText ? "lg:-mt-1.5" : "lg:mt-0.5",
               )}
             >

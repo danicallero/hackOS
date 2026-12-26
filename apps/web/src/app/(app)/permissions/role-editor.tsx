@@ -10,7 +10,7 @@ import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
-import { SelectionStatus } from "@/components/common/list-toolbar";
+import { SelectionBar, SelectionStatus } from "@/components/common/list-toolbar";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
@@ -217,15 +217,15 @@ export function RoleEditor({
         </PageSection>
       )}
       <div className="space-y-3">
-        {isProtected && (
-          <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
-        )}
-        <div className="max-w-100">
-          <SearchField
-            label={t("searchCapabilitiesPlaceholder")}
-            value={capQuery}
-            onValueChange={setCapQuery}
-          />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-56 max-w-100 flex-1">
+            <SearchField
+              label={t("searchCapabilitiesPlaceholder")}
+              value={capQuery}
+              onValueChange={setCapQuery}
+            />
+          </div>
+          {isProtected && <LockedNote />}
         </div>
         {groups.length === 0 ? (
           <EmptyState
@@ -343,7 +343,6 @@ export function RoleEditor({
 
   return (
     <RecordLayout
-      startsWithText={isProtected}
       header={
         <PageHeader
           context={<BackLink href="/permissions" label={t("rolesTitle")} />}
@@ -385,7 +384,7 @@ export function RoleEditor({
         />
       }
       aside={
-        <PropertyList title={t("roleDetailsTitle")}>
+        <PropertyList title={t("propertiesTitle")} heading>
           <TextProperty
             label={t("name")}
             value={role.name}
@@ -417,6 +416,16 @@ export function RoleEditor({
       {deleteModal}
       {resetModal}
     </RecordLayout>
+  );
+}
+
+/** As tall as the controls it replaces, so the list under it does not move. */
+function LockedNote() {
+  const { t } = useLocale();
+  return (
+    <p className="flex min-h-control items-center text-muted-foreground text-sm text-pretty">
+      {t("superadminLockedDesc")}
+    </p>
   );
 }
 
@@ -553,16 +562,36 @@ function MembersPanel({
   const listRef = useRef<HTMLDivElement>(null);
   useRowFocusRecovery(listRef, role.memberIds.map(String), true);
 
-  const allSelected =
-    role.memberIds.length > 0 && role.memberIds.every((id) => selectedIds.has(id));
-
   return (
     <div ref={listRef} className="space-y-3">
       <SelectionStatus count={selectedIds.size} />
-      {disabled && (
-        <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
+      {disabled && <LockedNote />}
+      {selectedIds.size > 0 && (
+        <SelectionBar
+          count={selectedIds.size}
+          onClear={() => {
+            setSelectedIds(new Set());
+            // The bar goes and takes its button's focus with it.
+            listRef.current?.querySelector<HTMLElement>("[data-row] [role=checkbox]")?.focus();
+          }}
+          actions={
+            <>
+              <Button variant="outline" onClick={handleBulkRemove} loading={bulkRemoving}>
+                <TrashIcon aria-hidden="true" />
+                {selectedIds.size === 1
+                  ? t("removeRoleFromMembersOne", { count: selectedIds.size })
+                  : t("removeRoleFromMembersOther", { count: selectedIds.size })}
+              </Button>
+              {role.memberIds.length > 1 && (
+                <Button variant="ghost" onClick={() => setSelectedIds(new Set(role.memberIds))}>
+                  {t("selectAll")}
+                </Button>
+              )}
+            </>
+          }
+        />
       )}
-      {!disabled && (
+      {!disabled && selectedIds.size === 0 && (
         <div className="flex max-w-3xl flex-wrap items-start gap-2">
           <div className="min-w-56 flex-1 space-y-1">
             <UserPicker
@@ -605,32 +634,6 @@ function MembersPanel({
           aria-label={t("membersLabel")}
           className="divide-border divide-y border-y border-border"
         >
-          {!disabled && role.memberIds.length > 1 && (
-            <li className="flex min-h-10 items-center justify-between gap-3 pl-1">
-              <span className="flex items-center gap-3">
-                <Checkbox
-                  checked={allSelected || (selectedIds.size > 0 && "indeterminate")}
-                  onCheckedChange={(checked) =>
-                    setSelectedIds(checked === true ? new Set(role.memberIds) : new Set())
-                  }
-                  aria-label={t("selectAll")}
-                />
-                {selectedIds.size > 0 && (
-                  <span aria-hidden="true" className="type-meta">
-                    {t("selectedCount", { count: selectedIds.size })}
-                  </span>
-                )}
-              </span>
-              {selectedIds.size > 0 && (
-                <Button variant="outline" onClick={handleBulkRemove} loading={bulkRemoving}>
-                  <TrashIcon aria-hidden="true" />
-                  {selectedIds.size === 1
-                    ? t("removeRoleFromMembersOne", { count: selectedIds.size })
-                    : t("removeRoleFromMembersOther", { count: selectedIds.size })}
-                </Button>
-              )}
-            </li>
-          )}
           {role.memberIds.map((id) => {
             const user = users.get(id);
             const name = user ? userDisplayName(user, t) : t("userNumberFallback", { id });

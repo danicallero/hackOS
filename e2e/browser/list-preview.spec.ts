@@ -1,6 +1,6 @@
+import type { Locator } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, test } from "./fixtures";
-import { expectPanelLevel } from "./record-alignment";
 import { stubRolesPage } from "./roles-page";
 
 // H8
@@ -43,11 +43,35 @@ test("a phone has no panel and reads the summary in the row", async ({ page }) =
   expect((await summary.boundingBox())?.width).toBeGreaterThan(100);
 });
 
-test("a role's details are level with every tab", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  for (const tab of ["capabilities", "members", "grantRules"]) {
-    await page.goto(`/permissions/1?tab=${tab}`);
-    await expect(page.getByRole("region", { name: "Role details" })).toBeVisible();
-    await expectPanelLevel(page, tab);
-  }
-});
+for (const members of [[11], [11, 12, 13]])
+  test(`a role's first property is level with the first row, ${members.length} members`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubRolesPage(page, ["Organizer"], {
+      capabilities: [CAPABILITIES.USERS_READ],
+      members,
+    });
+    const properties = page.getByRole("region", { name: "Properties" });
+    const middle = async (locator: Locator) => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error("not rendered");
+      return box.y + box.height / 2;
+    };
+    const expectLevel = async (row: Locator) =>
+      expect(async () => {
+        const property = await middle(properties.locator("dt").first());
+        expect(Math.abs((await middle(row)) - property)).toBeLessThanOrEqual(2);
+      }).toPass({ timeout: 10_000 });
+
+    await page.goto("/permissions/1");
+    await expectLevel(page.locator("[data-slot=collapsible-trigger]").first());
+    await page.goto("/permissions/1?tab=members");
+    const person = page.getByRole("link", { name: "Person 11 Example" });
+    await expectLevel(person);
+    await page.getByRole("checkbox").first().click();
+    await expect(page.getByRole("button", { name: "Clear selection" })).toBeVisible();
+    await expectLevel(person);
+    await page.getByRole("button", { name: "Clear selection" }).click();
+    await expect(page.getByRole("checkbox").first()).toBeFocused();
+  });
