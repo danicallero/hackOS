@@ -1,6 +1,8 @@
+import { socialUrlOf } from "@hackos/shared/social-links";
 import { apiFetch } from "./api";
 import type { DirectoryEntry } from "./directory";
 import { createIdempotencyKey } from "./idempotency-key";
+import { jsonBody } from "./json-body";
 
 /**
  * The public profile other attendees read after scanning the owner's badge
@@ -60,12 +62,27 @@ function savedSocials(socials: DirectoryEntry["socials"]) {
 
 export const NETWORKING_PROFILE_PATH = "/networking-profile";
 
-export function fetchNetworkingProfile(): Promise<NetworkingProfile> {
-  return apiFetch<NetworkingProfile>("/api/me/public-profile");
+/** Typed links the server would refuse: not a public https address, or the same one twice. */
+export function invalidSocialIds(socials: NetworkingDraft["socials"]): string[] {
+  const seen = new Set<string>();
+  return socials.flatMap((link) => {
+    if (link.kind === "github" || !link.url.trim()) return [];
+    const url = socialUrlOf(link.url);
+    if (url === null || seen.has(url)) return [link.id];
+    seen.add(url);
+    return [];
+  });
 }
 
-export function needsNetworkingInvite(profile: NetworkingProfile | null): boolean {
-  return profile !== null && profile.consentedAt === null;
+/**
+ * A save replaces the whole profile, so saves run one after another, and a read waits for them: the
+ * editor can close with one still on its way.
+ */
+let lastSave: Promise<unknown> = Promise.resolve();
+
+export async function fetchNetworkingProfile(): Promise<NetworkingProfile> {
+  await lastSave;
+  return apiFetch<NetworkingProfile>("/api/me/public-profile");
 }
 
 export function draftFromProfile(profile: NetworkingProfile): NetworkingDraft {
@@ -83,42 +100,41 @@ export function draftFromProfile(profile: NetworkingProfile): NetworkingDraft {
   };
 }
 
-export function sameDraft(a: NetworkingDraft, b: NetworkingDraft): boolean {
-  return (
-    a.directoryVisible === b.directoryVisible &&
-    a.showSurname === b.showSurname &&
-    a.showPhoto === b.showPhoto &&
-    a.showProject === b.showProject &&
-    a.showGithub === b.showGithub &&
-    a.headline.trim() === b.headline.trim() &&
-    a.locationNote.trim() === b.locationNote.trim() &&
-    a.bio.trim() === b.bio.trim() &&
-    a.shareCv === b.shareCv &&
-    JSON.stringify(savedSocials(a.socials)) === JSON.stringify(savedSocials(b.socials))
-  );
-}
-
 export function saveNetworkingProfile(
   draft: NetworkingDraft,
   idempotencyKey: string = createIdempotencyKey(),
   /** Onboarding: records the explicit answer, including a hidden profile, without implying consent. */
   completeOnboarding = false,
 ): Promise<NetworkingProfile> {
+  const save = lastSave.then(() => putNetworkingProfile(draft, idempotencyKey, completeOnboarding));
+  lastSave = save.catch(() => {});
+  return save;
+}
+
+function putNetworkingProfile(
+  draft: NetworkingDraft,
+  idempotencyKey: string,
+  completeOnboarding: boolean,
+): Promise<NetworkingProfile> {
+  // One half-typed address would have the server refuse the whole save.
+  const invalid = invalidSocialIds(draft.socials);
   return apiFetch<NetworkingProfile>("/api/me/public-profile", {
     method: "PUT",
-    headers: { "content-type": "application/json", "Idempotency-Key": idempotencyKey },
-    body: JSON.stringify({
-      directoryVisible: draft.directoryVisible,
-      showSurname: draft.showSurname,
-      showPhoto: draft.showPhoto,
-      showProject: draft.showProject,
-      showGithub: draft.showGithub,
-      headline: draft.headline.trim() || null,
-      locationNote: draft.locationNote.trim() || null,
-      bio: draft.bio.trim() || null,
-      socials: savedSocials(draft.socials),
-      ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
-      ...(completeOnboarding ? { completeOnboarding: true } : {}),
-    }),
+    ...jsonBody(
+      {
+        directoryVisible: draft.directoryVisible,
+        showSurname: draft.showSurname,
+        showPhoto: draft.showPhoto,
+        showProject: draft.showProject,
+        showGithub: draft.showGithub,
+        headline: draft.headline.trim() || null,
+        locationNote: draft.locationNote.trim() || null,
+        bio: draft.bio.trim() || null,
+        socials: savedSocials(draft.socials.filter((link) => !invalid.includes(link.id))),
+        ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
+        ...(completeOnboarding ? { completeOnboarding: true } : {}),
+      },
+      { "Idempotency-Key": idempotencyKey },
+    ),
   });
 }

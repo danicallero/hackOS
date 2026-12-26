@@ -27,7 +27,7 @@ export function LoadFailure<E = unknown>({
     <div role="alert" className={cn("flex w-full min-w-0 items-center", className)}>
       <EmptyState
         inline
-        art="warning"
+        art="unplugged"
         title={title}
         description={reason === title ? undefined : reason}
         action={

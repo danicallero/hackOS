@@ -186,7 +186,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       await notificationsApi.markInboxRead(item.id);
       held.hold({ ...item, read_at: new Date().toISOString() });
       notifyNotificationsRead();
-      refetch();
+      void refetch();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotMarkRead")), t("toastMarkRead"));
     }
@@ -211,7 +211,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       notifyNotificationsRead();
       held.release(item.id);
       setDeleting(null);
-      refetch();
+      void refetch();
     } catch (err) {
       const message = apiErrorText(err, t, t("couldNotDeleteNotification"));
       setDeleteError(message);
@@ -397,7 +397,7 @@ export function PreferencesTab() {
     } catch (err) {
       setLoadError(err);
       toast.error(
-        apiErrorText(err, t, t("couldNotLoadPreferencesToast")),
+        apiErrorText(err, t, t("couldNotLoadPreferences")),
         t("toastNotificationSettings"),
       );
     } finally {
@@ -512,7 +512,7 @@ export function PreferencesTab() {
   if (!prefs) {
     return (
       <PageState
-        title={t("couldNotLoadPreferencesTitle")}
+        title={t("couldNotLoadPreferences")}
         description={apiErrorText(loadError, t, t("couldNotLoadPreferencesDesc"))}
         error={loadError}
         onRetry={() => load()}
@@ -691,7 +691,7 @@ export function PreferencesTab() {
             </Alert>
           )}
           {enabledReminderCategories.length === 0 ? (
-            <EmptyState art="bell" inline title={t("noActiveReminders")} />
+            <EmptyState art="schedule" inline title={t("noActiveReminders")} />
           ) : (
             <ul className="divide-border divide-y">
               {enabledReminderCategories.map((category) => {

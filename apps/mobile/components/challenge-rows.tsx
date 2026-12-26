@@ -4,6 +4,7 @@ import { PageRow } from "@/components/page-section";
 import { useColorScheme } from "@/components/useColorScheme";
 import { useLocale } from "@/lib/i18n";
 import { type ChallengeDetail, fetchChallengeCatalogue } from "@/lib/projects";
+import { toError } from "@/lib/to-error";
 import { MIN_TARGET, space } from "@/theme";
 
 /** H45. */
@@ -57,9 +58,7 @@ export function useChallengeCompanies(ids: number[]) {
       setCompanies(new Map(catalogue.map((item) => [item.id, item.company])));
       setError(null);
     };
-    void read().catch((cause) =>
-      setError(cause instanceof Error ? cause : new Error(String(cause))),
-    );
+    void read().catch((cause) => setError(toError(cause)));
   }, [wanted, language]);
   useEffect(reload, [reload]);
   return { companies, error, reload };

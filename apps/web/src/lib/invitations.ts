@@ -12,7 +12,8 @@ export interface InvitationEntry {
   id: number;
   email: string | null;
   url: string | null;
-  token: string;
+  /** Null when its roles are above what the reader may assign (H8, H10). */
+  token: string | null;
   kind: InviteKind;
   enterpriseId: number | null;
   enterpriseName: string | null;

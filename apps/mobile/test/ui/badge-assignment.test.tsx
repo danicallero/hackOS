@@ -5,9 +5,6 @@ jest.mock("@/lib/alert", () => ({
   alert: (...args: unknown[]) =>
     (jest.requireActual("react-native").Alert.alert as (...a: unknown[]) => void)(...args),
 }));
-jest.mock("@/components/scanner-code-entry-actions", () =>
-  jest.requireActual("@/components/scanner-code-entry-actions.tsx"),
-);
 
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => true }));
 jest.mock("@/lib/image-tint", () => ({
@@ -49,10 +46,13 @@ jest.mock("@/components/top-edge-blur", () => ({
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert, Dimensions, Platform, StyleSheet } from "react-native";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
+import { PersonProfileShell } from "@/components/person-profile-shell";
 import { apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
+import { roleDisplayName } from "@/lib/role-filters";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import { submitScannerMutation } from "@/lib/scanner-sync";
-import { renderMobile } from "./render";
+import { renderMobile, testMetrics } from "./render";
 
 let mockMenuProps: { onPressAction: (event: { nativeEvent: { event: string } }) => void };
 jest.mock("@/components/app-menu", () => ({
@@ -194,7 +194,7 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/router-tabs-inset", () => ({
   useRouterTabBarBottomInset: () => 0,
   useRouterTabBarScrollBottomInset: () => 0,
@@ -220,6 +220,7 @@ beforeEach(() => {
   mockPerson.lastPresenceKind = null;
   mockPerson.lastPresenceAt = null;
   jest.mocked(apiFetch).mockReset().mockRejectedValue(new Error("Offline"));
+  mockSyncState.serverSnapshot = { people: [mockPerson] };
   mockSyncState.sync.mockReset().mockResolvedValue(undefined);
   mockNfcVisible = false;
   mockQrCameraMountCount = 0;
@@ -292,6 +293,35 @@ it("keeps standalone profile content clear of the folded right column and center
   );
 });
 
+it.each([
+  { embedded: false },
+  { embedded: true },
+])("opens a person on the ground of the loaded page (embedded: $embedded)", async ({
+  embedded,
+}) => {
+  const ground = () => {
+    const bleed = screen.getByTestId("person-operations-side-bleed");
+    return {
+      bleed: StyleSheet.flatten(bleed.props.style),
+      backdrop: StyleSheet.flatten(
+        within(bleed).getByTestId("person-operations-neutral-backdrop").props.style,
+      ),
+      layout: screen.getByTestId("person-operations-scroll").props.contentContainerStyle,
+      hero: screen.getAllByTestId(/^person-(operations-pane-)?hero$/).length,
+      wash: screen.queryAllByTestId(/person-operations-activity/).length,
+    };
+  };
+  const loading = await renderMobile(
+    <PersonProfileShell userId={21} embedded={embedded} topInset={72} />,
+  );
+  const before = ground();
+  expect(before.wash).toBe(0);
+  await loading.unmount();
+  await renderMobile(<PersonOperationsScreen embedded={embedded} userId={21} topInset={72} />);
+  await screen.findByText("personPersonalData");
+  expect(ground()).toEqual(before);
+});
+
 it("keeps the expanded embedded profile full width and preserves its photo hero", async () => {
   Platform.OS = "ios";
   await act(async () => {
@@ -358,12 +388,9 @@ it("offers QR in the native iOS replacement dialog and retains the badge being r
   const alert = jest.spyOn(Alert, "alert");
   await renderMobile(<PersonOperationsScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "personReplaceBadge" }));
-  expect(alert).toHaveBeenCalledWith(
-    "personReplaceBadge",
-    "personReplaceBadgeMethod",
-    expect.any(Array),
-    { cancelable: true },
-  );
+  expect(alert).toHaveBeenCalledWith("personReplaceBadge", undefined, expect.any(Array), {
+    cancelable: true,
+  });
   const methods = alert.mock.calls[0][2];
   expect(methods?.map((method) => method.text)).toEqual([
     "personScanBadgeCode",
@@ -459,7 +486,8 @@ async function expectNextMovement(name: string, direction: "in" | "out") {
   await fireEvent.press(screen.getByRole("button", { name }));
   await waitFor(() =>
     expect(enqueueLocalScan).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "presence", direction }),
+      // H54: the API needs to know who was on screen in case the badge ends up with someone else.
+      expect.objectContaining({ kind: "presence", direction, expectedUserId: 21 }),
       11,
     ),
   );
@@ -511,9 +539,7 @@ it("keeps the badge visible and surfaces a rejected removal", async () => {
   await act(async () => {
     alert.mock.calls[0][2]?.find((button) => button.text === "delete")?.onPress?.();
   });
-  await waitFor(() =>
-    expect(alert).toHaveBeenCalledWith("scannerBusinessRejected", "Removal rejected"),
-  );
+  await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
   expect(screen.getByRole("button", { name: "personDeleteBadge" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "personLinkBadgeNfc" })).toBeNull();
 });
@@ -549,4 +575,17 @@ it("keeps presence actions available after local storage while sync is stalled (
       11,
     ),
   );
+});
+
+it.each([
+  ["ios", 44],
+  ["android", 56],
+] as const)("centres the role on Back's line on %s (H55, #1935)", async (os, height) => {
+  Platform.OS = os;
+  mockSyncState.serverSnapshot = { people: [{ ...mockPerson, hasCapabilities: true }] };
+  await renderMobile(<PersonOperationsScreen />);
+  let row = (await screen.findByText(roleDisplayName(mockPerson.role, mockTranslate as never)))
+    .parent;
+  while (row && StyleSheet.flatten(row.props.style)?.position !== "absolute") row = row.parent;
+  expect(row).toHaveStyle({ top: testMetrics.insets.top, height, justifyContent: "center" });
 });

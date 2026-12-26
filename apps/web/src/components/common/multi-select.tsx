@@ -115,6 +115,7 @@ export function MultiSelect({
       }}
       onBlur={onBlur}
       label={null}
+      current={null}
       placeholder={placeholder ?? t("selectPlaceholder")}
       searchPlaceholder={searchPlaceholder ?? t("genericSearchPlaceholder")}
       query={searchQuery}

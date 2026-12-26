@@ -88,7 +88,7 @@ function Pass({
       ) : (
         <EmptyState
           inline
-          art={purpose === "ticket" ? "ticket" : "scanNfc"}
+          art="scan"
           className="flex-1"
           title={purpose === "ticket" ? t("ticketNotReadyTitle") : t("badgeNotReadyTitle")}
           description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}

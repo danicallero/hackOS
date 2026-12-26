@@ -11,11 +11,19 @@ import { SectionList } from "react-native";
 
 /**
  * H45: keep the scroll position at the bar when its height changes, and restore the inset when
- * UIKit reports a smaller one than asked for (a recycled or re-attached scroll view can lose it,
- * which hides the first event under the bar and puts the refresh spinner behind it). React Native
- * only sends changed props, so the value is nudged by a hundredth of a point to be sent again.
+ * UIKit reports a smaller one than asked for (a re-attached scroll view can lose it, which hides the
+ * first event under the bar and puts the refresh spinner behind it). React Native only sends changed
+ * props, so the value is nudged by a hundredth of a point to be sent again.
  */
 const MAX_RESTORES = 3;
+
+/**
+ * H45: React Native hands a new list the native scroll view of one that just unmounted, with its inset
+ * cleared, and then skips the props equal to the last ones that view had. A thousandth of a point per
+ * mount keeps a list remounted by a filter or a sort from asking for the same inset (#1904).
+ */
+const DISTINCT_MOUNTS = 100;
+let mounts = 0;
 
 export function HeaderInsetSectionList<Item, Section>({
   topInset,
@@ -27,7 +35,8 @@ export function HeaderInsetSectionList<Item, Section>({
   ref?: Ref<SectionList<Item, Section>>;
 }) {
   const listRef = useRef<SectionList<Item, Section> | null>(null);
-  const initialInset = useRef(topInset).current;
+  const [mountInset] = useState(() => (mounts++ % DISTINCT_MOUNTS) / 1000);
+  const initialInset = useRef(topInset && topInset + mountInset).current;
   const offset = useRef(-initialInset);
   const restedInset = useRef(topInset);
   const [nudge, setNudge] = useState(false);
@@ -82,7 +91,9 @@ export function HeaderInsetSectionList<Item, Section>({
         }
         props.onScroll?.(event);
       }}
-      contentInset={topInset ? { top: topInset + (nudge ? 0.01 : 0), bottom: 0 } : undefined}
+      contentInset={
+        topInset ? { top: topInset + mountInset + (nudge ? 0.01 : 0), bottom: 0 } : undefined
+      }
       contentOffset={initialInset ? { x: 0, y: -initialInset } : undefined}
     />
   );

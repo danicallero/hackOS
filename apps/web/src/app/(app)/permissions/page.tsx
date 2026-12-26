@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -37,11 +38,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiErrorText } from "@/lib/api-error-text";
+import { roleSummary } from "@/lib/capability-presentation";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { rolesApi } from "@/lib/roles-api";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type { RoleSummary } from "@/lib/types";
+import type { RoleSummary, RoleTemplate } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { GrantRulesOverview } from "./grant-rules-overview";
 import { permissionTemplateName } from "./helpers";
@@ -166,7 +168,7 @@ function PermissionsPageContent() {
           <SkeletonRows rows={3} trailing framed />
         </SkeletonRegion>
       ) : deletedRoles.length === 0 ? (
-        <EmptyState art="shield" inline title={t("noDeletedRoles")} />
+        <EmptyState art="locked" inline title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border divide-y border-y">
           {deletedRoles.map((r) => (
@@ -219,7 +221,7 @@ function PermissionsPageContent() {
         </SkeletonRegion>
       ) : roles.length === 0 ? (
         <EmptyState
-          art="people"
+          art="contacts"
           title={t("noRolesYetTitle")}
           action={
             <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
@@ -229,7 +231,7 @@ function PermissionsPageContent() {
           }
         />
       ) : (
-        <RoleList roles={roles} onReorder={data.reorder} />
+        <RoleList roles={roles} users={data.users} onReorder={data.reorder} />
       )}
       <SidePanelEditor
         open={createOpen}
@@ -321,6 +323,7 @@ function PermissionsPageContent() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <TemplateSummary template={templates.find((tpl) => tpl.key === field.value)} />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -331,4 +334,14 @@ function PermissionsPageContent() {
       </SidePanelEditor>
     </PageLayout>
   );
+}
+
+function TemplateSummary({ template }: { template: RoleTemplate | undefined }) {
+  const { t } = useLocale();
+  if (!template) return null;
+  const granted = template.capabilities.map((capability) => ({
+    capability,
+    state: "allow" as const,
+  }));
+  return <FormDescription>{roleSummary(granted, t)}</FormDescription>;
 }

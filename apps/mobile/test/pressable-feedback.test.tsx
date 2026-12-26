@@ -12,6 +12,7 @@ describe("PressableFeedback (H55, H59)", () => {
     "row",
     "opacity",
     "scale",
+    "circle",
     "none",
   ] as const)("presses with %s feedback", async (feedback) => {
     const onPress = jest.fn();

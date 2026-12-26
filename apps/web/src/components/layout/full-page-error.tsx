@@ -24,14 +24,14 @@ export function FullPageError({
       <PublicTopBar />
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <StateColumn
-          art={isNotFound ? "lost" : "warning"}
+          art={isNotFound ? "lost" : "unplugged"}
           title={t(isNotFound ? "pageNotFound" : "pageCouldNotLoad")}
           description={t(isNotFound ? "pageNotFoundDescription" : "pageCouldNotLoadDescription")}
         >
           {onRetry && <RetryButton variant="default" onRetry={onRetry} />}
           <LinkButton variant={onRetry ? "outline" : "default"} href="/">
             <ArrowLeftIcon aria-hidden="true" />
-            {t("backToHome")}
+            {t("backHome")}
           </LinkButton>
         </StateColumn>
       </main>

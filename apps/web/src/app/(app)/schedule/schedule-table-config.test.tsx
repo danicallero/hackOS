@@ -37,7 +37,7 @@ describe("schedule table preferences", () => {
   it("reports a failed account read", async () => {
     vi.mocked(uiPrefsApi.get).mockRejectedValue(new Error("offline"));
     await act(async () => root.render(<Harness />));
-    expect(toast.error).toHaveBeenCalledWith("couldNotLoadPreferencesToast", "columnsLabel");
+    expect(toast.error).toHaveBeenCalledWith("couldNotLoadPreferences", "columnsLabel");
   });
 
   it("reports a failed account write", async () => {

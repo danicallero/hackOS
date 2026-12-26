@@ -155,7 +155,7 @@ export default function AnnouncementsPage() {
       await notificationsApi.deleteAnnouncement(item.id);
       toast.success(t("announcementDeleted"), { compactTitle: t("deleteAnnouncementAria") });
       setDeleting(null);
-      load();
+      void load();
     } catch (err) {
       const message = apiErrorText(err, t, t("couldNotDeleteAnnouncement"));
       setDeleteError(message);
@@ -365,7 +365,7 @@ export default function AnnouncementsPage() {
           await notificationsApi.createAnnouncement(values);
           toast.success(t("announcementCreated"), { compactTitle: t("toastCreateAnnouncement") });
           setCreateOpen(false);
-          load();
+          void load();
         }}
       />
 
@@ -384,7 +384,7 @@ export default function AnnouncementsPage() {
             await notificationsApi.updateAnnouncement(edited.id, values);
             toast.success(t("announcementUpdated"), { compactTitle: t("publishAnnouncement") });
             setEditingItem(null);
-            load();
+            void load();
           }}
         />
       )}

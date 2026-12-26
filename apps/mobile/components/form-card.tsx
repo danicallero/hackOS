@@ -1,9 +1,11 @@
-import { type ReactNode, type Ref, useCallback, useContext, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { type ReactNode, type Ref, useCallback, useContext, useState } from "react";
+import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetGrabberDrawnContext } from "@/components/app-sheet";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { BACKDROP_INK, HeaderBackdropContext, type Ink, InkContext } from "@/components/form-ink";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SheetDismissContext, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { CardDragArea, RisingCard } from "@/components/rising-card";
@@ -35,18 +37,7 @@ const TITLE_CONTROL_CLEARANCE = 72;
  * The band takes its own touches, so dragging it pulls the card down however far the form has
  * scrolled.
  */
-export function ImmersiveHeader({
-  ink,
-  title,
-  top,
-  grabber = true,
-}: {
-  ink: Ink;
-  title: string;
-  top: number;
-  /** False on a full screen that cannot be pulled down. */
-  grabber?: boolean;
-}) {
+export function ImmersiveHeader({ ink, title, top }: { ink: Ink; title: string; top: number }) {
   const side = useSideInsets();
   const band = top + IMMERSIVE_HEADER_BAND;
   const backdrop = useContext(HeaderBackdropContext);
@@ -54,6 +45,7 @@ export function ImmersiveHeader({
   const frame = immersiveHeaderFrame(side);
   return (
     <>
+      <StatusBar style="light" />
       <TopEdgeBlur dark firm height={band} backdrop={backdrop} />
       <CardDragArea>
         <View
@@ -66,7 +58,7 @@ export function ImmersiveHeader({
             ...frame.band,
           }}
         >
-          {grabber && !grabberDrawn ? (
+          {!grabberDrawn ? (
             <View
               style={{
                 alignSelf: "center",
@@ -117,9 +109,9 @@ export function FormCard({
   onClose,
   onSave,
   overlay,
-  saveDisabled,
+  saveDisabled = false,
   saveLabel,
-  saving,
+  saving = false,
   scrollRef,
   scrollTestID,
   title,
@@ -134,11 +126,12 @@ export function FormCard({
   ink?: Ink;
   notice?: (top: number) => ReactNode;
   onClose: () => void;
-  onSave: () => void;
+  /** Without it the form saves itself: there is no checkmark, and the X only closes. */
+  onSave?: () => void;
   overlay?: ReactNode;
-  saveDisabled: boolean;
+  saveDisabled?: boolean;
   saveLabel?: string;
-  saving: boolean;
+  saving?: boolean;
   scrollRef?: Ref<ScrollView>;
   scrollTestID?: string;
   title: string;
@@ -156,9 +149,8 @@ export function FormCard({
       <View style={{ flex: 1 }}>
         {ambient}
         <View style={StyleSheet.absoluteFill}>
-          <ScrollView
+          <KeyboardScrollView
             alwaysBounceVertical
-            automaticallyAdjustKeyboardInsets
             contentContainerStyle={{
               ...readable.content,
               gap: 22,
@@ -168,8 +160,6 @@ export function FormCard({
               paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
             }}
             contentInsetAdjustmentBehavior="never"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
             ref={scrollRef}
             scrollEnabled={!dragging}
             style={{ flex: 1 }}
@@ -178,30 +168,31 @@ export function FormCard({
             <SortableScrollLock.Provider value={setDragging}>
               <InkContext.Provider value={ink}>{children}</InkContext.Provider>
             </SortableScrollLock.Provider>
-          </ScrollView>
+          </KeyboardScrollView>
           {overlay}
           <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
-          <FloatingGlassButton
-            accessibilityLabel={t("cancel")}
-            colorScheme={ink.scheme}
-            disabled={closeDisabled}
-            icon="xmark"
-            onPress={dismiss ?? onClose}
-            side="left"
-            tintColor={ink.label}
-            top={chromeTop}
-          />
-          <FloatingGlassButton
-            accessibilityLabel={saveLabel ?? t("save")}
-            accessibilityState={{ busy: saving }}
-            colorScheme={ink.scheme}
-            disabled={saveDisabled}
-            icon="checkmark"
-            onPress={onSave}
-            side="right"
-            tintColor={ink.label}
-            top={chromeTop}
-          />
+          <InkContext.Provider value={ink}>
+            <FloatingGlassButton
+              accessibilityLabel={t(onSave ? "cancel" : "close")}
+              disabled={closeDisabled}
+              icon="xmark"
+              onPress={dismiss ?? onClose}
+              side="left"
+              top={chromeTop}
+            />
+            {onSave ? (
+              <FloatingGlassButton
+                accessibilityLabel={saveLabel ?? t("save")}
+                accessibilityState={{ busy: saving }}
+                disabled={saveDisabled}
+                icon="checkmark"
+                prominent
+                onPress={onSave}
+                side="right"
+                top={chromeTop}
+              />
+            ) : null}
+          </InkContext.Provider>
           {notice?.(noticeTop)}
           <ErrorToastHost top={noticeTop} />
         </View>
@@ -217,19 +208,14 @@ export function FormCard({
  */
 export function RisingFormCard({
   children,
-  closed = false,
-  dirty,
+  dirty = false,
   onClosed,
 }: {
   children: ReactNode;
-  closed?: boolean;
-  dirty: boolean;
+  dirty?: boolean;
   onClosed: () => void;
 }) {
   const [closing, setClosing] = useState(false);
-  useEffect(() => {
-    if (closed) setClosing(true);
-  }, [closed]);
   const dismiss = useCallback(() => (dirty ? onClosed() : setClosing(true)), [dirty, onClosed]);
   return (
     <RisingCard closing={closing} onClosed={onClosed} onDismiss={dismiss}>

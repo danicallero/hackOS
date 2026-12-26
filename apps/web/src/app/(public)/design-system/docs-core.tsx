@@ -15,6 +15,12 @@ import { FieldRow, FormRowsVariant } from "@/components/common/form-rows";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
 import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
+import {
+  ListPreview,
+  PREVIEW_INLINE,
+  PREVIEWED_ROW,
+  usePreviewRow,
+} from "@/components/common/list-preview";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageHeader } from "@/components/common/page-header";
@@ -50,6 +56,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { matchesSearch } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { BUTTON_ANATOMY } from "./button-anatomy";
 import { useDemoRows } from "./demo-rows";
 import { Field } from "./doc-field";
@@ -92,7 +99,7 @@ function usePeopleTable({ phone = false } = {}) {
     columns,
     getRowId: (person: SamplePerson) => person.id,
     rowName: (person: SamplePerson) => person.name,
-    empty: { title: t("designSystemSampleEmpty"), art: "people" as const },
+    empty: { title: t("designSystemSampleEmpty"), art: "contacts" as const },
     renderMobileRow: narrow
       ? (person: SamplePerson) => (
           <PageRow
@@ -179,7 +186,7 @@ function EditableTableDemo() {
       data={rows}
       getRowId={(person) => person.id}
       rowName={(person) => person.name}
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
       rowActions={(person) => [
         {
           id: "remove",
@@ -193,7 +200,6 @@ function EditableTableDemo() {
         <TableAddRow
           label={t("addAction")}
           colSpan={3}
-          empty={rows.length === 0}
           onClick={() =>
             setRows((current) => [
               ...current,
@@ -242,7 +248,7 @@ function TableStates() {
           skeletonMeta
           error={
             failed
-              ? { title: t("couldNotLoadPeople"), cause: UNAVAILABLE, onRetry: retry }
+              ? { title: t("couldNotLoadDirectory"), cause: UNAVAILABLE, onRetry: retry }
               : undefined
           }
         />
@@ -290,7 +296,7 @@ function RemoveInMenu({ exposed = false }: { exposed?: boolean }) {
       data={rows}
       getRowId={(person) => person.id}
       rowName={(person) => person.name}
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
       rowControl={
         exposed
           ? {
@@ -744,6 +750,27 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
   );
 }
 
+function PageRowStatusGuideline({ apart }: { apart: boolean }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(true);
+  const status = <PersonStatus confirmed />;
+  return (
+    <div className="min-w-0 flex-1 border-y">
+      <PageRow
+        href={null}
+        title="Ada Lovelace"
+        status={apart ? status : undefined}
+        actions={
+          <>
+            {!apart && status}
+            <Switch aria-label={t("open")} checked={open} onCheckedChange={setOpen} />
+          </>
+        }
+      />
+    </div>
+  );
+}
+
 export const PAGE_ROW_DOC: ComponentDoc = {
   purpose: "dsDocPageRowPurpose",
   usage: "dsDocPageRowUsage",
@@ -791,6 +818,10 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageRowDo1", demo: <PageRowGuideline linked /> },
       dont: { text: "dsDocPageRowDont1", demo: <PageRowGuideline linked={false} /> },
+    },
+    {
+      do: { text: "dsDocPageRowDo2", demo: <PageRowStatusGuideline apart /> },
+      dont: { text: "dsDocPageRowDont2", demo: <PageRowStatusGuideline apart={false} /> },
     },
   ],
   related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
@@ -848,7 +879,7 @@ function RecordFieldsGuideline({ complete }: { complete: boolean }) {
           </KeyFacts>
         }
       />
-      <PropertyList title={t("designSystemSampleProperties")} fold={false}>
+      <PropertyList title={t("propertiesTitle")} fold={false}>
         {complete && (
           <TextProperty
             label={t("name")}
@@ -1056,6 +1087,71 @@ export const SPLIT_VIEW_DOC: ComponentDoc = {
   related: ["data-table", "list-toolbar", "record-layout", "empty-state"],
 };
 
+function PreviewPersonRow({ person }: { person: SamplePerson }) {
+  const { t } = useLocale();
+  const preview = usePreviewRow(person.id);
+  return (
+    <li {...preview} className={cn("list-row", PREVIEWED_ROW)}>
+      <Link
+        href={designSystemHref("record")}
+        className="row-target flex min-h-10 flex-col justify-center py-2"
+      >
+        <span className="type-label">{person.name}</span>
+        <span className={cn("type-meta", PREVIEW_INLINE)}>
+          {t(SAMPLE_ROLE_LABELS[person.role])}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function ListPreviewDemo() {
+  const { t } = useLocale();
+  const people = SAMPLE_PEOPLE.slice(0, 4);
+  return (
+    <ListPreview
+      label={t("designSystemSamplePeople")}
+      items={people}
+      getKey={(person) => person.id}
+      header={t("name")}
+      title={(person) => person.name}
+      renderPreview={(person) => (
+        <PropertyList title={person.name} fold={false}>
+          <Property label={t("email")}>{person.email}</Property>
+          <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[person.role])}</Property>
+        </PropertyList>
+      )}
+    >
+      <ul className="divide-border divide-y">
+        {people.map((person) => (
+          <PreviewPersonRow key={person.id} person={person} />
+        ))}
+      </ul>
+    </ListPreview>
+  );
+}
+
+export const LIST_PREVIEW_DOC: ComponentDoc = {
+  purpose: "dsDocListPreviewPurpose",
+  usage: "dsDocListPreviewUsage",
+  accessibility: "dsDocListPreviewA11y",
+  preview: (
+    <Preview className="block">
+      <ListPreviewDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("label", "string", "dsPropListPreviewLabel"),
+    requiredProp("items", "readonly T[]", "dsPropListPreviewItems"),
+    requiredProp("getKey", "(item: T) => string", "dsPropListPreviewKey"),
+    requiredProp("header", "ReactNode", "dsPropListPreviewHeader"),
+    requiredProp("title", "(item: T) => ReactNode", "dsPropListPreviewTitle"),
+    requiredProp("renderPreview", "(item: T) => ReactNode", "dsPropListPreviewRender"),
+    requiredProp("children", "ReactNode", "dsPropListPreviewChildren"),
+  ],
+  related: ["split-view", "page-row", "record-layout", "property-list"],
+};
+
 function LiveConsoleDemo() {
   const { t } = useLocale();
   const [paused, setPaused] = useState(false);
@@ -1102,12 +1198,14 @@ function LiveConsoleDemo() {
       </LiveBar>
       <Lane className="pt-6">
         <LaneSection headingLevel={4} title={t("designSystemSampleAtDoor")} count={door.length}>
-          {door.length === 0 && <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />}
+          {door.length === 0 && (
+            <EmptyState art="queueGoToDoor" title={t("designSystemSampleDoorEmpty")} />
+          )}
           {rows(door, t("designSystemSampleFinish"), finish)}
         </LaneSection>
         <LaneSection headingLevel={4} title={t("judgingQueue")} count={queue.length}>
           {queue.length === 0 && (
-            <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
+            <EmptyState art="contacts" title={t("designSystemSampleQueueEmpty")} />
           )}
           {rows(queue, t("call"), move)}
         </LaneSection>
@@ -1715,7 +1813,7 @@ function InlineConfirmDemo({ variant }: { variant?: "bar" }) {
   if (rows.length === 0)
     return (
       <EmptyState
-        art="people"
+        art="contacts"
         title={t("designSystemSampleEmpty")}
         action={
           <Button variant="outline" onClick={() => setRows(SAMPLE_PEOPLE.slice(0, 2))}>

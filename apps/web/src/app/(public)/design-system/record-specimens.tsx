@@ -78,7 +78,7 @@ export function RecordSpecimen() {
           />
         }
         aside={
-          <PropertyList title={t("designSystemSampleProperties")}>
+          <PropertyList title={t("propertiesTitle")}>
             <TextProperty
               label={t("name")}
               value={name}
@@ -131,7 +131,7 @@ export function RecordSpecimen() {
           </PageSection>
         </TabsContent>
         <TabsContent value="activity">
-          <EmptyState art="history" title={t("designSystemSampleNoActivity")} />
+          <EmptyState art="clock" title={t("designSystemSampleNoActivity")} />
         </TabsContent>
       </RecordLayout>
     </Tabs>

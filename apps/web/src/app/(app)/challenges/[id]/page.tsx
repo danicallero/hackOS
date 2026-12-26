@@ -62,7 +62,7 @@ export default function ChallengeDetailPage() {
   if (!validId || shownError || !challenge) {
     return (
       <PageState
-        art={notFound ? "lost" : "warning"}
+        art={notFound ? "lost" : "unplugged"}
         title={t(notFound ? "challengeNotFoundTitle" : "couldNotLoadChallenge")}
         description={errorMsg || t("challengeNotLoadedDesc")}
         back={{ href: backHref, label: t("challenges") }}

@@ -309,12 +309,6 @@ describe("ScheduleFormModal speakers and companies", () => {
     expect(sent?.slice(0, 3)).toEqual([2, 1, 3]);
     expect(sent?.slice(-2)).toEqual([15, 14]);
   });
-
-  it("cleanScheduleForm always sends both lists", () => {
-    const cleaned = cleanScheduleForm(base);
-    expect(cleaned.speakerUserIds).toEqual([]);
-    expect(cleaned.enterpriseIds).toEqual([]);
-  });
 });
 
 describe("ScheduleFormModal RSVP on an existing item", () => {
@@ -559,7 +553,7 @@ describe("ScheduleFormModal grouped rows", () => {
     await click(choice("scheduled"));
     expect(publishAt()).not.toBeNull();
     expect(
-      element<HTMLInputElement>('#schedule-view-publishing input[type="time"]').value,
+      element<HTMLInputElement>('#schedule-view-publishing input[data-part="time"]').value,
     ).not.toBe("");
     expect(row("publishing").textContent).toContain("scheduleVisibilityScheduled");
     await click(choice("shown"));

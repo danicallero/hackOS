@@ -276,7 +276,9 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => {
       const caller = await callerScheduleAudiences(getRequestAuthorizationContext(req));
       // One query serves every caller with the same audience set.
-      const audienceKey = caller.isStaff ? "staff" : [...caller.audiences].sort().join(",");
+      const audienceKey = caller.isStaff
+        ? "staff"
+        : [...caller.audiences].sort((a, b) => a.localeCompare(b)).join(",");
       return {
         items: await sharedCache("content", `activities:${audienceKey}`, 15, () =>
           listScheduleForAudiences(caller),
@@ -458,12 +460,13 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: presenceScanBody,
         description:
-          "Log a door in/out scan (H24). Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Log a door in/out scan (H24). With expectedUserId, a badge that ended up with another person answers 409 badge_owner_mismatch and records nothing. Rate limited per staff user (#538, docs/rate-limiting.md).",
       },
     },
     async (req) =>
       presenceScan(actor(req.userId), {
         badgeId: req.body.badgeId,
+        expectedUserId: req.body.expectedUserId,
         kind: req.body.kind,
         scannedAt: req.body.scannedAt,
       }),

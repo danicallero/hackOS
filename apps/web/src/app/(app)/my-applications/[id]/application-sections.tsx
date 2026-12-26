@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FileLink } from "@/components/common/file-link";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonInline } from "@/components/common/skeletons";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { api } from "@/lib/api";
 import { applicantTimeline } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
@@ -101,7 +102,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   const { t } = useLocale();
   const entries = Object.entries(responses);
   if (entries.length === 0) {
-    return <EmptyState art="document" inline title={t("noAnswersSaved")} />;
+    return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   }
   return (
     <dl className="divide-y divide-border">
@@ -134,7 +135,7 @@ export function ApplicationAnswers({
   if (answered.length === 0) {
     return (
       <PageSection prominent title={title}>
-        <EmptyState art="document" inline title={t("noAnswersSaved")} />
+        <EmptyState art="list" inline title={t("noAnswersSaved")} />
       </PageSection>
     );
   }
@@ -219,6 +220,7 @@ function AnswerValue({
           className="text-primary underline underline-offset-4"
         >
           {text}
+          <NewTabNote />
         </a>
       ) : (
         text

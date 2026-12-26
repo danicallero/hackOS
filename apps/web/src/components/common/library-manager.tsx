@@ -7,25 +7,23 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
+import { useDuplicateReview } from "@/hooks/use-duplicate-review";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import type { MergeRequest, MergeValue } from "@/lib/library-merge";
 import { normalizeSearchText } from "@/lib/search-text";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { AlertModal } from "./alert-modal";
 import { ContextualError } from "./contextual-error";
+import { LibraryDuplicates } from "./library-duplicates";
 import { ListToolbar } from "./list-toolbar";
-import {
-  answersMoveLabel,
-  MergeDialog,
-  type MergeRequest,
-  MergeSelectionButton,
-  type MergeValue,
-} from "./merge-dialog";
+import { answersMoveLabel, MergeDialog, MergeSelectionButton } from "./merge-dialog";
 import { RowActions } from "./row-actions";
+import { SkeletonRegion, SkeletonRows } from "./skeletons";
 
 export function LibraryManager({
   libraryId,
@@ -54,10 +52,15 @@ export function LibraryManager({
   useEffect(() => onDirtyChange?.(Object.keys(names).length > 0), [names, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   const items = catalogue.data?.items ?? [];
+  const duplicates = useDuplicateReview(managePath, catalogue.data?.items ?? null, refresh, {
+    enabled: Boolean(libraryId),
+  });
   const selected = picked.filter((id) => items.some((item) => item.id === id));
-  const filtered = items.filter((item) =>
-    normalizeSearchText(item.name).includes(normalizeSearchText(query)),
-  );
+  // One wait for both, so the suggestions never push values already on screen.
+  const reading = catalogue.loading || duplicates.loading;
+  const filtered = reading
+    ? []
+    : items.filter((item) => normalizeSearchText(item.name).includes(normalizeSearchText(query)));
   function refresh() {
     // The pickers of this question read the same library.
     expireServerStatePrefix(["form-library", libraryId ?? ""]);
@@ -125,6 +128,7 @@ export function LibraryManager({
       await api.post(managePath, { merge: { sourceIds, targetId: target.id } });
       forget(sourceIds);
       setSelected([]);
+      if (duplicates.request) duplicates.onMerged(sourceIds);
       toast.success(t("libraryValuesMerged"), { compactTitle: t("mergeAction") });
     } finally {
       refresh();
@@ -176,6 +180,7 @@ export function LibraryManager({
           ),
         }}
       />
+      <LibraryDuplicates duplicates={duplicates} listed={catalogue.data !== null} />
       {query.trim() &&
         !items.some((item) => normalizeSearchText(item.name) === normalizeSearchText(query)) && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => void addValue()}>
@@ -250,7 +255,12 @@ export function LibraryManager({
             />
           </div>
         ))}
-        {!filtered.length && (
+        {reading && (
+          <SkeletonRegion className="px-3">
+            <SkeletonRows trailing />
+          </SkeletonRegion>
+        )}
+        {!reading && !filtered.length && (
           <EmptyState
             inline
             art={query ? "search" : "list"}
@@ -266,8 +276,12 @@ export function LibraryManager({
         )}
       </div>
       <MergeDialog
-        request={merging}
-        onClose={() => setMerging(null)}
+        request={duplicates.request ?? merging}
+        review={duplicates.review}
+        onClose={() => {
+          setMerging(null);
+          duplicates.close();
+        }}
         values={items}
         title={(count) => t("mergeValuesTitle", { count })}
         usageLabel={(item) => t("answersCount", { count: item.usage })}

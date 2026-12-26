@@ -9,6 +9,7 @@ import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
+import { InkContext, useWashInk } from "@/components/form-ink";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
@@ -42,6 +43,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import {
   type PersonSeed,
@@ -56,6 +58,7 @@ import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
@@ -122,6 +125,7 @@ export function PersonProfileScreen({
   const barTop = useBarTop();
   const sideRegion = useSideRegion();
   const dark = useColorScheme() === "dark";
+  const ink = useWashInk();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
@@ -158,7 +162,7 @@ export function PersonProfileScreen({
     setLoadError(null);
     const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch((cause) => {
       if (request === requestId.current) {
-        setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+        setLoadError(toError(cause));
       }
       return null;
     });
@@ -170,7 +174,7 @@ export function PersonProfileScreen({
       apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${id}`).catch((cause) => {
         const refused = cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
         if (!refused && request === requestId.current) {
-          setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+          setLoadError(toError(cause));
         }
         return null;
       });
@@ -212,7 +216,7 @@ export function PersonProfileScreen({
             : { status: "missing" },
         );
       } else {
-        const error = cause instanceof Error ? cause : new Error(String(cause));
+        const error = toError(cause);
         setLoadError(error);
         setState((current) => (current.status === "ready" ? current : { status: "error", error }));
       }
@@ -263,8 +267,7 @@ export function PersonProfileScreen({
     void run(kind, async () => {
       const updated = await apiFetch<DiaryEntry>(`/api/me/diary/${entry.id}`, {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        ...jsonBody(body),
       });
       setEntry(updated);
       void haptic("selection");
@@ -416,7 +419,7 @@ export function PersonProfileScreen({
                       alignItems: "center",
                       flexDirection: "row",
                       gap: space.xs,
-                      height: MIN_TARGET,
+                      minHeight: MIN_TARGET,
                       paddingHorizontal: 11,
                     }}
                   >
@@ -424,10 +427,14 @@ export function PersonProfileScreen({
                       accessible={false}
                       name={entry.note ? "note.text" : "square.and.pencil"}
                       size={20}
-                      tintColor={colors.secondaryLabel}
+                      tintColor={colors.washSecondaryLabel}
                     />
                     <Text
-                      style={{ ...type.subhead, color: colors.secondaryLabel, fontWeight: "600" }}
+                      style={{
+                        ...type.subhead,
+                        color: colors.washSecondaryLabel,
+                        fontWeight: "600",
+                      }}
                     >
                       {t("diaryNote")}
                     </Text>
@@ -486,9 +493,11 @@ export function PersonProfileScreen({
                           accessible={false}
                           name="bell"
                           size={15}
-                          tintColor={colors.secondaryLabel}
+                          tintColor={colors.washSecondaryLabel}
                         />
-                        <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
+                        <Text
+                          style={{ ...type.subhead, color: colors.washSecondaryLabel, flex: 1 }}
+                        >
                           {helper.challenges.map((challenge) => challenge.name).join(", ")}
                         </Text>
                       </View>
@@ -502,12 +511,12 @@ export function PersonProfileScreen({
                             language={language}
                           />
                         </View>
-                        <Text style={{ ...type.footnote, color: colors.tertiaryLabel }}>
+                        <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
                           {t("helpScheduleNote")}
                         </Text>
                       </>
                     ) : (
-                      <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
+                      <Text style={{ ...type.subhead, color: colors.washSecondaryLabel }}>
                         {t("helpScheduleEmpty")}
                       </Text>
                     )}
@@ -588,7 +597,9 @@ export function PersonProfileScreen({
               paddingRight: side.right,
             }}
           >
-            <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+            <InkContext.Provider value={ink}>
+              <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+            </InkContext.Provider>
           </View>
         </ProfilePage>
       ) : (

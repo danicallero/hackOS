@@ -6,7 +6,7 @@ jest.mock("@/components/system-blur", () => ({ SystemBlur: () => null }));
 jest.mock("@/components/filter-menu", () => ({ FilterMenu: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: async () => ({ byRole: [] }) }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => {
   const t = (key: string) => key;
   return { useLocale: () => ({ t }) };

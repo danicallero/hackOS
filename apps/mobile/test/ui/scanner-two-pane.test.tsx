@@ -20,7 +20,7 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,
   isRealLiquidGlassAvailable: () => false,
 }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 
 let mockMounts = 0;
 let mockUnmounts = 0;
@@ -44,14 +44,14 @@ jest.mock("@/components/QrCamera", () => ({
 }));
 jest.mock("@/components/people-directory-screen", () => ({
   PeopleDirectoryScreen: (props: {
-    embedded?: boolean;
+    pane?: "drawn" | "native";
     onClose?: () => void;
     onSelect?: (person: { userId: number }) => void;
   }) => {
     const { Text: RNText } = require("react-native");
     return (
       <>
-        <RNText>{props.embedded ? "finder-overlay" : "finder-route"}</RNText>
+        <RNText>{props.pane ? "finder-overlay" : "finder-route"}</RNText>
         <RNText onPress={() => props.onSelect?.({ userId: 8 })}>pick-eight</RNText>
         <RNText onPress={props.onClose}>close-finder</RNText>
       </>

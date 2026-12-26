@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -332,11 +333,11 @@ for (const tab of [
     if (tab === "dates") {
       await panel.getByRole("button", { name: "Project submissions close" }).click();
       await panel.getByText("Choose date and time", { exact: true }).click();
-      await expect(panel.locator("input[type=time]")).toHaveValue("09:00");
+      await expect(panel.locator("input[data-part=time]")).toHaveValue("09:00");
     }
     if (tab === "notifications") {
       await panel
-        .getByRole("button", { name: new RegExp(`^${webEn.liveActivityKindDeadline}`) })
+        .getByRole("button", { name: new RegExp(`^${commonEn.liveActivityKindDeadline}`) })
         .click();
       await expect(panel.getByLabel(webEn.liveActivityTimingDeadlineClosing)).toHaveValue("15");
     }
@@ -387,7 +388,7 @@ for (const [tab, inputLabel] of [
     if (tab === "venue") expect(body.venueName).toBe("Edited caption");
     if (tab === "wallet") expect(body.passFieldLabels.participant).toBe("Edited caption");
     await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(
-      webEn.saved,
+      commonEn.saved,
     );
     await expect(saveBar).toHaveCount(0);
   });
@@ -603,6 +604,8 @@ test("Wallet keeps edits and saves again after a partial save failure", async ({
   fail = false;
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("main").last().getByRole("alert")).toHaveCount(0);
-  await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(webEn.saved);
+  await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(
+    commonEn.saved,
+  );
   await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
 });

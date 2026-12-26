@@ -32,7 +32,10 @@ export function Logo({
   // A small tile keeps a thin margin so the logo is not shrunk to a speck.
   const large = size >= 64 && !flat;
   const margin = large ? 28 : Math.round(size * 0.16);
-  const ground = dark && profile.logoNegativeUrl ? colors.elevatedSurface : colors.accentText;
+  const [ground, standIn] =
+    dark && profile.logoNegativeUrl
+      ? [colors.elevatedSurface, colors.secondaryLabel]
+      : [colors.accentText, colors.onLogoPlate];
   return (
     <View
       style={{
@@ -67,7 +70,7 @@ export function Logo({
           <SymbolView
             name="building.2"
             size={Math.round(size * 0.54)}
-            tintColor={colors.tertiaryLabel}
+            tintColor={standIn}
             accessible={false}
           />
         </Animated.View>

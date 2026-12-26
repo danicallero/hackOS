@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
+import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -11,17 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
-
-export interface MergeValue {
-  id: number;
-  name: string;
-  /** What a merge would move away from this value. */
-  usage: number;
-}
-
-export interface MergeRequest {
-  ids: readonly number[];
-}
+import type { DuplicateReview, MergeRequest, MergeValue } from "@/lib/library-merge";
 
 /** `moveLabel` of the libraries whose usage is answers. */
 export function answersMoveLabel(
@@ -50,6 +42,42 @@ export function MergeSelectionButton({
   );
 }
 
+function ReviewPosition({
+  review: { position, total, onMove },
+  disabled,
+}: {
+  review: DuplicateReview;
+  disabled: boolean;
+}) {
+  const { t } = useLocale();
+  if (total < 2) return null;
+  const first = disabled || position === 0;
+  const last = disabled || position === total - 1;
+  return (
+    <div className="flex items-center gap-2">
+      <span role="status" className="type-meta mr-auto tabular-nums">
+        {t("duplicateGroupOf", { position: position + 1, total })}
+      </span>
+      <IconButton
+        variant="outline"
+        label={t("previous")}
+        aria-disabled={first}
+        onClick={() => first || onMove(position - 1)}
+      >
+        <CaretLeftIcon aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        variant="outline"
+        label={t("next")}
+        aria-disabled={last}
+        onClick={() => last || onMove(position + 1)}
+      >
+        <CaretRightIcon aria-hidden="true" />
+      </IconButton>
+    </div>
+  );
+}
+
 function mostUsed<T extends MergeValue>(values: readonly T[]): T | undefined {
   return values.reduce<T | undefined>(
     (best, value) => (best && best.usage >= value.usage ? best : value),
@@ -67,6 +95,7 @@ export function MergeDialog<T extends MergeValue>({
   moveLabel,
   errorMessage,
   onMerge,
+  review,
 }: {
   /** The values it opens with; with fewer than two it offers a search for the others. */
   request: MergeRequest | null;
@@ -79,6 +108,8 @@ export function MergeDialog<T extends MergeValue>({
   moveLabel: (sources: readonly T[], target: T) => string;
   errorMessage: string;
   onMerge: (target: T, sources: readonly T[]) => Promise<unknown>;
+  /** Set while the request is a suggested group. */
+  review?: DuplicateReview;
 }) {
   const { t } = useLocale();
   const messageId = useId();
@@ -87,36 +118,43 @@ export function MergeDialog<T extends MergeValue>({
   const [added, setAdded] = useState<readonly number[]>([]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"merge" | "dismiss" | null>(null);
   // The last request stays on screen while the dialog leaves.
   if (request && request !== shown) {
     setShown(request);
-    setAdded([]);
+    setAdded(request.suggested ? request.ids : []);
     setChosen(null);
     setError(null);
   }
 
-  const selected = [...(shown?.ids ?? []), ...added].flatMap(
+  const fixed = shown && !shown.suggested ? shown.ids : [];
+  const selected = [...fixed, ...added].flatMap(
     (id) => values.find((value) => value.id === id) ?? [],
   );
   const target = selected.find((value) => value.id === chosen) ?? mostUsed(selected);
   const sources = selected.filter((value) => value !== target);
-  const searching = (shown?.ids.length ?? 0) < 2 || selected.length < 2;
+  const searching = fixed.length < 2 || selected.length < 2;
 
   async function merge() {
     if (!target || sources.length === 0) {
       setError(t("mergeNeedsAnother"));
       return;
     }
-    setPending(true);
+    await run("merge", errorMessage, async () => {
+      await onMerge(target, sources);
+      if (!review) onClose();
+    });
+  }
+
+  async function run(action: "merge" | "dismiss", failure: string, work: () => Promise<unknown>) {
+    setPending(action);
     setError(null);
     try {
-      await onMerge(target, sources);
-      onClose();
+      await work();
     } catch (cause) {
-      setError(apiErrorText(cause, t, errorMessage));
+      setError(apiErrorText(cause, t, failure));
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -128,10 +166,25 @@ export function MergeDialog<T extends MergeValue>({
       description={t("mergeWhichStays")}
       cancelLabel={t("cancel")}
       confirmLabel={t("mergeAction")}
-      pending={pending}
+      pending={pending === "merge"}
+      busy={pending === "dismiss"}
       onConfirm={() => void merge()}
+      secondaryAction={
+        review && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending !== null}
+            loading={pending === "dismiss"}
+            onClick={() => void run("dismiss", t("couldNotDismissDuplicates"), review.onDismiss)}
+          >
+            {t("notDuplicates")}
+          </Button>
+        )
+      }
     >
       <div className="space-y-3">
+        {review && <ReviewPosition review={review} disabled={pending !== null} />}
         <RadioGroup
           label={t("mergeWhichStays")}
           value={target?.id ?? null}
@@ -139,7 +192,7 @@ export function MergeDialog<T extends MergeValue>({
             setChosen(id);
             setError(null);
           }}
-          disabled={pending}
+          disabled={pending !== null}
           className="max-h-[min(20rem,40dvh)] overflow-y-auto"
         >
           {selected.map((value) => (
@@ -162,7 +215,7 @@ export function MergeDialog<T extends MergeValue>({
                   variant="ghost"
                   size="icon-xs"
                   className={added.includes(value.id) ? undefined : "invisible"}
-                  disabled={pending || !added.includes(value.id)}
+                  disabled={pending !== null || !added.includes(value.id)}
                   label={t("removeItemLabel", { name: value.name })}
                   onClick={() => {
                     setAdded(added.filter((id) => id !== value.id));
@@ -188,7 +241,7 @@ export function MergeDialog<T extends MergeValue>({
             getId={(value) => value.id}
             getLabel={(value) => value.name}
             placeholder={t("mergeAddValue")}
-            disabled={pending}
+            disabled={pending !== null}
             aria-describedby={error ? messageId : undefined}
             aria-invalid={(error !== null && selected.length < 2) || undefined}
           />

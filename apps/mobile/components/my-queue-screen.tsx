@@ -1,5 +1,6 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
   compareQueueEntries,
   QUEUE_CARD_STEPS,
@@ -7,16 +8,18 @@ import {
   type QueueStep,
   queueStepOf,
 } from "@hackos/shared/queue-ladder";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { EmptyArt } from "@/components/empty-art";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { EmptyState } from "@/components/native-ui";
 import { RowList } from "@/components/page-section";
 import { QueueRow, QueueRowsSkeleton } from "@/components/queue-row";
 import { QueueTutorial } from "@/components/queue-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { type RevealController, RevealOverlay, WalletCircle } from "@/components/reveal-overlay";
+import { type RevealController, RevealOverlay } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { apiFetch } from "@/lib/api";
@@ -154,6 +157,7 @@ export default function QueueScreen({
     <>
       <ScrollView
         ref={listRef}
+        testID="queue-list"
         {...trueTop.scrollProps}
         bounces={false}
         onScroll={(event) => {
@@ -166,7 +170,6 @@ export default function QueueScreen({
         contentContainerStyle={{
           flexGrow: 1,
           gap: space.xl,
-          justifyContent: empty ? "center" : undefined,
           paddingBottom: insets.bottom + space.xl,
           paddingTop: contentTopInset + space.sm,
           ...readable.content,
@@ -183,9 +186,15 @@ export default function QueueScreen({
         {empty ? (
           <EmptyState
             icon="list.number"
+            art="queue"
             title={t("queueEmptyTitle")}
             description={t("queueEmpty")}
           />
+        ) : null}
+        {items[0] ? (
+          <View style={{ alignItems: "center" }}>
+            <EmptyArt kind={QUEUE_ART[items[0].step]} />
+          </View>
         ) : null}
         {cards.length > 0 ? (
           <View style={{ gap: space.md }}>
@@ -216,7 +225,6 @@ export function QueueReveal({
   reveal: RevealController;
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {
-  const _router = useRouter();
   const { t } = useLocale();
   const [helpRequest, setHelpRequest] = useState(0);
   const [atTop, setAtTop] = useState(true);
@@ -230,11 +238,11 @@ export function QueueReveal({
       trailingClose
       title={t("projectQueue")}
       accessory={
-        <WalletCircle
+        <GlassIconButton
           testID="queue-help"
-          symbol="questionmark.circle"
-          symbolSize={28}
-          label={t("queueHowItWorksTitle")}
+          icon="questionmark.circle"
+          iconSize={28}
+          accessibilityLabel={t("queueHowItWorksTitle")}
           onPress={() => setHelpRequest((count) => count + 1)}
         />
       }

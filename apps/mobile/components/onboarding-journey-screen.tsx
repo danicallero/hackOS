@@ -1,6 +1,6 @@
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
+import { withRequestTimeout } from "@hackos/shared/request-timeout";
 import { Image } from "expo-image";
-import * as Notifications from "expo-notifications";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -12,37 +12,35 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  AppState,
-  BackHandler,
-  Keyboard,
-  KeyboardAvoidingView,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AppState, BackHandler, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInLeft, FadeInRight, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { AuthLink } from "@/components/auth-ui";
 import { DietaryFields } from "@/components/dietary-fields";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
-import { SideBleed } from "@/components/side-bleed";
+import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { ApiError, apiFetch } from "@/lib/api";
 import { BRAND_EVENT_LOCKUP } from "@/lib/brand-artwork";
+import {
+  type DietaryDraft,
+  dietaryDraftFromMe,
+  isDietaryAnswered,
+  saveDietary,
+} from "@/lib/dietary";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
@@ -71,15 +69,11 @@ import {
   readLocalOnboarding,
   readOnboarding,
 } from "@/lib/onboarding-journey";
-import {
-  type DietaryDraft,
-  dietaryDraftFromMe,
-  isDietaryAnswered,
-  saveDietary,
-} from "@/lib/profile-tasks";
-import { registerForPushNotifications } from "@/lib/push";
+import { notificationPermission, registerForPushNotifications } from "@/lib/push";
 import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
+import { toError } from "@/lib/to-error";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
+import { useEndAboveKeyboard, useKeyboardOpen } from "@/lib/use-keyboard-open";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -162,7 +156,7 @@ export default function OnboardingJourneyScreen() {
       );
       setQueue(journeySteps(journey, me, local));
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to load"));
+      setError(toError(cause));
     }
   }, [me, decided]);
 
@@ -209,6 +203,7 @@ export default function OnboardingJourneyScreen() {
 
   const wash = step ? WASH[step] : "talk";
   const page = {
+    wash,
     dragging,
     decided,
     deferrable,
@@ -276,6 +271,7 @@ export default function OnboardingJourneyScreen() {
 const PhaseFractionContext = createContext<(fraction: number | null) => void>(() => {});
 
 const PageContext = createContext<{
+  wash: string;
   mentorOptOut: boolean;
   deferrable: ReadonlySet<OnboardingStep>;
   dragging: boolean;
@@ -298,16 +294,20 @@ interface DockAction {
 
 type StepData = ReturnType<typeof useStepData>;
 
+/** How long the notifications step waits for the phone to register before it goes on without it. */
+const REGISTRATION_WAIT_MS = 5000;
+
 /** What the steps need is read as soon as the queue is known, so a step arrives filled in. */
 function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   const { me } = useMeContext();
   const meId = me?.id;
   const wants = (name: JourneyStep) => queue?.includes(name) ?? false;
-  const { intolerances } = useFoodIntolerances(wants("dietary") || wants("dietary_review"));
+  const catalog = useFoodIntolerances(wants("dietary") || wants("dietary_review"));
   const rsvps = useRsvps(wants("rsvp") ? (meId ?? null) : null);
   const preferences = useNotificationPreferences();
   const [deviceChecked, setDeviceChecked] = useState(false);
   const [pushAllowed, setPushAllowed] = useState(false);
+  const [checking, setChecking] = useState(false);
   const loadPreferences = preferences.load;
   const asksNotifications = wants("notifications");
   const onNotifications = step === "notifications";
@@ -315,16 +315,23 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   // Registering may prompt for permission, which waits for the step that explains it.
   const checkDevice = useCallback(async () => {
     if (meId === undefined) return;
-    if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
-      return;
+    setChecking(true);
+    let allowed = false;
+    const register = async () => {
+      allowed = (await notificationPermission({ prompt: onNotifications })) === "granted";
+      if (!allowed) return;
+      await withRequestTimeout(REGISTRATION_WAIT_MS, null, () =>
+        registerForPushNotifications(meId),
+      );
+    };
     // A read already under way may predate the registration, so let it end and read again.
-    await Promise.all([
-      registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined),
-      loadPreferences(),
-    ]);
-    setPushAllowed((await Notifications.getPermissionsAsync()).status === "granted");
-    await loadPreferences();
-    setDeviceChecked(true);
+    await Promise.all([register().catch(() => undefined), loadPreferences()]);
+    if (onNotifications || allowed) {
+      setPushAllowed(allowed);
+      await loadPreferences();
+      setDeviceChecked(true);
+    }
+    setChecking(false);
   }, [meId, onNotifications, loadPreferences]);
   useEffect(() => {
     if (asksNotifications) void checkDevice();
@@ -338,25 +345,7 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
     });
     return () => subscription.remove();
   }, [refused, checkDevice]);
-  return { intolerances, rsvps, preferences, deviceChecked, pushAllowed, checkDevice };
-}
-
-function useKeyboardOpen() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const ios = process.env.EXPO_OS === "ios";
-    const shown = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () =>
-      setOpen(true),
-    );
-    const hidden = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () =>
-      setOpen(false),
-    );
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
-  return open;
+  return { catalog, rsvps, preferences, deviceChecked, checking, pushAllowed, checkDevice };
 }
 
 /** Disabled until the step can be finished; the postpone link hides while typing. */
@@ -471,71 +460,77 @@ function Lead({ text }: { text: MessageKey }) {
 function StepPage({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   const page = useContext(PageContext);
   const readable = useParticipantLayout("form", true);
+  const bleed = useScrollBleed();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const typing = useKeyboardOpen();
-  // The only typed field closes its step, so the end of the page is where it is.
-  useEffect(() => {
-    if (!typing) return;
-    const shown = Keyboard.addListener("keyboardDidShow", () => scroll.current?.scrollToEnd());
-    scroll.current?.scrollToEnd();
-    return () => shown.remove();
-  }, [typing]);
+  const onLayout = useEndAboveKeyboard(scroll);
+  const [dockHeight, setDockHeight] = useState(0);
   if (!page) return null;
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <ScrollView
-        ref={scroll}
-        scrollEnabled={!page.dragging}
-        alwaysBounceVertical={false}
-        contentInsetAdjustmentBehavior="never"
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          gap: space.xxl,
-          ...readable.content,
-          paddingBottom: space.xxl,
-          paddingTop: insets.top + space.lg,
-        }}
-      >
-        <DriftingSymbol name={page.symbol} top={insets.top + 8} />
-        <EventLockup />
-        <Animated.View
-          entering={(page.forward ? FadeInRight : FadeInLeft).duration(320)}
-          style={{ gap: space.xxl }}
+    <KeyboardRoomView rest={Math.max(space.lg, insets.bottom) - space.sm} style={{ flex: 1 }}>
+      {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
+      <View style={{ flex: 1 }}>
+        <ScrollView
+          testID="onboarding-step"
+          ref={scroll}
+          onLayout={onLayout}
+          scrollEnabled={!page.dragging}
+          alwaysBounceVertical={false}
+          contentInsetAdjustmentBehavior="never"
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          style={bleed.scroll}
+          contentContainerStyle={{
+            gap: space.xxl,
+            ...bleed.column(readable.content),
+            paddingBottom: dockClearance(dockHeight),
+            paddingTop: insets.top + space.lg,
+          }}
         >
-          <Text
-            accessibilityRole="header"
-            selectable
-            style={{
-              color: colors.onBackdrop,
-              fontSize: type.largeTitle.fontSize,
-              fontWeight: "700",
-            }}
+          <DriftingSymbol name={page.symbol} top={insets.top + 8} />
+          <EventLockup />
+          <Animated.View
+            entering={(page.forward ? FadeInRight : FadeInLeft).duration(320)}
+            style={{ gap: space.xxl }}
           >
-            {page.title}
-          </Text>
-          {page.progress}
-          {children}
-        </Animated.View>
-      </ScrollView>
-      <View
-        style={{
-          ...readable.content,
-          gap: space.xs,
-          paddingBottom: typing ? space.sm : Math.max(space.lg, insets.bottom),
-          paddingTop: space.sm,
-        }}
-      >
-        {actions}
+            <Text
+              testID="onboarding-title"
+              accessibilityRole="header"
+              selectable
+              dynamicTypeRamp="largeTitle"
+              style={{
+                color: colors.onBackdrop,
+                fontSize: type.largeTitle.fontSize,
+                fontWeight: "700",
+              }}
+            >
+              {page.title}
+            </Text>
+            {page.progress}
+            {children}
+          </Animated.View>
+        </ScrollView>
+        <FloatingDock
+          wash={page.wash}
+          height={dockHeight}
+          onHeight={setDockHeight}
+          style={{
+            ...readable.content,
+            gap: space.xs,
+            paddingBottom: space.sm,
+            paddingTop: space.sm,
+          }}
+        >
+          {actions}
+        </FloatingDock>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardRoomView>
   );
 }
 
 function EventLockup() {
   const { source, width, height, label } = BRAND_EVENT_LOCKUP;
-  const tall = 20;
+  const tall = 32;
   return (
     <Image
       accessibilityLabel={label}
@@ -660,12 +655,10 @@ function Points({ children }: { children: ReactNode }) {
 
 function Why({
   points,
-  note,
   choices,
   actions,
 }: {
   points: { icon: SymbolViewProps["name"]; title: MessageKey; body: MessageKey }[];
-  note?: ReactNode;
   choices: ReactNode;
   actions: ReactNode;
 }) {
@@ -682,7 +675,6 @@ function Why({
           />
         ))}
       </Points>
-      {note}
       <Choices>{choices}</Choices>
     </StepPage>
   );
@@ -702,9 +694,9 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
     case "mentor_profile":
       return <MentorStep onDone={onDone} />;
     case "rsvp":
-      return <RsvpStep onDone={onDone} />;
+      return <RsvpStep onDone={onDone} onLeave={onLeave} />;
     case "notifications":
-      return <NotificationsStep onDone={onDone} />;
+      return <NotificationsStep onDone={onDone} onLeave={onLeave} />;
     default:
       return <Intro steps={[]} onStart={onLeave} onLater={onLeave} />;
   }
@@ -716,6 +708,15 @@ const ANSWERED = { complete: "completed", skip: "skipped", decline: "declined" }
 function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typeof ANSWERED) {
   if (!answered) return true;
   return action !== "skip" && answered !== ANSWERED[action];
+}
+
+/** Already decided elsewhere (409), or switched off meanwhile (404): nothing left to ask, move on. */
+async function decideOnce(...decision: Parameters<typeof decideStep>) {
+  try {
+    await decideStep(...decision);
+  } catch (cause) {
+    if (!(cause instanceof ApiError && (cause.status === 409 || cause.status === 404))) throw cause;
+  }
 }
 
 function useDecide(step: OnboardingStep, onDone: () => void) {
@@ -732,10 +733,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      // Already decided elsewhere (the web, another phone): the answer stands, move on.
-      if (cause instanceof ApiError && cause.status === 409) {
-        onDone();
-      } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      setError(toError(cause));
     } finally {
       setBusy(false);
     }
@@ -749,7 +747,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
           disabled: busy,
           onPress: () =>
             void run(async () => {
-              if (!decided?.has(step)) await decideStep(step, "defer");
+              if (!decided?.has(step)) await decideOnce(step, "defer");
             }),
         }
       : undefined,
@@ -757,7 +755,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       run(async () => {
         await before?.();
         const answered = decided?.get(step);
-        if (changesAnswer(answered, action)) await decideStep(step, action);
+        if (changesAnswer(answered, action)) await decideOnce(step, action);
         decided?.set(step, ANSWERED[action]);
         if (!me) return;
         if (step === "notifications") await markDeviceStep(me.id, "notifications");
@@ -771,10 +769,23 @@ function Failure({ error }: { error: Error | null }) {
   return error ? <RequestFeedback error={error} /> : null;
 }
 
+/** Without the list, someone with intolerances could not mark theirs or see what they said. */
+function CatalogFeedback() {
+  const catalog = useContext(PageContext)?.data.catalog;
+  if (!catalog || catalog.intolerances.length > 0) return null;
+  return (
+    <RequestFeedback
+      loading={catalog.loading}
+      error={catalog.error}
+      onRetry={() => void catalog.reload()}
+    />
+  );
+}
+
 function DietaryStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const { me, refetch } = useMeContext();
-  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
+  const intolerances = useContext(PageContext)?.data.catalog.intolerances ?? [];
   const [dietary, setDietary] = useState<DietaryDraft | null>(() =>
     me ? dietaryDraftFromMe(me) : null,
   );
@@ -801,6 +812,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
       }
     >
       <Lead text="onboardingDietaryLead" />
+      {dietary.noRestrictions ? null : <CatalogFeedback />}
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
     </StepPage>
   );
@@ -810,7 +822,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
+  const intolerances = useContext(PageContext)?.data.catalog.intolerances ?? [];
   const ink = useInk();
   const [changing, setChanging] = useState(false);
   if (!me) return null;
@@ -840,6 +852,7 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
       }
     >
       <Lead text="onboardingDietaryLead" />
+      {draft.intolerances.length > 0 ? <CatalogFeedback /> : null}
       <Points>
         {sections.map((section) => (
           <View key={section.title ?? "none"} style={{ gap: space.xs }}>
@@ -887,15 +900,19 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
   const decide = useDecide("networking", onDone);
   const [choice, setChoice] = useState<"share" | "decline" | null>(null);
   const opened = useRef(false);
-  // Back from the editor: a shared profile is the opt-in.
+  // Back from the editor: a shared profile is the opt-in, and one left unshared is not taking
+  // part, so Continue goes on instead of opening the editor again.
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
-      return afterReturn(() =>
-        fetchNetworkingProfile().then((profile) => {
+      return afterReturn(() => {
+        // Read once per visit: what is chosen here afterwards is the person's.
+        opened.current = false;
+        return fetchNetworkingProfile().then((profile) => {
           if (profile.directoryVisible) void decide.answer("complete");
-        }),
-      );
+          else setChoice("decline");
+        });
+      });
     }, [decide.answer]),
   );
   return (
@@ -906,18 +923,9 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
           title: "publicProfileWhy1Title",
           body: attendsAsParticipant(me) ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest",
         },
-        {
-          icon: "person.crop.circle",
-          title: "publicProfileWhy2Title",
-          body: "publicProfileWhy2Body",
-        },
+        { icon: "tv", title: "networkingNoticeScreensTitle", body: "publicProfileWhy2Body" },
         { icon: "hand.raised", title: "publicProfileWhy3Title", body: "publicProfileWhy3Body" },
       ]}
-      note={
-        <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
-          {t("publicProfileExplainScreensBody")}
-        </Text>
-      }
       choices={
         <>
           <ChoiceCard
@@ -944,7 +952,7 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
             onPress: () => {
               if (choice === "share") {
                 opened.current = true;
-                router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
+                router.push(NETWORKING_PROFILE_PATH);
                 return;
               }
               void decide.answer("decline", async () =>
@@ -1006,7 +1014,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
           />
           {optOut ? (
             <ChoiceCard
-              label={t("mentorDecline")}
+              label={t("onboardingNotTechnical")}
               consequence={t("mentorDeclineEffect")}
               selected={choice === "decline"}
               disabled={decide.busy}
@@ -1036,7 +1044,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-function RsvpStep({ onDone }: { onDone: () => void }) {
+function RsvpStep({ onDone, onLeave }: { onDone: () => void; onLeave: () => void }) {
   const { t } = useLocale();
   const rsvps = useContext(PageContext)?.data.rsvps;
   const decide = useDecide("rsvp", onDone);
@@ -1056,14 +1064,16 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
                 rsvps.changed ? rsvps.save() : Promise.resolve(),
               ),
           }}
-          later={decide.exit}
-        />
+          later={decide.exit ?? (!rsvps.data && rsvps.error ? { onPress: onLeave } : undefined)}
+        >
+          <Failure error={decide.error} />
+        </Dock>
       }
     >
       <Lead text="onboardingRsvpLead" />
       {!rsvps.data ? (
         <RequestFeedback
-          loading={rsvps.loading}
+          loading={rsvps.loading || !rsvps.error}
           error={rsvps.error}
           onRetry={() => void rsvps.load()}
         />
@@ -1072,22 +1082,28 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         items={rsvps.items}
         draft={rsvps.draft}
         disabled={decide.busy}
-        showTitle={false}
         setDraft={rsvps.setDraft}
       />
-      <Failure error={decide.error} />
     </StepPage>
   );
 }
 
-function NotificationsStep({ onDone }: { onDone: () => void }) {
+function NotificationsStep({ onDone, onLeave }: { onDone: () => void; onLeave: () => void }) {
   const data = useContext(PageContext)?.data;
-  return data ? <NotificationChoices data={data} onDone={onDone} /> : null;
+  return data ? <NotificationChoices data={data} onDone={onDone} onLeave={onLeave} /> : null;
 }
 
-function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => void }) {
+function NotificationChoices({
+  data,
+  onDone,
+  onLeave,
+}: {
+  data: StepData;
+  onDone: () => void;
+  onLeave: () => void;
+}) {
   const { t } = useLocale();
-  const { preferences, deviceChecked, pushAllowed, checkDevice } = data;
+  const { preferences, deviceChecked, checking, pushAllowed, checkDevice } = data;
   const prefs = preferences.prefs;
   // Another phone, or this one before the permission was refused, may still be registered:
   // without notifications here, the emails that replace them stay on.
@@ -1137,16 +1153,21 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
     challenge: t("notificationsChallenges"),
   };
   const later = decide.exit;
-  if (!prefs || !effective || !draft || !deviceChecked || phase === null)
+  if (!prefs || !effective || !draft || !deviceChecked || phase === null) {
+    const failed = deviceChecked && !preferences.loading && preferences.error !== null;
     return (
-      <StepPage key="loading" actions={<Dock later={later} />}>
+      <StepPage
+        key="loading"
+        actions={<Dock later={later ?? (failed ? { onPress: onLeave } : undefined)} />}
+      >
         <RequestFeedback
-          loading={preferences.loading}
+          loading={!failed}
           error={preferences.error}
           onRetry={() => void preferences.load()}
         />
       </StepPage>
     );
+  }
   if (phase === "phone")
     return (
       <StepPage
@@ -1202,7 +1223,9 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           onBack={
             phoneAlerts ? () => setPhase(liveActivitiesAvailable ? "live" : "phone") : undefined
           }
-        />
+        >
+          <Failure error={decide.error} />
+        </Dock>
       }
     >
       {phoneAlerts ? null : (
@@ -1210,6 +1233,7 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           <AuthLink
             role="button"
             label={t(pushAllowed ? "retry" : "mobileSurfaceOpenSettings")}
+            disabled={checking}
             onPress={() => void (pushAllowed ? checkDevice() : Linking.openSettings())}
           />
         </Section>
@@ -1227,7 +1251,6 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           </View>
         ))}
       </Section>
-      <Failure error={decide.error} />
     </StepPage>
   );
 }
@@ -1241,24 +1264,19 @@ function PhoneAlerts({
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Section title={t("onboardingPhoneAlerts")}>
-        {PHONE_CATEGORIES.map((category, position) => (
-          <View key={category}>
-            {position > 0 ? <Separator /> : null}
-            <ToggleRow
-              label={categoryTitle(category, t)}
-              value={preferences.enabledFor(category, "push")}
-              busy={preferences.savingKey === `${category}:push`}
-              onChange={(on) => void preferences.toggle(category, "push", on)}
-            />
-          </View>
-        ))}
-      </Section>
-      {preferences.actionError ? (
-        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
-      ) : null}
-    </>
+    <Section title={t("onboardingPhoneAlerts")}>
+      {PHONE_CATEGORIES.map((category, position) => (
+        <View key={category}>
+          {position > 0 ? <Separator /> : null}
+          <ToggleRow
+            label={categoryTitle(category, t)}
+            value={preferences.enabledFor(category, "push")}
+            busy={preferences.savingKey === `${category}:push`}
+            onChange={(on) => void preferences.toggle(category, "push", on)}
+          />
+        </View>
+      ))}
+    </Section>
   );
 }
 
@@ -1289,9 +1307,6 @@ function LiveActivitiesPhase() {
             onReorder={(order) => void kinds.reorder(order)}
           />
         </Section>
-      ) : null}
-      {kinds.actionError ? (
-        <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
       ) : null}
     </>
   );

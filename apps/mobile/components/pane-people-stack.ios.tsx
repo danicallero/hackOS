@@ -14,8 +14,6 @@ import { paneRootHeaderOptions } from "@/lib/screen-header-options";
 import { colors } from "@/theme/colors";
 import { PANE_BAR_INSET } from "@/theme/screen-title";
 
-export const NATIVE_PANE_STACK = true;
-
 const Stack = createNativeStackNavigator();
 
 /**
@@ -28,7 +26,6 @@ export function PanePeopleStack(props: PanePeopleStackProps) {
 }
 
 function NativePaneStack({
-  backLabel,
   children,
   onClose,
   onSelect,
@@ -78,9 +75,7 @@ function NativePaneStack({
             >
               {() => (
                 <PeopleDirectoryScreen
-                  backLabel={backLabel}
-                  embedded
-                  nativeHeader
+                  pane="native"
                   onSelect={onSelect}
                   requireBadge={requireBadge}
                 />

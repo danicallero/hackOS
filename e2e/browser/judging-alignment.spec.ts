@@ -1,3 +1,4 @@
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { expect, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
@@ -55,7 +56,9 @@ for (const layout of ["on", "off"]) {
       layout,
     );
     await page.goto("/judging");
-    await expect(page.getByRole("link", { name: "GitHub", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: `GitHub ${webEn.opensInNewTab}`, exact: true }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "6", exact: true }).click();
     const edges = await page.evaluate(() => {
       const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();

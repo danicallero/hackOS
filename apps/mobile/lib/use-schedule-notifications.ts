@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 
 import { apiFetch } from "./api";
 import { haptic } from "./haptics";
@@ -10,6 +13,7 @@ import {
 import {
   type NotificationPreferences,
   type NotificationPreferenceUpdate,
+  saveNotificationPreferences,
   withNotificationOverrides,
 } from "./notification-preferences";
 import type { ScheduleItem } from "./schedule";
@@ -25,14 +29,6 @@ import { useCachedApi } from "./use-cached-api";
 export { isEntrySubscribedFrom, itemCategory, kindCategory };
 
 export type CategoryState = "on" | "off" | "partial";
-
-function savePreferences(preferences: NotificationPreferenceUpdate[]) {
-  return apiFetch<NotificationPreferences>("/api/me/notification-preferences", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ preferences }),
-  });
-}
 
 interface PendingWrite {
   key: string;
@@ -67,12 +63,10 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
     { enabled: me !== null },
   );
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<Error | null>(null);
-  const retryAction = useRef<(() => Promise<void>) | null>(null);
+  const { t } = useLocale();
   const prefsRef = useRef<NotificationPreferences | null>(null);
   const pendingWritesRef = useRef<PendingWrite[]>([]);
   const processingWritesRef = useRef(false);
-  const failedActionRef = useRef<PendingWrite | null>(null);
 
   const setLocalPreferences = useCallback(
     (next: NotificationPreferences) => {
@@ -149,7 +143,7 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
         const pending = pendingWritesRef.current[0];
         setSavingKey(pending.key);
         try {
-          const serverPreferences = await savePreferences(pending.updates);
+          const serverPreferences = await saveNotificationPreferences(pending.updates);
           pendingWritesRef.current.shift();
           let next = serverPreferences;
           // A rapid second tap is already reflected locally. Reapply those
@@ -160,9 +154,6 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
           }
           setLocalPreferences(next);
           emitNotificationPreferenceChange(next);
-          if (pendingWritesRef.current.length === 0 && !failedActionRef.current) {
-            retryAction.current = null;
-          }
         } catch (cause) {
           pendingWritesRef.current.shift();
           let next = pending.previous;
@@ -171,27 +162,24 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
           }
           setLocalPreferences(next);
           emitNotificationPreferenceChange(next);
-          failedActionRef.current = pending;
-          retryAction.current = pending.retry;
-          setActionError(cause instanceof Error ? cause : new Error("Notification update failed"));
+          showFailure(cause, apiErrorText(cause, t, t("scheduleReminderError")), () => {
+            void pending.retry();
+          });
         }
       }
     } finally {
       processingWritesRef.current = false;
       setSavingKey(null);
     }
-  }, [setLocalPreferences]);
+  }, [setLocalPreferences, t]);
 
   const enqueueWrite = useCallback(
     (key: string, updates: NotificationPreferenceUpdate[], retry: () => Promise<void>) => {
       const current = prefsRef.current ?? prefs;
       if (!current) return;
-      failedActionRef.current = null;
-      retryAction.current = null;
       pendingWritesRef.current.push({ key, updates, previous: current, retry });
       setLocalPreferences(withNotificationOverrides(current, updates));
       setSavingKey(key);
-      setActionError(null);
       void drainWrites();
     },
     [drainWrites, prefs, setLocalPreferences],
@@ -252,10 +240,7 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
     [enqueueWrite, items, prefs],
   );
 
-  const retry = useCallback(() => {
-    if (retryAction.current) void retryAction.current();
-    else void load();
-  }, [load]);
+  const retry = useCallback(() => void load(), [load]);
 
   return {
     ready: Boolean(prefs),
@@ -265,7 +250,7 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
     toggleEntry,
     toggleCategory,
     savingKey,
-    error: loadError ?? actionError,
+    error: loadError,
     retry,
   };
 }

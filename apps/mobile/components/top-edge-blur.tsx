@@ -11,9 +11,10 @@ const BLUR_MASK =
   "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 50%, rgba(0,0,0,0) 100%)";
 const FIRM_MASK =
   "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%)";
-const FIRM_FADE = 24;
+export const EDGE_FADE = 24;
+const VEIL = 0.7;
 const firmMask = (height: number) =>
-  `linear-gradient(to bottom, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ${Math.max(0, height - FIRM_FADE)}px, rgba(0,0,0,0) ${height}px)`;
+  `linear-gradient(to bottom, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ${Math.max(0, height - EDGE_FADE)}px, rgba(0,0,0,0) ${height}px)`;
 /** With no blur, anything half shown reads through the title. */
 const OPAQUE_BAR_MASK = "linear-gradient(to bottom, rgba(0,0,0,1) 80%, rgba(0,0,0,0) 100%)";
 
@@ -22,7 +23,7 @@ const ANDROID_FADE = {
   dark: "linear-gradient(to bottom, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%)",
 };
 const androidFirmFade = (rgb: string, height: number) =>
-  `linear-gradient(to bottom, rgba(${rgb},1) 0px, rgba(${rgb},1) ${Math.max(0, height - FIRM_FADE)}px, rgba(${rgb},0) ${height}px)`;
+  `linear-gradient(to bottom, rgba(${rgb},1) 0px, rgba(${rgb},1) ${Math.max(0, height - EDGE_FADE)}px, rgba(${rgb},0) ${height}px)`;
 
 /**
  * H55: a plain view, so unlike a populated native bar it never takes touches from the buttons
@@ -31,6 +32,7 @@ const androidFirmFade = (rgb: string, height: number) =>
 export function TopEdgeBlur({
   height,
   backdrop,
+  below = 0,
   dark: forceDark,
   edge = "top",
   firm = false,
@@ -47,6 +49,8 @@ export function TopEdgeBlur({
   edge?: "top" | "bottom";
   height: number;
   backdrop?: ReactNode;
+  /** Window left under a bottom band, such as the keyboard, so `backdrop` still meets the page. */
+  below?: number;
   dark?: boolean;
 }) {
   const systemDark = useColorScheme() === "dark";
@@ -54,6 +58,24 @@ export function TopEdgeBlur({
   const window = useWindowDimensions();
   const android = process.env.EXPO_OS === "android";
   const paint = android || painted;
+  // Bottom actions include bare labels up to the top of the band. The page's own wash quiets the
+  // text behind them; a stronger blur would lay a dark slab over the wash.
+  const veiled = edge === "bottom" && !!backdrop && !paint;
+  const page = (
+    <View
+      testID="edge-backdrop"
+      style={{
+        backgroundColor: colors.background,
+        height: window.height,
+        left: 0,
+        position: "absolute",
+        right: 0,
+        ...(edge === "top" ? { top: 0 } : { bottom: -below }),
+      }}
+    >
+      {backdrop}
+    </View>
+  );
   // A painted band has no blur strength to scale, so it fades in instead.
   const fade = useAnimatedStyle(() => (paint && progress ? { opacity: progress.value } : {}));
   return (
@@ -88,7 +110,7 @@ export function TopEdgeBlur({
               style={{
                 experimental_backgroundImage: (android
                   ? OPAQUE_BAR_MASK
-                  : strong
+                  : strong || veiled
                     ? firmMask(height)
                     : firm
                       ? FIRM_MASK
@@ -100,9 +122,7 @@ export function TopEdgeBlur({
           }
         >
           {paint ? (
-            <View style={{ backgroundColor: colors.background, height: window.height }}>
-              {backdrop}
-            </View>
+            page
           ) : (
             <>
               <SystemBlur
@@ -111,6 +131,9 @@ export function TopEdgeBlur({
                 progress={progress}
               />
               {strong ? <SystemBlur dark={forceDark} intensity={100} progress={progress} /> : null}
+              {veiled ? (
+                <View style={[StyleSheet.absoluteFill, { opacity: VEIL }]}>{page}</View>
+              ) : null}
             </>
           )}
         </MaskedView>

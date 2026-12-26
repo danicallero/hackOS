@@ -21,7 +21,7 @@ the order is a hint, not a guarantee.
 | State | Chip (≤ 7 chars) | Promoted: title / text · header | Card: lead · trail, track |
 | --- | --- | --- | --- |
 | Queue waiting | `#4·12m`; `#4` when the ETA is unknown or both overflow | **~12 min** · #4 (unknown: **Estimating…**) / +N more queues · challenge | Wait ~12 min (blue) · Position #4; stage track |
-| Queue called | room (truncated) | Go to **Room B** / location · "Called" + count-up from `calledAt`; heads-up only on the transition | Go to Room B (green) · Called + count-up; location; stage track |
+| Queue called | room (truncated) | Go to **Room B** / location · "Called" + count-up from `calledAt`; heads-up only on the transition | Go to Room B (green; past 16 characters 20 sp on up to three lines, 15 sp collapsed, #1885) · Called + count-up; location; stage track |
 | Queue in room | room | In room · **Room B** / location · challenge | In room · Room B (gray); stage track at the end |
 | Staff upcoming | countdown to `startsAt` | name / `hh:mm–hh:mm · location` · "Starts in" + countdown | Starts in + countdown (blue); time · location |
 | Staff live (H24/H25) | `142/180`; `scanned` when that overflows or without `accredited` | **142**/180 scanned / name · location | Scanned `142/180` (blue); location; scanned-share track (elapsed time without `accredited`) + **Scan**; "Ends in" countdown |

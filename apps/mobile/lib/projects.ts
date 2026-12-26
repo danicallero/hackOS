@@ -1,7 +1,9 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
+import { apiMutation } from "@/lib/api-mutation";
 import { apiFetch } from "./api";
+import type { EmptyArtKind } from "./brand-artwork";
 import type { Lang, MessageKey } from "./i18n";
 
 export interface NativeProject {
@@ -120,7 +122,7 @@ export function queueEntryOf(
   );
 }
 
-export type StateTone = "neutral" | "success" | "warning" | "accent" | "destructive";
+export type StateTone = "neutral" | "success" | "warning" | "accent" | "destructive" | "gold";
 
 const QUEUE_STATUS_KEY: Record<string, MessageKey> = {
   waiting: "queueStatusWaiting",
@@ -166,11 +168,20 @@ export function queueStatusOf(
   };
 }
 
-/**
- * One queue as a list row's short "label: value" entry: the door, the room to enter or present in,
- * or the position with its estimate. Room-less states fall back to the plain status.
- */
-export function queueListEntryOf(
+export interface QueuePlace {
+  icon: "list.number" | "door.left.hand.closed" | "door.left.hand.open" | "checkmark.circle";
+  tone: StateTone;
+  /** Only while waiting. */
+  position: number | null;
+  /** The next team to enter. */
+  next: boolean;
+  /** What fits a capsule: the place, or the door or room to go to. */
+  short: string;
+  eta: string | null;
+}
+
+/** One queue of a project as its list row and its own page draw it (H38). */
+export function queuePlaceOf(
   entry: {
     status: string;
     position?: number | null;
@@ -178,24 +189,50 @@ export function queueListEntryOf(
     room?: { name: string } | null;
   },
   t: (key: MessageKey, vars?: Record<string, string>) => string,
-) {
-  if (entry.room) {
-    const key =
-      entry.status === "called"
-        ? "queueListDoor"
-        : entry.status === "in_room"
-          ? "queueListEnter"
-          : entry.status === "presenting"
-            ? "queueListPresenting"
-            : null;
-    if (key) return t(key, { room: entry.room.name });
+): QueuePlace {
+  const tone = QUEUE_STATUS_TONE[entry.status] ?? "neutral";
+  const status = queueStatusOf({ ...entry, room: null }, t).label;
+  if (entry.status === "waiting") {
+    const position = entry.position ?? null;
+    return {
+      icon: "list.number",
+      tone,
+      position,
+      next: position === 1,
+      short: position === null ? t("queueStatusWaiting") : String(position),
+      eta:
+        position !== null && entry.etaMinutes !== undefined
+          ? formatEtaMinutes(entry.etaMinutes, t)
+          : null,
+    };
   }
-  const eta =
-    entry.status === "waiting" && entry.position != null && entry.etaMinutes !== undefined
-      ? formatEtaMinutes(entry.etaMinutes, t)
-      : null;
-  if (eta) return t("queueListPosition", { n: String(entry.position), eta });
-  return queueStatusOf({ ...entry, room: null }, t).label;
+  const key =
+    entry.status === "called"
+      ? "queueListDoor"
+      : entry.status === "in_room"
+        ? "queueListEnter"
+        : entry.status === "presenting"
+          ? "queueListPresenting"
+          : null;
+  return {
+    icon: !key
+      ? "checkmark.circle"
+      : entry.status === "called"
+        ? "door.left.hand.closed"
+        : "door.left.hand.open",
+    tone,
+    position: null,
+    next: false,
+    short: key && entry.room ? t(key, { room: entry.room.name }) : status,
+    eta: null,
+  };
+}
+
+/** In the order of the project's challenges: the order must not tell the places either (H60). */
+export function winsOf(project: Pick<NativeProject, "winners" | "challenges">) {
+  const order = project.challenges.map((challenge) => challenge.id);
+  const at = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...(project.winners ?? [])].sort((a, b) => at(a.challengeId) - at(b.challengeId));
 }
 
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {
@@ -203,11 +240,13 @@ export function projectStateOf(project: Pick<NativeProject, "submissionStatus" |
   /** A word short enough for the capsule on a picture. */
   shortKey: MessageKey;
   tone: StateTone;
+  /** Only for what there is to celebrate: a draft is a form to fill in. */
+  art?: EmptyArtKind;
 } {
   if (project.winners?.length)
-    return { key: "projectWinner", shortKey: "projectShortWon", tone: "accent" };
+    return { key: "projectWinner", shortKey: "projectShortWon", tone: "gold", art: "trophy" };
   return project.submissionStatus === "submitted"
-    ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success" }
+    ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success", art: "ship" }
     : { key: "projectDraft", shortKey: "projectShortDraft", tone: "warning" };
 }
 
@@ -216,15 +255,6 @@ export interface GalleryPage {
   total: number;
   page: number;
   pageSize: number;
-}
-
-export function projectMutation<T>(path: string, method: string, body?: unknown) {
-  return apiFetch<T>(path, {
-    method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  });
 }
 
 /** H20: serialize saves so newer answers survive older request completion. */
@@ -286,10 +316,14 @@ export function projectDraftWriter(project: Pick<NativeProject, "id" | "revision
   const existing = draftWriters.get(project.id);
   if (existing && (existing.dirty || existing.saving)) return existing;
   const writer = new ProjectDraftWriter(project.revision, project.responses, (answers, revision) =>
-    projectMutation<{ revision: number }>(`/api/me/projects/${project.id}/draft`, "PUT", {
-      responses: answers,
-      revision,
-    }),
+    apiMutation<{ revision: number }>(
+      `/api/me/projects/${project.id}/draft`,
+      {
+        responses: answers,
+        revision,
+      },
+      "PUT",
+    ),
   );
   draftWriters.set(project.id, writer);
   return writer;

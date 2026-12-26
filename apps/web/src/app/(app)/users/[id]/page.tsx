@@ -219,7 +219,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
     const failed = Boolean(validId && error && !isNotFoundError(error));
     return (
       <PageState
-        art={failed ? "warning" : "lost"}
+        art={failed ? "unplugged" : "lost"}
         title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
         description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
         error={error}
@@ -427,7 +427,9 @@ function DeskRecord({
     loaded: "userProfileLoaded",
   });
   const person = desk.data ?? lookup.data ?? timeline.data?.person ?? evidence.data?.person;
-  const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
+  const name = person
+    ? personName({ ...person, userId }, t)
+    : t("userNumberFallback", { id: userId });
 
   if (desk.error && isNotFoundError(desk.error))
     return (

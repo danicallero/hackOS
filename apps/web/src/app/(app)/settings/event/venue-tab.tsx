@@ -8,6 +8,7 @@ import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { Input } from "@/components/ui/input";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Surface } from "@/components/ui/surface";
 import { parseCoordinate, parseCoordinatePair } from "@/lib/coords";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -76,6 +77,7 @@ function VenuePreview({
           >
             {t("openInMap")}
             <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+            <NewTabNote />
           </a>
         )}
       </div>

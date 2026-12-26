@@ -39,6 +39,28 @@ describe("minimal native back labels", () => {
   });
 });
 
+describe("a page that draws its own title (H55)", () => {
+  function headerOn(platform: "android" | "ios"): Record<string, unknown> {
+    let options: Record<string, unknown> = {};
+    jest.isolateModules(() => {
+      jest.requireActual("react-native").Platform.OS = platform;
+      options = jest.requireActual("@/components/navigation").transparentDetailHeaderOptions;
+    });
+    return options;
+  }
+
+  it("leaves the bar of Android without one", () => {
+    expect(headerOn("android").headerTitle).toBe("");
+  });
+
+  it("puts a silent view in its place on iOS, where the title still names the menu of Back", () => {
+    const { headerTitle } = headerOn("ios");
+    expect((headerTitle as () => { props: object })().props).toMatchObject({
+      accessibilityElementsHidden: true,
+    });
+  });
+});
+
 describe("sheet size", () => {
   it("keeps content sheets compact and makes creators and editors whole-screen", () => {
     const { SHEET_SIZE } = jest.requireActual(
@@ -61,6 +83,27 @@ describe("glassSheetOptions", () => {
 
   it("keeps the two resizable stops by default", () => {
     expect(glassSheetOptions({}).sheetAllowedDetents).toEqual([0.6, 0.95]);
+  });
+
+  it("runs the content under the bar only where the system insets it (H55, #1935)", () => {
+    for (const [os, transparent] of [
+      ["ios", true],
+      ["android", false],
+    ] as const) {
+      jest.isolateModules(() => {
+        const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+        Platform.OS = os;
+        const navigation = jest.requireActual(
+          "@/components/navigation",
+        ) as typeof import("@/components/navigation");
+        const options = navigation.glassSheetOptions({ backgroundColor: "red" });
+        expect(options.headerTransparent).toBe(transparent);
+        // An opaque bar has the color of the sheet's content (#1977).
+        expect("headerStyle" in options ? options.headerStyle : null).toEqual(
+          transparent ? null : { backgroundColor: "red" },
+        );
+      });
+    }
   });
 
   it("opens a full-height sheet to its single top stop", () => {

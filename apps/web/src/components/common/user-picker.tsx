@@ -81,7 +81,9 @@ export function UserPicker({
   }
 
   const belowMinQuery = query.trim().length < minQueryLength;
-  const visibleOptions = belowMinQuery ? [] : options;
+  const unlisted =
+    result && !query.trim() && selected && !options.some((user) => user.id === selected.id);
+  const visibleOptions = belowMinQuery ? [] : unlisted ? [selected, ...options] : options;
 
   return (
     <ComboboxShell
@@ -89,6 +91,7 @@ export function UserPicker({
       onOpenChange={setOpen}
       onBlur={onBlur}
       label={selected ? userOptionLabel(selected) : null}
+      current={value || null}
       placeholder={placeholder ?? t("selectUserPlaceholder")}
       searchPlaceholder={t("searchUsersNameEmailPlaceholder")}
       query={query}
@@ -106,12 +109,7 @@ export function UserPicker({
     >
       <CommandGroup>
         {visibleOptions.map((user) => (
-          <ComboboxItem
-            key={user.id}
-            selected={String(user.id) === value}
-            value={String(user.id)}
-            onSelect={() => select(user)}
-          >
+          <ComboboxItem key={user.id} value={String(user.id)} onSelect={() => select(user)}>
             {userOptionLabel(user)}
           </ComboboxItem>
         ))}

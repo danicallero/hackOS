@@ -11,11 +11,14 @@ their account is active and non-anonymized and at least one assigned,
 non-deleted role has the flag enabled; visibility and capabilities do not
 change that result. The schema includes the role, user, ticket, and wallet-pass
 state needed to keep already-approved app builds working. `push_tokens` is
-defined in the consolidated baseline and is now also written via the route
+defined in the consolidated baseline and written through the route
 below.
 
 ## Endpoints and hooks
 
+- Requests with a JSON body go through `apiMutation` (`lib/api-mutation.ts`), or spread `jsonBody`
+into `apiFetch`'s options when they need more, such as an `Idempotency-Key`. What a `catch` receives
+becomes an `Error` with `toError` (`lib/to-error.ts`). `pnpm check:patterns` rejects other copies.
 - `POST /api/me/push-tokens` (`apps/api/src/modules/notifications/routes/push-tokens.ts`)
 — upserts the caller's Expo push token; re-registering the same
 token (app restart, re-login) reassigns it rather than duplicating rows.
@@ -66,11 +69,11 @@ presence door-scans, and activity/meal scans by the *actor* who performed
 them (extends H22-H27; not a new story). Defaults to the caller's own
 scans; a scan-capable operator without `LOGISTICS_STATS` may only request
 their own `staffId`. Backs the mobile "scan history" screen
-(`components/scan-log-screen.tsx`), reachable through a route in the stack
-that launched it: `app/(tabs)/others/scan-log.tsx` from Statistics and
-`app/(tabs)/scan/scan-log.tsx` from the device-queue popup. Keeping both
+(`components/scan-log-screen.tsx`), reachable through a route on top of the
+screen that launched it: `app/(tabs)/others/scan-log.tsx` from Statistics and
+`app/scan/scan-log.tsx` from the scanners' sync queue. Keeping both
 thin routes prevents Account from switching to the Scanner tab and leaves
-each history screen with a working native back action . Each
+each history screen with a working native back action. Each
 entry includes the person, exact timestamp, scan source, badge/method,
 activity/category, door direction, and operator notes where available.
 Tapping an activity or door entry opens that person's presence timeline with
@@ -124,4 +127,4 @@ reuse the persisted local scan id as the `Idempotency-Key` on every retry
 (`lib/scanner-model.ts`), so a first execution interrupted by a dropped connection or restart can be retried.
 A 5xx from the first execution is never persisted as the replayed
 result either (`idempotencyOnSend` releases the record instead of
-storing it) .
+storing it).

@@ -314,7 +314,7 @@ export default function AuditPage() {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesTitle"),
-          art: "history",
+          art: "clock",
         }}
         filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
       />
