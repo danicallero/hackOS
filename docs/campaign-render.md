@@ -58,6 +58,9 @@ the files through `BrandStage`, which copies the ones a composition uses next to
 `index.html` and records the SHA-256 of each in the result. A template that uses art from
 the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
+Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
+`apps/render/art/` and the library names them with `repo(…)`.
+
 ## Templates
 
 ### `announcement`
@@ -145,7 +148,7 @@ character under it says them.
 | `level` (required) | | `info`, `change` or `urgent` |
 | `label` | 24 | A short word beside the sign, such as «Urgente» |
 | `detail` | 100 | One sentence under the headline |
-| `place`, `time` | 32, 24 | A card each, with a pin and a clock |
+| `place`, `time` | 32, 24 | A card each, with a pin and a clock, as wide as its words |
 | `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `announcement` |
 
 - **Levels.** Each has its own color, sign and character: a cream panel, a round «i» and
@@ -155,20 +158,21 @@ character under it says them.
 - **Motion.** The words are there from the first frame to the last, so a screen never shows
   an empty notice; only the sign and the character move. No cycle is shorter than a second
   and nothing blinks, below the three flashes a second that can trigger a seizure.
-- **Layout per shape.** Wide and near-square formats put facts, character and QR code in a
-  row under the panel; taller ones stack them, with the character on the address card.
+- **Layout per shape.** Facts, character and QR code go in a row under the panel, the facts
+  side by side in wide formats and one over the other in the rest. The character stands on the
+  red streetlight and the panel's tail ends just over its head.
 
 ### `winners`
 
-One prize and the project that won it (H60), with the whole 2027 cast celebrating. It takes
-one optional image, `project`, shown whole; without it the medal takes its place.
+One prize and the project that won it (H60), over a trophy drawn for it
+(`apps/render/art/trophy.png`). It takes one optional image, `project`, shown whole; without it the medal takes its place.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `prize` (required) | 40 | The prize or category, in the bubble |
+| `prize` (required) | 40 | The prize or category, on its card |
 | `project` (required) | 40 | The project, on the ribbon |
 | `position` | | `1`, `2` or `3`: the number on a gold, silver or bronze medal; a star without it |
-| `team` | 40 | The team's name |
+| `team` | 40 | The team's name, over the members' names on the same card; either one shows without the other |
 | `members` | 120 | The members' names, written as they should read; see below |
 | `sponsorLabel`, `sponsor` | 20, 32 | Who gives the prize, such as «Premio de Nimbora» |
 | `edition` | 14 | Red tag beside the lockup |
@@ -176,7 +180,7 @@ one optional image, `project`, shown whole; without it the medal takes its place
 It **reveals a result**, so it needs `--confirm-public winners`, and `members` needs
 `--confirm-public member-names` too (next section). The prize comes in first, then the
 project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
-confetti and the cast close their own cycles, so a screen can loop it.
+confetti and the trophy close their own cycles, so a screen can loop it.
 
 ## What a piece reveals
 
