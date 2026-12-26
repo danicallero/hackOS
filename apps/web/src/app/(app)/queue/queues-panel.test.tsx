@@ -92,11 +92,13 @@ describe("when the teams will see their places (H38)", () => {
   it("gives the hour before the judging starts", async () => {
     await open(true, true, new Date(Date.now() + day).toISOString());
     await screen.shows(early);
+    expect(pageText()).not.toContain(text("queuePlacesShownAtFirstCall"));
   });
 
   it("says that the first call shows them when there is no hour", async () => {
     await open(true, true, null);
     await screen.shows(text("queuePlacesShownAtFirstCall"));
+    expect(pageText()).not.toContain(early);
   });
 
   it("says nothing once they are shown", async () => {
