@@ -432,7 +432,7 @@ function ScannerGroupStatistics({
       primary={{ label: t("scannerAccredited"), value: stats.accredited }}
       secondary={[
         { label: t("scannerStatConfirmed"), value: stats.confirmed },
-        { label: t("scannerInside"), value: stats.inside },
+        { label: t("insideVenue"), value: stats.inside },
       ]}
     />
   );

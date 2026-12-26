@@ -271,7 +271,7 @@ export default function DeleteAccountScreen() {
       setRemovalPinAction(action);
       setScreen("verification");
       setCredential("");
-      setRemovalPinError(t("accountRemovalPasswordInvalid"));
+      setRemovalPinError(t("currentPasswordIncorrect"));
       setRejections((count) => count + 1);
       return true;
     }
@@ -474,7 +474,7 @@ export default function DeleteAccountScreen() {
   async function submitRemovalCredential(): Promise<void> {
     if (!removalPinAction || deletingAccount || requestingRemovalPin) return;
     if (removalCredentialMode === "password" && credential.trim().length === 0) {
-      setRemovalPinError(t("accountRemovalPasswordRequired"));
+      setRemovalPinError(t("currentPasswordRequired"));
       return;
     }
     if (removalCredentialMode === "pin" && removalPinChallenge && credential.length !== 6) {

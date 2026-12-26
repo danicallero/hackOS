@@ -499,7 +499,7 @@ export function ScheduleFormModal({
   }
 
   function confirmDelete(id: number) {
-    alert(t("scheduleDeleteConfirmTitle"), t("scheduleDeleteConfirmMessage"), [
+    alert(t("scheduleDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("scheduleDelete"), style: "destructive", onPress: () => void remove(id) },
     ]);

@@ -405,7 +405,7 @@ export default function AccountScreen() {
               <>
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
-                  label={t("profileRsvpTitle")}
+                  label={t("onboardingStepRsvp")}
                   icon="calendar.badge.checkmark"
                   iconColor={colors.success}
                   onPress={() => router.push("/others/rsvps")}

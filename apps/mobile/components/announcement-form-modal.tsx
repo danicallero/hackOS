@@ -436,9 +436,9 @@ export function AnnouncementFormModal({
           ))}
         </FormModalTranslationsDisclosure>
 
-        <Section title={t("announcementScreenPlacementLabel")}>
+        <Section title={t("announcementScreenPlacement")}>
           <MenuView
-            accessibilityLabel={`${t("announcementScreenPlacementLabel")}, ${placementLabel(values.screenPlacement, t)}`}
+            accessibilityLabel={`${t("announcementScreenPlacement")}, ${placementLabel(values.screenPlacement, t)}`}
             actions={ANNOUNCEMENT_SCREEN_PLACEMENTS.map((placement) => ({
               id: placement,
               title: placementLabel(placement, t),
@@ -634,7 +634,7 @@ export function AnnouncementFormModal({
             label={
               values.screenPlacement === "none"
                 ? t("announcementScheduleSendLabel")
-                : t("announcementScheduleVisibleFromLabel")
+                : t("announcementScheduleSendLabel")
             }
             value={scheduledSend}
             onChange={(next) => {

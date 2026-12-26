@@ -372,7 +372,7 @@ export function NotificationsStep(props: StepProps) {
       ) : error ? (
         <ContextualError message={error} />
       ) : loadError ? (
-        <LoadFailure title={t("couldNotLoadPreferencesToast")} error={loadError} onRetry={load} />
+        <LoadFailure title={t("couldNotLoadPreferences")} error={loadError} onRetry={load} />
       ) : (
         <Spinner className="size-5" label={t("loading")} />
       )}

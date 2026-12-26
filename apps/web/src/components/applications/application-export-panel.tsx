@@ -404,7 +404,7 @@ export function ApplicationExportPanel({
       onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
       trigger={typeof trigger === "function" ? trigger({ exporting }) : (trigger ?? defaultTrigger)}
-      title={t("applicationExportTitle")}
+      title={t("exportApplicationData")}
       icon={DownloadSimpleIcon}
       className="sm:max-w-2xl"
       footer={

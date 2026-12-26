@@ -89,7 +89,7 @@ describe("Helpers directory states", () => {
     await renderMobile(<HelpersScreen />);
     expect(screen.getByRole("progressbar")).toBeTruthy();
     await act(async () => release({ helpers: [] }));
-    await waitFor(() => expect(screen.getByText("helpNoHelpers")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("helpDeskNoHelpers")).toBeTruthy());
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
@@ -117,7 +117,7 @@ describe("Helpers directory pages (H63)", () => {
       return { helpers: Array.from({ length: 50 }, (_, i) => helper(i)), total: 120 };
     });
     await renderMobile(<HelpersScreen />);
-    await waitFor(() => expect(screen.getByText("helpInside:90")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("insideVenue:90")).toBeTruthy());
     await act(async () => mockSearchBar.onChangeText({ nativeEvent: { text: "zoe" } }));
     await waitFor(() => expect(screen.getByText("Helper 900")).toBeTruthy());
     expect(screen.queryByText("Helper 1")).toBeNull();

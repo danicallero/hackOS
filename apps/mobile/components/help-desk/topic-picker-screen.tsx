@@ -119,7 +119,7 @@ function HelpTopicPickerScreenBody() {
   return (
     <SearchablePickerSheet
       title={t("helpCategories")}
-      searchPlaceholder={t(allowAdd ? "helpSearchAddCategories" : "helpSearchCategories")}
+      searchPlaceholder={t(allowAdd ? "helpDeskFindOrAddCategory" : "helpDeskFindCategory")}
       query={query}
       onQuery={setQuery}
       onDiscard={() => {

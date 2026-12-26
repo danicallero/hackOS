@@ -71,7 +71,7 @@ function DiaryMenu({
         {mark.note ? t("diaryEditNote") : t("diaryAddNote")}
       </DropdownMenuItem>
       <DropdownMenuItem variant="destructive" onSelect={() => handlers.onRemove(mark, name)}>
-        {t("diaryRemoveTitle")}
+        {t("diaryRemoveFromDiary")}
       </DropdownMenuItem>
     </MoreMenu>
   );
@@ -242,9 +242,9 @@ export function useDiaryMutations({
       await api.delete(`/api/me/diary/${target.id}`);
       onRemoved(target.id);
       setRemoveTarget(null);
-      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
+      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveFromDiary") });
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("diaryCouldNotSave")), t("diaryRemoveTitle"));
+      toast.error(apiErrorText(err, t, t("diaryCouldNotSave")), t("diaryRemoveFromDiary"));
     } finally {
       setBusyId(null);
     }

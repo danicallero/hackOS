@@ -143,12 +143,12 @@ export function HelpersScreen() {
                 }
               />
             ) : (
-              <EmptyState icon="person.2" art="help" title={t("helpNoHelpers")} />
+              <EmptyState icon="person.2" art="help" title={t("helpDeskNoHelpers")} />
             )
           ) : null}
           {[
             {
-              title: t("helpInside"),
+              title: t("insideVenue"),
               items: helpers?.filter((helper) => helper.present) ?? [],
               count: inside,
             },

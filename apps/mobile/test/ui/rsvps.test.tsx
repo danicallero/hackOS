@@ -204,7 +204,7 @@ describe("Account RSVP subpage (H59)", () => {
     await renderMobile(<AccountScreen />);
     expect(screen.queryByText("Workshop")).toBeNull();
     await act(async () =>
-      fireEvent.press(await screen.findByRole("button", { name: "profileRsvpTitle" })),
+      fireEvent.press(await screen.findByRole("button", { name: "onboardingStepRsvp" })),
     );
     expect(mockPush).toHaveBeenCalledWith("/others/rsvps");
     expect(mockApiFetch).toHaveBeenCalledWith("/api/me/rsvps", expect.anything());
@@ -216,7 +216,7 @@ describe("Account RSVP subpage (H59)", () => {
     await waitFor(() =>
       expect(mockApiFetch).toHaveBeenCalledWith("/api/me/rsvps", expect.anything()),
     );
-    expect(screen.queryByRole("button", { name: "profileRsvpTitle" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "onboardingStepRsvp" })).toBeNull();
   });
 
   it("offers activities to non-sponsors and saves only explicitly changed answers", async () => {

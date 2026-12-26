@@ -98,7 +98,7 @@ export function ProfileCard({
   const projectEye = edit ? (
     <VisibilityToggle
       visible={edit.projectsShared}
-      label={t("networkingShowProject")}
+      label={t("publicProfileShowProject")}
       onChange={edit.onProjectsShared}
     />
   ) : undefined;
@@ -122,16 +122,16 @@ export function ProfileCard({
       <DetailRow
         key="location"
         icon="mappin"
-        label={t("networkingLocation")}
+        label={t("publicProfileLocation")}
         value={locationNote ?? ""}
         valueNode={
           <>
             <InkTextInput
-              accessibilityLabel={t("networkingLocation")}
+              accessibilityLabel={t("publicProfileLocation")}
               accessibilityHint={t("networkingLocationHint")}
               maxLength={edit.locationMax}
               onChangeText={edit.onLocationNote}
-              placeholder={t("networkingLocationPlaceholder")}
+              placeholder={t("publicProfileLocationPlaceholder")}
               style={{
                 color: ink.label,
                 fontSize: type.callout.fontSize,
@@ -242,17 +242,17 @@ export function ProfileCard({
         {edit ? (
           <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
             <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
-              {t(edit.participant ? "networkingHeadline" : "networkingHeadlineWork")}
+              {t(edit.participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
             </Text>
             <InkTextInput
               accessibilityLabel={t(
-                edit.participant ? "networkingHeadline" : "networkingHeadlineWork",
+                edit.participant ? "publicProfileHeadline" : "publicProfileHeadlineWork",
               )}
               maxLength={edit.headlineMax}
               onChangeText={edit.onHeadline}
               placeholder={t(
                 edit.participant
-                  ? "networkingHeadlinePlaceholder"
+                  ? "publicProfileHeadlinePlaceholder"
                   : "networkingHeadlineWorkPlaceholder",
               )}
               style={{
