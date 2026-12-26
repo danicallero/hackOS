@@ -9,7 +9,7 @@ import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { InlineTextCell } from "@/components/common/editable-cells";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
 import { FieldRow, FormRowsVariant } from "@/components/common/form-rows";
 import { InlineConfirm } from "@/components/common/inline-confirm";
@@ -22,7 +22,7 @@ import {
   usePreviewRow,
 } from "@/components/common/list-preview";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { Lane, LaneGrid, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { Property, PropertyList, TextProperty } from "@/components/common/property-list";
@@ -1257,6 +1257,38 @@ function QueueNumbersSample({ firstWaiting }: { firstWaiting: number }) {
   );
 }
 
+/** H29 */
+function RoomLanesSample({ loose = false }: { loose?: boolean }) {
+  const { t } = useLocale();
+  const lanes = [SAMPLE_DOOR, []].map((door, index) => (
+    <section key={door.length} aria-label={`${t("designSystemSampleRoom")} ${index + 1}`}>
+      <LaneSection headingLevel={4} title={t("designSystemSampleAtDoor")} count={door.length}>
+        {door.length === 0 ? (
+          <EmptyLine className="py-4">{t("designSystemSampleDoorEmpty")}</EmptyLine>
+        ) : (
+          <RowList>
+            {door.map((entry) => (
+              <PageRow key={entry.id} href={null} title={entry.project} />
+            ))}
+          </RowList>
+        )}
+      </LaneSection>
+      <LaneSection headingLevel={4} title={t("judgingQueue")} count={1}>
+        <RowList>
+          <PageRow href={null} title={SAMPLE_QUEUE[index].project} />
+        </RowList>
+      </LaneSection>
+    </section>
+  ));
+  return loose ? (
+    <div className="grid w-full grid-cols-2 items-start gap-x-(--column-gap) *:min-w-0 *:space-y-(--space-within-section)">
+      {lanes}
+    </div>
+  ) : (
+    <LaneGrid className="w-full grid-cols-2">{lanes}</LaneGrid>
+  );
+}
+
 export const LIVE_BAR_DOC: ComponentDoc = {
   purpose: "dsDocLiveBarPurpose",
   usage: "dsDocLiveBarUsage",
@@ -1277,6 +1309,8 @@ export const LIVE_BAR_DOC: ComponentDoc = {
     prop("action", "ReactNode", "dsPropLiveBarAction"),
     prop("className", "string", "dsPropClassName"),
     prop("Lane children", "ReactNode", "dsPropLiveBarLane"),
+    requiredProp("LaneGrid children", "ReactNode", "dsPropLiveBarLaneGrid"),
+    prop("LaneGrid className", "string", "dsPropClassName"),
     requiredProp("LaneSection title", "string", "dsPropLiveBarSectionTitle"),
     prop("LaneSection count", "ReactNode", "dsPropLiveBarCount"),
     prop("LaneSection action", "ReactNode", "dsPropPageSectionAction"),
@@ -1295,6 +1329,10 @@ export const LIVE_BAR_DOC: ComponentDoc = {
         demo: <QueueNumbersSample firstWaiting={SAMPLE_DOOR.length + 1} />,
       },
       dont: { text: "dsDocLiveBarDont2", demo: <QueueNumbersSample firstWaiting={1} /> },
+    },
+    {
+      do: { text: "dsDocLiveBarDo3", demo: <RoomLanesSample /> },
+      dont: { text: "dsDocLiveBarDont3", demo: <RoomLanesSample loose /> },
     },
   ],
   related: ["connection-indicator", "page-header", "page-row", "stale-data-notice"],
