@@ -50,7 +50,8 @@ export function planAnswer(
   needs: boolean,
 ): PlanAnswer {
   const { plan, length } = view;
-  if (view.queues.every((queue) => queue.teams === 0)) return { title: t("judgingPlanNobody") };
+  if (view.queues.every((queue) => queue.teams === 0) && !plan.finishesIn)
+    return { title: t("judgingPlanNobody") };
   const needed =
     plan.roomsNeeded === null
       ? t("judgingPlanNeverFits")

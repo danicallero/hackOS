@@ -1,5 +1,6 @@
+import { type DayInput, judgingOutlook } from "@hackos/shared/judging-day";
 import type { JudgingPlannerData } from "@hackos/shared/judging-plan";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QueueGroup } from "@/lib/queue";
 import { apiFailure } from "@/test/network";
 import { pageText, setupScreen, text } from "@/test/screen";
@@ -223,5 +224,45 @@ describe("when the teams will see their places (H38)", () => {
       expect(screen.net.requests("GET /api/queue/settings")).toHaveLength(1),
     );
     expect(pageText()).not.toContain(text("queuePlacesShown"));
+  });
+});
+
+describe("the end of a queue (H39)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const clock = /\d{1,2}:\d{2}/g;
+  const row = () => document.querySelector("[data-queue-row]")?.textContent ?? "";
+  const answer = () => document.querySelector("[data-plan-answer]");
+
+  it("waits for the days, and is the first hour of the answer", async () => {
+    let play = () => {};
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage: (event: { data: unknown }) => void = () => {};
+        postMessage(inputs: DayInput[]) {
+          play = () => this.onmessage({ data: inputs.map(judgingOutlook) });
+        }
+        terminate() {}
+      },
+    );
+    await open();
+    await screen.shows(text("judgingPlanWorking"));
+    expect(row()).not.toMatch(clock);
+    expect(document.querySelector("[data-queue-row] [data-slot=skeleton]")).not.toBeNull();
+    await screen.until(() => {
+      play();
+      expect(answer()?.getAttribute("data-plan-answer")).toBe("ready");
+    });
+    const [first] = answer()?.textContent?.match(clock) ?? [];
+    expect(first).toBeDefined();
+    expect(row().match(clock)).toEqual([first]);
+  });
+
+  it("is left out when it cannot be worked out", async () => {
+    vi.stubGlobal("Worker", undefined);
+    await open();
+    await screen.shows(text("judgingPlanSimulationFailed"));
+    expect(row()).not.toMatch(clock);
+    expect(document.querySelector("[data-queue-row] [data-slot=skeleton]")).toBeNull();
   });
 });

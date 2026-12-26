@@ -8,6 +8,7 @@ import { MobileFacts, MobileLinkRow, MobileRow } from "@/components/common/mobil
 import { PartOfTotal } from "@/components/common/part-of-total";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
+import { SkeletonInline } from "@/components/common/skeletons";
 import { useConfiguredTimes } from "@/components/queue/queue-times";
 import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
@@ -30,7 +31,7 @@ export interface QueueRow {
   roomNames: string;
   /** What its rooms lack. It takes the place of their names. `late`: without it, it ends late. */
   lack?: { text: string; late: boolean };
-  /** Minutes from the start; null without a room. */
+  /** Minutes from the start; null without a room, undefined while it is worked out. */
   finish?: number | null;
 }
 
@@ -71,7 +72,14 @@ function SharedQueueIcon() {
 
 /** Only what needs attention has a colour. */
 const tone = ({ lack }: QueueRow) => lack && (lack.late ? "text-destructive" : "text-warning");
-const lateTone = ({ lack }: QueueRow) => lack?.late && "text-destructive";
+
+function End({ row: { finish }, timeline }: { row: QueueRow; timeline: QueueTimeline }) {
+  if (finish === undefined) return <SkeletonInline className="w-10" />;
+  if (finish === null) return null;
+  const { length } = timeline.scale;
+  const late = length !== null && finish > length;
+  return <span className={cn(late && "text-destructive")}>{timeline.time(finish)}</span>;
+}
 
 /** H40, H46: the figure of the judging desk. */
 function Teams({ row: { group, teams } }: { row: QueueRow }) {
@@ -165,7 +173,8 @@ export function QueuesTable({
     {
       id: "rooms",
       header: t("rooms"),
-      width: "w-56",
+      // Beside the hours it also says what the queue lacks.
+      width: timeline ? "w-60" : "w-56",
       editable: editing !== undefined,
       cell: (row) => (
         <span className="flex min-w-0 items-center">
@@ -194,10 +203,7 @@ export function QueuesTable({
             header: t("judgingPlanEndLabel"),
             width: "w-24",
             align: "right" as const,
-            cell: (row: QueueRow) =>
-              row.finish != null && (
-                <span className={cn(lateTone(row))}>{timeline.time(row.finish)}</span>
-              ),
+            cell: (row: QueueRow) => <End row={row} timeline={timeline} />,
           },
         ]
       : (["presentation", "preparation"] as const).map(
@@ -216,10 +222,10 @@ export function QueuesTable({
     const bar = timeline && (
       <PlanBar finish={row.finish ?? null} scale={timeline.scale} className="h-6" />
     );
-    const end = timeline && row.finish != null && (
-      <span className={cn("shrink-0 type-row-title tabular-nums", lateTone(row))}>
+    const end = timeline && row.finish !== null && (
+      <span className="shrink-0 type-row-title tabular-nums">
         <span className="sr-only">{t("judgingPlanEndLabel")} </span>
-        {timeline.time(row.finish)}
+        <End row={row} timeline={timeline} />
       </span>
     );
     const lack = row.lack && <span className={cn(tone(row))}>{row.lack.text}</span>;

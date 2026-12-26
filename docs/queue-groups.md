@@ -315,9 +315,9 @@ queue sends only ids, so it never writes a planned value. Without `queue:admin` 
 
 | File in `packages/shared/src` | What it gives |
 |---|---|
-| `judging-plan.ts` | End and rooms of each queue, with the estimate of the judging desk |
+| `judging-plan.ts` | Rooms each queue needs, with the estimate of the judging desk |
 | `judging-spread.ts` | Teams of each queue in one possible spread of the projects |
-| `judging-day.ts` | Usual end, bad day and teams at the doors, played in a web worker so that it never loads the API |
+| `judging-day.ts` | End of each queue and of the whole, bad day and teams at the doors, played in a web worker so that it never loads the API |
 
 The invented days call teams in any order instead of running the draw: the draw spares
 teams long waits, but the queues end at the same time.

@@ -60,6 +60,8 @@ import {
   type PlanDraft,
   type PlanQueueView,
   planView,
+  queueEnd,
+  queueLack,
   removeTrial,
   rename,
   servingRooms,
@@ -190,11 +192,6 @@ function Workspace({
   );
   const time = usePlanTime(view.origin);
   const { length } = view;
-  const late = new Set(
-    view.queues.flatMap(({ id }) =>
-      length !== null && (now?.get(id)?.badEnd ?? 0) > length ? id : [],
-    ),
-  );
   // Offered only to a plan that ends late for lack of rooms: one with rooms to spare is a choice.
   const missingRooms =
     lacksRooms(view) &&
@@ -277,18 +274,14 @@ function Workspace({
   // Until it is renamed, a trial room says so in its own name.
   const trialPrefix = t("judgingPlanRoomName", { number: "" }).trim();
   const rowOf = (own: PlanQueueView) => {
-    const { finishesIn: finish = null, roomsNeeded } = view.plan.queues.get(own.id) ?? {};
-    const rooms = servingRooms(own).length;
-    const missing =
-      finish === null || late.has(own.id) ? Math.max(0, (roomsNeeded ?? 0) - rooms) : 0;
-    const tight = finish !== null && length !== null && finish <= length;
+    const lack = queueLack(view, own, outlook);
     const group = byId.get(own.id);
     return {
       id: own.id,
       name: own.name,
       group,
       teams: data.started && group ? undefined : own.teams,
-      rooms,
+      rooms: servingRooms(own).length,
       roomNames:
         own.rooms
           .map(({ name, trial }) =>
@@ -297,17 +290,15 @@ function Workspace({
               : name,
           )
           .join(", ") || t("judgingPlanNoRoomYet"),
-      lack:
-        missing === 0
-          ? undefined
-          : {
-              late: !tight,
-              text: tight
-                ? t("judgingPlanTightQueue", { count: roomsNeeded ?? 0 })
-                : t("judgingPlanMissingRooms", { count: missing }),
-            },
-      // Without teams there is nothing to end.
-      finish: own.teams === 0 ? null : finish,
+      lack: lack
+        ? {
+            late: lack.late,
+            text: lack.late
+              ? t("judgingPlanMissingRooms", { count: lack.missing })
+              : t("judgingPlanTightQueue", { count: lack.needed }),
+          }
+        : undefined,
+      finish: queueEnd(view, own.id, outlook),
     };
   };
 
@@ -392,7 +383,7 @@ function Workspace({
               time,
               scale: planScale(
                 length,
-                view.queues.map((own) => view.plan.queues.get(own.id)?.finishesIn ?? 0),
+                view.queues.map((own) => queueEnd(view, own.id, outlook) ?? 0),
               ),
             }}
             editing={
@@ -450,6 +441,7 @@ function Workspace({
           <QueueDetail
             queue={queue}
             view={view}
+            days={dayInput(data, view)}
             teamsFixed={data.started && !queue.trial}
             time={time}
             places={now?.get(queue.id)?.places}
