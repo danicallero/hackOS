@@ -119,14 +119,14 @@ function JudgingWishProperty({
   }, [wish, project.id]);
 
   const moment = eventMoment(language);
-  const { label, hint, firstOnly } = judgingWishText(wish, t, moment);
+  const { label, hint } = judgingWishText(wish, t, moment);
   const options = judgingWishOptions(wish.times, t, moment.clock);
   if (wish.opensAt) {
     const saved = options.find(
       ({ value }) => value !== "no_preference" && value === project.presentationTimingPreference,
     );
     return (
-      <Property label={label} hint={t("judgingWishHint")}>
+      <Property label={label}>
         <div>
           {saved && <p>{saved.name}</p>}
           <p>{hint}</p>
@@ -140,8 +140,7 @@ function JudgingWishProperty({
       value={project.presentationTimingPreference}
       options={options}
       disabled={!wish.canEdit}
-      hint={wish.allBefore ? t("judgingWishHint") : hint}
-      note={wish.allBefore ? hint : firstOnly}
+      note={hint}
       onSave={(value) => onSave(value as JudgingWish)}
     />
   );

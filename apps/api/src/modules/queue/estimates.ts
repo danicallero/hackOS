@@ -64,15 +64,18 @@ function estimateOf(row: EstimateRow, startingEntryId: number | undefined) {
     ),
   };
   const callIn = callEstimates(queue);
+  // The start time has passed and no room has opened: nothing says when the first call comes.
+  const late = row.starts_in_minutes === 0 && !row.called && row.rooms.every((room) => room.paused);
   return {
     queue,
     timing,
     /**
-     * Minutes until the team with this `call_rank` (positions.ts) is called; null once called.
+     * Minutes until the team with this `call_rank` (positions.ts) is called; null once called and
+     * while the judging is late to open.
      * `restEndsAt` comes from rest.ts, null when the team is not resting.
      */
     etaMinutes: (callRank: number | null, restEndsAt: Date | null) =>
-      callRank === null ? null : Math.round(callIn(callRank, minutesUntil(restEndsAt))),
+      callRank === null || late ? null : Math.round(callIn(callRank, minutesUntil(restEndsAt))),
     step: (callRank: number | null) => (callRank === null ? null : queueStep(queue, callRank)),
   };
 }

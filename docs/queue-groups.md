@@ -249,8 +249,10 @@ rooms that serve the group, their capacity and the teams inside (see
 than 3 h" and only the time tells two queues apart. Under five minutes, a day away or with no
 estimate there is no time of day. The server sends a new estimate only when the queue moves, so each
 read notes when it arrived (`withReadAt`) and the screen counts the minutes down from there without
-asking again. When they run out and no call has come, the estimate disappears until the next read:
-the queue is late and nothing says by how much. TV screens and Live Activities do not show the time
+asking again. A wait of 0 reads "Very soon": a door has a free place for that team, or gets one as
+soon as the team inside finishes. With several places free, several teams read it at once. When they run out and no call has come, the estimate disappears until the next read:
+the queue is late and nothing says by how much. For the same reason there is none after the start
+time until a room opens. TV screens and Live Activities do not show the time
 of day.
 
 ### The draw

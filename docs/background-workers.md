@@ -288,7 +288,8 @@ The room's estimated finish lays out the same rooms until the last team is done.
 | Moment | Rooms counted | Counts from |
 |---|---|---|
 | Before the start time | all that serve the queue | the start time |
-| After it, nobody called yet | all | now |
+| After it, nobody called yet, a room open | all | now |
+| After it, nobody called yet, no room open | all | no wait is given: the judging is late and nothing says by how much. The expected finish still counts from now |
 | No start time, nobody called today | all; a paused room makes its first call a full cycle from now | now |
 | A team has been called | the unpaused ones | now |
 | A team has been called, all paused | one, a full cycle after its team finishes | now |

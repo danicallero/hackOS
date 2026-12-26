@@ -118,7 +118,7 @@ describe("the wait of a queue (H29, H38)", () => {
     const short = (minutes: number | null) => formatEtaMinutes(wait(minutes), at(), t);
     expect([null, 0, 10, 60, 80, 180, 181].map(short)).toEqual([
       null,
-      "Any moment",
+      "Very soon",
       "~10 min",
       "~1 h",
       "~1 h 20 min",
@@ -146,7 +146,7 @@ describe("the wait of a queue (H29, H38)", () => {
 
   it("gives no time of day when the call is close, a day away or unknown", () => {
     const full = (minutes: number | null) => formatEta(wait(minutes), at(), t);
-    expect([null, 0, 4, 1440].map(full)).toEqual([null, "Any moment", "~4 min", "More than 3 h"]);
+    expect([null, 0, 4, 1440].map(full)).toEqual([null, "Very soon", "~4 min", "More than 3 h"]);
     expect(full(5)).toBe("~5 min, around 17:20");
   });
 
@@ -180,7 +180,7 @@ describe("the wait of a queue (H29, H38)", () => {
       started: true,
       rooms: [{ paused: false, capacity: 1, atDoor: 0, team: null }],
     });
-    expect(formatEta(wait(callIn(1)), at(), t)).toBe("Any moment");
+    expect(formatEta(wait(callIn(1)), at(), t)).toBe("Very soon");
     expect(formatEta(wait(callIn(1, 11)), at(), t)).toBe("~11 min, around 17:25");
     expect(formatEta(wait(callIn(1, 11)), at(4), t)).toBe("~7 min, around 17:25");
   });
@@ -195,13 +195,13 @@ describe("the wait of a queue (H29, H38)", () => {
   it("says nothing once the time has passed without a call, instead of promising one", () => {
     expect(formatEta(wait(24), at(24), t)).toBeNull();
     expect(formatEtaLine(wait(24), at(90), t)).toBeNull();
-    expect(formatEta(wait(0), at(90), t)).toBe("Any moment");
+    expect(formatEta(wait(0), at(90), t)).toBe("Very soon");
     expect(formatEta({ etaMinutes: 24 }, at(), t)).toBeNull();
   });
 
-  it("introduces a wait on its own line, but not a call that can come at any moment", () => {
+  it("introduces a wait on its own line, but not one that is next", () => {
     expect(formatEtaLine(wait(null), at(), t)).toBeNull();
-    expect(formatEtaLine(wait(0), at(), t)).toBe("Any moment");
+    expect(formatEtaLine(wait(0), at(), t)).toBe("Very soon");
     expect(formatEtaLine(wait(24), at(), t)).toBe("Wait ~24 min, around 17:40");
   });
 });

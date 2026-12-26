@@ -60,7 +60,6 @@ const project = {
     drawn: false,
     opensAt: null,
     several: false,
-    allBefore: null,
     times: {
       early: { from: "2100-05-10T08:00:00Z", until: "2100-05-10T09:30:00Z" },
       middle: { from: "2100-05-10T09:30:00Z", until: "2100-05-10T11:00:00Z" },
@@ -75,7 +74,6 @@ const waiting: JudgingWishState = {
   opensAt: "2100-05-09T16:00:00Z",
   several: false,
   times: null,
-  allBefore: null,
 };
 const withWish = (judgingWish: JudgingWishState): NativeProject => ({ ...project, judgingWish });
 
@@ -118,7 +116,7 @@ describe("when a team would like to present (H20)", () => {
       />,
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(screen.getByText("Time you asked for")).toBeTruthy();
+    expect(screen.getByText("Your preference")).toBeTruthy();
     expect(screen.getByText("At the end")).toBeTruthy();
     expect(screen.queryByText(/drawn/)).toBeNull();
   });
@@ -127,7 +125,7 @@ describe("when a team would like to present (H20)", () => {
     await renderMobile(
       <ProjectJudgingWish project={withWish({ ...waiting, opensAt: null, drawn: true })} />,
     );
-    expect(screen.queryByText("Time you asked for")).toBeNull();
+    expect(screen.queryByText("Your preference")).toBeNull();
   });
 
   it("says from when the team can choose, in the event's zone", async () => {
@@ -143,21 +141,17 @@ describe("when a team would like to present (H20)", () => {
     await unmount();
     await renderMobile(<ProjectJudgingWish project={withWish({ ...wish, several: true })} />);
     expect(screen.getByText(/only for the first one/)).toBeTruthy();
+    expect(screen.queryByText("The order is decided in a draw.")).toBeNull();
   });
 
-  it("names the first presentation in several challenges, and says when there are few teams", async () => {
+  it("offers the choice without hours, and says that a draw decides", async () => {
     await renderMobile(
       <ProjectJudgingWish
-        project={withWish({
-          ...waiting,
-          canEdit: true,
-          opensAt: null,
-          several: true,
-          allBefore: "2100-05-10T08:50:00Z",
-        })}
+        project={withWish({ ...waiting, canEdit: true, opensAt: null, several: true })}
       />,
     );
-    expect(screen.getByText("Your first presentation")).toBeTruthy();
-    expect(screen.getByText(/before 10:50/)).toBeTruthy();
+    expect(screen.getByText("When would you rather present?")).toBeTruthy();
+    expect(screen.getByText("The order is decided in a draw.")).toBeTruthy();
+    expect(screen.queryByText(/\d:\d\d|only for the first one/)).toBeNull();
   });
 });

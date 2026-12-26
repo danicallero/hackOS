@@ -30,7 +30,6 @@ const project = {
     drawn: false,
     opensAt: null,
     several: false,
-    allBefore: null,
     times: {
       early: { from: "2100-05-10T08:00:00Z", until: "2100-05-10T09:30:00Z" },
       middle: { from: "2100-05-10T09:30:00Z", until: "2100-05-10T11:00:00Z" },
@@ -44,7 +43,6 @@ const waiting: JudgingWishState = {
   opensAt: "2100-05-09T16:00:00Z",
   several: false,
   times: null,
-  allBefore: null,
 };
 const onSaved = vi.fn();
 const render = (
@@ -126,17 +124,12 @@ describe("what a project record lets you change (H18, H21)", () => {
     }
   });
 
-  it("names the first presentation in several challenges, and says when there are few teams", async () => {
-    await render(false, false, {
-      ...waiting,
-      canEdit: true,
-      opensAt: null,
-      several: true,
-      allBefore: "2100-05-10T08:50:00Z",
-    });
-    expect(labels()).toEqual(["judgingWishFirst"]);
-    expect(dom.container.textContent).toContain("judgingWishFewTeams");
-    await pick("judgingWishFirst", "judgingWishLate");
+  it("offers the choice without hours, and says that a draw decides", async () => {
+    await render(false, false, { ...waiting, canEdit: true, opensAt: null, several: true });
+    expect(labels()).toEqual(["judgingWish"]);
+    expect(dom.container.textContent).toContain("judgingWishHint");
+    expect(dom.container.textContent).not.toContain("judgingWishFirstOnly");
+    await pick("judgingWish", "judgingWishLate");
     expect(nativeProjects.update).toHaveBeenCalledWith(10, {
       presentationTimingPreference: "late",
     });
@@ -146,8 +139,8 @@ describe("what a project record lets you change (H18, H21)", () => {
     await render(false);
     expect(dom.container.textContent).not.toContain("judgingWishFirstOnly");
     await render(false, true, { ...(project.judgingWish as JudgingWishState), several: true });
-    expect(labels()).toContain("judgingWishFirst");
     expect(dom.container.textContent).toContain("judgingWishFirstOnly");
+    expect(dom.container.textContent).not.toContain("judgingWishHint");
   });
 
   it("shows nothing to staff who cannot edit", async () => {

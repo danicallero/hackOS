@@ -52,7 +52,7 @@ export function ProjectJudgingWish({
   }, [state, project.id]);
   if (!state || !showsJudgingWish(state, wish)) return null;
   const moment = eventMoment(language);
-  const { label, hint, firstOnly } = judgingWishText(state, t, moment);
+  const { label, hint } = judgingWishText(state, t, moment);
   const options = judgingWishOptions(state.times, t, moment.clock);
   const chosen = options.find((option) => option.value === wish) ?? options[0];
 
@@ -95,11 +95,7 @@ export function ProjectJudgingWish({
       ) : (
         <InfoRow label={label} value={chosen.name} />
       )}
-      {hint ? (
-        <SectionFooter color={colors.washSecondaryLabel}>
-          {firstOnly ? `${firstOnly} ${hint}` : hint}
-        </SectionFooter>
-      ) : null}
+      {hint ? <SectionFooter color={colors.washSecondaryLabel}>{hint}</SectionFooter> : null}
     </>
   );
 }

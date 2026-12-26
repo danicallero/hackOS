@@ -13,8 +13,6 @@ export interface JudgingWishState {
   several: boolean;
   /** Null after the draw, without a judging start or a challenge, and with few teams. */
   times: { early: Span; middle: Span; late: Span } | null;
-  /** With too few teams for `times`: when the first presentation will have started by. */
-  allBefore: string | null;
 }
 
 const NAMES = [
@@ -28,11 +26,9 @@ type WishKey =
   | (typeof NAMES)[number][1]
   | "judgingWishRange"
   | "judgingWish"
-  | "judgingWishFirst"
   | "judgingWishAsked"
   | "judgingWishHint"
   | "judgingWishFirstOnly"
-  | "judgingWishFewTeams"
   | "judgingWishOpens";
 
 type Translate = (key: WishKey, values?: Record<string, string>) => string;
@@ -58,28 +54,22 @@ export const showsJudgingWish = ({ drawn }: JudgingWishState, wish: string | nul
   !drawn || (wish ?? "no_preference") !== "no_preference";
 
 /**
- * The name of the row and the note under it, the same on web and mobile. `firstOnly` says which
- * presentation the hours are for, when the team has others.
+ * The name of the row and the one line under it, the same on web and mobile. Before the draw nothing
+ * here may say when a team will present.
  */
 export function judgingWishText(
-  { drawn, several, opensAt, times, allBefore }: JudgingWishState,
+  { drawn, several, opensAt, times }: JudgingWishState,
   t: Translate,
   format: { clock: (instant: string) => string; day: (instant: string) => string },
-): { label: string; hint?: string; firstOnly?: string } {
+): { label: string; hint?: string } {
   if (drawn) return { label: t("judgingWishAsked") };
-  const label = t(several ? "judgingWishFirst" : "judgingWish");
+  const label = t("judgingWish");
   if (opensAt)
     return {
       label,
       hint: t("judgingWishOpens", { day: format.day(opensAt), time: format.clock(opensAt) }),
     };
-  if (allBefore)
-    return { label, hint: t("judgingWishFewTeams", { time: format.clock(allBefore) }) };
-  return {
-    label,
-    hint: t("judgingWishHint"),
-    ...(several && times && { firstOnly: t("judgingWishFirstOnly") }),
-  };
+  return { label, hint: t(several && times ? "judgingWishFirstOnly" : "judgingWishHint") };
 }
 
 const LONGEST_TIMER = 2_147_483_647;

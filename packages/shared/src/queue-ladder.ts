@@ -147,7 +147,7 @@ function minutesLeft({ etaMinutes, readAt }: QueueWait, now: number): number | n
 }
 
 type EtaKey =
-  | "queueAnyMoment"
+  | "queueVerySoon"
   | "queueEtaMinutes"
   | "queueEtaHours"
   | "queueEtaHoursMinutes"
@@ -157,7 +157,7 @@ type EtaKey =
 type EtaTranslate = (key: EtaKey, vars?: Record<string, string>) => string;
 
 function formatMinutes(minutes: number, t: EtaTranslate) {
-  if (minutes <= 0) return t("queueAnyMoment");
+  if (minutes <= 0) return t("queueVerySoon");
   if (minutes < 60) return t("queueEtaMinutes", { minutes: String(minutes) });
   if (minutes > MAX_ETA_MINUTES) return t("queueEtaLong");
   const hours = Math.floor(minutes / 60);
@@ -185,7 +185,7 @@ export function formatEta(wait: QueueWait, { now, clock }: WaitClock, t: EtaTran
 }
 
 /**
- * The same on a line without a label: "Wait ~24 min, around 17:40". "Any moment" and "More than 3 h"
+ * The same on a line without a label: "Wait ~24 min, around 17:40". "Very soon" and "More than 3 h"
  * stand alone.
  */
 export function formatEtaLine(wait: QueueWait, at: WaitClock, t: EtaTranslate) {
