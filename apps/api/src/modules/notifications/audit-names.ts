@@ -132,8 +132,7 @@ async function recoverNames(db: Queryable, refs: AuditRef[], names: AuditNames) 
     const pair = pairs.find(
       ({ type, ref }) => type === row.entity_type && ref.id === row.entity_id,
     );
-    // Rooms deleted before H53's flat payload kept theirs one level down.
-    const name = recordedName(row.before, auditData(row.before).room);
+    const name = recordedName(row.before);
     if (pair && name) names[auditRefKey(pair.ref)] = { name, gone: true };
   }
 }

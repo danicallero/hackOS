@@ -67,12 +67,13 @@ describe("names in the audit log (H53)", () => {
     const entry = { actorId: reader, entityType: "room", entityId: 4321 } as const;
     await audit(pool, { ...entry, action: "pause", before: { isPaused: false } });
     await audit(pool, { ...entry, action: "delete", before: { name: "Aula vieja" } });
+    // It kept the whole room one level down, where a name is stored as private.
     const older = { ...entry, entityId: 4322 };
     await audit(pool, { ...older, action: "pause", before: { isPaused: false } });
     await audit(pool, { ...older, action: "delete", before: { room: { name: "Aula antigua" } } });
     const { names } = await read(reader, "?action=pause");
     expect(names["room:4321"]).toEqual({ name: "Aula vieja", gone: true });
-    expect(names["room:4322"]).toEqual({ name: "Aula antigua", gone: true });
+    expect(names["room:4322"]).toEqual({ name: null, gone: true });
   });
 
   it("hides project names from readers who cannot read projects", async () => {
