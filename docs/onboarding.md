@@ -1,6 +1,6 @@
 # HackUDC 2027 onboarding
 
-The current edition is `event_config.event_key`. `PUT /api/event` changes it under
+The current edition is the row of `editions` with `is_current`. `PUT /api/event` changes it under
 `event:manage`; the first change from the reserved `default` key adopts the
 legacy applications and role evidence into the named edition. Later changes
 leave old applications, role evidence, RSVP answers, mentor publication and
@@ -40,10 +40,9 @@ required step postpones it and leaves completion unavailable.
 
 Attendance is derived in `event_attendance_kinds` and read through
 `access/attendance.ts`. Confirmed participant application evidence wins over
-mentor, sponsor and staff. Seeded Participant/Mentor role assignments are
-recorded in `user_role_event_evidence` for the edition, including repeated
-assignment attempts after an edition changes. This table holds role evidence,
-not a mutable kind override. Without current-edition evidence, attendance kind
+mentor, sponsor and staff. The seeded Participant and Mentor roles count as
+evidence in the edition of their `user_roles` row. Nobody can set the kind by
+hand. Without current-edition evidence, attendance kind
 is unknown; meal RSVP offers fail closed for that account. `helpdesk:offer`
 (including the `*` wildcard) alone gates the mentor profile step and editing.
 Losing that capability hides the profile from publication and onboarding but
@@ -71,13 +70,12 @@ does not opt in. Mentor publication is independent of directory consent and
 exposes only the intended public mentor fields.
 
 Account removal deletes RSVP answers, onboarding decisions and mentor profiles
-(including expertise through cascade) before anonymizing a retained user row.
-Final user deletion also cascades these tables.
+before it deletes the user row, both when deleting and when anonymizing.
 
 ## Editions
 
 Step decisions are stored per `(user, event_key)` and the config comes from
-`event_config`, which holds the current edition's live settings, so a new
-edition starts with an empty onboarding config. `readOnboarding` resolves the
+that edition's row in `editions`, so a new edition starts with an empty
+onboarding config and an earlier one keeps its own. `readOnboarding` resolves the
 edition with `current_edition()`; saving the onboarding settings is a
 current-edition write.

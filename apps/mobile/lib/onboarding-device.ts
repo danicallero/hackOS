@@ -25,3 +25,28 @@ export async function markDeviceStep(userId: number, step: DeviceStep): Promise<
     await Storage.setItem(key(userId), JSON.stringify([...steps, step]));
   }
 }
+
+const guideKey = (userId: number, guide: string) => `${key(userId)}:${guide}`;
+
+/** Where a step of several pages was left on this phone; null at its start. */
+export async function readGuidePart(userId: number, guide: string): Promise<string | null> {
+  try {
+    return await Storage.getItem(guideKey(userId, guide));
+  } catch (error) {
+    console.warn("Could not read where the onboarding step was left", error);
+    return null;
+  }
+}
+
+export async function saveGuidePart(
+  userId: number,
+  guide: string,
+  part: string | null,
+): Promise<void> {
+  try {
+    if (part === null) await Storage.removeItem(guideKey(userId, guide));
+    else await Storage.setItem(guideKey(userId, guide), part);
+  } catch (error) {
+    console.warn("Could not keep where the onboarding step was left", error);
+  }
+}

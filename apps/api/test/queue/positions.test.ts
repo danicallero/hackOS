@@ -11,6 +11,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
   queueGroupOf,
 } from "./fixtures.js";
@@ -23,6 +24,7 @@ let adminId: number;
 
 beforeEach(async () => {
   app = await getApp();
+  await judgingStartsIn(-60);
   adminId = await createUserWithCapabilities([
     CAPABILITIES.QUEUE_OPERATE,
     CAPABILITIES.QUEUE_ADMIN,
@@ -96,11 +98,12 @@ describe("queue position", () => {
 
   it("estimates the time until the call, which the teams at the door do not delay", async () => {
     const { roomId, teams } = await queueOf(3);
-    const before = (await mine(teams[1]!))?.etaMinutes as number;
+    const before = (await mine(teams[1]!))?.etaMinutes;
     await callNext(roomId);
     const after = await mine(teams[1]!);
     expect(after?.position).toBe(2);
-    expect(after?.etaMinutes).toBe(before / 2);
+    expect(before).toBe(10);
+    expect(after?.etaMinutes).toBe(before);
     expect(await mine(teams[0]!)).toMatchObject({ status: "called", etaMinutes: null });
   });
 

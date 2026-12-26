@@ -23,6 +23,7 @@ export function PageHeader({
   context,
   leading,
   title,
+  richTitle,
   tabTitle,
   narrowTitle,
   count,
@@ -38,9 +39,14 @@ export function PageHeader({
   reserveNavigation = true,
 }: {
   context?: React.ReactNode;
-  /** Never a page action; the only control it may hold is a menu that edits that image. */
+  /**
+   * Its picture is `size-header-mark` or larger. Never a page action; the only control it may hold is a
+   * menu that edits that image.
+   */
   leading?: React.ReactNode;
   title: string;
+  /** The same words as `title` with links in them: a sentence that names people and things. */
+  richTitle?: React.ReactNode;
   tabTitle?: string;
   narrowTitle?: string;
   /** Design specimens use h2; destinations keep the h1. */
@@ -106,7 +112,7 @@ export function PageHeader({
           <span className="max-lg:hidden">{title}</span>
         </>
       ) : (
-        title
+        (richTitle ?? title)
       )}
     </Heading>
   );
@@ -116,7 +122,7 @@ export function PageHeader({
       className={cn(
         "group/title min-h-control gap-(--space-within-section)",
         backRow
-          ? "grid grid-cols-[minmax(min-content,1fr)_auto] items-start md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-(--space-related)"
+          ? "grid grid-cols-[minmax(min-content,1fr)_auto] items-start md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-x-(--space-related)"
           : "flex items-start justify-between max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1",
       )}
     >
@@ -124,7 +130,8 @@ export function PageHeader({
       {backRow && (
         <div
           className={cn(
-            "flex min-h-control items-center",
+            // The arrow, not its touch target, lines up with the picture under it.
+            "flex min-h-control items-center max-md:-ms-2",
             reserveNavigation && "max-md:pl-(--shell-trigger-room)",
           )}
         >
@@ -133,26 +140,31 @@ export function PageHeader({
       )}
       <div
         className={cn(
-          "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
+          "relative flex min-w-0 gap-(--space-related) md:pl-0",
+          leading ? "items-center" : "items-start",
           leading ? !backRow && "max-md:flex-1" : "max-md:contents",
           backRow && "max-md:order-last max-md:col-span-2",
           reserveNavigation && leading && !backRow && "max-md:pl-(--shell-trigger-room)",
         )}
       >
         {/* docs/ui-standard.md §1 */}
-        {leading && <div className={cn("shrink-0")}>{leading}</div>}
+        {leading && (
+          <div data-slot="header-mark" className="shrink-0">
+            {leading}
+          </div>
+        )}
         <div
           className={cn(
-            "min-w-0 md:space-y-1",
-            leading ? "space-y-1" : "max-md:contents",
+            "min-w-0",
+            !leading && "max-md:contents md:space-y-1",
             backRow && "max-md:flex-1",
           )}
         >
           <div
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
-              reserveNavigation && "max-md:min-h-control",
-              "md:min-h-control",
+              !leading && reserveNavigation && "max-md:min-h-control",
+              !leading && "md:min-h-control",
               !leading && "max-md:min-w-0 max-md:flex-1",
               !leading && reserveNavigation && "max-md:pl-(--shell-trigger-room)",
             )}
@@ -224,6 +236,7 @@ export function PageHeader({
         <ActionGroup
           className={cn(
             "empty:hidden shrink-0 max-md:group-data-stacked/title:basis-full md:justify-end",
+            leading && "md:self-center",
             backRow && "max-md:justify-end",
           )}
         >

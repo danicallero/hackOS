@@ -69,14 +69,13 @@ describe("winners template", () => {
       showcaseOf(layout.showcase, image(1600, 900)),
       showcaseOf(layout.showcase, undefined),
     ];
-    const cast = Object.fromEntries(layout.cast.map(({ name, box }) => [name, box]));
-    for (const box of [lockup, tag, bubble, ribbon, credits, sponsor, ...Object.values(cast)]) {
+    for (const box of [lockup, tag, bubble, ribbon, credits, sponsor, layout.trophy]) {
       if (box.width > 0) expect(inside(box, layout.safe)).toBe(true);
     }
     for (const box of [photo.photo, photo.medal, medal.medal]) {
       expect(box && inside(box, layout.safe)).toBe(true);
     }
-    const fixed = { lockup, tag, bubble, ribbon, ...cast };
+    const fixed = { lockup, tag, bubble, ribbon, trophy: layout.trophy };
     expectApart({ ...fixed, credits, showcase: layout.showcase });
     expectApart({ medal: photo.medal, sponsor });
     expectApart({ ...fixed, team, members, sponsor, showcase: layout.showcase });
@@ -165,17 +164,15 @@ describe("winners template", () => {
     expectLoadedWeights(composeWith(winnersTemplate, fields).html);
   });
 
-  it("brings the whole cast", () => {
+  it("stands the trophy alone in the middle of what is over it", () => {
+    for (const { format, input } of CASES) {
+      const { trophy, ribbon } = winnersLayout(format, input);
+      expect(trophy.left + trophy.width / 2).toBeCloseTo(ribbon.left + ribbon.width / 2);
+      expect(trophy.height).toBeGreaterThan(60);
+    }
     const { brand } = composeWith(winnersTemplate, fields);
-    const cast = brand.sources().filter((source) => source.includes("characters/"));
-    expect(cast.map((source) => source.split("/").at(-1))).toEqual([
-      "emilia-kick.png",
-      "scallop.png",
-      "crab.png",
-      "octopus.png",
-      "shrimp.png",
-      "emilia-wave.png",
-    ]);
+    expect(brand.sources()).toContain("repo:apps/render/art/trophy.png");
+    expect(brand.sources().filter((source) => source.includes("characters/"))).toEqual([]);
   });
 
   it("ends every entrance before the last frame, so a screen can loop it", () => {

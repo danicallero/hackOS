@@ -9,7 +9,7 @@ import ts from "typescript";
  */
 
 const LANGS = ["en", "es", "gl"];
-const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions"];
+const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions", "audit"];
 const LOCALES_DIR = "packages/shared/locales";
 
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
@@ -319,6 +319,22 @@ const KEY_READERS = {
   web: ["apps/web/src", "packages/shared/src", "apps/api/src/modules/identity/templates.ts"],
   common: ["apps/web/src", "apps/mobile", "apps/api/src", "packages/shared/src"],
 };
+/** A text can quote another with `$t(key)`: a shared text then says each app's own name for a place. */
+const NESTED_KEYS = new Set();
+for (const ns of ["common", "web", "mobile"]) {
+  const readers = ns === "common" ? ["web", "mobile"] : [ns];
+  for (const lang of LANGS) {
+    for (const [key, text] of Object.entries(namespaceTexts[ns][lang])) {
+      for (const [, nested] of text.matchAll(/\$t\((\w+)\)/g)) {
+        NESTED_KEYS.add(nested);
+        for (const app of readers) {
+          if (!namespaceKeys[app].has(nested) && !namespaceKeys.common.has(nested))
+            failures.push(`${ns}/${key}.${lang} quotes "${nested}", which ${app} does not have`);
+        }
+      }
+    }
+  }
+}
 const BUILT_KEYS = /^(kind|type)[A-Z]|^apiError_/;
 for (const [ns, roots] of Object.entries(KEY_READERS)) {
   const words = new Set();
@@ -328,6 +344,7 @@ for (const [ns, roots] of Object.entries(KEY_READERS)) {
       for (const [word] of readFileSync(file, "utf8").matchAll(/\w+/g)) words.add(word);
     }
   }
+  for (const key of NESTED_KEYS) words.add(key);
   for (const key of namespaceKeys[ns]) {
     if (BUILT_KEYS.test(key) || words.has(key) || words.has(key.replace(/_(one|other)$/, "")))
       continue;
