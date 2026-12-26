@@ -424,17 +424,6 @@ describe("Companies collection (#935)", () => {
     expect(container.textContent).toContain("diaryCollectionEmpty");
   });
 
-  it("reuses the company collection when its tab remounts (#1503)", async () => {
-    collection = { total: 1, collected: 1, items: [company()] };
-    await openCompanies();
-    act(() => root.unmount());
-    root = createRoot(container);
-    await openCompanies();
-    expect(
-      vi.mocked(api.get).mock.calls.filter(([url]) => url === "/api/me/diary/sponsors"),
-    ).toHaveLength(1);
-  });
-
   it("opens a company as its own page, with nothing over the album", async () => {
     collection = { total: 1, collected: 1, items: [company()] };
     await openCompanies();

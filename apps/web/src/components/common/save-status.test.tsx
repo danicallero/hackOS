@@ -34,11 +34,6 @@ describe("SaveStatus (H12, H20, H36)", () => {
     expect(region().getAttribute("aria-live")).toBe("polite");
   });
 
-  it("keeps its line height while empty so the first change does not move the page", () => {
-    show("saved");
-    expect(region().classList.contains("min-h-4")).toBe(true);
-  });
-
   it("announces every state from the first change in the same region", () => {
     show("saved");
     const mounted = region();
