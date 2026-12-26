@@ -358,7 +358,9 @@ export function MenuRow({
     <View
       style={[
         ROW_STYLE,
-        stacked ? { alignItems: "stretch", flexDirection: "column", gap: 0 } : null,
+        stacked
+          ? { alignItems: "stretch", flexDirection: "column", gap: 0, paddingVertical: space.xs }
+          : null,
       ]}
     >
       {onPress ? (

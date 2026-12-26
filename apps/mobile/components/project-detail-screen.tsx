@@ -399,9 +399,7 @@ function ChallengeStates({
                 }
               >
                 <View style={{ gap: space.hair }}>
-                  <Text numberOfLines={2} style={[type.body, { color: colors.label }]}>
-                    {challenge.title}
-                  </Text>
+                  <Text style={[type.body, { color: colors.label }]}>{challenge.title}</Text>
                   {caption ? (
                     <Text numberOfLines={1} style={[type.subhead, { color: colors.label }]}>
                       {caption}

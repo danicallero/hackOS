@@ -323,6 +323,9 @@ with nobody called or inside, and the upcoming teams of the rest. Pre-call warni
 reads are never cut, also for staff who take part, except on their own participant screens. Entry ids
 follow the project, not the drawn order.
 
+Until then a project's challenges are plain rows, on web and mobile: no icon and no "in queue" on
+each one, only one note under the list with the day and the hour (`hiddenPlacesText`).
+
 The start is a moment and not an event, so `pumpTick` compares the state with the last one it
 announced and queues one `queue-places-reveal` job when it changes. Open screens refresh within a
 pump tick, told in batches so that phones do not all ask in the same second.

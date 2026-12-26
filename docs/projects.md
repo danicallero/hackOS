@@ -173,7 +173,8 @@ held by it (H21). It must be before the start of the judging, wherever either is
 
 Any member can change it until the project has a place in a queue, also after submitting
 and after editing closes, because the draw comes later. From then on it is shown without
-hours, since the team has its real position, and the server answers 409. Clearing the
+hours, since the team has its real position, or not at all when it is "any time"
+(`showsJudgingWish`), and the server answers 409. Clearing the
 queue opens it again. It is a wish: the [draw](./queue-groups.md#the-draw) decides.
 
 Only the team and staff receive it (`judgingWish`), never the gallery.
