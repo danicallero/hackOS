@@ -44,20 +44,47 @@ place and when answers close; its description stays closed behind a control. Con
 has an answer ("not sure" is one); there is no bulk "not sure" and no Skip. Leaving through a progress marker with gaps
 marks each empty activity and moves focus to the first.
 
-The public-profile and mentor steps ask first: the question opens the right
-column on both, in the same style, followed by cards that each say what choosing
-them means (set it up or do not take part), then any reasons. Picking one
-enables Continue. When the server allows only one answer (a mentor who may not
-opt out), there is no card to pick: the question reads that answer's consequence
-and the dock's primary is the answer itself. Setting up then goes through public profile: what it shows, about you,
-Create profile; mentor: what you help with, then when you expect to be at the
-venue (now or any time before the event), Become a mentor. Reaching the end is
-the opt-in, and the earlier parts stay mounted so nothing typed is lost. People
-who do not attend as participants (sponsors, mentors, staff) read neutral public
-profile copy: being scanned rather than their wristband, no project switch, "What
-you do" instead of what they study, and no CV, which only reaches sponsors from
-applicants (H56); My profile › Public profile follows the same rule. Reopening
-a finished one starts on its fields. The share step lays the preview above three
+The public-profile and mentor steps ask **one question per page**, like the phone
+([`mobile/account.md`](./mobile/account.md), "Onboarding journey"), and leave the rest
+to My profile. The pages, what each one saves and what sharing publishes come from
+`packages/shared/src/guided-profile.ts`, and their texts from `common.json`, so both
+apps say the same. A text that names a place quotes it with `$t(inAccount)` or
+`$t(inProfile)`, which each app defines.
+
+| Step | Pages (`?part=`) |
+|---|---|
+| Public profile | `ask`, `name` (photo, surnames, project), `headline`, `bio`, `link`, `preview` |
+| Mentor profile | `ask`, `topics`, `hours`, `preview` |
+
+`ask` says what it is for and offers the answers as cards, each with its consequence.
+Somebody who already shares, or already mentors, is offered to go through it or to
+leave it as it is, never "Not now". A mentor who may not opt out has one card, already
+chosen. Every question can be skipped: the primary reads **Skip** while the answer is
+empty and untouched. The card under the question is the one a scanner opens
+(`PersonCard`, also the top of `/people/:id`) and fills in while the person types; the
+photo's switch is there only while there is a photo. `preview` says first what sharing
+publishes, then shows the card, and its button is the only one that publishes.
+
+The privacy rule lives in `hooks/use-guided-profile.ts`, the same as on the phone:
+
+- While nobody can see the profile, each page saves only its own answer, hidden.
+- Once somebody can (it is shared, or the help desk profile is published, because teams
+  read the whole profile there), a save would show at once, so the answers wait for the
+  last button. The GitHub account, and the photo where the stored one shows, are saved
+  apart, so they are not offered then.
+- What is typed waits in `sessionStorage`, so a reload, the browser's Back or the trip to
+  GitHub does not lose it. Signing in or out clears it.
+- "Not now", "Leave it as it is" and the last button read the server first. If the profile
+  changed meanwhile, in another tab or on the phone, nothing is decided: the page changes
+  and says so. "Not now" therefore never hides a profile shared elsewhere.
+
+Offering help also shares the public profile, because the server does both together
+(H61). `preview` says it first, only to somebody who does not share yet.
+
+People who do not attend as participants (sponsors, mentors, staff) read neutral public
+profile copy: being scanned rather than their badge, no project switch and "What you do"
+instead of what they study; My profile › Public profile follows the same rule. The CV is
+left to My profile. The share step lays the preview above three
 numbered actions (format, photo, post). The format is the shared segmented control
 (`TabBar`); Download and Share are both secondary, so Continue stays the step's one
 primary. The image names the host and the city with a comma, never "·".
@@ -68,12 +95,12 @@ filled once its step is answered (done, skipped or declined); a step put off
 with Remind me later, or read back but not yet confirmed, stays open. The bar and
 the overview's "N of M done" count the same steps. The current step's segment is
 taller, filled or not. Back returns to the
-previous part or step, and from the first step to the overview.
+previous page or step, and from the first step to the overview.
 
 **One way forward, one way back, quiet ways out.** Every dock has one anatomy: at
 the leading edge, quiet (no fill), another way to answer (Change, Cancel) and then
 the ways out; Back plus a single primary at the trailing edge: Continue on every step (it saves the step), except the explicit
-opt-ins (Create profile, Become a mentor), Start on the overview and Finish on the
+opt-ins (Share my profile, Offer help as a mentor), Start on the overview and Finish on the
 completion step. The primary is disabled until the step's own completion
 condition holds, never a button that only fails. Nothing sits in the header beside
 the event lockup. **Remind me later** records `defer` and moves on to the next open
@@ -84,8 +111,8 @@ action for the step (`STEP_EXITS` in `onboarding-flow.tsx`):
 |---|---|---|
 | Your details | the form is valid (and food answered when asked there) | Remind me later |
 | Food | a card is chosen, or the recorded answer is shown | Remind me later |
-| Public profile | a card is chosen (set it up, or no profile) | Remind me later |
-| Mentor profile | a card is chosen (become a mentor, or not); with one allowed answer, always | Remind me later |
+| Public profile | a card is chosen on the first page; always on the rest, unless a link or the text is not valid | Remind me later, from the first question on ("Not now" is the way out of `ask`) |
+| Mentor profile | a card is chosen on the first page; always on the rest | Remind me later |
 | Meals and activities | every open activity has an answer ("not sure" counts) | Remind me later |
 | Notifications | always: the defaults are an answer | Remind me later |
 | Share that you're coming | an image was downloaded or shared | Skip, Remind me later |
@@ -106,8 +133,8 @@ completion step has no way out: finishing is already the way out.
 | `welcome` | Only when the organizer wrote a message (`welcomeMessage` in `GET /api/me/onboarding`): shown on the overview; starting the journey completes it | complete |
 | `profile` | Account photo and identity fields (`PersonalDetails part="identity"`) | complete, defer |
 | `dietary` | The dietary answer (`PersonalDetails part="dietary"`) | same |
-| `networking` | The public-profile card: **create** (explicit opt-in), **decline** (the "no profile" card), **Remind me later** | complete / decline / defer, three distinct rows |
-| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may decline it, and declining it ("I won't be a mentor", offered only in this step) drops the step in later editions too | complete, decline, defer |
+| `networking` | `NetworkingStep`: **Share my profile** (explicit opt-in) or leaving a shared one as it is, **Not now**, **Remind me later** | complete / decline / defer, three distinct rows |
+| `mentor_profile` | `MentorStep`: topics, hours and **Offer help as a mentor**; only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may decline it, and declining it ("I won't be a mentor", offered only in this step) drops the step in later editions too | complete, decline, defer |
 | `rsvp` | "Meals and activities": per-activity attendance (catering RSVP component) grouped by day; listed while any activity offered to their kind can still be answered or changed, done once all are answered | complete, defer |
 | `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, defer |
 | `share` | `SocialSharing` card; the role line is localized from the attendance kind, and a representative of one company shows its name | complete (Continue, after downloading or sharing), skip, defer |
@@ -115,7 +142,10 @@ completion step has no way out: finishing is already the way out.
 
 - **Resumable.** The step shown is `?step=` when valid, otherwise the first
   pending step. After a decision the flow re-reads the server state and moves to
-  the next pending step; a reload or another device lands on the same place.
+  the next pending step; a reload or another device lands on the same step. A step with
+  several pages keeps the page in the URL (`?step=networking&part=bio`), one history entry
+  each, so the browser's Back and Forward turn them. The page a step was left on is kept in
+  this browser (`guidePlace` in `lib/onboarding.ts`) until the step is answered.
 - **Answered here or elsewhere.** Each step carries `decided`: false when it
   reads as completed only because the data was given somewhere else. Those steps
   are offered once for review but never raise the banner or the entry. A step put
@@ -144,17 +174,14 @@ completion step has no way out: finishing is already the way out.
   repeating the same answer moves on without writing. A failed save is a
   toast named after the step, and the step stays open.
 - **Leaving with edits.** Going to another step through the progress markers
-  never drops what was typed. A form step (details, food, mentor, attendance)
+  never drops what was typed. A form step (details, food, attendance)
   runs its own form: it validates, saves and completes the step, then continues
   to the chosen marker; if it does not validate it stays with its errors. The
-  public-profile step saves a draft (the fields, still hidden and unanswered),
-  because consent is only ever the explicit Create. The mentor step also asks
-  when the mentor plans to be at the venue (the same intervals as the help desk,
-  saved as they are added).
-- **Networking consent** is only ever the explicit *create* answer, which saves
-  the public profile with `directoryVisible: true`. *Decline* saves it hidden
-  (disabling any earlier publication); *later* stores a deferral and touches
-  nothing.
+  public-profile and mentor steps save that page's answer by the rule above, still hidden
+  and unanswered, because consent is only ever their last button.
+- **Networking consent** is only ever the last page's button, which saves the public
+  profile with `directoryVisible: true`. *Not now* saves it hidden, and is offered only
+  while it is hidden; *later* stores a deferral.
 - **Participants never see a meal RSVP**, whatever the settings: the server
   does not list those activities for them.
 
@@ -162,17 +189,17 @@ completion step has no way out: finishing is already the way out.
 
 One switch, **Appear as a mentor**, publishes both the mentor profile and, for
 someone who is also a helper, the help desk profile (H61): saving writes
-`/api/me/mentor-profile` and `/api/me/helper-profile` together. The journey step and My profile ›
-Mentoring are the same form: the areas, the help desk's challenge alerts (only
+`/api/me/mentor-profile` and `/api/me/helper-profile` together. The journey asks only the topics
+and the hours; My profile › Mentoring has everything: the areas, the help desk's challenge alerts (only
 hear about some challenges, or, for a sponsor, only their company's) and the venue plan below it.
 The alerts are one choice, **Request alerts**: every challenge, only the company's
 challenges (sponsors), or only some challenges, which opens the challenge picker.
 It writes the same `ownChallengesOnly` / `challengeIds` pair as before.
-Someone who does not attend as a participant reads a lead that says requests
-arrive in the mobile app and that mentoring is not judging.
+In the journey, someone who does not attend as a participant reads that mentoring is
+not judging.
 
 `GET/PUT /api/me/mentor-profile` (see [`directory.md`](./directory.md)). The
-editor is the same component in onboarding and in My profile › Public profile
+editor is in My profile › Mentoring
 (shown only to holders of `helpdesk:offer`); bio, headline, photo and links stay
 in the public-profile editor. Expertise uses `LibraryPicker` against the shared
 profile-scope library, so values are searchable and addable by eligible holders.

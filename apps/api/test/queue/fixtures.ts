@@ -63,25 +63,36 @@ export async function createEnterpriseChallenges(
   return { enterpriseId, repId, challengeIds };
 }
 
+/** H46: a room's own waiting capacity lives in its link to a queue, so it waits for the link. */
+const ownWaitingCapacity = new Map<number, number>();
+
+async function applyOwnWaitingCapacity(roomId: number): Promise<void> {
+  const capacity = ownWaitingCapacity.get(roomId);
+  if (capacity === undefined) return;
+  await pool.query(`UPDATE room_queue_groups SET max_in_waiting_area = $2 WHERE room_id = $1`, [
+    roomId,
+    capacity,
+  ]);
+}
+
 export async function createRoom(
   overrides: Partial<{
     name: string;
-    status: string;
     isPaused: boolean;
     maxInWaitingArea: number;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `Room ${crypto.randomUUID().slice(0, 8)}`;
-  const { rows } = await pool.query(
-    `INSERT INTO rooms (name, status) VALUES ($1, $2) RETURNING id`,
-    [name, overrides.status ?? "active"],
-  );
+  const { rows } = await pool.query(`INSERT INTO rooms (name) VALUES ($1) RETURNING id`, [name]);
   const roomId = rows[0].id;
-  await pool.query(
-    `INSERT INTO room_queue_state (room_id, is_paused, max_in_waiting_area)
-     VALUES ($1, $2, $3)`,
-    [roomId, overrides.isPaused ?? false, overrides.maxInWaitingArea ?? 2],
-  );
+  await pool.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, $2)`, [
+    roomId,
+    overrides.isPaused ?? false,
+  ]);
+  ownWaitingCapacity.delete(roomId);
+  if (overrides.maxInWaitingArea !== undefined) {
+    ownWaitingCapacity.set(roomId, overrides.maxInWaitingArea);
+  }
   return roomId;
 }
 
@@ -105,6 +116,7 @@ export async function assignChallengeToRoom(roomId: number, challengeId: number)
      ON CONFLICT DO NOTHING`,
     [roomId, challengeId],
   );
+  await applyOwnWaitingCapacity(roomId);
 }
 
 export async function queueGroupOf(challengeId: number): Promise<number> {
@@ -134,6 +146,7 @@ export async function assignQueueGroupToRoom(
      ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
     [roomId, queueGroupId],
   );
+  await applyOwnWaitingCapacity(roomId);
 }
 
 export async function poolRoomToEnterprise(roomId: number, enterpriseId: number): Promise<void> {

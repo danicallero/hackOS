@@ -17,9 +17,6 @@ facade over it (`account/meal-plan.ts`). Web: `apps/web/src/components/onboardin
   `true` (yes), `false` (no) or `NULL` (**unsure, an explicit answer**); no row
   means unanswered.
 
-The old `options` / `option_key` columns stay in the schema (applied
-migrations are immutable) but the product no longer reads or writes them.
-
 Both tables are keyed by the event key, so an earlier edition's configuration
 and answers stay as history and never leak into the current edition. Changing
 the key starts with nothing offered, nothing answered and nothing counted.
@@ -56,7 +53,7 @@ someone who could not have answered.
 
 - Every answer is optional: any open item may be skipped, answered yes/no, or
   answered "not sure". There is no required flag and no incomplete-answer error.
-- Closing: `closes_at`, by default `event_config.meal_plan_cutoff_hours` before
+- Closing: `closes_at`, by default `editions.meal_plan_cutoff_hours` before
   the start. Changing a locked answer is `409 rsvp_locked`; echoing it unchanged
   is accepted. Items hidden or switched off since the list
   loaded are ignored; others not offered are `400 rsvp_not_offered`.
@@ -113,7 +110,7 @@ RSVPs offered to each.
 
 `GET /api/logistics/rsvps` (`logistics:stats`) and `GET /api/schedule/:id/rsvp`
 (`schedule:manage`, field `counts`) return per activity `attending`,
-`notAttending`, `unsure`, `unanswered`, `eligible`, `byKind`, `intolerances` and `withNotes`. Counted people are active, non-anonymized,
+`notAttending`, `unsure`, `unanswered`, `eligible`, `byKind`, `intolerances` and `withNotes`. Counted people are active,
 eligible by the rule above, and on the reader's side of the review-fixture
 boundary. The per-person CSV (`/api/logistics/meal-plans/:id/export.csv`,
 `meal-plans:export`) lists eligible people attending, with kind, enterprise,

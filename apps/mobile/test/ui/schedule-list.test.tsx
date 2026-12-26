@@ -1,5 +1,7 @@
-import "./schedule-list-mocks";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
+import { mockScheduleMe } from "./schedule-list-mocks";
 
 const mockPush = jest.fn();
 const mockSetOptions = jest.fn();
@@ -96,7 +98,53 @@ function mockApi(
 beforeEach(() => {
   jest.clearAllMocks();
   mockMac.mockReturnValue(false);
+  mockScheduleMe.capabilities = [];
   mockApi();
+});
+
+describe("schedule management from the list (H59)", () => {
+  /** The rows a screen reader can edit or delete. */
+  const editableRows = () =>
+    screen.root?.queryAll((node) =>
+      node.props.accessibilityActions?.some(
+        ({ name }: { name: string }) => name === "scheduleDelete",
+      ),
+    ) ?? [];
+
+  it("offers adding, editing and deleting only to who may manage the schedule", async () => {
+    const view = await renderMobile(<ScheduleScreen />);
+    await screen.findByText("Check-in");
+    expect(screen.queryByLabelText("scheduleAdd")).toBeNull();
+    expect(editableRows()).toHaveLength(0);
+    await view.unmount();
+
+    mockScheduleMe.capabilities = [CAPABILITIES.SCHEDULE_MANAGE];
+    await renderMobile(<ScheduleScreen />);
+    await screen.findByText("Check-in");
+    expect(screen.getByLabelText("scheduleAdd")).toBeTruthy();
+    expect(editableRows()).toHaveLength(items.length);
+  });
+
+  it("deletes an entry only after the confirmation, and takes it off the list", async () => {
+    mockScheduleMe.capabilities = [CAPABILITIES.SCHEDULE_MANAGE];
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await renderMobile(<ScheduleScreen />);
+    await screen.findByText("Check-in");
+    await fireEvent(editableRows()[1], "accessibilityAction", {
+      nativeEvent: { actionName: "scheduleDelete" },
+    });
+    const deletes = () =>
+      (apiFetch as jest.Mock).mock.calls.filter(([, init]) => init?.method === "DELETE");
+    expect(deletes()).toHaveLength(0);
+
+    mockApi([], [items[0]]);
+    const confirm = alert.mock.calls[0]?.[2]?.find((button) => button.style === "destructive");
+    await act(async () => confirm?.onPress?.());
+    expect(deletes().map(([path]) => path)).toEqual(["/api/schedule/2"]);
+    await waitFor(() => expect(screen.queryByText("Check-in")).toBeNull());
+    expect(screen.getByText("Comida Sábado")).toBeTruthy();
+    alert.mockRestore();
+  });
 });
 
 describe("schedule list (#374)", () => {

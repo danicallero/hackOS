@@ -84,17 +84,22 @@ const ROSTER_WIPE_PENDING_KEY = "hackos.roster-wipe-pending";
 
 /** Wallet passes, private files opened in the viewer (CVs) and their rendered pages. */
 function clearDownloadedFiles(): void {
-  try {
+  const attempt = (work: () => void) => {
+    try {
+      work();
+    } catch (error) {
+      console.warn("Could not clear downloaded files", error);
+    }
+  };
+  attempt(() => {
     for (const entry of Paths.cache.list()) {
       const isPrivate =
         entry instanceof File
           ? entry.extension === ".pkpass"
           : entry.name === "viewer" || entry.name.startsWith("pdf-pages-");
-      if (isPrivate) entry.delete();
+      if (isPrivate) attempt(() => entry.delete());
     }
-  } catch (error) {
-    console.warn("Could not clear downloaded files", error);
-  }
+  });
 }
 
 async function wipeRosterUntilDone(): Promise<void> {

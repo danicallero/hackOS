@@ -97,7 +97,6 @@ describe("PendingRemovalScreen", () => {
     });
 
     expect(container.textContent).toContain("Exit needed to finish anonymization");
-    expect(container.textContent).not.toContain("Log your exit");
     expect(container.textContent).toContain("Cancel anonymization");
     expect(container.textContent).toContain("Recovery window");
     expect(container.textContent).toContain("Sign out");

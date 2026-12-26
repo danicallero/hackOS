@@ -32,6 +32,7 @@ import { HeaderActions } from "@/components/header-actions";
 import { MarkdownText } from "@/components/markdown-text";
 import { safeBack } from "@/components/navigation";
 import { SectionTitle } from "@/components/page-section";
+import { usePageTop } from "@/components/page-title";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileRows } from "@/components/profile-rows";
@@ -64,14 +65,15 @@ import {
   resolveScheduleText,
   SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
-  type ScheduleInput,
   type ScheduleOwner,
+  type ScheduleSubmission,
   scheduleLiveStatus,
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useRead } from "@/lib/use-read";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
@@ -81,34 +83,31 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useBookCrease } from "@/theme/fold-region";
+import type { ReadingColumn } from "@/theme/layout-participant";
 import { PANE_BAR_INSET } from "@/theme/screen-title";
 import { listDetailLayout } from "@/theme/window-size";
 
-const CONTENT_PADDING = 20;
+const DETAIL_COLUMN: ReadingColumn = {
+  content: { alignSelf: "flex-start", maxWidth: 760, paddingHorizontal: 20, width: "100%" },
+  lead: 20,
+};
 const OWNER_AVATAR = 36;
 const TITLE_HYSTERESIS = 8;
 
-/** `embedded` (two-pane Schedule) draws a plain title row and no back. */
+/** `embedded` (two-pane Schedule) has no back. */
 const NATIVE_BAR_GROUP_WIDTH = 50;
 
 export function ScheduleDetailScreen({
   id: idProp,
   embedded = false,
-  columnMaxWidth,
   editSignal = 0,
-  onScrollOffset,
-  topInset = 0,
   nativePane: nativePaneProp = false,
   barItems,
 }: {
   id?: string;
   embedded?: boolean;
-  /** The page wash still fills the pane. */
-  columnMaxWidth?: number;
   editSignal?: number;
-  onScrollOffset?: (offset: number) => void;
-  topInset?: number;
-  /** The pane's bar holds the actions and collapsed title. */
+  /** The pane's bar holds the actions. */
   nativePane?: boolean;
   barItems?: PaneBarItem[];
 }) {
@@ -142,6 +141,7 @@ export function ScheduleDetailScreen({
   const [titleBottom, setTitleBottom] = useState<number | null>(null);
   const [titleShown, setTitleShown] = useState(false);
   const nativePane = embedded && nativePaneProp;
+  const pageTop = usePageTop();
   const [paneBarHeight, setPaneBarHeight] = useState(0);
   const scheme = useColorScheme();
   const dark = scheme === "dark";
@@ -205,7 +205,7 @@ export function ScheduleDetailScreen({
       setAdminError(null);
     } catch (cause) {
       // Keep the last staff copy, but say so: editing needs a current one.
-      setAdminError(cause instanceof Error ? cause : new Error(String(cause)));
+      setAdminError(toError(cause));
     }
   }, [id]);
   useEffect(() => {
@@ -233,7 +233,7 @@ export function ScheduleDetailScreen({
   const glassAvailable = isRealLiquidGlassAvailable();
 
   async function saveEdit(
-    values: ScheduleInput,
+    values: ScheduleSubmission,
     _pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ): Promise<AdminScheduleItem> {
     if (!item) throw new Error("No schedule item to edit");
@@ -397,44 +397,17 @@ export function ScheduleDetailScreen({
   });
 
   // Native pane: the list pane's own bar composition (fixed scroll header, soft edge blur) so both
-  // bars sit at the same height. The compact title is its leading item once the large one has
-  // scrolled away; Edit joins it faded in, the reminder stays on its tile, so the bar never overflows.
+  // bars sit at the same height. Edit joins the bar once its tile has scrolled away; the reminder stays on its tile, so the bar never overflows.
   // The pane overshoots the reported column by `PANE_BLEED_OVERSHOOT` (see PaneNativeStack).
   const bleed = nativePane ? side.right : 0;
   // The mark scrolls with the content but is drawn in the pane-wide backdrop, so it reaches the same edges as the wash.
   const heroScroll = useSharedValue(0);
   const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -heroScroll.value }] }));
   const bleedPadding = bleed > 0 ? bleed + PANE_BLEED_OVERSHOOT : 0;
-  const [titleEverShown, setTitleEverShown] = useState(false);
-  useEffect(() => {
-    if (titleShown) setTitleEverShown(true);
-  }, [titleShown]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneRootOptions = useMemo(
     () => ({
-      // Until the large title first scrolls away the bar's title is blank, so none shows through it.
-      ...fixedScrollHeaderOptions(titleEverShown ? shownTitle : " "),
-      // Mounted with the pencil once the large title scrolls away; the system animates the item in.
-      // A Reanimated opacity inside a native bar item never left 0, so the title stayed invisible.
-      unstable_headerLeftItems: () =>
-        titleShown
-          ? [
-              {
-                type: "custom" as const,
-                element: (
-                  <Text
-                    accessibilityRole="header"
-                    ellipsizeMode="tail"
-                    numberOfLines={1}
-                    style={{ ...type.body, color: colors.label, fontWeight: "600" }}
-                  >
-                    {shownTitle}
-                  </Text>
-                ),
-                hidesSharedBackground: true,
-              },
-            ]
-          : [],
+      ...fixedScrollHeaderOptions(shownTitle),
       // Edit joins the bar as a real glass item once its tile scrolls away (a native item cannot take
       // a wrapper without losing its glass, so the system animates it in). The reminder stays on its tile:
       // the host's alerts bell already sits in the bar or the system column, and two bells confuse.
@@ -457,17 +430,7 @@ export function ScheduleDetailScreen({
           : []),
       ],
     }),
-    [
-      barItems,
-      bleedPadding,
-      hasEditAction,
-      item,
-      scheme,
-      shownTitle,
-      t,
-      titleEverShown,
-      titleShown,
-    ],
+    [barItems, bleedPadding, hasEditAction, item, scheme, shownTitle, t, titleShown],
   );
   // With a system column the pane runs under it; its content stays clear of it.
 
@@ -482,33 +445,20 @@ export function ScheduleDetailScreen({
       hero={detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
       barHero={<ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />}
       pane={
-        nativePane
-          ? { top: paneBarHeight + space.sm, paddingRight: bleedPadding, bleedRight: 0 }
-          : embedded
-            ? {
-                top: topInset + space.sm,
-                paddingRight: side.right + PANE_BLEED_OVERSHOOT,
-                bleedRight: side.right + PANE_BLEED_OVERSHOOT,
-              }
-            : undefined
-      }
-      // The wash and its mark belong to the whole pane; only the text is bounded.
-      columnStyle={
         embedded
           ? {
-              alignSelf: "flex-start",
-              maxWidth: columnMaxWidth,
-              paddingHorizontal: CONTENT_PADDING,
-              width: "100%",
+              top: nativePane ? paneBarHeight + space.sm : pageTop,
+              nativeBar: nativePane,
+              paddingRight: nativePane ? bleedPadding : side.right + PANE_BLEED_OVERSHOOT,
+              bleedRight: nativePane ? 0 : side.right + PANE_BLEED_OVERSHOOT,
+              // The wash and its mark belong to the whole pane; only the text is bounded.
+              column: DETAIL_COLUMN,
             }
           : undefined
       }
       onRefresh={load}
       onScrollOffset={(offset) => {
-        if (!nativePane) {
-          onScrollOffset?.(offset);
-          return;
-        }
+        if (!nativePane) return;
         heroScroll.value = offset;
         if (titleBottom === null) return;
         const crossed = offset - space.sm - titleBottom;
@@ -518,7 +468,7 @@ export function ScheduleDetailScreen({
       }}
     >
       <DetailHeading
-        title={embedded && !nativePane ? undefined : shownTitle}
+        title={shownTitle}
         onLayout={(event) => {
           const { y, height } = event.nativeEvent.layout;
           setTitleBottom(y + height);

@@ -546,7 +546,8 @@ export async function standQrTag(
 ): Promise<{ name: string; code: string }> {
   const { rows } = await pool.query(
     `SELECT e.name, t.code FROM sponsor_stand_tags t JOIN enterprises e ON e.id = t.enterprise_id
-      WHERE t.id = $1 AND t.enterprise_id = $2 AND t.kind = 'qr'`,
+      WHERE t.id = $1 AND t.enterprise_id = $2 AND t.kind = 'qr'
+        AND e.event_key = current_edition()`,
     [tagId, enterpriseId],
   );
   if (!rows[0]) throw new NotFoundError("Stand QR not found");

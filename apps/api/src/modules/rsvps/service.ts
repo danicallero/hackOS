@@ -51,7 +51,7 @@ export interface OfferedRsvp extends StaffRsvpItem {
   answered: boolean;
 }
 
-export const CUTOFF_HOURS_SQL = `COALESCE((SELECT meal_plan_cutoff_hours FROM event_config WHERE id = 1), 24)`;
+export const CUTOFF_HOURS_SQL = `COALESCE((SELECT meal_plan_cutoff_hours FROM editions WHERE event_key = current_edition()), 24)`;
 
 export function mealKinds(): string[] {
   return [...MEAL_ACTIVITY_KINDS];
@@ -274,7 +274,7 @@ export interface SubmitOptions {
 async function lockActiveUser(client: Queryable, userId: number) {
   const { rows } = await client.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );

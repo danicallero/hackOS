@@ -59,7 +59,7 @@ interface UserComms {
 export async function loadUserComms(client: pg.PoolClient, userId: number): Promise<UserComms> {
   const { rows } = await client.query(
     `SELECT email, name, language FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found");

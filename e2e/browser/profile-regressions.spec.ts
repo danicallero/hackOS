@@ -2,11 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { expect, shellUser, test } from "./fixtures";
 
 // H7, #934, #935
-for (const entry of [
-  "/settings/profile?tab=public",
-  "/onboarding?step=networking",
-  "/onboarding?step=share",
-]) {
+for (const entry of ["/settings/profile?tab=public", "/onboarding?step=share"]) {
   test(`photo upload and first social link at ${entry}`, async ({ page }, info) => {
     await page.addInitScript(() => {
       localStorage.setItem("hackos-language", "en");
@@ -42,7 +38,7 @@ for (const entry of [
             revision: 1,
             steps: [
               {
-                step: entry.endsWith("share") ? "share" : "networking",
+                step: "share",
                 status: "pending",
                 required: false,
                 actions: ["complete", "decline", "defer"],
@@ -82,23 +78,14 @@ for (const entry of [
       return route.fulfill({ json: {} });
     });
     await page.goto(entry);
-    if (entry === "/onboarding?step=networking") {
-      // The first Continue only opens the chosen option.
-      await page
-        .getByRole("radio", { name: "Create my profile", exact: true })
-        .check({ force: true });
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
-    }
     if (!entry.endsWith("share")) {
       await expect(
         page.getByRole("link", { name: `@ana ${webEn.opensInNewTab}`, exact: true }),
       ).toBeVisible();
       const links = page.locator('input[aria-label="Link"]');
-      const initial = entry.startsWith("/onboarding") ? 1 : 0;
-      await expect(links).toHaveCount(initial);
+      await expect(links).toHaveCount(0);
       await page.getByRole("button", { name: "Add link", exact: true }).click();
-      await expect(links).toHaveCount(initial + 1);
+      await expect(links).toHaveCount(1);
     }
     const chooser = page.waitForEvent("filechooser");
     await page

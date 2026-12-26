@@ -68,7 +68,7 @@ export async function askedPeople(actorId: number, page: OptionalPage) {
     `SELECT u.id AS "userId", u.name, u.surname, k.kind, ${PERSON_GROUPS_SQL}
        FROM users u
        JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = $1 AND k.kind IS NOT NULL
-      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}
+      WHERE u.account_state = 'active'${fixtureFilter}
       ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
     [eventKey],
   );

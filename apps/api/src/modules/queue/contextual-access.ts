@@ -261,6 +261,16 @@ export const requireRoomListAccess: preHandlerHookHandler = async (req) => {
   }
 };
 
+/** H40: whoever may export any challenge, whatever they judge. */
+export const requireAllQueuesExport: preHandlerHookHandler = async (req) => {
+  await requireUser(req);
+  if (
+    !(await hasAnyCapability(req, [CAPABILITIES.JUDGING_EXPORT])) ||
+    !(await hasAnyCapability(req, [CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.PROJECTS_READ]))
+  )
+    denied("queue export", { capability: CAPABILITIES.JUDGING_EXPORT });
+};
+
 /** H40 */
 export function requireChallengeExport(): preHandlerHookHandler {
   return async (req) => {

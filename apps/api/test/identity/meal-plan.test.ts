@@ -10,13 +10,10 @@ import {
   createUserWithCapabilities,
   useTestApp,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 const getApp = useTestApp();
 
-beforeEach(async () => {
-  await seedEventConfig(await db());
-});
+beforeEach(async () => {});
 
 async function db() {
   return (await import("../../src/db/pool.js")).pool;
@@ -50,7 +47,6 @@ async function meal(
   } = {},
 ): Promise<number> {
   const pool = await db();
-  await seedEventConfig(pool);
   const startsAt = new Date(Date.now() + (options.startsInHours ?? 72) * HOUR);
   const { rows: schedule } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
@@ -71,7 +67,7 @@ async function meal(
   // An entry that no longer lists sponsors models a switched-off RSVP.
   await pool.query(
     `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
-     SELECT $1, event_key, $2, ARRAY['sponsor'] FROM event_config WHERE id = 1`,
+     SELECT $1, event_key, $2, ARRAY['sponsor'] FROM edition_settings WHERE is_current`,
     [rows[0].id, options.rsvp ?? true],
   );
   return rows[0].id;

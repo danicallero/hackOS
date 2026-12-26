@@ -23,7 +23,12 @@ describe("account removal progress", () => {
       action: "anonymize",
       status: "pending_exit",
     });
-    expect(mockSecureStore.get("hackos_account_removal_progress")).not.toContain("email");
+    expect([...mockSecureStore]).toEqual([
+      [
+        "hackos_account_removal_progress",
+        JSON.stringify({ action: "anonymize", status: "pending_exit" }),
+      ],
+    ]);
   });
 
   it("clears the marker", async () => {

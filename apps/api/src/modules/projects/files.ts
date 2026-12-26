@@ -15,6 +15,7 @@ import {
   sniffPhoto,
   uploadOperation,
 } from "../../lib/profile-files.js";
+import { PHOTO_SHARED_SQL } from "../../lib/shared-identity.js";
 import { getObject, putObject } from "../../lib/storage.js";
 import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { nativeEditable, nativeForm, nativeProject } from "./native.js";
@@ -198,7 +199,7 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
       if (!(await canViewProject(pool, q.userId, q.params.id)))
         throw new NotFoundError("Photo not found");
       const { rows } = await pool.query(
-        `SELECT u.photo_key FROM users u JOIN submissions s ON s.user_id=u.id AND s.status='active' JOIN user_public_profiles p ON p.user_id=u.id AND p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL WHERE s.repo_id=$1 AND u.id=$2 AND u.account_state='active' AND u.anonymized_at IS NULL`,
+        `SELECT u.photo_key FROM users u JOIN submissions s ON s.user_id=u.id AND s.status='active' JOIN user_public_profiles p ON p.user_id=u.id AND ${PHOTO_SHARED_SQL} WHERE s.repo_id=$1 AND u.id=$2 AND u.account_state='active'`,
         [q.params.id, q.params.userId],
       );
       if (!rows[0]?.photo_key) throw new NotFoundError("Photo not found");
