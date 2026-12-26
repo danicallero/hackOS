@@ -29,6 +29,7 @@ import { useUrlTab } from "@/lib/url-tab";
 import type { SseEnvelope } from "@/lib/use-event-source";
 import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
+import { JudgingHoursNotice } from "./judging-hours-notice";
 import { QueueOperatorConsole } from "./operator-console";
 import { QueuesWorkspace } from "./plan/queues-workspace";
 import { queueOperationsAccess } from "./queue-access";
@@ -47,6 +48,7 @@ export default function QueueOperationsPage() {
   const { t, language } = useLocale();
   const { can, me } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
+  const canOperate = can(CAPABILITIES.QUEUE_OPERATE) || canAdmin;
   const canExport = can(CAPABILITIES.JUDGING_EXPORT);
   const { canViewRooms, canUse, defaultTab } = queueOperationsAccess({
     canOperate: can(CAPABILITIES.QUEUE_OPERATE),
@@ -183,7 +185,7 @@ export default function QueueOperationsPage() {
   const searchPanel = searchOpen && (
     <TeamQueueSearch
       rooms={rooms}
-      canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+      canOperate={canOperate}
       canAdmin={canAdmin}
       onClose={() => setSearchOpen(false)}
       onChanged={() => {
@@ -246,10 +248,17 @@ export default function QueueOperationsPage() {
         ) : (
           <QueueOperatorConsole
             rooms={rooms}
-            canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+            canOperate={canOperate}
             connected={roomViews.connected}
             hasConnected={roomViews.hasConnected}
-            above={searchPanel}
+            above={
+              <>
+                {canOperate && rooms.some((room) => !room.state?.is_paused) && (
+                  <JudgingHoursNotice canEdit={canAdmin} />
+                )}
+                {searchPanel}
+              </>
+            }
             toolbar={
               <>
                 <label
