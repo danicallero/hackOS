@@ -48,14 +48,14 @@ describe("company page publication (H45)", () => {
   });
 });
 
-it("uses the larger logo and keeps classification out of the header", () => {
+it("uses the header-size logo and keeps classification out of the header", () => {
   const representativeHtml = html();
-  expect(representativeHtml).toContain("size-20");
+  expect(representativeHtml).toContain("size-header-mark");
   expect(representativeHtml).not.toContain("enterpriseKindSponsor");
 
   const staffHtml = renderToStaticMarkup(
     <EnterpriseHeader enterprise={enterprise} canManage onEdit={vi.fn()} />,
   );
-  expect(staffHtml).toContain("size-20");
+  expect(staffHtml).toContain("size-header-mark");
   expect(staffHtml).not.toContain("enterpriseKindSponsor");
 });

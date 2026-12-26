@@ -100,7 +100,7 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   await expect(talkSummary).toHaveAttribute("href", "/sponsor-logistics?tab=schedule&company=7");
   const logoBox = await page.getByRole("button", { name: "Upload logo: AL" }).boundingBox();
   if (!logoBox) throw new Error("Company logo control has no geometry");
-  expect(logoBox.width).toBeCloseTo(96, 0);
+  expect(logoBox.width).toBeCloseTo(50, 0);
   await expect(tabs.getByRole("link", { name: "Companies" })).toHaveAttribute(
     "aria-current",
     "page",
