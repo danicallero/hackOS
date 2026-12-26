@@ -222,6 +222,8 @@
   "companyRepresentatives": "Representatives",
   "englishTag": "English",
   "galicianTag": "Galician",
+  "textIsInLanguage": "This text is in {language}",
+  "swapTextWithLanguage": "Swap with the {language} text",
   "translationsAndSettings": "Translations and technical settings",
   "accountRemovalPinInvalid": "Enter the 6-digit security code.",
   "accountRemovalExpiryLabel": "Recovery window",

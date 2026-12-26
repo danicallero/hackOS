@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { Dot } from "@/components/common/dot";
@@ -22,11 +23,18 @@ export function languageLabel(language: Language, t: Translate): string {
   return t(language === "es" ? "spanishTag" : language === "gl" ? "galicianTag" : "englishTag");
 }
 
+/** Inside a sentence only English writes a language with a capital. */
+function languageInSentence(language: Language, t: Translate, reader: Language): string {
+  const label = languageLabel(language, t);
+  return reader === "en" ? label : label.toLowerCase();
+}
+
 export function WritingLanguageMenu({
   writing,
   onWriting,
   filled,
   onTranslate,
+  move,
   modified = false,
   disabled = false,
   size,
@@ -36,6 +44,8 @@ export function WritingLanguageMenu({
   onWriting: (language: Language) => void;
   filled: ReadonlySet<Language>;
   onTranslate?: () => void;
+  /** Files the text under the language it is really in; with text already there, both swap. */
+  move?: { written: ReadonlySet<Language>; onMove: (to: Language) => void };
   /** The text changed since it was last translated: the action comes out of the menu. */
   modified?: boolean;
   disabled?: boolean;
@@ -43,7 +53,7 @@ export function WritingLanguageMenu({
   /** Its text ends where the field under it does. */
   flush?: "end";
 }) {
-  const { t } = useLocale();
+  const { t, language: reader } = useLocale();
   const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -81,6 +91,19 @@ export function WritingLanguageMenu({
               <SparkleIcon aria-hidden="true" className="size-4" />
               {t("toastTranslate")}
             </DropdownMenuItem>
+          </>
+        ) : null}
+        {move?.written.has(writing) ? (
+          <>
+            <DropdownMenuSeparator />
+            {LANGS.filter((language) => language !== writing).map((language) => (
+              <DropdownMenuItem key={language} onSelect={() => move.onMove(language)}>
+                <ArrowsLeftRightIcon aria-hidden="true" className="size-4" />
+                {t(move.written.has(language) ? "swapTextWithLanguage" : "textIsInLanguage", {
+                  language: languageInSentence(language, t, reader),
+                })}
+              </DropdownMenuItem>
+            ))}
           </>
         ) : null}
       </DropdownMenuContent>

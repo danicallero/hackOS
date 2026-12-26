@@ -222,6 +222,8 @@
   "companyRepresentatives": "Representantes",
   "englishTag": "Inglés",
   "galicianTag": "Gallego",
+  "textIsInLanguage": "Este texto está en {language}",
+  "swapTextWithLanguage": "Intercambiar con el texto en {language}",
   "translationsAndSettings": "Traducciones y ajustes técnicos",
   "accountRemovalPinInvalid": "Introduce el código de seguridad de 6 dígitos.",
   "accountRemovalExpiryLabel": "Plazo de recuperación",

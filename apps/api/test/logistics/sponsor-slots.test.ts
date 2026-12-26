@@ -870,6 +870,15 @@ describe("talk drafts, before they have an hour", () => {
     );
   });
 
+  it("files a new talk under the language the client names, else the account's (H50)", async () => {
+    const acme = await company("Acme");
+    await pool.query(`UPDATE users SET language = 'es' WHERE id = $1`, [acme.rep]);
+    const named = await activity(acme, { titleLanguage: "en" });
+    const unnamed = await activity(acme);
+    expect(await stored(named)).toMatchObject({ primary_language: "en" });
+    expect(await stored(unnamed)).toMatchObject({ primary_language: "es" });
+  });
+
   it("spends no booking on a draft, which still needs one for its hour", async () => {
     const manager = await staff();
     const acme = await company("Acme");

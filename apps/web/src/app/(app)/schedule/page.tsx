@@ -52,7 +52,7 @@ import {
   useScheduleView,
 } from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
-import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
+import { cleanScheduleForm, emptyScheduleForm } from "./schedule-form-modal";
 import { ScheduleHeader } from "./schedule-header";
 import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
@@ -257,7 +257,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
       try {
         await logisticsApi.createSchedule(
           cleanScheduleForm({
-            ...EMPTY_SCHEDULE_FORM,
+            ...emptyScheduleForm(language),
             title,
             startsAt: draft.startsAt,
             endsAt: draft.endsAt,
@@ -272,7 +272,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         setBusy(false);
       }
     },
-    [draft, load, t],
+    [draft, language, load, t],
   );
 
   function renderInsertSlot(group: DayGroup, index: number) {
