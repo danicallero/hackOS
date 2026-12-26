@@ -35,10 +35,12 @@ export function ProfilePhotoMenu({
   const { t } = useLocale();
   const { pending, run } = useProfilePhoto(publicProfile);
   const busy = pending !== null;
+  const label = image ? t("profilePhotoChange") : t("profilePhotoAdd");
   const badge = Math.max(22, Math.round(size * 0.3));
 
   return (
     <MenuView
+      accessibilityLabel={label}
       shouldOpenOnLongPress={false}
       actions={[
         {
@@ -72,7 +74,7 @@ export function ProfilePhotoMenu({
       {trigger ?? (
         <View
           accessible
-          accessibilityLabel={image ? t("profilePhotoChange") : t("profilePhotoAdd")}
+          accessibilityLabel={label}
           accessibilityRole="button"
           accessibilityActions={
             onEnlarge ? [{ name: "enlarge", label: t("profilePhotoEnlarge") }] : undefined

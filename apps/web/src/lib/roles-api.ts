@@ -31,6 +31,12 @@ export const rolesApi = {
   ) => mutated(api.put<RoleDetail>(`/api/roles/${roleId}/capabilities`, { capabilities })),
   addMember: (roleId: number, userId: number) =>
     mutated(api.post<RoleDetail>(`/api/roles/${roleId}/users/${userId}`, {})),
+  addMembersFromRole: (roleId: number, sourceRoleId: number) =>
+    mutated(
+      api.post<{ role: RoleDetail; added: number }>(`/api/roles/${roleId}/members-from-role`, {
+        sourceRoleId,
+      }),
+    ),
   removeMember: (roleId: number, userId: number) =>
     mutated(api.delete<RoleDetail>(`/api/roles/${roleId}/users/${userId}`)),
   reset: (roleId: number) =>

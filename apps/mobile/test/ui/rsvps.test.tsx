@@ -43,7 +43,8 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
-jest.mock("@expo/ui/community/menu", () => ({
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
   MenuView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("expo-router", () => ({
@@ -122,7 +123,7 @@ jest.mock("@/lib/api-mode", () => ({
 }));
 jest.mock("@/lib/app-version", () => ({ appVersionLabel: "1.0.0" }));
 jest.mock("@/lib/auth-client", () => ({ forceLocalSignOut: jest.fn(), signOut: jest.fn() }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -151,6 +152,7 @@ import DietaryScreen from "@/components/dietary-screen";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import RsvpsScreen from "@/components/rsvps-screen";
 import { resetErrorToast } from "@/lib/error-toast";
+import { setEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { renderMobile } from "./render";
 
@@ -195,6 +197,7 @@ beforeEach(() => {
   mockMeContext.me = { ...baseMe };
   mockMeContext.offline = false;
   resetErrorToast();
+  setEventTimeZone(null);
   routeApi();
 });
 
@@ -203,7 +206,7 @@ describe("Account RSVP subpage (H59)", () => {
     await renderMobile(<AccountScreen />);
     expect(screen.queryByText("Workshop")).toBeNull();
     await act(async () =>
-      fireEvent.press(await screen.findByRole("button", { name: "profileRsvpTitle" })),
+      fireEvent.press(await screen.findByRole("button", { name: "onboardingStepRsvp" })),
     );
     expect(mockPush).toHaveBeenCalledWith("/others/rsvps");
     expect(mockApiFetch).toHaveBeenCalledWith("/api/me/rsvps", expect.anything());
@@ -215,7 +218,7 @@ describe("Account RSVP subpage (H59)", () => {
     await waitFor(() =>
       expect(mockApiFetch).toHaveBeenCalledWith("/api/me/rsvps", expect.anything()),
     );
-    expect(screen.queryByRole("button", { name: "profileRsvpTitle" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "onboardingStepRsvp" })).toBeNull();
   });
 
   it("offers activities to non-sponsors and saves only explicitly changed answers", async () => {
@@ -249,7 +252,16 @@ describe("Account RSVP subpage (H59)", () => {
       expect.stringMatching(/16/),
     ]);
     expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
-    expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
+  });
+
+  it("gives days, hours and deadlines on the event's clock, not the phone's (H45, H47)", async () => {
+    setEventTimeZone("Pacific/Kiritimati");
+    const late = { ...lunch, location: "Hall" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [late] }) });
+    await renderMobile(<RsvpsScreen />);
+    expect(await screen.findByRole("header", { name: /October 18/ })).toBeTruthy();
+    expect(screen.getByText(/^0?1:30.*, Hall$/)).toBeTruthy();
+    expect(screen.getByText(/^rsvpAnswerBy October 17.*1:30/)).toBeTruthy();
   });
 
   it("says once that a whole day is closed", async () => {

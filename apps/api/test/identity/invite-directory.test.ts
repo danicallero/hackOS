@@ -1,7 +1,14 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
-import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import {
+  assignRole,
+  asUser,
+  createRole,
+  createUser,
+  createUserWithCapabilities,
+  useTestApp,
+} from "../helpers.js";
 
 /** H9/H10/H43: server-paged invitation workspace (emails + user links + enterprise links). */
 
@@ -291,5 +298,115 @@ describe("GET /api/invites/directory", () => {
       headers: asUser(admin),
     });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("claim links the caller could not have created (H8, H10)", () => {
+  type TokenItem = { id: number; email?: string | null; token: string | null; url?: string | null };
+
+  async function roleAt(position: number, capabilities: string[]): Promise<number> {
+    const id = await createRole(capabilities);
+    await (await pool()).query(`UPDATE roles SET position = $2 WHERE id = $1`, [id, position]);
+    return id;
+  }
+
+  async function seedRoleInvites() {
+    const acme = await enterprise("ACME Labs");
+    const roles = {
+      above: await roleAt(900, []),
+      unheld: await roleAt(100, [CAPABILITIES.QUEUE_ADMIN]),
+      below: await roleAt(110, []),
+    };
+    for (const [name, roleId] of Object.entries(roles)) {
+      await email(`${name}@example.com`, 1);
+      await (await pool()).query(
+        `UPDATE email_verification_tokens SET role_ids = ARRAY[$2::int] WHERE token = $1`,
+        [`tok-${name}@example.com`, roleId],
+      );
+      await userLink(`link-${name}`, 1, { enterpriseId: acme });
+      await (await pool()).query(
+        `UPDATE user_invite_links SET role_ids = ARRAY[$2::int] WHERE token = $1`,
+        [`link-${name}`, roleId],
+      );
+    }
+    await userLink("link-plain", 1, { enterpriseId: acme });
+    return roles;
+  }
+
+  async function manager(...capabilities: string[]): Promise<number> {
+    const userId = await createUser();
+    await assignRole(userId, await roleAt(500, capabilities));
+    return userId;
+  }
+
+  async function tokens(actor: number, url: string): Promise<(string | null)[]> {
+    const res = await (await getApp()).inject({ method: "GET", url, headers: asUser(actor) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const items: TokenItem[] = Array.isArray(body) ? body : body.items;
+    for (const item of items) if (item.token === null) expect(item.url ?? null).toBeNull();
+    return items
+      .map((item) => item.token)
+      .filter((token) => token !== null)
+      .sort();
+  }
+
+  it("lists them without the token for someone below their roles", async () => {
+    await seedRoleInvites();
+    const actor = await manager(CAPABILITIES.INVITES_MANAGE);
+    expect((await list(actor)).total).toBe(7);
+    expect(await tokens(actor, "/api/invites/directory")).toEqual([
+      "link-below",
+      "link-plain",
+      "tok-below@example.com",
+    ]);
+    expect(await tokens(actor, "/api/invites/user-links")).toEqual(["link-below", "link-plain"]);
+    expect(await tokens(actor, "/api/invites")).toEqual(["tok-below@example.com"]);
+    expect(await tokens(actor, "/api/invites?limit=10")).toEqual(["tok-below@example.com"]);
+  });
+
+  it("does not let the search confirm a hidden token", async () => {
+    await seedRoleInvites();
+    const actor = await manager(CAPABILITIES.INVITES_MANAGE);
+    expect((await list(actor, "q=link-abo")).total).toBe(0);
+    expect((await list(actor, "q=link-bel")).total).toBe(1);
+  });
+
+  it("gives a sponsor manager no token for a link that carries any role", async () => {
+    await seedRoleInvites();
+    const actor = await manager(CAPABILITIES.SPONSORS_MANAGE);
+    expect((await list(actor)).total).toBe(4);
+    expect(await tokens(actor, "/api/invites/directory")).toEqual(["link-plain"]);
+    expect(await tokens(actor, "/api/invites/user-links")).toEqual(["link-plain"]);
+    expect((await list(actor, "q=link-bel")).total).toBe(0);
+  });
+
+  it("keeps every token for a wildcard holder above the roles", async () => {
+    await seedRoleInvites();
+    const actor = await createUser();
+    await assignRole(actor, await roleAt(1000, [CAPABILITIES.ADMIN_ALL]));
+    expect(await tokens(actor, "/api/invites/directory")).toHaveLength(7);
+  });
+
+  it("refuses to edit a link whose current roles the caller may not assign", async () => {
+    await seedRoleInvites();
+    const actor = await manager(CAPABILITIES.INVITES_MANAGE);
+    const { rows } = await (await pool()).query(
+      `SELECT id, enterprise_id FROM user_invite_links WHERE token = 'link-above'`,
+    );
+    const res = await (await getApp()).inject({
+      method: "PUT",
+      url: `/api/invites/user-links/${rows[0].id}`,
+      headers: { ...asUser(actor), "idempotency-key": crypto.randomUUID() },
+      payload: {
+        kind: "sponsor",
+        enterpriseId: rows[0].enterprise_id,
+        roleIds: [],
+        maxRedeems: null,
+        expiresInMinutes: null,
+      },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.body).not.toContain("link-above");
   });
 });

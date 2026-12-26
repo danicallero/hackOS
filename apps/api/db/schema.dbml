@@ -1569,6 +1569,7 @@ Table roles {
   is_visible boolean [not null, default: `true`]
   name text [unique, not null]
   position integer [not null]
+  seed_key text [note: 'H8: stable identity of a default role, independent of its editable name. NULL for roles created by an admin.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   Note: 'H8: the authorization truth. is_visible marks a role eligible to be shown as a user\'s public role; is_protected is the enforced (not informational) lockout — every HTTP mutation route refuses a role with is_protected = true outright (role-authority.ts assertNotProtectedRole), regardless of the actor\'s own capabilities; it is never settable via POST/PATCH /api/roles, only by direct DB/CLI action (only system:superadmin carries it today, see scripts/grant-superadmin.mjs and create-superadmin.ts); is_seeded marks a role that came from a seed migration rather than being created by an admin.'
@@ -1973,6 +1974,20 @@ Table user_role_event_evidence {
   user_id integer
 
   Note: 'Read-only database view.'
+}
+
+Table user_role_removals {
+  event_key text [not null, default: `current_edition()`]
+  removed_at "timestamp with time zone" [not null, default: `now()`]
+  removed_by integer
+  role_id integer [not null]
+  user_id integer [not null]
+
+  indexes {
+  (user_id, role_id, event_key) [pk]
+  }
+
+  Note: 'H8: roles somebody took away from a person by hand in an edition. Automatic grants skip them; giving the role by hand clears the row.'
 }
 
 Table user_roles {
@@ -2406,6 +2421,9 @@ Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id
+Ref: user_role_removals.removed_by > users.id
+Ref: user_role_removals.role_id > roles.id
+Ref: user_role_removals.user_id > users.id
 Ref: user_roles.assigned_by > users.id
 Ref: user_roles.event_key > editions.event_key
 Ref: user_roles.role_id > roles.id

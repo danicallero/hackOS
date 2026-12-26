@@ -30,6 +30,10 @@ jest.mock("@/components/app-menu", () => ({
       </MockView>
     ) : null,
 }));
+jest.mock(
+  "@/components/native-form-sheet",
+  () => require("../schedule-detail-mocks").nativeFormSheet,
+);
 jest.mock("@/components/date-time-field", () => ({
   DateTimeField: () => null,
   DateTimeValueRow: () => null,
@@ -208,6 +212,40 @@ describe("schedule form: automatic translation (H50)", () => {
     expect(await screen.findByLabelText("toastTranslate")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Title"), "Opening");
     expect(screen.queryByLabelText("toastTranslate")).toBeNull();
+  });
+});
+
+describe("schedule form: when it is published (H59)", () => {
+  const publishAt = "2026-08-20T09:30:00.000Z";
+  const scheduled = { ...(baseForm as object), visibility: "hidden", publishAt } as never;
+  async function savedValues(initial: never, choice?: string) {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await renderForm({ initial, onSubmit });
+    if (choice) {
+      await fireEvent.press(screen.getByLabelText(/^schedulePublishingLabel/));
+      await fireEvent.press(screen.getByLabelText(choice));
+    }
+    await fireEvent.press(screen.getByLabelText("save-form"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    return onSubmit.mock.calls[0][0];
+  }
+
+  it("keeps the date of an entry waiting to be published", async () => {
+    expect(await savedValues(scheduled)).toMatchObject({ publishAt, visibility: "hidden" });
+  });
+
+  it("sends a date when the publication is scheduled from the form", async () => {
+    const before = Date.now();
+    const values = await savedValues(baseForm, "scheduleVisibilityScheduled");
+    expect(values.visibility).toBe("hidden");
+    expect(new Date(values.publishAt).getTime()).toBeGreaterThan(before);
+  });
+
+  it("drops the date when the entry goes back to draft, so it is never published alone", async () => {
+    expect(await savedValues(scheduled, "scheduleDraftBadge")).toMatchObject({
+      publishAt: null,
+      visibility: "hidden",
+    });
   });
 });
 

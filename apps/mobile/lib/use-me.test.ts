@@ -34,6 +34,7 @@ jest.mock("expo-network", () => ({
 import * as Network from "expo-network";
 
 import { ApiError, apiFetch, getCurrentSessionCookie } from "./api";
+import { getCachedImageTint, prefetchImageTint } from "./image-tint";
 import { clearProfileSeeds, personSeed, seedPeople } from "./profile-seed";
 import { profileCacheKeyForSession, useMe } from "./use-me";
 
@@ -98,10 +99,8 @@ describe("useMe foreground revalidation (H55)", () => {
     await act(async () => emitAppState("inactive"));
     await act(async () => emitAppState("active"));
 
-    // This is the bug this test guards against: `loading` flipping back to
-    // true here previously made the tab layout unmount its navigator, which
-    // reset to its first tab (Schedule) on remount — a full navigation flicker
-    // for a transient OS overlay that never backgrounded the app.
+    // `loading` unmounts the tabs, which would come back on the first one after opening
+    // Control Center.
     expect(result.current.loading).toBe(false);
     expect(result.current.me).not.toBeNull();
 
@@ -338,6 +337,27 @@ describe("useMe offline fallback", () => {
       result.current.clear();
     });
     expect(personSeed(7)).toBeNull();
+  });
+
+  it("forgets the colors read from photos on sign-out", async () => {
+    const bytes = Uint8Array.from('<svg><path fill="#e30613"/></svg>', (char) =>
+      char.charCodeAt(0),
+    );
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => bytes.buffer,
+    } as Response);
+    mockApiFetch.mockResolvedValue({ id: 1, capabilities: [] });
+    const { result } = await renderHook(() => useMe(true));
+    await waitFor(() => expect(result.current.me?.id).toBe(1));
+    prefetchImageTint("https://photo.test/a.svg");
+    await waitFor(() => expect(getCachedImageTint("https://photo.test/a.svg")).toBe("#e30613"));
+
+    await act(async () => {
+      result.current.clear();
+    });
+    expect(getCachedImageTint("https://photo.test/a.svg")).toBeUndefined();
+    fetchSpy.mockRestore();
   });
 
   it("does not restore account A's offline profile under account B's session", async () => {

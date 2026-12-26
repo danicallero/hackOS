@@ -15,7 +15,6 @@ const mockSetParams = jest.fn();
 let mockSearchParams: Record<string, string | undefined> = {};
 const mockFocusEffect = jest.fn();
 const mockApiFetch = jest.fn();
-const mockDeleteOwnAccount = jest.fn();
 const mockRequestAccountRemovalPin = jest.fn();
 const mockFetchAccountRemovalEligibility = jest.fn();
 const mockMeContext = {
@@ -54,9 +53,10 @@ jest.mock("@/lib/alert", () => ({
   alert: (...args: Parameters<typeof mockAlert>) => mockAlert(...args),
 }));
 
-jest.mock("@expo/ui/community/menu", () => {
-  return { MenuView: ({ children }: { children: unknown }) => children };
-});
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
+  MenuView: ({ children }: { children: unknown }) => children,
+}));
 jest.mock("expo-router", () => ({
   useIsFocused: () => true,
   useNavigation: () => ({ setOptions: jest.fn() }),
@@ -151,7 +151,7 @@ jest.mock("@/lib/env", () => ({
   API_URL: "https://api.example.test",
   EVENT_WEBSITE_URL: "https://event.example",
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => {
   const translate = (key: string, values?: Record<string, string>) =>
     ({
@@ -224,19 +224,18 @@ jest.mock("@/lib/i18n", () => {
       accountRemovalPinStaticDescription: "Test verification code",
       accountRemovalPasswordDescription:
         "Enter your current password to confirm that you want to permanently delete your account.",
-      accountRemovalPasswordInvalid: "The current password is incorrect.",
+      currentPasswordIncorrect: "The current password is incorrect.",
       accountRemovalPasswordLabel: "Current password",
-      accountRemovalPasswordRequired: "Enter your current password.",
+      currentPasswordRequired: "Enter your current password.",
       accountRemovalPending: "Your account deletion request was accepted.",
       accountRemovalPendingTitle: "Exit needed to finish account deletion",
       accountRemovalPendingExit:
         "Your account deletion request was accepted, but you must leave the HackUDC venue.",
       accountShirtSize: "Shirt size",
-      accountTerms: "Terms and conditions",
+      termsAndConditions: "Terms and conditions",
       cancel: "Cancel",
       confirm: "Confirm",
       roleParticipant: "Participant",
-      sessionActive: `Signed in as ${values?.email ?? ""}`,
       sessionTitle: "Session",
       signOut: "Sign out",
       signOutError: "Couldn't sign out.",
@@ -266,8 +265,7 @@ jest.mock("@/lib/router-tabs-inset", () => ({
   useRouterTabBarScrollBottomInset: () => 0,
 }));
 jest.mock("@/lib/self-service", () => ({
-  anonymizeOwnAccount: jest.fn(),
-  deleteOwnAccount: (...args: unknown[]) => mockDeleteOwnAccount(...args),
+  ...jest.requireActual("@/lib/self-service"),
   fetchAccountRemovalEligibility: (...args: unknown[]) =>
     mockFetchAccountRemovalEligibility(...args),
   requestAccountRemovalPin: (...args: unknown[]) => mockRequestAccountRemovalPin(...args),
@@ -299,7 +297,9 @@ import AccountScreen from "@/components/account-screen";
 import DeleteAccountScreen from "@/components/delete-account-screen";
 import { ApiError } from "@/lib/api";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
+import { saveAccountRemovalProgress } from "@/lib/removal-progress";
 import { SideRegionProvider } from "@/lib/side-region";
+import { clearAccountData } from "@/lib/storage-usage";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
@@ -370,7 +370,7 @@ describe("account removal UI flow", () => {
     expect(screen.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 
-    mockDeleteOwnAccount.mockRejectedValueOnce(
+    mockApiFetch.mockRejectedValueOnce(
       new ApiError("The verification code is incorrect.", 400, "removal_pin_invalid"),
     );
     await user.type(screen.getByLabelText("Security code"), "123456");
@@ -390,6 +390,56 @@ describe("account removal UI flow", () => {
     expect(screen.getByText("Full deletion")).toBeTruthy();
     await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(2));
+  });
+
+  async function confirmRemoval(action: "delete" | "anonymize", answer: () => Promise<unknown>) {
+    const eligibility = await mockFetchAccountRemovalEligibility();
+    mockFetchAccountRemovalEligibility.mockResolvedValue({ ...eligibility, action });
+    mockApiFetch.mockImplementation((path: string) =>
+      path === "/api/me" || path === "/api/me/anonymize"
+        ? answer()
+        : Promise.resolve({ intolerances: [] }),
+    );
+    const user = userEvent.setup();
+    await renderMobile(<DeleteAccountScreen />);
+    await user.press(await screen.findByRole("button", { name: /^Continue to/ }));
+    await user.type(await screen.findByLabelText("Security code"), "123456");
+    await user.press(screen.getByRole("button", { name: /permanently|anonymi[sz]e/i }));
+  }
+  const removalRequests = () =>
+    mockApiFetch.mock.calls
+      .filter(([, init]) => init?.method)
+      .map(([path, init]) => [init.method, path, JSON.parse(init.body)]);
+
+  it.each([
+    ["delete", "DELETE", "/api/me", { securityPin: "123456" }],
+    ["anonymize", "POST", "/api/me/anonymize", { confirm: true, securityPin: "123456" }],
+  ] as const)("asks the server to %s, then clears this phone and signs out (H54)", async (action, method, path, body) => {
+    await confirmRemoval(action, () => Promise.resolve({ status: "completed" }));
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(removalRequests()).toEqual([[method, path, body]]);
+    expect(clearAccountData).toHaveBeenCalledWith(1);
+  });
+
+  it("clears this phone when the server fails after it may have closed the account (H54)", async () => {
+    await confirmRemoval("delete", () => Promise.reject(new ApiError("", 503)));
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(clearAccountData).toHaveBeenCalledWith(1);
+    expect(saveAccountRemovalProgress).toHaveBeenCalledWith({
+      action: "delete",
+      status: "processing",
+    });
+  });
+
+  it("keeps the session and the data when the server refuses the removal (H54)", async () => {
+    await confirmRemoval("delete", () => Promise.reject(new ApiError("", 409)));
+
+    await waitFor(() => expect(removalRequests()).toHaveLength(1));
+    await act(async () => undefined);
+    expect(clearAccountData).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   it("states anonymization and only the consequences that hold for the account (H54)", async () => {
@@ -491,7 +541,6 @@ describe("account removal UI flow", () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
 
-    expect(screen.queryByText("View tickets")).toBeNull();
     expect(screen.queryByTestId("wallet-screen")).toBeNull();
 
     await user.press(screen.getByRole("button", { name: "Ticket" }));
@@ -667,6 +716,14 @@ describe("account removal UI flow", () => {
     expect(screen.getByText("Staff")).toBeTruthy();
     await user.press(screen.getByRole("button", { name: "Statistics" }));
     expect(mockPush).toHaveBeenCalledWith("/others/statistics");
+  });
+
+  it("leaves Statistics out for someone who only manages stands", async () => {
+    mockMeContext.me.capabilities = [CAPABILITIES.SPONSORS_MANAGE];
+    await renderMobile(<AccountScreen />);
+
+    expect(screen.getByText("Staff")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Statistics" })).toBeNull();
   });
 
   it("opens the user's applications on the website (H12)", async () => {
