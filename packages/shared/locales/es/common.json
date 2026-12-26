@@ -324,5 +324,7 @@
   "rsvpNo": "No",
   "scheduleOptionsHeading": "Opciones",
   "scheduleDraftBadge": "Borrador",
-  "helpDesk": "Ayuda"
+  "helpDesk": "Ayuda",
+  "skip": "Saltar",
+  "saveChanges": "Guardar cambios"
 }

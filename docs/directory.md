@@ -147,7 +147,8 @@ choice does not set `consented_at`. Deferring leaves the server state untouched
 and suppresses the step in the current browser session, including reloads;
 successful sign-in or sign-out clears that deferral. Existing profiles that were
 previously shared are backfilled as complete. Ordinary applicants without event
-access never see this step. The mobile wallet retains its smaller profile invite.
+access never see this step. The mobile onboarding asks the same one question per page
+([`mobile/account.md`](mobile/account.md), "Onboarding journey"). The mobile wallet retains its smaller profile invite.
 
 ## Model
 
