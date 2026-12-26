@@ -128,7 +128,7 @@ const TAG_RULES: readonly TagRule[] = [
       "/api/wallet",
     ),
   ],
-  ["notifications", underPrefix("/api/announcements", "/api/notifications")],
+  ["notifications", underPrefix("/api/announcements", "/api/notifications", "/api/unsubscribe")],
   ["campaigns", underPrefix("/api/campaigns")],
   ["translations", underPrefix("/api/translations")],
   ["telemetry", underPrefix("/api/telemetry")],
