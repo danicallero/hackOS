@@ -71,6 +71,21 @@ test("H54 rejects the retired users.anonymized_at outside migrations", () => {
   });
 });
 
+test("H45 rejects the retired event_config table but not its audit entity type", () => {
+  for (const sql of ["SELECT 1 FROM event_config", "UPDATE event_config SET name = 'x'"]) {
+    fixture((write, check) => {
+      write("apps/api/test/new.test.ts", `const sql = "${sql}";`);
+      const result = check();
+      assert.equal(result.status, 1, sql);
+      assert.match(result.stderr, /uses retired event settings/);
+    });
+  }
+  fixture((write, check) => {
+    write("apps/api/src/new.ts", 'const entry = { entityType: "event_config" };');
+    assert.equal(check().status, 0);
+  });
+});
+
 test("H8 rejects finding a default role by name", () => {
   for (const contents of [
     "const sql = `SELECT id FROM roles r WHERE r.name = 'Hacker'`;",

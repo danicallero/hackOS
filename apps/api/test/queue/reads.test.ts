@@ -714,7 +714,7 @@ describe("TV mode (H42)", () => {
 });
 
 describe("TV display language (H42)", () => {
-  it("defaults to null, PATCH requires TV_CONTROL, persists in event_config and broadcasts on tv", async () => {
+  it("defaults to null, PATCH requires TV_CONTROL, persists it and broadcasts on tv", async () => {
     const initial = await app.inject({ method: "GET", url: "/api/tv/config" }); // Public.
     expect(initial.statusCode).toBe(200);
     expect(initial.json()).toMatchObject({ language: null });

@@ -11,6 +11,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import {
   LIVE_ACTIVITIES_BOUNDARY_JOB,
   LIVE_ACTIVITIES_KICK_JOB,
@@ -326,10 +327,7 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
 
   let timezone = "UTC";
   if (userIds.length > 0) {
-    const { rows } = await pool.query<{ timezone: string | null }>(
-      `SELECT timezone FROM event_config WHERE id = 1`,
-    );
-    timezone = rows[0]?.timezone || "UTC";
+    timezone = await getEventTimezone(pool);
   }
 
   const apns = apnsTransportForTick(deps.apns, devices);

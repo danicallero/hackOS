@@ -233,7 +233,7 @@ export async function createNativeDraft(
 }
 async function assertGithubLinked(db: Queryable, id: number, githubUrl: string | null) {
   const github = await db.query(
-    `SELECT (SELECT project_github_required FROM event_config WHERE id=1) AS required,
+    `SELECT (SELECT e.project_github_required FROM editions e JOIN repos r ON r.event_key=e.event_key WHERE r.id=$1) AS required,
             (EXISTS (SELECT 1 FROM github_repo_links WHERE repo_id=$1) OR COALESCE(trim($2),'')<>'') AS linked`,
     [id, githubUrl],
   );
@@ -245,7 +245,7 @@ async function assertGithubLinked(db: Queryable, id: number, githubUrl: string |
 
 async function assertTeamSizeAllowed(db: Queryable, id: number) {
   const { rows } = await db.query(
-    `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
+    `SELECT count(*)::int AS count,(SELECT e.project_max_team_size FROM editions e JOIN repos r ON r.event_key=e.event_key WHERE r.id=$1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
     [id],
   );
   if (rows[0].maximum && rows[0].count > rows[0].maximum)

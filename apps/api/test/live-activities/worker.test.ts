@@ -695,10 +695,10 @@ describe("configurable kinds in the worker (#966)", () => {
       userId,
     ]);
     await db.query(
-      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
-       VALUES (1, now() - interval '20 hours', now() + interval '1 hour')
-       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
-                                      hacking_ends_at = EXCLUDED.hacking_ends_at`,
+      `UPDATE editions
+          SET hacking_starts_at = now() - interval '20 hours',
+              hacking_ends_at = now() + interval '1 hour'
+        WHERE is_current`,
     );
     const device = await registerDevice(userId, { language: "en" });
 
@@ -724,14 +724,18 @@ describe("configurable kinds in the worker (#966)", () => {
     }
     await setActivityToken(device.id, "deadline-token");
 
-    await db.query(`UPDATE event_config SET hacking_ends_at = now() + interval '10 minutes'`);
+    await db.query(
+      `UPDATE editions SET hacking_ends_at = now() + interval '10 minutes' WHERE is_current`,
+    );
     expect(await tick()).toMatchObject({ updated: 1 });
     expect(apns.sent[1]!.priority).toBe(10);
     expect(apsOf(1).alert).toMatchObject({ title: "Submissions close" });
     expect((apsOf(1).alert as { body: string }).body).toContain("Not submitted, Rocket");
     expect(propsOf(1).phase).toBe("closing");
 
-    await db.query(`UPDATE event_config SET hacking_ends_at = now() - interval '1 second'`);
+    await db.query(
+      `UPDATE editions SET hacking_ends_at = now() - interval '1 second' WHERE is_current`,
+    );
     expect(await tick()).toMatchObject({ ended: 1 });
     expect(apsOf(2).event).toBe("end");
   });
@@ -740,9 +744,7 @@ describe("configurable kinds in the worker (#966)", () => {
     const db = await pool();
     const desk = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     await db.query(
-      `INSERT INTO event_config (id, event_starts_at) VALUES (1, now() + interval '10 minutes')
-       ON CONFLICT (id) DO UPDATE SET event_starts_at = EXCLUDED.event_starts_at,
-                                      hacking_starts_at = NULL`,
+      `UPDATE editions SET starts_at = now() + interval '10 minutes' WHERE is_current`,
     );
     const device = await registerDevice(desk);
     expect(await tick()).toMatchObject({ started: 1 });
