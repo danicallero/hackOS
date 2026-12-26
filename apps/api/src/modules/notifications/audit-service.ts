@@ -1,6 +1,11 @@
 import type { AuditArea } from "@hackos/shared/audit-events";
-import { type AuditNames, auditEntityTypesIn } from "@hackos/shared/audit-sentence";
+import {
+  type AuditNames,
+  auditEntityTypesIn,
+  sensitiveAuditEvents,
+} from "@hackos/shared/audit-sentence";
 import type { Queryable } from "../../db/pool.js";
+import { audit } from "../../lib/audit.js";
 import { presentAuditRow } from "../../lib/audit-payload.js";
 import { likeTokens } from "../../lib/like.js";
 import {
@@ -27,6 +32,7 @@ export interface AuditFilters {
   events?: { entityType: string; action: string }[];
   dateFrom?: string;
   dateTo?: string;
+  sensitive?: boolean;
   limit: number;
   offset: number;
 }
@@ -113,6 +119,13 @@ async function addSearch(
   }
 }
 
+function addEvents(conditions: Conditions, events: NonNullable<AuditFilters["events"]>): void {
+  conditions.add(
+    (ref) =>
+      `(al.entity_type, al.action) IN (SELECT * FROM unnest(${ref(events.map((event) => event.entityType))}::text[], ${ref(events.map((event) => event.action))}::text[]))`,
+  );
+}
+
 function addFilters(conditions: Conditions, filters: AuditFilters): void {
   const { requestId, entityType, entityId, actorId, subjectUserId, userId } = filters;
   if (requestId) conditions.add((ref) => `al.request_id = ${ref(requestId)}::uuid`);
@@ -139,12 +152,8 @@ function addFilters(conditions: Conditions, filters: AuditFilters): void {
   }
   const { action, events } = filters;
   if (action) conditions.add((ref) => `al.action = ${ref(action.toLowerCase())}`);
-  if (events?.length) {
-    conditions.add(
-      (ref) =>
-        `(al.entity_type, al.action) IN (SELECT * FROM unnest(${ref(events.map((event) => event.entityType))}::text[], ${ref(events.map((event) => event.action))}::text[]))`,
-    );
-  }
+  if (events?.length) addEvents(conditions, events);
+  if (filters.sensitive) addEvents(conditions, sensitiveAuditEvents());
   if (filters.dateFrom) conditions.add((ref) => `al.created_at >= ${ref(filters.dateFrom)}`);
   if (filters.dateTo) conditions.add((ref) => `al.created_at <= ${ref(filters.dateTo)}`);
 }
@@ -167,6 +176,30 @@ export async function queryAuditLog(
     db.query<{ count: number }>(`SELECT count(*)::int AS count FROM audit_log al ${where}`, params),
   ]);
   return { ...(await presentRows(db, rows, viewer)), total: counted[0]?.count ?? 0 };
+}
+
+/** The newest entries of a filtered list, and the entry that says somebody took them. */
+export const AUDIT_EXPORT_LIMIT = 5000;
+
+export async function exportAuditLog(
+  db: Queryable,
+  actorId: number,
+  filters: Omit<AuditFilters, "limit" | "offset">,
+  viewer: AuditViewer,
+): Promise<AuditQueryResult> {
+  const page = await queryAuditLog(
+    db,
+    { ...filters, limit: AUDIT_EXPORT_LIMIT, offset: 0 },
+    viewer,
+  );
+  await audit(db, {
+    actorId,
+    entityType: "audit_export",
+    entityId: "log",
+    action: "export",
+    after: { count: page.items.length },
+  });
+  return page;
 }
 
 /** H53: Wallet broadcast payloads are immutable and can recover a previously minimized copy. */

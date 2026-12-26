@@ -189,6 +189,16 @@ describe("POST /api/translations/suggest", () => {
     const machine = await suggest(staff, { es: "Cena", gl: "Cea", en: "" });
     expect(machine.json().texts[0].suggestions.en).toBe("en:Cena");
     expect((await record(staff, "Supper")).statusCode).toBe(200);
+    // H53: approving it again adds nothing, and the text itself stays out.
+    expect((await record(staff, "Supper")).statusCode).toBe(200);
+    const { rows: entries } = await pool.query(
+      "SELECT actor_id, action, after FROM audit_log WHERE entity_type = 'translation' ORDER BY id",
+    );
+    const after = { count: 1, languages: ["en"] };
+    expect(entries).toEqual([
+      { actor_id: rep, action: "reviewed", after },
+      { actor_id: staff, action: "reviewed", after },
+    ]);
     const reviewed = await suggest(staff, { es: "Cena", gl: "Cea", en: "" });
     expect(reviewed.json().texts[0].suggestions.en).toBe("Supper");
   });

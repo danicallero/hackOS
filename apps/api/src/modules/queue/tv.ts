@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -134,18 +135,42 @@ export async function resolveTvState(): Promise<TvState> {
   return { ...DEFAULT_MODE, source: "default" };
 }
 
-export async function setTvMode(mode: TvModeName, payload: unknown): Promise<TvState> {
+/** Saved with its entry: neither stays if the other fails. */
+async function saveTvMode(next: TvMode | null, actorId: number | null): Promise<void> {
+  const before = (await getTvMode()) ?? DEFAULT_MODE;
+  const after = next ?? DEFAULT_MODE;
+  await withTransaction(async (client) => {
+    const entry = { actorId, entityType: "event_config", entityId: 1 } as const;
+    if (before.mode !== after.mode)
+      await audit(client, {
+        ...entry,
+        action: "tv_mode_changed",
+        before: { mode: before.mode },
+        after: { mode: after.mode },
+      });
+    else if (!isDeepStrictEqual(before.payload, after.payload))
+      await audit(client, { ...entry, action: "tv_blocks_changed" });
+    if (next) await valkey.set(TV_MODE_KEY, JSON.stringify(next));
+    else await valkey.del(TV_MODE_KEY);
+  });
+}
+
+export async function setTvMode(
+  mode: TvModeName,
+  payload: unknown,
+  actorId: number | null,
+): Promise<TvState> {
   const value: TvMode = {
     mode,
     payload: payload ?? null,
     broadcastAt: new Date().toISOString(),
   };
-  await valkey.set(TV_MODE_KEY, JSON.stringify(value));
+  await saveTvMode(value, actorId);
   return publishTvState();
 }
 
-export async function clearTvMode(): Promise<TvState> {
-  await valkey.del(TV_MODE_KEY);
+export async function clearTvMode(actorId: number | null): Promise<TvState> {
+  await saveTvMode(null, actorId);
   return publishTvState();
 }
 
