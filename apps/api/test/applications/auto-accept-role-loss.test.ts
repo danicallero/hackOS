@@ -126,6 +126,34 @@ describe("an accepted response that still owns an application role", () => {
     expect(rows[0].after.applicationRoleRevoked).toBe(true);
   });
 
+  // H14: a decision staff take back no longer holds the place.
+  it.each([
+    "review",
+    "rejected",
+    "accepted",
+  ] as const)("loses the role and ticket access when staff revert the decision to %s", async (decision) => {
+    const appId = await createApplication();
+    const { userId, responseId } = await acceptedWithRole(appId);
+    const reverted = await post(decider, `/api/responses/${responseId}/revert-decision`, {
+      decision,
+    });
+    expect(reverted.statusCode).toBe(200);
+    expect(await applicationRoles(userId)).toBe(0);
+    const access = await pool.query(`SELECT 1 FROM user_event_access WHERE user_id = $1`, [userId]);
+    expect(access.rowCount).toBe(0);
+  });
+
+  it("does not leave the role behind when the reverted response ends up rejected", async () => {
+    const appId = await createApplication();
+    const { userId, responseId } = await acceptedWithRole(appId);
+    await post(decider, `/api/responses/${responseId}/revert-decision`, { decision: "review" });
+    await post(decider, `/api/responses/${responseId}/decide`, { decision: "rejected" });
+    const sent = await post(decider, `/api/responses/${responseId}/send-decision`);
+    expect(sent.statusCode).toBe(200);
+    expect((await getResponse(responseId)).status).toBe("rejected");
+    expect(await applicationRoles(userId)).toBe(0);
+  });
+
   it("keeps the role when returned to draft with auto-accept again", async () => {
     const appId = await createApplication();
     const { userId, responseId } = await acceptedWithRole(appId);
