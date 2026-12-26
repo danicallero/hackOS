@@ -25,7 +25,7 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  */
 export const announcementTemplate: CampaignTemplate = {
   id: "announcement",
-  version: 2,
+  version: 3,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
   requiredFields: ["headline"],
@@ -93,9 +93,12 @@ export interface PosterLayout {
   tag: Box & { size: number };
   frame: Box;
   bubble: Box;
-  headline: { size: number; lines: number };
-  lead: Box & { size: number };
-  facts: Box & { columns: 1 | 2; size: number };
+  headline: { size: number; lines: number; room: number };
+  /** From the bubble's right end to its tail, which points at whoever is speaking. */
+  tailInset: number;
+  lead: Box & { size: number; line: number };
+  /** `row` is the height each one takes, its gap included. */
+  facts: Box & { columns: 1 | 2; size: number; row: number };
   qr: Box;
   shrimp: Box;
   pill: Box;
@@ -105,6 +108,8 @@ export interface PosterLayout {
   emilia: Box;
   badge: Box;
 }
+
+const NOWHERE: Box = { left: 0, top: 0, width: 0, height: 0 };
 
 /** Sizes of the poster's blocks, in the units of its 1920 × 1080 artboard. */
 const LOCKUP = { width: 618, height: 132 };
@@ -124,6 +129,8 @@ const FOOTER_HEIGHT = 125;
 const STREETLIGHT = { width: 579, height: 609 };
 /** Emilia is 40 % as tall as the streetlight and stands on its top. */
 const EMILIA_ON_LIGHT = 245 / 609;
+/** The top of the streetlight in its drawing, as fractions of its size. */
+const LIGHT_TOP = { x: 0.49, y: 0.027 };
 const EMILIA_RATIO = 559 / 1331;
 const SHRIMP = { width: 210, height: 117 };
 const BADGE_WIDTH = 100;
@@ -136,6 +143,9 @@ const FACT_ICON = 54;
 const TAG = { height: 56, padding: 84, size: 34, letterSpacing: 0.01 };
 /** The address card's padding, and what it keeps clear before the stamp's edge. */
 const PILL_PADDING = 28;
+
+/** Where the tail's tip is in its drawing. */
+const TAIL_TIP = 95;
 const STAMP_GAP = 8;
 const CTA_SIZE = 38;
 const INFO_SIZE = 21;
@@ -187,6 +197,26 @@ export function factSize(fields: Record<string, string>, columns: 1 | 2, width: 
   return Math.min(FACT_SIZE, ...sizes);
 }
 
+/** Emilia on the top of a streetlight. */
+function onLight(light: Box): Box {
+  const height = light.height * EMILIA_ON_LIGHT;
+  const width = height * EMILIA_RATIO;
+  return {
+    left: light.left + light.width * LIGHT_TOP.x - width / 2,
+    top: light.top + light.height * LIGHT_TOP.y - height,
+    width,
+    height,
+  };
+}
+
+function lightAt(center: number, top: number, height: number): Box {
+  const width = (height * STREETLIGHT.width) / STREETLIGHT.height;
+  return { left: center - width * LIGHT_TOP.x, top, width, height };
+}
+
+/** The inset that ends the tail's tip over `x`. */
+const tailTo = (bubble: Box, x: number) => bubble.left + bubble.width + TAIL_TIP - x;
+
 /** The 16:9 poster, as published. */
 function posterBlocks(fields: Record<string, string>) {
   const size = headlineSize(fields.headline ?? "", headlineWidth(1040));
@@ -198,13 +228,15 @@ function posterBlocks(fields: Record<string, string>) {
     tag: editionTag(fields.edition, lockup, 1300),
     frame: { left: 82, top: 112, width: 1146, height: 685 },
     bubble: { left: 110, top: 200, width: 1040, height: 280 },
-    headline: { size, lines },
+    headline: { size, lines, room: headlineWidth(1040) },
+    tailInset: 115,
     lead: {
       left: 140,
       top: 530,
       width: 800,
       height: 82,
       size: posterLeadSize(fields.lead ?? "", 800),
+      line: LEAD_LINE,
     },
     facts: {
       left: 140,
@@ -213,6 +245,7 @@ function posterBlocks(fields: Record<string, string>) {
       height: 124,
       columns: 2 as const,
       size: factSize(fields, 2, 900),
+      row: FACT_ROW,
     },
     qr: { left: 1322, top: 211, ...QR_CARD },
     shrimp: { left: 1320, top: 118, ...SHRIMP },
@@ -220,7 +253,7 @@ function posterBlocks(fields: Record<string, string>) {
     stamp: { x: 1808, y: 804, r: STAMP_R },
     footer: { left: 82, top: 897, width: 1146, height: FOOTER_HEIGHT },
     streetlight: { left: 858, top: 753, ...STREETLIGHT },
-    emilia: { left: 1112, top: 525, width: 245 * EMILIA_RATIO, height: 245 },
+    emilia: onLight({ left: 858, top: 753, ...STREETLIGHT }),
     badge: { left: 1771, top: 0, width: BADGE_WIDTH, height: BADGE_WIDTH * BADGE_RATIO },
   };
 }
@@ -288,6 +321,7 @@ function stackBlocks(
     width: columnWidth,
     height: leadLines * LEAD_LINE,
     size: LEAD_SIZE,
+    line: LEAD_LINE,
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
   const columns: 1 | 2 = columnWidth >= FACT_COLUMN + 330 ? 2 : 1;
@@ -299,6 +333,7 @@ function stackBlocks(
     height: rows * FACT_ROW,
     columns,
     size: factSize(fields, columns, columnWidth),
+    row: FACT_ROW,
   };
   const frame = {
     left,
@@ -332,8 +367,30 @@ function stackBlocks(
     ? { left: right - PILL.width - 90, top: qr.top + qr.height + 20, ...PILL }
     : { left, top: zoneTop, ...PILL };
   const stamp = { x: pill.left + 488, y: pill.top + 55, r: STAMP_R };
+  if (dock) {
+    // Emilia is over the frame's bottom edge, as large as in the poster.
+    const streetlight = lightAt(qr.left - 118, frame.top + frame.height + 14, 560);
+    return {
+      lockup,
+      tag,
+      frame,
+      bubble,
+      headline: { size, lines, room: headlineWidth(bubbleWidth) },
+      tailInset: tailTo(bubble, qr.left + 190),
+      lead,
+      facts,
+      qr,
+      shrimp,
+      pill,
+      stamp,
+      footer,
+      streetlight,
+      emilia: onLight(streetlight),
+      badge,
+    };
+  }
   // Emilia and at least half the streetlight show between what is above and the organizer card.
-  const above = dock ? zoneTop : pill.top + pill.height + 10;
+  const above = pill.top + pill.height + 10;
   const room = footer.top + footer.height / 2 - above;
   const lightHeight = Math.min(
     STREETLIGHT.height,
@@ -347,18 +404,13 @@ function stackBlocks(
     Math.min(zoneBottom - lightHeight * 0.35, canvasHeight - lightHeight),
   );
   const streetlight = { left, top: lightTop, width: lightWidth, height: lightHeight };
-  const emilia = {
-    left: left + lightWidth * 0.53 - (emiliaHeight * EMILIA_RATIO) / 2,
-    top: lightTop + lightHeight * 0.02 - emiliaHeight,
-    width: emiliaHeight * EMILIA_RATIO,
-    height: emiliaHeight,
-  };
   return {
     lockup,
     tag,
     frame,
     bubble,
-    headline: { size, lines },
+    headline: { size, lines, room: headlineWidth(bubbleWidth) },
+    tailInset: tailTo(bubble, shrimp.left + 170),
     lead,
     facts,
     qr,
@@ -367,8 +419,163 @@ function stackBlocks(
     stamp,
     footer,
     streetlight,
-    emilia,
+    emilia: onLight(streetlight),
     badge,
+  };
+}
+
+/** What changes between the two tall shapes: a 9:16 screen has more safe height than a story. */
+const TALL = {
+  roomy: {
+    pad: 66,
+    lead: { size: 44, line: 60, gap: 74 },
+    fact: { size: 50, row: 104, gap: 50 },
+    frameEnd: 44,
+    qr: { side: 440, gap: 92 },
+    light: { beside: 640, alone: 980 },
+  },
+  tight: {
+    pad: 50,
+    lead: { size: 38, line: 52, gap: 52 },
+    fact: { size: 42, row: 76, gap: 30 },
+    frameEnd: 20,
+    qr: { side: 380, gap: 82 },
+    light: { beside: 500, alone: 760 },
+  },
+} as const;
+const TALL_HEADLINE = { size: 118, sides: 200 };
+/** One column of facts, with their icon larger than in the poster. */
+const TALL_FACT_ICON = 74;
+
+/**
+ * The tall formats set the words larger, in one column. With a code, its card hangs from the
+ * frame beside the last facts; without one, the shrimp goes too and Emilia has the whole
+ * width under the frame.
+ */
+function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
+  const { left } = safe;
+  const right = left + safe.width;
+  const badge = {
+    left: right - BADGE_WIDTH,
+    top: 0,
+    width: BADGE_WIDTH,
+    height: BADGE_WIDTH * BADGE_RATIO,
+  };
+  const tagEnd = editionTag(fields.edition, { left: left + 58, top: 0, ...LOCKUP }, right);
+  const clear = tagEnd.left + tagEnd.width < badge.left - 12 || safe.top >= badge.height + 12;
+  const lockup = { left: left + 58, top: clear ? safe.top : badge.height + 12, ...LOCKUP };
+  const roomy = safe.height > 1600;
+  const sizes = roomy ? TALL.roomy : TALL.tight;
+  const bubbleWidth = safe.width - 40;
+  const room = bubbleWidth - TALL_HEADLINE.sides;
+  const size = fitLines("arvoBold", (fields.headline ?? "").toUpperCase(), {
+    max: TALL_HEADLINE.size,
+    room,
+    lines: TWO_LINES,
+  });
+  const lines = headlineLines(fields.headline ?? "", size, room);
+  const bubble = {
+    left: left + 20,
+    top: lockup.top + LOCKUP.height + 22,
+    width: bubbleWidth,
+    height: lines * size * HEADLINE_LINE + 2 * sizes.pad,
+  };
+  const inner = safe.width - 104;
+  const leadLines = fields.lead
+    ? wrappedLines("interRegular", fields.lead, { size: sizes.lead.size, room: inner })
+    : 0;
+  const lead = {
+    left: left + 52,
+    top: bubble.top + bubble.height + sizes.lead.gap,
+    width: inner,
+    height: leadLines * sizes.lead.line,
+    size: sizes.lead.size,
+    line: sizes.lead.line,
+  };
+  const { side } = sizes.qr;
+  // Only the first fact is over the card, so only it can take the whole width.
+  const beside = hasQr ? safe.width - 82 - side : inner;
+  const given = FACTS.filter((name) => fields[name]);
+  const factSizes = given.map((name, index) =>
+    fitSize("arvoBold", fields[name] ?? "", {
+      max: sizes.fact.size,
+      room: (index === 0 ? inner : beside) - TALL_FACT_ICON,
+    }),
+  );
+  const facts = {
+    left: left + 52,
+    top: lead.top + lead.height + (leadLines > 0 ? sizes.fact.gap : 0),
+    width: beside,
+    height: given.length * sizes.fact.row,
+    columns: 1 as const,
+    size: Math.min(sizes.fact.size, ...factSizes),
+    row: sizes.fact.row,
+  };
+  const frameTop = lockup.top + 68;
+  const under = facts.top + facts.height + sizes.frameEnd;
+  const footer = {
+    left,
+    top: safe.top + safe.height - FOOTER_HEIGHT,
+    width: safe.width,
+    height: FOOTER_HEIGHT,
+  };
+  const words = {
+    lockup,
+    tag: editionTag(fields.edition, lockup, right),
+    frame: { left, top: frameTop, width: safe.width, height: under - frameTop },
+    bubble,
+    headline: { size, lines, room },
+    lead,
+    facts,
+    footer,
+    badge,
+  };
+  if (!hasQr) {
+    const pill = { left, top: footer.top - 34 - PILL.height, ...PILL };
+    const streetlight = lightAt(
+      right - (roomy ? 230 : 190),
+      roomy ? Math.min(pill.top - 70, under + 130) : under + 40,
+      sizes.light.alone,
+    );
+    const emilia = onLight(streetlight);
+    return {
+      ...words,
+      qr: NOWHERE,
+      shrimp: NOWHERE,
+      pill,
+      stamp: { x: pill.left + 488, y: pill.top + 55, r: STAMP_R },
+      streetlight,
+      emilia,
+      tailInset: tailTo(bubble, emilia.left + emilia.width / 2),
+    };
+  }
+  const qr = {
+    left: right - side,
+    top: facts.top + sizes.fact.row + sizes.qr.gap,
+    width: side,
+    height: (side * QR_CARD.height) / QR_CARD.width,
+  };
+  const shrimp = { left: qr.left + 6, top: qr.top - 93, ...SHRIMP };
+  const qrEnd = qr.top + qr.height;
+  const pill = {
+    left: right - PILL.width - 78,
+    top: Math.max(qrEnd + 26, (qrEnd + footer.top - PILL.height) / 2),
+    ...PILL,
+  };
+  const streetlight = lightAt(
+    left + 225,
+    Math.min(footer.top - 110, under + (roomy ? 270 : 214)),
+    sizes.light.beside,
+  );
+  return {
+    ...words,
+    qr,
+    shrimp,
+    pill,
+    stamp: { x: pill.left + 478, y: pill.top + 55, r: STAMP_R },
+    streetlight,
+    emilia: onLight(streetlight),
+    tailInset: tailTo(bubble, shrimp.left + 170),
   };
 }
 
@@ -379,7 +586,11 @@ function stackCanvasWidth({ width, height }: CampaignFormat): number {
   return ratio > 0.7 ? 1320 : 1200;
 }
 
-export function posterLayout(format: CampaignFormat, fields: Record<string, string>): PosterLayout {
+export function posterLayout(
+  format: CampaignFormat,
+  fields: Record<string, string>,
+  hasQr = qrTarget(fields) !== null,
+): PosterLayout {
   const { width, height, safe } = format;
   if (width / height > 1.5) {
     // The poster's blocks scale to the safe zone and center in it; the sky, the badge and
@@ -443,7 +654,9 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
     canvas,
     scale,
     safe: safeBox,
-    ...stackBlocks(fields, safeBox, canvas.height, width / height > 0.9),
+    ...(width / height < 0.7
+      ? tallBlocks(fields, safeBox, hasQr)
+      : stackBlocks(fields, safeBox, canvas.height, width / height > 0.9)),
   };
 }
 
@@ -494,7 +707,7 @@ const SPARKS = '<path d="M9 5 37 17M1 29h39M9 53l28-12"/>';
 
 function bubble(fields: Record<string, string>, layout: PosterLayout): string {
   const b = layout.bubble;
-  const tail = `<svg id="tail" viewBox="0 0 100 80" style="left:${px(b.left + b.width - 115)};top:${px(b.top + b.height - 34)};width:${px(100)};height:${px(84)}"><path d="M0 2 C30 30 60 50 95 80 C80 60 70 40 60 0 Z"/></svg>`;
+  const tail = `<svg id="tail" viewBox="0 0 100 80" style="left:${px(b.left + b.width - layout.tailInset)};top:${px(b.top + b.height - 34)};width:${px(100)};height:${px(84)}"><path d="M0 2 C30 30 60 50 95 80 C80 60 70 40 60 0 Z"/></svg>`;
   const sparkTop = b.top + b.height / 2 - 29;
   return `<div id="bubble" class="pop" style="${at(b)}">
         <svg class="spark" viewBox="0 0 41 58" style="left:46px;top:${px(sparkTop - b.top)}">${SPARKS}</svg>
@@ -548,10 +761,12 @@ function scene(input: TemplateInput, layout: PosterLayout): string {
       <div id="emilia-wrap" style="${at(layout.emilia)}">${img(brand, need(library.characters, "emilia", library), { left: 0, top: 0, width: layout.emilia.width, height: layout.emilia.height }, "emilia")}</div>`;
 }
 
+/** A story is read on the phone that would have to scan it, so it never has a code. */
+const codeOf = ({ formatId, fields }: TemplateInput) =>
+  formatId === "story" ? null : qrTarget(fields);
+
 /** The QR card with the shrimp on it; nothing when the piece has no link to encode. */
-function qr(input: TemplateInput, layout: PosterLayout): string {
-  const { brand, fields } = input;
-  const target = qrTarget(fields);
+function qr({ brand }: TemplateInput, layout: PosterLayout, target: string | null): string {
   if (!target) return "";
   const card = layout.qr;
   // The card is already light, so two modules of quiet zone plus its margin scan well.
@@ -678,6 +893,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
   const { format, brand } = input;
   const { width, height } = format;
   const c = POSTER;
+  const factLine = layout.facts.columns === 1 && layout.facts.row > FACT_ROW ? 54 : 44;
   return `
       ${brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -699,17 +915,17 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
         clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); }
       #bubble { background: ${c.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
       #bubble h1 { font-weight: 700; font-family: Arvo, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;
-        text-align: center; max-width: calc(100% - 260px); }
+        text-align: center; max-width: ${px(layout.headline.room)}; }
       #tail { position: absolute; fill: ${c.cream}; }
       .spark { position: absolute; width: 41px; height: 58px; fill: none; stroke: ${c.sky}; stroke-width: 6; stroke-linecap: round; }
       .spark.flip { transform: scaleX(-1); }
-      #lead { font: 400 ${px(layout.lead.size)}/${px(LEAD_LINE)} Inter, sans-serif; }
+      #lead { font: 400 ${px(layout.lead.size)}/${px(layout.lead.line)} Inter, sans-serif; }
       #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
-        justify-content: start; column-gap: 0; row-gap: ${px(FACT_ROW - 44)}; font: 700 ${px(layout.facts.size)}/44px Arvo, serif; }
+        justify-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, serif; }
       #facts.cols-2 { grid-template-columns: ${px(FACT_COLUMN)} auto; }
       #facts li { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
       #facts small { font-size: 0.8em; }
-      #facts svg { width: 34px; height: 34px; flex: none; fill: none; stroke: ${c.ink};
+      #facts svg { width: ${px(factLine - 10)}; height: ${px(factLine - 10)}; flex: none; fill: none; stroke: ${c.ink};
         stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       #pill { background: ${c.ink}; color: ${c.cream}; border-radius: 30px; padding: 18px 28px;
         display: flex; flex-direction: column; justify-content: center; gap: 4px; }
@@ -762,7 +978,8 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
 function composeAnnouncement(input: TemplateInput): string {
   const { format, locale, brand, fields } = input;
   const { width, height } = format;
-  const layout = posterLayout(format, fields);
+  const target = codeOf(input);
+  const layout = posterLayout(format, fields, target !== null);
   const { library } = brand;
   const badge = img(brand, need(library.partners, "mlh", library), layout.badge, "badge");
   const stage = `<div id="stage">
@@ -772,7 +989,7 @@ function composeAnnouncement(input: TemplateInput): string {
       ${bubble(fields, layout)}
       ${lead(fields, layout)}
       ${facts(fields, layout)}
-      ${qr(input, layout)}
+      ${qr(input, layout, target)}
       ${address(fields, layout)}
       ${footer(input, layout)}
       ${badge}
