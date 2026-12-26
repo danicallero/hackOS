@@ -5,7 +5,7 @@ import {
   resolveRoom,
 } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
-import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
+import { formatEta, withReadAt } from "@hackos/shared/queue-ladder";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -44,6 +44,7 @@ import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
+import { useWaitClock } from "@/lib/use-wait-clock";
 import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -92,6 +93,8 @@ interface RepoChallenge {
   status: string;
   position: number | null;
   eta_minutes: number | null;
+  /** Not sent by the API: `withReadAt` adds it. */
+  readAt?: number;
   call_count: number;
   queue_group_id: number | null;
   room_id: number | null;
@@ -279,7 +282,7 @@ export function TeamOperationsScreen() {
         const challenges = await apiFetch<RepoChallenge[]>(
           `/api/queue/repos/${found.repo_id}/challenges`,
         );
-        const shared = shareQueueInfo(challenges);
+        const shared = shareQueueInfo(withReadAt(challenges));
         setRepoChallenges(shared);
         const targetChallengeId = Number(found.challenge_id);
         const idx = shared.findIndex((qc) => Number(qc.id) === targetChallengeId);
@@ -983,7 +986,8 @@ function QueueDetailView({
 }) {
   const { language } = useLocale();
   const eventZone = useEventTimeZone();
-  const wait = formatEtaMinutes(queue.eta_minutes, t);
+  const at = useWaitClock();
+  const wait = formatEta({ etaMinutes: queue.eta_minutes, readAt: queue.readAt }, at, t);
   return (
     <>
       <Section>

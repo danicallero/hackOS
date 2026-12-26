@@ -4,7 +4,7 @@ Server behavior: [`notifications.md`](../notifications.md).
 
 ## Permission
 
-Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert. The phone's token is always read through `readExpoPushToken` (`lib/expo-push-token.ts`), which gives up after ten seconds: the system may never answer, and one registration waits for the one before it (#1965).
+Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. After that only a button asks again: the line on [My queue](./projects.md#rows-and-states) when notifications are off. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert. The phone's token is always read through `readExpoPushToken` (`lib/expo-push-token.ts`), which gives up after ten seconds: the system may never answer, and one registration waits for the one before it (#1965).
 
 ## Inbox
 

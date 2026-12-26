@@ -1,6 +1,8 @@
-import { screen, userEvent } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 import {
+  AppState,
   Dimensions,
+  Linking,
   type StyleProp,
   StyleSheet,
   type TextStyle,
@@ -38,6 +40,13 @@ jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
+let mockPermission = { status: "granted", canAskAgain: true };
+const mockAsk = jest.fn(async (_options: unknown) => mockPermission);
+const mockRegister = jest.fn(async (_userId: number) => undefined);
+jest.mock("@/lib/push", () => ({
+  notificationPermission: (options: unknown) => mockAsk(options),
+  registerForPushNotifications: (userId: number) => mockRegister(userId),
+}));
 jest.mock("@/lib/notification-events", () => ({ subscribeToCategory: () => () => {} }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
 jest.mock("@/lib/server-events", () => ({
@@ -60,6 +69,7 @@ jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717
 import { QUEUE_STEP_ORDER } from "@hackos/shared/queue-ladder";
 import QueueScreen, { QueueReveal } from "@/components/my-queue-screen";
 import { QUEUE_TUTORIAL_STEPS, QueueTutorial, sampleQueueEntry } from "@/components/queue-tutorial";
+import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
@@ -73,6 +83,7 @@ const entry = (id: number, status: string, extra: Record<string, unknown> = {}) 
   status,
   position: status === "waiting" ? id : null,
   etaMinutes: status === "waiting" ? 10 * id : null,
+  readAt: Date.now(),
   room: null,
   rooms: [room(1, "2.4")],
   ...extra,
@@ -98,7 +109,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText("Project 3")).toBeTruthy();
     expect(screen.getByText("Challenge 3")).toBeTruthy();
-    expect(screen.getByText("Est. wait ~30 min")).toBeTruthy();
+    expect(screen.getByText(/^Wait ~30 min, around \d\d:\d[05]/)).toBeTruthy();
     expect(screen.getByText("Waiting")).toBeTruthy();
     expect(screen.getByText("Position")).toBeTruthy();
   });
@@ -234,6 +245,79 @@ describe("My queue (H29, H30, H31, H38)", () => {
   });
 });
 
+describe("notifications off while a team waits (H29, H51)", () => {
+  const OFF = "Notifications are off";
+  let resume: ((state: string) => void)[] = [];
+  beforeEach(() => {
+    mockLoading = false;
+    mockData = [entry(1, "waiting")];
+    mockPermission = { status: "denied", canAskAgain: false };
+    mockAsk.mockClear();
+    resetStatusNoticeAttempts();
+    mockRegister.mockClear();
+    resume = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      resume.push(listener as (state: string) => void);
+      return { remove: jest.fn() } as never;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("says nothing when they are on", async () => {
+    mockPermission = { status: "granted", canAskAgain: true };
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(mockAsk).toHaveBeenCalledWith({ prompt: false });
+    expect(screen.queryByText(OFF)).toBeNull();
+  });
+
+  it.each([
+    "called",
+    "presenting",
+    "completed",
+  ])("says nothing when no team is waiting (%s)", async (status) => {
+    mockData = [entry(1, status, { room: room(9, "Room 2.4") })];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(screen.queryByText(OFF)).toBeNull();
+    expect(mockAsk).not.toHaveBeenCalled();
+  });
+
+  it("opens the settings when refused, and goes away on coming back with them on", async () => {
+    const open = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(await screen.findByText(OFF)).toBeTruthy();
+    await userEvent.setup().press(screen.getByRole("button", { name: "Open Settings" }));
+    expect(open).toHaveBeenCalled();
+
+    mockPermission = { status: "granted", canAskAgain: true };
+    await act(async () => {
+      for (const listener of resume) listener("active");
+    });
+    expect(screen.queryByText(OFF)).toBeNull();
+    expect(mockRegister).toHaveBeenCalledWith(1);
+  });
+
+  it("asks when the system still allows it, and goes away on a yes", async () => {
+    mockPermission = { status: "undetermined", canAskAgain: true };
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    const button = await screen.findByRole("button", { name: "Turn on" });
+    expect(mockAsk).not.toHaveBeenCalledWith({ prompt: "again" });
+    mockPermission = { status: "granted", canAskAgain: true };
+    await userEvent.setup().press(button);
+    await waitFor(() => expect(screen.queryByText(OFF)).toBeNull());
+    expect(mockAsk).toHaveBeenCalledWith({ prompt: "again" });
+    expect(mockRegister).toHaveBeenCalledWith(1);
+  });
+
+  it("sends a refusal to the settings", async () => {
+    mockPermission = { status: "undetermined", canAskAgain: true };
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    const button = await screen.findByRole("button", { name: "Turn on" });
+    mockPermission = { status: "denied", canAskAgain: false };
+    await userEvent.setup().press(button);
+    expect(await screen.findByRole("button", { name: "Open Settings" })).toBeTruthy();
+  });
+});
+
 describe("queue tutorial (H38)", () => {
   const next = (user: ReturnType<typeof userEvent.setup>) =>
     user.press(screen.getByRole("button", { name: "Next" }));
@@ -254,7 +338,7 @@ describe("queue tutorial (H38)", () => {
       if (step !== "present") {
         const row = mockRowProps[mockRowProps.length - 1];
         expect(row?.step).toBe(step);
-        expect(row?.item).toEqual(sampleQueueEntry(step));
+        expect(row?.item).toEqual({ ...sampleQueueEntry(step), readAt: expect.any(Number) });
       }
       if (step !== QUEUE_TUTORIAL_STEPS[QUEUE_TUTORIAL_STEPS.length - 1]) await next(user);
     }
@@ -276,7 +360,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getAllByText("Waiting")).toHaveLength(2);
     expect(screen.getByText(/No need to wait by the door/)).toBeTruthy();
     expect(screen.getByText("Position")).toBeTruthy();
-    expect(screen.getByText("Est. wait ~20 min")).toBeTruthy();
+    expect(screen.getByText(/^Wait ~20 min, around /)).toBeTruthy();
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
     for (const n of ["1", "2", "3"])
       expect(screen.getAllByText(n).length).toBeGreaterThanOrEqual(2);

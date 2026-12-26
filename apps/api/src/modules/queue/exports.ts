@@ -5,6 +5,7 @@ import { resolveChallengePanel } from "./criteria-merge.js";
 import { readQueueEstimates } from "./estimates.js";
 import { assertQueueChallengeReadScope } from "./fixture-scope.js";
 import { queuePositionsSql } from "./positions.js";
+import { RESTING_TEAMS_SQL } from "./rest.js";
 
 /** H40 */
 
@@ -54,6 +55,7 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
     project_id: number;
     project: string;
     status: string;
+    rest_ends_at: Date | null;
     timezone: string;
   }>(
     `WITH turns AS (
@@ -77,6 +79,7 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
                 JOIN rooms serving ON serving.id = rqg.room_id
                WHERE rqg.queue_group_id = turn.queue_group_id) END) AS rooms,
             p.position, p.call_rank, r.id AS project_id, r.name AS project, turn.status,
+            CASE WHEN turn.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at,
             COALESCE((SELECT timezone FROM event_config WHERE id = 1), 'UTC') AS timezone
        FROM turns turn
        JOIN queue_groups qg ON qg.id = turn.queue_group_id
@@ -84,6 +87,7 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
        LEFT JOIN rooms assigned ON assigned.id = turn.assigned_room_id
        LEFT JOIN (${queuePositionsSql("SELECT queue_group_id FROM turns")}) p
          ON p.entry_id = turn.id AND p.queue_group_id = turn.queue_group_id
+       LEFT JOIN (${RESTING_TEAMS_SQL}) rest ON rest.repo_id = turn.repo_id
       ORDER BY queue, turn.queue_group_id,
                CASE turn.status
                  WHEN 'presenting' THEN 0 WHEN 'in_room' THEN 1
@@ -98,7 +102,8 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
   );
   const now = Date.now();
   const callTime = (row: (typeof rows)[number]) => {
-    const minutes = estimates.get(row.queue_group_id)?.etaMinutes(row.call_rank) ?? null;
+    const minutes =
+      estimates.get(row.queue_group_id)?.etaMinutes(row.call_rank, row.rest_ends_at) ?? null;
     if (minutes === null) return null;
     const at = new Date(now + minutes * 60_000).toISOString();
     return instantToWallClock(at, row.timezone).replace("T", " ");
