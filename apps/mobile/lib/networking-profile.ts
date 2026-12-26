@@ -89,6 +89,8 @@ export function previewWithDraft(
     photoUrl: draft.showPhoto ? (me?.image ?? null) : null,
     headline: draft.headline.trim() || null,
     bio: draft.bio.trim() || null,
+    locationNote: draft.locationNote.trim() || null,
+    cvUrl: draft.shareCv ? OWN_CV_PATH : null,
     socials: [
       ...preview.socials.filter((link) => link.kind === "github" && draft.showGithub),
       ...savedSocials(draft.socials),

@@ -304,7 +304,6 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
             <ProfileFieldRow
               icon="briefcase"
               name={t("publicProfileHeadlineWork")}
-              prompt={t("add")}
               value={draft.headline}
               maxLength={HEADLINE_MAX}
               onChangeText={(headline) => profile.patch({ headline })}
@@ -320,7 +319,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
             <ProfileFieldRow
               icon="text.alignleft"
               name={t("networkingBio")}
-              prompt={t("add")}
+              prompt={t("networkingBioPrompt")}
               value={draft.bio}
               maxLength={BIO_MAX}
               onChangeText={(bio) => profile.patch({ bio })}
