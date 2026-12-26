@@ -1,1 +1,1 @@
-export { AnnouncementsManageScreen as default } from "@/components/notification-settings-screen";
+export { ManageAnnouncementsView as default } from "@/components/announcement-manage-view";

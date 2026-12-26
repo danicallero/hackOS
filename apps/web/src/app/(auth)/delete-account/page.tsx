@@ -63,7 +63,7 @@ function DeleteAccountInner() {
     event.preventDefault();
     if (!token || phase.kind !== "ready") return;
     if (phase.passwordRequired && !password) {
-      setPasswordError(t("accountRemovalPasswordRequired"));
+      setPasswordError(t("currentPasswordRequired"));
       return;
     }
     setPending(true);
@@ -76,7 +76,7 @@ function DeleteAccountInner() {
     } catch (err) {
       const reason = apiErrorReason(err);
       if (reason === "removal_reauthentication_invalid") {
-        setPasswordError(t("accountRemovalPasswordInvalid"));
+        setPasswordError(t("currentPasswordIncorrect"));
       } else if (reason === "account_already_verified") {
         setPhase({ kind: "verified" });
       } else if (reason === "removal_link_invalid") {

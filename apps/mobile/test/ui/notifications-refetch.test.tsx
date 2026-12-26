@@ -11,6 +11,7 @@ jest.mock("@/lib/offline-cache", () => ({
 }));
 
 import NotificationsScreen from "@/components/alerts-screen";
+import { setEventTimeZone } from "@/lib/event-time";
 import { mockApiFetch, notification, notifyInboxChanged } from "./alerts-screen-mocks";
 import { renderMobile } from "./render";
 
@@ -32,6 +33,14 @@ beforeEach(() => {
     if (failing) return Promise.reject(new Error("offline"));
     return Promise.resolve({ items: inbox, total: inbox.length });
   });
+});
+
+it("dates a notification on the event's day, not the phone's (H45, H47)", async () => {
+  setEventTimeZone("Pacific/Kiritimati");
+  inbox = [notification(1, "Kickoff moved", { created_at: "2026-08-22T12:00:00.000Z" })];
+  const screen = await renderMobile(<NotificationsScreen />);
+  expect(await screen.findByText("Aug 23")).toBeTruthy();
+  setEventTimeZone(null);
 });
 
 describe("inbox refetch (H51)", () => {

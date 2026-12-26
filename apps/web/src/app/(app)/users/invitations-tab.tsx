@@ -262,6 +262,8 @@ export function InvitationsScreen({
     }
   }
 
+  const canWithdrawLink = !sponsorOnly || Boolean(selected?.token);
+
   const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
 
   return (
@@ -456,7 +458,7 @@ export function InvitationsScreen({
                   </DropdownMenuItem>
                 </MoreMenu>
               )}
-              {selected.source === "email" && selected.status === "active" && (
+              {selected.source === "email" && selected.status === "active" && selected.token && (
                 <Button
                   variant="outline"
                   disabled={resending}
@@ -477,7 +479,7 @@ export function InvitationsScreen({
                   {t("copyInviteLink")}
                 </Button>
               )}
-              {selected.source !== "email" && selected.status === "active" && (
+              {selected.source !== "email" && selected.status === "active" && canWithdrawLink && (
                 <Button variant="outline" onClick={() => setConfirmingExpire(rowKey(selected))}>
                   <ProhibitIcon aria-hidden="true" />
                   {withdrawLabel(selected, t)}

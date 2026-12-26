@@ -307,9 +307,18 @@ describe("claim-account page with an existing account", () => {
     await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
     await act(async () => button("createAccount").click());
-    expect(state.post).toHaveBeenCalledWith(
-      "/api/invites/accept",
-      expect.not.objectContaining({ foodIntolerances: expect.anything() }),
-    );
+    expect(state.post.mock.calls).toEqual([
+      [
+        "/api/invites/accept",
+        {
+          token: "invite-token",
+          name: "Ada",
+          surname: "Lovelace",
+          email: "claim@example.com",
+          password: "Secret123!",
+          language: "en",
+        },
+      ],
+    ]);
   });
 });

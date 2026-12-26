@@ -114,7 +114,7 @@ function Conflict({ delivery, draft, actions, canWrite, onSeeTheirs, onDiscard }
 
 function Approved(props: NoticeProps) {
   const { t, language } = useLocale();
-  const { delivery, draft, actions, canWrite, canApprove, reopened, onReopen, onDiscard } = props;
+  const { delivery, actions, canWrite, canApprove, reopened, onReopen, onDiscard } = props;
   if (reopened) {
     return (
       <CampaignNotice
@@ -140,8 +140,6 @@ function Approved(props: NoticeProps) {
           onClick: () => void actions.withdraw(),
         }),
       ]}
-    >
-      {canWrite && !draft.dirty && t("campaignEmailEditApprovedHint")}
-    </CampaignNotice>
+    />
   );
 }

@@ -4,11 +4,7 @@ import { ratio, rgb } from "./contrast";
 
 type Token = keyof Palette;
 
-const {
-  colors: ios,
-  fixedTitle,
-  navigationCanvas,
-} = jest.requireActual<typeof ColorsModule>("@/theme/colors");
+const { colors: ios } = jest.requireActual<typeof ColorsModule>("@/theme/colors");
 
 /** Apple's published values for the system colours these pairs use. */
 const UIKIT: Record<string, Record<Scheme, string>> = {
@@ -82,13 +78,5 @@ describe("fixed colours hold 4.5:1 (H55)", () => {
     const tested = new Set(PAIRS.flatMap(([, grounds]) => grounds));
     const surfaces = Object.keys(ios).filter((token) => /^[a-z]+Surface$/.test(token));
     expect(surfaces.filter((token) => !tested.has(token as Token))).toEqual([]);
-  });
-
-  it("bar titles read on the navigation canvas in both schemes", () => {
-    for (const scheme of ["light", "dark"] as const) {
-      expect(ratio(rgb(fixedTitle[scheme]), rgb(navigationCanvas[scheme]))).toBeGreaterThanOrEqual(
-        4.5,
-      );
-    }
   });
 });

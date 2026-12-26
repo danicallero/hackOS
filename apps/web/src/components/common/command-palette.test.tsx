@@ -31,7 +31,6 @@ vi.mock("@/hooks/use-nav-visibility", () => ({
       isSponsorRep: false,
       isPureApplicant: false,
       hasProject: true,
-      hasQueueItems: true,
       hasGallery: true,
       hasStatisticsPanels: false,
     });
@@ -124,6 +123,8 @@ describe("CommandPalette quick search (#1182)", () => {
     );
     const input = container.querySelector("input") as HTMLInputElement;
     input.focus();
+    press(input, "k");
+    expect(dialog()).toBeNull();
     press(input, "k", { ctrlKey: true });
     expect(dialog()).not.toBeNull();
   });

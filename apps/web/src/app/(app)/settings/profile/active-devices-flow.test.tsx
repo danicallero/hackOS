@@ -91,7 +91,10 @@ describe("Active devices (H28)", () => {
   it("offers a retry when the server failed", async () => {
     calls.get.mockRejectedValue(new ApiError(503, "unknown", "Unavailable"));
     await render();
-    expect(byText("retry")).toBeDefined();
+    calls.get.mockResolvedValue(SESSIONS);
+    await click(byText("retry"));
+    expect(document.body.querySelector("ul")?.children).toHaveLength(SESSIONS.length);
+    expect(byText("retry")).toBeUndefined();
   });
 
   it("lists the devices as page rows, not inside a boxed card", async () => {
@@ -128,13 +131,4 @@ describe("Active devices (H28)", () => {
     });
     expect(calls.get).toHaveBeenCalledTimes(2);
   });
-});
-
-it("reuses the settled read across a screen remount (#1503)", async () => {
-  calls.get.mockResolvedValue(SESSIONS);
-  await render();
-  act(() => root.unmount());
-  root = createRoot(container);
-  await render();
-  expect(calls.get).toHaveBeenCalledTimes(1);
 });

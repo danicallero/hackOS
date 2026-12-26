@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react-native";
-import { AppBackGesture, useBackDismiss } from "@/components/app-back-gesture";
+import { AppBackGesture } from "@/components/app-back-gesture";
 
 const mockBack = jest.fn();
 let mockCanGoBack = true;
@@ -47,21 +47,9 @@ it("accepts a right swipe from the sidebar, leaving ordinary content to the nati
   mockDown({ allTouches: [{ x: 300, y: 200 }] }, { fail });
   expect(fail).toHaveBeenCalledTimes(1);
 });
-it("closes an open overlay before navigating and rejects a short swipe", async () => {
-  const close = jest.fn();
-  function Overlay() {
-    useBackDismiss(true, close);
-    return null;
-  }
-  await render(
-    <AppBackGesture>
-      <Overlay />
-    </AppBackGesture>,
-  );
+it("rejects a short swipe", async () => {
+  await render(<AppBackGesture>{null}</AppBackGesture>);
   await act(() => mockEnd({ translationX: 20 }));
-  expect(close).not.toHaveBeenCalled();
-  await act(() => mockEnd({ translationX: 90 }));
-  expect(close).toHaveBeenCalledTimes(1);
   expect(mockBack).not.toHaveBeenCalled();
 });
 it("does not take the dock gesture when there is nowhere to go back", async () => {

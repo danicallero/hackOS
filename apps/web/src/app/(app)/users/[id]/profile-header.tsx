@@ -137,7 +137,7 @@ function useAccountRemoval(user: UserDetail) {
         result.status === "pending_exit"
           ? eligibility.action === "anonymize"
             ? t("accountAnonymizePendingExit")
-            : t("accountRemovalPendingExit")
+            : t("accountRemovalPending")
           : result.status !== "completed"
             ? t("accountRemovalPending")
             : eligibility.action === "delete"

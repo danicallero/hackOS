@@ -56,6 +56,7 @@ export const presenceLookupBody = z.object({ badgeId: z.string().min(1) });
 
 export const presenceScanBody = z.object({
   badgeId: z.string().min(1),
+  expectedUserId: z.number().int().positive().optional(),
   kind: z.enum(["in", "out"]),
   scannedAt: z.coerce.date().optional(),
 });

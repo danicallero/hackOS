@@ -15,7 +15,7 @@ import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
 
 const DELIVERY_STATUS: Record<CampaignDeliveryStatus, { tone: Tone; label: MessageKey }> = {
-  draft: { tone: "warning", label: "campaignDeliveryDraft" },
+  draft: { tone: "neutral", label: "campaignDeliveryDraft" },
   approved: { tone: "success", label: "campaignDeliveryApproved" },
   canceled: { tone: "neutral", label: "campaignDeliveryCanceled" },
 };
