@@ -75,14 +75,10 @@ let resetStatement: string | undefined;
  */
 async function buildResetStatement(): Promise<string> {
   const { rows } = await pool.query<{ name: string; sequences: string[] }>(
-    `WITH RECURSIVE emptied AS (
+    `WITH emptied AS (
        SELECT c.oid FROM pg_class c
         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
           AND c.relname NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')
-       UNION
-       -- A row that points at an emptied table goes with it.
-       SELECT fk.conrelid FROM pg_constraint fk JOIN emptied ON fk.confrelid = emptied.oid
-        WHERE fk.contype = 'f'
      )
      SELECT emptied.oid::regclass::text AS name,
             ARRAY(SELECT s.oid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid
@@ -97,6 +93,7 @@ async function buildResetStatement(): Promise<string> {
     BEGIN
       LOCK TABLE ${names.join(", ")} IN ACCESS EXCLUSIVE MODE;
       SET LOCAL session_replication_role = replica;
+      UPDATE certificate_types SET demo_challenge_id = NULL WHERE demo_challenge_id IS NOT NULL;
       FOR target IN ${names
         .map((name) => `SELECT '${name}' WHERE EXISTS (SELECT 1 FROM ${name})`)
         .join(" UNION ALL ")}

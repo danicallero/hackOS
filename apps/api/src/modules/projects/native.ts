@@ -53,8 +53,6 @@ export async function nativeEditable(
   // Plan §3: the project's edition decides, not the request's.
   await assertRepoEditionWritable(db, id);
   await nativeMember(db, userId, id);
-  if (project.lock_reason === "organizer_lock")
-    throw new ConflictError("Project is locked; request edits");
   if (!(project.submitted_at && project.submission_status === "draft"))
     await assertProjectWindow(db);
   // H20/H21: a submitted project is the presented one.
@@ -235,12 +233,12 @@ async function assertGithubLinked(db: Queryable, id: number, githubUrl: string |
     });
 }
 
-async function assertTeamSizeAllowed(db: Queryable, id: number, exception: boolean) {
+async function assertTeamSizeAllowed(db: Queryable, id: number) {
   const { rows } = await db.query(
     `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
     [id],
   );
-  if (rows[0].maximum && rows[0].count > rows[0].maximum && !exception)
+  if (rows[0].maximum && rows[0].count > rows[0].maximum)
     throw new BadRequestError("Project exceeds maximum team size");
 }
 
@@ -299,10 +297,10 @@ export async function submitNativeProject(userId: number, id: number) {
     await validateLibraryAnswers(db, form.template, project.responses, userId);
     await assertGithubLinked(db, id, project.github_url);
     assertVideoLinksValid(form.template, project.responses);
-    await assertTeamSizeAllowed(db, id, project.team_size_exception);
+    await assertTeamSizeAllowed(db, id);
     await assertAnsweredFilesOwned(db, id, form.template, project.responses);
     await db.query(
-      `UPDATE repos SET submission_status='submitted',submitted_at=now(),submitted_via='native',locked_at=now(),lock_reason='native_submission' WHERE id=$1`,
+      `UPDATE repos SET submission_status='submitted',submitted_at=now() WHERE id=$1`,
       [id],
     );
     await snapshotProjectSubmission(db, userId, id, form.version, "native");
@@ -328,10 +326,9 @@ export async function withdrawNativeSubmission(userId: number, id: number) {
         code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
       });
     // Clearing submitted_at keeps the deadline binding (no approved reopening).
-    await db.query(
-      `UPDATE repos SET submission_status='draft',submitted_at=NULL,locked_at=NULL,lock_reason=NULL WHERE id=$1`,
-      [id],
-    );
+    await db.query(`UPDATE repos SET submission_status='draft',submitted_at=NULL WHERE id=$1`, [
+      id,
+    ]);
     await audit(db, {
       actorId: userId,
       entityType: "project",
@@ -375,7 +372,7 @@ export async function nativeProjects(
   }
   const [projects, members, challenges, files, phase, currentForm, winnerRows] = await Promise.all([
     pool.query(
-      `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.lock_reason AS "lockReason",r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
+      `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
  EXISTS(SELECT 1 FROM submissions s WHERE s.repo_id=r.id AND s.user_id=$2 AND s.status='active') AS member
  FROM repos r JOIN editions ed ON ed.event_key=r.event_key LEFT JOIN LATERAL(SELECT * FROM project_submission_versions v WHERE v.repo_id=r.id ORDER BY v.id DESC LIMIT 1) v ON true LEFT JOIN project_form_versions f ON f.id=v.form_version_id WHERE r.id=ANY($1::int[])`,
       [ids, userId],
@@ -520,7 +517,7 @@ function projectActions(
   phase: { editing: boolean; submitting: boolean },
 ) {
   const reopened = isReopened(project);
-  const active = isMember && editionOpen && project.lockReason !== "organizer_lock";
+  const active = isMember && editionOpen;
   const canEdit = active && project.submissionStatus !== "submitted" && (phase.editing || reopened);
   return {
     canEdit,
@@ -578,42 +575,12 @@ function projectFiles(rows: Row[], id: number, responses: Row | undefined) {
     });
 }
 
-export async function requestNativeEdits(userId: number, id: number, reason: string) {
-  return withTransaction(async (db) => {
-    await db.query(`SELECT id FROM repos WHERE id=$1 FOR UPDATE`, [id]);
-    await nativeMember(db, userId, id);
-    const { rows } = await db.query(
-      `INSERT INTO project_edit_requests(repo_id,requested_by,reason) VALUES($1,$2,$3) ON CONFLICT(repo_id) WHERE status='pending' DO UPDATE SET reason=excluded.reason RETURNING id,status`,
-      [id, userId, reason],
-    );
-    await audit(db, {
-      actorId: userId,
-      entityType: "project",
-      entityId: id,
-      action: "request_edits",
-      reason,
-    });
-    return rows[0];
-  });
-}
-export async function decideNativeEdits(
-  actorId: number,
-  id: number,
-  reason: string,
-  decision: "approve" | "deny" | "unlock",
-) {
+/** H20, H21: returns the project to its team, who edit it and submit it again. */
+export async function unlockNativeProject(actorId: number, id: number, reason: string) {
   return withTransaction(async (db) => {
     const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
     if (!rows[0]) throw new NotFoundError("Project not found");
-    if (decision !== "deny")
-      await db.query(
-        `UPDATE repos SET submission_status='draft',locked_at=NULL,lock_reason=NULL WHERE id=$1`,
-        [id],
-      );
-    await db.query(
-      `UPDATE project_edit_requests SET status=$2,decided_by=$3,decision_reason=$4,decided_at=now() WHERE repo_id=$1 AND status='pending'`,
-      [id, decision === "deny" ? "denied" : "approved", actorId, reason],
-    );
+    await db.query(`UPDATE repos SET submission_status='draft' WHERE id=$1`, [id]);
     await audit(db, {
       actorId,
       entityType: "project",
@@ -621,9 +588,9 @@ export async function decideNativeEdits(
       action: "decide_edits",
       reason,
       before: { submissionStatus: rows[0].submission_status },
-      after: { decision },
+      after: { decision: "unlock" },
     });
-    return { id, decision };
+    return { id, decision: "unlock" };
   });
 }
 

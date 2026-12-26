@@ -14,15 +14,14 @@ import { likeContains } from "../../lib/like.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { repositoryScopeFor, requireRepositoryListAccess } from "./access.js";
 import {
-  decideNativeEdits,
   nativeForm,
   nativeProject,
   nativeProjects,
   projectEstimates,
-  requestNativeEdits,
   saveNativeDraft,
   saveNativeForm,
   submitNativeProject,
+  unlockNativeProject,
   withdrawNativeSubmission,
 } from "./native.js";
 import { assertGalleryVisible, isArchivedEdition, projectPhase, projectViewer } from "./policy.js";
@@ -71,20 +70,6 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
   );
 
   r.post(
-    "/api/me/projects/:id/edit-requests",
-    {
-      ...auth,
-      schema: {
-        params,
-        body: z.object({ reason: z.string().trim().min(1).max(1000) }),
-        summary: "Request project edits",
-        description:
-          "Records an audited exception request without changing the last submitted snapshot (H20,H53).",
-      },
-    },
-    (q) => requestNativeEdits(q.userId as number, q.params.id, q.body.reason),
-  );
-  r.post(
     "/api/projects/:id/unlock",
     {
       ...staff,
@@ -92,14 +77,14 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
         params,
         body: z.object({
           reason: z.string().trim().min(1).max(1000),
-          decision: z.enum(["approve", "deny", "unlock"]),
+          decision: z.literal("unlock"),
         }),
-        summary: "Decide project editing",
+        summary: "Return a project to its team",
         description:
-          "Audited organizer decision reopens the same project for edits with submission history retained and resubmission required (H21,H53).",
+          "Reopens the same project for edits, audited with its reason, with submission history retained and resubmission required (H21,H53).",
       },
     },
-    (q) => decideNativeEdits(q.userId as number, q.params.id, q.body.reason, q.body.decision),
+    (q) => unlockNativeProject(q.userId as number, q.params.id, q.body.reason),
   );
 
   r.put(

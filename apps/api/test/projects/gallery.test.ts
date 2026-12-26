@@ -323,15 +323,11 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
   });
 });
 
-it("member edit flags honor organizer locks and approved post-deadline reopening", async () => {
-  await pool.query(`UPDATE repos SET lock_reason='organizer_lock' WHERE id=$1`, [id]);
-  const locked = await get(`/api/me/projects/${id}`, owner);
-  expect(locked.json()).toMatchObject({ canEdit: false, canSubmit: false });
+it("a project returned to its team can be edited and submitted after the deadline", async () => {
   await setHackingWindow(false);
-  await pool.query(
-    `UPDATE repos SET lock_reason=NULL,submission_status='draft',submitted_at=now() WHERE id=$1`,
-    [id],
-  );
+  await pool.query(`UPDATE repos SET submission_status='draft',submitted_at=now() WHERE id=$1`, [
+    id,
+  ]);
   const reopened = await get(`/api/me/projects/${id}`, owner);
   expect(reopened.json()).toMatchObject({ canEdit: true, canSubmit: true });
 });

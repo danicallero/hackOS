@@ -485,7 +485,7 @@ describe("HackUDC 2027 onboarding", () => {
     await grantAttendeeRole(participant, "participant");
     expect(await attendanceKind(pool, participant)).toBe("participant");
     const { rows } = await pool.query(
-      "SELECT DISTINCT event_key FROM user_role_event_evidence WHERE user_id=$1 ORDER BY event_key",
+      "SELECT DISTINCT event_key FROM user_roles WHERE user_id=$1 ORDER BY event_key",
       [participant],
     );
     expect(rows.map((row) => row.event_key)).toEqual(["hackudc-2027", "hackudc-2028"]);

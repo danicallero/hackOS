@@ -170,6 +170,7 @@
   "apiError_sponsor_activity_placed": "The activity is in a slot.",
   "apiError_version_matches_current": "This version already matches the current content.",
   "apiError_challenge_visible_locked": "This challenge is already public: only the organization can edit the public content now.",
+  "apiError_challenge_required_by_certificate": "A certificate asks for this challenge: {certificates}. Change its requirement before you delete the challenge.",
   "apiError_queue_capacity_shared": "This queue is shared by several challenges: its waiting room capacity is changed on the queue.",
   "apiError_room_without_queue": "This room serves no queue. Give it one first.",
   "apiError_file_too_large": "The file is over the {maxMb} MB limit.",

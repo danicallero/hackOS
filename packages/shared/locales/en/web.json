@@ -2434,7 +2434,7 @@
   "triggerSourceRoleAssigned": "{roleName} is assigned",
   "deleteChallenge": "Delete challenge",
   "deleteChallengeConfirmTitle": "Delete “{name}”?",
-  "deleteChallengeConfirmDesc": "The challenge and its change history are deleted for good. It can't be deleted while it has queued teams, winners or an active room.",
+  "deleteChallengeConfirmDesc": "The challenge and its change history are deleted for good. It can't be deleted while it has queued teams, winners or an active room, or while a certificate asks for it.",
   "challengeDeleted": "Challenge deleted",
   "couldNotDeleteChallenge": "Could not delete the challenge",
   "hideStatisticsPanel": "Hide {name}",
