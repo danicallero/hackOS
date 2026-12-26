@@ -237,7 +237,6 @@ jest.mock("@/lib/i18n", () => {
       cancel: "Cancel",
       confirm: "Confirm",
       roleParticipant: "Participant",
-      sessionActive: `Signed in as ${values?.email ?? ""}`,
       sessionTitle: "Session",
       signOut: "Sign out",
       signOutError: "Couldn't sign out.",

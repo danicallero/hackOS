@@ -114,7 +114,6 @@ export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
   networking: "onboardingLeadNetworking",
   mentor_profile: "onboardingLeadMentor",
   rsvp: "onboardingLeadRsvp",
-  share: "onboardingShareLead",
 };
 
 export function ChangeLaterNote({

@@ -135,7 +135,7 @@ test("keeps audit content visible in wide and compact layouts", async ({ page },
       continue;
     }
     const table = page.getByRole("table");
-    for (const name of ["When", "Action", "Entity", "Actor", "Source"])
+    for (const name of ["When", "Action", "Item", "Actor", "Source"])
       await expect(table.getByRole("columnheader", { name, exact: true })).toBeInViewport();
     expect(
       await table.evaluate((element) => {

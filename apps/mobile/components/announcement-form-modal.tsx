@@ -687,17 +687,7 @@ export function AnnouncementFormModal({
               </View>
             ) : null}
           </Section>
-        ) : (
-          <Text
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.footnote.fontSize,
-              paddingHorizontal: 16,
-            }}
-          >
-            {t("announcementNotifyOnlyHint")}
-          </Text>
-        )}
+        ) : null}
 
         {error ? (
           <Text

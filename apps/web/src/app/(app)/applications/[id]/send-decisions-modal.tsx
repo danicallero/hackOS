@@ -101,9 +101,6 @@ export function SendDecisionsModal({
       onOpenChange={changeOpen}
       icon={PaperPlaneTiltIcon}
       title={numbered ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
-      description={
-        numbered ? t("sendDecisionWaveDescription", { wave }) : t("sendDecisionsDescription")
-      }
       footer={
         <>
           <Button type="button" variant="outline" disabled={busy} onClick={() => changeOpen(false)}>

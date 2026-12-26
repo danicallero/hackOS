@@ -736,11 +736,7 @@ export function ApplicationExportPanel({
               value={documents}
               onValueChange={setDocuments}
             >
-              <RadioOption
-                value="none"
-                label={t("applicationExportFilesNone")}
-                description={t("applicationExportFilesNoneDesc")}
-              />
+              <RadioOption value="none" label={t("applicationExportFilesNone")} />
               <RadioOption
                 value="all"
                 label={t("applicationExportFilesAll")}

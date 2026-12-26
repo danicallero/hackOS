@@ -492,7 +492,7 @@ export default function AccountScreen() {
           </Section>
 
           {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
-          <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
+          <Section title={t("sessionTitle")}>
             <ActionButton
               label={t("signOut")}
               icon="rectangle.portrait.and.arrow.right"
