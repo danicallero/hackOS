@@ -106,7 +106,7 @@ export function EmailPreview({
           <Skeleton className="h-[640px] w-full rounded-surface" />
         ) : (
           error === null && (
-            <EmptyState inline art="document" title={t("campaignEmailNothingToPreview")} />
+            <EmptyState inline art="envelope" title={t("campaignEmailNothingToPreview")} />
           )
         )}
       </div>

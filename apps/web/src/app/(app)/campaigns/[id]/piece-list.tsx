@@ -51,7 +51,7 @@ export function PieceList({
         failure={t("couldNotLoadCampaignPieces")}
         empty={
           <EmptyState
-            art={archived ? "folder" : "document"}
+            art={archived ? "folder" : "list"}
             title={t(archived ? "noArchivedCampaignPieces" : "noActiveCampaignPieces")}
           />
         }
