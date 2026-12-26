@@ -34,6 +34,10 @@ Each room of the overview has its own **Pause room** or **Resume room** button, 
 so does each row of Room configuration. Pausing names the room and asks first;
 resuming does not ask.
 
+Outside the judging hours (H39) an open room calls nobody by itself, though a team can still
+be called by hand. While a room is open then, the overview says when judging starts or when
+it ended.
+
 Queue operators, queue administrators, panel judges and judges of the room's
 enterprise can pause and resume a room; the judging screen and the overview show the control to
 exactly those people. Pause asks for confirmation, because called teams go back

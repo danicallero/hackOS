@@ -6,6 +6,7 @@ import { apiFailure, json } from "@/test/network";
 import { queueEntry, roomView } from "@/test/room-view";
 import { pageText, setupScreen, text } from "@/test/screen";
 import { AllRoomsMenu } from "./all-rooms-menu";
+import { JudgingHoursNotice } from "./judging-hours-notice";
 import { QueueOperatorConsole } from "./operator-console";
 import { TeamQueueSearch } from "./team-queue-search";
 
@@ -276,6 +277,39 @@ describe("one room of the list (H35)", () => {
     await screen.click("button", text("resumeRoom"));
     await screen.shows(text("apiErrorServer"));
     expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("outside the judging hours (H35, H39)", () => {
+  const HOUR = 3_600_000;
+  const open = (start: number | null, end: number | null) => {
+    const at = (hours: number | null) =>
+      hours === null ? null : new Date(Date.now() + hours * HOUR).toISOString();
+    screen.net.reply("GET /api/queue/settings", {
+      schedule_start_at: at(start),
+      schedule_end_at: at(end),
+    });
+    return screen.open(<JudgingHoursNotice canEdit />);
+  };
+  const before = text("judgingHoursNotStarted").split("{")[0];
+  const after = text("judgingHoursOver").split("{")[0];
+
+  it.each([
+    ["before they start", 1, 2, before],
+    ["once they are over", -2, -1, after],
+  ])("says that open rooms call nobody %s", async (_, start, end, message) => {
+    await open(start, end);
+    await screen.shows(message);
+  });
+
+  it.each([
+    ["during them", -1, 1],
+    ["without any", null, null],
+  ])("says nothing %s", async (_, start, end) => {
+    await open(start, end);
+    await vi.waitFor(() => expect(screen.net.requests("GET /api/queue/settings")).toHaveLength(1));
+    expect(pageText()).not.toContain(before);
+    expect(pageText()).not.toContain(after);
   });
 });
 
