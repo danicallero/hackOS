@@ -179,7 +179,7 @@ activities without an alert.
 - Who: holders of `queue:status` (the participant capability; `*` passes)
   with event access (`user_event_access`), in a role ticked for the kind. The
   seed ticks only roles that explicitly allow `queue:status` (Participant,
-  Event Director), so Organizer, Day Staff or a role holding only `*` get no
+  Event Director), so Organizer, Volunteer or a role holding only `*` get no
   countdown unless organizers tick them in the editor (and, without `*`,
   grant `queue:status`).
 - `submission`: every project of the current edition the user is an active
@@ -647,8 +647,8 @@ because they have no progress/action footer.
   are throttled.
 - **Alert only for essential updates.** The only alerting updates are the
   call and an unsubmitted team's final 15 minutes.
-- **End when the task ends**, dismissed at once (`dismissal-date` = now); the app's local end keeps the
-  final state 30 seconds.
+- **End when the task ends**, dismissed at once (`dismissal-date` = now), also when
+  the app ends it locally.
 - **Single interactive element at most** (staff and desk **Scan**, with a
   radio-waves symbol for the NFC badge: `wave.3.right` on iOS). Every tap
   deep-links to the related screen.

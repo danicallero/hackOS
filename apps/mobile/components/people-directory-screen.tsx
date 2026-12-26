@@ -1,30 +1,9 @@
-import {
-  useFocusEffect,
-  useLocalSearchParams,
-  useNavigation,
-  usePathname,
-  useRouter,
-} from "expo-router";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { Touchable } from "react-native-gesture-handler";
-import Animated, {
-  useAnimatedScrollHandler,
-  useDerivedValue,
-  useSharedValue,
-} from "react-native-reanimated";
-import { usePullRefresh } from "@/components/app-refresh-control";
-import { FilterMenu } from "@/components/filter-menu";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { GroupHeader } from "@/components/help-desk/rows";
-import { LargeTitleMargin } from "@/components/large-title-margin";
-import { ListScreenHeader } from "@/components/list-screen-header";
-import {
-  EmptyState,
-  LegacyBackButton,
-  LegacyScreenHeader,
-  Separator,
-} from "@/components/native-ui";
+import { EmptyState, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -32,10 +11,11 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
+import { TitledPage } from "@/components/titled-page";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
-import { filterMenuBarItem, withBarGaps } from "@/lib/pane-header-items";
+import { filterMenuBarItem } from "@/lib/pane-header-items";
 import { type PeopleSort, usePeopleListPrefs } from "@/lib/people-list-prefs";
 import { seedPeople } from "@/lib/profile-seed";
 import {
@@ -43,18 +23,15 @@ import {
   roleDisplayName,
   roleFilterOptionsFromRoster,
 } from "@/lib/role-filters";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
+import { toError } from "@/lib/to-error";
 import { useFirstRowBelowBar } from "@/lib/use-first-row-below-bar";
-import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useOperatorListColumn } from "@/theme/layout-screens";
+import type { ListPane } from "@/theme/layout-participant";
 
 const SORT_FIELDS = [
   ["name", "peopleSortName", "textformat"],
@@ -69,37 +46,26 @@ type DirectoryRow = ScannerPerson | { header: string; count: number };
 
 const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
 
-/**
- * `embedded` draws the header itself and reports picks through `onSelect` instead of navigating.
- * An activity scan sets `requireBadge`.
- */
+/** An activity scan sets `requireBadge`. */
 export function PeopleDirectoryScreen({
-  backLabel,
-  embedded = false,
-  headerTopInset = 0,
-  nativeHeader = false,
+  pane,
   onClose,
   onSelect,
   requireBadge = false,
 }: {
-  backLabel?: string;
-  embedded?: boolean;
-  headerTopInset?: number;
-  /** Inside a native stack the stack's bar is the header. */
-  nativeHeader?: boolean;
+  /** Beside what it opens: a pick goes to `onSelect` instead of navigating. */
+  pane?: ListPane;
+  /** A `drawn` pane slides over its list and closes itself. */
   onClose?: () => void;
   onSelect?: (person: ScannerPerson) => void;
   requireBadge?: boolean;
 } = {}) {
-  const listColumn = useOperatorListColumn();
   const { activityId } = useLocalSearchParams<{ activityId?: string }>();
   const router = useRouter();
   const pathname = usePathname();
-  const navigation = useNavigation();
   const { t } = useLocale();
   const sync = useScannerSync();
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const {
     prefs: { sort, groupByRole, roles: selectedRoles, eventAccessOnly },
     update: updatePrefs,
@@ -108,25 +74,11 @@ export function PeopleDirectoryScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const { firstRow, listProps: firstRowProps } = useFirstRowBelowBar();
-  const glassAvailable = isRealLiquidGlassAvailable();
-  // The panel keeps the standalone iPad large title: it scrolls away while the header's inline
-  // title fades in.
-  // Exactly one title: in the pane's native stack the bar's large title (collapsing into the
-  // inline one) is the only provider, so no list-header title is drawn there.
-  const panelHeader = embedded && !nativeHeader;
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const listRef = useRef<FlatList<DirectoryRow>>(null);
-  const scrollY = useSharedValue(0);
-  const titleFade = useDerivedValue(() => collapseProgress(scrollY.get()));
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    scrollY.set(event.contentOffset.y);
-  });
 
   // SQLite is an offline backup: an online snapshot wins even if the local roster could not be
   // opened or written.
   const directory = sync.serverSnapshot?.people ?? people;
-
-  const trueTop = useTrueTopScroll(listRef);
 
   const roleFilters = useMemo(() => {
     const options = roleFilterOptionsFromRoster(directory, (role) => roleDisplayName(role, t));
@@ -225,6 +177,8 @@ export function PeopleDirectoryScreen({
     }),
     [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
+  // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
+  const paneItems = useMemo(() => [filterMenuBarItem(filter)], [filter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -232,7 +186,7 @@ export function PeopleDirectoryScreen({
       setPeople(await listScannerPeople());
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error());
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -263,25 +217,9 @@ export function PeopleDirectoryScreen({
       // refresh spinning.
       await sync.sync();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error());
+      setError(toError(cause));
     }
   }
-  const refreshControl = usePullRefresh(onRefresh);
-
-  useLayoutEffect(() => {
-    if (!nativeHeader) return;
-    navigation.setOptions({
-      headerBackTitle: backLabel,
-      headerLargeTitle: true,
-      // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
-      unstable_headerRightItems: () => withBarGaps([filterMenuBarItem(filter)]),
-      headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
-      headerShadowVisible: false,
-      headerTransparent: true,
-      title: t("scannerPeople"),
-    });
-  }, [backLabel, filter, nativeHeader, navigation, t]);
-
   const filtered = useMemo(() => {
     const needle = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     return directory.filter((person) => {
@@ -343,7 +281,7 @@ export function PeopleDirectoryScreen({
   const beginNavigation = useNavigationOnce();
   const openPerson = useCallback(
     (person: ScannerPerson) => {
-      if (!embedded && !beginNavigation()) return;
+      if (!pane && !beginNavigation()) return;
       if (activityId) {
         emitManualActivityScan(Number(activityId), person.badgeId!);
         safeBack(router, {
@@ -352,7 +290,7 @@ export function PeopleDirectoryScreen({
         });
         return;
       }
-      if (embedded && onSelect) {
+      if (pane && onSelect) {
         onSelect(person);
         return;
       }
@@ -374,186 +312,118 @@ export function PeopleDirectoryScreen({
         params: { id: String(person.userId) },
       });
     },
-    [activityId, beginNavigation, embedded, onSelect, pathname, router],
+    [activityId, beginNavigation, onSelect, pane, pathname, router],
   );
 
-  const renderPersonRow = useCallback(
-    ({ item }: { item: DirectoryRow }) =>
-      "header" in item ? (
-        <View style={{ paddingHorizontal: listColumn.paddingHorizontal, paddingTop: space.md }}>
-          <GroupHeader title={item.header} count={item.count} />
-        </View>
-      ) : (
-        <PersonRow gutter={listColumn.paddingHorizontal} person={item} onPress={openPerson} />
-      ),
-    [listColumn.paddingHorizontal, openPerson],
-  );
+  const owner = pathname.includes("/others/")
+    ? "/(tabs)/others/account"
+    : pathname.includes("/activities/")
+      ? "/(tabs)/schedule"
+      : "/(tabs)/scan";
 
-  const header = panelHeader ? (
-    <LegacyScreenHeader
-      actions={<FilterMenu {...filter} />}
-      cancelLabel={t("cancel")}
-      leading={<LegacyBackButton onPress={() => onClose?.()} />}
-      onCloseSearch={() => {
-        setSearchOpen(false);
-        setQuery("");
-      }}
-      onOpenSearch={() => setSearchOpen(true)}
-      onSearchQueryChange={setQuery}
-      searchLabel={t("scheduleSearch")}
-      searchOpen={searchOpen}
-      searchPlaceholder={t("scannerPeopleSearchPlaceholder")}
-      searchQuery={query}
-      inlineTitle
-      titleFade={titleFade}
-      title={t("scannerPeople")}
-      topInset={headerTopInset}
-    />
-  ) : (
-    <ListScreenHeader
+  return (
+    <TitledPage
       title={t("scannerPeople")}
       subtitle={groupSubtitle}
+      pane={pane}
+      back={onClose ?? owner}
       actions={[{ filter }]}
-      back={
-        pathname.includes("/others/")
-          ? "/(tabs)/others/account"
-          : pathname.includes("/activities/")
-            ? "/(tabs)/schedule"
-            : "/(tabs)/scan"
-      }
-      column={listColumn}
+      paneItems={paneItems}
+      onRefresh={onRefresh}
+      scrollRef={listRef}
       search={{
         label: t("scheduleSearch"),
         placeholder: t("scannerPeopleSearchPlaceholder"),
         query,
         onChange: setQuery,
       }}
-    />
-  );
-
-  // Embedded, the list reports its scroll to the UI thread to collapse the large title.
-  const ListComponent = (panelHeader ? Animated.FlatList : FlatList) as typeof FlatList;
-  const list = (
-    <ListComponent
-      ref={listRef}
-      testID="people-list"
-      {...trueTop.scrollProps}
-      contentInsetAdjustmentBehavior={panelHeader ? "never" : "automatic"}
-      style={{ backgroundColor: colors.background, flex: 1 }}
-      {...(!embedded && !nativeHeader && glassAvailable ? firstRowProps : null)}
-      {...(panelHeader
-        ? {
-            keyboardDismissMode: "on-drag" as const,
-            keyboardShouldPersistTaps: "handled" as const,
-            onScroll: scrollHandler,
-            scrollEventThrottle: 16,
-          }
-        : null)}
-      contentContainerStyle={{
-        ...listColumn,
-        paddingHorizontal: 0,
-        flexGrow: 1,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-      data={rows}
-      keyExtractor={(row) => ("header" in row ? `role:${row.header}` : String(row.userId))}
-      ItemSeparatorComponent={({ leadingItem, trailingItem }) =>
-        isHeaderRow(leadingItem) || isHeaderRow(trailingItem) ? null : (
-          <Separator inset={listColumn.paddingHorizontal + 52} />
-        )
-      }
-      initialNumToRender={12}
-      maxToRenderPerBatch={8}
-      windowSize={7}
-      removeClippedSubviews
-      refreshControl={refreshControl}
-      ListHeaderComponent={
-        panelHeader || (loadError && directory.length > 0) || syncError ? (
-          <View style={{ gap: 16, paddingBottom: panelHeader ? 16 : 0, paddingTop: 8 }}>
-            {panelHeader ? (
-              <Text
-                accessibilityRole="header"
-                dynamicTypeRamp="largeTitle"
-                style={{
-                  color: colors.label,
-                  fontSize: type.largeTitle.fontSize,
-                  fontWeight: "700",
-                  paddingHorizontal: listColumn.paddingHorizontal,
-                }}
-              >
-                {t("scannerPeople")}
-              </Text>
-            ) : null}
-            {loadError && directory.length > 0 ? (
-              <RequestFeedback
-                error={loadError}
-                message={t("requestError")}
-                onRetry={() => void onRefresh()}
-              />
-            ) : null}
-            {syncError && isSyncConflict(syncError) ? (
-              <RequestFeedback
-                error={retriableSyncFailure(syncError)}
-                message={t("scannerSyncRejected")}
-                onRetry={() => void sync.sync()}
-              />
-            ) : null}
-            {syncError && !isSyncConflict(syncError) ? (
-              <OfflineNotice onReconnect={async () => Boolean(await sync.sync())} />
-            ) : null}
-          </View>
-        ) : null
-      }
-      ListEmptyComponent={
-        loading || (directory.length === 0 && sync.syncing) ? (
-          <RequestFeedback loading />
-        ) : (loadError || (syncError && isSyncConflict(syncError))) && directory.length === 0 ? (
-          <RequestFeedback
-            error={loadError ?? (syncError && retriableSyncFailure(syncError))}
-            message={t("requestError")}
-            onRetry={() => void onRefresh()}
-          />
-        ) : directory.length > 0 ? (
-          <NoResultsState
-            onClear={
-              selectedRoles.length > 0 || eventAccessOnly ? () => selectFilter("all") : undefined
+    >
+      {({ column, contentStyle, scroll, title }) => {
+        const gutter = column.content.paddingHorizontal;
+        return (
+          <FlatList
+            ref={listRef}
+            testID="people-list"
+            {...scroll}
+            CellRendererComponent={firstRowProps.CellRendererComponent}
+            onScroll={(event) => {
+              scroll.onScroll(event);
+              firstRowProps.onScroll(event);
+            }}
+            contentContainerStyle={{ ...contentStyle, paddingHorizontal: 0 }}
+            data={rows}
+            keyExtractor={(row) => ("header" in row ? `role:${row.header}` : String(row.userId))}
+            ItemSeparatorComponent={({ leadingItem, trailingItem }) =>
+              isHeaderRow(leadingItem) || isHeaderRow(trailingItem) ? null : (
+                <Separator inset={gutter + 52} />
+              )
+            }
+            initialNumToRender={12}
+            maxToRenderPerBatch={8}
+            windowSize={7}
+            removeClippedSubviews
+            ListHeaderComponent={
+              <View style={{ gap: space.lg, paddingBottom: space.sm, paddingHorizontal: gutter }}>
+                {title}
+                {loadError && directory.length > 0 ? (
+                  <RequestFeedback
+                    error={loadError}
+                    message={t("requestError")}
+                    onRetry={() => void onRefresh()}
+                  />
+                ) : null}
+                {syncError && isSyncConflict(syncError) ? (
+                  <RequestFeedback
+                    error={retriableSyncFailure(syncError)}
+                    message={t("scannerSyncRejected")}
+                    onRetry={() => void sync.sync()}
+                  />
+                ) : null}
+                {syncError && !isSyncConflict(syncError) ? (
+                  <OfflineNotice onReconnect={async () => Boolean(await sync.sync())} />
+                ) : null}
+              </View>
+            }
+            ListEmptyComponent={
+              loading || (directory.length === 0 && sync.syncing) ? (
+                <RequestFeedback loading />
+              ) : (loadError || (syncError && isSyncConflict(syncError))) &&
+                directory.length === 0 ? (
+                <RequestFeedback
+                  error={loadError ?? (syncError && retriableSyncFailure(syncError))}
+                  message={t("requestError")}
+                  onRetry={() => void onRefresh()}
+                />
+              ) : directory.length > 0 ? (
+                <NoResultsState
+                  onClear={
+                    selectedRoles.length > 0 || eventAccessOnly
+                      ? () => selectFilter("all")
+                      : undefined
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon="person.2"
+                  art="contacts"
+                  title={t("scannerNoSyncedUsers")}
+                  action={{ label: t("scannerSync"), onPress: () => void onRefresh() }}
+                />
+              )
+            }
+            renderItem={({ item }) =>
+              "header" in item ? (
+                <View style={{ paddingHorizontal: gutter, paddingTop: space.md }}>
+                  <GroupHeader title={item.header} count={item.count} />
+                </View>
+              ) : (
+                <PersonRow gutter={gutter} person={item} onPress={openPerson} />
+              )
             }
           />
-        ) : (
-          <EmptyState
-            icon="person.2"
-            art="contacts"
-            title={t("scannerNoSyncedUsers")}
-            action={{ label: t("scannerSync"), onPress: () => void onRefresh() }}
-          />
-        )
-      }
-      renderItem={renderPersonRow}
-    />
-  );
-
-  // In the pane's native stack the list is the screen's own root scroll view (no wrapping View),
-  // so UIKit collapses the large title and draws the scroll-edge blur as it scrolls.
-  if (nativeHeader)
-    return (
-      <>
-        {list}
-        <LargeTitleMargin column={listColumn} />
-      </>
-    );
-  // The system's bar reads its scroll view from the screen's first native child.
-  if (!panelHeader && glassAvailable)
-    return (
-      <>
-        {header}
-        {list}
-      </>
-    );
-  return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      {header}
-      {list}
-    </View>
+        );
+      }}
+    </TitledPage>
   );
 }
 

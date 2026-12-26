@@ -65,16 +65,12 @@ export function SendDecisionsModal({
       const { sent, tokens } = await api.post<{
         sent: number;
         tokens: Array<{ responseId: number; token: string | null }>;
-      }>(
-        `/api/applications/${id}/send-decisions`,
-        {
-          wave,
-          include_accepted: includeAccepted,
-          include_rejected: includeRejected,
-          include_waitlisted: includeWaitlisted,
-        },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      }>(`/api/applications/${id}/send-decisions`, {
+        wave,
+        include_accepted: includeAccepted,
+        include_rejected: includeRejected,
+        include_waitlisted: includeWaitlisted,
+      });
       await onSent();
       const tokenCount = tokens.filter((tok) => tok.token).length;
       const msg =
@@ -101,9 +97,6 @@ export function SendDecisionsModal({
       onOpenChange={changeOpen}
       icon={PaperPlaneTiltIcon}
       title={numbered ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
-      description={
-        numbered ? t("sendDecisionWaveDescription", { wave }) : t("sendDecisionsDescription")
-      }
       footer={
         <>
           <Button type="button" variant="outline" disabled={busy} onClick={() => changeOpen(false)}>

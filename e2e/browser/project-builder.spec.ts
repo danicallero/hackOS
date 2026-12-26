@@ -48,7 +48,7 @@ test("project form reuses section builder and saves without application reserved
   await page.keyboard.press("Space");
   await expect(page.getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Integrate into Logistics statistics")).toHaveCount(0);
+  await expect(page.getByText("Show in logistics statistics")).toHaveCount(0);
   await expect(page.getByText("Anonymous audit data")).toHaveCount(0);
   await page.getByRole("button", { name: "Add section", exact: true }).first().click();
   await page.getByRole("button", { name: "Save questions", exact: true }).click();

@@ -32,7 +32,7 @@ The rest of this page describes what exists today.
 
 ## Campaign
 
-Table `campaigns` (migration `1009_campaigns.sql`).
+Table `campaigns` (migration `1030_campaigns.sql`).
 
 | Field | Rule |
 |---|---|
@@ -54,7 +54,7 @@ restores it. There is no delete.
 ## Piece
 
 Tables `campaign_pieces` and `campaign_piece_versions` (migration
-`1010_campaign_pieces.sql`). A piece has a name, a template, a status and the
+`1031_campaign_pieces.sql`). A piece has a name, a template, a status and the
 number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
@@ -115,7 +115,7 @@ the API and the web.
 
 ## Asset
 
-Table `campaign_assets` (migration `1011_campaign_assets.sql`). An image or video
+Table `campaign_assets` (migration `1032_campaign_assets.sql`). An image or video
 that belongs to one campaign. `origin` is `uploaded` for a file made outside
 hackOS and `generated` for a [rendered piece](#render).
 
@@ -180,7 +180,7 @@ file can be taken back. If storage fails, the row stays and deleting can be retr
 
 ## Render
 
-Table `campaign_renders` (migration `1012_campaign_renders.sql`). A row is one file asked
+Table `campaign_renders` (migration `1033_campaign_renders.sql`). A row is one file asked
 for from one version of a piece, in one language, format and output, and also the job that
 makes it. `POST …/versions/:number/renders` writes the rows and answers 202; the `worker`
 process makes them in the background (`render-worker.ts`) by calling the
@@ -271,7 +271,7 @@ Off unless `RENDER_WORKER_URL` and `RENDER_SECRET` are set: asking answers 503
 ## Delivery
 
 Tables `campaign_deliveries` and `campaign_delivery_items` (migration
-`1013_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
+`1034_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
 post on two channels is two deliveries.
 
 | Field | Rule |
@@ -353,7 +353,7 @@ who approves looks at.
 
 ### Email content
 
-Table `campaign_delivery_emails` (migration `1014_campaign_delivery_emails.sql`), one row per
+Table `campaign_delivery_emails` (migration `1035_campaign_delivery_emails.sql`), one row per
 language. It is saved with the rest of the delivery, in the same `PATCH`: `email` has the
 languages to change, each with its whole content, or null to remove it. So an image and the
 text that shows it are saved together, in one revision.
@@ -515,7 +515,7 @@ Request and response shapes are in `/documentation`.
 ## Permissions (H8)
 
 `campaigns:write` does not include `campaigns:read`; a role that edits
-campaigns needs both. The seeded Event Director and Media / Comms roles have
+campaigns needs both. The seeded Event Director and Hacker Experience roles have
 both, and also `campaigns:render`, which asks for renders and cancels anyone's. It is
 its own capability because a render takes the only render worker for minutes.
 

@@ -7,6 +7,7 @@ import { PanePlaceholder } from "@/components/pane-placeholder";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { colors } from "@/theme";
 import { useBookCrease } from "@/theme/fold-region";
+import type { ListPane } from "@/theme/layout-participant";
 import { resolveListPaneWidth } from "@/theme/pane-width";
 import { listDetailLayout } from "@/theme/window-size";
 
@@ -15,6 +16,8 @@ export interface TwoPaneLayout {
   enabled: boolean;
   /** Each pane is its own iOS native stack, with its title and buttons in its own bar. */
   native: boolean;
+  /** What the list's page is told, so it keeps to the pane's width. */
+  pane?: ListPane;
   listWidth: number;
   /** The crease of a phone held like a book, which stays clear of both panes. */
   gutter: number;
@@ -29,6 +32,7 @@ export function useTwoPane({ nativeBars = true }: { nativeBars?: boolean } = {})
   return {
     enabled: layout.enabled,
     native,
+    pane: native ? "native" : layout.enabled ? "drawn" : undefined,
     listWidth: resolveListPaneWidth(width, layout, crease, native),
     gutter: layout.gutter,
   };
@@ -42,24 +46,16 @@ export function TwoPane({
   layout,
   children,
   clipList = false,
-  listPaddingTop,
   detail,
-  detailOverlay,
-  onDetailWidth,
   placeholder,
   placeholderBar,
 }: {
   layout: TwoPaneLayout;
-  /** The list. */
   children: ReactNode;
   /** For a list that slides something in from its edge, which must not cross the divider. */
   clipList?: boolean;
-  listPaddingTop?: number;
   /** What the list opened, or null while nothing is chosen. */
   detail: ReactNode;
-  /** Drawn over the detail and over the placeholder. */
-  detailOverlay?: ReactNode;
-  onDetailWidth?: (width: number) => void;
   placeholder: ComponentProps<typeof PanePlaceholder>;
   /** The placeholder's own native bar, so it stays level with the list's. */
   placeholderBar?: NativeStackNavigationOptions;
@@ -74,7 +70,6 @@ export function TwoPane({
           {
             flex: enabled ? 0 : 1,
             overflow: clipList ? "hidden" : "visible",
-            paddingTop: listPaddingTop,
           },
           enabled ? listStyle : null,
         ]}
@@ -84,7 +79,6 @@ export function TwoPane({
       {enabled ? (
         <View
           testID="detail-pane"
-          onLayout={({ nativeEvent }) => onDetailWidth?.(nativeEvent.layout.width)}
           style={{
             borderLeftColor: colors.separator,
             borderLeftWidth: StyleSheet.hairlineWidth,
@@ -101,7 +95,6 @@ export function TwoPane({
             ) : (
               <PanePlaceholder {...placeholder} />
             ))}
-          {detailOverlay}
         </View>
       ) : null}
     </View>

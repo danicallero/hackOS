@@ -8,7 +8,7 @@ import {
   type QueueStep,
   queueStepOf,
 } from "@hackos/shared/queue-ladder";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -225,7 +225,6 @@ export function QueueReveal({
   reveal: RevealController;
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {
-  const _router = useRouter();
   const { t } = useLocale();
   const [helpRequest, setHelpRequest] = useState(0);
   const [atTop, setAtTop] = useState(true);

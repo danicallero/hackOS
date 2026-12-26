@@ -1,6 +1,5 @@
-import { createContext, type ReactNode, type RefObject, useMemo } from "react";
-import { StyleSheet, type Text, View } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import { type ReactNode, useMemo } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   ActivityBackdrop,
   ActivityHero,
@@ -15,17 +14,6 @@ import { colors } from "@/theme";
 
 /** Semantic warning and success marks of a request must read against this hue. */
 export const HELP_DESK_TINT = "talk";
-
-/**
- * Where the page is scrolled. `progress` (0 to 1) is the one scroll-driven value the large title
- * fades out by and the bar's compact title fades in by, so the two never show together.
- */
-export const HelpScrollContext = createContext<{
-  scrolled: boolean;
-  titleShown: boolean;
-  progress: SharedValue<number> | null;
-  nameRef: RefObject<(Text & View) | null> | null;
-}>({ scrolled: false, titleShown: false, progress: null, nameRef: null });
 
 export type HelpTone = "live" | "resolved" | "cancelled";
 

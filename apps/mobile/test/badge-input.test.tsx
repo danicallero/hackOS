@@ -16,7 +16,8 @@ let mockMenuProps: {
   actions: { id: string }[];
   onPressAction: (event: { nativeEvent: { event: string } }) => void;
 };
-jest.mock("@expo/ui/community/menu", () => ({
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
   MenuView: (props: typeof mockMenuProps & { children: unknown }) => {
     mockMenuProps = props;
     return props.children;
@@ -30,7 +31,7 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./ui/haptics-mock").hapticsMock());
 jest.mock("@/theme/colors", () => ({
   colors: { label: "black", accent: "blue", primaryAction: "blue", primaryActionText: "white" },
 }));

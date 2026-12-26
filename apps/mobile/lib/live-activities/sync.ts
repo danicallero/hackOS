@@ -2,6 +2,7 @@ import type { LiveActivityKind, MyLiveActivities } from "@hackos/shared/live-act
 import * as Notifications from "expo-notifications";
 import { ApiError, apiFetch, getCurrentSessionCookie } from "@/lib/api";
 import { readExpoPushToken } from "@/lib/expo-push-token";
+import { jsonBody } from "../json-body";
 import { applyDesiredActivities, endAllActivities, markDismissalReported } from "./apply";
 import { liveActivityHost, subscribePushToStartToken } from "./host";
 import {
@@ -16,8 +17,6 @@ import { liveActivityDeviceId, readLiveActivityState, updateLiveActivityState } 
  * Foreground Live Activity orchestration (#966; H38, H25/H26, H59, H19, H22). The API computes
  * every state (docs/live-activities.md); this mirrors it onto the system surfaces.
  */
-
-const JSON_HEADERS = { "content-type": "application/json" };
 
 let language: string | null = null;
 let pushToStartToken: string | null = null;
@@ -87,8 +86,7 @@ async function putDevice(enabled: boolean, sessionCookie?: string): Promise<void
   }
   await apiFetch("/api/me/live-activities/device", {
     method: "PUT",
-    headers: JSON_HEADERS,
-    body: JSON.stringify(body),
+    ...jsonBody(body),
     ...(sessionCookie ? { sessionCookie } : {}),
   });
 }
@@ -134,8 +132,7 @@ async function registerSessionToken(kind: LiveActivityKind, subject: string, tok
   if (sessionTokens.has(key) && (token === null || sessionTokens.get(key) === token)) return;
   await apiFetch("/api/me/live-activities/sessions", {
     method: "PUT",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({
+    ...jsonBody({
       deviceId: await liveActivityDeviceId(),
       kind,
       subject,
@@ -149,8 +146,7 @@ async function unregisterSession(kind: LiveActivityKind, subject: string, phase?
   sessionTokens.delete(liveActivityKey(kind, subject));
   await apiFetch("/api/me/live-activities/sessions", {
     method: "DELETE",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ deviceId: await liveActivityDeviceId(), kind, subject, phase }),
+    ...jsonBody({ deviceId: await liveActivityDeviceId(), kind, subject, phase }),
   });
 }
 
@@ -195,8 +191,7 @@ async function reopenDismissed(): Promise<boolean> {
   try {
     await apiFetch("/api/me/live-activities/dismissals/reopen", {
       method: "POST",
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ deviceId: await liveActivityDeviceId() }),
+      ...jsonBody({ deviceId: await liveActivityDeviceId() }),
     });
     return true;
   } catch {

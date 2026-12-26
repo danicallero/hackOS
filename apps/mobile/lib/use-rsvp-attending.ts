@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { toError } from "@/lib/to-error";
 
 type RsvpSettings = { enabled: boolean; counts: { attending: number } | null };
 
@@ -17,7 +18,7 @@ export function useRsvpAttending(scheduleId: string, enabled: boolean, revision:
       setCount(settings.enabled ? (settings.counts?.attending ?? null) : null);
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     }
   }, [scheduleId]);
 

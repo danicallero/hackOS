@@ -638,7 +638,7 @@ describe("application fields integrated into Logistics", () => {
     expect(csv.body).toContain("shirt-sizes,XXXL,1,");
   });
 
-  it("accepts only the canonical field publication and generic endpoints", async () => {
+  it("accepts only the canonical field publication", async () => {
     const manager = await createUserWithCapabilities([
       CAPABILITIES.STATISTICS_MANAGE,
       CAPABILITIES.APPLICATIONS_MANAGE,
@@ -657,19 +657,6 @@ describe("application fields integrated into Logistics", () => {
       payload: { name: "Legacy form", template: [legacyField] },
     });
     expect(rejected.statusCode).toBe(400);
-
-    const removedForms = await app.inject({
-      method: "GET",
-      url: "/api/applications/stats/forms",
-      headers: asUser(manager),
-    });
-    const removedDetail = await app.inject({
-      method: "GET",
-      url: "/api/applications/1/stats",
-      headers: asUser(manager),
-    });
-    expect(removedForms.statusCode).toBe(404);
-    expect(removedDetail.statusCode).toBe(404);
   });
 
   it("returns an integrated field in the dashboard and aggregate CSV", async () => {

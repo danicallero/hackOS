@@ -78,7 +78,7 @@ export function RecordSpecimen() {
           />
         }
         aside={
-          <PropertyList title={t("designSystemSampleProperties")}>
+          <PropertyList title={t("propertiesTitle")}>
             <TextProperty
               label={t("name")}
               value={name}
