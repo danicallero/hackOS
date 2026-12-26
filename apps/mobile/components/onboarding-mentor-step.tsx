@@ -1,5 +1,4 @@
 import { useCallback, useContext, useState } from "react";
-import { View } from "react-native";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { TopicField } from "@/components/help-desk/primitives";
@@ -18,6 +17,7 @@ import {
   Why,
 } from "@/components/onboarding-frame";
 import { shareFacts } from "@/components/onboarding-share-step";
+import { SectionTitle } from "@/components/page-section";
 import { DetailRow, PROFILE_ROW_INSET } from "@/components/profile-parts";
 import { apiFetch } from "@/lib/api";
 import { apiMutation } from "@/lib/api-mutation";
@@ -193,13 +193,20 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
       <GuidePage
         key={part}
         {...page}
-        title={offering ? "mentorPreviewTitleOffering" : "mentorPreviewTitle"}
+        title={
+          stored.alsoShares
+            ? "mentorReadyTitle"
+            : offering
+              ? "mentorPreviewTitleOffering"
+              : "mentorPreviewTitle"
+        }
         primary={{
           label: t(offering ? "saveChanges" : "mentorConfirm"),
           busy: decide.busy,
           onPress: () => void decide.run(publish),
         }}
       >
+        {stored.alsoShares ? <AlsoShares /> : null}
         <Section>
           <DetailRow
             icon="wrench.and.screwdriver"
@@ -217,7 +224,6 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
             <DetailRow icon="calendar" label={t("helpSchedule")} value={t("mentorNoHours")} />
           )}
         </Section>
-        {stored.alsoShares ? <AlsoShares /> : null}
         <Lead text="mentorPreviewMore" />
       </GuidePage>
     );
@@ -255,13 +261,18 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** H61: said only because the server shares both together. Without that rule, this goes away. */
+/**
+ * H61: said only because the server shares both together. First on the page, so that all of it is
+ * read before the button however many hours there are.
+ */
 function AlsoShares() {
+  const { t } = useLocale();
   const { me } = useMeContext();
   return (
-    <View style={{ gap: 12 }}>
+    <>
       <Lead text="mentorAlsoShares" />
       <PointList points={shareFacts({ participant: attendsAsParticipant(me) })} />
-    </View>
+      <SectionTitle>{t("mentorPreviewTitle")}</SectionTitle>
+    </>
   );
 }

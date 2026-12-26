@@ -395,13 +395,13 @@ describe("sharing the profile, step by step (H55)", () => {
 
 describe("offering help as a mentor, step by step (H61)", () => {
   const HOURS = [{ startsAt: "2027-02-26T18:00:00Z", endsAt: "2027-02-26T20:00:00Z" }];
-  const toLast = async () => {
+  const toLast = async (last = "Before you offer help") => {
     await choose("Yes, I want to help");
     await title("What can you help with?");
     await press("Skip");
     await title("When will you be around?");
     await press("Skip");
-    await title("This is how teams will see you");
+    await title(last);
   };
 
   it("offers nothing to teams when it is turned down", async () => {
@@ -429,7 +429,7 @@ describe("offering help as a mentor, step by step (H61)", () => {
   it("says nothing about sharing to somebody who already shares the profile", async () => {
     profile.directoryVisible = true;
     await open("mentor_profile");
-    await toLast();
+    await toLast("This is how teams will see you");
     expect(screen.queryByText(/Your profile is shared too/)).toBeNull();
   });
 

@@ -185,7 +185,7 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   The page reached is kept per phone (`useGuide`, `lib/onboarding-device.ts`) until the step is
   answered. "Not now" and "I won't be a mentor" record `decline` ("Not now" also saves the profile hidden).
   Offering help shares the public profile too, because the server does both together; the mentor's last
-  page says it, only to who does not share yet (`AlsoShares`). People who are not
+  page says it first, before the topics and hours, only to somebody who does not share yet (`AlsoShares`). People who are not
   participants (`attendsAsParticipant`) read neutral scan copy, the mentor step's
   "Mentoring is not judging" point, and in the public profile editor "What you do"
   with no project switch. Food answered elsewhere is read back
