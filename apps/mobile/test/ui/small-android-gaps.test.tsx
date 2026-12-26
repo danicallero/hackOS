@@ -10,8 +10,8 @@ const { FilterMenu } = jest.requireActual<typeof import("@/components/filter-men
   "@/components/filter-menu.tsx",
 );
 const mockMutation = jest.fn();
-jest.mock("@/lib/projects", () => ({
-  projectMutation: (...args: unknown[]) => mockMutation(...args),
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockMutation(...args),
 }));
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 jest.mock("@/lib/use-true-top-scroll", () => ({
@@ -49,7 +49,7 @@ it("offers every reason to report and a way out (H18)", async () => {
   expect(screen.getAllByRole("button")).toHaveLength(5);
   expect(screen.getByText("cancel")).toBeTruthy();
   await fireEvent.press(screen.getByText("reportReasonSpam"));
-  expect(mockMutation).toHaveBeenCalledWith("/api/reports", "POST", {
+  expect(mockMutation).toHaveBeenCalledWith("/api/reports", {
     projectId: 5,
     reason: "spam",
   });

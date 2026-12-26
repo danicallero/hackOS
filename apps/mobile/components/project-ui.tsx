@@ -17,6 +17,7 @@ import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
+import { useLocale } from "@/lib/i18n";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
@@ -31,7 +32,6 @@ export function NavRow({
   icon,
   leading,
   onPress,
-  accessibilityLabel,
   chevron = true,
   disabled = false,
   destructive = false,
@@ -42,7 +42,6 @@ export function NavRow({
   icon?: SymbolViewProps["name"];
   leading?: ReactNode;
   onPress: () => void;
-  accessibilityLabel?: string;
   chevron?: boolean;
   disabled?: boolean;
   destructive?: boolean;
@@ -53,7 +52,7 @@ export function NavRow({
     <PressableFeedback
       feedback="row"
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? [title, ...lines, value].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, ...lines, value].filter(Boolean).join(", ")}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -281,38 +280,11 @@ export function StateMark({
   label,
   tone,
   size = "footnote",
-  capsule = false,
-  strong = false,
 }: {
   label: string;
   tone: StateTone;
   size?: "footnote" | "subhead";
-  capsule?: boolean;
-  strong?: boolean;
 }) {
-  if (capsule) {
-    const surface = toneSurface(tone);
-    return (
-      <View
-        style={{
-          alignSelf: "flex-start",
-          backgroundColor: surface.background,
-          borderCurve: "continuous",
-          borderColor: colors.background,
-          borderRadius: radius.full,
-          borderWidth: 2,
-          flexDirection: "row",
-          gap: space.xs,
-          paddingHorizontal: space.sm,
-          paddingVertical: space.hair,
-        }}
-      >
-        <Text numberOfLines={1} style={[type.caption, { color: surface.ink, fontWeight: "600" }]}>
-          {label}
-        </Text>
-      </View>
-    );
-  }
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       <View
@@ -329,9 +301,8 @@ export function StateMark({
         style={[
           type[size],
           {
-            color: strong ? colors.label : colors.washSecondaryLabel,
+            color: colors.washSecondaryLabel,
             flexShrink: 1,
-            fontWeight: strong ? "600" : type[size].fontWeight,
           },
         ]}
       >
@@ -374,15 +345,7 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
   );
 }
 
-export function OpenSection({
-  title,
-  footer,
-  children,
-}: {
-  title?: string;
-  footer?: string;
-  children: ReactNode;
-}) {
+export function OpenSection({ title, children }: { title?: string; children: ReactNode }) {
   const ink = useInk();
   return (
     <View style={{ gap: space.xs }}>
@@ -394,7 +357,6 @@ export function OpenSection({
       ) : null}
       {/* Rows pad themselves by one margin; pulling them out by it puts their text on the page margin with the title. */}
       <View style={{ marginHorizontal: -space.lg }}>{children}</View>
-      {footer ? <Text style={[type.footnote, { color: ink.secondaryLabel }]}>{footer}</Text> : null}
     </View>
   );
 }
@@ -721,14 +683,18 @@ export function TeamStack({
 }: {
   members: { userId: number; name: string | null; photoUrl?: string | null }[];
 }) {
-  const shown = members.slice(0, 4);
-  const extra = members.length - shown.length;
+  const { t } = useLocale();
+  // H18: members without a public profile have no name; the count must not hide one who has it.
+  const team = [...members].sort((a, b) => Number(!a.name) - Number(!b.name));
+  const shown = team.slice(0, 4);
+  const extra = team.length - shown.length;
   const namesOf = (people: typeof members) =>
-    people.map((member) => member.name?.split(" ")[0] ?? "?").join(", ");
+    people.flatMap((member) => member.name?.split(" ")[0] || []).join(", ");
+  const written = [namesOf(shown), extra > 0 ? `+${extra}` : ""].filter(Boolean).join(" ");
   return (
     <View
       accessible
-      accessibilityLabel={namesOf(members)}
+      accessibilityLabel={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
       style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
     >
       <View style={{ flexDirection: "row" }}>
@@ -751,9 +717,11 @@ export function TeamStack({
           </View>
         ))}
       </View>
-      <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
-        {extra > 0 ? `${namesOf(shown)} +${extra}` : namesOf(shown)}
-      </Text>
+      {written ? (
+        <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
+          {written}
+        </Text>
+      ) : null}
     </View>
   );
 }

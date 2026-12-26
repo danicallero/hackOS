@@ -7,6 +7,7 @@ import {
   glassSheetOptions,
   safeBack,
   sheetPresentation,
+  titledPageOptions,
   useTabStackScreenOptions,
 } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
@@ -87,11 +88,8 @@ export default function ProjectsLayout() {
       <Stack.Screen
         name="gallery"
         options={(props) => ({
+          ...titledPageOptions(t("gallery")),
           headerBackVisible: ownBack(props),
-          headerLargeTitle: false,
-          headerShadowVisible: false,
-          headerTransparent: Platform.OS === "ios",
-          title: t("gallery"),
         })}
       />
     </Stack>

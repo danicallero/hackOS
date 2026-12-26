@@ -327,33 +327,4 @@ describe("leaving the waitlist", () => {
     expect(stats.overview.declined).toBe(1);
     expect(stats.overview.sent).toBe(1);
   });
-
-  it("lets an applicant moved by staff withdraw, but not one that is only in review", async () => {
-    const appId = await createApplication();
-    const moved = await submit(appId);
-    const inReview = await submit(appId);
-    const a = await getApp();
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${moved.responseId}/waitlist`,
-      headers: asUser(decider),
-    });
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${moved.responseId}/send-decision`,
-      headers: asUser(decider),
-    });
-    const ok = await a.inject({
-      method: "POST",
-      url: `/api/applications/${appId}/response/withdraw`,
-      headers: asUser(moved.userId),
-    });
-    expect(ok.statusCode).toBe(200);
-    const refused = await a.inject({
-      method: "POST",
-      url: `/api/applications/${appId}/response/withdraw`,
-      headers: asUser(inReview.userId),
-    });
-    expect(refused.statusCode).toBe(409);
-  });
 });

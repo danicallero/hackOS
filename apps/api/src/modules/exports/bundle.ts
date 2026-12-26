@@ -13,7 +13,7 @@ export async function buildExportBundle(
 ): Promise<Record<string, unknown>> {
   const { rows: userRows } = await db.query(
     `SELECT * FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
         AND is_test_account = false
       FOR SHARE`,
     [subjectUserId],
@@ -118,20 +118,22 @@ export async function buildExportBundle(
     )
   ).rows;
   // H61-H64: without other people's identities.
-  const helperProfile =
-    (
-      await db.query(
-        `SELECT hp.published, hp.published_at, hp.created_at, hp.updated_at,
-                COALESCE((SELECT jsonb_agg(t.name ORDER BY t.name)
-                            FROM helper_topics ht JOIN help_topics t ON t.id = ht.topic_id
-                           WHERE ht.user_id = hp.user_id), '[]'::jsonb) AS topics,
-                COALESCE((SELECT jsonb_agg(jsonb_build_object('startsAt', ha.starts_at, 'endsAt', ha.ends_at)
-                                           ORDER BY ha.starts_at)
-                            FROM helper_availability ha WHERE ha.user_id = hp.user_id), '[]'::jsonb) AS availability
-           FROM helper_profiles hp WHERE hp.user_id = $1`,
-        [subjectUserId],
-      )
-    ).rows[0] ?? null;
+  const helperProfiles = (
+    await db.query(
+      `SELECT hp.event_key AS edition, hp.published, hp.published_at, hp.created_at, hp.updated_at,
+              COALESCE((SELECT jsonb_agg(t.name ORDER BY t.name)
+                          FROM helper_topics ht JOIN help_topics t ON t.id = ht.topic_id
+                         WHERE ht.user_id = hp.user_id AND ht.event_key = hp.event_key),
+                       '[]'::jsonb) AS topics,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object('startsAt', ha.starts_at, 'endsAt', ha.ends_at)
+                                         ORDER BY ha.starts_at)
+                          FROM helper_availability ha
+                         WHERE ha.user_id = hp.user_id AND ha.event_key = hp.event_key),
+                       '[]'::jsonb) AS availability
+         FROM helper_profiles hp WHERE hp.user_id = $1 ORDER BY hp.created_at, hp.event_key`,
+      [subjectUserId],
+    )
+  ).rows;
   const helpRequests = (
     await db.query(
       `SELECT hr.id, hr.status, hr.description, hr.location, hr.other,
@@ -255,7 +257,7 @@ export async function buildExportBundle(
     applications,
     projects: { submissions },
     publicProfile,
-    helperProfile,
+    helperProfiles,
     helpRequests,
     diary,
     judgingParticipation,

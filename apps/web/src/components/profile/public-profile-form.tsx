@@ -1,5 +1,11 @@
 "use client";
-import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/social-links";
+import { OWN_CV_PATH } from "@hackos/shared/guided-profile";
+import {
+  handleOf,
+  SOCIAL_HANDLE_PREFIX,
+  savedSocials,
+  urlForHandle,
+} from "@hackos/shared/social-links";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -10,6 +16,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SOCIAL_ICON, SocialLinks } from "@/components/profile/social-links";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,10 +41,6 @@ import {
 } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-/** #934, #935 */
-
-export const OWN_CV_PATH = "/api/me/public-profile/cv";
 
 /** A link row while editing; `id` only keys the row. */
 export interface EditableLink extends SocialLink {
@@ -95,11 +98,18 @@ export function settingsFrom(profile: PublicProfile): Settings {
   };
 }
 
-export function savedLinks(links: EditableLink[]): SocialLink[] {
-  return links
-    .map(({ kind, url }) => ({ kind, url: url.trim() }))
-    .filter((link) => link.url.length > 0);
+/** Everything a save replaces, as the API takes it. */
+export function profileBody(settings: Settings) {
+  return {
+    ...settings,
+    headline: settings.headline.trim() || null,
+    locationNote: settings.locationNote.trim() || null,
+    bio: settings.bio.trim() || null,
+    socials: savedSocials(settings.socials),
+  };
 }
+
+type VisibilityKey = "showSurname" | "showPhoto" | "showProject";
 
 export function ProfileVisibilityFields({
   settings,
@@ -107,19 +117,24 @@ export function ProfileVisibilityFields({
   className,
   rows = false,
   participant = true,
+  without = [],
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
   rows?: boolean;
   participant?: boolean;
+  /** What this person does not have, so there is nothing to show or hide. */
+  without?: readonly VisibilityKey[];
 }) {
   const { t } = useLocale();
-  const items: { key: "showSurname" | "showPhoto" | "showProject"; label: string }[] = [
-    { key: "showSurname", label: t("publicProfileShowSurname") },
-    { key: "showPhoto", label: t("publicProfileShowPhoto") },
+  const every: { key: VisibilityKey; label: string }[] = [
+    { key: "showPhoto", label: t("networkingShowPhoto") },
+    { key: "showSurname", label: t("networkingShowSurname") },
   ];
-  if (participant) items.push({ key: "showProject", label: t("publicProfileShowProject") });
+  if (participant) every.push({ key: "showProject", label: t("publicProfileShowProject") });
+  const items = every.filter(({ key }) => !without.includes(key));
+  if (items.length === 0) return null;
   if (rows) {
     return (
       <ul className={cn("divide-y divide-border border-y border-border", className)}>
@@ -169,14 +184,8 @@ export function ProfileTextFields({
   return (
     <>
       <div className={className}>
-        <TextField
-          label={t(participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
-          placeholder={t(
-            participant
-              ? "publicProfileHeadlinePlaceholder"
-              : "publicProfileHeadlineWorkPlaceholder",
-          )}
-          max={HEADLINE_MAX}
+        <HeadlineField
+          participant={participant}
           value={settings.headline}
           onChange={(headline) => onChange({ headline })}
         />
@@ -197,6 +206,32 @@ export function ProfileTextFields({
         onShowGithubChange={(showGithub) => onChange({ showGithub })}
       />
     </>
+  );
+}
+
+export function HeadlineField({
+  value,
+  onChange,
+  participant,
+  labelHidden,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  participant: boolean;
+  labelHidden?: boolean;
+}) {
+  const { t } = useLocale();
+  return (
+    <TextField
+      label={t(participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
+      labelHidden={labelHidden}
+      placeholder={t(
+        participant ? "publicProfileHeadlinePlaceholder" : "publicProfileHeadlineWorkPlaceholder",
+      )}
+      max={HEADLINE_MAX}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -223,12 +258,15 @@ function LeadingSwitch({
 
 function TextField({
   label,
+  labelHidden = false,
   max,
   placeholder,
   value,
   onChange,
 }: {
   label: string;
+  /** The page's own title already asks for it. */
+  labelHidden?: boolean;
   max: number;
   placeholder?: string;
   value: string;
@@ -237,7 +275,9 @@ function TextField({
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        {label}
+      </Label>
       <Input
         id={id}
         maxLength={max}
@@ -252,15 +292,19 @@ function TextField({
 export function BioField({
   value,
   onChange,
+  labelHidden = false,
 }: {
   value: string;
   onChange: (value: string) => void;
+  labelHidden?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{t("publicProfileBio")}</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        {t("publicProfileBio")}
+      </Label>
       <Textarea
         id={id}
         rows={4}
@@ -348,15 +392,23 @@ export function blankLink(): EditableLink {
   return { id: "blank", kind: nextKind([]), url: "" };
 }
 
-function LinksEditor({
+export function LinksEditor({
   links,
   onChange,
+  maximum = SOCIALS_MAX,
+  invalid = [],
+  labelHidden = false,
   github,
   showGithub,
   onShowGithubChange,
 }: {
   links: EditableLink[];
   onChange: (links: EditableLink[]) => void;
+  /** How many this place offers to add; the ones already there stay. */
+  maximum?: number;
+  /** Rows the server would refuse. */
+  invalid?: readonly string[];
+  labelHidden?: boolean;
   github?: GithubLink;
   showGithub: boolean;
   onShowGithubChange: (showGithub: boolean) => void;
@@ -367,7 +419,7 @@ function LinksEditor({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)));
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className={cn("flex items-baseline justify-between gap-3", labelHidden && "sr-only")}>
         <span id={headingId} className="block type-label">
           {t("publicProfileLinks")}
         </span>
@@ -388,6 +440,7 @@ function LinksEditor({
         <ul className="space-y-2">
           {links.map((link) => {
             const Icon = SOCIAL_ICON[link.kind];
+            const error = invalid.includes(link.id) ? `${headingId}-${link.id}` : undefined;
             return (
               <li
                 key={link.id}
@@ -411,6 +464,7 @@ function LinksEditor({
                 </Select>
                 {SOCIAL_HANDLE_PREFIX[link.kind] ? (
                   <HandleInput
+                    error={error}
                     prefix={SOCIAL_HANDLE_PREFIX[link.kind] as string}
                     url={link.url}
                     label={t("publicProfileLinkUrl")}
@@ -423,6 +477,8 @@ function LinksEditor({
                     autoComplete="url"
                     maxLength={200}
                     placeholder="https://"
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error}
                     aria-label={t("publicProfileLinkUrl")}
                     value={link.url}
                     onChange={(e) => replace(link.id, { url: e.target.value })}
@@ -435,12 +491,17 @@ function LinksEditor({
                 >
                   <TrashIcon aria-hidden="true" />
                 </IconButton>
+                {error && (
+                  <FieldError id={error} className="col-span-full">
+                    {t("networkingLinkInvalid")}
+                  </FieldError>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {links.length < SOCIALS_MAX && (
+      {links.length < maximum && (
         <Button
           type="button"
           variant="outline"
@@ -460,8 +521,11 @@ function HandleInput({
   prefix,
   url,
   label,
+  error,
   onChange,
 }: {
+  /** The id of the message that says what is wrong. */
+  error?: string;
   prefix: string;
   url: string;
   label: string;
@@ -477,6 +541,8 @@ function HandleInput({
         autoComplete="off"
         maxLength={150}
         aria-label={label}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error}
         value={handleOf(url, prefix)}
         onChange={(e) => onChange(urlForHandle(e.target.value, prefix))}
       />
@@ -524,7 +590,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
         )}
         {entry.locationNote && (
           <p className="text-muted-foreground text-sm wrap-anywhere">
-            <span className="sr-only">{t("colLocation")}: </span>
+            <span className="sr-only">{t("directoryLocation")}: </span>
             {entry.locationNote}
           </p>
         )}

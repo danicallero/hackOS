@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { expect, shellUser, test } from "./fixtures";
+import { expectColumnsLevel, expectHeaderLevel } from "./record-alignment";
 
 // H17/H60: browser interception cannot reach server rendering, so fixtures are served over HTTP.
 test.describe("server-rendered gallery", () => {
@@ -12,6 +13,8 @@ test.describe("server-rendered gallery", () => {
   let opened = false;
   let revealed = false;
   let forwarded = false;
+  /** What a layout check changes in the project it opens. */
+  let record: Record<string, unknown> = {};
   const project = {
     id: 10,
     name: "Neural Beans",
@@ -112,6 +115,7 @@ test.describe("server-rendered gallery", () => {
             request.url.startsWith("/api/public/projects/10")
               ? {
                   ...project,
+                  ...record,
                   ...(revealed
                     ? { winners: [{ challengeId: 1, rank: 1, challengeTitle: "Best hack" }] }
                     : {}),
@@ -187,6 +191,31 @@ test.describe("server-rendered gallery", () => {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
       );
+  });
+  test("levels the project's header and columns in every state (H18, H55)", async ({ page }) => {
+    opened = true;
+    await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+    const plain = { template: [], responses: {}, files: [] };
+    const edition = { eventKey: "2027", name: "HackUDC 2027" };
+    for (const [name, change] of [
+      ["edition", { ...plain, edition }],
+      ["no edition", plain],
+      ["answers in a form", { edition }],
+      [
+        "nobody named",
+        { ...plain, edition, members: [{ userId: 1, name: null, status: "active" }] },
+      ],
+      ["nobody named, no links", { ...plain, challenges: [], members: [] }],
+    ] as const) {
+      record = change;
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/gallery/10");
+        await expectHeaderLevel(page, `${name} at ${width}`);
+        if (width === 1440) await expectColumnsLevel(page, name);
+      }
+    }
+    record = {};
   });
   test("rechecks opening and audience on SSR requests and renders safe metadata", async ({
     page,

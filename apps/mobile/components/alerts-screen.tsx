@@ -1,7 +1,7 @@
 import { EVENTS } from "@hackos/shared/events";
 import { useRouter, useScrollToTop } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import { memo, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AppState,
   type NativeScrollEvent,
@@ -12,11 +12,7 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import {
-  GestureDetector,
-  type NativeGesture,
-  useNativeGesture,
-} from "react-native-gesture-handler";
+import { type NativeGesture, useNativeGesture } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
   type SharedValue,
@@ -33,6 +29,7 @@ import { HeaderActions } from "@/components/header-actions";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScrollGestureBoundary } from "@/components/scroll-gesture-boundary";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import {
   runSwipeAction,
@@ -45,6 +42,7 @@ import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -55,6 +53,7 @@ import {
 } from "@/lib/notification-events";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
 import { colors, radius, type } from "@/theme";
@@ -82,20 +81,6 @@ const LIMIT = 20;
 const LOAD_MORE_THRESHOLD = 130;
 const LOAD_MORE_BANDS = 12;
 const LOAD_MORE_END_DISTANCE = 24;
-
-/** #626: registers the list's scroll, so an activating scroll cancels a row's swipe. */
-function NotificationScrollGestureBoundary({
-  enabled,
-  gesture,
-  children,
-}: {
-  enabled: boolean;
-  gesture: NativeGesture;
-  children: ReactNode;
-}) {
-  if (!enabled) return <>{children}</>;
-  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
-}
 
 /** H51: the highlighted row teaches where preferences live. */
 export function alertsPreferencesHref() {
@@ -410,7 +395,7 @@ const MessagesView = memo(function MessagesView({
         };
       });
     } catch (cause) {
-      setMoreError(cause instanceof Error ? cause : new Error(String(cause)));
+      setMoreError(toError(cause));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -497,7 +482,7 @@ const MessagesView = memo(function MessagesView({
   );
 
   return (
-    <NotificationScrollGestureBoundary
+    <ScrollGestureBoundary
       enabled={notificationScrollGuardEnabled}
       gesture={notificationScrollGesture}
     >
@@ -535,7 +520,6 @@ const MessagesView = memo(function MessagesView({
             icon="tray"
             art="inbox"
             title={unreadOnly ? t("notificationsNoUnread") : t("notificationsEmptyTitle")}
-            description={unreadOnly ? undefined : t("notificationsEmptyHint")}
           />
         ) : null}
 
@@ -614,7 +598,7 @@ const MessagesView = memo(function MessagesView({
           </View>
         ) : null}
       </Animated.ScrollView>
-    </NotificationScrollGestureBoundary>
+    </ScrollGestureBoundary>
   );
 });
 
@@ -746,6 +730,7 @@ function NotificationRow({
   scrollGesture?: NativeGesture;
 }) {
   const { t } = useLocale();
+  const eventZone = useEventTimeZone();
   const subject = payloadField(item.payload, "subject") ?? categoryLabel(item.category, t);
   const body = payloadField(item.payload, "body");
   const details = item.category === "helpdesk" ? [] : payloadDetails(item.payload, t);
@@ -830,10 +815,12 @@ function NotificationRow({
                     fontVariant: ["tabular-nums"],
                   }}
                 >
-                  {new Date(item.created_at).toLocaleDateString(language, {
-                    month: "short",
-                    day: "numeric",
-                  })}
+                  {formatEventTime(
+                    item.created_at,
+                    language,
+                    { month: "short", day: "numeric" },
+                    eventZone,
+                  )}
                 </Text>
               }
             >

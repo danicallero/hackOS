@@ -524,7 +524,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: editRequestBody,
         summary: "Edit an open help request",
         description:
-          "The requester replaces the content of an OPEN request (H64): `description`, `location`, `topicIds`/`other`, `challengeId`, `preferSponsor`, with the same validation as creation (400). The request goes to the end of the first-come, first-served queue (`queuedAt` = now, `queuePosition` recomputed) and is routed again: helpers who newly match are notified, nobody who already received it is notified twice. A claimed request answers 409 `help_request_already_claimed`, a resolved or canceled one 409 `help_request_closed`; 404 for anyone else. Serialized with claims by a row lock. Audited with the names of the changed fields only.",
+          "The requester replaces the content of an OPEN request (H64): `description`, `location`, `topicIds`/`other`, `challengeId`, `preferSponsor`, with the same validation as creation (400). `challengeId` and `preferSponsor` keep their stored value when left out; clearing the challenge also clears the preference. The request goes to the end of the first-come, first-served queue (`queuedAt` = now, `queuePosition` recomputed) and is routed again: helpers who newly match are notified, nobody who already received it is notified twice. A claimed request answers 409 `help_request_already_claimed`, a resolved or canceled one 409 `help_request_closed`; 404 for anyone else. Serialized with claims by a row lock. Audited with the names of the changed fields only.",
       },
     },
     async (req) => editRequest(req.userId as number, req.params.id, req.body),

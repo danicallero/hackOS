@@ -54,7 +54,6 @@ export const requireAppleWebServiceToken: preHandlerHookHandler = async (req) =>
     `SELECT 1 FROM wallet_passes
       WHERE platform = 'apple' AND authentication_token = $1
         AND EXISTS (SELECT 1 FROM users u WHERE u.id = wallet_passes.user_id
-          AND u.anonymized_at IS NULL
           AND (u.account_state = 'active'
             OR (u.account_state = 'removal_pending' AND wallet_passes.status = 'voided')))`,
     [token],
@@ -69,8 +68,8 @@ async function requirePassBySerial(
 ): Promise<PassRow> {
   const token = appleAuthToken(authorization);
   const statePredicate = allowPendingVoid
-    ? "u.anonymized_at IS NULL AND (u.account_state = 'active' OR (u.account_state = 'removal_pending' AND wallet_passes.status = 'voided'))"
-    : "u.account_state = 'active' AND u.anonymized_at IS NULL";
+    ? "(u.account_state = 'active' OR (u.account_state = 'removal_pending' AND wallet_passes.status = 'voided'))"
+    : "u.account_state = 'active'";
   const { rows } = await pool.query(
     `SELECT id, user_id, purpose, platform, serial_number, authentication_token,
             google_object_id, google_object_type, status, update_tag
@@ -265,7 +264,7 @@ export async function registerAppleDevice(input: {
     // account removal.
     const active = await client.query(
       `SELECT 1 FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [pass.user_id],
     );
@@ -350,7 +349,6 @@ export async function appleLog(logs: string[], authorization?: string) {
        FROM wallet_passes wp
        JOIN users u ON u.id = wp.user_id
       WHERE wp.platform = 'apple' AND wp.authentication_token = $1
-        AND u.anonymized_at IS NULL
       LIMIT 1`,
     [token],
   );

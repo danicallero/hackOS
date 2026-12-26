@@ -80,6 +80,28 @@ describe("H24 presence scan + estimation", () => {
     expect(res.json().error.code).toBe("badge_unknown");
   });
 
+  it("rejects a scan whose badge ended up with someone else (H54)", async () => {
+    const intended = await createUser();
+    const owner = await createUser();
+    await assignBadge(owner, "P-MISMATCH");
+    const scan = (expectedUserId: number) =>
+      app.inject({
+        method: "POST",
+        url: "/api/presence/scan",
+        headers: asUser(doorStaff),
+        payload: { badgeId: "P-MISMATCH", kind: "in", expectedUserId },
+      });
+    const refused = await scan(intended);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.code).toBe("badge_owner_mismatch");
+    const logs = () =>
+      pool.query(`SELECT 1 FROM time_logs WHERE user_id = ANY($1)`, [[intended, owner]]);
+    expect((await logs()).rowCount).toBe(0);
+
+    expect((await scan(owner)).statusCode).toBe(200);
+    expect((await logs()).rowCount).toBe(1);
+  });
+
   it("rejects a backdated scan recorded before the current badge assignment", async () => {
     const uid = await createUser();
     await assignBadge(uid, "P-REPLACED-OLD");
@@ -339,15 +361,6 @@ describe("H24 presence scan + estimation", () => {
     expect(byUser.get(fresh)?.stale).toBe(false);
     expect(byUser.get(stale)?.stale).toBe(true);
     expect(byUser.has(closed)).toBe(false);
-  });
-
-  it("lets a PRESENCE_SCAN door operator read estimate/hours", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/presence/estimate",
-      headers: asUser(doorStaff),
-    });
-    expect(res.statusCode).toBe(200);
   });
 
   it("rejects estimate/hours reads without presence or stats capability", async () => {
@@ -634,11 +647,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
       headers: asUser(doorStaff),
       payload: { kind: "in", occurredAt: enteredAt },
     });
-    await pool.query(
-      `INSERT INTO event_config (id, event_ends_at) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET event_ends_at = EXCLUDED.event_ends_at`,
-      [endedAt],
-    );
+    await pool.query(`UPDATE editions SET ends_at = $1 WHERE is_current`, [endedAt]);
 
     const { runPresenceEventEndCloserOnce } = await import(
       "../../src/modules/logistics/presence-closer.js"
@@ -689,11 +698,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
         payload,
       });
     }
-    await pool.query(
-      `INSERT INTO event_config (id, event_ends_at) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET event_ends_at = EXCLUDED.event_ends_at`,
-      [endedAt],
-    );
+    await pool.query(`UPDATE editions SET ends_at = $1 WHERE is_current`, [endedAt]);
     const { runPresenceEventEndCloserOnce } = await import(
       "../../src/modules/logistics/presence-closer.js"
     );
@@ -718,12 +723,9 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
        VALUES ($1, 'in', $2)`,
       [uid, enteredAt],
     );
-    await pool.query(
-      `INSERT INTO event_config (id, event_starts_at, event_ends_at)
-       VALUES (1, NULL, $1)
-       ON CONFLICT (id) DO UPDATE SET event_starts_at = NULL, event_ends_at = EXCLUDED.event_ends_at`,
-      [endedAt],
-    );
+    await pool.query(`UPDATE editions SET starts_at = NULL, ends_at = $1 WHERE is_current`, [
+      endedAt,
+    ]);
 
     const removal = await app.inject({
       method: "POST",

@@ -7,9 +7,9 @@ import { FormModalShell } from "@/components/form-modal-sections";
 import { Section } from "@/components/native-ui";
 import { TitleInput } from "@/components/title-input";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { projectMutation } from "@/lib/projects";
 import { space } from "@/theme";
 
 const NAME_MAX = 80;
@@ -37,7 +37,7 @@ export function NewProjectModal({
     setPending(true);
     setError(null);
     try {
-      const created = await projectMutation<{ id: number }>("/api/me/projects", "POST", {
+      const created = await apiMutation<{ id: number }>("/api/me/projects", {
         name: name.trim(),
       });
       void haptic("success");

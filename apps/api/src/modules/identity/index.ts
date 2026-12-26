@@ -8,6 +8,7 @@ import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { findReviewFixtureByEmail } from "../../lib/review-fixture-log.js";
 import { setUserIdResolver } from "../../plugins/auth-context.js";
 import { BadRequestError, ForbiddenError, TooManyRequestsError } from "../../runtime/errors.js";
+import { getRequestContext } from "../../runtime/request-context.js";
 import { auth, getBetterAuthSessionToken } from "./auth.js";
 import { matchesCredentialPassword } from "./credential-password.js";
 import { recordReviewFixtureAuthentication } from "./review-fixture-usage.js";
@@ -21,10 +22,14 @@ export async function registerIdentityModule(app: FastifyInstance): Promise<void
   setUserIdResolver(async (req) => {
     // A normal session lookup may refresh a near-expiry session and move an H54 pending-exit
     // deadline.
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(req.headers),
-      query: { disableRefresh: true, disableCookieCache: true },
-    });
+    const session = await auth.api
+      .getSession({
+        headers: fromNodeHeaders(req.headers),
+        query: { disableRefresh: true, disableCookieCache: true },
+      })
+      .catch((err) => {
+        throw getRequestContext()?.dbCheckoutError ?? err;
+      });
     // Lifecycle operations bind deadlines to the exact session. Never log or persist this token.
     req.sessionToken = session?.session.token ?? null;
     return session ? Number(session.user.id) : null;
@@ -101,6 +106,8 @@ async function betterAuthPassthrough(
   }
 
   const response = await auth.handler(buildAuthRequest(request, verifying));
+  const checkoutError = getRequestContext()?.dbCheckoutError;
+  if (response.status >= 500 && checkoutError) throw checkoutError;
 
   // A failed fixture-dashboard signal must not turn a successful sign-in into a 500.
   if (attemptedSignInEmail && response.ok) {
@@ -355,7 +362,6 @@ async function pendingAccountForRequest(
        FROM users
       WHERE id = ANY($1::int[])
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
       ORDER BY id
       LIMIT 1`,
     [[...userIds]],
@@ -370,7 +376,6 @@ async function pendingAccountByEmail(email: string | null): Promise<PendingIdent
        FROM users
       WHERE lower(email) = $1
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
       LIMIT 1`,
     [email.toLowerCase()],
   );
@@ -386,7 +391,6 @@ async function pendingAccountByResetToken(token: string | null): Promise<Pending
       WHERE v.identifier = $1
         AND v.expires_at > clock_timestamp()
         AND u.account_state = 'removal_pending'
-        AND u.anonymized_at IS NULL
       LIMIT 1`,
     [`reset-password:${token}`],
   );

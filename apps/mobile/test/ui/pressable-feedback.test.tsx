@@ -3,12 +3,12 @@ import { StyleSheet, Text } from "react-native";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { haptic } from "@/lib/haptics";
 import { colors, pressed } from "@/theme";
 import { renderMobile } from "./render";
 
-const mockHaptic = jest.fn();
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
-jest.mock("@/lib/haptics", () => ({ haptic: (intent: string) => mockHaptic(intent) }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 
 const style = () => StyleSheet.flatten(screen.getByRole("button").props.style);
 
@@ -66,7 +66,7 @@ describe("PressableFeedback (H55)", () => {
       <PressableFeedback accessibilityRole="button" haptic="light" onPress={() => {}} />,
     );
     await fireEvent.press(screen.getByRole("button"));
-    expect(mockHaptic).toHaveBeenCalledWith("light");
+    expect(haptic).toHaveBeenCalledWith("light");
   });
 
   it("shows a value that cannot be changed as text, not as a faded button", async () => {

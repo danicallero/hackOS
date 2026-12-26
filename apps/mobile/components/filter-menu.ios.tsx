@@ -10,13 +10,7 @@ import { MIN_TARGET } from "@/theme/tokens";
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
 
-export function FilterMenu({
-  items,
-  accessibilityLabel,
-  active,
-  onSelect,
-  colorScheme = "auto",
-}: FilterMenuProps) {
+export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const sections = items.reduce<
     Array<{ title: string | undefined; items: FilterMenuProps["items"] }>
   >((groups, item) => {
@@ -91,12 +85,7 @@ export function FilterMenu({
   };
   const content = (
     <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
-      <Host
-        colorScheme={colorScheme === "auto" ? undefined : colorScheme}
-        matchContents
-        style={{ width: MIN_TARGET, height: MIN_TARGET }}
-        ignoreSafeArea="all"
-      >
+      <Host matchContents style={{ width: MIN_TARGET, height: MIN_TARGET }} ignoreSafeArea="all">
         <Menu
           modifiers={[menuActionDismissBehavior("disabled")]}
           label={
@@ -118,9 +107,7 @@ export function FilterMenu({
                   name="line.3.horizontal.decrease"
                   size={19}
                   weight="semibold"
-                  tintColor={
-                    active ? colors.accent : colorScheme === "dark" ? "white" : colors.label
-                  }
+                  tintColor={active ? colors.accent : colors.label}
                 />
               </View>
             </RNHostView>
@@ -131,5 +118,5 @@ export function FilterMenu({
       </Host>
     </View>
   );
-  return <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
+  return <GlassCircle>{content}</GlassCircle>;
 }
