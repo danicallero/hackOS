@@ -1,4 +1,6 @@
 // H50, H51, H53: shapes mirror apps/api/src/modules/notifications.
+import type { AuditArea } from "@hackos/shared/audit-events";
+import type { AuditEntryFacts, AuditNames } from "@hackos/shared/audit-sentence";
 import { api } from "./api";
 import { loadAllPages } from "./load-all-pages";
 import type { Language } from "./types";
@@ -72,7 +74,7 @@ export const STATIC_CATEGORIES = [
   "helpdesk",
 ];
 
-export interface AuditRow {
+export interface AuditRow extends AuditEntryFacts {
   id: number;
   actor_id: number | null;
   actor_kind?: string;
@@ -84,18 +86,19 @@ export interface AuditRow {
   actor_name: string | null;
   actor_surname: string | null;
   actor_email: string | null;
-  entity_type: string;
-  entity_id: string;
-  /** Current name, which may differ from the one recorded at the time. */
-  entity_label?: string | null;
-  action: string;
   source: string | null;
-  before: unknown;
-  after: unknown;
   reason: string | null;
   ip: string | null;
   user_agent: string | null;
   created_at: string;
+}
+
+export interface AuditEntry extends AuditRow {
+  names: AuditNames;
+  /** Written by the same request. */
+  related: AuditRow[];
+  /** The closest entries about the same thing, newest first. */
+  nearby: AuditRow[];
 }
 
 interface AuditFilters {
@@ -105,7 +108,10 @@ interface AuditFilters {
   actorId?: number;
   subjectUserId?: number;
   userId?: number;
-  actorQuery?: string;
+  search?: string;
+  area?: AuditArea;
+  /** Comma-separated `entityType:action` pairs. */
+  events?: string;
   action?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -153,7 +159,9 @@ export const notificationsApi = {
     }),
 
   queryAudit: (filters: AuditFilters) =>
-    api.get<{ items: AuditRow[]; total: number }>("/api/audit", { query: { ...filters } }),
+    api.get<{ items: AuditRow[]; names: AuditNames; total: number }>("/api/audit", {
+      query: { ...filters },
+    }),
   getAuditActions: () => api.get<{ items: AuditVocabularyEntry[] }>("/api/audit/actions"),
-  getAuditEntry: (id: number) => api.get<AuditRow>(`/api/audit/${id}`),
+  getAuditEntry: (id: number) => api.get<AuditEntry>(`/api/audit/${id}`),
 };

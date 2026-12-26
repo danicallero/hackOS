@@ -61,25 +61,18 @@ export async function readJudgingWishes(db: Queryable, repoIds: number[]) {
       drawn,
       opensAt: waits?.toISOString() ?? null,
       several: (hours?.queues ?? 0) > 1,
-      ...clockOf(startsAt, drawn ? undefined : hours?.firstWithin),
+      times: timesOf(startsAt, drawn ? undefined : hours?.firstWithin),
     };
   };
 }
 
-function clockOf(
-  startsAt: Date | null,
-  minutes: number | undefined,
-): Pick<JudgingWishState, "times" | "allBefore"> {
-  if (!startsAt || minutes === undefined) return { times: null, allBefore: null };
+function timesOf(startsAt: Date | null, minutes: number | undefined): JudgingWishState["times"] {
+  if (!startsAt || minutes === undefined || minutes < SHORT_QUEUE_MINUTES) return null;
   const at = (minute: number) =>
     new Date(
       Math.round((startsAt.getTime() + minute * MINUTE) / ROUND_TO) * ROUND_TO,
     ).toISOString();
-  if (minutes < SHORT_QUEUE_MINUTES) return { times: null, allBefore: at(minutes) };
   const { early, middle, late } = thirdsOf(minutes);
   const span = ({ from, to }: { from: number; to: number }) => ({ from: at(from), until: at(to) });
-  return {
-    times: { early: span(early), middle: span(middle), late: span(late) },
-    allBefore: null,
-  };
+  return { early: span(early), middle: span(middle), late: span(late) };
 }

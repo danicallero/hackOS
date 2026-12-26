@@ -1,184 +1,196 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, shellUser, test } from "./fixtures";
+import { stubRolesPage } from "./roles-page";
 
-// H53
-test("shows private field edits and follows related request actions", async ({ page }, info) => {
-  await installApplicationReviewFixture(page.context());
-  await page.route("**/api/me", (route) =>
-    route.fulfill({ json: { ...shellUser, capabilities: [CAPABILITIES.AUDIT_READ] } }),
-  );
-  const requestId = "df863fb9-9aa8-4f90-9bc6-6b9b7f712afd";
-  const row = {
-    id: 1,
-    actor_id: null,
-    actor_kind: "system",
-    initiated_by: 7,
-    initiator_name: "Shell Operator",
-    actor_name: null,
-    actor_surname: null,
-    actor_email: null,
-    entity_type: "role",
-    entity_id: "3",
-    action: "assign_user",
-    source: "system",
-    before: null,
-    after: { userId: 22, notes: "[private]" },
-    changed_fields: ["userId", "notes"],
-    request_id: requestId,
-    reason: null,
-    ip: null,
-    user_agent: null,
-    created_at: "2026-11-09T12:00:00Z",
-  };
-  await page.route("**/api/audit**", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname === "/api/audit/1") return route.fulfill({ json: row });
-    if (url.pathname === "/api/audit/actions")
-      return route.fulfill({ json: { items: [{ action: "assign_user", entity_type: "role" }] } });
-    expect(url.searchParams.get("requestId")).toBe(requestId);
-    return route.fulfill({
-      json: { items: [row, { ...row, id: 2, action: "set_capabilities" }], total: 2 },
-    });
-  });
-  await page.goto("/audit/1");
-  const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
-  if (await cookies.isVisible()) await cookies.locator("button").first().click();
-  await expect(page.getByText("Initiated by", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Shell Operator" })).toBeVisible();
-  await expect(page.getByText("Private value omitted")).toBeVisible();
-  await page.screenshot({ path: info.outputPath("audit-system-detail.png"), fullPage: true });
-  await page.getByRole("link", { name: "View related actions" }).click();
-  await expect(page).toHaveURL(new RegExp(`request=${requestId}`));
-  await expect(page.getByText("Actions from the same request", { exact: true })).toBeVisible();
-  await expect(page.getByText("Permissions changed").filter({ visible: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("audit-related-actions.png"), fullPage: true });
-});
+const PERSON = {
+  actor_id: 1,
+  actor_kind: "user",
+  actor_name: "Shell",
+  actor_surname: "Operator",
+  actor_email: null,
+  source: "web",
+  reason: null,
+  ip: null,
+  user_agent: null,
+  created_at: "2026-11-09T12:00:00Z",
+};
 
-// H53
-test("keeps audit content visible in wide and compact layouts", async ({ page }, info) => {
+const setUp = async (page: import("@playwright/test").Page) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await installApplicationReviewFixture(page.context());
   await page.route("**/api/me", (route) =>
-    route.fulfill({ json: { ...shellUser, capabilities: [CAPABILITIES.AUDIT_READ] } }),
+    route.fulfill({
+      json: { ...shellUser, capabilities: [CAPABILITIES.AUDIT_READ, CAPABILITIES.USERS_READ] },
+    }),
   );
-  const row = {
-    id: 3,
-    actor_id: 7,
-    actor_kind: "user",
-    actor_name: "Shell",
-    actor_surname: "Operator",
-    actor_email: null,
-    entity_type: "application",
-    entity_id: "1",
-    action: "updated",
-    source: "admin",
+};
+
+const entry = (row: object, more: object = {}) => ({
+  json: { ...row, names: {}, related: [], nearby: [], ...more },
+});
+
+// H53/H8
+test("reads who was taken out of a role", async ({ page }, info) => {
+  await stubRolesPage(page, ["Organizer"], { members: [22] });
+  await page.route("**/api/me", (route) =>
+    route.fulfill({
+      json: {
+        ...shellUser,
+        capabilities: [CAPABILITIES.PERMISSIONS_MANAGE, CAPABILITIES.AUDIT_READ],
+      },
+    }),
+  );
+  const names = { "user:22": { name: "Person 22 Example" }, "role:1": { name: "Organizer" } };
+  const log: object[] = [];
+  await page.route("**/api/roles/1/users/22", (route) => {
+    log.push({
+      ...PERSON,
+      id: 9,
+      entity_type: "role",
+      entity_id: "1",
+      action: "remove_user",
+      subject_user_id: 22,
+      before: { userId: 22 },
+      after: null,
+      changed_fields: ["userId"],
+      user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.1 Safari/605.1.15",
+    });
+    return route.fulfill({ json: {} });
+  });
+  await page.route("**/api/audit**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/audit/actions") return route.fulfill({ json: { items: [] } });
+    if (pathname === "/api/audit/9") return route.fulfill(entry(log[0] ?? {}, { names }));
+    return route.fulfill({ json: { items: log, names, total: log.length } });
+  });
+
+  await page.goto("/permissions/1?tab=members");
+  await page.getByRole("button", { name: /Person 22 Example/ }).click();
+  await page.getByRole("menuitem").click();
+  await expect.poll(() => log.length).toBe(1);
+
+  await page.goto("/audit");
+  const sentence = "Shell Operator removed Person 22 Example from the role Organizer";
+  await expect(page.locator("main")).toContainText(sentence);
+  await page.goto("/audit/9");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(sentence);
+  await expect(page.getByRole("link", { name: "Organizer" })).toHaveAttribute(
+    "href",
+    "/permissions/1",
+  );
+  // The sentence says it all: no table of changes, and the codes stay folded.
+  await expect(page.getByText("What changed")).toHaveCount(0);
+  await expect(page.getByText("role/remove_user")).toHaveCount(0);
+  await page.getByRole("button", { name: "Technical details" }).click();
+  await expect(page.getByText("role/remove_user")).toBeVisible();
+  await expect(page.getByText("Safari, macOS")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("audit-role.png"), fullPage: true });
+});
+
+// H53
+test("tells what else the same action did and what came before", async ({ page }) => {
+  await setUp(page);
+  const room = { ...PERSON, entity_type: "room", entity_id: "3", before: null, after: null };
+  const names = { "room:3": { name: "Lab 3" }, "user:22": { name: "Alex Roster" } };
+  await page.route("**/api/audit/1", (route) =>
+    route.fulfill(
+      entry(
+        {
+          ...room,
+          id: 1,
+          action: "call_next",
+          entity_type: "queue_entry",
+          actor_id: null,
+          actor_kind: "system",
+          initiated_by: 22,
+          initiator_name: "Alex Roster",
+          about: {},
+        },
+        {
+          names,
+          related: [{ ...room, id: 2, action: "resume" }],
+          nearby: [{ ...room, id: 3, action: "pause" }],
+        },
+      ),
+    ),
+  );
+  await page.goto("/audit/1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("The system");
+  await expect(page.getByRole("link", { name: "Alex Roster" })).toHaveAttribute(
+    "href",
+    "/users/22",
+  );
+  await expect(page.getByRole("heading", { name: "Also in this action" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Before and after this" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /paused|stopped/ })).toHaveAttribute(
+    "href",
+    "/audit/3",
+  );
+  await expect(page.getByRole("link", { name: "See everything about this" })).toHaveAttribute(
+    "href",
+    "/audit?entityType=queue_entry&entityId=3",
+  );
+});
+
+// H53
+test("joins repeated entries and fits every width", async ({ page }, info) => {
+  await setUp(page);
+  const added = (id: number, person: number) => ({
+    ...PERSON,
+    id,
+    entity_type: "role",
+    entity_id: "5",
+    action: "assign_user",
+    subject_user_id: person,
     before: null,
-    after: null,
-    changed_fields: [
-      "ask_food_intolerances",
-      "ask_shirt_size",
-      "capacity",
-      "close_at",
-      "confirmation_window_hours",
-      "description",
-      "grants_role_ids",
-      "name",
-      "open_at",
-      "a_very_long_unbroken_custom_field_identifier_repeated_to_stress_the_table_layout",
-    ],
-    reason: null,
-    ip: null,
-    user_agent: null,
-    created_at: "2026-11-09T12:00:00Z",
-  };
+    after: { userId: person },
+  });
+  const long = "Reception ".repeat(12).trim();
   await page.route("**/api/audit**", (route) =>
     route.fulfill({
       json: new URL(route.request().url()).pathname.endsWith("/actions")
-        ? { items: [{ action: "updated", entity_type: "application" }] }
+        ? { items: [{ action: "assign_user", entity_type: "role" }] }
         : {
-            // docs/ui-standard.md §3 hides a constant column, so two sources are needed.
             items: [
-              row,
-              { ...row, id: 4, action: "created", source: "web", changed_fields: ["name"] },
+              added(4, 22),
+              added(3, 23),
+              { ...PERSON, id: 2, entity_type: "room", entity_id: "3", action: "pause" },
             ],
-            total: 2,
+            names: {
+              "role:5": { name: long },
+              "room:3": { name: null, gone: true },
+              "user:22": { name: "Alex Roster" },
+              "user:23": { name: null, gone: true },
+            },
+            total: 3,
           },
     }),
   );
   await page.goto("/audit");
-  const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
-  if (await cookies.isVisible()) await cookies.locator("button").first().click();
-  if (info.project.name === "mobile-chromium") {
-    await expect(
-      page.getByText("Application form #1", { exact: true }).filter({ visible: true }),
-    ).toHaveCount(2);
-    await page.screenshot({ path: info.outputPath("audit-columns-mobile.png"), fullPage: true });
-    return;
-  }
-  for (const width of [1440, 1024]) {
-    await page.setViewportSize({ width, height: 1000 });
-    if (width === 1024) {
-      const rows = page.getByRole("link", { name: /Application form #1/ });
-      await expect(rows).toHaveCount(2);
-      for (const label of [/^Item:?$/, /^Actor:?$/, /^Source:?$/])
-        await expect(rows.first().getByText(label)).toBeVisible();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
-        ),
-      ).toBe(true);
-      await page.screenshot({
-        path: info.outputPath(`audit-columns-${width}.png`),
-        fullPage: true,
-      });
-      continue;
-    }
-    const table = page.getByRole("table");
-    for (const name of ["When", "Action", "Item", "Actor", "Source"])
-      await expect(table.getByRole("columnheader", { name, exact: true })).toBeInViewport();
-    expect(
-      await table.evaluate((element) => {
-        const wrapper = element.parentElement;
-        return wrapper !== null && wrapper.scrollWidth <= wrapper.clientWidth + 1;
-      }),
-    ).toBe(true);
-    await expect(
-      table.getByRole("link", { name: "Shell Operator", exact: true }).first(),
-    ).toBeInViewport();
-    const summary = table.locator("p[data-row-meta]").first();
-    expect(await summary.evaluate((element) => getComputedStyle(element).textOverflow)).toBe(
-      "ellipsis",
-    );
-    expect(await summary.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
-      true,
-    );
-    await summary.hover();
-    await expect(summary).toHaveAttribute("title", /.+/);
-    await page.screenshot({ path: info.outputPath(`audit-columns-${width}.png`), fullPage: true });
-  }
+  const main = page.locator("main");
+  await expect(main).toContainText("Alex Roster and someone who is no longer in hackOS");
+  await expect(main).toContainText("2 times in a row");
+  await expect(main).not.toContainText("#");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: info.outputPath("audit-list.png"), fullPage: true });
 });
 
 // H53: broadcast copy is public content, unlike private review notes.
-test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
-  await installApplicationReviewFixture(page.context());
-  await page.route("**/api/me", (route) =>
-    route.fulfill({ json: { ...shellUser, capabilities: [CAPABILITIES.AUDIT_READ] } }),
-  );
+test("shows the text of a public Wallet broadcast", async ({ page }) => {
+  await setUp(page);
   await page.route("**/api/audit/5", (route) =>
-    route.fulfill({
-      json: {
+    route.fulfill(
+      entry({
+        ...PERSON,
         id: 5,
-        actor_id: 7,
-        actor_kind: "user",
-        actor_name: "Shell",
-        actor_surname: "Operator",
-        actor_email: null,
         entity_type: "wallet_operation",
         entity_id: "df863fb9-9aa8-4f90-9bc6-6b9b7f712afd",
         action: "alert_queued",
-        source: "web",
         before: null,
         after: {
           kind: "alert",
@@ -187,86 +199,33 @@ test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
           },
         },
         changed_fields: ["kind", "translations"],
-        reason: null,
-        ip: null,
-        user_agent: null,
-        created_at: "2026-11-09T12:00:00Z",
-      },
-    }),
+      }),
+    ),
   );
   await page.goto("/audit/5");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "#df863fb9-9aa8-4f90-9bc6-6b9b7f712afd",
-  );
-  await expect(page.getByText(/^Shell Operator: alert queued, /)).toBeVisible();
-  // Narrow screens list each change instead of tabling it.
   for (const value of ["Opening announcement", "Doors open at 09:00 in the main hall."])
     await expect(page.getByText(value).filter({ visible: true })).toBeVisible();
-  await expect(page.getByText("Private value omitted", { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("audit-public-broadcast.png"), fullPage: true });
+  await expect(page.getByText("private content")).toHaveCount(0);
 });
 
 // H53
-test("shows identifier evidence and system attribution", async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
-  await installApplicationReviewFixture(page.context());
-  await page.route("**/api/me", (route) =>
-    route.fulfill({ json: { ...shellUser, capabilities: [CAPABILITIES.AUDIT_READ] } }),
+test("shows both values of an identifier", async ({ page }) => {
+  await setUp(page);
+  await page.route("**/api/audit/7", (route) =>
+    route.fulfill(
+      entry({
+        ...PERSON,
+        id: 7,
+        entity_type: "user",
+        entity_id: "22",
+        action: "update",
+        before: { email: "old@example.test" },
+        after: { email: "new@example.test" },
+        changed_fields: ["email"],
+      }),
+    ),
   );
-  const row = {
-    id: 6,
-    actor_id: null,
-    actor_kind: "system",
-    actor_name: null,
-    actor_surname: null,
-    actor_email: null,
-    entity_type: "presence",
-    entity_id: "42",
-    action: "event_end_auto_exit",
-    source: "system",
-    before: null,
-    after: { kind: "out", scannedAt: "2026-11-09T12:00:00Z" },
-    changed_fields: ["kind", "scannedAt"],
-    reason: null,
-    ip: null,
-    user_agent: null,
-    created_at: "2026-11-09T12:00:00Z",
-  };
-  await page.route("**/api/audit**", (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/audit/7")
-      return route.fulfill({
-        json: {
-          ...row,
-          id: 7,
-          actor_id: 7,
-          actor_kind: "user",
-          actor_name: "Shell",
-          actor_surname: "Operator",
-          entity_type: "badge",
-          action: "rotate",
-          source: "admin",
-          before: { badgeId: "BADGE-OLD", email: "old@example.test" },
-          after: { badgeId: "BADGE-NEW", email: "new@example.test" },
-          changed_fields: ["badgeId", "email"],
-        },
-      });
-    if (path === "/api/audit/actions")
-      return route.fulfill({
-        json: { items: [{ entity_type: "presence", action: "event_end_auto_exit" }] },
-      });
-    return route.fulfill({ json: { items: [row], total: 1 } });
-  });
-  await page.goto("/audit");
-  await expect(
-    page.getByText("Automatic exit at event end").filter({ visible: true }),
-  ).toBeVisible();
-  await expect(page.getByText("System", { exact: true }).filter({ visible: true })).toHaveCount(2);
-  await expect(page.getByText("Actor not recorded", { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("audit-system-exit.png"), fullPage: true });
   await page.goto("/audit/7");
-  for (const value of ["BADGE-OLD", "BADGE-NEW", "old@example.test", "new@example.test"])
-    await expect(page.getByText(value).filter({ visible: true })).toBeVisible();
-  await expect(page.getByText("Private value omitted", { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("audit-identifier-evidence.png"), fullPage: true });
+  for (const value of ["old@example.test", "new@example.test"])
+    await expect(page.getByText(value, { exact: true }).filter({ visible: true })).toBeVisible();
 });
