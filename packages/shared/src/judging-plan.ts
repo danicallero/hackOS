@@ -1,4 +1,5 @@
 import type { JudgingWish } from "./judging-wish.js";
+import type { LocalizedRoom } from "./localized-text.js";
 import {
   type EstimateRoom,
   OPEN_ROOM,
@@ -10,9 +11,8 @@ import {
 /** H29, H39: the figures of the judging planner. Only the shared estimate gives times. */
 
 /** A room of the event, with a queue or without one. */
-export interface PlannerRoom {
+export interface PlannerRoom extends Pick<LocalizedRoom, "name" | "name_i18n"> {
   id: number;
-  name: string;
   enterpriseId: number | null;
   queueId: number | null;
   /** Its own places at the door, null when it follows its queue. */

@@ -62,7 +62,7 @@ async function readRooms(client: Queryable, fixtureMarker: boolean) {
   const { rows } = await client.query<
     Omit<PlannerRoom, "inside" | "stopped"> & { paused: boolean }
   >(
-    `SELECT r.id, r.name, re.enterprise_id AS "enterpriseId", rqg.queue_group_id AS "queueId",
+    `SELECT r.id, r.name, r.name_i18n, re.enterprise_id AS "enterpriseId", rqg.queue_group_id AS "queueId",
             rqg.max_in_waiting_area AS "doorPlaces", COALESCE(rqs.is_paused, true) AS paused,
             EXISTS (SELECT 1 FROM queue_entries qe WHERE qe.assigned_room_id = r.id
                        AND qe.status IN ('called', 'in_room', 'presenting')) AS busy
