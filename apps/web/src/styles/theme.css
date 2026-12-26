@@ -94,6 +94,8 @@
   --font-size-page-title: 1.5rem;
   --line-height-page-title: 2rem;
   --font-weight-page-title: 400;
+  /* docs/ui-standard.md §1: the least a record's picture measures, its title and the line under it. */
+  --header-mark-size: calc(var(--line-height-page-title) + var(--line-height-small));
   /* docs/ui-standard.md §1: only the h1 uses the display face; everything below is sans. */
   --font-size-section-title: 1rem;
   --line-height-section-title: 1.5rem;

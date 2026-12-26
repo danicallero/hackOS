@@ -15,6 +15,7 @@ import {
 import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { compactQueueGroupPositions } from "./ordering.js";
+import { queueTeamStatusesSql } from "./progress.js";
 import { QUEUE_WAITING_CAPACITY_SQL, setQueueWaitingCapacity } from "./waiting-capacity.js";
 
 /**
@@ -54,6 +55,9 @@ export interface QueueGroupSummary {
   criteria: Question[] | null;
   /** A team that applied to two challenges of a shared queue counts once. */
   teams: number;
+  /** H40: the judging desk's figures; the total keeps withdrawn and disqualified teams. */
+  evaluatedTeams: number;
+  totalTeams: number;
   shared: boolean;
   /** Merging, splitting and editing the merged form are refused once true. */
   evaluationStarted: boolean;
@@ -87,6 +91,7 @@ const GROUP_SUMMARY_SQL = `
             JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
            WHERE qgc.queue_group_id = qg.id
              AND qe.status NOT IN ('cancelled', 'disqualified')) AS teams,
+         progress.evaluated AS evaluated_teams, progress.total AS total_teams,
          EXISTS (SELECT 1
                    FROM queue_group_challenges qgc
                    JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
@@ -97,6 +102,11 @@ const GROUP_SUMMARY_SQL = `
     FROM queue_groups qg
     JOIN enterprises e ON e.id = qg.enterprise_id
    CROSS JOIN LATERAL queue_group_timing(qg.id) timing
+   CROSS JOIN LATERAL (
+     SELECT count(*)::int AS total,
+            count(*) FILTER (WHERE team.status = 'completed')::int AS evaluated
+       FROM (${queueTeamStatusesSql("qg.id", "false")}) team
+   ) progress
    WHERE NOT EXISTS (
      SELECT 1
        FROM queue_group_challenges hidden_qgc
@@ -167,6 +177,8 @@ function toSummary(row: {
   challenges: QueueGroupChallenge[];
   rooms: QueueGroupSummary["rooms"];
   teams: number;
+  evaluated_teams: number;
+  total_teams: number;
   evaluation_started: boolean;
 }): QueueGroupSummary {
   return {
@@ -185,6 +197,8 @@ function toSummary(row: {
       ? (row.judging_panel_criteria as Question[])
       : null,
     teams: Number(row.teams ?? 0),
+    evaluatedTeams: row.evaluated_teams,
+    totalTeams: row.total_teams,
     shared: (row.challenges ?? []).length > 1,
     evaluationStarted: Boolean(row.evaluation_started),
   };

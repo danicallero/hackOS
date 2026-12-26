@@ -10,6 +10,7 @@
     "./scan-log": "./src/scan-log.ts",
     "./url": "./src/url.ts",
     "./translation": "./src/translation.ts",
+    "./misfiled-text": "./src/misfiled-text.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
     "./capabilities": "./src/capabilities.ts",

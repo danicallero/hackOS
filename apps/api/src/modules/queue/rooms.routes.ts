@@ -34,7 +34,7 @@ import {
 import { listManageableQueueGroups } from "./group-merge.js";
 import { authorizeRoomCapacity } from "./groups.routes.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
-import { scheduleTopUp } from "./pump.js";
+import { scheduleTopUp, scheduleTopUps } from "./pump.js";
 import { roomStates } from "./reads.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf, roomTextValues } from "./room-texts.js";
@@ -48,7 +48,7 @@ import {
   roomQueueStateBody,
   updateRoomBody,
 } from "./schemas.js";
-import { enqueueChallenge, pauseRoom, resumeRoom } from "./service.js";
+import { enqueueChallenge, pauseRoom, resumeRoom, switchAllRooms } from "./service.js";
 import { saveQueueSettings } from "./settings.js";
 import { roomWaitingCapacity, setRoomWaitingCapacity } from "./waiting-capacity.js";
 
@@ -612,7 +612,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List manageable judging queues",
         description:
-          "Every judging queue the caller may manage, with the owning enterprise's name and branding, the challenges feeding it, the rooms serving it, its merged judging form, and whether judging has already started for it. The list is the caller's own scope: global queue/sponsor administrators see every queue on the platform, a sponsor representative sees only their own enterprises', and anyone else sees none. Backs both the room-assignment picker and the all-queues management view.",
+          "Every judging queue the caller may manage, with the owning enterprise's name and branding, the challenges feeding it, the rooms serving it, its merged judging form, and whether judging has already started for it. `teams` is the teams still in the queue or evaluated; `evaluatedTeams` out of `totalTeams` is the progress the judging desk shows, where withdrawn and disqualified teams stay in the total. The list is the caller's own scope: global queue/sponsor administrators see every queue on the platform, a sponsor representative sees only their own enterprises', and anyone else sees none. Backs both the room-assignment picker and the all-queues management view.",
       },
     },
     async (req) => {
@@ -809,6 +809,28 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
+  // H35
+  for (const isPaused of [true, false]) {
+    typed.post(
+      isPaused ? "/api/queue/rooms/pause-all" : "/api/queue/rooms/resume-all",
+      {
+        preHandler: [requireCapability(CAPABILITIES.QUEUE_ADMIN), idempotencyGuard],
+        config: { routeAccessPolicy: { kind: "capability", capability: CAPABILITIES.QUEUE_ADMIN } },
+        schema: {
+          summary: isPaused ? "Pause every room" : "Resume every room",
+          description: isPaused
+            ? "Pauses every running room of the edition in one transaction, each exactly as when paused alone: called teams go back to the top of their queue in arrival order, and teams already inside finish normally. Rooms already paused do not change. Returns the rooms that changed. Queue administrators only (H35)."
+            : "Reopens every paused room of the edition in one transaction and then refills their waiting areas. Rooms already running do not change. Returns the rooms that changed. Queue administrators only (H35).",
+        },
+      },
+      async (req) => {
+        const roomIds = await switchAllRooms(actor(req.userId), isPaused);
+        if (!isPaused) await scheduleTopUps(roomIds);
+        return { roomIds, isPaused };
+      },
+    );
+  }
+
   typed.get(
     "/api/queue/settings",
     {
@@ -822,7 +844,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read queue settings",
         description:
-          "The singleton judging configuration: window, handoff buffer, pre-call ETA and called-too-long threshold.",
+          "The singleton judging configuration: window, rest between rooms (`handoff_buffer_minutes`, 0 for none), pre-call ETA and called-too-long threshold.",
       },
     },
     async () => (await pool.query(`SELECT * FROM queue_settings WHERE id = 1`)).rows[0],
@@ -842,7 +864,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Update queue settings",
         description:
-          "Judging window, handoff buffer, pre-call ETA, requeue prompt default and the called-too-long threshold. Fields left out keep their value. Audited, and the queue Live Activity is resynced (H38, H53).",
+          "Judging window, rest between rooms (0 to 60 minutes, applied from the next call), pre-call ETA, requeue prompt default and the called-too-long threshold. Fields left out keep their value. Audited, and the queue Live Activity is resynced (H38, H53).",
         body: queueSettingsBody,
       },
     },

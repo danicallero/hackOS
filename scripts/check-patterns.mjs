@@ -162,7 +162,7 @@ const moreMenuOwner = "apps/web/src/components/common/more-menu.tsx";
 const destructiveAlerts = new Set([
   "apps/web/src/components/common/contextual-error.tsx",
   "apps/web/src/app/(app)/settings/event/reset-judging-data-tab.tsx",
-  "apps/web/src/app/(app)/judging/review-form.tsx",
+  "apps/web/src/app/(app)/judging/review-conflict-alert.tsx",
   "apps/web/src/app/(app)/applications/[id]/responses-tab.tsx",
   "apps/web/src/components/applications/application-export-panel.tsx",
   "apps/web/src/components/layout/pending-removal-screen.tsx",

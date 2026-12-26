@@ -3,6 +3,7 @@
 // H46: a sponsor representative only manages their own enterprises' queues. Grouped by enterprise
 // because sharing a queue is a decision about its challenges.
 
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/csr/ArrowsSplit";
 import { ListPlusIcon } from "@phosphor-icons/react/dist/csr/ListPlus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -14,10 +15,12 @@ import { type Column, DataTable, ROW_META } from "@/components/common/data-table
 import { EmptyState } from "@/components/common/empty-state";
 import { MobileFacts, MobileLinkRow } from "@/components/common/mobile-row";
 import { PageSection } from "@/components/common/page-section";
+import { PartOfTotal } from "@/components/common/part-of-total";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { useConfiguredTimes } from "@/components/queue/queue-times";
 import { Button } from "@/components/ui/button";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -75,6 +78,18 @@ function SharedQueueIcon() {
   );
 }
 
+/** H40, H46: the figure of the judging desk. */
+function EvaluatedTeams({ queue: { evaluatedTeams, totalTeams } }: { queue: QueueGroup }) {
+  const { t } = useLocale();
+  return (
+    <PartOfTotal
+      part={evaluatedTeams}
+      total={totalTeams}
+      label={t("judgingEvaluatedOf", { done: evaluatedTeams, total: totalTeams })}
+    />
+  );
+}
+
 export function QueuesPanel() {
   const { t } = useLocale();
   const [groups, setGroups] = useState<QueueGroup[] | null>(null);
@@ -85,13 +100,19 @@ export function QueuesPanel() {
       setGroups(await listQueueGroups());
     } catch (err) {
       showErrorToast(err, t("couldNotLoadQueues"), { compactTitle: t("queueTeamQueues") });
-      setGroups([]);
+      setGroups((shown) => shown ?? []);
     }
   }, [t]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useLiveReload(
+    REALTIME_SCOPES.QUEUE,
+    [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
+    load,
+  );
 
   const enterprises = useMemo(() => byEnterprise(groups ?? []), [groups]);
 
@@ -252,7 +273,7 @@ function EnterpriseQueuesCard({
       header: t("queueTeams"),
       width: "w-24",
       align: "right",
-      cell: (queue) => queue.teams,
+      cell: (queue) => <EvaluatedTeams queue={queue} />,
     },
     ...(["presentation", "preparation"] as const).map(
       (time): Column<QueueGroup> => ({
@@ -308,7 +329,7 @@ function EnterpriseQueuesCard({
             <MobileFacts
               items={[
                 { id: "rooms", label: t("rooms"), value: queue.rooms.length },
-                { id: "teams", label: t("queueTeams"), value: queue.teams },
+                { id: "teams", label: t("queueTeams"), value: <EvaluatedTeams queue={queue} /> },
               ]}
             />
             <MobileFacts items={configured(queue)} />

@@ -165,6 +165,8 @@ it("sends an activity added in place, inside the free gap (H59)", async () => {
   await screen.shows(text("scheduleItemCreated"));
   expect(net.requests("POST /api/schedule")[0].body).toMatchObject({
     title: "Closing",
+    // H50
+    titleLanguage: "en",
     startsAt: "2026-03-01T10:30:00.000Z",
     endsAt: "2026-03-01T10:45:00.000Z",
   });
@@ -188,6 +190,16 @@ describe("the reader's language (H50)", () => {
     await screen.shows("Sin traducir");
     expect(pageText()).not.toContain("Taller 1");
     expect(screen.has("checkbox", text("selectRowNamed", { name: "Talk 1" }))).toBe(true);
+  });
+
+  it("opens the activity the Translations page links to, once", async () => {
+    net.reply("GET /api/schedule", { items: [translated, item(2)] });
+    window.history.replaceState(null, "", "/schedule?edit=1");
+    await screen.open(<SchedulePage />, [CAPABILITIES.SCHEDULE_MANAGE]);
+    await screen.until(() =>
+      expect(document.querySelector<HTMLTextAreaElement>("#schedule-title")?.value).toBe("Talk 1"),
+    );
+    expect(window.location.search).toBe("");
   });
 
   it("finds it by its name in any language", async () => {

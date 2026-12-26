@@ -140,7 +140,9 @@ jest.mock("@/lib/use-notification-preferences", () => ({
   }),
 }));
 const mockRegister = jest.fn().mockResolvedValue(undefined);
-const mockAskPermission = jest.fn(async (_options: { prompt: boolean }) => mockPermission);
+const mockAskPermission = jest.fn(async (_options: { prompt: boolean }) => ({
+  status: mockPermission,
+}));
 jest.mock("@/lib/push", () => ({
   notificationPermission: (options: { prompt: boolean }) => mockAskPermission(options),
   registerForPushNotifications: (...args: unknown[]) => mockRegister(...args),
@@ -185,7 +187,7 @@ beforeEach(() => {
   mockCatalogError = null;
   mockPreferencesError = null;
   mockAskPermission.mockReset();
-  mockAskPermission.mockImplementation(async () => mockPermission);
+  mockAskPermission.mockImplementation(async () => ({ status: mockPermission }));
   mockRegister.mockReset();
   mockRegister.mockResolvedValue(undefined);
   mockBack.mockReset();
@@ -646,7 +648,9 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("Set up my profile")).toBeTruthy();
     expect(
-      screen.getByText("Nobody sees your profile. You can turn it on later in Account."),
+      screen.getByText(
+        "Nobody sees your profile, and the project gallery doesn't show your name. You can turn it on later in Account.",
+      ),
     ).toBeTruthy();
   });
 

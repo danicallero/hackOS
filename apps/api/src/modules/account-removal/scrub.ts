@@ -304,7 +304,6 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM certificate_approvals WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM attendance_certificates WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM project_files WHERE uploaded_by=$1`, [userId]);
-  await client.query(`UPDATE users SET gallery_show_name=false WHERE id=$1`, [userId]);
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
   // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
@@ -402,6 +401,7 @@ export async function scrubRelationships(
       WHERE $1 = ANY(speaker_user_ids)`,
     [userId],
   );
+  // Nothing writes these versions any more; erase what earlier releases stored until #2045 drops them.
   await client.query(`UPDATE sponsor_activity_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);

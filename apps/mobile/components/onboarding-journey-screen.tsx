@@ -318,7 +318,7 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
     setChecking(true);
     let allowed = false;
     const register = async () => {
-      allowed = (await notificationPermission({ prompt: onNotifications })) === "granted";
+      allowed = (await notificationPermission({ prompt: onNotifications })).status === "granted";
       if (!allowed) return;
       await withRequestTimeout(REGISTRATION_WAIT_MS, null, () =>
         registerForPushNotifications(meId),

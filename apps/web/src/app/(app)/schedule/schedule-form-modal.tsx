@@ -14,7 +14,9 @@ import {
   prepareScheduleSubmission,
   roleAudienceId,
   type ScheduleAudience,
+  type ScheduleTranslationChanges,
   scheduleItemToTranslations,
+  scheduleTextsIn,
   scheduleItemToForm as sharedScheduleItemToForm,
 } from "@hackos/shared/schedule-form";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
@@ -90,8 +92,9 @@ import {
 
 export { pendingOwnerToInput } from "./schedule-coordinator-field";
 
-export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
+export const emptyScheduleForm = (titleLanguage: Language): ScheduleInput => ({
   title: "",
+  titleLanguage,
   description: "",
   locationI18n: EMPTY_I18N,
   type: "activity",
@@ -105,17 +108,13 @@ export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
   liveActivityAudience: false,
   contactNote: "",
   notes: "",
-};
+});
 
 /**
- * H50: fields show the viewer's translation, never another language under a mismatched label;
- * saving re-anchors primary_language server-side.
+ * H50: fields show the viewer's translation, never another language under a mismatched label.
  */
-export function scheduleItemToForm(
-  item: PublicScheduleItem,
-  accountLanguage: Language,
-): ScheduleInput {
-  const form = sharedScheduleItemToForm(item, accountLanguage);
+export function scheduleItemToForm(item: PublicScheduleItem, language: Language): ScheduleInput {
+  const form = sharedScheduleItemToForm(item, language);
   return {
     ...form,
     speakerUserIds: (item.speakers ?? []).map((s) => s.userId),
@@ -131,10 +130,10 @@ export function scheduleItemToForm(
 
 export function scheduleDuplicateForm(
   item: PublicScheduleItem,
-  accountLanguage: Language,
+  language: Language,
   t: Translate,
 ): ScheduleInput {
-  const form = scheduleItemToForm(item, accountLanguage);
+  const form = scheduleItemToForm(item, language);
   return {
     ...form,
     title: form.title ? t("scheduleCopyTitle", { title: form.title }) : form.title,
@@ -147,7 +146,7 @@ export function scheduleDuplicateForm(
 export function cleanScheduleForm(form: ScheduleInput): ScheduleInput {
   return {
     title: form.title.trim(),
-    ...(form.titleLanguage ? { titleLanguage: form.titleLanguage } : {}),
+    titleLanguage: form.titleLanguage,
     description: form.description?.trim() || null,
     locationI18n: form.locationI18n,
     type: form.type?.trim() || null,
@@ -313,10 +312,11 @@ export function ScheduleFormModal({
   initialSpeakers?: ScheduleSpeaker[];
   /**
    * H59: `pendingOwners` is only set when creating, and the caller assigns them to the new
-   * item; the returned id lets staged translations be saved.
+   * item; the returned id lets staged translations be saved. An edit gets them as `translations`
+   * and saves them with the title.
    */
   onSubmit: (
-    values: ScheduleInput,
+    values: ScheduleInput & { translations?: ScheduleTranslationChanges },
     pendingOwners: PendingOwner[],
     rsvp?: { enabled: true; kinds: RsvpKind[]; roleIds: number[] },
   ) => Promise<{ id: number }>;
@@ -326,7 +326,7 @@ export function ScheduleFormModal({
   /** H68: runs after `onSubmit`. */
   onAssigned?: () => void;
 }) {
-  const { t, language: accountLanguage } = useLocale();
+  const { t } = useLocale();
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
@@ -343,7 +343,7 @@ export function ScheduleFormModal({
   const [rsvpController, setRsvpController] = useState<RsvpSaveController | null>(null);
   // H50
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
-  const [writingLanguage, setWritingLanguage] = useState<Language>(accountLanguage);
+  const [writingLanguage, setWritingLanguage] = useState<Language>(initial.titleLanguage);
   const assignment = useSlotAssignment(
     initial.sponsorSlot === true ? scheduleId : undefined,
     claim,
@@ -352,6 +352,13 @@ export function ScheduleFormModal({
     values: Partial<ScheduleInput>;
     translations: ScheduleTranslations;
   } | null>(null);
+  // H50: the texts stay around the language the form opened in, so changing the screen's language
+  // never says that what was typed is in another one.
+  const { titleLanguage } = values;
+  const start = scheduleTextsIn(
+    { values: initial, translations: initialTranslations ?? {} },
+    titleLanguage,
+  );
   const previousInitialRef = useRef({
     scheduleId,
     initial,
@@ -360,10 +367,13 @@ export function ScheduleFormModal({
 
   useEffect(() => {
     const previous = previousInitialRef.current;
-    const nextTranslations = initialTranslations ?? {};
+    const next = scheduleTextsIn(
+      { values: initial, translations: initialTranslations ?? {} },
+      previous.scheduleId === scheduleId ? previous.initial.titleLanguage : initial.titleLanguage,
+    );
     if (previous.scheduleId !== scheduleId) {
       setValues(initial);
-      setWritingLanguage(accountLanguage);
+      setWritingLanguage(initial.titleLanguage);
       setScheduledPublish(Boolean(initial.publishAt));
       resetPending();
       beforeActivity.current = null;
@@ -371,14 +381,14 @@ export function ScheduleFormModal({
       setAttempted(false);
       setRsvpEnabled(false);
       setRsvpRoleIds([]);
-      setTranslations(nextTranslations);
+      setTranslations(next.translations);
     } else if (
-      !sameValue(previous.initial, initial) ||
-      !sameValue(previous.translations, nextTranslations)
+      !sameValue(previous.initial, next.values) ||
+      !sameValue(previous.translations, next.translations)
     ) {
-      setValues((current) => mergeScheduleRefresh(current, previous.initial, initial));
+      setValues((current) => mergeScheduleRefresh(current, previous.initial, next.values));
       setTranslations((current) =>
-        mergeScheduleTranslationsRefresh(current, previous.translations, nextTranslations),
+        mergeScheduleTranslationsRefresh(current, previous.translations, next.translations),
       );
       setScheduledPublish((current) =>
         current !== Boolean(previous.initial.publishAt) ? current : Boolean(initial.publishAt),
@@ -386,17 +396,21 @@ export function ScheduleFormModal({
     }
     previousInitialRef.current = {
       scheduleId,
-      initial,
-      translations: nextTranslations,
+      initial: next.values,
+      translations: next.translations,
     };
-  }, [initial, initialTranslations, scheduleId, accountLanguage, resetPending]);
+  }, [initial, initialTranslations, scheduleId, resetPending]);
 
   const assigning = sponsorMode(values) === "slot" && assignment.dirty;
   const takeaway = assigning ? takeawayLabel(assignment) : null;
 
   async function submit() {
     if (showFirstError()) return;
-    const prepared = prepareScheduleSubmission(values, translations);
+    const prepared = prepareScheduleSubmission(
+      values,
+      translations,
+      scheduleId ? start : undefined,
+    );
     if (!prepared) return;
     setPending(true);
     try {
@@ -417,10 +431,13 @@ export function ScheduleFormModal({
           return;
         }
       }
+      const submitted = scheduleId
+        ? { ...prepared.values, translations: prepared.changes }
+        : prepared.values;
       const result = rsvp
-        ? await onSubmit(prepared.values, coordinators.pending, rsvp)
-        : await onSubmit(prepared.values, coordinators.pending);
-      if (Object.keys(prepared.translations).length > 0) {
+        ? await onSubmit(submitted, coordinators.pending, rsvp)
+        : await onSubmit(submitted, coordinators.pending);
+      if (!scheduleId && Object.keys(prepared.translations).length > 0) {
         await logisticsApi.saveScheduleTranslations(result.id, prepared.translations);
       }
       if (rsvpController?.dirty) {
@@ -475,7 +492,7 @@ export function ScheduleFormModal({
       startsAt: "",
       endsAt: "",
     };
-    const form = sharedScheduleItemToForm(item, accountLanguage);
+    const form = sharedScheduleItemToForm(item, titleLanguage);
     links.setPicked((picked) => ({
       ...picked,
       ...Object.fromEntries(
@@ -494,7 +511,7 @@ export function ScheduleFormModal({
       speakerUserIds: content.speakers.map((speaker) => speaker.userId),
       enterpriseIds,
     }));
-    setTranslations(scheduleItemToTranslations(item, accountLanguage));
+    setTranslations(scheduleItemToTranslations(item, titleLanguage));
   }
   const stagedAssignment = {
     ...assignment,
@@ -587,8 +604,8 @@ export function ScheduleFormModal({
   });
 
   const dirty =
-    !sameValue(values, initial) ||
-    !sameValue(translations, initialTranslations ?? {}) ||
+    !sameValue(values, start.values) ||
+    !sameValue(translations, start.translations) ||
     coordinators.pending.length > 0 ||
     rsvpEnabled ||
     rsvpController?.dirty === true ||

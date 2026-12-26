@@ -215,7 +215,7 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     expect(late.json().error.details.code).toBe("project_window_closed");
     expect((await mine()).canWithdraw).toBe(false);
   });
-  it("applies current name consent to public list and detail while retaining team names", async () => {
+  async function publishGallery() {
     await app.inject({
       method: "POST",
       url: `/api/me/projects/${id}/submit`,
@@ -224,24 +224,81 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     await pool.query(
       `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public'`,
     );
-    for (const showName of [false, true, false]) {
-      await pool.query(`UPDATE users SET gallery_show_name=$2 WHERE id=$1`, [owner, showName]);
-      await invalidateSharedCache("gallery");
-      for (const viewer of [undefined, attendee, outsider]) {
-        const detailResponse = await get(`/api/public/projects/${id}`, viewer);
-        const listResponse = await get("/api/public/projects", viewer);
-        expect(detailResponse.headers["cache-control"]).toBe("no-store");
-        expect(listResponse.headers["cache-control"]).toBe("no-store");
-        const detail = detailResponse.json();
-        const list = listResponse.json();
-        for (const project of [detail, list.items[0]]) {
-          expect(project.members[0].name).toBe(showName ? "Test User" : null);
-          expect(project.members[0].surname).toBeNull();
-        }
+    await pool.query(`UPDATE users SET name='Xoana',surname='Freire' WHERE id=$1`, [owner]);
+  }
+  async function shareProfile(visible: boolean) {
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/me/public-profile",
+      headers: asUser(owner),
+      payload: {
+        directoryVisible: visible,
+        showSurname: false,
+        showPhoto: false,
+        showProject: true,
+        headline: "",
+        locationNote: "",
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+  }
+  /** Raw bodies: a name must not travel in any field of the response. */
+  async function expectNamed(named: boolean) {
+    for (const viewer of [undefined, attendee, outsider]) {
+      for (const path of [`/api/public/projects/${id}`, "/api/public/projects"]) {
+        const response = await get(path, viewer);
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(response.body.includes("Xoana"), `${path} for ${viewer}`).toBe(named);
+        expect(response.body).not.toContain("Freire");
       }
-      const own = (await get(`/api/me/projects/${id}`, owner)).json();
-      expect(own.members[0].name).toBe("Test User");
     }
+  }
+  it("names a member exactly while their public profile is on, with no stale cache (H18)", async () => {
+    await publishGallery();
+    await expectNamed(false);
+    await shareProfile(true);
+    await expectNamed(true);
+    await shareProfile(false);
+    await expectNamed(false);
+
+    await shareProfile(true);
+    await expectNamed(true);
+    const declined = await app.inject({
+      method: "PUT",
+      url: "/api/me/onboarding/networking",
+      headers: asUser(owner),
+      payload: { action: "decline" },
+    });
+    expect(declined.statusCode, declined.body).toBe(200);
+    await expectNamed(false);
+  });
+  it("keeps the names for the team, the judges in scope and staff, only on their own screens (H18, H21)", async () => {
+    await publishGallery();
+    const judge = await createUser();
+    const { rows } = await pool.query(
+      `WITH company AS (INSERT INTO enterprises(name) VALUES('Acme') RETURNING id),
+            seat AS (INSERT INTO sponsors(enterprise_id,user_id) SELECT id,$1 FROM company RETURNING id),
+            challenge AS (INSERT INTO challenges(title,author) SELECT 'Best hack',id FROM seat RETURNING id)
+       INSERT INTO project_challenges(repo_id,challenge_id) SELECT $2,id FROM challenge RETURNING challenge_id`,
+      [judge, id],
+    );
+    expect(rows).toHaveLength(1);
+    const readers: [string, number][] = [
+      [`/api/me/projects/${id}`, owner],
+      [`/api/repos/${id}`, judge],
+      ["/api/repos", judge],
+      [`/api/repos/${id}`, staff],
+    ];
+    for (const [path, reader] of readers) {
+      const response = await get(path, reader);
+      expect(response.statusCode, `${path}: ${response.body}`).toBe(200);
+      expect(response.body, path).toContain("Xoana");
+    }
+    for (const reader of [judge, staff]) {
+      expect((await get(`/api/public/projects/${id}`, reader)).body).not.toContain("Xoana");
+    }
+    expect((await get(`/api/me/projects/${id}`, attendee)).body).not.toContain("Xoana");
   });
   it("shows a member photo exactly when the public profile shares it (H18, #934)", async () => {
     await pool.query(`UPDATE event_config SET project_draft_visibility='public'`);

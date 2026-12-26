@@ -357,7 +357,9 @@ export async function nativeProjects(
     gallery = false,
     /** H18: gallery access was already verified for every viewer of this shared projection. */
     galleryChecked = false,
-  }: { staff?: boolean; gallery?: boolean; galleryChecked?: boolean } = {},
+    /** H21, H35: the caller already checked that these projects are in the reader's work scope. */
+    inScope = false,
+  }: { staff?: boolean; gallery?: boolean; galleryChecked?: boolean; inScope?: boolean } = {},
 ) {
   if (!ids.length) return [];
   let inspectable = new Set<number>();
@@ -378,7 +380,7 @@ export async function nativeProjects(
       [ids, userId],
     ),
     pool.query(
-      `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,u.gallery_show_name,COALESCE(p.directory_visible AND p.show_surname AND p.consented_at IS NOT NULL,false) AS "surnameShared",COALESCE(p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL,false) AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
+      `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,COALESCE(p.directory_visible AND p.consented_at IS NOT NULL,false) AS "nameShared",COALESCE(p.directory_visible AND p.show_surname AND p.consented_at IS NOT NULL,false) AS "surnameShared",COALESCE(p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL,false) AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
       [ids],
     ),
     pool.query(
@@ -423,7 +425,10 @@ export async function nativeProjects(
       ...view,
       ...projectActions(project, ownMember, editionStatus !== "closed", phase),
       ...winnersFor(winnerRows, id),
-      members: visibleMembers(members.rows, id, privateView),
+      members: visibleMembers(members.rows, id, {
+        privateView,
+        named: privateView || (!gallery && (inScope || inspectable.has(id))),
+      }),
       challenges: visibleChallenges(challenges.rows, id, {
         open: privateView || (!gallery && inspectable.has(id)),
       }),
@@ -534,16 +539,19 @@ function winnersFor(winnerRows: Row[], id: number) {
   return winners.length ? { winners } : {};
 }
 
-function visibleMembers(rows: Row[], id: number, privateView: boolean) {
+function visibleMembers(
+  rows: Row[],
+  id: number,
+  { privateView, named }: { privateView: boolean; named: boolean },
+) {
   return rows
     .filter((m) => m.repo_id === id && (privateView || m.status === "active"))
     .map((m) => ({
       userId: m.userId,
-      name: privateView || m.gallery_show_name ? m.name : null,
-      // H18: the public profile's surname setting applies in the gallery too.
+      // H18: the public profile decides the name, the surname and the photo.
+      name: named || m.nameShared ? m.name : null,
       surname: privateView || m.surnameShared ? m.surname : null,
       status: m.status,
-      // H18: so does its photo setting.
       photoUrl:
         m.photoShared && m.photo_key
           ? `/api/public/projects/${id}/members/${m.userId}/photo`

@@ -1,5 +1,6 @@
 import { projectCreationHold } from "@hackos/shared/event-dates";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { withReadAt } from "@hackos/shared/queue-ladder";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Platform, View } from "react-native";
@@ -40,6 +41,7 @@ import {
   winsOf,
 } from "@/lib/projects";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useWaitClock } from "@/lib/use-wait-clock";
 import { colors, space } from "@/theme";
 
 function isInQueue({ status }: ProjectQueueEntry) {
@@ -73,6 +75,7 @@ function useCreationHoldText(held: boolean): string | null {
 export function MyProjectsScreen() {
   const navigation = useNavigation();
   const { t, language } = useLocale();
+  const at = useWaitClock();
   const router = useRouter();
   const { me } = useMeContext();
   const cachePrefix = `user:${me?.id ?? "unknown"}`;
@@ -88,7 +91,7 @@ export function MyProjectsScreen() {
   // Shares My queue's cache entry, so either screen warms the other offline.
   const fetchQueue = useCallback(async () => {
     const entries = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
-    return Array.isArray(entries) ? entries : [];
+    return Array.isArray(entries) ? withReadAt(entries) : [];
   }, []);
   const options = { enabled: me !== null, backgroundRevalidationMs: 0, cacheFirst: true };
   const mine = useCachedApi(`${cachePrefix}:projects`, fetchProjects, options);
@@ -189,8 +192,8 @@ export function MyProjectsScreen() {
         title:
           project.challenges.find((item) => queueEntryOf([entry], project.id, item))?.title ??
           entry.challengeTitle,
-        label: queueStatusOf(place, t).label,
-        place: queuePlaceOf(place, t),
+        label: queueStatusOf(place, at, t).label,
+        place: queuePlaceOf(place, at, t),
       };
     });
     const queued = new Set(
