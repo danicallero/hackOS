@@ -135,7 +135,7 @@ describe("audience-aware schedule feed (H59)", () => {
   });
 
   it("holders of the Sponsor role get the contact note and coordinators of sponsor items, never the staff notes", async () => {
-    const sponsorRole = await createRole([], { name: "Sponsor", isSeeded: true });
+    const sponsorRole = await createRole([], { name: "Partners", seedKey: "sponsor" });
     const rep = await holder(sponsorRole);
     const sponsorItem = await createItem({
       title: "Sponsor reception",

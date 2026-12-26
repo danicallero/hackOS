@@ -13,10 +13,10 @@ key + same body = same response, no second write or delivery).
 
 | Constant | String | Grants | Seeded on |
 | --- | --- | --- | --- |
-| `HELPDESK_OFFER` | `helpdesk:offer` | Own helper profile and availability; helper inbox; claim/release/resolve | Mentor, Sponsor, Organizer, Day Staff, Event Director |
-| `HELPDESK_REQUEST` | `helpdesk:request` | Browse helpers; create, follow and cancel own requests | Participant, Event Director |
-| `HELPDESK_COVERAGE` | `helpdesk:coverage` | Coverage view (H67) | Organizer, Event Director |
-| `HELPDESK_MANAGE` | `helpdesk:manage` | Rename and merge categories; set the opening hours | Event Director |
+| `HELPDESK_OFFER` | `helpdesk:offer` | Own helper profile and availability; helper inbox; claim/release/resolve | Mentor, Sponsor, Organizer, Volunteer, Event Director |
+| `HELPDESK_REQUEST` | `helpdesk:request` | Browse helpers; create, follow and cancel own requests | Hacker, Event Director |
+| `HELPDESK_COVERAGE` | `helpdesk:coverage` | Coverage view (H67) | Organizer, Hacker Experience, Event Director |
+| `HELPDESK_MANAGE` | `helpdesk:manage` | Rename and merge categories; set the opening hours | Hacker Experience, Event Director |
 
 `*` passes every check. **Browsing** helpers needs any of `helpdesk:request`, `helpdesk:offer`,
 `helpdesk:coverage`. The category catalog (`GET /api/helpdesk/topics`)

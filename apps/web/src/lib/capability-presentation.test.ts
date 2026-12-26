@@ -7,6 +7,7 @@ import {
   capabilityGroups,
   capabilityTitle,
   filterCapabilityGroups,
+  roleSummary,
 } from "./capability-presentation";
 import type { MessageKey, Translate } from "./i18n";
 
@@ -32,6 +33,40 @@ describe("capability presentation", () => {
     expect(grouped.flatMap((group) => group.capabilities).sort()).toEqual(
       [...ALL_CAPABILITIES].sort(),
     );
+  });
+
+  describe("what a role can do", () => {
+    const t: Translate = (key, values) =>
+      Object.entries(values ?? {}).reduce(
+        (text, [name, value]) => text.replace(`{${name}}`, String(value)),
+        (en as Record<string, string>)[key] ?? "",
+      );
+    const all = ALL_CAPABILITIES.filter((capability) => capability !== "*");
+    const allow = (capabilities: readonly string[]) =>
+      capabilities.map((capability) => ({ capability, state: "allow" as const }));
+
+    it.each([
+      [["*"], "Everything"],
+      [all, "Everything"],
+      [all.filter((c) => c !== "audit:read"), "Everything except: read the audit log"],
+      [["queue:operate", "judge:panel"], "Judge projects, run the queue"],
+      [[], "No permissions"],
+      [["retired:capability"], "No permissions"],
+    ])("says %j as %s", (capabilities, expected) => {
+      expect(roleSummary(allow(capabilities), t)).toBe(expected);
+    });
+
+    it("tells what a role blocks apart from what it leaves unset", () => {
+      const summary = roleSummary(
+        [
+          { capability: "users:read", state: "allow" },
+          { capability: "users:write", state: "deny" },
+          { capability: "tv:control", state: "inherit" },
+        ],
+        t,
+      );
+      expect(summary).toBe("See profiles. Blocks: edit profiles");
+    });
   });
 
   it("finds capabilities by title or menu section, ignoring case and accents", () => {
