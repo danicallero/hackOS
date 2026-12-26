@@ -127,7 +127,7 @@ activities without an alert.
   every relevant activity, and the per-device opt-out is the escape hatch.
   Schedule `audiences` and `visibility` describe who may *read* an item and do
   not gate staff.
-- `scanned`: distinct active, non-anonymized people in `activity_logs`. As
+- `scanned`: distinct active people in `activity_logs`. As
   elsewhere for H54, these are split by `is_test_account`: a synthetic
   (review fixture) operator counts only synthetic subjects, and a real
   operator only real ones.

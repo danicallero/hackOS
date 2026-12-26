@@ -48,8 +48,7 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
          JOIN users u ON u.id = r.user_id
          WHERE t.token = $1 AND t.type = 'spot_confirmation'
            AND r.user_id = $2
-           AND lower(t.email) = lower(u.email) AND u.account_state = 'active'
-           AND u.anonymized_at IS NULL`,
+           AND lower(t.email) = lower(u.email) AND u.account_state = 'active'`,
         [req.body.token, req.userId],
       );
       return { status: rows[0]?.status ?? "other" };

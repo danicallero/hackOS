@@ -209,7 +209,7 @@ export async function applicationStatsMany(
         AND r.decision_sent_at IS NULL THEN r.decision_wave END AS wave, count(*)::int AS n
       FROM application_responses r JOIN users u ON u.id = r.user_id
       WHERE r.application_id = ANY($1::int[]) AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL AND u.is_test_account = false
+        AND u.is_test_account = false
       GROUP BY r.application_id, r.status, wave ORDER BY r.application_id, wave, r.status`,
       [ids],
     ),
@@ -224,14 +224,14 @@ export async function applicationStatsMany(
        count(*) FILTER (WHERE r.status = 'rejected')::int AS rejected
       FROM application_responses r JOIN users u ON u.id = r.user_id
       WHERE r.application_id = ANY($1::int[]) AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL AND u.is_test_account = false GROUP BY r.application_id`,
+        AND u.is_test_account = false GROUP BY r.application_id`,
       [ids],
     ),
     pool.query(
       `WITH responses AS (
       SELECT r.application_id, r.submitted_at, r.confirmed_at FROM application_responses r
       JOIN users u ON u.id = r.user_id WHERE r.application_id = ANY($1::int[])
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        AND u.account_state = 'active' AND u.is_test_account = false
     )
     SELECT application_id, 'submissions_by_day' AS kind, to_char(date_trunc('day', submitted_at), 'YYYY-MM-DD') AS bucket, count(*)::int AS n
       FROM responses WHERE submitted_at IS NOT NULL GROUP BY application_id, bucket
@@ -249,14 +249,14 @@ export async function applicationStatsMany(
       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (confirmed_at - decision_sent_at)) / 3600.0) AS median_hours
       FROM application_responses r JOIN users u ON u.id = r.user_id
       WHERE r.application_id = ANY($1::int[]) AND r.confirmed_at IS NOT NULL AND r.decision_sent_at IS NOT NULL
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false GROUP BY r.application_id`,
+        AND u.account_state = 'active' AND u.is_test_account = false GROUP BY r.application_id`,
       [ids],
     ),
     pool.query(
       `SELECT r.application_id, u.shirt_size AS value, count(*)::int AS n
       FROM application_responses r JOIN users u ON u.id = r.user_id ${selected}
       WHERE r.application_id = ANY($1::int[]) AND u.shirt_size IS NOT NULL
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        AND u.account_state = 'active' AND u.is_test_account = false
       GROUP BY r.application_id, u.shirt_size ORDER BY n DESC`,
       [ids, filters],
     ),
@@ -265,7 +265,7 @@ export async function applicationStatsMany(
       FROM application_responses r JOIN users u ON u.id = r.user_id ${selected}
       JOIN LATERAL unnest(u.food_intolerances) AS uid(id) ON true JOIN food_intolerances fi ON fi.id = uid.id
       WHERE r.application_id = ANY($1::int[]) AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL AND u.is_test_account = false
+        AND u.is_test_account = false
       GROUP BY r.application_id, fi.id, fi.label ORDER BY n DESC`,
       [ids, filters],
     ),
@@ -564,7 +564,7 @@ async function distributionBucketsMany(
          JOIN users u ON u.id = r.user_id
         WHERE (CASE WHEN f.statuses = '' THEN r.status::text <> 'draft'
                     ELSE r.status::text = ANY(string_to_array(f.statuses, ',')) END)
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+          AND u.account_state = 'active' AND u.is_test_account = false
      ), event_dates AS (
        SELECT COALESCE(
                 (ec.event_starts_at AT TIME ZONE ec.timezone)::date,

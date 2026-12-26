@@ -70,7 +70,7 @@ export async function lookupByUserId(userId: number, actorId?: number) {
       `SELECT CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
               email, dni, shirt_size
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
       [userId],
     ),
     pool.query(
@@ -221,7 +221,7 @@ async function findCurrentBadgeHolder(
   const r = await client.query(
     `SELECT id FROM users
       WHERE badge_id = $1 AND badge_event_key = current_edition()
-        AND account_state = 'active' AND anonymized_at IS NULL`,
+        AND account_state = 'active'`,
     [currentBadgeId],
   );
   if (!r.rows[0]) throw new NotFoundError("No user holds that badge");
@@ -245,7 +245,7 @@ export async function checkInUser(
       `SELECT id, badge_id, badge_event_key, badge_event_key = current_edition() AS badge_current,
               name, surname
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [input.userId],
     );
@@ -369,7 +369,7 @@ export async function rotateBadge(
       `SELECT id, badge_id, badge_event_key, badge_event_key = current_edition() AS badge_current,
               badge_assigned_at
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [userId],
     );
@@ -461,7 +461,7 @@ export async function removeBadge(actorId: number, input: { userId: number; reas
     const found = await client.query(
       `SELECT badge_id, badge_event_key, badge_event_key = current_edition() AS badge_current
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [input.userId],
     );

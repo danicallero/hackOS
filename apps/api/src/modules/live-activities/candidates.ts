@@ -150,7 +150,7 @@ async function readUserFacts(db: Queryable, userIds: number[]): Promise<Map<numb
               WHERE uec.user_id = u.id AND uec.capability = ANY($2::text[])) AS capabilities,
             EXISTS (SELECT 1 FROM user_event_access uea WHERE uea.user_id = u.id) AS event_access
        FROM users u
-      WHERE u.id = ANY($1::int[]) AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+      WHERE u.id = ANY($1::int[]) AND u.account_state = 'active'`,
     [userIds, GATE_CAPABILITIES],
   );
   for (const row of rows) {

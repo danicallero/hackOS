@@ -323,7 +323,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
       const { rows: userRows } = await client.query(
         `SELECT id, name, language FROM users
         WHERE id = ANY($1)
-          AND account_state = 'active' AND anonymized_at IS NULL`,
+          AND account_state = 'active'`,
         [memberIds],
       );
       const people = new Map<number, NotifiedPerson>(
@@ -357,7 +357,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
          FROM notification_preferences np
          JOIN users u ON u.id = np.user_id
         WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
           AND u.is_test_account = $2`,
         [QUEUE_STAFF_CATEGORY, fixtureMarker],
       );

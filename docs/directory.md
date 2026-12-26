@@ -281,7 +281,7 @@ Project names may appear while its other members stay hidden; members are
 never listed.
 
 A profile is shared only while it is visible, the person is in
-`user_event_access` (active, not anonymized, an event-access role) and is not
+`user_event_access` (active, with an event-access role) and is not
 a test account. The same rule decides whether a scan saves the person
 (`profile_not_shared` otherwise) and whether a saved entry shows its card.
 

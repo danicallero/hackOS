@@ -307,7 +307,7 @@ async function readTalkCompanies(enterpriseIds: number[]): Promise<TalkCompany[]
                              COALESCE(NULLIF(concat_ws(' ', u.name, u.surname), ''), u.email) AS name
                         FROM sponsors sp
                         JOIN users u ON u.id = sp.user_id
-                         AND u.account_state = 'active' AND u.anonymized_at IS NULL
+                         AND u.account_state = 'active'
                        WHERE sp.enterprise_id = e.id) r), '[]'::jsonb) AS representatives
        FROM enterprises e
       WHERE e.id = ANY($1::int[])
@@ -424,7 +424,7 @@ async function assertOwnSpeakers(
   if (!requested?.length) return;
   const { rows } = await client.query<{ user_id: number }>(
     `SELECT s.user_id FROM sponsors s
-       JOIN users u ON u.id = s.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL
+       JOIN users u ON u.id = s.user_id AND u.account_state = 'active'
       WHERE s.enterprise_id = $1`,
     [enterpriseId],
   );
