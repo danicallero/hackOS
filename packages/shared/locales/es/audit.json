@@ -458,7 +458,12 @@
     "event_config": {
       "onboarding.config_updated": "{actor} cambió los pasos del registro inicial",
       "update": "{actor} cambió el idioma de las pantallas",
-      "updated": "{actor} cambió los ajustes del evento"
+      "updated": "{actor} cambió los ajustes del evento",
+      "tv_mode_changed": "{actor} cambió lo que sale en las pantallas",
+      "tv_blocks_changed": "{actor} cambió los bloques de la vista en directo de las pantallas"
+    },
+    "translation": {
+      "reviewed": "{actor} dio por buenas unas traducciones"
     },
     "tv_slot": {
       "any": "{actor} cambió lo que sale en las pantallas"
@@ -539,6 +544,9 @@
     },
     "project_export": {
       "export": "{actor} exportó los proyectos"
+    },
+    "audit_export": {
+      "export": "{actor} exportó el registro de auditoría"
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportó los códigos de los stands"
@@ -690,6 +698,11 @@
     "unknown": "Alguien sin identificar"
   },
   "join": {
+    "given": "dio {names}",
+    "taken": "quitó {names}",
+    "denied": "denegó {names}",
+    "freed": "dejó de denegar {names}",
+    "same": "sin cambiar nada",
     "changes": "{sentence}: {fields}",
     "change": "{field}, de {before} a {after}",
     "set": "{field}, {after}",
@@ -967,6 +980,8 @@
     "enterpriseCount": "Empresas",
     "updated": "Actividades que cambiaron",
     "steps": "Pasos",
+    "mode": "Vista",
+    "languages": "Idiomas",
     "campaignId": "Campaña",
     "objective": "Objetivo",
     "pieceId": "Pieza",
@@ -1081,6 +1096,13 @@
     "reduced": "resumen",
     "full": "completo",
     "negative": "para fondo oscuro",
+    "rooms": "salas",
+    "schedule": "horario",
+    "sponsors": "patrocinadores",
+    "wifi": "wifi",
+    "live": "en directo",
+    "github": "actividad en GitHub",
+    "connections": "grafo de conexiones",
     "archived": "archivado"
   },
   "plain": {

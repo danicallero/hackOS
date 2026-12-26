@@ -2,6 +2,9 @@
 export const mockScheduleMe: { id: number; capabilities: string[] } = { id: 1, capabilities: [] };
 
 /** H48: shared by the schedule list suites. Import it before the screen. */
+jest.mock("@/components/saved-translation-review", () => ({
+  useSavedTranslationReview: () => ({ offer: jest.fn(), review: null }),
+}));
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
