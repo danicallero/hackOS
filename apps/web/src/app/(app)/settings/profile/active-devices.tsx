@@ -20,6 +20,7 @@ import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { authClient } from "@/lib/auth-client";
 import { formatEventDate } from "@/lib/datetime";
+import { deviceName } from "@/lib/device-name";
 import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -28,39 +29,6 @@ interface DeviceSession {
   token: string;
   userAgent?: string | null;
   updatedAt: Date | string;
-}
-
-// `hackOS/42 (iPhone 15 Pro; iOS 18.1)` (apps/mobile/lib/client-build.ts); older builds send the
-// platform default.
-const APP_USER_AGENT = /^hackOS(?:\/\S+)? \(([^;)]+)/;
-
-export function deviceName(userAgent: string | null | undefined): string {
-  if (!userAgent) return "";
-  const appModel = APP_USER_AGENT.exec(userAgent)?.[1]?.trim();
-  if (appModel) return `hackOS app, ${appModel}`;
-  const browser = /Edg\//.test(userAgent)
-    ? "Edge"
-    : /Firefox\//.test(userAgent)
-      ? "Firefox"
-      : /Chrome\//.test(userAgent)
-        ? "Chrome"
-        : /Safari\//.test(userAgent)
-          ? "Safari"
-          : /Expo|okhttp|CFNetwork/i.test(userAgent)
-            ? "hackOS app"
-            : "";
-  const os = /iPhone|iPad|iOS/.test(userAgent)
-    ? "iOS"
-    : /Android/.test(userAgent)
-      ? "Android"
-      : /Mac OS X|Macintosh/.test(userAgent)
-        ? "macOS"
-        : /Windows/.test(userAgent)
-          ? "Windows"
-          : /Linux/.test(userAgent)
-            ? "Linux"
-            : "";
-  return [browser, os].filter(Boolean).join(", ");
 }
 
 const isMobile = (userAgent: string | null | undefined) =>
@@ -97,7 +65,7 @@ export function ActiveDevices() {
 
   async function revoke(revocation: Revocation, withPassword?: string) {
     if (withPassword === "") {
-      setPasswordError(t("accountRemovalPasswordRequired"));
+      setPasswordError(t("currentPasswordRequired"));
       return;
     }
     setBusy(true);
@@ -114,9 +82,9 @@ export function ActiveDevices() {
       if (reason === "session_revoke_reauthentication_required") {
         setReauth(revocation);
         setReauthOpen(true);
-        if (withPassword !== undefined) setPasswordError(t("accountRemovalPasswordRequired"));
+        if (withPassword !== undefined) setPasswordError(t("currentPasswordRequired"));
       } else if (reason === "session_revoke_reauthentication_invalid") {
-        setPasswordError(t("accountRemovalPasswordInvalid"));
+        setPasswordError(t("currentPasswordIncorrect"));
       } else {
         closeReauth();
         toast.error(failureReason(error, t), t("couldNotSignOutDevice"));

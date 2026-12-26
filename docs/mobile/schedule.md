@@ -27,7 +27,8 @@ linked companies (no speakers, no pictures). On compact single-pane screens,
 small dots use the leading color of the activity's detail gradient, replacing
 the rail icons, and its gaps narrow to give the
 cards more horizontal room while keeping the times separate. The time column
-grows with text size so repeated hours stay legible. At accessibility text sizes
+comes from `timeColumnWidth` (`lib/time-column.ts`), which fits the widest label of
+the phone's clock ("12:30 AM") and grows with text size (#2002). At accessibility text sizes
 the card takes the full width, with the category icon, the bell and the times
 above the title, and the timeline is not drawn (#1914). The list rests below the
 transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
@@ -40,8 +41,8 @@ filled/accent means on, outline/grey off.
 The header branches on
 `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
 a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
-own Stack so `navigation.setOptions` can drive one) with a compact
-left-aligned title, `HeaderActions` for the Notifications bell (unread
+own Stack so `navigation.setOptions` can drive one) beside the title the page draws
+([page titles](./ui.md#page-titles)), with `HeaderActions` for the Notifications bell (unread
 count badge, `lib/use-unread-notifications.ts`) and the filter —
 real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
 on its own, no manual divider or shadow to get wrong — and Apple's own
@@ -50,12 +51,8 @@ expand/collapse animation and Cancel affordance). On Mac, the same toolbar
 position opens a focused field above the list and changes to Close. Closing
 clears the query. This avoids activating the UIKit search controller that
 crashes there. Everywhere else (iOS
-<26, Android) the shared `LegacyScreenHeader` from
-`components/native-ui.tsx` renders the original hand-rolled header in the
-screen body instead: a title row with a glass bell+filter pill and a
-separate glass search button that swaps the row for an inline text field
-with a Cancel button. People Finder reuses the same component
-so the fallback search transition and 44-point hit targets stay identical.
+<26, Android) `TitledPage` draws the bell, the filter and the search as circles in the page's own
+bar, and the magnifier swaps them for a field with Cancel.
 
 The filter is the shared one (`useScheduleFilterMenu` in `components/schedule-filter-menu.ts`, `docs/mobile/ui.md` § Filters): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
 
@@ -109,8 +106,11 @@ The native pickers only speak the phone's zone, so `DateTimeField` feeds them
 the event wall clock as device-local fields (`toPickerDate`) and converts the
 result back (`fromPickerDate`); props and callbacks stay real instants. A
 terse zone name (e.g. "CEST") follows a time only when the zone differs from
-the phone's. Not yet converted: scan logs, scanner confirmations and sync
-queue timestamps, which describe when something happened on this device.
+the phone's. RSVP days and deadlines, inbox and announcement dates, the
+team queue history and the Android live activity follow it too. Not yet
+converted: scan logs, scanner confirmations, sync queue timestamps and the last
+scan in Statistics, which describe when something happened on this device; only
+those screens use `formatDeviceClock` (`pnpm check:patterns`).
 
 ## Activity detail
 
@@ -179,10 +179,11 @@ other matches (closest names first) and Add, in the same list and a pull away wh
 list allows it (coordinators), a typed name that has no account is added from the same sheet.
 
 The language menu switches title, location and description together. Title and description are required in
-only one language: when the editor's own language is blank,
+only one language: when the language the form opened in is blank,
 `prepareScheduleSubmission`
 (`lib/schedule-save.ts`) promotes the first filled translation and sends its
-`titleLanguage`. A failed save shows the localized reason
+`titleLanguage`, which every save carries. The menu also moves a text to the
+language it is really in, or swaps it with the text already there. A failed save shows the localized reason
 (`scheduleSaveError`: business/validation errors from the API, the
 connection message only when the request never got a response) in a banner
 at the top of the form, scrolled into view.
@@ -202,7 +203,8 @@ a scroll begun there is never offered to the row gesture in the first place.
 Reminder writes use one serialized optimistic
 queue: individual last-item category promotion is included in the same PUT,
 and committed preference snapshots update mounted caches without triggering
-inbox/unread reloads. Covered by `test/ui/schedule-list.test.tsx`,
+inbox/unread reloads. A refused change takes back only itself. Covered by
+`lib/notification-preference-writes.test.ts`, `test/ui/schedule-list.test.tsx`,
 `test/ui/schedule-swipe-row.test.tsx`, and `lib/notification-events.test.ts`.
 
 The activity and announcement editors use the same iOS native sheet

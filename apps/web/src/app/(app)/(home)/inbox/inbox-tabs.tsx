@@ -8,6 +8,7 @@ import {
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
@@ -53,6 +54,7 @@ import {
   STATIC_CATEGORIES,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
@@ -105,11 +107,11 @@ const HIDDEN_PAYLOAD_KEYS = new Set([
   "language",
 ]);
 
-function messageSubject(item: InboxItem, t: Translate): string {
+function messageSubject(item: InboxItem, t: Translate, language: Language): string {
   return (
     payloadField(item.payload, "subject") ??
     payloadField(item.payload, "title") ??
-    categoryLabel(item.category, [], t)
+    categoryLabel(item.category, [], t, language)
   );
 }
 
@@ -134,6 +136,7 @@ function categoryLabel(
   category: string,
   scheduleItems: PublicScheduleItem[],
   t: Translate,
+  language: Language,
 ): string {
   const labels = categoryLabelMap(t);
   if (labels[category]) return labels[category];
@@ -144,7 +147,9 @@ function categoryLabel(
   if (category.startsWith("schedule:")) {
     const id = Number(category.slice("schedule:".length));
     const item = scheduleItems.find((i) => i.id === id);
-    return item ? t("activityLabel", { title: item.title }) : t("activityUnavailable", { id });
+    return item
+      ? t("activityLabel", { title: resolveScheduleText(item, language).title })
+      : t("activityUnavailable", { id });
   }
   return category;
 }
@@ -238,7 +243,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
         <ul className="divide-y divide-border">
           {items.map((item) => {
             const unread = !item.read_at;
-            const subject = messageSubject(item, t);
+            const subject = messageSubject(item, t, language);
             const body = payloadField(item.payload, "body");
             const helpRequestId =
               item.category === "helpdesk" && item.payload && typeof item.payload === "object"
@@ -351,7 +356,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
               setDeleting(null);
             }
           }}
-          title={t("deleteThisNotification", { subject: messageSubject(deleted, t) })}
+          title={t("deleteThisNotification", { subject: messageSubject(deleted, t, language) })}
           description={t("deleteNotificationDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
@@ -397,7 +402,7 @@ export function PreferencesTab() {
     } catch (err) {
       setLoadError(err);
       toast.error(
-        apiErrorText(err, t, t("couldNotLoadPreferencesToast")),
+        apiErrorText(err, t, t("couldNotLoadPreferences")),
         t("toastNotificationSettings"),
       );
     } finally {
@@ -512,7 +517,7 @@ export function PreferencesTab() {
   if (!prefs) {
     return (
       <PageState
-        title={t("couldNotLoadPreferencesTitle")}
+        title={t("couldNotLoadPreferences")}
         description={apiErrorText(loadError, t, t("couldNotLoadPreferencesDesc"))}
         error={loadError}
         onRetry={() => load()}
@@ -555,12 +560,12 @@ export function PreferencesTab() {
   const rows: { category: string; label: string; mandatory?: boolean }[] = [
     ...prefs.mandatoryCategories.map((category) => ({
       category,
-      label: categoryLabel(category, scheduleItems, t),
+      label: categoryLabel(category, scheduleItems, t, language),
       mandatory: true,
     })),
     ...STATIC_CATEGORIES.map((category) => ({
       category,
-      label: categoryLabel(category, scheduleItems, t),
+      label: categoryLabel(category, scheduleItems, t, language),
     })),
   ];
 
@@ -655,7 +660,7 @@ export function PreferencesTab() {
                     value=""
                     getId={(item) => item.id}
                     getLabel={(item) =>
-                      `${item.title} — ${formatEventDate(item.startsAt, language, "dateTime")}`
+                      `${resolveScheduleText(item, language).title} — ${formatEventDate(item.startsAt, language, "dateTime")}`
                     }
                     onChange={(id) => void addReminder(id)}
                     disabled={busy || pendingRemovalCount > 0}
@@ -695,7 +700,7 @@ export function PreferencesTab() {
           ) : (
             <ul className="divide-border divide-y">
               {enabledReminderCategories.map((category) => {
-                const label = categoryLabel(category, scheduleItems, t);
+                const label = categoryLabel(category, scheduleItems, t, language);
                 const removalState = removalStates[category];
                 return (
                   <li

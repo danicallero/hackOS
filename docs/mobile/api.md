@@ -7,15 +7,18 @@ Module map: [`api-reference.md`](../api-reference.md).
 The current schema uses the independent `roles.event_access`
 flag, its `role_seed_defaults` snapshot, and the `user_event_access` canonical
 read projection. A user is entitled only when
-their account is active and non-anonymized and at least one assigned,
+their account is active and at least one assigned,
 non-deleted role has the flag enabled; visibility and capabilities do not
 change that result. The schema includes the role, user, ticket, and wallet-pass
 state needed to keep already-approved app builds working. `push_tokens` is
-defined in the consolidated baseline and is now also written via the route
+defined in the consolidated baseline and written through the route
 below.
 
 ## Endpoints and hooks
 
+- Requests with a JSON body go through `apiMutation` (`lib/api-mutation.ts`), or spread `jsonBody`
+into `apiFetch`'s options when they need more, such as an `Idempotency-Key`. What a `catch` receives
+becomes an `Error` with `toError` (`lib/to-error.ts`). `pnpm check:patterns` rejects other copies.
 - `POST /api/me/push-tokens` (`apps/api/src/modules/notifications/routes/push-tokens.ts`)
 — upserts the caller's Expo push token; re-registering the same
 token (app restart, re-login) reassigns it rather than duplicating rows.
@@ -105,8 +108,7 @@ recomputing from the full roster snapshot on every refresh. The scanner
 home screen (`components/general-scanner-screen.tsx`) also opens the
 logical logistics scope in the shared `/api/realtime/stream` transport
 (`lib/server-events.ts#startLogisticsEventStream`) and refetches on any
-`LOGISTICS_ACCREDITED`/`LOGISTICS_PRESENCE_SCAN`/`LOGISTICS_ACTIVITY_SCAN`/
-`LOGISTICS_MEAL_SCAN_BATCH` event, so one device's scan updates every other
+`LOGISTICS_ACCREDITED`/`LOGISTICS_PRESENCE_SCAN`/`LOGISTICS_ACTIVITY_SCAN` event, so one device's scan updates every other
 device's tiles within about a second without polling. If the request fails,
 the previous server counts are discarded and the screen falls back to
 computing the same three numbers from the local SQLite roster — an approximation, since a stale snapshot's
@@ -124,4 +126,4 @@ reuse the persisted local scan id as the `Idempotency-Key` on every retry
 (`lib/scanner-model.ts`), so a first execution interrupted by a dropped connection or restart can be retried.
 A 5xx from the first execution is never persisted as the replayed
 result either (`idempotencyOnSend` releases the record instead of
-storing it) .
+storing it).

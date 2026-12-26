@@ -22,13 +22,15 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { enqueueAllChallengeQueues, getAllRoomViews, type RoomView } from "@/lib/queue";
+import { generateAllQueues, getAllRoomViews, type RoomView } from "@/lib/queue";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import type { SseEnvelope } from "@/lib/use-event-source";
+import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
+import { JudgingPlanPanel } from "./plan/judging-plan-panel";
 import { queueOperationsAccess } from "./queue-access";
 import { QueuesPanel } from "./queues-panel";
 import { TeamQueueSearch } from "./team-queue-search";
@@ -54,13 +56,14 @@ export default function QueueOperationsPage() {
   // A queue no room serves is only reachable from the queues view.
   const { tab: requestedTab, navItem } = useUrlTab({
     values: canAdmin
-      ? (["rooms", "queues", "configuration"] as const)
+      ? (["rooms", "queues", "plan", "configuration"] as const)
       : (["rooms", "queues"] as const),
     defaultValue: defaultTab,
   });
   const tab = canViewRooms ? requestedTab : "queues";
-  const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
+  const [actionHostNode, setActionHostNode] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [generations, setGenerations] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
   const [storedArrivalHints, setArrivalHints] = usePersistedState<boolean | 0 | 1>(
@@ -120,11 +123,15 @@ export default function QueueOperationsPage() {
   const onGenerate = useCallback(async () => {
     setBusy(true);
     try {
-      const result = await enqueueAllChallengeQueues();
+      const result = await generateAllQueues();
       toast.success(
-        t("queuesGenerated", { inserted: result.inserted, challenges: result.challenges.length }),
+        t("queuesGenerated", {
+          inserted: result.inserted + result.revived,
+          challenges: result.challenges.length,
+        }),
         { compactTitle: t("generateQueues") },
       );
+      setGenerations((count) => count + 1);
       void roomViews.refetch();
     } catch (err) {
       showErrorToast(err, t("couldNotGenerateQueues"), { compactTitle: t("generateQueues") });
@@ -181,8 +188,9 @@ export default function QueueOperationsPage() {
     />
   );
 
-  const roomCreateHost = canAdmin && tab === "configuration" && (
-    <div ref={setRoomActionHost} className="contents" />
+  const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
+  const actionHost = canAdmin && (tab === "configuration" || tab === "plan") && (
+    <div ref={setActionHostNode} className="contents" />
   );
 
   return (
@@ -196,7 +204,12 @@ export default function QueueOperationsPage() {
               items={[
                 navItem("rooms", t("allRoomsOverview")),
                 navItem("queues", t("judgingQueues")),
-                ...(canAdmin ? [navItem("configuration", t("roomConfigurationTitle"))] : []),
+                ...(canAdmin
+                  ? [
+                      navItem("plan", t("judgingPlanTab")),
+                      navItem("configuration", t("roomConfigurationTitle")),
+                    ]
+                  : []),
               ]}
             />
           )
@@ -205,14 +218,17 @@ export default function QueueOperationsPage() {
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
           ) : (
-            roomCreateHost
+            actionHost
           )
         }
         secondaryActions={
-          (tab === "queues" || canExport) && (
+          (tab === "queues" || canExport || showAllRoomsMenu) && (
             <>
               {tab === "queues" && searchToggle}
               {canExport && <JudgingExportPanel />}
+              {showAllRoomsMenu && (
+                <AllRoomsMenu rooms={rooms} onChanged={() => void roomViews.refetch()} />
+              )}
             </>
           )
         }
@@ -253,9 +269,10 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && <QueuesPanel />}
+      {tab === "queues" && <QueuesPanel canAdmin={canAdmin} revision={generations} />}
+      {canAdmin && tab === "plan" && <JudgingPlanPanel actionHost={actionHostNode} />}
       {canAdmin && tab === "configuration" && (
-        <RoomManagement embedded actionHost={roomActionHost} />
+        <RoomManagement embedded actionHost={actionHostNode} />
       )}
     </PageLayout>
   );

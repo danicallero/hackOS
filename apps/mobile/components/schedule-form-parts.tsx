@@ -1,3 +1,4 @@
+import { joinNames } from "@hackos/shared/intl";
 import type { Language } from "@hackos/shared/locale";
 import {
   continueList,
@@ -158,6 +159,7 @@ export function MenuOptionRow({
         style={{ flex: 1 }}
         trailing={
           <MenuView
+            accessibilityLabel={`${label}, ${value}`}
             actions={actions}
             onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
           >
@@ -369,7 +371,10 @@ export function EditorScreen({
   );
 }
 
+/** H50: the one language control of a multilingual field; it says which field and what is missing. */
 export function LanguageMenu({
+  field,
+  missing,
   current,
   onSelect,
   onTranslate,
@@ -377,7 +382,12 @@ export function LanguageMenu({
   translateLabel,
   translateEnabled,
   tag,
+  move,
 }: {
+  /** The field it sits beside, for screen readers: the same menu appears in several. */
+  field: string;
+  /** Languages this field still lacks. */
+  missing: Language[];
   current: Language;
   onSelect: (language: Language) => void;
   onTranslate?: () => void;
@@ -386,9 +396,21 @@ export function LanguageMenu({
   translateLabel: string;
   translateEnabled: boolean;
   tag: (language: Language) => string;
+  /** Files the text under the language it is really in; with text already there, both swap. */
+  move: { written: Language[]; onMove: (to: Language) => void };
 }) {
   const ink = useInk();
-  const { t } = useLocale();
+  const { t, language: reader } = useLocale();
+  // Inside a sentence only English writes a language with a capital.
+  const inSentence = (language: Language) =>
+    reader === "en" ? tag(language) : tag(language).toLowerCase();
+  const label = [
+    field,
+    `${t("scheduleWritingLanguage")}: ${tag(current)}`,
+    ...(missing.length > 0
+      ? [t("missingInLanguages", { languages: joinNames(reader, missing.map(inSentence)) })]
+      : []),
+  ].join(", ");
   return (
     <View style={{ alignItems: "center", flexDirection: "row" }}>
       {onTranslate && modified ? (
@@ -396,15 +418,18 @@ export function LanguageMenu({
           icon="sparkles"
           iconSize={20}
           tintColor={ink.secondaryLabel}
-          accessibilityLabel={translateLabel}
+          accessibilityLabel={`${translateLabel}, ${field}`}
           onPress={onTranslate}
         />
       ) : null}
       <MenuView
+        accessibilityLabel={label}
         actions={[
           ...FORM_LANGUAGES.map((language) => ({
             id: language,
-            title: tag(language),
+            title: missing.includes(language)
+              ? t("languageMissing", { language: tag(language) })
+              : tag(language),
             state: current === language ? ("on" as const) : ("off" as const),
           })),
           ...(onTranslate
@@ -417,14 +442,27 @@ export function LanguageMenu({
                 },
               ]
             : []),
+          ...(move.written.includes(current)
+            ? FORM_LANGUAGES.filter((language) => language !== current).map((language) => ({
+                id: `move-${language}`,
+                title: t(
+                  move.written.includes(language) ? "swapTextWithLanguage" : "textIsInLanguage",
+                  { language: inSentence(language) },
+                ),
+                image: "arrow.left.arrow.right" as const,
+              }))
+            : []),
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (nativeEvent.event === "translate") onTranslate?.();
-          else onSelect(nativeEvent.event as Language);
+          const { event } = nativeEvent;
+          const target = FORM_LANGUAGES.find((language) => event === `move-${language}`);
+          if (target) move.onMove(target);
+          else if (event === "translate") onTranslate?.();
+          else onSelect(event as Language);
         }}
       >
         <View
-          accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
+          accessibilityLabel={label}
           accessibilityRole="button"
           style={{ alignItems: "center", flexDirection: "row", gap: space.xs, minHeight: 44 }}
         >
@@ -437,6 +475,17 @@ export function LanguageMenu({
           <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
             {languageCode(current)}
           </Text>
+          {missing.length > 0 ? (
+            <View
+              testID="missing-languages"
+              style={{
+                backgroundColor: ink.label,
+                borderRadius: radius.full,
+                height: 6,
+                width: 6,
+              }}
+            />
+          ) : null}
         </View>
       </MenuView>
     </View>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { washSurface } from "@/components/activity-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
@@ -6,6 +6,7 @@ import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors, isAccessibilityTextSize, pressed, radius, space, type } from "@/theme";
+import { rowShare } from "@/theme/row-share";
 
 const TILE_HEIGHT = 68;
 
@@ -45,13 +46,11 @@ export function ActionTile({
 }: ActionTileProps) {
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  // Only side by side do tiles share a height; stacked, it would leave them none.
-  const fill = stacked ? undefined : { flex: 1 };
   const card = ink.scheme ? ink.card : (washSurface ?? ink.card);
   const plain = destructive ? ink.destructive : ink.label;
   const foreground = primary ? colors.primaryActionText : plain;
   return (
-    <View style={fill}>
+    <View style={rowShare(!stacked)}>
       <PressableFeedback
         feedback="scale"
         haptic="light"
@@ -61,12 +60,12 @@ export function ActionTile({
         disabled={disabled || busy}
         focusRadius={radius.container}
         onPress={onPress}
-        style={fill}
+        style={{ flexGrow: 1 }}
       >
         <View
           testID="tile-surface"
           style={{
-            ...fill,
+            flexGrow: 1,
             alignItems: "center",
             backgroundColor: primary ? colors.primaryAction : card,
             borderCurve: "continuous",
@@ -111,6 +110,8 @@ export function ActionTile({
 /** One under another at accessibility text sizes, where a third of the width breaks a word. */
 export function ActionTiles({ children }: { children: ReactNode }) {
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  // An empty row would still take the gap of the page on both sides.
+  if (!Children.toArray(children).length) return null;
   return (
     <View style={{ flexDirection: stacked ? "column" : "row", gap: space.sm }}>{children}</View>
   );

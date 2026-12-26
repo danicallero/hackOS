@@ -1,6 +1,7 @@
 "use client";
 
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { nextToCall } from "@hackos/shared/queue-ladder";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
@@ -236,7 +237,8 @@ function GroupBlock({
   const lines = Array.from({ length: Math.ceil(group.rooms.length / span) }, (_, index) =>
     group.rooms.slice(index * span, (index + 1) * span),
   );
-  const next = group.rooms[0]?.next[0];
+  const now = useNow(5_000);
+  const next = nextToCall(group.rooms[0]?.next ?? [], now);
   const challenge = group.challenge;
   return (
     <article

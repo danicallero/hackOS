@@ -8,6 +8,7 @@ import {
   STAT_PRIMARY_TYPE,
   type StatBlockLayout,
 } from "@/theme/layout-screens";
+import { rowShare } from "@/theme/row-share";
 
 export interface ScannerStat {
   label: string;
@@ -40,10 +41,9 @@ export function ScannerStatBlock({
         flexDirection: row ? "row" : "column",
         gap: compact ? 12 : row ? 16 : 24,
         paddingBottom: compact ? 8 : 24,
-        paddingTop: compact ? 8 : 20,
       }}
     >
-      <View style={{ flex: row ? 1 : undefined, gap: 4 }}>
+      <View style={{ ...rowShare(row), gap: 4 }}>
         <Text
           selectable
           maxFontSizeMultiplier={cap}
@@ -63,12 +63,12 @@ export function ScannerStatBlock({
           {primary.label}
         </Text>
       </View>
-      <View style={{ flex: row ? 2 : undefined, flexDirection: list ? "column" : "row", gap: 16 }}>
+      <View style={{ ...rowShare(row, 2), flexDirection: list ? "column" : "row", gap: 16 }}>
         {secondary.map((stat) => (
           <View
             key={stat.label}
             style={{
-              flex: list ? undefined : 1,
+              ...rowShare(!list),
               gap: 5,
               ...(stat.divider && !list
                 ? { borderLeftColor: colors.separator, borderLeftWidth: 1, paddingLeft: 16 }

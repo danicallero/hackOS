@@ -11,8 +11,8 @@ import {
   filterMenuBarItem,
   type PaneBarMenuAction,
   type PaneBarSubmenu,
+  type QueueBadge,
 } from "@/lib/pane-header-items";
-import { screenTitleElement } from "@/lib/screen-header-options";
 import { space } from "@/theme";
 
 export type HeaderIcon = Extract<SymbolViewProps["name"], string>;
@@ -27,7 +27,7 @@ export interface HeaderButton {
   prominent?: boolean;
   selected?: boolean;
   tint?: ColorValue;
-  badge?: string;
+  badge?: string | QueueBadge;
   /** Its own circle, not one capsule with its neighbours. */
   separate?: boolean;
   /** Measured by a hint or a card that opens from the button; native bar items have no view. */
@@ -49,7 +49,7 @@ export interface HeaderFilter {
   filter: Pick<FilterMenuProps, "accessibilityLabel" | "active" | "items" | "onSelect">;
 }
 
-/** iOS cannot put it in the bar's overflow menu: a control that does not fit is lost (#1989). */
+/** iOS cannot put it in the bar's overflow menu: a control that does not fit is lost (#1989, #1997). */
 export interface HeaderControl {
   id: string;
   control: ReactElement;
@@ -97,8 +97,8 @@ function filterRow(row: PaneBarMenuAction | PaneBarSubmenu, index: number): Reac
   );
 }
 
-function toolbarFilter({ items: rows, ...rest }: HeaderFilter["filter"]) {
-  const { accessibilityLabel, icon, label, menu, tintColor } = filterMenuBarItem({ ...rest, rows });
+function toolbarFilter(filter: HeaderFilter["filter"]) {
+  const { accessibilityLabel, icon, label, menu, tintColor } = filterMenuBarItem(filter);
   return (
     <Stack.Toolbar.Menu
       key={label}
@@ -154,9 +154,14 @@ function toolbarItem(action: ShownAction, index: number) {
       variant={variant}
     >
       <Stack.Toolbar.Label>{action.label}</Stack.Toolbar.Label>
-      {action.badge ? <Stack.Toolbar.Badge>{action.badge}</Stack.Toolbar.Badge> : null}
+      {action.badge ? toolbarBadge(action.badge) : null}
     </Stack.Toolbar.Button>
   );
+}
+
+function toolbarBadge(badge: string | QueueBadge) {
+  if (typeof badge === "string") return <Stack.Toolbar.Badge>{badge}</Stack.Toolbar.Badge>;
+  return <Stack.Toolbar.Badge style={badge.style}>{badge.value}</Stack.Toolbar.Badge>;
 }
 
 function toolbarItems(actions: ShownAction[]) {
@@ -257,9 +262,4 @@ export function HeaderActions({ left, right }: { left?: HeaderAction[]; right?: 
       ) : null}
     </>
   );
-}
-
-/** H55: the title of a top-level screen, leading on the bar without a capsule behind it. */
-export function headerTitle(title: string): HeaderControl {
-  return { id: "title", control: screenTitleElement(title, { inPane: false, numberOfLines: 1 }) };
 }

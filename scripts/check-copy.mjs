@@ -9,7 +9,7 @@ import ts from "typescript";
  */
 
 const LANGS = ["en", "es", "gl"];
-const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions"];
+const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions", "audit"];
 const LOCALES_DIR = "packages/shared/locales";
 
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
@@ -116,6 +116,7 @@ function flatten(obj, prefix = "") {
 
 const failures = [];
 const namespaceKeys = {};
+const namespaceTexts = {};
 
 for (const ns of NAMESPACES) {
   const flattened = {};
@@ -126,6 +127,7 @@ for (const ns of NAMESPACES) {
 
   const allKeys = new Set(LANGS.flatMap((lang) => Object.keys(flattened[lang])));
   namespaceKeys[ns] = allKeys;
+  namespaceTexts[ns] = flattened;
   for (const key of allKeys) {
     const missing = LANGS.filter((lang) => !(key in flattened[lang]));
     if (missing.length > 0) {
@@ -169,20 +171,15 @@ for (const ns of NAMESPACES) {
 // apps/mobile (see apps/web/src/lib/i18n.ts and apps/mobile/lib/i18n.tsx).
 // Catches typos/wrong-namespace keys that pass the internal-consistency
 // check above but only fail at runtime as a raw key literal (#459).
-const SKIP_DIRS = new Set([
-  "node_modules",
-  ".next",
-  ".expo",
-  "dist",
-  "build",
-  "coverage",
-  ".turbo",
-]);
+const SKIP_DIRS = new Set(["node_modules", ".next", ".expo", "dist", "build", ".turbo"]);
 const SOURCE_EXTS = new Set([".ts", ".tsx"]);
 
 function walk(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    if (SKIP_DIRS.has(entry)) continue;
+  const entries = readdirSync(dir);
+  for (const entry of entries) {
+    // A test coverage report sits next to package.json; elsewhere "coverage" is a page.
+    if (SKIP_DIRS.has(entry) || (entry === "coverage" && entries.includes("package.json")))
+      continue;
     const path = join(dir, entry);
     const stat = statSync(path);
     if (stat.isDirectory()) walk(path, out);
@@ -312,6 +309,54 @@ for (const { dir, resolvable } of CALL_SITE_SOURCES) {
         }
       }
     }
+  }
+}
+
+// A key no source names is never shown. Keys are looked up whole, so a key built from parts needs its
+// names listed below or in a typed table; `_one` and `_other` are picked by i18next from the count.
+const KEY_READERS = {
+  mobile: ["apps/mobile", "packages/shared/src"],
+  web: ["apps/web/src", "packages/shared/src", "apps/api/src/modules/identity/templates.ts"],
+  common: ["apps/web/src", "apps/mobile", "apps/api/src", "packages/shared/src"],
+};
+/** A text can quote another with `$t(key)`: a shared text then says each app's own name for a place. */
+const NESTED_KEYS = new Set();
+for (const ns of ["common", "web", "mobile"]) {
+  const readers = ns === "common" ? ["web", "mobile"] : [ns];
+  for (const lang of LANGS) {
+    for (const [key, text] of Object.entries(namespaceTexts[ns][lang])) {
+      for (const [, nested] of text.matchAll(/\$t\((\w+)\)/g)) {
+        NESTED_KEYS.add(nested);
+        for (const app of readers) {
+          if (!namespaceKeys[app].has(nested) && !namespaceKeys.common.has(nested))
+            failures.push(`${ns}/${key}.${lang} quotes "${nested}", which ${app} does not have`);
+        }
+      }
+    }
+  }
+}
+const BUILT_KEYS = /^(kind|type)[A-Z]|^apiError_/;
+for (const [ns, roots] of Object.entries(KEY_READERS)) {
+  const words = new Set();
+  for (const root of roots) {
+    for (const file of statSync(root).isDirectory() ? walk(root) : [root]) {
+      if (/\.test\.|\/test\//.test(file)) continue;
+      for (const [word] of readFileSync(file, "utf8").matchAll(/\w+/g)) words.add(word);
+    }
+  }
+  for (const key of NESTED_KEYS) words.add(key);
+  for (const key of namespaceKeys[ns]) {
+    if (BUILT_KEYS.test(key) || words.has(key) || words.has(key.replace(/_(one|other)$/, "")))
+      continue;
+    failures.push(`${ns}/${key}: no source uses it`);
+  }
+}
+
+// The same key with the same text in web and mobile is one text: it belongs in common.
+for (const key of namespaceKeys.web) {
+  if (!namespaceKeys.mobile.has(key)) continue;
+  if (LANGS.every((lang) => namespaceTexts.web[lang][key] === namespaceTexts.mobile[lang][key])) {
+    failures.push(`${key}: same text in web and mobile; move it to common`);
   }
 }
 

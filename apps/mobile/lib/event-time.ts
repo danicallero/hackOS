@@ -1,5 +1,5 @@
 // H45/H47: every time the app shows or accepts is the EVENT's wall clock (the
-// event_config timezone, delivered on GET /api/me as `eventTimezone`), never
+// edition's timezone, delivered on GET /api/me as `eventTimezone`), never
 // the phone's. MeProvider publishes the zone here; formatters and the native
 // date/time pickers read it. Until it is known the device zone stands in.
 
@@ -12,6 +12,7 @@ import {
 import { createEventTimeZoneStore } from "@hackos/shared/event-time-store";
 import { useSyncExternalStore } from "react";
 import { formatClock } from "@/lib/clock-options";
+import { pad } from "./clock-options";
 
 const { setEventTimeZone, getEventTimeZone, subscribe } = createEventTimeZoneStore();
 
@@ -46,7 +47,6 @@ export function toPickerDate(instant: Date, timeZone: string = getEventTimeZone(
 }
 
 export function fromPickerDate(picked: Date, timeZone: string = getEventTimeZone()): Date {
-  const pad = (n: number) => String(n).padStart(2, "0");
   const wall = `${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}T${pad(
     picked.getHours(),
   )}:${pad(picked.getMinutes())}:${pad(picked.getSeconds())}`;
@@ -62,6 +62,15 @@ export function formatEventTime(
 ): string {
   return formatClock(value, timeZone, locale, options);
 }
+
+/** The two halves of "on Sunday 9 at 10:00", in the event's time. */
+export const eventMoment = (locale: string) => ({
+  clock: (instant: string) =>
+    formatEventTime(instant, locale, { hour: "2-digit", minute: "2-digit" }),
+  // Together, some languages put the number first: "9 Sunday".
+  day: (instant: string) =>
+    `${formatEventTime(instant, locale, { weekday: "long" })} ${formatEventTime(instant, locale, { day: "numeric" })}`,
+});
 
 export function eventDayKey(
   value: string | number | Date,

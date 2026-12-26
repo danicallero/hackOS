@@ -203,11 +203,11 @@ export function useTalkEditor({
           await sponsorSlotsApi.claim(company.id, hour.id).catch(refreshAndThrow);
           done(true);
         }}
-        onSave={async (input) => {
+        onSave={async (input, titleLanguage) => {
           if (!company) return;
           await (activity
             ? sponsorSlotsApi.updateActivity(company.id, activity.id, input)
-            : sponsorSlotsApi.createActivity(company.id, input)
+            : sponsorSlotsApi.createActivity(company.id, { ...input, titleLanguage })
           ).catch(refreshAndThrow);
           done(!booked && input.scheduleId !== undefined);
         }}

@@ -16,6 +16,8 @@ import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
 
 import type { DeletedQueueEntryNotification } from "../queue/notify.js";
 
+import { detachFromAuditLog } from "./audit-trace.js";
+
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
 
 export async function guaranteedMinutesAtRemoval(
@@ -35,7 +37,7 @@ export async function guaranteedMinutesAtRemoval(
     [userId, eventKey],
   );
   const { rows: eventRows } = await client.query<{ gap: number }>(
-    `SELECT presence_certainty_window_minutes AS gap FROM event_config WHERE id = 1`,
+    `SELECT presence_certainty_window_minutes AS gap FROM editions WHERE is_current`,
   );
   const { rows: nowRows } = await client.query<{ now: Date }>(`SELECT clock_timestamp() AS now`);
   const events = timeRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
@@ -48,11 +50,13 @@ export async function guaranteedMinutesPerEdition(
   client: pg.PoolClient,
   userId: number,
 ): Promise<{ eventKey: string; minutes: number }[]> {
-  const { rows } = await client.query<{ event_key: string }>(
-    `SELECT event_key FROM edition_participation WHERE user_id = $1
-     UNION SELECT event_key FROM time_logs WHERE user_id = $1
-     UNION SELECT event_key FROM check_in_logs WHERE user_id = $1
-     ORDER BY event_key`,
+  const { rows } = await client.query<{ event_key: string; gap: number }>(
+    `SELECT event_key, presence_certainty_window_minutes AS gap FROM editions
+      WHERE event_key IN (
+        SELECT event_key FROM edition_participation WHERE user_id = $1
+        UNION SELECT event_key FROM time_logs WHERE user_id = $1
+        UNION SELECT event_key FROM check_in_logs WHERE user_id = $1)
+      ORDER BY event_key`,
     [userId],
   );
   if (rows.length === 0) return [];
@@ -69,23 +73,20 @@ export async function guaranteedMinutesPerEdition(
       WHERE al.user_id = $1`,
     [userId],
   );
-  const { rows: settings } = await client.query<{ gap: number; now: Date }>(
-    `SELECT (SELECT presence_certainty_window_minutes FROM event_config WHERE id = 1) AS gap,
-            clock_timestamp() AS now`,
-  );
-  const cutoff = settings[0]?.now.getTime() ?? Date.now();
-  const gap = Number(settings[0]?.gap ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) * 60_000;
+  const { rows: clock } = await client.query<{ now: Date }>("SELECT clock_timestamp() AS now");
+  const cutoff = clock[0]?.now.getTime() ?? Date.now();
   const byEdition = new Map<string, PresenceEvent[]>();
   for (const row of timeRows) {
     const events = byEdition.get(row.event_key) ?? [];
     events.push({ t: Number(row.t), kind: row.kind });
     byEdition.set(row.event_key, events);
   }
-  return rows.map(({ event_key }) => ({
+  return rows.map(({ event_key, gap }) => ({
     eventKey: event_key,
     minutes: Math.floor(
-      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, { suspiciousGapMs: gap }) /
-        60_000,
+      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, {
+        suspiciousGapMs: gap * 60_000,
+      }) / 60_000,
     ),
   }));
 }
@@ -246,11 +247,6 @@ export async function scrubRelationships(
   );
   const responseIds = responseRows.map((row) => row.id);
   if (responseIds.length > 0) {
-    await client.query(
-      `UPDATE application_responses SET referrer_application_id = NULL
-        WHERE referrer_application_id = ANY($1::int[])`,
-      [responseIds],
-    );
     await client.query(`DELETE FROM applicant_reviews WHERE response_id = ANY($1::int[])`, [
       responseIds,
     ]);
@@ -274,7 +270,7 @@ export async function scrubRelationships(
   const scheduleOwnerAuditEntityIds = scheduleOwnerRows.map(
     (row) => `${row.schedule_id}:${row.id}`,
   );
-  // #934: anonymized accounts keep the users row, so no cascade removes it.
+  // #934: a fixture reset keeps the users row, so no cascade removes it.
   await client.query(`DELETE FROM user_public_profiles WHERE user_id = $1`, [userId]);
   // H61-H66: claims held by the person reopen so the requester can still be helped.
   await client.query(`DELETE FROM help_request_recipients WHERE user_id = $1`, [userId]);
@@ -309,10 +305,6 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM certificate_approvals WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM attendance_certificates WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM project_files WHERE uploaded_by=$1`, [userId]);
-  await client.query(
-    `UPDATE users SET gallery_show_photo=false,gallery_show_name=false,gallery_consented_at=NULL WHERE id=$1`,
-    [userId],
-  );
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
   // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
@@ -358,7 +350,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE university_degrees SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
   ]);
-  await client.query(`UPDATE enterprises SET director_id = NULL WHERE director_id = $1`, [userId]);
   await client.query(`UPDATE enterprise_invite_links SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
@@ -381,10 +372,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE food_intolerances SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
   ]);
-  await client.query(
-    `UPDATE application_responses SET referrer_user_id = NULL WHERE referrer_user_id = $1`,
-    [userId],
-  );
   // Authorship is part of a NOT NULL key, so these reviews are deleted rather than reassigned.
   await client.query(`DELETE FROM applicant_reviews WHERE author_id = $1`, [userId]);
   if (user.is_test_account) {
@@ -408,13 +395,14 @@ export async function scrubRelationships(
   // ownership rows for that account and only detach authorship from rows that
   // belong to somebody else (H54).
   await client.query(`DELETE FROM schedule_owners WHERE user_id = $1`, [userId]);
-  // H48: anonymized accounts keep the users row, so no cascade runs.
+  // H48: a fixture reset keeps the users row, so no cascade runs.
   await client.query(`DELETE FROM schedule_speakers WHERE user_id = $1`, [userId]);
   await client.query(
     `UPDATE sponsor_activities SET speaker_user_ids = array_remove(speaker_user_ids, $1)
       WHERE $1 = ANY(speaker_user_ids)`,
     [userId],
   );
+  // Nothing writes these versions any more; erase what earlier releases stored until #2045 drops them.
   await client.query(`UPDATE sponsor_activity_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);
@@ -554,15 +542,25 @@ export async function scrubRelationships(
     [userId],
   );
 
-  // Actor attribution is sacrificed rather than kept as an identity bridge. Ids are matched only
+  // Entries about the person go; no identity bridge is kept. Ids are matched only
   // under user-reference keys: a bare number would hit unrelated rows.
   const idPattern = `"(userId|user_id|subjectUserId|subject_user_id|actorId|actor_id|targetId|target_id|authorId|author_id|judgeId|judge_id|staffId|staff_id|createdBy|created_by|assignedBy|assigned_by|setBy|set_by|linkedBy|linked_by|loggedBy|logged_by|scannedBy|scanned_by|requestedBy|requested_by|submittedBy|submitted_by|referrerUserId|referrer_user_id|directorId|director_id)"[[:space:]]*:[[:space:]]*("${userId}"|${userId})([,}])`;
   const memberIdsPattern = `"memberUserIds"[[:space:]]*:[^]]*(^|[,[])[[:space:]]*"?${userId}"?[[:space:]]*([,]])`;
   // Some producers put identifiers in composite entity ids. Names are not searched: common names
   // would delete unrelated rows.
-  const identityTokens = [...emails, user.dni]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => `%${value}%`);
+  const identifiers = [...emails, user.dni].filter((value): value is string => Boolean(value));
+  const identityTokens = identifiers.map((value) => `%${value}%`);
+  // The database refuses to delete or clean entries without it (H53).
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'on', true)`);
+  // Nothing a demo account did is worth keeping.
+  if (!user.is_test_account) {
+    await detachFromAuditLog(client, {
+      id: userId,
+      name: user.name,
+      surname: user.surname,
+      identifiers,
+    });
+  }
   await client.query(
     `WITH removed AS (DELETE FROM audit_log
       WHERE actor_id = $1 OR initiated_by = $1 OR subject_user_id = $1
@@ -608,6 +606,7 @@ export async function scrubRelationships(
       scheduleOwnerAuditEntityIds,
     ],
   );
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'off', true)`);
   await client.query(
     `DELETE FROM idempotency_keys
       WHERE (

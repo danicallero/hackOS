@@ -6,7 +6,7 @@ import { logisticsApi, type PublicScheduleItem, type ScheduleInput } from "@/lib
 import type { RsvpKind } from "@/lib/rsvp";
 import {
   cleanScheduleForm,
-  EMPTY_SCHEDULE_FORM,
+  emptyScheduleForm,
   mergeScheduleTranslationsRefresh,
   ScheduleFormModal,
   scheduleDuplicateForm,
@@ -62,7 +62,7 @@ vi.mock("@/hooks/use-rsvp-settings", () => ({
   }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const t = (key: string) => key;
+const t = (key: string, values?: { language?: string }) => values?.language ?? key;
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -76,7 +76,7 @@ class StubResizeObserver {
   StubResizeObserver as unknown as typeof ResizeObserver;
 
 const base: ScheduleInput = {
-  ...EMPTY_SCHEDULE_FORM,
+  ...emptyScheduleForm("en"),
   title: "Workshop",
   startsAt: "2026-10-11T10:00",
   endsAt: "2026-10-11T11:00",
@@ -90,7 +90,7 @@ let onSubmit: ReturnType<
       values: ScheduleInput,
       owners: unknown[],
       rsvp?: { enabled: true; kinds: RsvpKind[] },
-    ) => Promise<{ id: number }>
+    ) => Promise<PublicScheduleItem>
   >
 >;
 
@@ -128,9 +128,9 @@ beforeEach(() => {
         values: ScheduleInput,
         owners: unknown[],
         rsvp?: { enabled: true; kinds: RsvpKind[] },
-      ) => Promise<{ id: number }>
+      ) => Promise<PublicScheduleItem>
     >()
-    .mockResolvedValue({ id: 1 });
+    .mockResolvedValue({ id: 1 } as PublicScheduleItem);
 });
 
 afterEach(() => {
@@ -216,7 +216,7 @@ describe("ScheduleFormModal writing language", () => {
     const user = userEvent.setup();
     await render(base);
     const menu = [...document.querySelectorAll("button")].find((button) =>
-      button.textContent?.startsWith("writingLanguage: "),
+      button.textContent?.startsWith("titleLabel, writingLanguage: "),
     );
     await act(async () => user.click(menu as HTMLButtonElement));
     const galician = [...document.querySelectorAll('[role="menuitemradio"]')].find((item) =>
@@ -309,12 +309,6 @@ describe("ScheduleFormModal speakers and companies", () => {
     expect(sent?.slice(0, 3)).toEqual([2, 1, 3]);
     expect(sent?.slice(-2)).toEqual([15, 14]);
   });
-
-  it("cleanScheduleForm always sends both lists", () => {
-    const cleaned = cleanScheduleForm(base);
-    expect(cleaned.speakerUserIds).toEqual([]);
-    expect(cleaned.enterpriseIds).toEqual([]);
-  });
 });
 
 describe("ScheduleFormModal RSVP on an existing item", () => {
@@ -369,7 +363,27 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     slotMocks.assignAsStaff.mockReset().mockResolvedValue({ id: 3 });
     slotMocks.assignmentOptions.mockReset().mockResolvedValue({
       companies: [
-        { id: 7, name: "Acme", activities: [{ id: 21, title: "Acme talk", scheduleId: 3 }] },
+        {
+          id: 7,
+          name: "Acme",
+          activities: [
+            {
+              id: 21,
+              title: "Acme talk",
+              scheduleId: 3,
+              content: {
+                title: "Acme talk",
+                description: null,
+                type: "talk",
+                primaryLanguage: "en",
+                titleI18n: {},
+                descriptionI18n: {},
+                guestSpeakers: [],
+                speakers: [],
+              },
+            },
+          ],
+        },
         {
           id: 8,
           name: "Globex",

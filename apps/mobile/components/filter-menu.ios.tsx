@@ -7,20 +7,10 @@ import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
 import { MIN_TARGET } from "@/theme/tokens";
 
-/** #1944: at 44 points UIKit leaves the control out of a bar item that shares its surface with search. */
-const BAR_ITEM_SIZE = 48;
-
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
 
-export function FilterMenu({
-  items,
-  accessibilityLabel,
-  active,
-  onSelect,
-  colorScheme = "auto",
-  embedded = false,
-}: FilterMenuProps) {
+export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const sections = items.reduce<
     Array<{ title: string | undefined; items: FilterMenuProps["items"] }>
   >((groups, item) => {
@@ -93,15 +83,9 @@ export function FilterMenu({
       <Section key="ungrouped">{renderRows(section.items)}</Section>
     );
   };
-  const size = embedded ? BAR_ITEM_SIZE : MIN_TARGET;
   const content = (
-    <View style={{ width: size, height: size }}>
-      <Host
-        colorScheme={colorScheme === "auto" ? undefined : colorScheme}
-        matchContents
-        style={{ width: size, height: size }}
-        ignoreSafeArea="all"
-      >
+    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
+      <Host matchContents style={{ width: MIN_TARGET, height: MIN_TARGET }} ignoreSafeArea="all">
         <Menu
           modifiers={[menuActionDismissBehavior("disabled")]}
           label={
@@ -112,8 +96,8 @@ export function FilterMenu({
                 accessibilityLabel={accessibilityLabel}
                 accessibilityState={{ selected: active }}
                 style={{
-                  width: size,
-                  height: size,
+                  width: MIN_TARGET,
+                  height: MIN_TARGET,
                   justifyContent: "center",
                   alignItems: "center",
                 }}
@@ -123,9 +107,7 @@ export function FilterMenu({
                   name="line.3.horizontal.decrease"
                   size={19}
                   weight="semibold"
-                  tintColor={
-                    active ? colors.accent : colorScheme === "dark" ? "white" : colors.label
-                  }
+                  tintColor={active ? colors.accent : colors.label}
                 />
               </View>
             </RNHostView>
@@ -136,5 +118,5 @@ export function FilterMenu({
       </Host>
     </View>
   );
-  return embedded ? content : <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
+  return <GlassCircle>{content}</GlassCircle>;
 }

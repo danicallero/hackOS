@@ -17,6 +17,11 @@ export interface RequestContext {
   lane?: RequestLane;
   /** Pooled connections this request currently holds (db/pool.ts). */
   dbCheckouts?: number;
+  /**
+   * Why this request got no connection (db/pool.ts). Better Auth answers any failure with a
+   * generic 500 that drops its cause.
+   */
+  dbCheckoutError?: unknown;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();

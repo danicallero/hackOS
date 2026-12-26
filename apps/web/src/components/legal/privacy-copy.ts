@@ -5,7 +5,7 @@ export const privacyCopy: Record<Language, LegalDocumentCopy> = {
   es: {
     title: "Política de privacidad",
     description: "Política de privacidad conjunta de HackUDC y su plataforma hackOS.",
-    updatedAt: "17 de diciembre de 2026",
+    updatedAt: "26 de diciembre de 2026",
     body: `## 1. GPUL: responsable y ámbito
 
 Esta política cubre conjuntamente el tratamiento de datos de la inscripción y participación en HackUDC y el uso de su plataforma oficial hackOS, ambos gestionados por GPUL. Es una única política para el evento y la instancia de hackOS operada por GPUL.
@@ -34,7 +34,9 @@ Conservaremos tus datos mientras tu cuenta o relación con GPUL permanezca activ
 
 Puedes iniciar el cierre de la cuenta desde los ajustes («Zona de peligro»). El servidor comprueba la acreditación canónica en el momento de la solicitud: sin acreditación, la cuenta se elimina por completo cuando es posible; después de la acreditación, se anonimiza de forma irreversible.
 
-Si solicitas la anonimización mientras constas dentro del recinto, la solicitud se acepta como una salida pendiente: se detienen los servicios de participación y los datos de identidad y alimentación existentes solo se conservan durante la breve transición necesaria para que el personal registre la salida o finalice el plazo de recuperación; puedes cancelarla antes de que ocurra. Después, la anonimización irreversible revoca el acceso y elimina los identificadores directos, credenciales, entradas, datos de autenticación de Wallet, archivos y la información alimentaria. Se crea un nuevo registro aleatorio de participante anónimo sin tabla de consulta ni otra correspondencia con la identidad. Solo pueden permanecer las respuestas de solicitudes que un administrador autorizado haya marcado expresamente para auditoría anónima en la versión del formulario que utilizó la persona, junto con el tiempo verificado de presencia generado por las operaciones del evento. Las respuestas no marcadas y los identificadores directos se eliminan. Las combinaciones de datos anónimos pueden crear riesgo de reidentificación en grupos muy pequeños, por lo que GPUL debería agrupar u ocultar combinaciones poco frecuentes al publicar estadísticas. La anonimización impide emitir más adelante justificantes nominales de participación o documentación ECTS. [hackudc@gpul.org](mailto:hackudc@gpul.org) sigue disponible como canal secundario de privacidad y asistencia.
+Si solicitas la anonimización mientras constas dentro del recinto, la solicitud se acepta como una salida pendiente: se detienen los servicios de participación y los datos de identidad y alimentación existentes solo se conservan durante la breve transición necesaria para que el personal registre la salida o finalice el plazo de recuperación; puedes cancelarla antes de que ocurra. Después, la anonimización irreversible revoca el acceso y elimina los identificadores directos, credenciales, entradas, datos de autenticación de Wallet, archivos y la información alimentaria. Se crea un nuevo registro aleatorio de participante anónimo sin tabla de consulta ni otra correspondencia con la identidad. Solo pueden permanecer las respuestas de solicitudes que un administrador autorizado haya marcado expresamente para auditoría anónima en la versión del formulario que utilizó la persona, junto con el tiempo verificado de presencia generado por las operaciones del evento y las anotaciones sin tu nombre que se explican más abajo. Las respuestas no marcadas y los identificadores directos se eliminan. Las combinaciones de datos anónimos pueden crear riesgo de reidentificación en grupos muy pequeños, por lo que GPUL debería agrupar u ocultar combinaciones poco frecuentes al publicar estadísticas. La anonimización impide emitir más adelante justificantes nominales de participación o documentación ECTS. [hackudc@gpul.org](mailto:hackudc@gpul.org) sigue disponible como canal secundario de privacidad y asistencia.
+
+hackOS guarda un registro de los cambios que se hacen en la plataforma: quién hizo qué y cuándo. La dirección IP y el dispositivo de cada anotación se borran a los 90 días. Al cerrar tu cuenta se borran las anotaciones sobre ti. Las de los cambios que hiciste sobre otras personas o sobre el evento se conservan sin tu nombre, sin relación con tu cuenta y sin los textos que puedan identificarte.
 
 La información que deba conservarse por una obligación legal o para atender responsabilidades se mantendrá únicamente durante los plazos aplicables. El cierre de la cuenta no elimina por sí solo esas obligaciones.
 
@@ -53,6 +55,10 @@ Algunos formularios o registros de proyectos pueden pedirte que proporciones enl
 **Conservación.** Solo se muestra información de la edición activa, con los datos de conexión que ya existen en las agendas del evento. Los cambios (dejar de compartir, perder el acceso al evento, cerrar la cuenta o quitar un contacto del que la otra persona tampoco conserva el suyo) se reflejan en la pantalla en la siguiente actualización.
 
 **Límites.** La pantalla y sus datos son públicos: cualquiera puede fotografiarlos, grabarlos o copiarlos, y una copia no se puede retirar. Si quitas un contacto, la otra persona lo conserva y la conexión sigue mostrándose mientras lo conserve.
+
+### 3.5. Galería de proyectos
+
+Los proyectos enviados pueden publicarse en la galería, para el público que decida la organización. Tu nombre solo sale en tu proyecto si compartes tu perfil de networking; el apellido completo y la foto, solo si además los has elegido en ese perfil. Si dejas de compartirlo, desaparecen de la galería. Tu equipo, los jueces y la organización siguen viendo quién forma el equipo para poder hacer su trabajo.
 
 ## 4. Información común: finalidades, destinatarios y derechos
 
@@ -113,7 +119,7 @@ Para cualquier consulta sobre privacidad, escribe a [hackudc@gpul.org](mailto:ha
   gl: {
     title: "Política de privacidade",
     description: "Política de privacidade conxunta de HackUDC e a súa plataforma hackOS.",
-    updatedAt: "17 de decembro de 2026",
+    updatedAt: "26 de decembro de 2026",
     body: `## 1. GPUL: responsable e ámbito
 
 Esta política cobre conxuntamente o tratamento de datos da inscrición e participación en HackUDC e o uso da súa plataforma oficial hackOS, ambos xestionados por GPUL. É unha única política para o evento e a instancia de hackOS operada por GPUL.
@@ -142,7 +148,9 @@ Conservaremos os teus datos mentres a túa conta ou relación con GPUL permaneza
 
 Podes iniciar o peche da conta desde os axustes («Zona de perigo»). O servidor comproba a acreditación canónica no momento da solicitude: sen acreditación, a conta elimínase por completo cando é posible; despois da acreditación, anonimízase de forma irreversible.
 
-Se solicitas a anonimización mentres constas dentro do recinto, a solicitude acéptase como unha saída pendente: detéñense os servizos de participación e os datos de identidade e alimentación existentes só se conservan durante a breve transición necesaria para que o persoal rexistre a saída ou remate o prazo de recuperación; podes cancelala antes de que ocorra. Despois, a anonimización irreversible revoga o acceso e elimina os identificadores directos, credenciais, entradas, datos de autenticación de Wallet, ficheiros e a información alimentaria. Créase un novo rexistro aleatorio de participante anónimo sen táboa de consulta nin outra correspondencia coa identidade. Só poden permanecer as respostas de solicitudes que unha persoa administradora autorizada marcase expresamente para auditoría anónima na versión do formulario utilizada pola persoa participante, xunto co tempo verificado de presenza xerado polas operacións do evento. As respostas non marcadas e os identificadores directos elimínanse. As combinacións de datos anónimos poden crear risco de reidentificación en grupos moi pequenos, polo que GPUL debería agrupar ou ocultar combinacións pouco frecuentes ao publicar estatísticas. A anonimización impide emitir máis adiante xustificantes nominais de participación ou documentación ECTS. [hackudc@gpul.org](mailto:hackudc@gpul.org) segue dispoñible como canle secundaria de privacidade e asistencia.
+Se solicitas a anonimización mentres constas dentro do recinto, a solicitude acéptase como unha saída pendente: detéñense os servizos de participación e os datos de identidade e alimentación existentes só se conservan durante a breve transición necesaria para que o persoal rexistre a saída ou remate o prazo de recuperación; podes cancelala antes de que ocorra. Despois, a anonimización irreversible revoga o acceso e elimina os identificadores directos, credenciais, entradas, datos de autenticación de Wallet, ficheiros e a información alimentaria. Créase un novo rexistro aleatorio de participante anónimo sen táboa de consulta nin outra correspondencia coa identidade. Só poden permanecer as respostas de solicitudes que unha persoa administradora autorizada marcase expresamente para auditoría anónima na versión do formulario utilizada pola persoa participante, xunto co tempo verificado de presenza xerado polas operacións do evento e as anotacións sen o teu nome que se explican máis abaixo. As respostas non marcadas e os identificadores directos elimínanse. As combinacións de datos anónimos poden crear risco de reidentificación en grupos moi pequenos, polo que GPUL debería agrupar ou ocultar combinacións pouco frecuentes ao publicar estatísticas. A anonimización impide emitir máis adiante xustificantes nominais de participación ou documentación ECTS. [hackudc@gpul.org](mailto:hackudc@gpul.org) segue dispoñible como canle secundaria de privacidade e asistencia.
+
+hackOS garda un rexistro dos cambios que se fan na plataforma: quen fixo que e cando. O enderezo IP e o dispositivo de cada anotación bórranse aos 90 días. Ao pechar a túa conta bórranse as anotacións sobre ti. As dos cambios que fixeches sobre outras persoas ou sobre o evento consérvanse sen o teu nome, sen relación coa túa conta e sen os textos que poidan identificarte.
 
 A información que deba conservarse por unha obriga legal ou para atender responsabilidades manterase unicamente durante os prazos aplicables. O peche da conta non elimina por si só esas obrigas.
 
@@ -161,6 +169,10 @@ Algúns formularios ou rexistros de proxectos poden pedirche que proporciones li
 **Conservación.** Só se amosa información da edición activa, cos datos de conexión que xa existen nas axendas do evento. Os cambios (deixar de compartir, perder o acceso ao evento, pechar a conta ou quitar un contacto do que a outra persoa tampouco conserva o seu) reflíctense na pantalla na seguinte actualización.
 
 **Límites.** A pantalla e os seus datos son públicos: calquera pode fotografalos, gravalos ou copialos, e unha copia non se pode retirar. Se quitas un contacto, a outra persoa consérvao e a conexión segue amosándose mentres o conserve.
+
+### 3.5. Galería de proxectos
+
+Os proxectos enviados poden publicarse na galería, para o público que decida a organización. O teu nome só sae no teu proxecto se compartes o teu perfil de networking; o apelido completo e a foto, só se ademais os escolliches nese perfil. Se deixas de compartilo, desaparecen da galería. O teu equipo, os xuíces e a organización seguen vendo quen forma o equipo para poder facer o seu traballo.
 
 ## 4. Información común: finalidades, destinatarios e dereitos
 
@@ -221,7 +233,7 @@ Para calquera consulta sobre privacidade, escribe a [hackudc@gpul.org](mailto:ha
   en: {
     title: "Privacy policy",
     description: "Joint privacy policy for HackUDC and its hackOS platform.",
-    updatedAt: "December 17, 2026",
+    updatedAt: "December 26, 2026",
     body: `## 1. GPUL: controller and scope
 
 This policy jointly covers data processing for registration and participation in HackUDC and use of its official hackOS platform, both managed by GPUL. It is one policy for the event and the hackOS instance operated by GPUL.
@@ -250,7 +262,9 @@ We retain your data while your account or relationship with GPUL remains active 
 
 You can start account closure from the account settings ("Danger zone"). The server checks canonical accreditation at the time of the request: without accreditation, the account is fully deleted where possible; after accreditation, it is irreversibly anonymized instead.
 
-If you request anonymization while you are recorded as inside the venue, the request is accepted as a pending exit: participation services stop, and existing identity and dietary data are retained only for the short transition needed for staff to record your exit or for the recovery deadline to expire; you can cancel before that happens. The subsequent irreversible anonymization revokes access and removes direct identifiers, credentials, tickets, wallet authentication data, files and dietary information. It creates a new random anonymous participant record with no lookup table or other identity mapping. Only application answers that an authorized form administrator explicitly marked for anonymous audit in the form version used by that participant may remain, together with verified venue-presence time generated by event operations. Unmarked answers and direct identifiers are removed. Combinations of anonymous data may create re-identification risk in a very small cohort, so GPUL should aggregate or suppress unusual combinations when publishing statistics. Anonymization cannot later support named participation proof or ECTS documentation. A mailto link to [hackudc@gpul.org](mailto:hackudc@gpul.org) remains available as a secondary privacy/support channel.
+If you request anonymization while you are recorded as inside the venue, the request is accepted as a pending exit: participation services stop, and existing identity and dietary data are retained only for the short transition needed for staff to record your exit or for the recovery deadline to expire; you can cancel before that happens. The subsequent irreversible anonymization revokes access and removes direct identifiers, credentials, tickets, wallet authentication data, files and dietary information. It creates a new random anonymous participant record with no lookup table or other identity mapping. Only application answers that an authorized form administrator explicitly marked for anonymous audit in the form version used by that participant may remain, together with verified venue-presence time generated by event operations and the log entries without your name described below. Unmarked answers and direct identifiers are removed. Combinations of anonymous data may create re-identification risk in a very small cohort, so GPUL should aggregate or suppress unusual combinations when publishing statistics. Anonymization cannot later support named participation proof or ECTS documentation. A mailto link to [hackudc@gpul.org](mailto:hackudc@gpul.org) remains available as a secondary privacy/support channel.
+
+hackOS keeps a log of the changes made on the platform: who did what and when. The IP address and device of each entry are deleted after 90 days. When you close your account, the entries about you are deleted. Entries about changes you made to other people or to the event are kept without your name, with no link to your account and without any text that could identify you.
 
 Information that must be retained to meet a legal obligation or address liabilities will be kept only for the applicable periods. Closing an account does not itself remove those obligations.
 
@@ -269,6 +283,10 @@ Some forms or project records may ask you to provide links to external websites,
 **Retention.** Only information from the active edition is shown, built from the connection data that already exists in event diaries. Changes (stopping sharing, losing event access, closing your account, or removing a contact the other person has also removed) reach the screen at its next refresh.
 
 **Limits.** The screen and its data are public: anyone can photograph, record or copy them, and a copy cannot be withdrawn. If you remove a contact, the other person keeps it and the connection stays on screen while they do.
+
+### 3.5. Project gallery
+
+Submitted projects may be published in the gallery, for the audience the organizers choose. Your name appears on your project only while you share your networking profile; your full surname and photo, only if you also chose them in that profile. If you stop sharing it, they disappear from the gallery. Your team, the judges and the organizers still see who is on the team so they can do their work.
 
 ## 4. Common information: purposes, recipients and rights
 

@@ -72,9 +72,10 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
 ```
 
 - **`queue_groups`** — `enterprise_id`, `display_name`, `created_by`,
-  optional `max_in_waiting_area`, timestamps (with the standard
-  `set_updated_at` trigger). A shared queue override applies to each serving
-  room; `NULL` keeps each room's own limit.
+  `max_in_waiting_area`, timestamps (with the standard `set_updated_at`
+  trigger). `max_in_waiting_area` is the waiting room capacity: how many called
+  teams wait at the door of each room serving the queue. It starts at 2, and 0
+  means nobody is called automatically. See "Waiting room capacity" below.
 - **`queue_group_challenges`** — `(queue_group_id, challenge_id)`, primary key
   on the pair, **`UNIQUE` on `challenge_id` alone**. That unique is the hard
   invariant: a challenge belongs to at most one group, ever — either its own
@@ -89,12 +90,44 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
   (admin-only) and independent of whether the room is currently serving any
   of that enterprise's queues.
 - **`room_queue_groups`** — `(room_id, queue_group_id)`, `assigned_at`,
-  `assigned_by`, and `UNIQUE` on `room_id`. A room serves at most one group at
+  `assigned_by`, optional `max_in_waiting_area`, and `UNIQUE` on `room_id`.
+  `max_in_waiting_area` is this room's own waiting room capacity; `NULL` uses
+  the queue's. A room serves at most one group at
   a time. It must belong to the enterprise the room is pooled into
   (`room_enterprises`) — enforced by the `room_queue_groups_enterprise_guard`
   constraint trigger. A room
   with no row here is pooled but not currently serving anything, or not
   pooled at all.
+
+### Waiting room capacity
+
+The capacity a room applies is its own, or its queue's when it has none (H29,
+H46). `queue/waiting-capacity.ts` holds that expression and the only two
+functions that write it; the pump, calls by hand, the desk and the queue page
+all read it from there.
+
+| Change | Where | Effect |
+|---|---|---|
+| The queue's | `PATCH /api/queue/groups/:queueGroupId` | rooms with their own value keep it |
+| A challenge's | `PATCH /api/challenges/:id` | changes its queue's; refused with 409 `queue_capacity_shared` when other challenges share the queue |
+| A room's | `PATCH /api/queue/rooms/:roomId/state` | only that room's; `null` returns it to the queue's |
+
+- A room's is changed by whoever may change its queue's: `queue:admin`,
+  `sponsors:manage` or a representative of the company that owns the queue. The
+  route checks the queue the room serves (`authorizeRoomCapacity`), again with
+  the room locked, so a room that moves to another company meanwhile answers 409.
+  Only `queue:admin` gets that far with a room that serves no queue.
+- A queue with a single room has one value: changing the room's changes the
+  queue's, and changing the queue's clears the room's.
+- Merging keeps the highest value of the merged queues; splitting gives every
+  queue the shared one.
+- A room loses its own value when it moves to another queue. The trigger
+  `room_queue_groups_clear_waiting_capacity` does it, whoever moves the room.
+- Restoring a challenge version skips the capacity while its queue is shared.
+
+`challenges.max_in_waiting_area` and `room_queue_state.max_in_waiting_area` are
+no longer read. They stay for the release that may have to be rolled back to:
+two triggers copy to the queue what that release saves in them (#2045).
 
 ## Invariants enforced in the database
 
@@ -198,21 +231,147 @@ door. Pausing the room returns its door to the top of the queue, in the same ord
 
 The next call takes the waiting team with the lowest number and passes over only
 those that cannot be called now (H30: a member busy elsewhere, or an ineligible
-project). A no-show costs the team its place, because it is sent to the end, and
+project). A team that is resting between rooms is passed over too
+([below](#rest-between-rooms)). A no-show costs the team its place, because it is sent to the end, and
 `call_count` records it for a manual disqualification (H34); it does not affect the
 call order. A team that staff move up afterwards, or that a pause returns to the
 top, is therefore called at the number it shows.
 
-`queue_entries.priority` is **deprecated**. Nothing writes it, so it is always 0, and
-the call order ignores it. It remains only in the table, in the raw entry rows the API
-returns and in the queue CSV. Do not use it in new code; to call a team earlier, move it.
+To call a team earlier, move it: nothing else changes the call order.
 
 The estimate is the time until the **call**, so it counts only the teams still to
-be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,
-`queue_group_pace()`: the group's learned cycle divided by the number of
-serving rooms whose queue state is not paused. A paused room contributes no
-capacity; when no serving room is active, one slot takes the full cycle (see
+be called (`call_rank`), not the ones at the door. Every surface uses the same formula, which knows the
+rooms that serve the group, their capacity and the teams inside (see
 [background workers](./background-workers.md#shared-track-timing-and-eta-h32h38h39)).
+
+`@hackos/shared/queue-ladder` writes it for every participant and staff screen: "~24 min, around
+17:40", in the event's time zone and rounded to five minutes. Past three hours the length is "More
+than 3 h" and only the time tells two queues apart. Under five minutes, a day away or with no
+estimate there is no time of day. The server sends a new estimate only when the queue moves, so each
+read notes when it arrived (`withReadAt`) and the screen counts the minutes down from there without
+asking again. A wait of 0 reads "Very soon": a door has a free place for that team, or gets one as
+soon as the team inside finishes. With several places free, several teams read it at once. When they run out and no call has come, the estimate disappears until the next read:
+the queue is late and nothing says by how much. After the start time with no room open yet, the
+first teams also read "Very soon": they are the first to be called when one opens. TV screens and Live Activities do not show the time
+of day.
+
+### The draw
+
+Generating queues draws the places (H29). `packages/shared/src/queue-draw.ts` is the
+calculation, without a database; `queue/draw.ts` reads, draws and writes.
+
+| Question | Answer |
+|---|---|
+| Which queues | all of them together with `enqueue-all`; generating one queue draws only that one and counts the places the others already have |
+| Who gets a place | teams without one. A team that is waiting, called or judged never moves, and later teams go after the ones already there |
+| Never | the same people in two rooms at once: each queue is played as it will be called (H30), counting people shared between projects |
+| What it looks for, in order | the [rest between rooms](#rest-between-rooms); no wait of more than about an hour between two presentations of the same people; the time each team asked for |
+| Chance | a random 128-bit seed. It shuffles the teams and gives each one the luck that decides a contested time. Neither the id nor the submission date counts |
+| The hours of a wish | the ones the team saw when it chose ([projects](./projects.md#when-the-team-would-like-to-present)), measured on its first presentation. A shared queue counts it once |
+| Delays | it prefers places that still meet the wish when rooms run from 15% faster to 30% slower |
+| When not everything fits | it keeps the best result it found and reports how many teams have little rest or a long wait |
+
+The search is bounded, so it always ends. It runs without locks. Then it locks the
+projects and the queue groups, lowest id first, and checks that nothing it read has
+changed. If something has, it draws again, up to three times, and then answers 409.
+
+Each draw is one `audit_log` entry (`queue_draw`) with its seed, version, data,
+order and figures, and the same seed and data give the same places. Bump
+`DRAW_VERSION` when that stops being true.
+
+`POST /api/queue/draw/redo` draws every place again. It needs `queue:admin` and the
+`drawId` on screen: 409 `queue_draw_replaced` when there is a newer draw, and 409
+`queue_draw_started` from the first call on, even if that team went back to the queue.
+`GET /api/queue/draw` returns the last draw. When the rooms or the times of a queue have
+changed since, `outdated` is true and the figures are worked out again: the same places,
+the rooms of now and the hours each team chose. The stored draw stays as it was. From the
+first call on the figures are those of the draw, because the places can no longer change.
+
+### Rooms each queue needs
+
+The same answer has `plan`, before and after the draw and until the first call
+(`queue/queue-plan.ts`). It uses the estimate of the judging desk (H39), so it follows
+every change of rooms or times. It only warns: queues can always be generated.
+
+| Question | Answer |
+|---|---|
+| Which teams count | the ones in the queue, the submitted projects without a place, and the drafts while they can still be submitted |
+| A queue without rooms | `rooms` is 0 and its time is that of one room; `freeRooms` are the rooms of its company that serve no queue |
+| Ends after the judging end set in the event times | `endsLate`, with `roomsNeeded` to end in time, or null when not even one turn fits |
+| Which one holds everything up | `last`: the queue that ends over 30 minutes after all the others, with the rooms to end with the next one. With a mandatory challenge it is often not the mandatory one |
+
+`pnpm --filter @hackos/api exec tsx scripts/simulate-queue-draw.ts 1000` compares the
+draw with a plain shuffle and with the order used before it, and checks that the
+chances are even. It includes events where everybody presents to one mandatory challenge
+and few teams to the others. Run it when you change a weight.
+
+### The plan
+
+The **Plan** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+`GET /api/queue/planner` (`queue/planner.ts`). What it assumes is in
+[queue-operator.md](queue-operator.md#how-it-is-worked-out).
+
+| File in `packages/shared/src` | What it gives |
+|---|---|
+| `judging-plan.ts` | End and rooms of each queue, with the estimate of the judging desk |
+| `judging-spread.ts` | Teams of each queue in one possible spread of the projects |
+| `judging-day.ts` | Usual end, bad day and teams at the doors, played in a web worker so that it never loads the API |
+
+The invented days call teams in any order instead of running the draw: the draw spares
+teams long waits, but the queues end at the same time.
+
+`POST /api/queue/planner/apply` (`queue/planner-apply.ts`) writes a plan in one
+transaction, through the same functions as the single changes: rooms and their company,
+places at the door, times and new rooms. Each change says what the organiser saw. If the
+event has another value it answers 409 `judging_plan_changed`, or
+`judging_plan_room_busy` when a room has a team, and writes nothing.
+
+### When teams see their places
+
+Queues, rooms and the draw can be prepared days ahead: teams see nothing of them until the judging
+starts (H29, H38, H41). `places.ts` is the only place that decides it, and every read that reaches a
+team or a public screen asks there:
+
+- With a start (`queue_settings.schedule_start_at`), places are shown from that moment. Moving it
+  later hides them again.
+- Without a start, they are shown from the first call of a real team, because the pump may call at
+  any time. Clearing the queue afterwards hides them again.
+- A team that is called always sees its own call and room, and is notified. Its other queues and the
+  other teams stay hidden.
+- Review accounts (H54), other editions and a closed edition are never hidden.
+
+Hidden means not sent. `GET /api/queue/me` answers `hidden: { startsAt }` with no position, estimate,
+total or rooms, and the project reads answer a null position. `/api/tv/rooms` leaves out every room
+with nobody called or inside, and the upcoming teams of the rest. Pre-call warnings wait too. Staff
+reads are never cut, also for staff who take part, except on their own participant screens. Entry ids
+follow the project, not the drawn order.
+
+Until then a project's challenges are plain rows, on web and mobile: no icon and no "in queue" on
+each one, only one note under the list with the day and the hour (`hiddenPlacesText`).
+
+The start is a moment and not an event, so `pumpTick` compares the state with the last one it
+announced and queues one `queue-places-reveal` job when it changes. Open screens refresh within a
+pump tick, told in batches so that phones do not all ask in the same second.
+
+### Rest between rooms
+
+After a presentation is completed, its team rests before any room calls it
+(H30). `queue/rest.ts` is the only place that decides who rests: the pump, call
+next, manual calls and every queue read use it.
+
+| Question | Answer |
+|---|---|
+| How long | `queue_settings.handoff_buffer_minutes`, 5 by default, 0 for no rest |
+| From when | `completed_at` of the last completed presentation, whether a judge completes it or submits the evaluation |
+| What does not count | a no-show, a disqualification, a cancellation, or a team sent back or put in the queue again |
+| Who rests | the team, and any other team that shares a member with it, in any queue |
+| Automatic calls | pass over the team, which keeps its place, and call the next one |
+| Everyone is resting | nobody is called; the pump looks every 5 seconds, so the first team to finish its rest is called within that time |
+| Calls by hand | answer 409 `team_resting` with who rests and the minutes left; `restConfirmed: true` calls anyway, and the history records the minutes skipped |
+| Estimates | never earlier than the end of the rest; the pre-call warning waits for it too |
+
+A manual call without `restConfirmed` goes through: the previous release does not
+send it and could not confirm.
 
 ### Call once
 
@@ -293,7 +452,8 @@ backs both the room-assignment picker and the all-queues management view: a
 `queue:admin`/`sponsors:manage` caller gets every queue on the platform, a
 sponsor representative only their own enterprises', anyone else none.
 
-Queue generation is deliberately incremental. It resolves each member
+Queue generation is deliberately incremental, and new teams get their places by
+[draw](#the-draw). It resolves each member
 challenge's submitted projects (via `project_challenges`), appends only projects without an active entry,
 and uses the queue ordering service for every insertion, so regenerating never
 renumbers a team that is already waiting, called, or evaluated. Clearing a
@@ -368,7 +528,7 @@ rooms working one shared queue are a single card.
 Per `docs/DESIGN.md` §7 (additive capability-gated workspaces, no new
 top-level areas) and §5 (sub-views are `UnderlineNav` views, not another nav item),
 queue management is **not** a new destination. Queue operations (`/queue`,
-During the event workspace) carries a two-view `UnderlineNav` — two projections of one
+During the event workspace) carries these `UnderlineNav` views, projections of one
 thing:
 
 - **Rooms** — the room-keyed cards that were already there: live queue,
@@ -377,7 +537,13 @@ thing:
   caller's scope with its name, challenges, serving rooms, progress and team
   lookup, plus the naming and shared-vs-per-challenge controls. **A queue no
   room serves is only reachable here**, which is why the room-keyed tab alone
-  was not enough.
+  was not enough. Its Teams column reads evaluated out of total, the figure of
+  the judging desk: both come from `queueTeamStatusesSql` (`progress.ts`), which
+  counts each team of the queue once, at its furthest status. Withdrawn and
+  disqualified teams stay in the total, a no-show is waiting again, and teams
+  taken out by clearing the queue are not counted.
+- **Plan** — `queue:admin` only: rooms, teams and times to try before
+  [applying them](#the-plan).
 
 The page keeps one `PageHeader` and one primary action ("Generate queues")
 across both tabs (§4).
@@ -393,13 +559,17 @@ Room → **enterprise** pooling lives on `/queue/rooms` (admin-only, `queue:admi
 on a queue's own page (Judging queues → a queue → Rooms), reachable by both
 `queue:admin` and the enterprise's own reps.
 
-## Deliberately not aggregated
+## Presentation and preparation times
 
-`roomPace`'s presentation-time ceiling resolves a merged group to its **lowest
-challenge id** and uses that challenge's limit. That is a product decision, not
-a gap: limits are **never** summed, averaged, or otherwise combined across a
-group's challenges. If a merged group ever needs a single number, it picks one
-member's — don't replace this with anything computed from the set.
+They belong to each challenge. A shared queue applies the shortest
+`target_seconds_per_team` and the longest `preparation_seconds` of its
+challenges, 8 and 2 minutes by default. `queue_group_timing()` holds that rule:
+`GET /api/queue/groups` (`presentationSeconds`, `preparationSeconds`), the room
+pace and the challenge all return its result, and the web only shows it. The
+queue page edits them for a queue with one challenge; for a shared queue it
+shows them and edits each challenge in its row.
+
+## Queue generation and bulk work
 
 Queue generation reads eligible project–challenge pairs in one batch. Pausing a
 room and clearing a group batch entry updates and preserve one history and one

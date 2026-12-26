@@ -27,6 +27,14 @@ publishing as a helper or mentor, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 
+Approving a translation is audited when it adds something: how many and into which languages,
+never the text. So is every real change of what the venue screens show.
+
+`apps/api/test/audit-coverage.test.ts` follows the calls of every route that changes something and
+fails when one neither reaches `audit()` nor is in its list of exceptions, each under a reason. It
+sees that a route can audit, not that every branch does. An audited or removed route has to leave
+the list.
+
 ## Who an entry is about
 
 `subject_user_id` names the person an entry concerns, whatever entity it is
@@ -36,7 +44,7 @@ certificate, help request, data-subject request, or a role or project
 membership whose payload names them. `audit_subject_user_id()` (migration
 `0004`) derives it on insert, and the same function backfilled history.
 Intentionally identity-free events have none, and account erasure removes
-every entry about the person along with the ones they performed.
+every entry about the person.
 
 ## What an entry means
 
@@ -90,11 +98,36 @@ substituted for a historical snapshot.
   neither an initiator nor request correlation. Account removal scrubs subject
   references, initiator references and correlation on surviving related entries.
 
-Actor search includes initiating users and ignores case and accents when matching
-account names and email addresses. Relationships needed for subject erasure remain
+Relationships needed for subject erasure remain
 internal IDs; private content is not needed to locate those relationships.
 
 Merchandising changes use the localized merchandising and instructions subjects. Item text and observations remain private in audit snapshots; the separate version history stores the full company-scoped record for H74. Challenge restores use the challenge subject and record the actor, entity and before/after content in the same transaction as the restored snapshot.
+
+`source` says where it came from: `app` when the request comes from the mobile app, `web` or
+`admin` from the website, `system`, `device`, or the kind of link.
+
+## Entries cannot be rewritten
+
+The database refuses to change what an entry says, who did it or when (migration `1035`). It only
+lets the saves of one edit join within 35 minutes, and a person, an IP, a device or a request be
+cleared. It refuses to delete entries, or to clean their content and reason (migration `1037`),
+unless the scrub of an account is doing it (`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
+disable `h53_protect_audit_entry` for its own transaction and say why.
+
+## What is kept, and for how long
+
+- **IP and device:** cleared 90 days after the entry was written (`AUDIT_ORIGIN_DAYS`, daily job in
+  `modules/notifications/audit-retention.ts`). The rest of the entry stays.
+- **What a removed account did to others or to the event:** stays, by "someone who is no longer in
+  hackOS". `account-removal/audit-trace.ts` clears the person, the reason, the request, the IP and
+  the device. The stored content is minimized again and dropped whole when it holds the person's
+  id, email, DNI or any word of their name, so the sentence stays with less detail.
+- **What is about a removed account:** deleted, whoever did it. So is what they did about their own
+  place: accepting an invitation, answering a project's one or leaving a project.
+- **Demo accounts:** nothing they did is kept.
+
+An action that people do about themselves without a subject in its entry has to be added to
+`OWN_ACTIONS`.
 
 ## Related actions and editing noise
 
@@ -106,7 +139,9 @@ request metadata. Historical entries have no invented request ID.
 Application reviews carry a random edit-session ID. Within one reviewer,
 response and session, autosaves update one entry for at most 30 minutes: the
 original score stays, the final score/changed-field union/last-edit time advance.
-Identical saves produce no event. A different session or reviewer stays separate.
+Identical saves produce no event. A different session or reviewer stays separate. There is no such
+rule for every module: equal `before` and `after` do not prove that nothing changed, because some
+entries keep a summary (a replaced photo is `hasPhoto: true` on both sides).
 
 Staff project draft saves, administrative judging-review updates, staff edits
 of a helper's availability and Help desk opening-window edits coalesce for the
@@ -133,36 +168,78 @@ reordering and reinjection after room pause). Callers that already write a riche
 unified event explicitly opt out of the default mirror, keeping one unified
 event per action and preserving the existing single history/broadcast invariant.
 
+## One sentence per entry
+
+An entry reads as one sentence written for a person: "Ana López quitó a Pau Ruiz del rol
+Organizer". It is the title of the entry's page, the text of its row in the list and the text of
+the entries listed beside it. Web and API share one catalogue in `packages/shared`:
+
+- `src/audit-events.ts` lists every action by the kind of thing it happens to, grouped in areas.
+  `lib/audit.ts` only accepts those pairs, so a new action does not compile until it is there.
+- `locales/<language>/audit.json` has the sentence of each pair in Spanish, Galician and English,
+  plus the names of the fields and of their values. A missing sentence does not compile either.
+- `src/audit-about.ts` finds in an entry the person, role, room, project and other things its
+  sentence names, and what changed.
+- `src/audit-sentence.ts` puts them together. `src/audit-sentence.test.ts` builds the sentence of
+  every action in the three languages and fails if an id or a code is left in it.
+
+Retired actions stay in the catalogue, because their entries are still read. An action that is
+in neither list reads "hizo un cambio que hackOS ya no registra", never as a code.
+
+**To add an action:** add the pair to `audit-events.ts`, its sentence to the three `audit.json`
+and, when it stores a new field, the field to `audit-fields.ts` with its type and its name.
+Write a sentence that says all there is to say; if the payload lacks what it needs, fix the
+producer.
+
+### Names
+
+`modules/notifications/audit-names.ts` turns the ids of a page of entries into names, with one
+query per kind of thing whatever the number of entries. The response carries them once, in
+`names`, keyed `kind:id`. A name is only ever the current one:
+
+- Something deleted has `gone: true`, with the last name the log itself recorded if there is one.
+- A person who left, or whose removal is in progress, is `gone` and has no name.
+- Projects are `hidden` from readers without `projects:read`, and announcements with a restricted
+  audience from everybody. A search does not match them either.
+
+A queue turn and an application answer do not name their project or form, so the API adds them in
+`about`.
+
 ## Reading and navigation
 
-`GET /api/audit` and `GET /api/audit/:id` require `AUDIT_READ`. Responses include
-minimized snapshots, changed fields, executor/initiator context and correlation.
-`requestId` filters related events; actor filters match executor or initiator.
-`subjectUserId` filters entries about one person and `userId` everything
-about, by or initiated by them.
-Rows also carry `entity_label`, the current name of catalog subjects
-(university, degree, enterprise, challenge, role, room, application, activity,
-active user) resolved at read time, so the list reads "University · UDC" rather
-than "University #12"; deleted subjects fall back to their id.
-The list page uses the shared dense-list toolbar: a search by actor and one
-Filters menu (action, entity type, specific entity, date presets or a custom
-range). Each active filter is a chip that removes only itself. An entry's detail
-links to `/audit?entityType=…&entityId=…`, which seeds the entity filters and
-then leaves `/audit`, so removing the chip never fights the link.
-The desktop table constrains column widths and truncates long changed-field summaries with an ellipsis (the full list remains in the detail) so the subject, actor and source remain visible without horizontal scrolling.
-The UI localizes the current action/entity catalog in English, Spanish and
-Galician, shows recursive object differences and changed fields separately from
-private values, and links supported subjects to their existing detail routes.
-Application-response links choose a workspace the viewer can access and keep
-the selected response through navigation/reload. The review dialog is not
-modal on desktop (its file viewer and composer float beside it), so focus that
-lands behind it never dismisses it; only Escape, Close or a click outside do.
-Audit access alone never grants
-access to the affected domain record.
+`GET /api/audit` and `GET /api/audit/:id` require `AUDIT_READ`. Responses include minimized
+snapshots, changed fields, executor and initiator, correlation, and `names`. Reading the log never
+grants access to what an entry is about: a name is a link only when the reader may open its page.
 
-A person's Logs tab (`/users/:id`) reads their whole trail (`userId`) in the
-same table as `/audit`, with an actor search and one Relation filter (About this
-person, Done by this person).
+Filters of the list: `search` matches the name of whoever did it and of any person or thing an
+entry is about, ignoring case and accents; `area` and `events` (`entityType:action` pairs) narrow
+it to a part of hackOS or to an action; the others are `requestId`, `entityType` with `entityId`,
+`actorId`, `subjectUserId`, `userId` (about, by or initiated by a person) and the dates.
+`sensitive` keeps what is worth a second look: permissions and roles, exports, deletions, privacy
+requests and edition changes (`sensitiveAuditEvents()`).
+
+`POST /api/audit/export` answers the newest 5,000 entries that match the same filters and leaves an
+`audit_export` entry with how many went out, not what was searched. The page writes the CSV with the
+sentences it shows, the date, the section, the reason and who started it; IP, device, codes, ids and
+snapshots stay out. When there were more entries, the page says so and so does the file's last row.
+
+The list shows when, the sentence and the area. Consecutive entries that differ only in the person
+they are about are one row ("añadió a Pau, Marta y 3 más"); two different changes are never joined.
+
+An entry's page shows, in this order and only when there is something to say:
+
+1. The sentence, and when it happened.
+2. The reason somebody gave, and who started an automatic action.
+3. What changed: a before and after table; for a list, what came in and what went out; for a long
+   text, the words that differ. Nothing when the sentence already says it. A creation or a deletion
+   shows what was saved or what there was.
+4. The other entries of the same request, up to 50.
+5. The closest entries about the same thing, three on each side, with a link to all of them.
+6. Technical details, folded: IP, device, action code, ids and the stored snapshots.
+
+`/audit?entityType=…&entityId=…` seeds those filters and then leaves `/audit`, so removing the chip
+never fights the link. A person's Logs tab (`/users/:id`) reads their whole trail (`userId`) in the
+same table, with one Relation filter (about this person, done by this person).
 
 ## Validation
 
@@ -170,7 +247,6 @@ API integration tests cover single/batched correlation, legacy minimization,
 private-content exclusion, actor/session/token/device/system distinctions,
 autosave grouping and account deletion. Browser checks cover desktop/narrow
 audit detail, related actions and application links for review/decision capability
-combinations. A new event should extend the action/entity catalog and preserve
-this privacy boundary; private review/answer content remains excluded. Operational identifier histories
+combinations. A new event preserves this privacy boundary: private review/answer content remains excluded. Operational identifier histories
 are covered by account erasure, including historical email addresses; identifiers
 that were already replaced by a private-value marker are not guessed from current data.

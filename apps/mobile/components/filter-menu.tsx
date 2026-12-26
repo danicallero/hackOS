@@ -1,6 +1,5 @@
 import { View } from "react-native";
 import { GlassCircle } from "@/components/glass-icon-button";
-import type { GlassViewProps } from "@/components/glass-view";
 import { AndroidFilterMenu } from "@/components/native-ui";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme/colors";
@@ -21,21 +20,12 @@ export interface FilterMenuProps {
     /** Picking this row dismisses the menu; by default it stays open for further toggles. */
     closes?: boolean;
   }>;
-  colorScheme?: GlassViewProps["colorScheme"];
-  embedded?: boolean;
   accessibilityLabel: string;
   active: boolean;
   onSelect: (id: string) => void;
 }
 
-export function FilterMenu({
-  items,
-  accessibilityLabel,
-  active,
-  onSelect,
-  colorScheme = "auto",
-  embedded = false,
-}: FilterMenuProps) {
+export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const content = (
     <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
       <AndroidFilterMenu
@@ -54,10 +44,10 @@ export function FilterMenu({
           name="line.3.horizontal.decrease"
           size={19}
           weight="semibold"
-          tintColor={active ? colors.accent : colorScheme === "dark" ? "white" : colors.label}
+          tintColor={active ? colors.accent : colors.label}
         />
       </AndroidFilterMenu>
     </View>
   );
-  return embedded ? content : <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
+  return <GlassCircle>{content}</GlassCircle>;
 }

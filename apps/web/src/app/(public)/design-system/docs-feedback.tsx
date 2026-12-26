@@ -385,7 +385,7 @@ function RecoveringList() {
     <Preview className="block space-y-3">
       {failed ? (
         <LoadFailure
-          title={t("couldNotLoadPeople")}
+          title={t("couldNotLoadDirectory")}
           error={UNAVAILABLE}
           onRetry={() => load(() => setFailed(false))}
         />
@@ -406,10 +406,14 @@ function LoadFailureVariants() {
   return (
     <Preview className="block space-y-6">
       <MatrixRow label="ApiError 403">
-        <LoadFailure title={t("couldNotLoadPeople")} error={FORBIDDEN} onRetry={async () => {}} />
+        <LoadFailure
+          title={t("couldNotLoadDirectory")}
+          error={FORBIDDEN}
+          onRetry={async () => {}}
+        />
       </MatrixRow>
       <MatrixRow label="title">
-        <LoadFailure title={t("couldNotLoadPeople")} />
+        <LoadFailure title={t("couldNotLoadDirectory")} />
       </MatrixRow>
     </Preview>
   );
@@ -420,7 +424,7 @@ function FailedList({ hidden }: { hidden?: boolean }) {
   return hidden ? (
     <EmptyState inline art="contacts" title={t("designSystemSampleEmpty")} />
   ) : (
-    <LoadFailure title={t("couldNotLoadPeople")} error={UNAVAILABLE} />
+    <LoadFailure title={t("couldNotLoadDirectory")} error={UNAVAILABLE} />
   );
 }
 
@@ -582,8 +586,8 @@ function ToastMethods() {
     ["error", t("couldNotSaveRoom"), () => toast.error(t("couldNotSaveRoom"))],
     [
       "showErrorToast",
-      t("couldNotLoadPeople"),
-      () => showErrorToast(FORBIDDEN, t("couldNotLoadPeople")),
+      t("couldNotLoadDirectory"),
+      () => showErrorToast(FORBIDDEN, t("couldNotLoadDirectory")),
     ],
     [
       "promise",

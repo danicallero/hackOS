@@ -45,9 +45,9 @@ describe("ActionTile (H55)", () => {
   });
 
   it.each([
-    [1, "row", "column", 1],
-    [2.4, "column", "row", undefined],
-  ])("at text scale %s lays the tiles in a %s", async (fontScale, tiles, content, lines) => {
+    [1, "row", "column", 1, { flexGrow: 1, width: 0 }],
+    [2.4, "column", "row", undefined, undefined],
+  ])("at text scale %s lays the tiles in a %s", async (fontScale, tiles, content, lines, share) => {
     const window = Dimensions.get("window");
     Dimensions.set({ window: { ...window, fontScale } });
     await render(
@@ -55,10 +55,11 @@ describe("ActionTile (H55)", () => {
         <ActionTile icon="flag" label="Denunciar" onPress={jest.fn()} />
       </ActionTiles>,
     );
+    // `flex` would keep the stacked size as the width of each tile (#1997).
+    expect(StyleSheet.flatten(screen.getByRole("button").parent?.props.style)).toEqual(share);
     const group = StyleSheet.flatten(screen.root?.props.style);
     expect(group.flexDirection).toBe(tiles);
     expect(surface().flexDirection).toBe(content);
-    expect(surface().flex).toBe(tiles === "row" ? 1 : undefined);
     expect(screen.getByText("Denunciar").props.numberOfLines).toBe(lines);
     await act(async () => Dimensions.set({ window }));
   });

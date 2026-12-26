@@ -22,8 +22,9 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Job | Use |
 | --- | --- |
 | Text | `AppText` (`app-text`) |
-| Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
+| Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon`, `SectionFooter` for the note under a list without a card (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
+| The title of a page | `PageTitle`, `usePageTitle`, `PageBarTitle` (`page-title`); `TitledPage` (`titled-page`) for its frame, `useReadingColumn` for a tab's column |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
@@ -147,8 +148,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   downwards. Draw the controls and title above it. No material slab, hairline,
   solid fill or hard clip, and no native bar added just to get a background. If
   the strength or reach is off, tune its height; do not swap the technique.
-  Android paints the page color instead. Native large-title bars keep UIKit's
-  own scroll edge effect. A screen with a native transparent header uses iOS 26's
+  Android paints the page color instead. A screen with a native transparent header uses iOS 26's
   soft scroll edge instead (`ScrollEdge` in `components/scroll-edge.tsx`,
   `fixedScrollHeaderOptions`) and draws no band of its own.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
@@ -165,7 +165,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
   Beside a side column the native bar is in the column and draws no edge over the page, so every
   scrolled title gets that painted band (#1915, `docs/mobile/ui.md` § Detail bar titles).
-- **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
+- **Mobile typography.** Auth headings and page titles
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
 - **Settings rows are three primitives (Apple HIG lists).** `ToggleRow` (a switch),
@@ -260,9 +260,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   display's edges ([how](./mobile/adaptive.md#full-bleed-backdrops-and-sheets)).
   Sheets keep their content cap. Every screen paints `colors.background` (stacks get it from
   `useTabStackScreenOptions` and the root navigator), never the fixed-black
-  navigation canvas. Top-level titles share one bar row beside a side column
-  (`useBarTitleOptions`). A capped form column in an expanded window starts at
-  the leading edge under the native title instead of floating centered.
+  navigation canvas. A page with one column stands in the middle of the window; a page
+  with panes keeps its list at the leading edge.
   Nothing may remount or reset on a resize, because foldables resize mid-task. Details in
   [`mobile.md`](./mobile/adaptive.md).
   iPad keeps bottom tabs in both orientations, never a sidebar. A foldable iPhone's
@@ -308,13 +307,17 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Let the native scroll inset clear that toolbar once; do not add a second
   floating-button row. Floating controls remain for camera/modal surfaces and
   the platform fallback, aligned within their own safe-area coordinate space.
-- A large title and the rows under it start on one line at every window size
-  ([`ui.md`](./mobile/ui.md#header-buttons)).
+- A title and the rows under it start on one line at every window size, and the
+  screen reader finds one heading for the page. A page with no Back has its title in
+  the row of the buttons, where it stays; a pushed page has it large under the bar.
+  A title that does not fit beside its buttons goes under them, never cut or shrunk.
+  It is `PageTitle`, never a text of a screen's own
+  ([`ui.md`](./mobile/ui.md#page-titles)).
 - Touch and layout: primary targets ≥ 44 pt; safe-area insets respected for
   fixed actions and scanner feedback; critical scan actions never depend on
   small overflow menus.
 - **Android chrome is not iOS chrome, and the code has to say so.**
-  `headerTransparent` / `headerLargeTitle` and `contentInsetAdjustmentBehavior`
+  `headerTransparent` and `contentInsetAdjustmentBehavior`
   are iOS-only: on Android they leave a floating header over unshifted content.
   Gate those options on `process.env.EXPO_OS === "ios"` and let Android keep its
   opaque compact app bar, or pad the scroll content by the full header height
@@ -348,7 +351,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   bar; `pageSheet` on iOS) instead of `Modal presentationStyle="pageSheet"`, so
   sheet content never adds the status-bar inset. Use `MenuView` from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
-  `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
+  `@expo/ui/community/menu`: its `accessibilityLabel` is the button's name on iOS,
+  where the trigger's own label is never read. Use `alert()` from `lib/alert.ts` for every dialog
   (with as many buttons as it needs) and `chooseAction` for a list of actions, never the system's
   `Alert` or `ActionSheetIOS` (`test/system-alerts.test.ts`), `AppSwitch`, `AppActivityIndicator`,
   `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never
@@ -472,7 +476,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   even while a step loads or fails; a step supplies only its primary. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
-  a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,
+  a glass card and turning it on confirms it); "Preview", at the header's trailing end (`FormCard`'s `action`), opens the pending card in the same screen a scan opens,
   translucent cards, white
   text and actions (the accent blue does not read on it) and the drifting
   symbol. The system appearance is never overridden: a washed screen paints
@@ -488,6 +492,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   it also asks Android for the keyboard until it is up: a `Modal` gives the
   cursor to its field before its window can take input, and that first request
   is lost.
+- **Fields without a label (H55).** A profile edited in place draws no label over a value
+  (`ProfileFieldRow` in `profile-parts`). Empty, the field asks for the value beside a plus,
+  never with an example, which reads as an answer. Written, it is the value with a small dim pencil after it, and in a row its icon.
+  The name stays for screen readers. Ordinary forms keep their labels.
 - **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
   iOS insets the content by itself; on Android the scroll view shrinks by what the
   keyboard covers, so the focused field stays in sight. A page that also
@@ -587,15 +595,25 @@ dialog only the text scrolls and the buttons stay in view.
   description is always Markdown: `MarkdownText` on its detail, its `compact` form
   inside a card, `plainText` for the system calendar.
 
+## Texts in several languages (H50)
+
+A field stored per language shows `LanguageMenu`: the code of the language being
+written and, while one is missing, a dot. The menu names the missing languages,
+translates everything and moves a misfiled text. Every field of the form shows
+the same menu, because the language belongs to the whole form, and its label for
+VoiceOver starts with the field. After an edit, a sparkle button appears beside
+the menu of that field. After saving, `useSavedTranslationReview` offers what is
+missing ([Translations](./translations.md#where-it-appears)).
+
 ## Activity fields (H48, H59)
 
 In the mobile editor, top to bottom:
 
 | Field | Decision |
 | --- | --- |
-| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and opens the translation review sheet; after an edit, a sparkle button beside it does too. |
+| Title | Large, multiline, first. Its language menu works as described below. |
 | Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
-| Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
+| Location, description | One card. The location has its language menu at the end of the row; the description row previews plain text and opens a full-screen Markdown editor, with the menu in its bar. |
 | Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |
 | Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. It does not restrict scanning. |
 | Publishing | Draft, Scheduled or Shown. The "Publish at" date sits under Scheduled. The Live Activity switch lives here. |
@@ -634,7 +652,7 @@ form can be reviewed without opening anything.
   `BACKDROP_INK`, so an offline or failure notice reads on it in both appearances.
 - An accepted spot that waits for an answer by email or web does not take the pass
   off the stage (H15).
-- Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+- Account beside a navigation rail follows Contacts: trailing Ticket action, matching canvas and no root back button (H55). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
 
 ## Live Activities on iOS (#966)
 

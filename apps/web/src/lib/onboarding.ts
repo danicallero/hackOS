@@ -1,3 +1,4 @@
+import { MENTOR_PARTS, SHARE_PARTS } from "@hackos/shared/guided-profile";
 import type {
   OnboardingAction,
   OnboardingStep,
@@ -83,7 +84,39 @@ export function questionSteps(state: OnboardingState): ResolvedOnboardingStep[] 
   return state.steps.filter((step) => step.step !== "welcome" && step.step !== "completion");
 }
 
+/** H55, H61: the steps that ask one question per page. */
+const GUIDES: Partial<Record<OnboardingStep, readonly string[]>> = {
+  networking: SHARE_PARTS,
+  mentor_profile: MENTOR_PARTS,
+};
+
+export const guideParts = (step: OnboardingStep): readonly string[] | null => GUIDES[step] ?? null;
+
+const placeKey = (userId: number, step: OnboardingStep) =>
+  `hackos.onboardingPage.${userId}.${step}`;
+
+/** The page a step was left on, kept in this browser until it is answered. */
+export function guidePlace(userId: number, step: OnboardingStep): string | null {
+  try {
+    const kept = window.localStorage.getItem(placeKey(userId, step));
+    return kept && guideParts(step)?.includes(kept) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+export function keepGuidePlace(userId: number, step: OnboardingStep, part: string | null): void {
+  try {
+    if (part) window.localStorage.setItem(placeKey(userId, step), part);
+    else window.localStorage.removeItem(placeKey(userId, step));
+  } catch {
+    /* Storage unavailable: the step starts again from its first page. */
+  }
+}
+
 const SESSION_FLAG = "hackos.onboardingOffered.";
+/** Answers typed in this tab and not saved yet (`useGuidedProfile`). */
+export const GUIDE_ANSWERS_PREFIX = "hackos.onboardingAnswers.";
 
 /** Offered once per sign-in session, never as a gate. */
 export function wasOnboardingOffered(userId: number): boolean {
@@ -97,7 +130,8 @@ export function wasOnboardingOffered(userId: number): boolean {
 export function resetOnboardingOffered(): void {
   try {
     for (const key of Object.keys(window.sessionStorage))
-      if (key.startsWith(SESSION_FLAG)) window.sessionStorage.removeItem(key);
+      if (key.startsWith(SESSION_FLAG) || key.startsWith(GUIDE_ANSWERS_PREFIX))
+        window.sessionStorage.removeItem(key);
   } catch {
     /* Storage unavailable: the flow is offered on every load. */
   }

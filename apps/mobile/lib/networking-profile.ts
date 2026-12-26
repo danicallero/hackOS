@@ -1,7 +1,8 @@
-import { socialUrlOf } from "@hackos/shared/social-links";
+import { invalidSocialIds, savedSocials } from "@hackos/shared/social-links";
 import { apiFetch } from "./api";
 import type { DirectoryEntry } from "./directory";
 import { createIdempotencyKey } from "./idempotency-key";
+import { jsonBody } from "./json-body";
 
 /**
  * The public profile other attendees read after scanning the owner's badge
@@ -28,9 +29,6 @@ export interface NetworkingProfile {
   preview: DirectoryEntry;
 }
 
-/** The owner's own CV route, which `preview.cvUrl` points at while it is shared. */
-export const OWN_CV_PATH = "/api/me/public-profile/cv";
-
 export interface NetworkingDraft {
   directoryVisible: boolean;
   showSurname: boolean;
@@ -50,28 +48,7 @@ export const LOCATION_MAX = 60;
 export const BIO_MAX = 500;
 export const SOCIALS_MAX = 6;
 
-function savedSocials(socials: DirectoryEntry["socials"]) {
-  return socials
-    .filter((link) => link.kind !== "github" && link.url.trim())
-    .map((link) => ({
-      kind: link.kind,
-      url: link.url.trim(),
-    }));
-}
-
 export const NETWORKING_PROFILE_PATH = "/networking-profile";
-
-/** Typed links the server would refuse: not a public https address, or the same one twice. */
-export function invalidSocialIds(socials: NetworkingDraft["socials"]): string[] {
-  const seen = new Set<string>();
-  return socials.flatMap((link) => {
-    if (link.kind === "github" || !link.url.trim()) return [];
-    const url = socialUrlOf(link.url);
-    if (url === null || seen.has(url)) return [link.id];
-    seen.add(url);
-    return [];
-  });
-}
 
 /**
  * A save replaces the whole profile, so saves run one after another, and a read waits for them: the
@@ -119,19 +96,21 @@ function putNetworkingProfile(
   const invalid = invalidSocialIds(draft.socials);
   return apiFetch<NetworkingProfile>("/api/me/public-profile", {
     method: "PUT",
-    headers: { "content-type": "application/json", "Idempotency-Key": idempotencyKey },
-    body: JSON.stringify({
-      directoryVisible: draft.directoryVisible,
-      showSurname: draft.showSurname,
-      showPhoto: draft.showPhoto,
-      showProject: draft.showProject,
-      showGithub: draft.showGithub,
-      headline: draft.headline.trim() || null,
-      locationNote: draft.locationNote.trim() || null,
-      bio: draft.bio.trim() || null,
-      socials: savedSocials(draft.socials.filter((link) => !invalid.includes(link.id))),
-      ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
-      ...(completeOnboarding ? { completeOnboarding: true } : {}),
-    }),
+    ...jsonBody(
+      {
+        directoryVisible: draft.directoryVisible,
+        showSurname: draft.showSurname,
+        showPhoto: draft.showPhoto,
+        showProject: draft.showProject,
+        showGithub: draft.showGithub,
+        headline: draft.headline.trim() || null,
+        locationNote: draft.locationNote.trim() || null,
+        bio: draft.bio.trim() || null,
+        socials: savedSocials(draft.socials.filter((link) => !invalid.includes(link.id))),
+        ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
+        ...(completeOnboarding ? { completeOnboarding: true } : {}),
+      },
+      { "Idempotency-Key": idempotencyKey },
+    ),
   });
 }

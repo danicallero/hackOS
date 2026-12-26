@@ -22,6 +22,8 @@ export function AppRefreshControl(props: RefreshControlProps) {
 export function usePullRefresh(
   read: () => unknown,
   tint: ColorValue = colors.secondaryLabel,
+  /** What a transparent bar covers of a page that starts below it by itself. */
+  top?: number,
 ): ReactElement<RefreshControlProps> {
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(() => {
@@ -29,6 +31,11 @@ export function usePullRefresh(
     void Promise.resolve(read()).finally(() => setRefreshing(false));
   }, [read]);
   return (
-    <AppRefreshControl refreshing={refreshing} tintColor={String(tint)} onRefresh={onRefresh} />
+    <AppRefreshControl
+      progressViewOffset={top}
+      refreshing={refreshing}
+      tintColor={String(tint)}
+      onRefresh={onRefresh}
+    />
   );
 }

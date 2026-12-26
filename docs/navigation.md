@@ -160,7 +160,7 @@ never over-grants access.
 | Overview | Stats (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
 | Participation | People (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
-| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
+| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Plan and Room configuration tabs: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Event | Schedule (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Schedule: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Translations (`/translations`), Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Translations: any capability that edits multilingual content (`TRANSLATION_CAPABILITIES`), each content type gated by its own; Roles: `permissions:manage` |
 
@@ -312,7 +312,8 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
   stays directly reachable.
 - On phones the control that opens the sheet starts the page's title row, below
   any shell notice; `PageHeader` always reserves its width
-  (`--shell-trigger-room`), so no title starts under it. A header built without
+  (`--shell-trigger-room`), so no title starts under it. The public shell has no
+  such control and sets that room to 0. A header built without
   `PageHeader` (a person's profile) puts the way back in `BackRow`, or the
   control covers the arrow and takes its taps.
 - The account row in the sidebar footer shows the full name and email as a
@@ -504,13 +505,9 @@ This guards every new destination without requiring someone to remember an
 extra hand-written navigation case. Keep this registry free of React Native
 runtime imports so its contract tests remain deterministic outside Expo.
 
-On iPad/macOS, overflow pages remain in the parent Others Stack and the
-`operations` and `team` child layouts therefore use a plain `Slot` on that
-idiom instead of introducing another navigator: a nested Stack produces a
-second navigation-bar row and stops iOS from integrating back, status, search,
-and filter controls alongside the custom tab chrome. On compact devices those
-layouts retain their own Stack because overflow destinations are header-less
-pseudo-tabs and still need local navigation chrome.
+The `operations` and `team` child layouts have their own Stack on every device: overflow
+destinations are header-less pseudo-tabs, and the parent Stack hides its header for them, so
+there is one navigation bar.
 
 Every native Stack, including the root one that hosts `schedule/[id]` and
 `people/[id]`, spreads `nativeStackScreenOptions` from `components/navigation.ts`

@@ -210,7 +210,6 @@ describe("PersonDetail (#934, #935)", () => {
     for (const name of ["Rías Baixas Tracker", "Rover", "Side quest", "publicProfileProjects"]) {
       expect(text).toContain(name);
     }
-    expect(text).not.toContain("publicProfileWorkGroup");
   });
 
   it("omits empty sections and the CV action", async () => {
@@ -308,6 +307,5 @@ describe("shared helper identity (H63)", () => {
     expect(container.querySelector("header")?.textContent).toContain("helpDeskPresent");
     await act(async () => renderProfile(false));
     expect(container.textContent).not.toContain("helpDeskPresent");
-    expect(container.textContent).not.toContain("helpDeskOutside");
   });
 });

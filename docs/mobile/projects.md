@@ -4,8 +4,8 @@ Shared project rules: [`projects.md`](../projects.md). The queue screen also ser
 
 ## My Projects (H16-H20, H38, H60; #1011)
 
-The existing personal `queue` tab and overflow route now open **My Projects**,
-a native stack (`app/(tabs)/queue/`): the list with a native large title, **New
+The personal `queue` tab and overflow route open **My Projects**,
+a native stack (`app/(tabs)/queue/`): the list, a [`TitledPage`](./ui.md#page-titles), **New
 project** (`NewProjectModal`, the rising creator card of the activity creator:
 colour wash, a glass row for the name (focused when tapped, not on open), Cancel / Create floating
 at its corners, Create disabled until the name is valid; the card is offered
@@ -153,8 +153,9 @@ a newer filter result. The gallery listens to the `domain:projects`, `domain:dir
 those streams is disconnected (`useStreamRefresh`, also used by the schedule, reminders
 and challenge brief screens). A refresh merges by project id, so unchanged rows are not repainted. Only returned member photos and published winner fields
 are rendered. The gallery photo follows the networking-profile photo toggle,
-which is the only photo control; My Projects has none. Members appear by name
-per H18.
+which is the only photo control; My Projects has none. A member without a public
+profile has no name: the avatars under the title keep them and write only the names
+there are, and the Team section lists only named members and hides when there is none.
 
 Challenge rows on the project page and editor open the challenge brief
 (`/projects/challenge?challengeId=`, `components/challenge-detail.tsx`): the
@@ -201,10 +202,16 @@ Only the capsule's symbol breathes on the two door steps (static under Reduce Mo
 (`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
 figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
 caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
-secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
+secondary) with the state capsule at the row's top right, the "Wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
 Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
 "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
 rows with the row's geometry; a successful empty read shows the empty state.
+
+While a team waits and this phone's notifications are off, one line above says so
+(`components/queue-notifications-notice.tsx`, an `InfoNotice` with an action): Turn on where the
+system still allows the question, otherwise Open Settings. It reads the permission again when the
+app comes back to the foreground, and registers the phone once it is granted (H29, H51). Queue calls
+have no switch of their own to turn off.
 
 #### Queue ladder
 
@@ -228,8 +235,8 @@ do; a push says when the team is close; the real row with its position, estimate
 possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
 until the team must go up to the door, not until it presents, since the door can add 5 to 10
 minutes; an average that changes with each room's pace; one room means that room, several mean
-any of them), Get ready (soon, not necessarily next: prepare the demo and services), Go to the
-door (the real card; wait outside, possibly 5 to 10 minutes; do not knock or enter, keep quiet;
+any of them), Get ready (soon, not necessarily next: get together and prepare the demo), Go to the
+door (the real card; wait outside, maybe with other teams; do not knock or enter, keep quiet;
 several teams can wait at one door, and a team waiting at one is not called into another
 challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
 push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample

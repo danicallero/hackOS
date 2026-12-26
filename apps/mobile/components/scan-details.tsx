@@ -5,6 +5,7 @@ import type { PendingScan, ScannerActivity, ScannerPerson } from "@/lib/scanner-
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { rowShare } from "@/theme/row-share";
 
 /** Built once per roster snapshot so rows don't each rescan the roster. */
 export interface PeopleLookup {
@@ -390,7 +391,7 @@ export function ManualLogDetails({
               style={{
                 ...type.footnote,
                 color: colors.label,
-                flex: accessibilityText ? undefined : 1,
+                ...rowShare(!accessibilityText),
                 fontWeight: "600",
               }}
             >

@@ -283,7 +283,7 @@ describe("Stands page (#935)", () => {
       kind: "nfc",
       uid: "04A1B2C3D4E5F6",
     });
-    expect(document.body.textContent).toContain("standTagInUseBadge");
+    expect(document.body.textContent).toContain("standTagIsBadge");
 
     post.mockResolvedValueOnce({ id: 9, kind: "nfc", code: "04A1B2C3D4E5F7", createdAt: "" });
     await act(async () => user.clear(input));

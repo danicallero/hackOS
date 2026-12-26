@@ -1040,8 +1040,9 @@ General conventions: [`apps/web/README.md`](../apps/web/README.md) (including it
   `canRetry` (R038). An error toast takes
   `showErrorToast(error, title, { retry })`, which applies the same rule.
 - Multilingual text fields show one writing locale at a time with the shared
-  `WritingLanguageMenu`; filled locales carry a marker and the active locale a
-  check. After an edit, a sparkle button beside the menu opens the translation
+  `WritingLanguageMenu`; the button carries a dot while a language is missing, the
+  menu names the missing ones and the active locale has a check. In a form where
+  several fields share the language, each field shows the menu with its `field`. After an edit, a sparkle button beside the menu opens the translation
   review. No expandable translation grids per form. Machine translations enter a
   form only through `TranslationReview` ([Translations](./translations.md)).
 - Domain models and pure logic live in `lib/<domain>.ts` with colocated tests;
@@ -1091,7 +1092,10 @@ The web onboarding takes the [mobile composition](./design-mobile.md#tokens-and-
   later, by step policy) at the leading edge, then Back and one primary at the
   trailing edge. The food step keeps Continue pressable: with something missing it
   stays, marks the question, moves focus to it and says what to answer. Declines are
-  single-choice cards answered with Continue, never extra footer links. The
+  single-choice cards answered with Continue, never extra footer links. A step with
+  several questions gives each its own page: `JourneyPage` puts the page's title, lead
+  and "Question n of m" in the stage, and what it fills in stays under the field, never
+  beside it. The
   overview has a quiet "Finish later" beside Start.
   Each step tints the canvas flat with its `--schedule-*` category, which also
   colours the symbol, the progress and the icons that explain a step; no gradient,

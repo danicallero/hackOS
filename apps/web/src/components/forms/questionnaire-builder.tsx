@@ -62,21 +62,18 @@ import type { Language } from "@/lib/types";
 
 type BuilderKind = QuestionKind;
 
-function buildQuestionTypes(
-  t: Translate,
-): { kind: BuilderKind; label: string; description: string }[] {
+function buildQuestionTypes(t: Translate): { kind: BuilderKind; label: string }[] {
   return [
-    { kind: "scale", label: t("typeNumeric010"), description: t("typeNumeric010Desc") },
-    { kind: "integer", label: t("typeInteger"), description: t("typeIntegerDesc") },
-    { kind: "float", label: t("typeFloat"), description: t("typeFloatDesc") },
-    { kind: "short_text", label: t("fieldKindText"), description: t("typeShortTextDesc") },
-    { kind: "long_text", label: t("fieldKindTextarea"), description: t("typeLongTextDesc") },
-    { kind: "boolean", label: t("typeBoolean"), description: t("typeBooleanDesc") },
-    { kind: "single_choice", label: t("fieldKindSelect"), description: t("typeSingleChoiceDesc") },
+    { kind: "scale", label: t("typeNumeric010") },
+    { kind: "integer", label: t("typeInteger") },
+    { kind: "float", label: t("typeFloat") },
+    { kind: "short_text", label: t("fieldKindText") },
+    { kind: "long_text", label: t("fieldKindTextarea") },
+    { kind: "boolean", label: t("typeBoolean") },
+    { kind: "single_choice", label: t("fieldKindSelect") },
     {
       kind: "multi_choice",
       label: t("fieldKindMultiselect"),
-      description: t("typeMultiChoiceDesc"),
     },
   ];
 }
@@ -325,10 +322,7 @@ export function JudgingPanelBuilder({
             }}
           >
             <QuestionIcon kind={type.kind} />
-            <div>
-              <div>{type.label}</div>
-              <div className="type-meta">{type.description}</div>
-            </div>
+            {type.label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -418,7 +412,7 @@ function JudgingQuestionRow({
   question: Question;
   index: number;
   count: number;
-  questionTypes: { kind: BuilderKind; label: string; description: string }[];
+  questionTypes: { kind: BuilderKind; label: string }[];
   dragHandle: React.ReactNode;
   active: boolean;
   onActivate: () => void;

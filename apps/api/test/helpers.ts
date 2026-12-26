@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeEach, expect, vi } from "vitest";
 import type { App } from "../src/app.js";
-import { pool } from "../src/db/pool.js";
+import { pool, withTransaction } from "../src/db/pool.js";
 
 type IdempotencyReplayRequest = {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -47,15 +47,15 @@ export async function expectIdempotentReplay(
   return first;
 }
 
-/** Keeps the schema and the queue_settings singleton. */
+/** Keeps the schema; the queue_settings singleton goes back to its defaults. */
 export async function truncateAll(): Promise<void> {
-  const tables = await testTableList();
-  if (tables === "") return;
-  await pool.query(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);
-  // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
-  // written (docs/multi-edition-plan.md).
+  resetStatement ??= await buildResetStatement();
+  await pool.query(resetStatement);
+  await pool.query(`DELETE FROM queue_settings; INSERT INTO queue_settings (id) VALUES (1)`);
+  // As after a fresh install: one current edition that nobody has named.
   await pool.query(
-    `INSERT INTO editions (event_key, name, status) VALUES ('default', 'default', 'active')`,
+    `INSERT INTO editions (event_key, name, name_is_placeholder, status, is_current)
+     VALUES ('default', 'default', true, 'active', true)`,
   );
   // Direct SQL seeding emits no event, so shared read caches must not outlive the data.
   const { invalidateSharedCache } = await import("../src/lib/shared-cache.js");
@@ -66,18 +66,63 @@ export async function truncateAll(): Promise<void> {
   );
 }
 
-let tablesForTruncation: string | undefined;
-
-/** The schema is immutable during a test process, so its tables are discovered once. */
-async function testTableList(): Promise<string> {
-  if (tablesForTruncation !== undefined) return tablesForTruncation;
-
-  const { rows } = await pool.query(
-    `SELECT tablename FROM pg_tables
-     WHERE schemaname = 'public' AND tablename NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')`,
+/** Makes another edition the current one, creating it if needed. */
+export async function makeCurrentEdition(eventKey: string, name = eventKey): Promise<void> {
+  await pool.query("UPDATE editions SET is_current = false WHERE is_current");
+  await pool.query(
+    `INSERT INTO editions (event_key, name, status, is_current) VALUES ($1, $2, 'active', true)
+     ON CONFLICT (event_key) DO UPDATE SET is_current = true`,
+    [eventKey, name],
   );
-  tablesForTruncation = rows.map((r: { tablename: string }) => `"${r.tablename}"`).join(", ");
-  return tablesForTruncation;
+}
+
+let resetStatement: string | undefined;
+
+/**
+ * Empties only the tables a test wrote to: TRUNCATE rewrites the files of all of them, which took
+ * longer than most tests. The lock waits for writes still in flight, as TRUNCATE did. The schema is
+ * immutable during a test process, so the statement is built once.
+ */
+async function buildResetStatement(): Promise<string> {
+  const { rows } = await pool.query<{ name: string; sequences: string[] }>(
+    `WITH emptied AS (
+       SELECT c.oid FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+          AND c.relname NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')
+     )
+     SELECT emptied.oid::regclass::text AS name,
+            ARRAY(SELECT s.oid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid
+                   WHERE d.refobjid = emptied.oid AND d.classid = 'pg_class'::regclass
+                     AND d.deptype IN ('a', 'i') AND s.relkind = 'S') AS sequences
+       FROM emptied ORDER BY 1`,
+  );
+  const names = rows.map((row) => row.name);
+  const sequences = rows.flatMap((row) => row.sequences);
+  return `DO $reset$
+    DECLARE target text;
+    BEGIN
+      LOCK TABLE ${names.join(", ")} IN ACCESS EXCLUSIVE MODE;
+      SET LOCAL session_replication_role = replica;
+      UPDATE certificate_types SET demo_challenge_id = NULL WHERE demo_challenge_id IS NOT NULL;
+      FOR target IN ${names
+        .map((name) => `SELECT '${name}' WHERE EXISTS (SELECT 1 FROM ${name})`)
+        .join(" UNION ALL ")}
+      LOOP EXECUTE 'DELETE FROM ' || target; END LOOP;
+      PERFORM setval(s.seqrelid, s.seqstart, false) FROM pg_sequence s
+        WHERE s.seqrelid = ANY ('{${sequences.join(",")}}'::regclass[])
+          AND pg_sequence_last_value(s.seqrelid) IS NOT NULL;
+    END $reset$`;
+}
+
+/** The database refuses to change what an entry says, so a test that ages one goes around it (H53). */
+export async function ageAuditEntry(id: number, interval: string): Promise<void> {
+  await withTransaction(async (client) => {
+    await client.query("SET LOCAL session_replication_role = replica");
+    await client.query("UPDATE audit_log SET created_at = now() - $2::interval WHERE id = $1", [
+      id,
+      interval,
+    ]);
+  });
 }
 
 export async function createUser(
@@ -102,6 +147,9 @@ function randomRolePosition(): number {
   return 1_000_000 + Math.floor(Math.random() * 1_000_000_000);
 }
 
+type SeedKey = "mentor" | "participant" | "sponsor";
+const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
+
 export async function createRole(
   capabilities: string[] = [],
   overrides: Partial<{
@@ -110,19 +158,21 @@ export async function createRole(
     eventAccess: boolean;
     isProtected: boolean;
     isSeeded: boolean;
+    seedKey: SeedKey;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `test-role-${crypto.randomUUID()}`;
   const { rows } = await pool.query(
-    `INSERT INTO roles (name, position, is_visible, event_access, is_protected, is_seeded)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    `INSERT INTO roles (name, position, is_visible, event_access, is_protected, is_seeded, seed_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [
       name,
       randomRolePosition(),
       overrides.isVisible ?? true,
       overrides.eventAccess ?? true,
       overrides.isProtected ?? false,
-      overrides.isSeeded ?? false,
+      overrides.isSeeded ?? overrides.seedKey !== undefined,
+      overrides.seedKey ?? null,
     ],
   );
   const roleId = rows[0].id;
@@ -162,23 +212,22 @@ export async function assignRole(
   );
 }
 
-const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
+/** H8: the default role behind an attendee category; truncateAll leaves none. */
+export async function attendeeRoleId(category: "mentor" | "participant"): Promise<number> {
+  const { rows } = await pool.query(
+    `SELECT id FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
+    [category],
+  );
+  return (
+    rows[0]?.id ??
+    (await createRole([], { name: ATTENDEE_ROLE_NAMES[category], seedKey: category }))
+  );
+}
 
-/**
- * H8: assignAttendeeRole and review fixtures look these roles up by name and fail if truncateAll
- * left none.
- */
+/** H8: assignAttendeeRole and review fixtures fail without both. */
 export async function seedAttendeeRoles(): Promise<void> {
-  for (const category of ["mentor", "participant"] as const) {
-    const roleName = ATTENDEE_ROLE_NAMES[category];
-    const { rows } = await pool.query(
-      `SELECT 1 FROM roles WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL LIMIT 1`,
-      [roleName],
-    );
-    if (rows.length === 0) {
-      await createRole([], { name: roleName, isSeeded: true });
-    }
-  }
+  await attendeeRoleId("mentor");
+  await attendeeRoleId("participant");
 }
 
 export async function grantAttendeeRole(
@@ -187,11 +236,7 @@ export async function grantAttendeeRole(
   assignedBy?: number,
 ): Promise<void> {
   await seedAttendeeRoles();
-  const { rows } = await pool.query(
-    `SELECT id FROM roles WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL LIMIT 1`,
-    [ATTENDEE_ROLE_NAMES[category]],
-  );
-  await assignRole(userId, rows[0].id, assignedBy);
+  await assignRole(userId, await attendeeRoleId(category), assignedBy);
 }
 
 export async function createUserWithCapabilities(capabilities: string[]): Promise<number> {

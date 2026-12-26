@@ -7,8 +7,9 @@ import {
   type QueueEntry,
   type QueueStep,
   queueStepOf,
+  withReadAt,
 } from "@hackos/shared/queue-ladder";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,6 +17,8 @@ import { EmptyArt } from "@/components/empty-art";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { EmptyState } from "@/components/native-ui";
 import { RowList } from "@/components/page-section";
+import { QueueNotificationsNotice } from "@/components/queue-notifications-notice";
+import { HiddenPlacesNote } from "@/components/queue-place";
 import { QueueRow, QueueRowsSkeleton } from "@/components/queue-row";
 import { QueueTutorial } from "@/components/queue-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -81,7 +84,10 @@ export default function QueueScreen({
 
   const dismissTutorial = useCallback(() => setTutorialVisible(false), []);
 
-  const fetchQueue = useCallback(() => apiFetch<QueueEntry[]>("/api/queue/me"), []);
+  const fetchQueue = useCallback(
+    async () => withReadAt(await apiFetch<QueueEntry[]>("/api/queue/me")),
+    [],
+  );
   const { data, loading, error, staleSince, load } = useCachedApi(
     `user:${me?.id ?? "unknown"}:queue`,
     fetchQueue,
@@ -152,6 +158,8 @@ export default function QueueScreen({
   const cards = items.filter(({ step }) => QUEUE_CARD_STEPS.includes(step));
   const rows = items.filter(({ step }) => !QUEUE_CARD_STEPS.includes(step));
 
+  const hidden = rows.find(({ entry }) => entry.hidden)?.entry.hidden;
+  const waiting = items.some(({ step }) => step === "waiting" || step === "getReady");
   const empty = data !== null && data.length === 0;
   return (
     <>
@@ -176,6 +184,7 @@ export default function QueueScreen({
         }}
       >
         <StaleDataBanner updatedAt={staleSince} />
+        {me && waiting ? <QueueNotificationsNotice userId={me.id} /> : null}
         {error && data && data.length > 0 ? (
           <RequestFeedback error={error} onRetry={() => void load()} />
         ) : null}
@@ -196,6 +205,7 @@ export default function QueueScreen({
             <EmptyArt kind={QUEUE_ART[items[0].step]} />
           </View>
         ) : null}
+        {hidden ? <HiddenPlacesNote hidden={hidden} /> : null}
         {cards.length > 0 ? (
           <View style={{ gap: space.md }}>
             {cards.map(({ entry, step }) => (
@@ -225,7 +235,6 @@ export function QueueReveal({
   reveal: RevealController;
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {
-  const _router = useRouter();
   const { t } = useLocale();
   const [helpRequest, setHelpRequest] = useState(0);
   const [atTop, setAtTop] = useState(true);

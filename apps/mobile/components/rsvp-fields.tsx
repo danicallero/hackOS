@@ -5,24 +5,26 @@ import { MarkdownText } from "@/components/markdown-text";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { FILL } from "@/components/title-line";
-import { formatDeviceClock } from "@/lib/clock-options";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
 import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import { rowShare } from "@/theme/row-share";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 const GLYPH = 40;
 const PILL_HEIGHT = 36;
 const PILL_REACH = (MIN_TARGET - PILL_HEIGHT) / 2;
 
-function byDay(items: RsvpItem[], language: string) {
+function byDay(items: RsvpItem[], language: string, timeZone: string) {
   const days: { label: string; items: RsvpItem[] }[] = [];
   for (const item of items) {
-    const day = formatDeviceClock(item.date, language, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    });
+    const day = formatEventTime(
+      item.date,
+      language,
+      { weekday: "long", day: "numeric", month: "long" },
+      timeZone,
+    );
     const label = day.charAt(0).toLocaleUpperCase(language) + day.slice(1);
     const last = days.at(-1);
     if (last?.label === label) last.items.push(item);
@@ -44,10 +46,11 @@ export function RsvpFields({
   disabled?: boolean;
 }) {
   const { language } = useLocale();
+  const eventZone = useEventTimeZone();
   if (!items.length) return null;
   return (
     <View style={{ gap: space.xxl }}>
-      {byDay(items, language).map((day) => (
+      {byDay(items, language, eventZone).map((day) => (
         <View key={day.label} style={{ gap: space.sm }}>
           <DayHeader label={day.label} items={day.items} />
           {day.items.map((item) => (
@@ -71,6 +74,7 @@ export function RsvpFields({
 /** The day's first deadline: answering before it is in time for every activity under it. */
 function DayHeader({ label, items }: { label: string; items: RsvpItem[] }) {
   const { t, language } = useLocale();
+  const eventZone = useEventTimeZone();
   const ink = useInk();
   const [first] = items
     .filter((item) => !item.locked)
@@ -87,12 +91,12 @@ function DayHeader({ label, items }: { label: string; items: RsvpItem[] }) {
       {first ? (
         <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
           {t("rsvpAnswerBy", {
-            when: formatDeviceClock(first, language, {
-              day: "numeric",
-              month: "long",
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
+            when: formatEventTime(
+              first,
+              language,
+              { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" },
+              eventZone,
+            ),
           })}
         </Text>
       ) : (
@@ -130,10 +134,11 @@ function RsvpCard({
   onAnswer: (answer: RsvpAnswer) => void;
 }) {
   const { t, language } = useLocale();
+  const eventZone = useEventTimeZone();
   const ink = useInk();
   const [open, setOpen] = useState(false);
   const when = [
-    formatDeviceClock(item.date, language, { hour: "2-digit", minute: "2-digit" }),
+    formatEventTime(item.date, language, { hour: "2-digit", minute: "2-digit" }, eventZone),
     item.location,
   ]
     .filter(Boolean)
@@ -288,7 +293,7 @@ function AnswerPills({
             disabled={disabled}
             focusRadius={radius.full}
             onPress={() => onChange(index)}
-            style={{ flex: stacked ? undefined : 1, paddingVertical: PILL_REACH }}
+            style={{ ...rowShare(!stacked), paddingVertical: PILL_REACH }}
           >
             <View
               style={{

@@ -9,7 +9,9 @@ import { SearchField } from "@/components/search-field";
 import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { isTransientError } from "@/lib/offline-error";
+import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
 import { useInk } from "./form-ink";
@@ -54,7 +56,7 @@ export function FieldLibraryPicker({
         setLoadError(null);
       })
       .catch((cause) => {
-        if (!controller.signal.aborted) setLoadError(cause as Error);
+        if (!controller.signal.aborted) setLoadError(toError(cause));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -73,15 +75,14 @@ export function FieldLibraryPicker({
         `/api/form-libraries/${libraryId}/proposals`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: query.trim() }),
+          ...jsonBody({ name: query.trim() }),
         },
       );
       setItems((items) => [...items.filter((entry) => entry.id !== item.id), item]);
       onChange([...new Set([...value, item.name])]);
       setQuery("");
     } catch (cause) {
-      setProposeError(cause as Error);
+      setProposeError(toError(cause));
     } finally {
       setBusy(false);
     }

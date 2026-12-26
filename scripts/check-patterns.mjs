@@ -38,14 +38,15 @@ const retryExempt = new Set([
   // The "don't" of the empty state: a failed read dressed as one.
   "apps/web/src/app/(public)/design-system/docs-data.tsx",
 ]);
-// H55, #1935: `DetailPage` is the only page of one thing, so the large title, the bar title that
-// takes over from it and their spacing cannot drift. The others are not detail pages of that kind.
+// H55, #1935: `PageTitle` is the title of every page, so its size, its line and the small title that
+// takes over in the bar cannot drift. A native large title starts on a line of UIKit's own.
 const barTitleModule = "@/components/floating-title";
 const barTitleOwners = new Set([
-  "apps/mobile/components/detail-page.tsx",
-  "apps/mobile/components/help-desk/primitives.tsx",
-  "apps/mobile/components/help-desk/request-screen.tsx",
+  "apps/mobile/components/page-title.tsx",
+  "apps/mobile/components/titled-page.tsx",
 ]);
+// What fades with the title, such as the state beside it, may follow it.
+const titleFade = /^import \{ useLargeTitleFade \} from/;
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
 const docSite = "apps/web/src/app/(public)/design-system/";
@@ -161,7 +162,7 @@ const moreMenuOwner = "apps/web/src/components/common/more-menu.tsx";
 const destructiveAlerts = new Set([
   "apps/web/src/components/common/contextual-error.tsx",
   "apps/web/src/app/(app)/settings/event/reset-judging-data-tab.tsx",
-  "apps/web/src/app/(app)/judging/review-form.tsx",
+  "apps/web/src/app/(app)/judging/review-conflict-alert.tsx",
   "apps/web/src/app/(app)/applications/[id]/responses-tab.tsx",
   "apps/web/src/components/applications/application-export-panel.tsx",
   "apps/web/src/components/layout/pending-removal-screen.tsx",
@@ -1335,10 +1336,19 @@ function typography(file) {
       )
         report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
       if (
-        (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
-        words.some((word) => /^(?:sm|md|lg|xl|2xl):text-(?:xs|sm)$/.test(word))
+        /^(?:Button|LinkButton)$/.test(tag ?? "") &&
+        words.some((word) => /^max-sm:(?:(?:w|size)-control$|px-(?!0$))/.test(word))
       )
-        report(node, "field text shrunk by width (pointer-fine:text-sm)");
+        report(node, 'padding of a button by width (iconOnly="phone")');
+      if (
+        (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
+        words.some((word) =>
+          /^(?:max-)?(?:sm|md|lg|xl|2xl|pointer-fine|pointer-coarse):text-(?:xs|sm|base)$/.test(
+            word,
+          ),
+        )
+      )
+        report(node, "field text sized by screen (globals.css keeps 16 px on touch)");
     }
     ts.forEachChild(node, (child) => visit(child, inner));
   };
@@ -1378,11 +1388,14 @@ for (const root of ["apps/mobile/app", "apps/mobile/components"])
     const file = join(root, name);
     if (!/\.tsx?$/.test(file) || barTitleOwners.has(file)) continue;
     for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
-      if (
-        line.includes(`"${barTitleModule}"`) ||
-        /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)
+      if (/\bheaderLargeTitle: (?!false)/.test(line))
+        violations.push(`${file}:${index + 1}: native large title (use TitledPage)`);
+      else if (
+        (line.includes(`"${barTitleModule}"`) ||
+          /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)) &&
+        !titleFade.test(line)
       )
-        violations.push(`${file}:${index + 1}: own bar title (use DetailPage)`);
+        violations.push(`${file}:${index + 1}: own bar title (use TitledPage or DetailPage)`);
   }
 colours("apps/web/src");
 colours("packages/shared/src");
@@ -1439,6 +1452,107 @@ for (const root of ["apps/mobile/app", "apps/mobile/components"])
           `${file}:${index + 1}: raw error message (use showFailure or apiErrorText)`,
         );
     }
+  }
+// One way to turn a caught value into an Error and one to write a JSON request.
+const helperOwners = new Set([
+  "apps/mobile/lib/to-error.ts",
+  "apps/mobile/lib/json-body.ts",
+  // It stores the headers with the scan and sends them later.
+  "apps/mobile/lib/scanner-model.ts",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/lib"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || helperOwners.has(file)) continue;
+    const source = readFileSync(file, "utf8");
+    const at = (index) => `${file}:${source.slice(0, index).split("\n").length}`;
+    for (const match of source.matchAll(
+      /instanceof Error\s*\?\s*\w+\s*:\s*new Error|\w as Error\b/g,
+    ))
+      violations.push(`${at(match.index)}: own Error conversion (use toError)`);
+    for (const match of source.matchAll(/["']content-type["']:\s*["']application\/json["']/gi))
+      violations.push(`${at(match.index)}: own JSON request (use apiMutation or jsonBody)`);
+  }
+// H8: admins rename the default roles, so the API finds them by `seed_key`.
+for (const root of ["apps/api/src", "apps/api/scripts"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.(?:ts|mjs)$/.test(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/\bname = '(?:Mentor|Participant|Hacker|Sponsor|Organizer|Volunteer)'/.test(line))
+        violations.push(`${file}:${index + 1}: default role looked up by name (use seed_key)`);
+  }
+// docs/DESIGN.md § Event time (H45, H47): the phone's clock only dates what this device did.
+const deviceClockOwners = new Set([
+  "apps/mobile/lib/clock-options.ts",
+  "apps/mobile/components/scan-details.tsx",
+  "apps/mobile/components/scan-log-screen.tsx",
+  "apps/mobile/components/statistics-screen.tsx",
+  "apps/mobile/components/sync-queue-screen.tsx",
+  // Names the months of the picker: no moment is shown.
+  "apps/mobile/components/date-time-field.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/lib"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || deviceClockOwners.has(file))
+      continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/\.toLocale(?:Date|Time)String\(|\bformatDeviceClock\(/g))
+      violations.push(
+        `${file}:${source.slice(0, match.index).split("\n").length}: date in the phone's time zone (use formatEventTime)`,
+      );
+  }
+// `api` adds a key that survives a lost answer; a new one on each press makes the retry run twice.
+for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/["']Idempotency-Key["']:\s*crypto\.randomUUID\(\)/g))
+      violations.push(
+        `${file}:${source.slice(0, match.index).split("\n").length}: random Idempotency-Key (let api add it)`,
+      );
+  }
+// H50: a language picked on the web belongs to the account, or the next load brings the old one back.
+const languageOwners = new Set([
+  "apps/web/src/lib/i18n.ts",
+  "apps/web/src/hooks/use-language-choice.ts",
+  // The wall follows the venue's setting, never the account of whoever opened it (H41).
+  "apps/web/src/app/(public)/tv/tv-display.tsx",
+]);
+const resolvesText =
+  /^(?:resolve(?:ScheduleText|ActivityText|Location|Room|LocalizedText|MirroredText)|pickText|displayText)$/;
+for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || languageOwners.has(file)) continue;
+    const text = readFileSync(file, "utf8");
+    const at = (index) => `${file}:${text.slice(0, index).split("\n").length}`;
+    for (const match of text.matchAll(/\bsetLanguage\b[^;=]*\}\s*=\s*useLocale\(\)/g))
+      violations.push(
+        `${at(match.index)}: language set for this page only (use useLanguageChoice)`,
+      );
+    for (const match of text.matchAll(
+      /\bnew Intl\.([A-Z]\w+)\([\s[]*(?:intlLocales|language|locale|LOCALE_CODES)\b|\.toLocale(?:Date|Time)?String\(\s*(?:language|locale|LOCALE_CODES)\b/g,
+    )) {
+      const helper = { DateTimeFormat: "dateFormat", ListFormat: "joinNames" }[match[1]];
+      if (helper || !match[0].endsWith("intlLocales"))
+        violations.push(
+          `${at(match.index)}: Chrome has no Galician and answers in its own language (use ${helper ?? "intlLocales"})`,
+        );
+    }
+    if (!/\b(?:resolve[A-Z]\w+|pickText|displayText)\(/.test(text)) continue;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    (function visit(node, stored) {
+      const callee = ts.isCallExpression(node) ? node.expression.getText(source) : "";
+      if (stored && resolvesText.test(callee))
+        violations.push(
+          `${at(node.getStart(source))}: translated text kept in state (store the record and resolve on render)`,
+        );
+      const inside = stored || /^set[A-Z]\w*$/.test(callee);
+      ts.forEachChild(node, (child) => visit(child, inside));
+    })(source, false);
   }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
