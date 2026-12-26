@@ -1060,6 +1060,30 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(all.json().requests).toHaveLength(2);
   });
 
+  it("keeps the challenge and sponsor preference an edit leaves out (#2037)", async () => {
+    const t = await topic("Keep1");
+    const c = await challenge(await enterprise());
+    const p = await createUserWithCapabilities(participantCaps);
+    const edit = (payload: object) =>
+      call("PATCH", `/api/helpdesk/requests/${r.id}`, p, { ...base, ...payload });
+    const base = { description: "x", location: "y", topicIds: [t], other: false };
+    const r = (await ask(p, { ...base, challengeId: c, preferSponsor: true })).json();
+    expect((await edit({})).json()).toMatchObject({
+      challenge: { id: c },
+      preferSponsor: true,
+    });
+    expect((await edit({ preferSponsor: false })).json()).toMatchObject({
+      challenge: { id: c },
+      preferSponsor: false,
+    });
+    expect((await edit({ preferSponsor: true })).statusCode).toBe(200);
+    expect((await edit({ challengeId: null })).json()).toMatchObject({
+      challenge: null,
+      preferSponsor: false,
+    });
+    expect((await edit({ preferSponsor: true })).statusCode).toBe(400);
+  });
+
   it("routes only to sponsors with preferSponsor, else normally", async () => {
     const e = await enterprise();
     const c = await challenge(e);

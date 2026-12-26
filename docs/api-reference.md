@@ -101,6 +101,14 @@ silent success. Clients branch on `details.code` (names in
 `packages/shared/src/error-reasons.ts`) and never show `message`. Classes, shape
 and reason copy: [errors](./api/errors.md).
 
+### Updates keep what they leave out
+
+A `PUT` or `PATCH` body never has a Zod `.default(...)`: an omitted field keeps its
+stored value, and `null` or an empty list clears it. Defaults belong to the create
+schema. `.partial()` does not remove them, so declare the shared fields without
+defaults and add them only for creation, as `notifications/schemas.ts` does.
+`test/update-defaults.test.ts` fails on a new one.
+
 ### Audit (H53)
 
 Any sensitive mutation calls `audit(client, { actorId, entityType, entityId,

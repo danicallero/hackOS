@@ -168,7 +168,9 @@ collapsible sections — **Claimed by you** (`claim.helper.userId === me.id`),
 (1-based among all open requests).
 
 **Editing (H64).** The requester can `PATCH` an open request
-(same fields and validation as creation). The row is locked `FOR UPDATE`, so a
+(same fields and validation as creation; `challengeId` and `preferSponsor` keep
+their stored value when left out, and clearing the challenge also clears the
+sponsor preference). The row is locked `FOR UPDATE`, so a
 simultaneous claim and edit serialize: an edit after a claim answers 409
 `help_request_already_claimed`, a claim after an edit takes the edited request.
 Editing sets `queued_at = now()` (end of the queue; `created_at` is unchanged),

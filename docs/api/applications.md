@@ -80,7 +80,8 @@ existing account with no response, or only a draft, submit one form outside its
 window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
 `/late-grants/candidates?q=`; web: the form's gear menu). A permit has an optional
 `expires_at` and an `auto_accept` flag (acceptance and confirmation link instead
-of review). It skips the window and the waitlist, applies to that form only, is
+of review). Repeating the `PUT` for the same account keeps whichever of the two it
+leaves out. It skips the window and the waitlist, applies to that form only, is
 consumed on submit and is audited as `application_late_grant`. The public form
 endpoints return `late_grant: true` to its holder. No notification is sent.
 A reusable `participant` invite link (`applicationId` required on create and

@@ -1,5 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { projectDescriptionField } from "@hackos/shared/forms";
+import { fieldsReferenceKnownSections, projectDescriptionField } from "@hackos/shared/forms";
 import type { ProjectForm } from "@hackos/shared/projects";
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import type { QueryResultRow } from "pg";
@@ -85,16 +85,16 @@ export async function snapshotProjectSubmission(
   );
 }
 /** Callers hold the project-form advisory lock. */
-async function writeNativeForm(
-  db: Queryable,
-  actorId: number,
-  form: Pick<ProjectForm, "template" | "sections"> & Partial<ProjectForm>,
-) {
+async function writeNativeForm(db: Queryable, actorId: number, form: ProjectForm) {
   const before = await nativeForm(db);
+  const sections = form.sections ?? before?.sections ?? [];
+  if (!fieldsReferenceKnownSections(form.template, sections)) {
+    throw new BadRequestError("Field sections must reference a defined section");
+  }
   const template = await syncFieldLibraries(db, null, form.template, form.library_deletions);
   const { rows } = await db.query(
     `INSERT INTO project_form_versions(template,sections,created_by) VALUES($1,$2,$3) RETURNING id AS version,template,sections`,
-    [JSON.stringify(template), JSON.stringify(form.sections), actorId],
+    [JSON.stringify(template), JSON.stringify(sections), actorId],
   );
   // H16
   const descriptionField = projectDescriptionField(template);
@@ -652,7 +652,7 @@ export const projectFormTexts: LocalizedContentSource = {
       await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('project-form',0))`);
       const { template, sections } = (await nativeForm(db)) ?? {};
       const next = change({ template, sections });
-      await writeNativeForm(db, actorId, next as Pick<ProjectForm, "template" | "sections">);
+      await writeNativeForm(db, actorId, next as ProjectForm);
     });
   },
 };
