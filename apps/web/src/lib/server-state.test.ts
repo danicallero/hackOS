@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   expireServerState,
   expireServerStatePrefix,
+  invalidateAllServerState,
   invalidateServerState,
   peekServerState,
   readServerState,
@@ -27,25 +28,38 @@ describe("browser server state (#720)", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("aborts and never retains a response from a replaced identity", async () => {
+  it.each([
+    ["another account signs in", () => setServerStateIdentity(8)],
+    ["the edition changes", invalidateAllServerState],
+  ])("aborts the read in flight and keeps nothing of it when %s", async (_name, replace) => {
     setServerStateIdentity(7);
+    const aborted = vi.fn();
     let resolveOld!: (value: { owner: number }) => void;
     const old = readServerState(
       ["permissions", "roles"],
       (signal) =>
         new Promise((resolve) => {
           resolveOld = resolve;
-          signal.addEventListener("abort", () => undefined);
+          signal.addEventListener("abort", aborted);
         }),
     );
 
-    setServerStateIdentity(8);
+    replace();
+    expect(aborted).toHaveBeenCalledOnce();
     resolveOld({ owner: 7 });
     await expect(old).resolves.toEqual({ owner: 7 });
 
     const current = vi.fn(async () => ({ owner: 8 }));
     await expect(readServerState(["permissions", "roles"], current)).resolves.toEqual({ owner: 8 });
     expect(current).toHaveBeenCalledOnce();
+  });
+
+  it("forgets what an account read, also for its next session", async () => {
+    setServerStateIdentity(7);
+    await readServerState(["users"], async () => "private");
+    setServerStateIdentity(null);
+    setServerStateIdentity(7);
+    expect(peekServerState(["users"])).toBeUndefined();
   });
 
   it("aborts an invalidated request and refetches the exact resource", async () => {
@@ -84,9 +98,14 @@ describe("browser server state (#720)", () => {
 
   it("gives a waiting reader the value a mutation wrote (H55)", async () => {
     setServerStateIdentity(7);
+    const aborted = vi.fn();
     let resolve!: (value: string) => void;
-    const waiting = readServerState(["plan"], () => new Promise<string>((r) => (resolve = r)));
+    const waiting = readServerState(["plan"], (signal) => {
+      signal.addEventListener("abort", aborted);
+      return new Promise<string>((r) => (resolve = r));
+    });
     writeServerState(["plan"], "written");
+    expect(aborted).toHaveBeenCalledOnce();
     resolve("older");
     await expect(waiting).resolves.toBe("written");
     expect(peekServerState(["plan"])).toBe("written");

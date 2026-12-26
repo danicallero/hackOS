@@ -71,6 +71,7 @@ import {
 } from "@/lib/onboarding-journey";
 import { notificationPermission, registerForPushNotifications } from "@/lib/push";
 import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
+import { toError } from "@/lib/to-error";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useEndAboveKeyboard, useKeyboardOpen } from "@/lib/use-keyboard-open";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
@@ -155,7 +156,7 @@ export default function OnboardingJourneyScreen() {
       );
       setQueue(journeySteps(journey, me, local));
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to load"));
+      setError(toError(cause));
     }
   }, [me, decided]);
 
@@ -529,7 +530,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
 
 function EventLockup() {
   const { source, width, height, label } = BRAND_EVENT_LOCKUP;
-  const tall = 20;
+  const tall = 32;
   return (
     <Image
       accessibilityLabel={label}
@@ -732,7 +733,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      setError(toError(cause));
     } finally {
       setBusy(false);
     }
@@ -1013,7 +1014,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
           />
           {optOut ? (
             <ChoiceCard
-              label={t("mentorDecline")}
+              label={t("onboardingNotTechnical")}
               consequence={t("mentorDeclineEffect")}
               selected={choice === "decline"}
               disabled={decide.busy}

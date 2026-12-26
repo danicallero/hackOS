@@ -37,18 +37,7 @@ const TITLE_CONTROL_CLEARANCE = 72;
  * The band takes its own touches, so dragging it pulls the card down however far the form has
  * scrolled.
  */
-export function ImmersiveHeader({
-  ink,
-  title,
-  top,
-  grabber = true,
-}: {
-  ink: Ink;
-  title: string;
-  top: number;
-  /** False on a full screen that cannot be pulled down. */
-  grabber?: boolean;
-}) {
+export function ImmersiveHeader({ ink, title, top }: { ink: Ink; title: string; top: number }) {
   const side = useSideInsets();
   const band = top + IMMERSIVE_HEADER_BAND;
   const backdrop = useContext(HeaderBackdropContext);
@@ -69,7 +58,7 @@ export function ImmersiveHeader({
             ...frame.band,
           }}
         >
-          {grabber && !grabberDrawn ? (
+          {!grabberDrawn ? (
             <View
               style={{
                 alignSelf: "center",

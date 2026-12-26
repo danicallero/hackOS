@@ -419,13 +419,7 @@ export function ResponsesTab({
       return;
     }
     const result = await runChunkedBatch(ids, (response_ids) =>
-      api.post<BatchResponse>(
-        path,
-        { ...extra, response_ids },
-        {
-          headers: { "Idempotency-Key": crypto.randomUUID() },
-        },
-      ),
+      api.post<BatchResponse>(path, { ...extra, response_ids }),
     );
     const names = new Map<number, string>();
     if (result.skipped.length > 0) {
@@ -492,7 +486,6 @@ export function ResponsesTab({
       await api.post(
         `/api/applications/${id}/decision-waves${remove ? "/delete" : destination === undefined ? "" : "/activate"}`,
         { active_wave: activeWave, ...(destination === undefined ? {} : { wave: destination }) },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
       );
       setSelectedIds(new Set());
       setSelectedWave(null);

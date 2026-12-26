@@ -279,7 +279,7 @@ async function prepareFixture(options: Options): Promise<Fixture> {
          FROM users
          CROSS JOIN roles r
         WHERE users.id = ANY($1::int[])
-          AND r.name = 'Participant' AND r.is_seeded = true AND r.deleted_at IS NULL
+          AND r.seed_key = 'participant' AND r.deleted_at IS NULL
        ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
       [participantIds],
     );
@@ -388,7 +388,7 @@ async function prepareFixture(options: Options): Promise<Fixture> {
          FROM users
          CROSS JOIN roles r
         WHERE users.id = ANY($1::int[])
-          AND r.name = 'Sponsor' AND r.is_seeded = true AND r.deleted_at IS NULL
+          AND r.seed_key = 'sponsor' AND r.deleted_at IS NULL
        ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
       [sponsors],
     );

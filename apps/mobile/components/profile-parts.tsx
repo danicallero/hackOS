@@ -55,18 +55,13 @@ export function DetailRow({
   icon,
   label,
   value,
-  onPress,
   valueNode,
   trailing,
   dimmed = false,
-  leading,
 }: {
   icon: SymbolViewProps["name"];
-  /** #934, #935 */
-  leading?: ReactNode;
   label?: string;
   value: string;
-  onPress?: () => void;
   /** #934 */
   valueNode?: ReactNode;
   trailing?: ReactNode;
@@ -75,7 +70,7 @@ export function DetailRow({
   const ink = useInk();
   const content = (
     <>
-      {leading ?? <SymbolView accessible={false} name={icon} size={20} tintColor={ink.action} />}
+      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.action} />
       <View style={{ flex: 1, gap: 2, opacity: dimmed ? 0.4 : 1 }}>
         {label ? (
           <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
@@ -84,9 +79,9 @@ export function DetailRow({
         ) : null}
         {valueNode ?? (
           <Text
-            selectable={!onPress}
+            selectable
             style={{
-              color: onPress ? ink.action : ink.label,
+              color: ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
             }}
@@ -96,14 +91,6 @@ export function DetailRow({
         )}
       </View>
       {trailing}
-      {onPress ? (
-        <SymbolView
-          accessible={false}
-          name="arrow.up.right"
-          size={13}
-          tintColor={ink.tertiaryLabel}
-        />
-      ) : null}
     </>
   );
   const style = {
@@ -117,22 +104,9 @@ export function DetailRow({
   if (valueNode || trailing) {
     return <View style={style}>{content}</View>;
   }
-  if (!onPress) {
-    return (
-      <View accessible accessibilityLabel={label ? `${label}, ${value}` : value} style={style}>
-        {content}
-      </View>
-    );
-  }
   return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="link"
-      accessibilityLabel={label ? `${label}, ${value}` : value}
-      onPress={onPress}
-      style={style}
-    >
+    <View accessible accessibilityLabel={label ? `${label}, ${value}` : value} style={style}>
       {content}
-    </PressableFeedback>
+    </View>
   );
 }

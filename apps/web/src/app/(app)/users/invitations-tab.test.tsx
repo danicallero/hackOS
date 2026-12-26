@@ -207,6 +207,38 @@ describe("invitation inspector", () => {
   });
 });
 
+describe("invitation without a claim link (H8, H10)", () => {
+  const show = async (row: Partial<InvitationEntry>, sponsorOnly = false) => {
+    act(() => root.unmount());
+    get.mockImplementation(async (path) =>
+      path === "/api/invites/directory"
+        ? { items: [{ ...entry(1), url: null, token: null, ...row }], total: 1, counts: COUNTS }
+        : [],
+    );
+    resetServerStateForTests();
+    root = createRoot(container);
+    await act(async () => root.render(<InvitationsScreen sponsorOnly={sponsorOnly} />));
+    await flush();
+    expect(container.innerHTML).not.toContain("copyInviteLink");
+    await act(async () => container.querySelector<HTMLElement>("tbody tr")?.click());
+    await flush();
+    return document.body.querySelector('[role="dialog"]')?.textContent ?? "";
+  };
+
+  it("opens an email invitation with neither copy nor resend", async () => {
+    const panel = await show({});
+    expect(panel).toContain("person1@example.com");
+    expect(panel).not.toContain("copyInviteLink");
+    expect(panel).not.toContain("resendEmail");
+  });
+
+  it("lets only an invitation manager withdraw such a link", async () => {
+    const link = { source: "user-link", email: null, enterpriseName: "Acme" } as const;
+    expect(await show(link)).toContain("withdrawLink");
+    expect(await show(link, true)).not.toContain("withdrawLink");
+  });
+});
+
 describe("invitations filter (H5)", () => {
   it("reads its status from the link and does not call an empty filter an empty list", async () => {
     act(() => root.unmount());

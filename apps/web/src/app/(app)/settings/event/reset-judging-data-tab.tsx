@@ -59,9 +59,6 @@ export function ResetJudgingDataTab() {
     <>
       <PageSection prominent title={t("resetJudgingDataTitle")}>
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground text-pretty">
-            {t("resetJudgingDataDescription")}
-          </p>
           <Alert variant="destructive" role="none" title={t("resetJudgingDataWarning")}>
             {t("resetJudgingDataUseOnlyWhenNeeded")}
           </Alert>

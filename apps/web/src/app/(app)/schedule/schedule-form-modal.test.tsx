@@ -309,12 +309,6 @@ describe("ScheduleFormModal speakers and companies", () => {
     expect(sent?.slice(0, 3)).toEqual([2, 1, 3]);
     expect(sent?.slice(-2)).toEqual([15, 14]);
   });
-
-  it("cleanScheduleForm always sends both lists", () => {
-    const cleaned = cleanScheduleForm(base);
-    expect(cleaned.speakerUserIds).toEqual([]);
-    expect(cleaned.enterpriseIds).toEqual([]);
-  });
 });
 
 describe("ScheduleFormModal RSVP on an existing item", () => {

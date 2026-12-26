@@ -1,6 +1,8 @@
 import type { ReactNode, Ref } from "react";
 import {
   type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollView,
   type StyleProp,
   useWindowDimensions,
@@ -18,12 +20,14 @@ export function FixedLayout({
   children,
   contentStyle,
   onLayout,
+  onScroll,
   scrollRef,
   testID,
 }: {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   onLayout?: (event: LayoutChangeEvent) => void;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollRef?: Ref<ScrollView>;
   testID?: string;
 }) {
@@ -41,7 +45,9 @@ export function FixedLayout({
       contentContainerStyle={[{ flexGrow: 1 }, contentStyle]}
       contentInsetAdjustmentBehavior="never"
       onLayout={onLayout}
+      onScroll={onScroll}
       ref={scrollRef}
+      scrollEventThrottle={16}
       style={{ flex: 1 }}
       testID={testID}
     >

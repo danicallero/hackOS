@@ -1,4 +1,5 @@
-import { participantLayout } from "@/theme/layout-participant";
+import { participantLayout, readingColumn } from "@/theme/layout-participant";
+import { PANE_BAR_INSET } from "@/theme/screen-title";
 
 /** H55: single-column pages stay readable on tablet and Mac windows. */
 describe("participantLayout", () => {
@@ -28,5 +29,39 @@ describe("participantLayout", () => {
     const layout = participantLayout(390, 1, "list");
     expect(layout.columnWidth).toBe(390);
     expect(layout.content.alignSelf).toBe("center");
+  });
+});
+
+describe("readingColumn (H55)", () => {
+  it("stops every list at the reading width, on expanded windows too", () => {
+    for (const [width, maxWidth, gutter] of [
+      [390, 720, 16],
+      [820, 720, 24],
+      [1400, 960, 32],
+    ] as const) {
+      expect(readingColumn(width).content).toMatchObject({
+        maxWidth,
+        paddingHorizontal: gutter,
+        width: "100%",
+      });
+    }
+  });
+
+  it("stands in the middle of every window", () => {
+    for (const [width, lead] of [
+      [390, 16],
+      [820, 74],
+      [1180, 142],
+    ] as const) {
+      const column = readingColumn(width);
+      expect(column.content.alignSelf).toBe("center");
+      expect(column.lead).toBe(lead);
+    }
+  });
+
+  it("starts at the leading edge of a list pane", () => {
+    expect(readingColumn(1180, { pane: "drawn" }).lead).toBe(32);
+    // A native pane already stands in from the window's edge.
+    expect(readingColumn(1180, { pane: "native" }).lead + PANE_BAR_INSET).toBe(32);
   });
 });

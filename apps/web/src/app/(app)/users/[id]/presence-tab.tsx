@@ -544,7 +544,7 @@ function PresenceSignalModal({
               </SelectTrigger>
               <SelectContent>
                 {!resolvingConflict && <SelectItem value="in">{t("entryOption")}</SelectItem>}
-                <SelectItem value="activity">{t("activitySignal")}</SelectItem>
+                <SelectItem value="activity">{t("activityOrMeal")}</SelectItem>
                 <SelectItem value="out">{t("exitOption")}</SelectItem>
               </SelectContent>
             </Select>
@@ -631,7 +631,7 @@ function DeletePresenceActivityModal({
       onOpenChange={(open) => !open && onClose()}
       title={t("deletePresenceSignal")}
       description={t("deletePresenceActivityDesc", {
-        activity: signal.activityName ?? t("activitySignal"),
+        activity: signal.activityName ?? t("activityOrMeal"),
         time: formatUserDate(signal.occurredAt, language),
       })}
       cancelLabel={t("cancel")}

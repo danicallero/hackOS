@@ -37,7 +37,7 @@ even after the form closes; the applicant page renders it read-only unless the
 form is open or that returned draft is allowed to resubmit after close.
 A confirmed response keeps its application-granted role and live ticket access
 only when auto-accept is enabled; otherwise those are revoked until a later
-review and confirmation. The decision-maker can optionally allow that one
+review and confirmation. Reverting a decision takes back a role kept that way too. The decision-maker can optionally allow that one
 response to resubmit after the form window closes and auto-accept that next
 submission with a fresh confirmation email.
 A rejection can instead be decided as **reject and allow resubmission**

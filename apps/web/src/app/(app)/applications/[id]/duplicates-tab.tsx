@@ -128,9 +128,7 @@ export function DuplicatesTab({
     const title = row.status === "pending" ? t("duplicateWithdraw") : t("duplicateUndoDismiss");
     setBusyCase(row.id);
     try {
-      await api.post(`/api/applications/${id}/duplicates/${row.id}/cancel`, undefined, {
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      });
+      await api.post(`/api/applications/${id}/duplicates/${row.id}/cancel`);
       await refetch();
     } catch (err) {
       showErrorToast(err, title);
@@ -417,11 +415,9 @@ function ComparePanel({
   async function dismiss() {
     setPending("dismiss");
     try {
-      await api.post(
-        `/api/applications/${applicationId}/duplicates/dismiss`,
-        { response_ids: [first.id, second.id] },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      await api.post(`/api/applications/${applicationId}/duplicates/dismiss`, {
+        response_ids: [first.id, second.id],
+      });
       await onDone();
     } catch (err) {
       showErrorToast(err, t("duplicateDismiss"));
@@ -442,7 +438,6 @@ function ComparePanel({
               field_sources: sources,
               submitted_from_response_id: submittedFrom,
             },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
       );
       setConfirmOpen(false);
       toast.success(t("duplicateProposeSent"), { compactTitle: proposeLabel });
