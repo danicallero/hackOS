@@ -143,6 +143,20 @@ reconciliation remains supported.
 
 No project import capability or compatibility export remains.
 
+### When the team would like to present
+
+`repos.presentation_timing_preference` holds the wish (H20): `no_preference`, `early`,
+`middle` or `late`. People see real times: `projects/judging-wish.ts` splits the judging
+hours in three, and web and mobile show them in the event's time zone. Without judging
+hours they see only the names.
+
+Any member can change it until the project has a place in a queue, also after submitting
+and after editing closes, because the draw comes later. From then on it is shown with the
+reason and the server answers 409. Clearing the queue opens it again. It is a wish: the
+[draw](./queue-groups.md#the-draw) decides.
+
+Only the team and staff receive it (`judgingWish`), never the gallery.
+
 ## Teams, invitations and challenge intent
 
 `POST /api/me/projects` creates a draft (H19; allowed while the draft phase is

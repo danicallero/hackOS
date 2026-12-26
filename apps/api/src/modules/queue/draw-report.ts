@@ -3,10 +3,8 @@ import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import type { StoredDraw } from "./draw.js";
 import { type DrawState, loadDrawState } from "./draw-state.js";
-import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
+import { finishTime, type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { countPendingTeams } from "./reads.js";
-
-const MINUTE = 60_000;
 
 /** H29: how the last draw went, for the operator to keep it or draw again. */
 export async function lastDrawReport(actorId: number) {
@@ -62,10 +60,7 @@ async function expectedEnds(client: Queryable, state: DrawState) {
       queueGroupId: group.id,
       teams,
       minutes: Math.round(requiredMinutes - (opensIn ?? 0)),
-      finishesAt:
-        opensIn === null
-          ? null
-          : new Date(state.now.getTime() + requiredMinutes * MINUTE).toISOString(),
+      finishesAt: opensIn === null ? null : finishTime(state.now.getTime(), requiredMinutes),
     });
   }
   return queues;

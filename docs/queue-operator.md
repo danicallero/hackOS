@@ -107,6 +107,18 @@ only blocks calling into other rooms, so Manual add keeps that room enabled.
 Completed and disqualified rows carry no occupancy warning. A blocked move
 names the room where the shared member is being evaluated (`Busy in {room}`).
 
+## The draw
+
+**Generate queues** draws the places of every queue at once (H29). Until the first
+call, the **Queues** tab shows queue administrators how it went: how many teams got the time they asked
+for, how many have little rest between two rooms and how many wait more than an hour
+and a half. The table gives the expected end of each queue, or its length when there
+are no judging hours.
+
+**Draw again** changes every place, so it asks to confirm. It disappears with the
+first call. Teams added later go to the end. The rules are in
+[queue groups](./queue-groups.md#the-draw).
+
 ## Rest between rooms
 
 A team that has just presented is not called to another room until its rest ends

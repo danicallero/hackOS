@@ -221,6 +221,10 @@ and keeps a snapshot of what was submitted; I can still change the project
 until editing closes, and when it closes the last submitted version is the one
 that counts. On mobile this lives in a My Projects tab together with my queue
 status (H38).
+We can also say roughly when we would like to be judged: at the start, around
+the middle or at the end, with the real times. It is a wish, not a promise, and
+any member can change it until the places are drawn (H29), even after
+submitting.
 
 **H21. Correct projects, teams and challenges, even live**
 As a queue operator or administrator I want to create a project on a team's
@@ -321,6 +325,13 @@ room X"). There's a waiting quota per room and the system fills it automatically
 while the room is active; I can call beyond the quota if needed. Room and
 queue state live in the database; every change is pushed to open screens
 instantly.
+
+Generating the queues draws the places of all of them together. The draw is
+random, never alphabetical, by id or by submission time, and it leaves a rest
+between two presentations of the same people, avoids long waits and tries to
+give each team the time it asked for, in that order. When too many want the
+same time, chance decides. I see how it went and can draw again until the first
+call; after that nobody moves and teams added later go to the end.
 
 **H30. Never two rooms at once**
 As the organization we want a hard guarantee that a team is never called if any

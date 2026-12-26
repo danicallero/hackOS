@@ -4,7 +4,7 @@ import { paceFigures, roomsInUseCount } from "@hackos/shared/queue-estimate";
 import { pool, type Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { queueRoomFixtureMarkers } from "./broadcast.js";
-import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
+import { finishTime, type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
@@ -982,7 +982,7 @@ export async function roomPace(
     judgingClosesAt: settings.schedule_end_at,
     estimatedFinishAt:
       pendingCount > 0 || queue.rooms.some((room) => room.team)
-        ? new Date(now + pace.requiredMinutes * 60000).toISOString()
+        ? finishTime(now, pace.requiredMinutes)
         : null,
     exceedsJudgingClose: pace.insufficientTime,
     estimatedCycleMinutes: timing.estimatedCycleMinutes,

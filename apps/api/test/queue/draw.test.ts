@@ -138,13 +138,12 @@ describe("drawing every queue", () => {
       teams: 4,
       queues: [{ teams: 4, minutes: 20 }],
     });
-    const ends = (at: string) => Math.round(Date.parse(at) / 60_000);
-    expect(ends(drawn.queues[0].finishesAt)).toBe(ends("2100-05-10T10:20:00Z"));
+    expect(drawn.queues[0].finishesAt).toBe("2100-05-10T10:20:00.000Z");
     // H39: the judging desk says the same.
     const { roomPace } = await import("../../src/modules/queue/reads.js");
     const { rows } = await (await db()).query(`SELECT max(id)::int AS id FROM rooms`);
     const desk = await roomPace(rows[0].id);
-    expect(ends(desk.estimatedFinishAt ?? "")).toBe(ends(drawn.queues[0].finishesAt));
+    expect(desk.estimatedFinishAt).toBe(drawn.queues[0].finishesAt);
 
     await (await db()).query(
       `UPDATE queue_settings SET schedule_start_at = NULL, schedule_end_at = NULL WHERE id = 1`,

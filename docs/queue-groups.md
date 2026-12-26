@@ -244,6 +244,40 @@ be called (`call_rank`), not the ones at the door. Every surface uses the same f
 rooms that serve the group, their capacity and the teams inside (see
 [background workers](./background-workers.md#shared-track-timing-and-eta-h32h38h39)).
 
+### The draw
+
+Generating queues draws the places (H29). `queue/draw-engine.ts` is the
+calculation, without a database; `queue/draw.ts` reads, draws and writes.
+
+| Question | Answer |
+|---|---|
+| Which queues | all of them together with `enqueue-all`; generating one queue draws only that one and counts the places the others already have |
+| Who gets a place | teams without one. A team that is waiting, called or judged never moves, and later teams go after the ones already there |
+| Never | the same people in two rooms at once: each queue is played as it will be called (H30), counting people shared between projects |
+| What it looks for, in order | the [rest between rooms](#rest-between-rooms); no wait of more than about an hour between two presentations of the same people; the time each team asked for |
+| Chance | a random 128-bit seed. It shuffles the teams and gives each one the luck that decides a contested time. Neither the id nor the submission date counts |
+| A team in several queues | its wish is compared with the midpoint between its first and last presentation; a shared queue counts it once |
+| Delays | it prefers places that still meet the wish when rooms run from 15% faster to 30% slower |
+| When not everything fits | it keeps the best result it found and reports how many teams have little rest or a long wait |
+
+The search is bounded, so it always ends. It runs without locks. Then it locks the
+projects and the queue groups, lowest id first, and checks that nothing it read has
+changed. If something has, it draws again, up to three times, and then answers 409.
+
+Each draw is one `audit_log` entry (`queue_draw`) with its seed, version, data,
+order and figures, and the same seed and data give the same places. Bump
+`DRAW_VERSION` when that stops being true.
+
+`POST /api/queue/draw/redo` draws every place again. It needs `queue:admin` and the
+`drawId` on screen: 409 `queue_draw_replaced` when there is a newer draw, and 409
+`queue_draw_started` from the first call on, even if that team went back to the queue.
+`GET /api/queue/draw` returns the last draw. Its expected end is the same estimate the
+judging desk shows (H39), so it moves with the event.
+
+`pnpm --filter @hackos/api exec tsx scripts/simulate-queue-draw.ts 1000` compares the
+draw with a plain shuffle and with the order used before it, and checks that the
+chances are even. Run it when you change a weight.
+
 ### Rest between rooms
 
 After a presentation is completed, its team rests before any room calls it
@@ -343,7 +377,8 @@ backs both the room-assignment picker and the all-queues management view: a
 `queue:admin`/`sponsors:manage` caller gets every queue on the platform, a
 sponsor representative only their own enterprises', anyone else none.
 
-Queue generation is deliberately incremental. It resolves each member
+Queue generation is deliberately incremental, and new teams get their places by
+[draw](#the-draw). It resolves each member
 challenge's submitted projects (via `project_challenges`), appends only projects without an active entry,
 and uses the queue ordering service for every insertion, so regenerating never
 renumbers a team that is already waiting, called, or evaluated. Clearing a
