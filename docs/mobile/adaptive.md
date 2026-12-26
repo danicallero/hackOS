@@ -30,7 +30,7 @@ view controller): it needs a native rebuild and is a no-op in older development 
 
 ### Orientation
 
- `app.json` no longer locks portrait: the lock made Android
+`app.json` does not lock portrait: a lock there makes Android
 12L+ letterbox the app on an unfolded display and Android 16 ignores it there.
 `theme/screen-orientation.ts` (`expo-screen-orientation`) locks portrait while the
 *physical display's* smallest side is under 600 dp and its long side is at least 1.6
