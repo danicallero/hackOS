@@ -106,7 +106,7 @@ function MissingLanguage({
   return (
     <EmptyState
       inline
-      art="document"
+      art="list"
       title={t("campaignPieceNoLanguage", { language: languageName(language) })}
       action={
         canAdd && (
