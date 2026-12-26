@@ -8,14 +8,6 @@ export interface WalletTicketPayload {
   badgeId: string | null;
   applePassTypeIdentifier: string;
   applePassSerialNumbers: { ticket: string | null; badge: string | null };
-  acceptedSpots: Array<{
-    responseId: number;
-    applicationName: string;
-    // H8: `badge_category` retired — the API now returns the granted role's
-    // real (admin-editable) name here instead of a fixed category value.
-    grantedRoleName: string | null;
-    expiresAt: string | null;
-  }>;
 }
 
 /** H28: keep each account's ticket details isolated in the persistent app cache. */

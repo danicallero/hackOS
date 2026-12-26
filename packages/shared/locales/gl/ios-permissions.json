@@ -1,0 +1,12 @@
+{
+  "NSCalendarsUsageDescription": "hackOS só abre o calendario cando engades unha actividade.",
+  "NSCalendarsWriteOnlyAccessUsageDescription": "hackOS só abre o calendario cando engades unha actividade.",
+  "NSCalendarsFullAccessUsageDescription": "hackOS só abre o calendario cando engades unha actividade.",
+  "NSCameraUsageDescription": "hackOS usa a cámara para escanear os códigos QR de tickets e acreditacións e para facer a túa foto de perfil.",
+  "NSPhotoLibraryUsageDescription": "hackOS le a foto que escolles como foto de perfil.",
+  "NFCReaderUsageDescription": "hackOS usa NFC para ler o número de serie das acreditacións, vinculalas coa conta de cada participante, rexistrar a entrada, as comidas e a asistencia a actividades, e vincular as etiquetas das empresas para que os asistentes poidan coleccionalas.",
+  "NSFaceIDUsageDescription": "Permite que hackOS use Face ID.",
+  "NSMicrophoneUsageDescription": "Permite que hackOS use o micrófono.",
+  "NSRemindersUsageDescription": "Permite que hackOS acceda aos teus recordatorios.",
+  "NSRemindersFullAccessUsageDescription": "Permite que hackOS acceda aos teus recordatorios."
+}

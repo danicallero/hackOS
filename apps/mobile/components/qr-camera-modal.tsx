@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { createContext, type ReactNode, useLayoutEffect, useState } from "react";
 import { Modal, Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -27,7 +28,12 @@ export function QrCameraModal({ visible, onClose, children }: Props) {
   }
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? children : null}
+      {visible ? (
+        <>
+          <StatusBar style="light" />
+          {children}
+        </>
+      ) : null}
     </Modal>
   );
 }
@@ -102,6 +108,7 @@ function IosCameraModal({ visible, onClose, children }: Props) {
     <Modal transparent visible={presented} animationType="none" onRequestClose={onClose}>
       {presented ? (
         <GestureHandlerRootView style={styles.root}>
+          <StatusBar style="light" />
           <GestureDetector gesture={dismiss}>
             <Animated.View
               accessibilityElementsHidden={!visible}

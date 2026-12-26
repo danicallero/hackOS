@@ -58,6 +58,7 @@ jest.mock("@expo/ui/community/menu", () => {
   return { MenuView: ({ children }: { children: unknown }) => children };
 });
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useNavigation: () => ({ setOptions: jest.fn() }),
   useFocusEffect: (callback: () => void) => {
     mockFocusEffect(callback);
@@ -365,7 +366,7 @@ describe("account removal UI flow", () => {
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Enter the code")).toBeTruthy();
     expect(screen.getByText("We sent a 6-digit code to your email.")).toBeTruthy();
-    expect(screen.getByLabelText("Security code")).toBeTruthy();
+    expect(screen.getByLabelText("Security code")).toHaveProp("keyboardAppearance", "dark");
     expect(screen.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 
@@ -635,7 +636,7 @@ describe("account removal UI flow", () => {
     const oneLine = contentTop();
     const name = screen
       .getAllByText("Ada Lovelace", { includeHiddenElements: true })
-      .find((text) => text.props.numberOfLines === 2 && text.props.onLayout);
+      .find((text) => text.props.dynamicTypeRamp === "title1" && text.props.onLayout);
     if (!name) throw new Error("no page name");
     await act(async () => {
       fireEvent(name, "layout", { nativeEvent: { layout: { width: 200, height: 68 } } });

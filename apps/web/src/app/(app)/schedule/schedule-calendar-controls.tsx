@@ -1,12 +1,18 @@
 "use client";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useId, useState } from "react";
+import { Calendar } from "@/components/common/calendar";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { SegmentedControl } from "@/components/common/segmented-control";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toDatetimeLocal } from "@/lib/datetime";
+import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi } from "@/lib/logistics";
+import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
+import { calendarDays, eventDays } from "./calendar-model";
+import { usePublicEvent } from "./schedule-calendar";
 import {
   cleanScheduleForm,
   EMPTY_SCHEDULE_FORM,
@@ -50,36 +56,62 @@ export function ScheduleViewSwitch({
     />
   );
 }
-/** On a phone it is a button over the native date field, to share the row with the view switch. */
+/** On a phone it is a button that opens the calendar, to share the row with the view switch. */
 export function ScheduleAddDay({
+  items,
   value,
   onChange,
 }: {
+  items: PublicScheduleItem[];
   value: string;
   onChange: (value: string) => void;
 }) {
   const { t } = useLocale();
+  const zone = useEventTimeZone();
+  const lastDay = calendarDays(items, eventDays(usePublicEvent(), zone), "", zone).at(-1);
   const id = useId();
+  const [open, setOpen] = useState(false);
+  const label = t("scheduleCalendarAddDay");
   return (
-    <div className="relative flex h-control shrink-0 items-center gap-2 rounded-control max-sm:border max-sm:px-3 max-sm:has-focus-visible:ring-[3px] max-sm:has-focus-visible:ring-ring/50">
-      <PlusIcon aria-hidden="true" className="size-4 sm:hidden" />
-      <label htmlFor={id} className="type-label whitespace-nowrap">
-        {t("scheduleCalendarAddDay")}
-      </label>
-      <div className="max-sm:absolute max-sm:inset-0 max-sm:opacity-0">
+    <>
+      <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
+        <label htmlFor={id} className="type-label whitespace-nowrap">
+          {label}
+        </label>
         <DateTimeInput
           id={id}
           type="date"
           clearable={false}
-          className="w-auto max-sm:w-full"
+          className="w-44"
           value={value}
+          initialDay={lastDay}
           onChange={onChange}
-          onClick={(event) => {
-            if (window.matchMedia("(width < 40rem)").matches) event.currentTarget.showPicker?.();
-          }}
         />
       </div>
-    </div>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" className="sm:hidden">
+            <PlusIcon aria-hidden="true" />
+            {label}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          aria-label={label}
+          className="w-auto p-(--inset-compact)"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
+          <Calendar
+            value={value}
+            initialDay={lastDay}
+            onSelect={(day) => {
+              setOpen(false);
+              onChange(day);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }
 export function ScheduleCreateModal({

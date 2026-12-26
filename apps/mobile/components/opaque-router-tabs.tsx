@@ -1,21 +1,10 @@
 import { type MenuAction, MenuView } from "@expo/ui/community/menu";
-import { NavigationBar } from "expo-navigation-bar";
 import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import type { SFSymbol } from "expo-symbols";
-import { useEffect, useRef, useState } from "react";
-import {
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Platform, useColorScheme, View } from "react-native";
+import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { GlassView } from "@/components/glass-view";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   type RouterTabItem,
   type RouterTabRoute,
@@ -41,19 +30,17 @@ import {
   OVERFLOW_TAB_LABEL_KEY,
   OVERFLOW_TAB_ROUTE,
   type OverflowTabKey,
-  overflowMenuPlacement,
 } from "@/lib/overflow-tabs";
 import { ROUTER_TAB_BAR_VERTICAL_WIDTH, useRouterTabBarInsets } from "@/lib/router-tabs-inset";
+import type { SymbolName } from "@/lib/symbol-names";
 import { useTabPresentation } from "@/lib/tab-presentation";
 import { emitTabReselect } from "@/lib/tab-reselect";
 import { useTabShortcuts } from "@/lib/tab-shortcuts";
 import type { TabKey } from "@/lib/tabs";
 import { colors } from "@/theme/colors";
-import { MIN_TARGET, radius, space, type } from "@/theme/tokens";
 
 type TabLabelKey =
   | "tabAccount"
-  | "tabActivities"
   | "helpDesk"
   | "tabDiary"
   | "tabQueue"
@@ -63,9 +50,9 @@ type TabLabelKey =
 
 interface TabDefinition {
   href: Href;
-  icon: SFSymbol;
+  icon: SymbolName;
   labelKey: TabLabelKey;
-  selectedIcon?: SFSymbol;
+  selectedIcon?: SymbolName;
   triggerName: string;
 }
 
@@ -111,13 +98,6 @@ export const TAB_DEFINITIONS: Record<TabKey, TabDefinition> = {
     labelKey: "tabScan",
     triggerName: "scan",
   },
-  activities: {
-    href: "/(tabs)/activities",
-    icon: "list.bullet.rectangle",
-    labelKey: "tabActivities",
-    selectedIcon: "list.bullet.rectangle.fill",
-    triggerName: "activities",
-  },
   account: {
     href: "/(tabs)/others/account",
     icon: "person.crop.circle",
@@ -139,14 +119,8 @@ const REGISTERED_TAB_ROUTES: RouterTabRoute[] = [
   { href: "/(tabs)/help-desk", name: "help-desk" },
   { href: "/(tabs)/operations", name: "operations" },
   { href: "/(tabs)/scan", name: "scan" },
-  { href: "/(tabs)/activities", name: "activities" },
   { href: "/(tabs)/others/account", name: "others" },
 ];
-
-function isSchedulePath(pathname: string): boolean {
-  const path = pathname.replace(/\/\([^/]+\)/g, "");
-  return path === "/schedule" || path.startsWith("/schedule/") || path.startsWith("/activities/");
-}
 
 /** Account owns its subpages but not the queue/diary/operations pseudo-tabs that share `/others`. */
 function isAccountPath(pathname: string): boolean {
@@ -327,7 +301,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           accessible={false}
         />
       ),
-      isActive: key === "account" ? isAccountPath : key === "schedule" ? isSchedulePath : undefined,
+      isActive: key === "account" ? isAccountPath : undefined,
       label: t(definition.labelKey),
       name: definition.triggerName,
       system: { selectedSymbol: selectedIcon ?? icon, symbol: icon },
@@ -375,66 +349,57 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
   };
 
   return (
-    <>
-      <StatusBar style="auto" />
-      {Platform.OS === "android" ? <NavigationBar style="auto" /> : null}
-      <RouterTabs
-        colorScheme={fallbackColorScheme}
-        onTabPress={(tab, wasSelected) => {
-          void haptic("selection");
-          // H55: Account owns pushed settings; pressing its tab returns to the profile.
-          if (tab.name === TAB_DEFINITIONS.account.triggerName) {
-            router.navigate(OVERFLOW_TAB_ROUTE.account);
-          } else if (tab.name === TAB_DEFINITIONS["help-desk"].triggerName) {
-            // H61-H67: both entering and reselecting open the root; do not
-            // resume the last coverage/profile page from another tab.
-            if (wasSelected) reselectHelpDesk(router, true);
-            else router.replace(TAB_DEFINITIONS["help-desk"].href);
-          } else if (
-            tab.name === "schedule" &&
-            pathname.replace(/\/\([^/]+\)/g, "").startsWith("/activities/")
-          ) {
-            router.navigate(TAB_DEFINITIONS.schedule.href);
-          } else if (wasSelected) {
-            emitTabReselect(tab.name);
-          }
-        }}
-        onTabSelect={(index) => {
-          void haptic("selection");
-          if (visibleTabKeys[index] === "account") router.navigate(OVERFLOW_TAB_ROUTE.account);
-          if (visibleTabKeys[index] === "help-desk")
-            router.replace(TAB_DEFINITIONS["help-desk"].href);
-        }}
-        overflow={
-          overflowIds.length > 0 ? (
-            <OpaqueOverflowMenu
-              activeIconColor={tabSelectedColor}
-              colorScheme={fallbackColorScheme}
-              iconColor={tabIconColor}
-              overflowIds={overflowIds}
-              account={account}
-            />
-          ) : null
+    <RouterTabs
+      colorScheme={fallbackColorScheme}
+      onTabPress={(tab, wasSelected) => {
+        void haptic("selection");
+        // H55: Account owns pushed settings; pressing its tab returns to the profile.
+        if (tab.name === TAB_DEFINITIONS.account.triggerName) {
+          router.navigate(OVERFLOW_TAB_ROUTE.account);
+        } else if (tab.name === TAB_DEFINITIONS["help-desk"].triggerName) {
+          // H61-H67: both entering and reselecting open the root; do not
+          // resume the last coverage/profile page from another tab.
+          if (wasSelected) reselectHelpDesk(router, true);
+          else router.replace(TAB_DEFINITIONS["help-desk"].href);
+        } else if (wasSelected) {
+          emitTabReselect(tab.name);
         }
-        systemOverflow={systemOverflow}
-        hidden={pathname.replace(/\/\([^/]+\)/g, "") === "/others/people"}
-        maxDirectTabs={directTabLimit}
-        maxTabsWithoutOverflow={maxTabsWithoutOverflow}
-        fallbackTheme={fallbackTheme}
-        routes={REGISTERED_TAB_ROUTES}
-        surfaceComponent={OpaqueRouterTabsSurface}
-        tabs={tabs}
-        testID="opaque-router-tabs"
-        theme={{
-          label: colors.label,
-          selectedLabel: colors.interactiveText,
-          selectedSurface: colors.accentSurface,
-          shadow: colors.controlShadow,
-          surface: colors.surface,
-          transparent: colors.transparent,
-        }}
-      />
-    </>
+      }}
+      onTabSelect={(index) => {
+        void haptic("selection");
+        if (visibleTabKeys[index] === "account") router.navigate(OVERFLOW_TAB_ROUTE.account);
+        if (visibleTabKeys[index] === "help-desk")
+          router.replace(TAB_DEFINITIONS["help-desk"].href);
+      }}
+      overflow={
+        overflowIds.length > 0 ? (
+          <OpaqueOverflowMenu
+            activeIconColor={tabSelectedColor}
+            colorScheme={fallbackColorScheme}
+            iconColor={tabIconColor}
+            overflowIds={overflowIds}
+            account={account}
+          />
+        ) : null
+      }
+      systemOverflow={systemOverflow}
+      hidden={pathname.replace(/\/\([^/]+\)/g, "") === "/others/people"}
+      maxDirectTabs={directTabLimit}
+      maxTabsWithoutOverflow={maxTabsWithoutOverflow}
+      fallbackTheme={fallbackTheme}
+      routes={REGISTERED_TAB_ROUTES}
+      surfaceComponent={OpaqueRouterTabsSurface}
+      tabs={tabs}
+      testID="opaque-router-tabs"
+      theme={{
+        label: colors.label,
+        selectedLabel: colors.interactiveText,
+        selectedSurface: colors.accentSurface,
+        shadow: colors.controlShadow,
+        surface: colors.surface,
+        transparent: colors.transparent,
+      }}
+    />
   );
 }
 
@@ -607,72 +572,41 @@ function NativeOverflowMenu({
   );
 }
 
-const ANDROID_OVERFLOW_MENU_WIDTH = 230;
-const ANDROID_OVERFLOW_MENU_Z_INDEX = 1000;
-const ANDROID_OVERFLOW_MENU_GAP = 8;
-
 function AndroidOverflowMenu({
   account,
   activeIconColor,
-  colorScheme,
   iconColor,
   overflowIds,
 }: OpaqueOverflowMenuProps) {
   const { t } = useLocale();
   const { tabBarHeight: horizontalBarHeight, vertical } = useRouterTabBarInsets();
   const tabBarHeight = vertical ? ROUTER_TAB_BAR_VERTICAL_WIDTH : horizontalBarHeight;
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const pathname = usePathname();
   const router = useRouter();
-  const triggerRef = useRef<View>(null);
-  const [anchor, setAnchor] = useState<{ bottom: number; left: number } | null>(null);
+  const { trigger, visible, anchor, open, close } = useMenuPopover();
   const focusedSection = operationsSectionFromPathname(pathname);
   const activeOverflowId =
     focusedSection !== "external" && overflowIds.includes(focusedSection) ? focusedSection : null;
-  const items = overflowIds.map((id) => ({
-    icon: OVERFLOW_TAB_ICON[id],
-    id,
-    label: t(OVERFLOW_TAB_LABEL_KEY[id]),
-    route: OVERFLOW_TAB_ROUTE[id],
-  }));
 
-  // A resize, rotation or fold moves the trigger: the open card's anchor would be stale.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
-  useEffect(() => {
-    setAnchor(null);
-  }, [windowHeight, windowWidth]);
-
-  function openMenu() {
+  function select(id: string) {
     void haptic("selection");
-    triggerRef.current?.measureInWindow((x, y, width) => {
-      setAnchor(
-        overflowMenuPlacement(
-          { x, y, width },
-          { height: windowHeight, width: windowWidth },
-          ANDROID_OVERFLOW_MENU_WIDTH,
-          ANDROID_OVERFLOW_MENU_GAP,
-        ),
-      );
-    });
-  }
-
-  function selectItem(item: (typeof items)[number]) {
-    setAnchor(null);
-    const action = resolveOperationsNavigationAction(pathname, item.route);
-    if (action === "noop") return;
-    router.replace(item.route);
+    close();
+    const route = OVERFLOW_TAB_ROUTE[id as OverflowTabKey];
+    if (resolveOperationsNavigationAction(pathname, route) === "noop") return;
+    router.replace(route);
   }
 
   return (
     <>
-      <Pressable
-        ref={triggerRef}
+      <PressableFeedback
+        ref={trigger}
         accessibilityLabel={
           activeOverflowId ? t(OVERFLOW_TAB_LABEL_KEY[activeOverflowId]) : t("tabOthers")
         }
         accessibilityRole="button"
-        accessibilityState={{ expanded: anchor !== null, selected: activeOverflowId !== null }}
-        onPress={openMenu}
+        accessibilityState={{ expanded: visible, selected: activeOverflowId !== null }}
+        haptic="selection"
+        onPress={open}
         style={{
           alignItems: "center",
           borderRadius: tabBarHeight / 2,
@@ -689,126 +623,19 @@ function AndroidOverflowMenu({
           circleSize={tabBarHeight}
           iconColor={iconColor}
         />
-      </Pressable>
-      {anchor ? (
-        <Modal transparent visible animationType="fade" onRequestClose={() => setAnchor(null)}>
-          <Pressable
-            accessibilityLabel={t("close")}
-            accessibilityRole="button"
-            onPress={() => setAnchor(null)}
-            style={{ flex: 1 }}
-          >
-            <View
-              style={{
-                bottom: anchor.bottom,
-                left: anchor.left,
-                position: "absolute",
-                width: ANDROID_OVERFLOW_MENU_WIDTH,
-                zIndex: ANDROID_OVERFLOW_MENU_Z_INDEX + 1,
-              }}
-            >
-              <GlassView
-                colorScheme={colorScheme}
-                glassEffectStyle="regular"
-                style={{
-                  borderColor:
-                    colorScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
-                  borderCurve: "continuous",
-                  borderRadius: radius.control + space.hair,
-                  borderWidth: 0.5,
-                  elevation: 12,
-                  overflow: "hidden",
-                  // Native drop shadows stay black in both appearances.
-                  shadowColor: colors.shadow,
-                  shadowOffset: { height: 6, width: 0 },
-                  shadowOpacity: colorScheme === "dark" ? 0.4 : 0.15,
-                  shadowRadius: 16,
-                }}
-              >
-                {items.map((item, index) => (
-                  <AndroidOverflowMenuRow
-                    key={item.id}
-                    colorScheme={colorScheme}
-                    icon={item.icon}
-                    label={item.label}
-                    last={index === items.length - 1}
-                    selected={item.id === activeOverflowId}
-                    onPress={() => selectItem(item)}
-                  />
-                ))}
-              </GlassView>
-            </View>
-          </Pressable>
-        </Modal>
-      ) : null}
-    </>
-  );
-}
-
-function AndroidOverflowMenuRow({
-  colorScheme,
-  icon,
-  label,
-  last,
-  selected,
-  onPress,
-}: {
-  colorScheme: "dark" | "light";
-  icon: SFSymbol;
-  label: string;
-  last: boolean;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const dark = colorScheme === "dark";
-  const labelColor = dark ? "white" : "black";
-  const mutedIconColor = dark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.45)";
-
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        onPress={() => {
-          void haptic("selection");
-          onPress();
-        }}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 10,
-          minHeight: MIN_TARGET,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-        }}
-      >
-        <Text
-          selectable={false}
-          style={{
-            color: selected ? colors.accent : labelColor,
-            flex: 1,
-            fontSize: type.subhead.fontSize,
-            fontWeight: selected ? "600" : "400",
-          }}
-        >
-          {label}
-        </Text>
-        <SymbolView
-          accessible={false}
-          name={icon}
-          tintColor={selected ? colors.accent : mutedIconColor}
-          size={17}
-        />
-      </Pressable>
-      {last ? null : (
-        <View
-          style={{
-            backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-            height: 0.5,
-            marginLeft: 14,
-          }}
-        />
-      )}
+      </PressableFeedback>
+      <MenuPopover
+        visible={visible}
+        anchor={anchor}
+        items={overflowIds.map((id) => ({
+          icon: OVERFLOW_TAB_ICON[id],
+          id,
+          label: t(OVERFLOW_TAB_LABEL_KEY[id]),
+          selected: id === activeOverflowId,
+        }))}
+        onSelect={select}
+        onClose={close}
+      />
     </>
   );
 }

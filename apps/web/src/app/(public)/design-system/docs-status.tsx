@@ -1,6 +1,7 @@
 "use client";
 
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
+import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
@@ -13,6 +14,7 @@ import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ContainedStatusContext, RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
+import { WinnerBadge } from "@/components/common/winner-badge";
 import { RoomStatus } from "@/components/queue/room-status";
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -104,6 +106,9 @@ function BadgeVariants() {
         <VisibilityBadge visibility="hidden" />
         <VisibilityBadge visibility="hidden" availableFrom={REVEAL_DATE} />
       </MatrixRow>
+      <MatrixRow label="WinnerBadge">
+        <WinnerBadge challenge={t("designSystemSampleChallenge")} />
+      </MatrixRow>
       <MatrixRow label="PublicationCell">
         <PublicationCell visibility="hidden" availableFrom={REVEAL_DATE} />
       </MatrixRow>
@@ -188,7 +193,7 @@ function StatusTable({ glued = false }: { glued?: boolean }) {
       data={SAMPLE_PEOPLE.slice(0, 3)}
       getRowId={(person) => person.id}
       className="w-full"
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
     />
   );
 }
@@ -205,6 +210,18 @@ function BadgeGuideline({ metadata }: { metadata?: boolean }) {
         )
       }
     />
+  );
+}
+
+function WinnerLine({ placed = false }: { placed?: boolean }) {
+  const { t } = useLocale();
+  const challenge = t("designSystemSampleChallenge");
+  return placed ? (
+    <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" weight="fill" />}>
+      {t("rankLabel", { rank: 2 })}, {challenge}
+    </StatusBadge>
+  ) : (
+    <WinnerBadge challenge={challenge} />
   );
 }
 
@@ -249,6 +266,8 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       "dsPropReviewStatusStatus",
     ),
     prop("ReviewStatusBadge score", "number | null", "dsPropReviewStatusScore"),
+    requiredProp("WinnerBadge challenge", "string", "dsPropWinnerBadgeChallenge"),
+    { ...prop("WinnerBadge singleLine", "boolean", "dsPropWinnerBadgeSingleLine"), fixed: true },
     requiredProp(
       "VisibilityBadge visibility",
       '"visible" | "hidden"',
@@ -286,6 +305,12 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       rule: "dsDocStatusBadgeRuleTable",
       do: { text: "dsDocStatusBadgeDoTable", demo: <StatusTable /> },
       dont: { text: "dsDocStatusBadgeDontTable", demo: <StatusTable glued /> },
+    },
+    {
+      rule: "dsRuleWinnerPlace",
+      why: "dsRuleWinnerPlaceWhy",
+      do: { text: "dsRuleWinnerPlaceDo", demo: <WinnerLine /> },
+      dont: { text: "dsRuleWinnerPlaceDont", demo: <WinnerLine placed /> },
     },
     {
       do: { text: "dsDocStatusBadgeDo1", demo: <BadgeGuideline /> },
@@ -537,7 +562,7 @@ function EmptyVariants() {
       <MatrixRow label="description">
         <EmptyState
           inline
-          art="shield"
+          art="locked"
           title={t("declinedThisPlaceTitle")}
           description={t("declinedThisPlaceDesc")}
         />

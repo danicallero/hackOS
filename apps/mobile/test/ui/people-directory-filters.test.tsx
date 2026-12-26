@@ -3,21 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 const mockSetOptions = jest.fn();
 const mockListPeople = jest.fn();
 const mockPush = jest.fn();
-let mockFilterActive = false;
-let mockFilterSelect: (id: string) => void;
-jest.mock("@/components/filter-menu", () => ({
-  FilterMenu: ({ onSelect, active }: { onSelect: (id: string) => void; active: boolean }) => {
-    mockFilterSelect = onSelect;
-    mockFilterActive = active;
-    return null;
-  },
-}));
-jest.mock("expo-router/stack", () => {
-  const Toolbar = Object.assign(({ children }: { children: unknown }) => children, {
-    View: ({ children }: { children: unknown }) => children,
-  });
-  return { __esModule: true, default: { Toolbar } };
-});
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 let mockActivityId: string | undefined;
 
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
@@ -59,9 +45,12 @@ jest.mock("@/theme/colors", () => ({
   },
 }));
 
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { renderMobile } from "./render";
+
+const BAR_HEIGHT = 100;
 
 function person(
   userId: number,
@@ -97,8 +86,8 @@ const PEOPLE = [
   person(3, "Linus", null, null),
 ];
 
-async function select(id: string) {
-  await act(async () => mockFilterSelect(id));
+async function select(name: string) {
+  await fireEvent.press(screen.getByRole("menuitem", { name }));
 }
 
 describe("people directory role filters", () => {
@@ -111,17 +100,17 @@ describe("people directory role filters", () => {
   it("combines roles, toggles individual choices and restores unassigned people with All", async () => {
     await renderMobile(<PeopleDirectoryScreen />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
-    await select("role:participant");
+    await select("participant");
     expect(screen.queryByText("Grace")).toBeNull();
     expect(screen.queryByText("Linus")).toBeNull();
-    await select("role:mentor");
+    await select("mentor");
     expect(screen.getByText("Grace")).toBeTruthy();
     expect(screen.getByText("Ada")).toBeTruthy();
-    await select("role:participant");
+    await select("participant");
     expect(screen.queryByText("Ada")).toBeNull();
-    await select("all");
+    await select("roleAll");
     expect(screen.getByText("Linus")).toBeTruthy();
-    expect(mockFilterActive).toBe(false);
+    expect(screen.getByRole("menuitem", { name: "roleAll" }).props.isOn).toBe(true);
   });
 
   it("accepts only one person tap before navigation", async () => {
@@ -138,6 +127,40 @@ describe("people directory role filters", () => {
       pathname: "/scan/person/[id]",
       params: { id: "1" },
     });
+  });
+
+  it("leaves the title to the system's bar and puts the scrolled role under it (H22, H55)", async () => {
+    await renderMobile(
+      <HeaderHeightContext.Provider value={BAR_HEIGHT}>
+        <PeopleDirectoryScreen />
+      </HeaderHeightContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
+    const options = () => mockSetOptions.mock.calls.at(-1)?.[0];
+    expect(screen.queryByText("scannerPeople")).toBeNull();
+    expect(options()).toMatchObject({ headerLargeTitle: true, title: "scannerPeople" });
+
+    await select("peopleGroupRole");
+    expect(options().headerTitle).toBeUndefined();
+    const rowHeight = 50;
+    const rows = [/^mentor/, "Grace", /^participant/, "Ada"];
+    for (const [index, row] of rows.entries())
+      await fireEvent(screen.getAllByText(row)[0]!, "layout", {
+        nativeEvent: { layout: { x: 0, y: index * rowHeight, width: 300, height: rowHeight } },
+      });
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(screen.getByTestId("people-list"), {
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 300, height: 1000 },
+          layoutMeasurement: { width: 300, height: 600 },
+        },
+      });
+    // The bar covers the mentors, so the role is the one of the first row under it.
+    await scrollTo(2 * rowHeight - BAR_HEIGHT + 1);
+    const bar = await renderMobile(options().headerTitle());
+    expect(bar.getByText("scannerPeople")).toBeTruthy();
+    expect(bar.getByText(/^participant \/ 1$/i)).toBeTruthy();
   });
 
   it("has exactly one title in the pane's native stack: the bar's large title", async () => {
@@ -177,8 +200,8 @@ describe("people directory role filters", () => {
     await renderMobile(<PeopleDirectoryScreen />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
     expect(screen.queryByText("Linus")).toBeNull();
-    await select("role:participant");
-    await select("role:mentor");
+    await select("participant");
+    await select("mentor");
     await act(async () =>
       mockSetOptions.mock.calls.at(-1)?.[0].headerSearchBarOptions.onChangeText({
         nativeEvent: { text: "grace@example.com" },

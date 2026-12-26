@@ -49,7 +49,10 @@ describe("api error copy", () => {
     expect(scanFailureCode(new ApiError("English", 418))).toBe("http_418");
     expect(scanFailureCode(new Error("offline"))).toBe("network");
     expect(scanFailureText("badge_revoked", tGl as never)).toBe(commonGl.apiError_badge_revoked);
-    expect(scanFailureText("Some legacy English row", tGl as never)).toBe("requestError");
+    expect(scanFailureText("network", tGl as never)).toBe(commonGl.apiErrorNetwork);
+    expect(scanFailureText("Some legacy English row", tGl as never)).toBe(
+      "scannerBusinessRejected",
+    );
     expect(scanFailureText(SCAN_REPLAY_EXPIRED, tGl as never)).toBe("scanReplayExpired");
   });
 });

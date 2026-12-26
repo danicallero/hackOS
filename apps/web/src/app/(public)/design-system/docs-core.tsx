@@ -92,7 +92,7 @@ function usePeopleTable({ phone = false } = {}) {
     columns,
     getRowId: (person: SamplePerson) => person.id,
     rowName: (person: SamplePerson) => person.name,
-    empty: { title: t("designSystemSampleEmpty"), art: "people" as const },
+    empty: { title: t("designSystemSampleEmpty"), art: "contacts" as const },
     renderMobileRow: narrow
       ? (person: SamplePerson) => (
           <PageRow
@@ -179,7 +179,7 @@ function EditableTableDemo() {
       data={rows}
       getRowId={(person) => person.id}
       rowName={(person) => person.name}
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
       rowActions={(person) => [
         {
           id: "remove",
@@ -193,7 +193,6 @@ function EditableTableDemo() {
         <TableAddRow
           label={t("addAction")}
           colSpan={3}
-          empty={rows.length === 0}
           onClick={() =>
             setRows((current) => [
               ...current,
@@ -290,7 +289,7 @@ function RemoveInMenu({ exposed = false }: { exposed?: boolean }) {
       data={rows}
       getRowId={(person) => person.id}
       rowName={(person) => person.name}
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
       rowControl={
         exposed
           ? {
@@ -744,6 +743,27 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
   );
 }
 
+function PageRowStatusGuideline({ apart }: { apart: boolean }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(true);
+  const status = <PersonStatus confirmed />;
+  return (
+    <div className="min-w-0 flex-1 border-y">
+      <PageRow
+        href={null}
+        title="Ada Lovelace"
+        status={apart ? status : undefined}
+        actions={
+          <>
+            {!apart && status}
+            <Switch aria-label={t("open")} checked={open} onCheckedChange={setOpen} />
+          </>
+        }
+      />
+    </div>
+  );
+}
+
 export const PAGE_ROW_DOC: ComponentDoc = {
   purpose: "dsDocPageRowPurpose",
   usage: "dsDocPageRowUsage",
@@ -791,6 +811,10 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageRowDo1", demo: <PageRowGuideline linked /> },
       dont: { text: "dsDocPageRowDont1", demo: <PageRowGuideline linked={false} /> },
+    },
+    {
+      do: { text: "dsDocPageRowDo2", demo: <PageRowStatusGuideline apart /> },
+      dont: { text: "dsDocPageRowDont2", demo: <PageRowStatusGuideline apart={false} /> },
     },
   ],
   related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
@@ -1102,12 +1126,14 @@ function LiveConsoleDemo() {
       </LiveBar>
       <Lane className="pt-6">
         <LaneSection headingLevel={4} title={t("designSystemSampleAtDoor")} count={door.length}>
-          {door.length === 0 && <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />}
+          {door.length === 0 && (
+            <EmptyState art="queueGoToDoor" title={t("designSystemSampleDoorEmpty")} />
+          )}
           {rows(door, t("designSystemSampleFinish"), finish)}
         </LaneSection>
         <LaneSection headingLevel={4} title={t("judgingQueue")} count={queue.length}>
           {queue.length === 0 && (
-            <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
+            <EmptyState art="contacts" title={t("designSystemSampleQueueEmpty")} />
           )}
           {rows(queue, t("call"), move)}
         </LaneSection>
@@ -1715,7 +1741,7 @@ function InlineConfirmDemo({ variant }: { variant?: "bar" }) {
   if (rows.length === 0)
     return (
       <EmptyState
-        art="people"
+        art="contacts"
         title={t("designSystemSampleEmpty")}
         action={
           <Button variant="outline" onClick={() => setRows(SAMPLE_PEOPLE.slice(0, 2))}>

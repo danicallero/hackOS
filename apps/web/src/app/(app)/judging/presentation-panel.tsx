@@ -18,6 +18,7 @@ import { LaneSection } from "@/components/common/live-bar";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Progress } from "@/components/ui/progress";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -293,6 +294,7 @@ function ProjectInfo({
           >
             {link.label}
             <ArrowSquareOutIcon aria-hidden="true" className="size-3.5" />
+            <NewTabNote />
           </a>
         ))}
         {activity && (

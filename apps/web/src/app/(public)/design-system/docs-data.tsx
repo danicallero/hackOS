@@ -183,6 +183,29 @@ function StackSample({
   );
 }
 
+function NamedStack({ squeezed = false }: { squeezed?: boolean }) {
+  const { t } = useLocale();
+  const names = STACK_PEOPLE.slice(0, 4).map(({ name }) => (squeezed ? name : name.split(" ")[0]));
+  return (
+    <div className="flex w-full max-w-xs items-center gap-2 text-sm">
+      <span className="shrink-0">
+        <StackSample nested />
+      </span>
+      <span
+        aria-hidden="true"
+        className={squeezed ? "min-w-0 truncate" : "min-w-0 wrap-break-word"}
+      >
+        {names.join(", ")}
+      </span>
+      {squeezed && (
+        <Button variant="outline" className="shrink-0">
+          {t("projectPage")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export const AVATAR_STACK_DOC: ComponentDoc = {
   purpose: "dsDocAvatarStackPurpose",
   usage: "dsDocAvatarStackUsage",
@@ -218,6 +241,12 @@ export const AVATAR_STACK_DOC: ComponentDoc = {
       dont: { text: "dsDocAvatarStackDont1", demo: <StackSample max={7} /> },
     },
     { do: { text: "dsDocAvatarStackDo2" }, dont: { text: "dsDocAvatarStackDont2" } },
+    {
+      rule: "dsRuleStackNames",
+      why: "dsRuleStackNamesWhy",
+      do: { text: "dsRuleStackNamesDo", demo: <NamedStack /> },
+      dont: { text: "dsRuleStackNamesDont", demo: <NamedStack squeezed /> },
+    },
   ],
   related: ["user-avatar", "person-cell", "popover"],
 };
@@ -489,7 +518,7 @@ export const QR_CODE_DOC: ComponentDoc = {
     },
     prop("showValue", "boolean", "dsPropQrCodeShowValue", "true"),
     prop("showLabel", "boolean", "dsPropQrCodeShowLabel", "true"),
-    prop("emptyArt", "EmptyArtKind", "dsPropQrCodeEmptyArt", '"ticket"'),
+    prop("emptyArt", "EmptyArtKind", "dsPropQrCodeEmptyArt", '"scan"'),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
@@ -693,7 +722,6 @@ function AddRowDemo({
             label={label ?? t("addAction")}
             colSpan={2}
             disabled={disabled}
-            empty={rows.length === 0 || label !== undefined}
             onClick={() => setDraft("")}
           />
         ) : (
@@ -775,10 +803,6 @@ export const TABLE_ADD_ROW_DOC: ComponentDoc = {
   states: (
     <Preview className="block space-y-8">
       <div className="space-y-2">
-        <p className="type-meta">empty</p>
-        <AddRowDemo people={[]} />
-      </div>
-      <div className="space-y-2">
         <p className="type-meta">{"ready={false}"}</p>
         <AddRowDemo written="" />
       </div>
@@ -792,7 +816,6 @@ export const TABLE_ADD_ROW_DOC: ComponentDoc = {
     { ...requiredProp("label", "string", "dsPropTableAddRowLabel"), sample: "addAction" },
     requiredProp("colSpan", "number", "dsPropTableAddRowSpan"),
     requiredProp("onClick", "() => void", "dsPropTableAddRowClick"),
-    { ...prop("empty", "boolean", "dsPropTableAddRowEmpty"), fixed: true },
     prop("disabled", "boolean", "dsPropDisabled"),
     requiredProp("TableDraftRow onSave", "() => void", "dsPropTableAddRowSave"),
     requiredProp("TableDraftRow onCancel", "() => void", "dsPropTableAddRowCancel"),
@@ -890,7 +913,7 @@ function RecordsDemo({ start }: { start: RecordsState }) {
           },
         }}
         failure={t("couldNotLoadPeople")}
-        empty={<EmptyState art="people" title={t("designSystemSampleEmpty")} />}
+        empty={<EmptyState art="contacts" title={t("designSystemSampleEmpty")} />}
       >
         {(rows) => (
           <RowList>
@@ -951,7 +974,7 @@ function UselessRetry() {
       <PageSection title={t("designSystemSamplePeople")}>
         <EmptyState
           key={attempts}
-          art="warning"
+          art="unplugged"
           title={t("couldNotLoadPeople")}
           action={
             <Button variant="outline" onClick={() => setAttempts((count) => count + 1)}>

@@ -4,10 +4,12 @@ import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
 import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
+import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { helpMutation, type MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { HelpGlassInk } from "./surface";
 
@@ -28,7 +30,6 @@ function HelperChallengePickerScreenBody() {
   // Null until a row is touched, so the saved choice shows as soon as it loads.
   const [draft, setDraft] = useState<number[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<Error | null>(null);
 
   const profile = result.data;
   const selected = draft ?? profile?.challengeIds ?? [];
@@ -49,7 +50,6 @@ function HelperChallengePickerScreenBody() {
       return;
     }
     setBusy(true);
-    setSaveError(null);
     try {
       const saved = await helpMutation<MyHelperProfile<DirectoryEntry>>(
         "/api/me/helper-profile",
@@ -64,7 +64,7 @@ function HelperChallengePickerScreenBody() {
       void haptic("success");
       router.back();
     } catch (cause) {
-      setSaveError(cause instanceof Error ? cause : new Error(String(cause)));
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void save());
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,6 @@ function HelperChallengePickerScreenBody() {
         error={result.error}
         onRetry={() => void result.load()}
       />
-      {saveError ? <RequestFeedback error={saveError} onRetry={() => void save()} /> : null}
       {profile ? (
         <EntityChoices
           query={query}

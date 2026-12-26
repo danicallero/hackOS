@@ -214,7 +214,11 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn(
+        // Groups come and go with permissions and state; a line only ever stands between two.
+        "-mx-1 my-1 h-px bg-border first:hidden last:hidden [[data-slot=dropdown-menu-separator]+&]:hidden",
+        className
+      )}
       {...props}
     />
   )

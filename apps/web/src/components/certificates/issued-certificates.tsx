@@ -72,7 +72,7 @@ export function IssuedCertificates({
     setPending(true);
     try {
       await action();
-      issued.reload();
+      void issued.reload();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUseCertificate")), t("toastCertificate"));
     } finally {

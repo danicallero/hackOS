@@ -1,5 +1,6 @@
 import {
   PROFILE_NAME_LINE,
+  PROFILE_STATUS_LINE,
   profileBand,
   profileOpenPhotoRect,
   profilePageLayout,
@@ -22,10 +23,14 @@ describe("profile page beside a side column (H55)", () => {
     expect(photo.width).toBe(400);
   });
 
+  const room = { left: 0, right: 0 };
+  const name = { width: 200, height: PROFILE_NAME_LINE, lines: 1 };
+  const status = { width: 120, height: PROFILE_STATUS_LINE, lines: 1 };
+
   it("raises a wrapped name on the open photo so it clears the status", () => {
-    const room = { left: 0, right: 0 };
-    const one = profileTitlePose(0, 1, 0, layout, 200, 1, 120, room);
-    const two = profileTitlePose(0, 1, 0, layout, 200, 2, 120, room);
+    const wrapped = { ...name, height: 2 * PROFILE_NAME_LINE, lines: 2 };
+    const one = profileTitlePose(0, 1, 0, layout, name, status, room);
+    const two = profileTitlePose(0, 1, 0, layout, wrapped, status, room);
     expect(two.statusY).toBe(one.statusY);
     expect(one.nameY - two.nameY).toBeGreaterThan(PROFILE_NAME_LINE / 4);
   });
@@ -36,9 +41,50 @@ describe("profile page beside a side column (H55)", () => {
       bandWidth: 336,
       avatarSize: 100,
       rowCentreY: 34,
-      nameLines: 2,
+      nameHeight: 2 * PROFILE_NAME_LINE,
     });
     expect(wrapped.contentTop - layout.contentTop).toBe(PROFILE_NAME_LINE);
+  });
+
+  describe.each([
+    ["the default size", 1, 1, 1],
+    ["the largest standard size", 1.21, 1.353, 1],
+    ["AX5, wrapped", 2.07, 3.12, 2],
+  ])("at %s", (_size, nameScale, statusScale, lines) => {
+    const nameHeight = PROFILE_NAME_LINE * nameScale * lines;
+    const statusHeight = PROFILE_STATUS_LINE * statusScale * lines;
+    const header = profilePageLayout({
+      bandLeft: 0,
+      bandWidth: 390,
+      avatarSize: 100,
+      rowCentreY: 80,
+      nameHeight,
+      statusHeight,
+    });
+
+    it("keeps the avatar, name, status and content apart", () => {
+      const avatarFoot = header.avatar.top + header.avatar.height;
+      const nameFoot = header.nameCentreY + nameHeight / 2;
+      expect(header.nameCentreY - nameHeight / 2).toBeGreaterThan(avatarFoot);
+      expect(header.statusCentreY - statusHeight / 2).toBeGreaterThanOrEqual(nameFoot - 1);
+      expect(header.contentTop).toBeGreaterThan(header.statusCentreY + statusHeight / 2);
+    });
+
+    it("docks both titles at the bar's text size", () => {
+      const barScale = Math.min(statusScale, 1.353);
+      const docked = profileTitlePose(
+        header.collapsedScroll + 200,
+        0,
+        0,
+        header,
+        { width: 150, height: nameHeight, lines },
+        { width: 150, height: statusHeight, lines },
+        room,
+        barScale,
+      );
+      expect(28 * nameScale * docked.nameScale).toBeCloseTo(17 * barScale);
+      expect(17 * statusScale * docked.statusScale).toBeCloseTo(13 * barScale);
+    });
   });
 });
 

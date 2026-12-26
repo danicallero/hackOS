@@ -1,4 +1,4 @@
-import { scannerQueueHealth, scannerTransactionState } from "./scanner-state";
+import { scannerQueueHealth } from "./scanner-state";
 import type { PendingScan } from "./scanner-types";
 
 function scan(status: PendingScan["status"], lastError: string | null = null): PendingScan {
@@ -21,25 +21,23 @@ function scan(status: PendingScan["status"], lastError: string | null = null): P
   };
 }
 
-describe("scanner transaction presentation", () => {
-  it("never presents a durable pending scan as confirmed", () => {
-    expect(scannerTransactionState(scan("pending"))).toBe("saved");
-    expect(scannerTransactionState(scan("pending", "Network request failed"))).toBe("saved");
-  });
-
-  it("distinguishes acknowledgment from business rejection", () => {
-    expect(scannerTransactionState(scan("acknowledged"))).toBe("confirmed");
-    expect(scannerTransactionState(scan("failed", "Badge revoked"))).toBe("attention");
-  });
-
-  it("reports offline-pending and rejected work separately", () => {
+describe("scanner queue health", () => {
+  it("counts waiting, rejected and confirmed scans", () => {
     expect(
-      scannerQueueHealth([
-        scan("pending"),
-        scan("pending", "Network request failed"),
-        scan("failed", "Badge revoked"),
-        scan("acknowledged"),
-      ]),
-    ).toEqual({ saved: 2, offline: 1, attention: 1, confirmed: 1 });
+      scannerQueueHealth(
+        [
+          scan("pending"),
+          scan("pending", "Network request failed"),
+          scan("failed", "Badge revoked"),
+          scan("acknowledged"),
+        ],
+        null,
+      ),
+    ).toEqual({ saved: 2, attention: 1, confirmed: 1, needsAttention: true });
+  });
+
+  it("asks for attention when the device cannot save scans, with nothing in the queue", () => {
+    expect(scannerQueueHealth([], null).needsAttention).toBe(false);
+    expect(scannerQueueHealth([], new Error("disk full")).needsAttention).toBe(true);
   });
 });

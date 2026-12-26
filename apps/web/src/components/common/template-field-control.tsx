@@ -25,6 +25,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label, RequiredMark } from "@/components/ui/label";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Select,
@@ -190,6 +191,7 @@ export function TemplateFieldControl({
           onClick={onExternalLinkClick}
         >
           {externalUrl}
+          <NewTabNote />
         </a>
       ) : (
         <Textarea
@@ -288,7 +290,6 @@ export function TemplateFieldControl({
       control = (
         <DateTimeInput
           type="date"
-          // A native date input goes blank on an ISO datetime.
           id={id}
           name={field.key}
           value={typeof value === "string" ? value.slice(0, 10) : ""}
@@ -387,7 +388,7 @@ export function TemplateFieldControl({
           ) : value ? (
             <FileLink value={downloadUrl ?? String(value)} />
           ) : (
-            <EmptyState art="document" inline title={t("noFileUploadedPeriod")} />
+            <EmptyState art="list" inline title={t("noFileUploadedPeriod")} />
           )}
           {field.shareable_with_sponsors &&
             (applicationId != null ? (
@@ -501,6 +502,7 @@ export function TemplateFieldControl({
           onClick={onExternalLinkClick}
         >
           {externalUrl}
+          <NewTabNote />
         </a>
       ) : (
         <Input
