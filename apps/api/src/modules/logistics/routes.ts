@@ -903,7 +903,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           "Partial edit: only the fields sent change (H48, H59). `liveActivityAudience` " +
           "turns the attendee Live Activity for the item's audience on or off (#966). " +
           "`speakerUserIds` and `enterpriseIds` replace the whole list when sent; an unknown id " +
-          "answers 400 and nothing changes. Audited.",
+          "answers 400 and nothing changes. A new `title` makes `titleLanguage` the item's main " +
+          "language and keeps the previous text as a translation (H50). Audited.",
       },
     },
     async (req) =>
@@ -923,6 +924,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         notes: req.body.notes,
         liveActivityAudience: req.body.liveActivityAudience,
         titleLanguage: req.body.titleLanguage,
+        translations: req.body.translations,
         speakerUserIds: req.body.speakerUserIds,
         enterpriseIds: req.body.enterpriseIds,
         guestSpeakers: req.body.guestSpeakers,

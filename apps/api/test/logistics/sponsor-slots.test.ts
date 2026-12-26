@@ -284,9 +284,9 @@ describe("sponsor slots and activities", () => {
     await claim(acme, slotId, talk);
 
     await call(manager, "PUT", `/api/schedule/${slotId}/translations`, {
-      translations: { en: { title: "Rust, scaled" } },
+      translations: { gl: { title: "Rust a escala" } },
     });
-    expect((await stored(talk)).title_i18n).toMatchObject({ en: "Rust, scaled" });
+    expect((await stored(talk)).title_i18n).toMatchObject({ gl: "Rust a escala" });
     await call(manager, "PATCH", `/api/schedule/${slotId}`, { guestSpeakers: ["Ada Guest"] });
     expect((await stored(talk)).guest_speakers).toEqual(["Ada Guest"]);
 
@@ -296,7 +296,7 @@ describe("sponsor slots and activities", () => {
     expect(edit.statusCode).toBe(200);
     const row = await item(slotId);
     expect(row).toMatchObject({ title: "Rust in production", location: "Aula 1" });
-    expect(row.title_i18n.en).not.toBe("Rust, scaled");
+    expect(row.title_i18n).toEqual({});
     expect((await stored(talk)).title).toBe("Rust in production");
     const mirrored = await pool.query(`SELECT name FROM activities WHERE schedule_id = $1`, [
       slotId,
@@ -900,6 +900,17 @@ describe("talk drafts, before they have an hour", () => {
     expect(rows).toEqual(
       ["create", "update", "delete"].map((action) => ({ action, actor_id: acme.rep })),
     );
+  });
+
+  it("files a new talk under the language the client names, else the account's (H50)", async () => {
+    const [acme, globex] = [await company("Acme"), await company("Globex")];
+    await pool.query(`UPDATE users SET language = 'es' WHERE id = ANY($1)`, [
+      [acme.rep, globex.rep],
+    ]);
+    const named = await activity(acme, { titleLanguage: "en" });
+    const unnamed = await activity(globex);
+    expect(await stored(named)).toMatchObject({ primary_language: "en" });
+    expect(await stored(unnamed)).toMatchObject({ primary_language: "es" });
   });
 
   it("spends no booking on a draft, which still needs one for its hour", async () => {
