@@ -56,7 +56,7 @@ longer exists.
 | Who is in a team? | `submissions` with `status = 'active'` | `repos.created_by` |
 | Which challenges does a project enter? | `project_challenges` | `queue_entries`: it only exists once queues are generated |
 | Where is a project in the queue? | `queue_entries.status`; the number people see comes from `queue/positions.ts` | `position` (a sort key) or `queue_history` |
-| Is a room paused? | `room_queue_state.is_paused` | `rooms.status`: resuming does not update it |
+| Is a room paused? | `room_queue_state.is_paused` | `rooms.status`: unused, dropped in the next release (#2045). The `status` the API returns comes from `is_paused` |
 | How many teams wait at a door? | `room_queue_groups.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The columns of the same name in `challenges` and `room_queue_state`: unused, dropped in the next release (#2045) |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
@@ -161,7 +161,6 @@ erDiagram
 | `user_role_removals` | A role taken away from a person by hand in one edition, so automatic grants do not give it back | identity |
 | `role_grant_rules` | An automatic grant or removal: on linking or unlinking a company, or on receiving another role | identity |
 | `role_seed_defaults` | What a default role allows out of the box, to restore it | Migrations only |
-| `capability_grant_quarantine` | Nothing: no code uses it | Nobody |
 | `user_public_profiles` | The networking profile. No row means not visible | directory, onboarding, help desk |
 | `diary_entries` | A person or a company saved by someone, with their private note | diary |
 | `content_reports` | A report about a project or a profile. The content is read live, never copied | reports |
@@ -174,7 +173,6 @@ erDiagram
 | `user_effective_role_name` | The role shown next to a name: the highest visible one |
 | `event_attendance_kinds` | Participant, mentor, sponsor or staff, per edition. Participant wins. It still finds the Participant and Mentor roles by name, so a renamed one counts as staff |
 | `edition_participation` | Which editions a person took part in, by role, application or company |
-| `user_role_event_evidence` | Only `user_roles` without the global ones. No code reads it |
 
 Deep dives: [access](./api/access.md), [identity](./api/identity.md),
 [public profile](./directory.md), [diary](./diary.md),
@@ -319,7 +317,7 @@ erDiagram
 | `project_form_versions` | A saved project form. The newest one is in use, in every edition | projects |
 | `project_submission_versions` | The project, team and challenges at the moment of submitting. The gallery shows the last one | projects |
 | `project_files` | A file uploaded to a project | projects |
-| `project_edit_requests` | A request to unlock a project. Saved, but nothing reads it | projects |
+| `project_edit_requests` | Nothing: unused, dropped in the next release (#2045) | Nobody |
 | `github_accounts` | The GitHub account of a person | github |
 | `github_user_installations` | A GitHub App installation that person controls | github |
 | `github_repo_links` | The repository linked to a project, one each | github |
@@ -373,7 +371,8 @@ erDiagram
   place at a time, and a room has one team inside.
 - A team that does not show up goes back to `waiting`. The no-show is only in
   `queue_history` and `call_count`.
-- `queue_entries.priority` is always 0.
+- `queue_entries.priority` is unused and always 0; it goes in the next release
+  (#2045).
 
 Deep dives: [queue groups](./queue-groups.md),
 [judging timing](./project-lifecycle-audit.md),

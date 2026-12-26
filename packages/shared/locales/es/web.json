@@ -2431,7 +2431,7 @@
   "triggerSourceRoleAssigned": "Se asigna {roleName}",
   "deleteChallenge": "Eliminar reto",
   "deleteChallengeConfirmTitle": "¿Eliminar «{name}»?",
-  "deleteChallengeConfirmDesc": "El reto y su historial de cambios se borran para siempre. No se puede eliminar si tiene equipos en cola, ganadores o una sala activa.",
+  "deleteChallengeConfirmDesc": "El reto y su historial de cambios se borran para siempre. No se puede eliminar si tiene equipos en cola, ganadores o una sala activa, o si un certificado lo pide.",
   "challengeDeleted": "Reto eliminado",
   "couldNotDeleteChallenge": "No se pudo eliminar el reto",
   "hideStatisticsPanel": "Ocultar {name}",

@@ -129,7 +129,7 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const pausedRoom = await createRoom({ isPaused: true });
     // `rooms.status` is a legacy display field. The H35 queue-state pause is
     // the source of truth and the API derives active/paused from it.
-    const liveRoom = await createRoom({ status: "paused" });
+    const liveRoom = await createRoom();
     await assignChallengeToRoom(pausedRoom, challengeId);
     await assignChallengeToRoom(liveRoom, challengeId);
     const { repoId } = await createRepoWithTeam();
