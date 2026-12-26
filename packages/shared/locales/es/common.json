@@ -176,6 +176,8 @@
   "apiError_version_matches_current": "Esta versión ya coincide con el contenido actual.",
   "apiError_challenge_visible_locked": "Este reto ya es público: ahora solo la organización puede editar el contenido público.",
   "apiError_challenge_required_by_certificate": "Hay un certificado que pide este reto: {certificates}. Cambia su requisito antes de eliminar el reto.",
+  "apiError_judging_plan_changed": "El evento ha cambiado desde que abriste el plan. Revisa los cambios otra vez.",
+  "apiError_judging_plan_room_busy": "Una sala con un equipo dentro o en la puerta todavía no puede cambiar de cola.",
   "apiError_queue_capacity_shared": "Esta cola la comparten varios retos: la capacidad de su sala de espera se cambia en la cola.",
   "apiError_room_without_queue": "Esta sala no atiende ninguna cola. Asígnale una primero.",
   "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",

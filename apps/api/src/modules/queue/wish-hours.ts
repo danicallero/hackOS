@@ -1,4 +1,4 @@
-import { type EstimateQueue, paceFigures } from "@hackos/shared/queue-estimate";
+import { queueMinutes } from "@hackos/shared/queue-estimate";
 import type { Queryable } from "../../db/pool.js";
 import { readQueueEstimates } from "./estimates.js";
 
@@ -9,13 +9,6 @@ import { readQueueEstimates } from "./estimates.js";
 
 /** Under an hour a third holds one or two teams, so the hours would say nothing. */
 export const SHORT_QUEUE_MINUTES = 60;
-
-/** From the first call to the end of the last team. */
-export const queueMinutes = (queue: Omit<EstimateQueue, "startsInMinutes">, teams: number) =>
-  paceFigures(
-    { ...queue, startsInMinutes: 0 },
-    { pendingTeams: teams, remainingMinutes: null, targetMinutes: queue.presentationMinutes },
-  ).requiredMinutes;
 
 /**
  * The time a team has for its FIRST presentation: until the first of its queues ends. The others
@@ -33,18 +26,18 @@ export function thirdsOf(minutes: number) {
 }
 
 /** For the edition of the project `r`. */
-const SUBMISSIONS_OPEN_SQL = `EXISTS (
+export const SUBMISSIONS_OPEN_SQL = `EXISTS (
   SELECT 1 FROM editions e
    WHERE e.event_key = r.event_key
      AND now() <= COALESCE(e.project_submissions_close_at, e.hacking_ends_at, 'infinity'))`;
 
 /** The teams of each queue that may still submit, so they are not in it yet. */
-export async function countDrafts(
+export async function readDrafts(
   db: Queryable,
   queueGroupIds: number[],
-): Promise<Map<number, number>> {
-  const { rows } = await db.query<{ id: number; teams: number }>(
-    `SELECT qgc.queue_group_id AS id, count(DISTINCT r.id)::int AS teams
+): Promise<Map<number, number[]>> {
+  const { rows } = await db.query<{ id: number; teams: number[] }>(
+    `SELECT qgc.queue_group_id AS id, array_agg(DISTINCT r.id) AS teams
        FROM queue_group_challenges qgc
        JOIN challenges c ON c.id = qgc.challenge_id
        JOIN project_challenges pc ON pc.challenge_id = c.id
