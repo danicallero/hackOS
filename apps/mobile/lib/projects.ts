@@ -4,6 +4,7 @@ import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import {
   formatEta,
   formatEtaMinutes,
+  type HiddenPlaces,
   type QueueWait,
   type WaitClock,
 } from "@hackos/shared/queue-ladder";
@@ -107,6 +108,7 @@ export interface ProjectQueueEntry {
   position: number | null;
   etaMinutes: number | null;
   readAt?: number;
+  hidden?: HiddenPlaces | null;
   room?: LocalizedRoom | null;
 }
 
