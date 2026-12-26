@@ -458,10 +458,10 @@ Subject, preheader, escaping and action URLs are preserved.
 These are transactional messages: campaign tracking and unsubscribe controls
 from marketing templates do not belong in this shared wrapper.
 
-`apps/api/test/notifications/transactional-mail.test.ts` records every template
-in the three languages byte for byte. After an intended copy or theme change, or
-a new template, update the record in the same commit:
-`pnpm --filter @hackos/api exec vitest run test/notifications/transactional-mail.test.ts -u`.
+`apps/api/test/notifications/transactional-mail.test.ts` records the wrapper
+around two notices in the three languages byte for byte. After an intended theme
+change, update the record in the same commit:
+`pnpm --filter @hackos/api exec vitest run test/notifications/transactional-mail.test.ts --update=all`.
 
 ### Rich body for campaign mail (H52, #1420)
 
