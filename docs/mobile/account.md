@@ -31,43 +31,61 @@ from `/api/me`. `mobile.json` is intentionally smaller than the web app's
 `web.json`: it covers scanner and participant controls, not the full web
 admin surface.
 
+### Language and iOS (H7, #1918)
+
+The account holds the language. iOS picks the language of its own buttons, alerts and permission
+texts, so `components/language-sync.tsx` and `lib/system-language.ts` keep both in step:
+
+- `app.config.ts` declares English, Spanish and Galician through `locales`. The permission texts are
+  in `packages/shared/locales/{en,es,gl}/ios-permissions.json`, never in `app.json` or a plugin
+  option; `test/ios-languages.test.ts` fails when a plugin adds one without its three languages.
+- Before sign-in the app opens in the phone's first language that hackOS has, else in English.
+- At sign-in the account's language wins. It is written to `AppleLanguages`, which iOS reads when the
+  app starts: after a language change, Apple's buttons and alerts follow on the next launch.
+- Picking a language for hackOS in the iOS Settings app while signed in saves it to the account.
+- iOS has no Galician. The app writes `gl, es`, and `CFBundleAllowMixedLocalizations` lets Apple's
+  controls take Spanish instead of English.
+- Native date pickers get `pickerLocale(language)` (`lib/clock-options.ts`): the app's language with
+  the phone's region and 12/24-hour setting. It applies at once.
+
 Standalone profiles, Help desk requests and Account settings
 open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
-are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
-in a fixed header above the scrolling form. Embedded iOS segmented pickers ignore
+are shown once. Embedded iOS segmented pickers ignore
 the hosting window's safe area; the React Native row owns their spacing.
 
 ## Food intolerances (H7)
 
-Food intolerances opens `app/profile-tasks.tsx` to edit the dietary answer,
-including an explicit "No restrictions" option (#933) that `PATCH /api/me`
-records as a confirmed empty answer; the row is read-only offline or once
-`dietaryLocked` (H7: after an accepted application the first answer is allowed,
-then only staff change it; the next-entry prompt then skips the dietary step).
-The screen follows the other form modals: grouped sections (No restrictions,
-intolerances, a dedicated Dietary notes section matching the web
-`foodIntoleranceNotes` field, read-only while No restrictions is on), a
-centered title, and floating close/confirm glass buttons instead of bottom
-action buttons.
+Food intolerances opens `app/others/dietary.tsx` (`components/dietary-screen.tsx`,
+`lib/dietary.ts`), drawn like the RSVP page: a `WashPage` with the onboarding food
+step's wash and `DietaryFields`. It edits the dietary answer, including an explicit
+"No restrictions" option (#933) that `PATCH /api/me` records as a confirmed empty
+answer, and the notes that match the web's `foodIntoleranceNotes` (hidden while No
+restrictions is on). Save floats while the answer differs from the stored one, rides
+above the keyboard, is off without an answer or a connection, and returns to Account;
+a failed save says why in the error toast and keeps the answer. The row is read-only
+offline or once `dietaryLocked` (H7: after an accepted application the first answer is
+allowed, then only staff change it), and so is the page if it locks while open.
 
 ## Networking profile editor (#934, #935)
 
 "Edit networking profile" (#934, #935), always shown in the same section, opens the
 `app/networking-profile.tsx` modal (`components/networking-profile-screen.tsx`,
 `lib/networking-profile.ts`). It is the form card (`RisingFormCard` + `FormCard`,
-like the activity and help request creators) and is always the editor: X or a drag
-leaves, asking first when there are unsaved edits (`useHelpDraftGuard`), and the
-checkmark saves and slides the card away. A glass panel docked at the bottom, as wide as the cards, holds the
-"Share my profile" switch with a line saying what the checkmark will do (shared,
-not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
+like the activity and help request creators) and is always the editor. There is no
+checkmark: edits save themselves a moment after the last one, and on closing or leaving
+the app, so the X or a drag only closes. Saves run one after another (`lib/networking-profile.ts`)
+and an answer never overwrites what was typed meanwhile. A failed save keeps the edits and
+offers Retry; a link that is invalid or repeated is marked on its row and left out, without
+holding back the rest. While a CV or photo uploads, saving and closing wait for it. A glass panel docked at the bottom, as wide as the cards, holds the
+"Share my profile" switch with a line saying whether it is shared, "More info" (a glass card: wristband scanning, being a
 dot in the connections graph on public screens, which can be photographed, and
 turning sharing off) and
 "Preview", which opens the pending card in the very screen a scan opens
-(`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
-only control that saves: the switch just changes the draft, and a save that
-starts sharing first asks for confirmation with the full notice (#934, #935);
-canceling it keeps the edits. Opened from onboarding while nothing is shared, the
-switch starts on, so the checkmark shares right away (after that confirmation).
+(`PersonProfileScreen` with `preview`; nothing there writes). The switch is the only
+decision and applies at once: turning it on first asks for confirmation with the full notice
+(#934, #935), turning it off never asks, and a failure puts it back. Onboarding opens the same
+screen: closing it shared completes the step, and closing it unshared comes back with "Opt out"
+chosen, so Continue goes on.
 
 The card keeps its layout and is edited in place: headline under the name,
 bio and where-to-find-you as inputs (headline and location carry a visible
@@ -152,18 +170,19 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
   | Notifications | always, in every phase | Remind me later |
 
-  The choice steps open with why, then the two answers as single-choice cards (the way
+  The choice steps open with why, in at most three one-sentence points, then the two answers as single-choice cards (the way
   out says what it means under its label; not being a mentor is only offered when the
   server allows `decline`). Continue on "Set up my profile" or "Yes, I want to help"
-  opens the editor, whose own consent action publishes; the step completes once the
+  opens the editor, whose own consent action publishes (the public profile's full notice about the
+  public screens is there, not in the step); the step completes once the
   profile is actually shared or published. Continue on the way out records `decline`
   (opting out of the public profile also saves it hidden). People who are not
   participants (`attendsAsParticipant`) read neutral scan copy, the mentor step's
   "Mentoring is not judging" point, and in the public profile editor "What you do"
   with no project switch. Food answered elsewhere is read back
   once per phone, with Change while it is still editable and a pointer to the staff
-  once it is locked. Meals and activities are grouped by day, each with its time, place
-  and "Answers close …". The notifications step first registers this
+  once it is locked. Meals and activities are grouped by day, each with its time and place,
+  and each day says once until when to answer. The notifications step first registers this
   phone for push; when it is registered it walks three sub-steps with the same
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
@@ -171,24 +190,25 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   (queue email stays on), and the same when the permission is refused here even if
   another phone is registered; the step then says so and offers the system settings (or
   Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
-  email is never judged on an earlier state. The last step's Continue closes the
+  email is never judged on an earlier state. The step shows that it is loading while the phone
+  answers, and waits five seconds at most for it to register (never while the system's question is
+  open): after that it goes on as for a phone without notifications. A step whose data
+  cannot be read shows the error with a retry, and "Remind me later" then leaves without recording
+  anything if the server does not allow `defer`: no step may end without content or a way out (#1965). It is asked on each phone, but only when the
+  server lists the step for this person; one the server no longer has when it is answered just moves on. The last step's Continue closes the
   journey for everyone. Identity and the share card stay on the web.
-  `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
-  steps are open, only in the foreground, and not when a link, widget, shortcut or
-  notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
+  `OnboardingPrompts` (`components/onboarding-prompts.tsx`, mounted by `_layout.tsx`) pushes it once per app process and sign-in while
+  steps are open, only in the foreground, never over a scanner route (`/scan…`,
+  `/activities/:id`, `/activities/person/…`, `/others/person/…`), and not when a link,
+  widget, shortcut or notification opened the app (`lib/launch-destination.ts`).
+  **Everything asked on entry is a step of this journey**: do not add a sheet of its own
+  for a new question. `useOnboardingJourney` reads it again each time the app comes to
+  the front, so an activity offered while the app was in the background is asked about
+  then, and a failed read is retried. A profile refresh never reads it, and being
+  on `/others/rsvps` or `/others/dietary` while steps are open counts as being asked: the
+  journey must not open over the page where the person is answering. A step turned down on the web or switched
+  off by the organisers is not asked; the Account rows stay.
 
-## Next-entry profile prompt
-
-The same `app/profile-tasks.tsx` modal is the next-entry prompt: the root
-`_layout.tsx` (`ProfileTasksPrompt`, `lib/profile-tasks.ts`) pushes it once per
-signed-in session when a fresh `/api/me` lists `pendingProfileTasks`, never
-while offline, before the initial session and the `/` redirect settle, or on a
-scanner route (`/scan…`, `/activities/:id`, `/activities/person/…`,
-`/others/person/…`), waiting until the operator leaves it. The sheet records
-the presentation when it mounts; "Later" or dismissing it defers the prompt
-until a sign-out or app restart. If the meal plan fails to load, the dietary
-answer can still be saved and the plan retried; if only the meal-plan `PUT`
-fails, the stored dietary answer is kept and a retry resends just the plan.
 Signing out while offline with a scanning capability warns first that
 re-authentication needs a live server.
 
@@ -203,22 +223,26 @@ ceremony wash, drifting symbol, lead and glass cards, its large title on the pag
 and only the native Back item in a transparent bar. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
 with explicit Yes / No / Not sure choices; there is no bulk answer. Activities are grouped
-under their day, and each is its own card: a
-round glyph (a meal's fork and knife, otherwise a calendar), the name, its time and place on one
-line, a Description control that opens its Markdown (closed at first), then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
-text: on a tinted card a segmented control's track and thumb barely show). Closed or cached offline answers are read-only: the
-choices stay visible, greyed out with the answer still selected, and a closed one says so under
-them with a lock. An empty offer list has an explicit empty state; read errors
-have Retry. Save sends only changed, unlocked answers, leaving unanswered
-items untouched.
+under their day. The day says once until when to answer, "Answer before …" with the earliest
+`closesAt` still open under it, or that its answers are closed when none is. Each activity is its
+own card: a round glyph (a meal's fork and knife, otherwise a calendar), the name, and its time and
+place on one line. An activity with a description makes that whole header the control that opens
+it (a chevron at the right, closed at first), and the Markdown goes under it across the card.
+The choices are three pills with a selection haptic. **Three filled pills are a missing answer**:
+once there is one, only that pill stays filled, solid light with dark text, and the others are bare
+labels, so what is left to answer shows without a badge or a note. It is not a segmented control,
+whose track and thumb barely show on a tinted card. At accessibility text sizes the text goes
+under the glyph and the pills stack. Closed or cached offline answers are read-only: the choices
+stay visible, greyed out with the answer still selected, and one that closed before the rest of its
+day says so under them with a lock. An empty offer list has an explicit empty state with its Emilia drawing and no lead; read errors
+have Retry. Save floats at the bottom (`WashPage`'s `dock`) only while there are changes and sends only
+changed, unlocked answers, leaving unanswered items untouched. One activity that closed meanwhile
+rejects the whole save: the error toast says why, the offers are read again and the other answers stay
+ready to save. The onboarding's step does the same, with the reason above its buttons, and never
+moves on without having saved.
 
-The next-entry profile sheet also renders this editor for `rsvp` tasks and
-legacy `meal_plan` tasks. `/api/me.pendingRsvps` flags any unanswered, unlocked offer; the client
-adds a local `rsvp` task for it. `pendingProfileTasks` keeps its existing
-`dietary` / `meal_plan` values so older clients do not open an empty sheet
-for an unknown task. The same server offer calculation
-drives web onboarding. Dietary and RSVP changes share the sheet's Save; a
-successful dietary save is retained when retrying a failed RSVP save.
+The lead is the page's own (`rsvpLead`): the onboarding's says the answers can be changed in
+Account, where this page already is.
 
 ## Sub-pages: Statistics, Storage, Legal
 
@@ -249,8 +273,8 @@ by `pnpm --filter @hackos/mobile generate:licenses`
 dependency is added, removed or upgraded. Third-party native libraries
 vendored by those packages (CocoaPods, Gradle) are not listed yet. Sign out is the final action on the main account screen.
 
-The full sync-queue reconciliation screen
-(`app/others/sync-queue.tsx`) is kept separate from Statistics. The
+The offline scan queue is not here: it opens from the scanners
+([Scanner](./scanner.md)). The
 Storage screen carries the
 "App storage" section (`lib/storage-usage.ts`) showing the size of the offline API
 fallback cache (`lib/offline-cache.ts`) and of downloaded files sitting in
@@ -272,7 +296,7 @@ eligibility fetch fails, the screen shows a plain "no internet connection"
 message (deletion cannot proceed without a live server) and recovers on its
 own via pull-to-refresh or reconnection, with no retry button. Both steps sit on the red
 `destructive` wash, the drifting symbol the page's only glyph, with the action floating over
-the page (`AuthButton destructive`, no backing panel: a soft bottom `TopEdgeBlur` and bottom
+the page (`ActionButton` filled and destructive, no backing panel: a soft bottom `TopEdgeBlur` and bottom
 padding the action's height let the last line scroll clear above it). The first step is plain
 grouped lists driven entirely by the eligibility (H54), never inferred on the device: a lead of
 what is lost (ticket and place only with `activeEventConsequences`) ending in the one sentence

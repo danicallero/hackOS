@@ -346,7 +346,6 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     label={add.label}
                     colSpan={tableColumns.length + 1}
                     disabled={!add.companies.length}
-                    empty={held.items.length === 0}
                     onClick={() => insert()}
                   />
                 )

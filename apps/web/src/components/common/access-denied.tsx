@@ -4,5 +4,5 @@ import { useLocale } from "@/lib/i18n";
 /** #298 */
 export function AccessDenied({ ask }: { ask: string }) {
   const { t } = useLocale();
-  return <PageState art="stop" title={t("noAccessTitle")} description={ask} />;
+  return <PageState art="locked" title={t("noAccessTitle")} description={ask} />;
 }

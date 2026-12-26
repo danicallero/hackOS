@@ -70,6 +70,7 @@ export const COLOUR_USES: Readonly<Record<string, MessageKey>> = {
   "--success": "dsColourUseSuccess",
   "--warning": "dsColourUseWarning",
   "--info": "dsColourUseInfo",
+  "--gold": "dsColourUseGold",
   "--highlight": "dsColourUseHighlight",
   "--print": "dsColourUsePrint",
   "--print-dark": "dsColourUsePrintDark",
@@ -104,7 +105,7 @@ export const COLOUR_GROUPS: readonly {
     title: "designSystemColorActions",
     match: /^--(?:primary|destructive|border|input|ring)(?:-foreground)?$/,
   },
-  { id: "status", title: "designSystemColorStatus", match: /^--(?:success|warning|info)$/ },
+  { id: "status", title: "designSystemColorStatus", match: /^--(?:success|warning|info|gold)$/ },
   {
     id: "charts",
     title: "designSystemColorCharts",

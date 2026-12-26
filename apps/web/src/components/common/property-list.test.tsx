@@ -204,7 +204,7 @@ describe("PropertyList (H55 T2)", () => {
     await act(async () =>
       user.click(dom.container.querySelector("button[aria-label^='Publish: ']")!),
     );
-    const time = dom.container.querySelector<HTMLInputElement>('input[type="time"]')!;
+    const time = dom.container.querySelector<HTMLInputElement>('input[data-part="time"]')!;
     expect(time.value).toBe("09:30");
     await act(async () => fireEvent.input(time, { target: { value: "10:15" } }));
     await act(async () => user.type(time, "{Enter}"));

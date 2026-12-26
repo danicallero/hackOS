@@ -140,7 +140,7 @@ export function CompanyCollection() {
     );
   }
   if (collection.total === 0) {
-    return <EmptyState art="shop" title={t("diaryCollectionEmpty")} />;
+    return <EmptyState art="stand" title={t("diaryCollectionEmpty")} />;
   }
 
   const complete = collection.collected === collection.total;
@@ -173,7 +173,7 @@ export function CompanyCollection() {
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState art="star" title={t("diaryNoFavourites")} />
+        <EmptyState art="favourite" title={t("diaryNoFavourites")} />
       ) : (
         <ul className="grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {visible.map((item) => (

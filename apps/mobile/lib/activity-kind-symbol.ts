@@ -1,5 +1,5 @@
 import { activityKind, toActivityKind } from "@hackos/shared/activity-kinds";
-import type { SymbolViewProps } from "expo-symbols";
+import type { SymbolName } from "@/lib/symbol-names";
 
 /**
  * Unknown categories (older rows, retired kinds) get `fallback`. The shared package types `symbol`
@@ -7,8 +7,8 @@ import type { SymbolViewProps } from "expo-symbols";
  */
 export function activityKindSymbol(
   category: string | null | undefined,
-  fallback: SymbolViewProps["name"] = "sparkles",
-): SymbolViewProps["name"] {
+  fallback: SymbolName = "sparkles",
+): SymbolName {
   const kind = toActivityKind(category);
-  return kind ? (activityKind(kind).symbol as SymbolViewProps["name"]) : fallback;
+  return kind ? (activityKind(kind).symbol as SymbolName) : fallback;
 }

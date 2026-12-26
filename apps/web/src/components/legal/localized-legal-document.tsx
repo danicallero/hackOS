@@ -2,6 +2,7 @@
 
 import ReactMarkdown from "react-markdown";
 import { LegalPage } from "@/components/legal/legal-page";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
@@ -42,6 +43,7 @@ export function LocalizedLegalDocument({ copy }: { copy: Record<Language, LegalD
                     target={external ? "_blank" : undefined}
                   >
                     {children}
+                    {external && <NewTabNote />}
                   </a>
                 );
               },

@@ -22,7 +22,7 @@ export function QrCode({
   variant = "card",
   showValue = true,
   showLabel = true,
-  emptyArt = "ticket",
+  emptyArt = "scan",
 }: {
   value: string | null | undefined;
   label: string;
