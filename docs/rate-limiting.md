@@ -47,6 +47,7 @@ whether the route is Better Auth's own or this app's.
 | scan | `POST /api/accreditation/{check-in,check-in-user,rotate,remove}`, `POST /api/presence/scan` | 120/min (default) | staff user id | `RATE_LIMIT_SCAN_MAX`, `RATE_LIMIT_SCAN_WINDOW_SECONDS` |
 | snapshot | `GET /api/scanner/snapshot` | 20/min (default) | staff user id | `RATE_LIMIT_SNAPSHOT_MAX`, `RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS` |
 | diary-scan | `POST /api/me/diary/scan` | 20/min | authenticated user id | fixed — caps badge UID enumeration through the attendee event diary (#935, [`diary.md`](./diary.md)) |
+| campaign audience count | `POST /api/campaigns/:id/audience/count` | 30/min | authenticated user id | fixed: with the ranges of [`campaigns.md`](./campaigns.md), it limits comparing counts to learn about one person (H54, #1420) |
 | project invitation | `POST /api/me/projects/:id/invites` | 10 attempts/10min; one invitation per recipient/min | inviter; inviter and resolved recipient | fixed — successful idempotent replays do not consume the budget |
 
 Project invitation attempts count even when the recipient is invalid. The

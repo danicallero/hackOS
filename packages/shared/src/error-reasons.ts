@@ -186,6 +186,12 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 404: no such campaign in the viewed edition (#1420). */
+  CAMPAIGN_NOT_FOUND: "campaign_not_found",
+  /** 409: an archived campaign is read-only until it is restored (#1420). */
+  CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

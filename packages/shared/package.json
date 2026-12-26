@@ -13,6 +13,8 @@
     "./misfiled-text": "./src/misfiled-text.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
+    "./campaign-audience": "./src/campaign-audience.ts",
+    "./campaigns": "./src/campaigns.ts",
     "./capabilities": "./src/capabilities.ts",
     "./editions": "./src/editions.ts",
     "./error-reasons": "./src/error-reasons.ts",

@@ -84,6 +84,7 @@ const OWN_REF: Record<string, readonly [AuditSlot, AuditRefKind]> = {
   certificate_type: ["thing", "certificateType"],
   help_topic: ["thing", "topic"],
   sponsor_activity: ["thing", "talk"],
+  campaign: ["thing", "campaign"],
   university: ["thing", "university"],
   university_degree: ["thing", "degree"],
   food_intolerance: ["thing", "intolerance"],
