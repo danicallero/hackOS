@@ -23,8 +23,8 @@ async function winner(fields: Record<string, string> = {}) {
   await pool.query("UPDATE repos SET name = 'Arbol vivo' WHERE id = $1", [repoId]);
   await pool.query("UPDATE challenges SET visibility = 'visible' WHERE id = $1", [challenge]);
   await pool.query(
-    `INSERT INTO event_config (id, project_gallery_opens_at, project_gallery_audience)
-     VALUES (1, now() - interval '1 hour', 'public')`,
+    `UPDATE editions SET project_gallery_opens_at = now() - interval '1 hour',
+            project_gallery_audience = 'public' WHERE is_current`,
   );
   await pool.query(
     "INSERT INTO challenge_winners (challenge_id, rank, repo_id, set_by) VALUES ($1, 1, $2, $3)",
@@ -140,7 +140,9 @@ describe("names in a piece (H18, #1420)", () => {
   async function nameTeam(memberIds: number[]) {
     for (const [index, name] of ["Ana", "Brais"].entries()) {
       await pool.query(
-        `UPDATE users SET name = $2, surname = 'Pérez', gallery_show_name = true WHERE id = $1`,
+        `WITH named AS (UPDATE users SET name = $2, surname = 'Pérez' WHERE id = $1 RETURNING id)
+         INSERT INTO user_public_profiles (user_id, directory_visible, show_surname, consented_at)
+         SELECT id, true, false, now() FROM named`,
         [memberIds[index], name],
       );
     }
@@ -156,13 +158,14 @@ describe("names in a piece (H18, #1420)", () => {
     expect(await tried("ana y Brais")).toBeUndefined();
     expect(await tried("Ana Pérez")).toEqual(["members not_public"]);
     expect(await tried("Ana, Carla")).toEqual(["members not_public"]);
-    await pool.query(
-      `INSERT INTO user_public_profiles (user_id, directory_visible, show_surname, consented_at)
-       VALUES ($1, true, true, now())`,
-      [ana],
-    );
+    await pool.query("UPDATE user_public_profiles SET show_surname = true WHERE user_id = $1", [
+      ana,
+    ]);
     expect(await tried("Ana Pérez, Brais")).toBeUndefined();
-    await pool.query("UPDATE users SET gallery_show_name = false WHERE id = $1", [brais]);
+    await pool.query(
+      "UPDATE user_public_profiles SET directory_visible = false WHERE user_id = $1",
+      [brais],
+    );
     expect(await tried("Ana y Brais")).toEqual(["members not_public"]);
   });
 
@@ -176,7 +179,10 @@ describe("names in a piece (H18, #1420)", () => {
     const { assetId } = await read(headers, `/${id}/renders/${render?.id}`);
     const file = `/${id}/assets/${assetId}/file`;
     expect((await call(headers, "GET", file)).statusCode).toBe(200);
-    await pool.query("UPDATE users SET gallery_show_name = false WHERE id = $1", [ana]);
+    await pool.query(
+      "UPDATE user_public_profiles SET directory_visible = false WHERE user_id = $1",
+      [ana],
+    );
     expect((await call(headers, "GET", file)).statusCode).toBe(409);
   });
 });
