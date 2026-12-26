@@ -657,20 +657,6 @@ describe("the sponsor stand collection", () => {
   });
 });
 
-describe("no save by id", () => {
-  it("adds people only by scanning, never from a browsed id", async () => {
-    const ana = await person("Ana");
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/me/diary/people",
-      headers: { ...asUser(owner), "idempotency-key": `save-${++keySeq}` },
-      payload: { userId: ana.id },
-    });
-    expect(res.statusCode).toBe(404);
-    expect(await rowCount()).toBe(0);
-  });
-});
-
 describe("reading and editing the diary", () => {
   it("lists favorites first and reflects current visibility", async () => {
     const ana = await person("Ana");

@@ -400,8 +400,8 @@ test("the team reads its place, wait and room, and a call leads the page (H29, H
   await page.reload();
   const queue = page.getByRole("region", { name: "My queue" });
   await expect(queue).toContainText("3 Position");
-  await expect(queue).toContainText("Est. wait ~25 min");
-  await expect(queue).toContainText("Presents in Lab 2.1");
+  await expect(queue).toContainText(/Wait ~25 min, around \d\d:\d[05]/);
+  await expect(queue).toContainText("You present in Lab 2.1");
   const lead = page.locator("[data-slot=queue-lead]");
   await expect(lead).toContainText("No need to wait by the door.");
   await expect(lead).not.toHaveRole("alert");

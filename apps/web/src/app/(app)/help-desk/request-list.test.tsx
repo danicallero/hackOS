@@ -437,7 +437,6 @@ describe("request list parity (H64-H66)", () => {
     );
     expect(listText()).not.toContain("Ana");
     expect(listText()).not.toContain("Table 12");
-    expect(listText()).not.toContain("helpDeskMyself");
     expect(listText()).toContain("helpDeskWaiting");
     await act(async () =>
       root.render(<RequestTable requests={[request]} audience="helper" reload={vi.fn()} />),

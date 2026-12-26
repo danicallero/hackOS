@@ -129,25 +129,18 @@ recovery. The authenticated shell shows the step once event access is granted.
 The signed-in applicant can also open onboarding from the confirmation page
 after confirming via the email link.
 
-The step first explains networking during the event and badge-scan visibility and
-asks, with what each answer means: set up the profile, do not create one, or be
-reminded later. Setting it up reuses the profile editor (photo, sharing choices,
-bio, links and CV); its last button saves the fields and the sharing consent in
-one action. Declining keeps the profile hidden without saving the unsaved public
-fields; the reminder writes neither choice. There is no manual Share my profile
-switch in onboarding. Reopening a published profile goes straight to its fields.
-My profile settings retain the sharing switch for later changes.
-Onboarding never offers a CV upload, replacement or removal. If a submitted
-application supplies a CV (for a participant or any other applicant), it appears
-read-only with the optional Share CV switch. Without an application CV, that
-section is omitted.
+The step asks one question per page and only its last button shares the profile; see
+[`onboarding-web.md`](onboarding-web.md), "Journey", for the pages and the privacy rule.
+There is no manual Share my profile switch in onboarding, and the CV is left to My
+profile, which retains the sharing switch for later changes.
 Sharing starts off. Saving either visibility choice sends `completeOnboarding`
 and persists `onboarding_completed_at` independently of sharing consent. A hidden
 choice does not set `consented_at`. Deferring leaves the server state untouched
 and suppresses the step in the current browser session, including reloads;
 successful sign-in or sign-out clears that deferral. Existing profiles that were
 previously shared are backfilled as complete. Ordinary applicants without event
-access never see this step. The mobile wallet retains its smaller profile invite.
+access never see this step. The mobile onboarding asks the same one question per page
+([`mobile/account.md`](mobile/account.md), "Onboarding journey"). The mobile wallet retains its smaller profile invite.
 
 ## Model
 
@@ -281,7 +274,7 @@ Project names may appear while its other members stay hidden; members are
 never listed.
 
 A profile is shared only while it is visible, the person is in
-`user_event_access` (active, not anonymized, an event-access role) and is not
+`user_event_access` (active, with an event-access role) and is not
 a test account. The same rule decides whether a scan saves the person
 (`profile_not_shared` otherwise) and whether a saved entry shows its card.
 
@@ -485,8 +478,9 @@ The legacy hide-and-clear route also enforces the synthetic-account boundary.
 Project data shows a member's photo under the same rule as the public profile:
 a visible profile that shares its photo shows it on projects and in the
 gallery too; hiding either hides it there (see [projects](./projects.md)).
-`users.gallery_show_name` still controls the name in nonmember project reads,
-and H54 removal clears it together with the user's project uploads.
+The name follows the same rule: without a visible profile the gallery does not
+name the member. Every write that changes it, declining the networking step of
+onboarding included, invalidates the shared gallery cache.
 
 Public profile is its own tab of My profile (see
 [`navigation.md`](./navigation.md)); switching tabs preserves edits. It has its

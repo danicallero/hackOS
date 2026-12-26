@@ -37,6 +37,7 @@ jest.mock("@/lib/server-events", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused,
+  useNavigation: () => ({ setOptions: jest.fn() }),
   useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
 }));
 jest.mock("expo-router/stack", () => ({ Stack: { Screen: () => null } }));
@@ -46,7 +47,7 @@ jest.mock("@/components/glass-view", () => ({
 }));
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
-  AdaptiveBackButton: ({ onPress }: { onPress: () => void }) =>
+  LegacyBackButton: ({ onPress }: { onPress: () => void }) =>
     require("react").createElement(require("react-native").Pressable, {
       accessibilityLabel: "back",
       accessibilityRole: "button",
@@ -73,7 +74,7 @@ jest.mock("@/lib/live-activities/sync", () => ({ bumpActivityScanned: jest.fn() 
 jest.mock("@/lib/live-activities/store", () => ({
   liveActivityDeviceId: jest.fn().mockResolvedValue("device-a"),
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -362,27 +363,55 @@ it("accepts a ticket QR and preserves it in the offline activity payload", async
   );
 });
 
-it("accepts a badge accredited offline on this device and ties the scan to that person", async () => {
-  const known = (await findPersonByBadge("BADGE-1")).person!;
-  jest.mocked(findPersonByBadge).mockResolvedValueOnce({ person: null, revoked: false });
-  jest.mocked(findPersonById).mockResolvedValueOnce({ ...known, userId: 42, badgeId: null });
-  mockQueue = [
-    {
-      id: "acc-1",
-      status: "pending",
-      payload: { kind: "accreditation_user", userId: 42, badgeId: "BADGE-1", method: "manual" },
-    },
-  ] as never;
-  jest.mocked(enqueueLocalScan).mockClear();
-  await renderMobile(<ActivityScannerScreen />);
-  await waitFor(() =>
-    expect(enqueueLocalScan).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "activity", badgeId: "BADGE-1", expectedUserId: 42 }),
-      11,
-    ),
-  );
-  expect(screen.queryByRole("button", { name: "scannerBadgeUnknown" })).toBeNull();
-  mockQueue = [{ id: "scan-1", status: "acknowledged" }];
+describe("a badge accredited offline on this device (H25, H54)", () => {
+  const accreditation = {
+    id: "acc-1",
+    status: "pending",
+    payload: { kind: "accreditation_user", userId: 42, badgeId: "BADGE-1", method: "manual" },
+  };
+  beforeEach(async () => {
+    const known = (await findPersonByBadge("BADGE-1")).person!;
+    jest.mocked(findPersonByBadge).mockResolvedValueOnce({ person: null, revoked: false });
+    jest.mocked(findPersonById).mockResolvedValueOnce({ ...known, userId: 42, badgeId: null });
+    jest.mocked(enqueueLocalScan).mockClear();
+  });
+
+  it("is accepted, and the scan is tied to that person", async () => {
+    mockQueue = [accreditation];
+    await renderMobile(<ActivityScannerScreen />);
+    await waitFor(() =>
+      expect(enqueueLocalScan).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "activity", badgeId: "BADGE-1", expectedUserId: 42 }),
+        11,
+      ),
+    );
+    expect(screen.queryByRole("button", { name: "scannerBadgeUnknown" })).toBeNull();
+  });
+
+  it.each([
+    [
+      "the server refused as a repeat",
+      { id: "scan-1", status: "failed", lastError: "scan_repeat_unconfirmed" },
+    ],
+    [
+      "this device already had in its queue",
+      {
+        id: "queued-1",
+        status: "pending",
+        payload: { kind: "activity", activityId: 7, badgeId: "BADGE-1", allowRepeat: false },
+      },
+    ],
+  ])("ties the repeat to that person too, when it is one %s", async (_name, scan) => {
+    mockQueue = [accreditation, scan];
+    await renderMobile(<ActivityScannerScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add another" }));
+    await waitFor(() =>
+      expect(enqueueLocalScan).toHaveBeenLastCalledWith(
+        expect.objectContaining({ allowRepeat: true, badgeId: "BADGE-1", expectedUserId: 42 }),
+        11,
+      ),
+    );
+  });
 });
 
 it("gives an unrecognized badge the error haptic", async () => {

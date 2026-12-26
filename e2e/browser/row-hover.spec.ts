@@ -114,11 +114,15 @@ const QUEUE = {
   enterpriseLogoUrl: null,
   enterpriseLogoNegativeUrl: null,
   displayName: "Open data",
-  maxInWaitingArea: null,
-  challenges: [{ id: 1, title: "Open data" }],
+  maxInWaitingArea: 2,
+  presentationSeconds: 480,
+  preparationSeconds: 120,
+  challenges: [{ id: 1, title: "Open data", presentationSeconds: 480, preparationSeconds: 120 }],
   rooms: [],
   criteria: null,
   teams: 3,
+  evaluatedTeams: 0,
+  totalTeams: 3,
   shared: false,
   evaluationStarted: false,
 };
@@ -263,8 +267,12 @@ for (const width of [390, 1280])
         "/api/queue/groups": { groups: twice(QUEUE, { displayName: "Accessibility" }) },
       });
       await page.goto("/queue?tab=queues");
-      const row = page.locator("main li").filter({ hasText: "Open data" });
+      const row = page
+        .locator("main tbody tr, main .list-row")
+        .filter({ hasText: "Open data", visible: true });
       await expectFullWash(page, row.getByRole("link"), [row.getByRole("button")]);
+      // A table row shows the focus on its link instead.
+      if (width !== 390) return;
       await page.keyboard.press("Tab");
       await row.getByRole("link").focus();
       const { row: line } = await measure(row.getByRole("link"));

@@ -13,11 +13,11 @@ import {
   headlineWidth,
   img,
   LOCKUP,
+  need,
   POSTER,
   px,
 } from "../blocks/poster.js";
 import {
-  character,
   fitBox,
   galleries,
   linesHeight,
@@ -27,6 +27,7 @@ import {
   type TextStyle,
 } from "../blocks/scene.js";
 import { fitSize, textWidth } from "../blocks/text-fit.js";
+import type { BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -34,12 +35,12 @@ const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
 const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /**
- * #1420, H60: one prize and the project that won it, with the whole 2027 cast celebrating.
+ * #1420, H60: one prize and the project that won it.
  * It reveals a result, so a render needs the caller's word that it is already public.
  */
 export const winnersTemplate: CampaignTemplate = {
   id: "winners",
-  version: 1,
+  version: 2,
   durationSeconds: DURATION,
   stillAtSeconds: 4,
   requiredFields: ["prize", "project"],
@@ -82,11 +83,6 @@ const PHOTO_BORDER = 16;
 
 type Text = Box & { size: number };
 
-export interface CastMember {
-  name: string;
-  box: Box;
-}
-
 export interface WinnersLayout extends Scene {
   frame: Box;
   lockup: Box;
@@ -101,34 +97,15 @@ export interface WinnersLayout extends Scene {
   sponsor: Text & { lines: number };
   /** Where the photo goes, or the medal alone when there is none. */
   showcase: Box;
-  cast: CastMember[];
+  trophy: Box;
 }
 
-/** Left to right; heights and widths as parts of the row's height. */
-const CAST = [
-  { name: "emiliaKick", height: 1, ratio: 1363 / 1600 },
-  { name: "scallop", height: 0.62, ratio: 531 / 486 },
-  { name: "crab", height: 0.58, ratio: 1145 / 554 },
-  { name: "octopus", height: 0.84, ratio: 946 / 996 },
-  { name: "shrimp", height: 0.5, ratio: 642 / 359 },
-  { name: "emiliaWave", height: 1, ratio: 700 / 821 },
-] as const;
-const CAST_WIDTH = CAST.reduce((sum, { height, ratio }) => sum + height * ratio, 0);
+const TROPHY_RATIO = 560 / 626;
 
-function castRow(row: Box): CastMember[] {
-  const unit = Math.min(row.height, (row.width - 60) / CAST_WIDTH);
-  const gap = (row.width - unit * CAST_WIDTH) / (CAST.length - 1);
-  let left = row.left;
-  return CAST.map(({ name, height, ratio }) => {
-    const box = {
-      left,
-      top: row.top + row.height - unit * height,
-      width: unit * height * ratio,
-      height: unit * height,
-    };
-    left += box.width + gap;
-    return { name, box };
-  });
+/** Alone in the middle, standing on the frame. */
+function trophyIn({ left, width: room }: Omit<Box, "height">, height: number, bottom: number): Box {
+  const width = height * TROPHY_RATIO;
+  return { left: left + (room - width) / 2, top: bottom - height, width, height };
 }
 
 type Credits = Pick<WinnersLayout, "credits" | "team" | "members" | "sponsor">;
@@ -140,22 +117,9 @@ interface ChipPlace {
   bottom: number;
 }
 
-/** The team's line, with room for the sponsor's chip at its end when both fit. */
-function teamLine(team: string, width: number, chip: { width: number; height: number } | null) {
-  const size = fitSize("interBold", team, { max: TEAM.max, room: width - 4 });
-  const words = textWidth("interBold", team) * size;
-  if (words === 0) return { size, width, height: 0, inline: false };
-  const height = size * TEAM.lineHeight;
-  if (!chip?.width || words + chip.width + 30 > width + 12) {
-    return { size, width, height, inline: false };
-  }
-  return { size, width: words + 4, height: Math.max(height, chip.height), inline: true };
-}
-
 /**
- * The card with who made it, as tall as its words need, and the chip with who gives the
- * prize: at the end of the team's line when both fit, under the card when they do not, or
- * apart (`sponsorAt`) where the layout has a better place.
+ * The card with who made it, as tall as its words need, and the chip with who gives the prize:
+ * under the card, or apart (`sponsorAt`) where the layout has a better place.
  */
 function creditsCard(
   fields: Record<string, string>,
@@ -165,26 +129,28 @@ function creditsCard(
   const left = box.left + 34;
   const top = box.top + CREDITS_PAD;
   const width = box.width - 68;
-  const chip = sponsorChip(fields, (sponsorAt ?? box).width);
-  const { inline, ...team } = teamLine(fields.team ?? "", width, sponsorAt ? null : chip);
+  const team = fields.team ?? "";
+  const teamSize = fitSize("interBold", team, { max: TEAM.max, room: width - 4 });
+  const teamHeight = team ? teamSize * TEAM.lineHeight : 0;
   const members = fields.members ?? "";
   const membersSize = fitBox(members, { width, height: membersMax }, MEMBERS);
   const membersHeight = members ? linesHeight(members, membersSize, width, MEMBERS) : 0;
-  const words = team.height + membersHeight;
+  const words = teamHeight + membersHeight;
   const height = words > 0 ? words + 2 * CREDITS_PAD : 0;
-  const chipPlace = () => {
-    if (sponsorAt) {
-      const middle = sponsorAt.left + (sponsorAt.width - chip.width) / 2;
-      return { left: middle, top: sponsorAt.bottom - chip.height };
-    }
-    if (inline) return { left: box.left + box.width - 22 - chip.width, top };
-    return { left: box.left, top: box.top + height + (height > 0 ? 16 : 0) };
-  };
+  const under = { ...box, bottom: null, ...sponsorAt };
+  const chip = sponsorChip(fields, under.width);
   return {
     credits: { ...box, height },
-    team: { left, top, ...team },
-    members: { left, top: top + team.height, width, height: membersHeight, size: membersSize },
-    sponsor: { ...chip, ...chipPlace() },
+    team: { left, top, width, height: teamHeight, size: teamSize },
+    members: { left, top: top + teamHeight, width, height: membersHeight, size: membersSize },
+    sponsor: {
+      ...chip,
+      left: under.left + (under.width - chip.width) / 2,
+      top:
+        under.bottom === null
+          ? box.top + height + (height > 0 ? 16 : 0)
+          : under.bottom - chip.height,
+    },
   };
 }
 
@@ -248,7 +214,7 @@ function ribbonOf(fields: Record<string, string>, ribbon: Box) {
   };
 }
 
-/** Words on the left, the photo or the medal on the right, the cast along the bottom. */
+/** Words over the trophy on the left, the photo or the medal over its sponsor on the right. */
 function wideBlocks(fields: Record<string, string>, { safe }: Scene) {
   const width = safe.width * 0.56;
   const bottom = safe.top + safe.height;
@@ -265,35 +231,26 @@ function wideBlocks(fields: Record<string, string>, { safe }: Scene) {
   };
   const credits = creditsCard(fields, card, {
     membersMax: 70,
-    sponsorAt: { ...showcase, bottom: bottom - 236 },
+    sponsorAt: { ...showcase, bottom: bottom - 50 },
   });
-  // Long credits leave the cast less height; short ones give it back.
-  const castHeight = Math.min(196, bottom - bottomOf(credits.credits) - 12);
+  const under = bottomOf(credits.credits) + 14;
   return {
     ...prize,
     ...ribbonOf(fields, ribbon),
     ...credits,
-    showcase: {
-      ...showcase,
-      height: (credits.sponsor.width > 0 ? credits.sponsor.top - 30 : bottom - 210) - showcase.top,
-    },
-    castRow: {
-      left: safe.left + 40,
-      top: bottom - castHeight,
-      width: safe.width - 80,
-      height: castHeight,
-    },
+    showcase: { ...showcase, height: credits.sponsor.top - 40 - showcase.top },
+    trophy: trophyIn(card, bottom - under, bottom),
   };
 }
 
-/** One under the other: prize, photo or medal, project, credits and cast. */
+/** One under the other: prize, photo or medal, project, credits and trophy. */
 function stackBlocks(fields: Record<string, string>, { safe, arrangement }: Scene) {
-  const side = arrangement === "side";
   const short = safe.height < 1450;
   const at = { left: safe.left + 28, top: safe.top + 148, width: safe.width - 56 };
-  const prize = prizeBubble(fields, at, short ? { max: 76, pad: 32 } : { max: 90, pad: 46 });
-  const castHeight = side ? 190 : 210;
-  const castTop = safe.top + safe.height - castHeight;
+  const prize = prizeBubble(fields, at, short ? { max: 76, pad: 32 } : { max: 104, pad: 54 });
+  const bottom = safe.top + safe.height;
+  const tall = short ? 220 : 270;
+  const trophyHeight = arrangement === "side" ? 190 : tall;
   const measured = creditsCard(
     fields,
     { left: safe.left + 36, top: 0, width: safe.width - 72 },
@@ -301,8 +258,8 @@ function stackBlocks(fields: Record<string, string>, { safe, arrangement }: Scen
   );
   const { credits, sponsor } = measured;
   const height = Math.max(credits.height, sponsor.width > 0 ? bottomOf(sponsor) : 0);
-  const top = castTop - 20 - height;
-  const ribbonHeight = short ? 150 : 180;
+  const top = bottom - trophyHeight - 20 - height;
+  const ribbonHeight = short ? 150 : 210;
   const ribbon = {
     left: safe.left + 8,
     top: top - 36 - ribbonHeight,
@@ -320,7 +277,7 @@ function stackBlocks(fields: Record<string, string>, { safe, arrangement }: Scen
       width: safe.width - 120,
       height: ribbon.top - 14 - showcaseTop,
     },
-    castRow: { left: safe.left + 24, top: castTop, width: safe.width - 48, height: castHeight },
+    trophy: trophyIn(safe, trophyHeight, bottom),
   };
 }
 
@@ -330,21 +287,14 @@ export function winnersLayout(
 ): WinnersLayout {
   const scene = sceneOf(format, { side: 1240, stack: 1080 });
   const { safe, arrangement } = scene;
-  const { castRow: row, ...blocks } =
-    arrangement === "wide" ? wideBlocks(fields, scene) : stackBlocks(fields, scene);
+  const blocks = arrangement === "wide" ? wideBlocks(fields, scene) : stackBlocks(fields, scene);
   const lockup = { left: safe.left + 58, top: safe.top, ...LOCKUP };
   return {
     ...scene,
-    frame: {
-      left: safe.left,
-      top: safe.top + 68,
-      width: safe.width,
-      height: safe.height - 68 - row.height * 0.4,
-    },
+    frame: { left: safe.left, top: safe.top + 68, width: safe.width, height: safe.height - 72 },
     lockup,
     tag: editionTag(fields.edition, lockup, safe.left + safe.width),
     ...blocks,
-    cast: castRow(row),
   };
 }
 
@@ -494,7 +444,8 @@ function styles(layout: WinnersLayout): string {
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
       ${EDITION_CSS}
       ${BUBBLE_CSS}
-      #tail { display: none; }
+      #bubble { border-radius: 44px; }
+      .spark { display: none; }
       #ribbon svg, #medal svg { display: block; width: 100%; height: 100%; overflow: visible; }
       #ribbon rect { fill: ${c.ink}; }
       #ribbon .end { fill: ${c.red}; }
@@ -502,8 +453,8 @@ function styles(layout: WinnersLayout): string {
       #project { display: flex; align-items: center; justify-content: center; text-align: center; text-wrap: balance; color: ${c.cream};
         font-family: Arvo, serif; font-weight: 700; line-height: ${PROJECT.lineHeight}; }
       #credits { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 32px; }
-      #team { display: flex; align-items: center; font-weight: 700; line-height: ${TEAM.lineHeight}; white-space: nowrap; }
-      #members { font-weight: 400; line-height: ${MEMBERS.lineHeight}; }
+      #team { display: flex; align-items: center; justify-content: center; font-weight: 700; line-height: ${TEAM.lineHeight}; white-space: nowrap; }
+      #members { text-align: center; text-wrap: balance; font-weight: 400; line-height: ${MEMBERS.lineHeight}; }
       #sponsor { display: flex; align-items: center; justify-content: center; gap: 0.28em; border-radius: 999px;
         background: ${c.ink}; color: ${c.cream}; font-weight: 400; white-space: nowrap; }
       #sponsor.two { flex-direction: column; gap: 0; line-height: 1.2; }
@@ -521,8 +472,7 @@ function styles(layout: WinnersLayout): string {
       #photo { animation: pop 600ms ${POP} 1.5s both, ${leave} 7.2s forwards; }
       #medal { animation: stamp 500ms ${EASE_OUT} 1.9s both, ${leave} 7.2s forwards; }
       .late { animation: rise 600ms ${EASE_OUT} 2.1s both, ${leave} 7.2s forwards; }
-      .character img { transform-origin: 50% 100%; animation: cheer 1s ease-in-out infinite; }
-      .character:nth-of-type(even) img { animation-delay: -500ms; }
+      #trophy img { transform-origin: 50% 100%; animation: cheer 1s ease-in-out infinite; }
       @keyframes spin { to { transform: rotate(18deg); } }
       @keyframes fall { to { transform: translateY(${px(canvas.height + 120)}) rotate(720deg); } }
       @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
@@ -532,6 +482,12 @@ function styles(layout: WinnersLayout): string {
       @keyframes cheer { 50% { transform: translateY(-9%) rotate(3deg); } }
       @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
       @keyframes leave { to { opacity: 0; } }`;
+}
+
+function trophy(brand: BrandStage, box: Box): string {
+  const asset = need(brand.library.illustrations, "trophy", brand.library);
+  const whole = { left: 0, top: 0, width: box.width, height: box.height };
+  return `<div id="trophy" style="${at(box)}">${img(brand, asset, whole, "trophy-art")}</div>`;
 }
 
 function composeWinners(input: TemplateInput): string {
@@ -544,11 +500,11 @@ function composeWinners(input: TemplateInput): string {
       ${confetti(layout)}
       <div id="frame" style="${at(layout.frame)}"></div>
       ${header(brand, fields.edition, layout)}
-      ${bubble(fields.prize ?? "", layout.headline.size, layout.bubble)}
+      ${bubble(fields.prize ?? "", layout.headline.size, layout.bubble, null)}
       ${photo(input, show)}
       ${ribbon(layout, fields.project ?? "")}
       ${medal(fields.position, show.medal)}
       ${credits(fields, layout)}
-      ${layout.cast.map(({ name, box }) => character(brand, name, box)).join("")}`;
+      ${trophy(brand, layout.trophy)}`;
   return page(input, layout, { duration: DURATION, css: styles(layout), stage });
 }

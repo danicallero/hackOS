@@ -185,7 +185,7 @@ describe("toast adapter", () => {
 
     expect(sileoMock.error).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "La acción ha fallado.",
+        title: "No se ha podido completar. Inténtalo de nuevo.",
         description: longMessage,
       }),
     );
@@ -258,7 +258,10 @@ describe("toast adapter", () => {
     toast.error(serverMessage);
 
     expect(sileoMock.error).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "La acción ha fallado.", description: serverMessage }),
+      expect.objectContaining({
+        title: "No se ha podido completar. Inténtalo de nuevo.",
+        description: serverMessage,
+      }),
     );
   });
 

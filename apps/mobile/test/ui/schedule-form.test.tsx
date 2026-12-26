@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import type { ComponentProps, ReactNode } from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Pressable as MockPressable, View as MockView, StyleSheet } from "react-native";
 import type { AdminScheduleItem } from "@/lib/schedule";
 
@@ -16,7 +16,7 @@ jest.mock("@/components/app-menu", () => ({
     onPressAction,
     children,
   }: {
-    actions: { id: string }[];
+    actions: { id: string; title: string }[];
     onPressAction: (event: { nativeEvent: { event: string } }) => void;
     children: ReactNode;
   }) =>
@@ -26,10 +26,23 @@ jest.mock("@/components/app-menu", () => ({
           accessibilityLabel="pick-gl"
           onPress={() => onPressAction({ nativeEvent: { event: "gl" } })}
         />
+        {actions
+          .filter((action) => action.id.startsWith("move-"))
+          .map((action) => (
+            <MockPressable
+              accessibilityLabel={action.title}
+              key={action.id}
+              onPress={() => onPressAction({ nativeEvent: { event: action.id } })}
+            />
+          ))}
         {children}
       </MockView>
     ) : null,
 }));
+jest.mock(
+  "@/components/native-form-sheet",
+  () => require("../schedule-detail-mocks").nativeFormSheet,
+);
 jest.mock("@/components/date-time-field", () => ({
   DateTimeField: () => null,
   DateTimeValueRow: () => null,
@@ -82,14 +95,17 @@ jest.mock("@/components/schedule-links-fields", () => ({
   chosenCompanies: () => [],
   useCompanies: () => ({ options: [], available: false }),
 }));
+let mockLanguage = "en";
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
-    language: "en",
-    t: (key: string) =>
-      ({
-        scheduleTitleLabel: "Title",
-        mobileStatesScheduleTranslationsError: "Saved, but the translations weren't.",
-      })[key] ?? key,
+    language: mockLanguage,
+    t: (key: string, params?: { language: string }) =>
+      params
+        ? `${key} ${params.language}`
+        : ({
+            scheduleTitleLabel: "Title",
+            mobileStatesScheduleTranslationsError: "Saved, but the translations weren't.",
+          }[key] ?? key),
   }),
 }));
 jest.mock("@/components/translation-review-sheet", () => ({ TranslationReviewSheet: () => null }));
@@ -114,6 +130,7 @@ const saved = { id: 42, title: "Opening" } as unknown as AdminScheduleItem;
 const baseForm = {
   title: "Opening",
   description: null,
+  titleLanguage: "en",
   locationI18n: { en: "", es: "", gl: "" },
   type: "talk",
   requiresScan: false,
@@ -145,6 +162,7 @@ const spanish = { es: { title: "Apertura", description: null } };
 beforeEach(() => {
   mockAlert.mockClear();
   mockSaveTranslations.mockReset();
+  mockLanguage = "en";
 });
 
 describe("schedule form: new entry saved, translations failed", () => {
@@ -199,6 +217,66 @@ describe("schedule form: writing language", () => {
   });
 });
 
+describe("schedule form: the language a text is filed under (H50)", () => {
+  async function submitted(onSubmit: jest.Mock) {
+    await fireEvent.press(screen.getByLabelText("save-form"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    return onSubmit.mock.calls[0][0];
+  }
+
+  it("creates in the language on screen", async () => {
+    mockLanguage = "gl";
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await renderForm({ initial: undefined, onSubmit });
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Apertura");
+    expect(await submitted(onSubmit)).toMatchObject({ title: "Apertura", titleLanguage: "gl" });
+  });
+
+  it("keeps what was typed, in its language, when the screen changes before saving", async () => {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    let renderAgain = () => {};
+    function Host() {
+      const [, setCount] = useState(0);
+      renderAgain = () => setCount((count) => count + 1);
+      return (
+        <ScheduleFormModal visible onClose={jest.fn()} initial={baseForm} onSubmit={onSubmit} />
+      );
+    }
+    await renderMobile(<Host />);
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Opening night");
+    mockLanguage = "es";
+    await act(async () => renderAgain());
+    expect(await submitted(onSubmit)).toMatchObject({
+      title: "Opening night",
+      titleLanguage: "en",
+    });
+  });
+
+  it("moves a misfiled text and removes it from the language it leaves", async () => {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await renderForm({ scheduleId: 42, onSubmit });
+    await fireEvent.press(screen.getByLabelText("textIsInLanguage spanishTag"));
+    expect(screen.getByDisplayValue("Opening")).toBeTruthy();
+    expect(await submitted(onSubmit)).toMatchObject({
+      title: "Opening",
+      titleLanguage: "es",
+      translations: { en: null },
+    });
+    expect(mockSaveTranslations).not.toHaveBeenCalled();
+  });
+
+  it("swaps with the text the other language already has", async () => {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await renderForm({ scheduleId: 42, initialTranslations: spanish, onSubmit });
+    await fireEvent.press(screen.getByLabelText("swapTextWithLanguage spanishTag"));
+    expect(await submitted(onSubmit)).toMatchObject({
+      title: "Apertura",
+      titleLanguage: "en",
+      translations: { es: { title: "Opening" } },
+    });
+  });
+});
+
 describe("schedule form: automatic translation (H50)", () => {
   it("offers it beside the language menu only after the text changes", async () => {
     jest.mocked(fetchTranslationAvailability).mockResolvedValueOnce(true);
@@ -208,6 +286,40 @@ describe("schedule form: automatic translation (H50)", () => {
     expect(await screen.findByLabelText("toastTranslate")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Title"), "Opening");
     expect(screen.queryByLabelText("toastTranslate")).toBeNull();
+  });
+});
+
+describe("schedule form: when it is published (H59)", () => {
+  const publishAt = "2026-08-20T09:30:00.000Z";
+  const scheduled = { ...(baseForm as object), visibility: "hidden", publishAt } as never;
+  async function savedValues(initial: never, choice?: string) {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await renderForm({ initial, onSubmit });
+    if (choice) {
+      await fireEvent.press(screen.getByLabelText(/^schedulePublishingLabel/));
+      await fireEvent.press(screen.getByLabelText(choice));
+    }
+    await fireEvent.press(screen.getByLabelText("save-form"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    return onSubmit.mock.calls[0][0];
+  }
+
+  it("keeps the date of an entry waiting to be published", async () => {
+    expect(await savedValues(scheduled)).toMatchObject({ publishAt, visibility: "hidden" });
+  });
+
+  it("sends a date when the publication is scheduled from the form", async () => {
+    const before = Date.now();
+    const values = await savedValues(baseForm, "scheduleVisibilityScheduled");
+    expect(values.visibility).toBe("hidden");
+    expect(new Date(values.publishAt).getTime()).toBeGreaterThan(before);
+  });
+
+  it("drops the date when the entry goes back to draft, so it is never published alone", async () => {
+    expect(await savedValues(scheduled, "scheduleDraftBadge")).toMatchObject({
+      publishAt: null,
+      visibility: "hidden",
+    });
   });
 });
 

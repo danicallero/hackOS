@@ -26,6 +26,7 @@ import {
   unchangedSnapshot,
 } from "./scanner-snapshot-memo";
 import type { PendingScan, ScannerSnapshot, ScanPayload } from "./scanner-types";
+import { toError } from "./to-error";
 
 interface SyncState {
   active: Promise<ScannerSyncResult> | null;
@@ -51,10 +52,6 @@ export interface ScannerSyncResult {
   localError: Error | null;
   /** Set while the snapshot is still being saved; resolves with the failure, or null once saved. */
   pendingSave: Promise<Error | null> | null;
-}
-
-function asLocalError(cause: unknown): Error {
-  return cause instanceof Error ? cause : new Error("Local scanner storage failed");
 }
 
 // A shared device can switch staff accounts while a network request is still
@@ -117,7 +114,7 @@ async function saveSnapshot(
     return null;
   } catch (cause) {
     if (isExpectedSnapshot(ownerUserId, memo)) forgetSnapshot(ownerUserId);
-    return asLocalError(cause);
+    return toError(cause);
   }
 }
 
@@ -330,7 +327,7 @@ async function doSync(ownerUserId: number, sessionCookie: string): Promise<Scann
     // A broken offline queue must not prevent a connected scanner from
     // receiving the server's current directory. Keep the local failure for
     // the UI, but continue with the authoritative read below.
-    localError = asLocalError(cause);
+    localError = toError(cause);
   }
   const snapshot = await scannerFetch<ScannerSnapshot>("/api/scanner/snapshot", {
     sessionCookie,

@@ -3,6 +3,7 @@ import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
@@ -39,6 +40,7 @@ import {
   repoEvaluationCte,
 } from "../queue/reviews.js";
 import { type RepositoryAccessScope, repositoryIdsForScope } from "./access.js";
+import { assertJudgingWishOpen } from "./judging-wish.js";
 import { nativeEditable, nativeForm, nativeProjects, snapshotProjectSubmission } from "./native.js";
 import { assertProjectWindow, canViewGallery, projectPhase } from "./policy.js";
 import { visibleWinnerRows } from "./winner-publication.js";
@@ -471,7 +473,7 @@ export { createNativeDraft as createMyProject } from "./native.js";
 async function isActiveProjectMember(db: Queryable, repoId: number, userId: number) {
   return !!(
     await db.query(
-      `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active' AND u.anonymized_at IS NULL`,
+      `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active'`,
       [repoId, userId],
     )
   ).rowCount;
@@ -604,7 +606,10 @@ export async function listReposForScope(
     };
   }
   const pageIds: number[] = rows.map((row) => row.id);
-  const projects = await nativeProjects(null, pageIds, { staff: scope.fullAccess });
+  const projects = await nativeProjects(null, pageIds, {
+    staff: scope.fullAccess,
+    inScope: true,
+  });
   const evaluations = reviewScope ? await loadRepoEvaluations(reviewScope, pageIds) : null;
   return {
     repos: projects.map((project) => ({
@@ -628,7 +633,7 @@ async function staffProject(id: number, scope: RepositoryAccessScope) {
   ]);
   if (!exists.rowCount) throw new NotFoundError("Project not found");
   return {
-    ...(await nativeProjects(null, [id], { staff: scope.fullAccess }))[0],
+    ...(await nativeProjects(null, [id], { staff: scope.fullAccess, inScope: true }))[0],
     canInspect: true,
     canEdit: scope.canEdit === true,
     canSubmit: false,
@@ -639,7 +644,7 @@ export async function listProjectMemberCandidates(q: string, limit: number, acto
   const marker = await isSyntheticOperator(pool, actorId);
   return (
     await pool.query(
-      `SELECT id,email,name,surname FROM users WHERE is_test_account=$3 AND account_state='active' AND anonymized_at IS NULL AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")} ORDER BY id LIMIT $2`,
+      `SELECT id,email,name,surname FROM users WHERE is_test_account=$3 AND account_state='active' AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")} ORDER BY id LIMIT $2`,
       [likeTokens(q), limit, marker],
     )
   ).rows;
@@ -685,8 +690,10 @@ export async function updateRepo(
   participant = false,
 ) {
   return withTransaction(async (db) => {
-    const before = await lockRepoForUpdate(db, actorId, id, participant);
-    await assertTimingPreferenceUnlocked(db, id, before, patch);
+    const before = await lockRepoForUpdate(db, actorId, id, participant, patch);
+    const wish = patch.presentationTimingPreference;
+    if (wish !== undefined && wish !== before.presentation_timing_preference)
+      await assertJudgingWishOpen(db, id, participant);
     await db.query(
       `UPDATE repos SET name=$2,description=$3,github_url=$4,demo_url=$5,presentation_timing_preference=$6 WHERE id=$1`,
       [id, ...mergedRepoFields(before, patch)],
@@ -724,27 +731,22 @@ function mergedRepoFields(before: Record<string, unknown>, patch: UpdateRepoPatc
     patch.presentationTimingPreference ?? before.presentation_timing_preference,
   ];
 }
-async function lockRepoForUpdate(db: Queryable, actorId: number, id: number, participant: boolean) {
-  if (participant) return nativeEditable(db, actorId, id);
+async function lockRepoForUpdate(
+  db: Queryable,
+  actorId: number,
+  id: number,
+  participant: boolean,
+  patch: UpdateRepoPatch,
+) {
+  if (participant) {
+    // H20: the wish is not part of what is judged, so submitting does not freeze it.
+    const onlyWish = Object.keys(patch).every((key) => key === "presentationTimingPreference");
+    return nativeEditable(db, actorId, id, { allowSubmitted: onlyWish, anyTime: onlyWish });
+  }
   const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
   if (!rows[0]) throw new NotFoundError("Project not found");
   await assertQueueRepoScope(db, actorId, id);
   return rows[0];
-}
-async function assertTimingPreferenceUnlocked(
-  db: Queryable,
-  id: number,
-  before: { presentation_timing_preference: string },
-  patch: UpdateRepoPatch,
-) {
-  const changing =
-    patch.presentationTimingPreference !== undefined &&
-    patch.presentationTimingPreference !== before.presentation_timing_preference;
-  if (
-    changing &&
-    (await db.query(`SELECT 1 FROM queue_entries WHERE repo_id=$1 LIMIT 1`, [id])).rowCount
-  )
-    throw new ConflictError("Judging preference is locked after queue generation");
 }
 /**
  * A repository entered by hand replaces the App link: its tracked activity belongs to another repo.
@@ -792,11 +794,11 @@ export async function inviteProjectMember(
     const { rows } =
       invitee.userId !== undefined
         ? await db.query(
-            `SELECT u.id FROM users u JOIN diary_entries d ON d.target_user_id=u.id AND d.owner_id=$2 WHERE u.id=$1 AND u.account_state='active' AND u.anonymized_at IS NULL`,
+            `SELECT u.id FROM users u JOIN diary_entries d ON d.target_user_id=u.id AND d.owner_id=$2 WHERE u.id=$1 AND u.account_state='active'`,
             [invitee.userId, actorId],
           )
         : await db.query(
-            `SELECT id FROM users WHERE lower(email)=lower($1) AND account_state='active' AND anonymized_at IS NULL`,
+            `SELECT id FROM users WHERE lower(email)=lower($1) AND account_state='active'`,
             [invitee.email],
           );
     if (!rows[0]) throw new NotFoundError("Account not found");
@@ -844,7 +846,7 @@ export async function inviteProjectMember(
 export async function myPendingInvites(userId: number) {
   return (
     await pool.query(
-      `SELECT r.id,r.id AS "projectId",r.name,NULLIF(trim(concat_ws(' ',inviter.name,inviter.surname)), '') AS "invitedBy" FROM submissions s JOIN repos r ON r.id=s.repo_id LEFT JOIN users inviter ON inviter.id=s.invited_by AND inviter.account_state='active' AND inviter.anonymized_at IS NULL WHERE s.user_id=$1 AND s.status='invited' ORDER BY s.created_at DESC`,
+      `SELECT r.id,r.id AS "projectId",r.name,NULLIF(trim(concat_ws(' ',inviter.name,inviter.surname)), '') AS "invitedBy" FROM submissions s JOIN repos r ON r.id=s.repo_id LEFT JOIN users inviter ON inviter.id=s.invited_by AND inviter.account_state='active' WHERE s.user_id=$1 AND s.status='invited' AND r.event_key=current_edition() ORDER BY s.created_at DESC`,
       [userId],
     )
   ).rows;
@@ -853,18 +855,15 @@ async function respondInvite(userId: number, id: number, status: "active" | "dec
   return withTransaction(async (db) => {
     await db.query(`SELECT id FROM repos WHERE id=$1 FOR UPDATE`, [id]);
     const invited = await db.query(
-      `SELECT 1 FROM submissions WHERE repo_id=$1 AND user_id=$2 AND status='invited'`,
+      `SELECT 1 FROM submissions s JOIN repos r ON r.id=s.repo_id WHERE s.repo_id=$1 AND s.user_id=$2 AND s.status='invited' AND r.event_key=current_edition()`,
       [id, userId],
     );
     if (!invited.rowCount) throw new NotFoundError("Invitation not found");
     await assertProjectWindow(db);
     if (!(await hasEventAccess(db, userId))) throw new ForbiddenError("Event access required");
     if (status === "active") {
-      const size = await db.query(`SELECT project_max_team_size FROM event_config WHERE id=1`);
-      if (
-        size.rows[0]?.project_max_team_size &&
-        (await activeProjectMemberCount(db, id)) >= size.rows[0].project_max_team_size
-      )
+      const { project_max_team_size: maximum } = await readEventSettings(db, "viewed");
+      if (maximum && (await activeProjectMemberCount(db, id)) >= maximum)
         throw new ConflictError("Project team is full");
       await assertFixtureSubjectScope(
         db,
@@ -1243,7 +1242,7 @@ export async function createRepoNative(
     await assertMembersExist(db, memberUserIds, marker);
     await assertChallengesExist(db, [...new Set(input.challengeIds)], marker);
     const { rows } = await db.query(
-      `INSERT INTO repos(name,description,github_url,demo_url,created_by,submission_status,submitted_via,submitted_at,is_test_account,responses) VALUES($1,$2,$3,$4,$5,'submitted','admin',now(),$6,$7) RETURNING id`,
+      `INSERT INTO repos(name,description,github_url,demo_url,created_by,submission_status,submitted_at,is_test_account,responses) VALUES($1,$2,$3,$4,$5,'submitted',now(),$6,$7) RETURNING id`,
       [
         input.name,
         adminProjectDescription(template, responses, input.description),
@@ -1285,7 +1284,7 @@ function adminProjectDescription(
 }
 async function assertMembersExist(db: Queryable, userIds: number[], marker: boolean) {
   const users = await db.query(
-    `SELECT id FROM users WHERE id=ANY($1::int[]) AND account_state='active' AND anonymized_at IS NULL AND is_test_account=$2`,
+    `SELECT id FROM users WHERE id=ANY($1::int[]) AND account_state='active' AND is_test_account=$2`,
     [userIds, marker],
   );
   if (users.rowCount !== userIds.length) throw new NotFoundError("Project member not found");

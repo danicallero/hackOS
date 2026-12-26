@@ -12,6 +12,7 @@ import {
   type DeadlineLiveProps,
   deadlineLiveLabels,
 } from "@hackos/shared/live-activities";
+import { setEventTimeZone } from "@/lib/event-time";
 import type { LiveUpdateSpec } from "@/modules/live-updates";
 import {
   androidLiveUpdateId,
@@ -98,6 +99,12 @@ const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | 
   toLiveUpdateSpec(props, previous, NOW) as LiveUpdateSpec;
 
 describe("attendee activity (H59)", () => {
+  it("gives the hours on the event's clock, not the phone's (H45, H47)", () => {
+    setEventTimeZone("Pacific/Kiritimati");
+    expect(spec(attendee()).text).toBe("02:12 – 03:12, Room A2");
+    setEventTimeZone(null);
+  });
+
   it("counts down to the start in the chip and header while upcoming", () => {
     const result = spec(attendee());
     const where = `${hhmm(NOW + 12 * MIN)} – ${hhmm(NOW + 72 * MIN)}, Room A2`;

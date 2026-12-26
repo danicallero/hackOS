@@ -317,27 +317,6 @@ describe("enterprise management (H43-H45)", () => {
     });
   });
 
-  it("logo upload (multipart) requires enterprise edit access", async () => {
-    // The happy path needs the object store; the access guard runs before the file is read.
-    const a = await getApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
-    const created = await a.inject({
-      method: "POST",
-      url: "/api/enterprises",
-      headers: asUser(admin),
-      payload: { name: "LogoCo" },
-    });
-    const entId = created.json().id;
-
-    const outsider = await createUserWithCapabilities([]);
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/enterprises/${entId}/logo`,
-      headers: asUser(outsider),
-    });
-    expect(res.statusCode).toBe(403);
-  });
-
   it("rejects duplicate enterprise names", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);

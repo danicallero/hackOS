@@ -47,7 +47,8 @@ vi.mock("@/components/ui/select", () => ({
   ),
 }));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({ useUnsavedChangesGuard: () => undefined }));
-vi.mock("@/hooks/use-own-helper-profile", () => ({
+vi.mock("@/hooks/use-own-helper-profile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/use-own-helper-profile")>()),
   useHelperProfileOf: () => ({ data: mocks.helper, loading: false, mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/use-server-resource", () => ({
@@ -167,18 +168,6 @@ describe("MentorProfileEditor", () => {
     // The request lists behind this page must offer "claim" again (H66).
     expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "home"]);
     expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "request"]);
-  });
-
-  it("offers one always-enabled primary action in a guided flow and hides the save status", async () => {
-    mocks.read.mockResolvedValue(profile());
-    await act(async () =>
-      root.render(<MentorProfileEditor onSaved={vi.fn()} submitLabel="Continue" />),
-    );
-    await act(async () => undefined);
-    const button = container.querySelector<HTMLButtonElement>("button[type=submit]");
-    expect(button?.textContent).toContain("Continue");
-    expect(button?.disabled).toBe(false);
-    expect(container.textContent).not.toContain("unsavedChanges");
   });
 
   it("writes a person's profile through the user-management routes, and can only unpublish", async () => {
