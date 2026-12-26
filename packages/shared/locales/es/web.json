@@ -3976,7 +3976,7 @@
   "judgingTeamTab": "Equipo",
   "judgingInOtherRoom": "En otra sala",
   "teamRestingMinutes": "Descansando, faltan {count} min",
-  "teamRestingTitle": "{team} está descansando",
+  "teamRestingTitle": "¿Llamar a {team} durante su descanso?",
   "teamRestingDescription": "Acaba de salir de otra presentación: {people}. Faltan {count} min de descanso.",
   "callAnyway": "Llamar igualmente",
   "startPresentation": "Empezar presentación",

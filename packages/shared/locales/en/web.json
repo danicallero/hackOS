@@ -3976,7 +3976,7 @@
   "judgingTeamTab": "Team",
   "judgingInOtherRoom": "In another room",
   "teamRestingMinutes": "Resting, {count} min left",
-  "teamRestingTitle": "{team} is resting",
+  "teamRestingTitle": "Call {team} during its rest?",
   "teamRestingDescription": "Just out of another presentation: {people}. {count} min of rest left.",
   "callAnyway": "Call anyway",
   "startPresentation": "Start presentation",
