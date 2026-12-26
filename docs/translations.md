@@ -29,11 +29,14 @@ reviewed and kept up to date.
   depend on `t`, or the change drops unsaved work.
 - When the API writes names in the account's language, read them with
   `useServerResource(…, { namedByAccount: true })`.
-- Build every `Intl` object with `dateLocales`: Chrome has no Galician data and
-  would answer in the browser's language.
+- Chrome has no Galician data for `Intl` and would answer in the browser's own
+  language. Write dates with `dateFormat` and lists with `joinNames`
+  (`@hackos/shared/intl`), which fill it in; `formatEventDate` already does.
+  Country names, numbers and relative times take `intlLocales`, which asks for
+  Spanish instead. City answers keep the country in Spanish in every language.
 
-`pnpm check:patterns` rejects a page-only `setLanguage` and translated text kept
-in state.
+`pnpm check:patterns` rejects a page-only `setLanguage`, translated text kept in
+state and an `Intl` built from the bare language.
 
 ## Rules
 
