@@ -10,7 +10,7 @@ export async function exportQueueCsv(challengeId: number, fixtureMarker: boolean
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
   const { rows } = await pool.query(
     `SELECT qe.id, r.name AS repo_name, qe.status,
-            CASE WHEN qe.status IN ('waiting', 'called') THEN p.position END AS position, qe.priority, qe.call_count,
+            CASE WHEN qe.status IN ('waiting', 'called') THEN p.position END AS position, qe.call_count,
             qe.called_at, qe.completed_at
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
@@ -27,7 +27,6 @@ export async function exportQueueCsv(challengeId: number, fixtureMarker: boolean
     "repo_name",
     "status",
     "position",
-    "priority",
     "call_count",
     "called_at",
     "completed_at",

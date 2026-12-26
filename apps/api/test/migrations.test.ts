@@ -277,6 +277,80 @@ describe("consolidated migration baseline (H1-H59)", () => {
     });
   });
 
+  // "seedless": a seeded role was deleted by hand, so 1025 cannot trust the order.
+  it.each([
+    { name: "Hacker", seedless: false, kind: "participant" },
+    { name: "Participant", seedless: false, kind: "participant" },
+    { name: "Asistente", seedless: false, kind: "participant" },
+    { name: "Hacker", seedless: true, kind: "participant" },
+    { name: "Asistente", seedless: true, kind: "staff" },
+  ])("recognises participants of a role called $name (seed missing: $seedless) after the upgrade (H8, H55)", async ({
+    name,
+    seedless,
+    kind,
+  }) => {
+    const directory = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
+    const files = (await readdir(directory)).filter((file) => file.endsWith(".sql")).sort();
+    const separation = files.indexOf("1025_role_separation.sql");
+    const apply = async (client: pg.Client, names: string[]) => {
+      for (const file of names) await client.query(await readFile(join(directory, file), "utf8"));
+      await client.query("SET search_path = public");
+    };
+    await resetScratchDatabase(databaseName);
+
+    await withClient(async (client) => {
+      await apply(client, files.slice(0, separation));
+      await client.query(`UPDATE roles SET name = $1 WHERE name = 'Participant'`, [name]);
+      if (seedless) {
+        await client.query(
+          `DELETE FROM role_seed_defaults WHERE role_id = (SELECT id FROM roles WHERE name = 'Technical Team')`,
+        );
+        await client.query(`DELETE FROM roles WHERE name = 'Technical Team'`);
+      }
+      await client.query(
+        `WITH people AS (INSERT INTO users (email, name) VALUES ('a@test.local', $1), ('b@test.local', 'Hacker Experience')
+                         RETURNING id, name)
+         INSERT INTO user_roles (user_id, role_id) SELECT p.id, r.id FROM people p JOIN roles r USING (name)`,
+        [name],
+      );
+      const columns = () =>
+        client.query(
+          `SELECT column_name FROM information_schema.columns
+            WHERE table_name = 'event_attendance_kinds' ORDER BY ordinal_position`,
+        );
+      const before = await columns();
+      await apply(client, files.slice(separation));
+
+      const { rows } = await client.query(
+        `SELECT u.email, k.kind FROM event_attendance_kinds k JOIN users u ON u.id = k.user_id ORDER BY u.email`,
+      );
+      expect(rows).toEqual([
+        { email: "a@test.local", kind },
+        { email: "b@test.local", kind: "staff" },
+      ]);
+      expect((await columns()).rows).toEqual(before.rows);
+    });
+  });
+
+  it("recognises default roles by their key, never by name, in views and functions (H8)", async () => {
+    await migrateFreshDatabase();
+    const { rows } = await withClient((client) =>
+      client.query(
+        `WITH objects AS (
+           SELECT viewname AS object, definition FROM pg_views WHERE schemaname = 'public'
+           UNION ALL
+           SELECT proname, prosrc FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+         ), names AS (
+           SELECT name FROM roles WHERE is_seeded
+           UNION SELECT unnest(ARRAY['Participant', 'Day Staff', 'Operations Team'])
+         )
+         SELECT o.object, n.name FROM objects o JOIN names n
+             ON position('''' || n.name || '''' IN o.definition) > 0`,
+      ),
+    );
+    expect(rows).toEqual([]);
+  });
+
   it("rejects duplicate numeric prefixes", () => {
     expect(() => validateMigrationFilenames(["0701_a.sql", "0701_b.sql"])).toThrow(
       /Duplicate migration sequence 0701/,

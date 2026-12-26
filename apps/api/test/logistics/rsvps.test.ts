@@ -817,6 +817,37 @@ describe("RSVPs asked of roles (H59)", () => {
     expect(refused.json().error.details.code).toBe("rsvp_role_invalid");
   });
 
+  it("keeps the asked roles when an update leaves them out (#2037)", async () => {
+    const role = await createRole([], { name: "Speakers" });
+    const pool = await db();
+    await pool.query(`UPDATE roles SET is_visible = true WHERE id = $1`, [role]);
+    const organizer = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const { rows } = await pool.query(`SELECT schedule_id FROM activities WHERE id = $1`, [
+      await activity({ category: "workshop" }),
+    ]);
+    const url = `/api/schedule/${rows[0].schedule_id}/rsvp`;
+    const put = (extra: object) =>
+      app.inject({
+        method: "PUT",
+        url,
+        headers: asUser(organizer),
+        payload: {
+          enabled: true,
+          kinds: [],
+          nameI18n: null,
+          descriptionI18n: null,
+          rsvpDate: null,
+          closesAt: null,
+          ...extra,
+        },
+      });
+    expect((await put({ roleIds: [role] })).statusCode).toBe(200);
+    const kept = await put({});
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect(kept.json().roleIds).toEqual([role]);
+    expect((await put({ kinds: ["mentor"], roleIds: [] })).json().roleIds).toEqual([]);
+  });
+
   it("still never offers meals to participants, even through a role they hold", async () => {
     const participantRole = await createRole([], { name: "Attendees", eventAccess: true });
     const participant = await person("participant");

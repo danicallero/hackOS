@@ -107,7 +107,7 @@ export function InviteUserDialog({
     { enabled: open && !sponsorOnly },
   );
   const roles = (roleOptions.data ?? []).filter(
-    (role) => !role.isProtected && role.name.toLowerCase() !== "sponsor",
+    (role) => !role.isProtected && role.seedKey !== "sponsor",
   );
   const { loading: rolesLoading, error: roleError, reload: loadRoles } = roleOptions;
   const rolesError = roleError ? apiErrorText(roleError, t, t("couldNotLoadRoles")) : null;
