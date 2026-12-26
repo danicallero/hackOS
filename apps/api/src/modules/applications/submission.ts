@@ -55,7 +55,7 @@ async function updateExistingDraft(
   app: ApplicationRow,
   existing: ResponseRow,
   invited: boolean,
-  responses: Record<string, unknown>,
+  responses: Record<string, unknown> = existing.responses,
 ): Promise<ResponseRow> {
   if (existing.status !== "draft") {
     throw new ConflictError("This application has already been submitted", {
@@ -86,7 +86,7 @@ async function updateExistingDraft(
 export async function saveDraft(
   userId: number,
   applicationId: number,
-  responses: Record<string, unknown>,
+  responses?: Record<string, unknown>,
 ): Promise<ResponseRow> {
   return withTransaction(async (client) => {
     // Removal locks the user row before scrubbing responses; the same order here stops a draft being
@@ -114,7 +114,12 @@ export async function saveDraft(
       `INSERT INTO application_responses
          (user_id, application_id, application_form_version_id, responses, status)
        VALUES ($1, $2, $3, $4::jsonb, 'draft') RETURNING *`,
-      [userId, applicationId, currentForm.id, JSON.stringify(canonicalCityAnswers(responses))],
+      [
+        userId,
+        applicationId,
+        currentForm.id,
+        JSON.stringify(canonicalCityAnswers(responses ?? {})),
+      ],
     );
     return { ...inserted.rows[0], can_delete_draft: true };
   });
