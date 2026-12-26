@@ -44,6 +44,7 @@ export function createDemoSource(
     projectHref: (repoId) => `/judging/demo/projects/${repoId}`,
     api: {
       listRooms: () => respond(() => engine.listRooms()),
+      listQueueGroups: () => respond(() => []),
       listChallenges: () => respond(() => [challenge]),
       getRoomView: () => respond(() => engine.roomView()),
       getRoomPace: () => respond(() => engine.pace()),

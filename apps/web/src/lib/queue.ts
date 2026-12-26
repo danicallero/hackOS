@@ -140,9 +140,9 @@ export interface ChallengeProgress {
 // H39
 export interface RoomPace {
   estimatedCycleMinutes?: number;
-  /** H32 */
-  configuredPreparationSeconds?: number;
-  configuredPresentationSeconds?: number | null;
+  /** H32, H39: as set, never measured or shortened. */
+  configuredPreparationSeconds: number;
+  configuredPresentationSeconds: number;
   judgingClosesAt?: string | null;
   estimatedFinishAt?: string | null;
   exceedsJudgingClose?: boolean;
@@ -170,7 +170,15 @@ export interface QueueGroup {
   displayName: string;
   /** H46: teams waiting at the door of each room without a value of its own. */
   maxInWaitingArea: number;
-  challenges: Array<{ id: number; title: string }>;
+  /** H39: what the queue applies: its shortest presentation and its longest preparation. */
+  presentationSeconds: number;
+  preparationSeconds: number;
+  challenges: Array<{
+    id: number;
+    title: string;
+    presentationSeconds: number;
+    preparationSeconds: number;
+  }>;
   rooms: Array<LocalizedRoom & { id: number; maxInWaitingArea: number | null }>;
   criteria: Question[] | null;
   /** A team in two of its challenges counts once. */

@@ -13,8 +13,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
 import { Meter } from "@/components/common/meter";
 import { MoreMenu } from "@/components/common/more-menu";
-import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
+import { useMinutes } from "@/components/queue/queue-times";
 import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import {
@@ -246,6 +246,7 @@ export function JudgingLiveBar({
   onTimingSaved: () => void;
 }) {
   const { t } = useLocale();
+  const minutes = useMinutes();
   const { api } = useJudgingSource();
   // H29: only the ETA fallback; authoritative projections come from pace.
   const now = useNow(30_000);
@@ -296,21 +297,32 @@ export function JudgingLiveBar({
           </Figure>
         )}
         {pace && (
-          <span
-            className={cn(
-              "text-muted-foreground inline-flex items-center gap-1",
-              pace.autoAdjusted && "text-warning",
-            )}
-            title={pace.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
-          >
-            {t("judgingPace")}{" "}
-            <span className="text-foreground font-medium tabular-nums">
-              {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
+          <>
+            <Figure
+              label={t("presentationTime")}
+              className={pace.autoAdjusted ? "text-warning" : undefined}
+              title={pace.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
+            >
+              {pace.autoAdjusted
+                ? t("presentationTimeShortened", {
+                    time: minutes(pace.effectiveMinutesPerTeam),
+                    configured: minutes(pace.configuredPresentationSeconds / 60),
+                  })
+                : minutes(pace.configuredPresentationSeconds / 60)}
+            </Figure>
+            <span className="inline-flex items-center gap-1">
+              <Figure label={t("preparationTime")}>
+                {minutes(pace.configuredPreparationSeconds / 60)}
+              </Figure>
+              {challengeId && (
+                <TrackTiming
+                  challengeId={challengeId}
+                  onSaved={onTimingSaved}
+                  source={api.timing}
+                />
+              )}
             </span>
-            {challengeId && (
-              <TrackTiming challengeId={challengeId} onSaved={onTimingSaved} source={api.timing} />
-            )}
-          </span>
+          </>
         )}
         {shortfall > 0 && (
           <span className="text-warning inline-flex items-center gap-(--space-related) font-medium">

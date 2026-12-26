@@ -1014,8 +1014,8 @@ export async function roomPace(
     exceedsJudgingClose: pace.insufficientTime,
     estimatedCycleMinutes,
     preparationMinutes,
-    configuredPreparationSeconds: inputs.configuredPreparationSeconds,
-    configuredPresentationSeconds: inputs.configuredPresentationSeconds,
+    configuredPreparationSeconds: Math.round(Number(timing.preparation_minutes) * 60),
+    configuredPresentationSeconds: Math.round(targetMinutes * 60),
     timingSampleCount: samples,
     observedPresentationMinutes: nullableNumber(timing.observed_presentation_minutes),
     observedPreparationMinutes: nullableNumber(timing.observed_preparation_minutes),
@@ -1083,7 +1083,7 @@ async function loadPaceInputs(
   fixtureMarker: boolean,
 ) {
   const hasChallenges = challengeIds.length > 0;
-  const [pendingRes, timingRes, challengeSettingsRes, activeRes] = await Promise.all([
+  const [pendingRes, timingRes, activeRes] = await Promise.all([
     hasChallenges
       ? db.query(
           `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
@@ -1098,15 +1098,6 @@ async function loadPaceInputs(
          CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) p`,
       [primaryChallengeId ?? null],
     ),
-    // H32: same max-over-group rule as queue_group_pace.
-    hasChallenges
-      ? db.query(
-          `SELECT COALESCE(max(preparation_seconds), 120) AS preparation_seconds,
-                  min(target_seconds_per_team)::int AS presentation_seconds
-             FROM challenges WHERE id = ANY($1)`,
-          [challengeIds],
-        )
-      : null,
     hasChallenges
       ? db.query(
           `SELECT DISTINCT ON(repo_id) id,status,presentation_started_at,presentation_paused_at,presentation_paused_seconds,room_entered_at,called_at FROM queue_entries WHERE challenge_id=ANY($1::int[]) AND status IN ('in_room','presenting') ORDER BY repo_id,presentation_started_at DESC NULLS LAST`,
@@ -1117,12 +1108,6 @@ async function loadPaceInputs(
   return {
     pendingCount: pendingRes ? (pendingRes.rows[0].n as number) : 0,
     timing: timingRes.rows[0],
-    configuredPreparationSeconds: challengeSettingsRes
-      ? Number(challengeSettingsRes.rows[0].preparation_seconds)
-      : 120,
-    configuredPresentationSeconds: challengeSettingsRes
-      ? (challengeSettingsRes.rows[0]?.presentation_seconds ?? null)
-      : null,
     activeEntries: (activeRes ? activeRes.rows : []) as ActivePaceEntry[],
   };
 }

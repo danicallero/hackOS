@@ -1,15 +1,17 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
+  addChallengeJudge,
   assignQueueGroupToRoom,
   createEnterpriseChallenges,
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
   mergeChallengesIntoOneGroup,
+  poolRoomToEnterprise,
   queueGroupOf,
 } from "./fixtures.js";
 
@@ -23,7 +25,7 @@ beforeEach(async () => {
 });
 
 async function request(
-  method: "GET" | "PATCH" | "POST",
+  method: "GET" | "PATCH" | "POST" | "DELETE",
   url: string,
   payload?: Record<string, unknown>,
   userId = adminId,
@@ -246,18 +248,129 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
     ]);
   });
 
-  it("lets a company change its queue but not a single room", async () => {
-    const { repId, queueId, roomIds, challengeId } = await seedQueue(2);
-    expect((await editQueue(queueId, 3, repId)).statusCode).toBe(200);
-    expect((await editChallenge(challengeId, 4, repId)).statusCode).toBe(200);
-    expect((await editRoom(roomIds[0]!, 5, repId)).statusCode).toBe(403);
-    const outsider = await createUser();
-    expect((await editQueue(queueId, 9, outsider)).statusCode).toBe(403);
-    expect(await capacities(queueId)).toEqual({ queue: 4, rooms: [null, null] });
+  it("lets a company set the capacity of each room serving its queues and return it to the queue's", async () => {
+    const { repId, queueId, roomIds } = await seedQueue(2);
+    const own = await editRoom(roomIds[0]!, 5, repId);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(await capacities(queueId)).toEqual({ queue: 2, rooms: [5, null] });
 
-    const queueAdmin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
-    expect((await editRoom(roomIds[0]!, 5, queueAdmin)).statusCode).toBe(200);
-    expect(await capacities(queueId)).toEqual({ queue: 4, rooms: [5, null] });
+    expect((await editRoom(roomIds[0]!, null, repId)).statusCode).toBe(200);
+    expect(await capacities(queueId)).toEqual({ queue: 2, rooms: [null, null] });
+
+    const { rows } = await pool.query(
+      `SELECT actor_id FROM audit_log
+        WHERE entity_type = 'room' AND entity_id = $1 AND action = 'queue_state'`,
+      [String(roomIds[0])],
+    );
+    expect(new Set(rows.map((row) => row.actor_id))).toEqual(new Set([repId]));
+  });
+
+  it("changes nothing else about the room for a company", async () => {
+    const { repId, roomIds } = await seedQueue(2);
+    const state = async () =>
+      (
+        await pool.query(
+          `SELECT rm.name, rm.location, rqs.is_paused
+             FROM rooms rm JOIN room_queue_state rqs ON rqs.room_id = rm.id WHERE rm.id = $1`,
+          [roomIds[0]],
+        )
+      ).rows[0];
+    const before = await state();
+    const edited = await request(
+      "PATCH",
+      `/api/queue/rooms/${roomIds[0]}/state`,
+      { maxInWaitingArea: 4, isPaused: true, is_paused: true, name: "Renamed", location: "Hall" },
+      repId,
+    );
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect(await state()).toEqual(before);
+    const pooled = await request("DELETE", `/api/queue/rooms/${roomIds[0]}/enterprise`, {}, repId);
+    expect(pooled.statusCode).toBe(403);
+  });
+
+  it("refuses a company the rooms of another one, also once a room has moved there", async () => {
+    const mine = await seedQueue(2);
+    const other = await seedQueue(2);
+    expect((await editRoom(other.roomIds[0]!, 5, mine.repId)).statusCode).toBe(403);
+    expect(await capacities(other.queueId)).toEqual({ queue: 2, rooms: [null, null] });
+
+    const moved = mine.roomIds[0]!;
+    expect((await editRoom(moved, 5, mine.repId)).statusCode).toBe(200);
+    await pool.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [moved]);
+    await assignQueueGroupToRoom(moved, other.queueId);
+    expect((await editRoom(moved, 6, mine.repId)).statusCode).toBe(403);
+    expect((await editRoom(moved, 7, other.repId)).statusCode).toBe(200);
+    expect((await capacities(other.queueId)).rooms).toContain(7);
+  });
+
+  it("refuses the edit when the room moves to another company while it waits", async () => {
+    const mine = await seedQueue(2);
+    const other = await seedQueue(2);
+    const roomId = mine.roomIds[0]!;
+    const mover = await pool.connect();
+    try {
+      await mover.query("BEGIN");
+      await mover.query(`SELECT 1 FROM rooms WHERE id = $1 FOR UPDATE`, [roomId]);
+      const edit = editRoom(roomId, 9, mine.repId);
+      await vi.waitFor(async () => {
+        const { rows } = await pool.query(
+          `SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(rows[0].waiting).toBe(1);
+      });
+      await mover.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
+      await mover.query(`UPDATE room_enterprises SET enterprise_id = $2 WHERE room_id = $1`, [
+        roomId,
+        other.enterpriseId,
+      ]);
+      await mover.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
+        roomId,
+        other.queueId,
+      ]);
+      await mover.query("COMMIT");
+      expect((await edit).statusCode).toBe(409);
+    } finally {
+      await mover.query("ROLLBACK");
+      mover.release();
+    }
+    expect(await capacities(other.queueId)).toEqual({ queue: 2, rooms: [null, null, null] });
+  });
+
+  it("refuses a company its own room while it serves no queue", async () => {
+    const { repId, enterpriseId } = await seedQueue(1);
+    const idle = await createRoom();
+    await poolRoomToEnterprise(idle, enterpriseId);
+    expect((await editRoom(idle, 3, repId)).statusCode).toBe(403);
+    expect((await editRoom(999_999, 3, repId)).statusCode).toBe(403);
+  });
+
+  it("refuses who can only judge or operate the room", async () => {
+    const { queueId, challengeId, roomIds } = await seedQueue(2);
+    const judge = await createUser();
+    await addChallengeJudge(challengeId, judge);
+    const view = await request("GET", `/api/queue/rooms/${roomIds[0]}/view`, undefined, judge);
+    expect(view.statusCode).toBe(200);
+    const staff = await createUserWithCapabilities([
+      CAPABILITIES.JUDGE_PANEL,
+      CAPABILITIES.QUEUE_OPERATE,
+    ]);
+    for (const userId of [judge, staff, await createUser()]) {
+      expect((await editRoom(roomIds[0]!, 5, userId)).statusCode).toBe(403);
+      expect((await editQueue(queueId, 5, userId)).statusCode).toBe(403);
+    }
+    expect(await capacities(queueId)).toEqual({ queue: 2, rooms: [null, null] });
+  });
+
+  it.each([
+    CAPABILITIES.QUEUE_ADMIN,
+    CAPABILITIES.SPONSORS_MANAGE,
+  ])("lets staff with %s change any company's queue and rooms", async (capability) => {
+    const { queueId, roomIds } = await seedQueue(2);
+    const staff = await createUserWithCapabilities([capability]);
+    expect((await editQueue(queueId, 3, staff)).statusCode).toBe(200);
+    expect((await editRoom(roomIds[0]!, 5, staff)).statusCode).toBe(200);
+    expect(await capacities(queueId)).toEqual({ queue: 3, rooms: [5, null] });
   });
 
   it("refuses values that are not whole numbers from zero, and rooms without a queue", async () => {

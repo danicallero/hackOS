@@ -68,7 +68,7 @@ function snapshotOf(row: Record<string, unknown>) {
   };
 }
 
-/** The capacity of the waiting room is the queue's (H46). */
+/** The waiting room capacity, and the presentation time without a target, are the queue's (H46). */
 const editableColumns = (challenge: string) =>
   `${[
     "id",
@@ -94,6 +94,12 @@ const editableColumns = (challenge: string) =>
      FROM queue_group_challenges qgc
      JOIN queue_groups qg ON qg.id = qgc.queue_group_id
     WHERE qgc.challenge_id = ${challenge}.id) AS max_in_waiting_area,
+  ${challenge}.preparation_seconds,
+  COALESCE(${challenge}.target_seconds_per_team,
+    (SELECT round(timing.target_minutes * 60)::int
+       FROM queue_group_challenges qgc
+      CROSS JOIN LATERAL queue_group_timing(qgc.queue_group_id) timing
+      WHERE qgc.challenge_id = ${challenge}.id)) AS presentation_seconds,
   (SELECT jsonb_build_object('id', qg.id, 'name', qg.display_name, 'shared',
             (SELECT count(*) > 1 FROM queue_group_challenges member
               WHERE member.queue_group_id = qg.id))
