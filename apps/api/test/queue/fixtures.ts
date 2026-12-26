@@ -66,16 +66,12 @@ export async function createEnterpriseChallenges(
 export async function createRoom(
   overrides: Partial<{
     name: string;
-    status: string;
     isPaused: boolean;
     maxInWaitingArea: number;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `Room ${crypto.randomUUID().slice(0, 8)}`;
-  const { rows } = await pool.query(
-    `INSERT INTO rooms (name, status) VALUES ($1, $2) RETURNING id`,
-    [name, overrides.status ?? "active"],
-  );
+  const { rows } = await pool.query(`INSERT INTO rooms (name) VALUES ($1) RETURNING id`, [name]);
   const roomId = rows[0].id;
   await pool.query(
     `INSERT INTO room_queue_state (room_id, is_paused, max_in_waiting_area)

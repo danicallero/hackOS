@@ -47,7 +47,6 @@ export const createRoomBody = z
 
 export const updateRoomBody = z.object({
   ...roomTexts,
-  status: z.enum(["active", "paused"]).optional(),
   enterpriseId: roomEnterprise,
 });
 
@@ -99,7 +98,6 @@ export const queueSettingsBody = z.object({
   scheduleStartAt: z.coerce.date().optional().nullable(),
   scheduleEndAt: z.coerce.date().optional().nullable(),
   preCallNotificationEtaMinutes: z.coerce.number().int().min(0).max(240).optional(),
-  requeuePromptDefault: z.enum(["top", "bottom", "ask"]).optional(),
   // H34, #203
   calledTooLongThresholdMinutes: z.coerce.number().int().min(1).max(240).optional(),
 });

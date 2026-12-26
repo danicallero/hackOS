@@ -23,7 +23,6 @@ export interface QueueEntry {
   status: QueueStatus | string;
   position: number | null;
   /** @deprecated Always 0: nothing writes it, and the call order ignores it (H29). Do not use it. */
-  priority: number;
   call_count: number;
   called_at: string | null;
   room_entered_at?: string | null;
@@ -67,7 +66,6 @@ interface RoomQueueState {
   room_id: number;
   is_paused: boolean;
   max_in_waiting_area: number;
-  started_at: string | null;
   updated_at: string;
 }
 
@@ -78,7 +76,6 @@ export interface QueueSettings {
   schedule_end_at: string | null;
   pre_call_notification_eta_minutes: number;
   called_too_long_threshold_minutes: number;
-  requeue_prompt_default: "top" | "bottom" | "ask";
 }
 
 /** H41 */
@@ -385,7 +382,7 @@ type RoomBody = RoomTexts & { enterpriseId?: number | null };
 
 export const createRoom = (body: RoomBody, idempotencyKey?: string) =>
   api.post<Room>("/api/queue/rooms", { ...body }, idem(idempotencyKey));
-export const updateRoom = (roomId: number, body: Partial<RoomBody & Pick<Room, "status">>) =>
+export const updateRoom = (roomId: number, body: Partial<RoomBody>) =>
   api.patch<Room>(`/api/queue/rooms/${roomId}`, body);
 export const deleteRoom = (roomId: number) => api.delete(`/api/queue/rooms/${roomId}`);
 export const updateQueueSettings = (body: {
@@ -394,7 +391,6 @@ export const updateQueueSettings = (body: {
   scheduleEndAt?: string | null;
   preCallNotificationEtaMinutes?: number;
   calledTooLongThresholdMinutes?: number;
-  requeuePromptDefault?: QueueSettings["requeue_prompt_default"];
 }) => api.patch<QueueSettings>("/api/queue/settings", body);
 export const listQueueGroups = () =>
   api.get<{ groups: QueueGroup[] }>("/api/queue/groups").then((r) => r.groups);

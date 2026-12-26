@@ -41,8 +41,8 @@ required step postpones it and leaves completion unavailable.
 Attendance is derived in `event_attendance_kinds` and read through
 `access/attendance.ts`. Confirmed participant application evidence wins over
 mentor, sponsor and staff. Seeded Participant/Mentor role assignments are
-recorded in `user_role_event_evidence` for the edition, including repeated
-assignment attempts after an edition changes. This table holds role evidence,
+recorded in `user_roles`, one row per role and edition, including repeated
+assignment attempts after an edition changes. Those rows are role evidence,
 not a mutable kind override. Without current-edition evidence, attendance kind
 is unknown; meal RSVP offers fail closed for that account. `helpdesk:offer`
 (including the `*` wildcard) alone gates the mentor profile step and editing.

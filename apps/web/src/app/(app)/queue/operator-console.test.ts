@@ -33,7 +33,6 @@ function entry(
     assigned_room_id: null,
     status,
     position,
-    priority: 0,
     call_count: 0,
     called_at: calledAt,
     presentation_started_at: null,

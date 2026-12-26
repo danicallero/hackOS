@@ -170,6 +170,7 @@
   "apiError_sponsor_activity_placed": "La actividad está en un hueco.",
   "apiError_version_matches_current": "Esta versión ya coincide con el contenido actual.",
   "apiError_challenge_visible_locked": "Este reto ya es público: ahora solo la organización puede editar el contenido público.",
+  "apiError_challenge_required_by_certificate": "Hay un certificado que pide este reto: {certificates}. Cambia su requisito antes de eliminar el reto.",
   "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",
   "apiError_translation_unavailable": "La traducción automática no está configurada en este servidor.",
   "apiError_translation_failed": "El servicio de traducción no ha respondido. Vuelve a intentarlo o escribe el texto a mano.",

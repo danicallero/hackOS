@@ -34,7 +34,6 @@ const queueSettings = {
   schedule_end_at: null,
   pre_call_notification_eta_minutes: 10,
   called_too_long_threshold_minutes: 10,
-  requeue_prompt_default: "ask" as const,
 };
 
 const section = sectionHarness((onDirtyChange) => (

@@ -748,6 +748,27 @@ export async function restoreChallengeVersion(
   });
 }
 
+/** #1083: without its challenge nobody could earn the certificate again. */
+async function assertNoCertificateRequires(
+  client: Queryable,
+  challengeId: number,
+  actorId: number,
+) {
+  const { rows } = await client.query<{ names: string | null }>(
+    `SELECT string_agg(ct.name_i18n->>COALESCE(u.language, 'en'), ', ' ORDER BY ct.id) AS names
+       FROM certificate_types ct LEFT JOIN users u ON u.id = $2
+      WHERE ct.demo_challenge_id = $1`,
+    [challengeId, actorId],
+  );
+  const certificates = rows[0]?.names;
+  if (!certificates) return;
+  throw new ConflictError(`Certificates require this challenge: ${certificates}`, {
+    code: ERROR_REASONS.CHALLENGE_REQUIRED_BY_CERTIFICATE,
+    challengeId,
+    certificates,
+  });
+}
+
 /**
  * H44: blocked rather than cascaded, because deleting an in-use challenge would violate foreign
  * keys or, where rows cascade (versions, queue group links), silently destroy judging and audit
@@ -790,6 +811,8 @@ export async function deleteChallenge(challengeId: number, actorId: number) {
         assignedToRoom: usage.assigned_to_room,
       });
     }
+
+    await assertNoCertificateRequires(client, challengeId, actorId);
 
     await client.query(`DELETE FROM challenges WHERE id = $1`, [challengeId]);
 

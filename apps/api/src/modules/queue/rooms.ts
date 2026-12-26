@@ -128,10 +128,9 @@ export async function resumeRoom(roomId: number, actorId: number): Promise<void>
         after: { isPaused: false },
       });
     }
-    await client.query(
-      `UPDATE room_queue_state SET is_paused = false, started_at = COALESCE(started_at, now()) WHERE room_id = $1`,
-      [roomId],
-    );
+    await client.query(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [
+      roomId,
+    ]);
   });
   await afterCommit(`room ${roomId} resume broadcast`, () =>
     Promise.all([

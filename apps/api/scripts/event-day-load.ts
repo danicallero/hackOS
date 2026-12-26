@@ -356,8 +356,7 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
 
     const enterprise = await client.query<{ id: number }>(
-      `INSERT INTO enterprises (name, director_id) VALUES ('Event-day Load Enterprise', $1) RETURNING id`,
-      [operators[0]],
+      `INSERT INTO enterprises (name) VALUES ('Event-day Load Enterprise') RETURNING id`,
     );
     const enterpriseId = enterprise.rows[0]?.id;
     if (enterpriseId === undefined || operators[0] === undefined) {
@@ -468,8 +467,8 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
 
     const roomRows = await client.query<{ id: number }>(
-      `INSERT INTO rooms (name, status)
-       SELECT 'Event-day Room ' || n, 'active'
+      `INSERT INTO rooms (name)
+       SELECT 'Event-day Room ' || n
          FROM generate_series(1, $1::int) AS n RETURNING id`,
       [options.rooms],
     );
