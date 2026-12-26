@@ -24,14 +24,14 @@
       },
       "accountRemovalPin": {
         "subject": "Confirm your hackOS account removal",
-        "body": "Hi {{name}},\n\nYour security PIN for removing your hackOS account is:\n\n{{pin}}\n\nThis PIN expires in {{expiresMinutes}} minutes. If you didn't request this, you can safely ignore this email."
+        "body": "Hi {{name}},\n\nThis is your code to delete your hackOS account:\n\n{{pin}}\n\nIt expires in {{expiresMinutes}} minutes. If you didn't request this, you can safely ignore this email."
       },
       "invite": {
         "subject": "Set up your hackOS account",
-        "body": "Hi,\n\n{{inviterName}} has enabled an account for you on hackOS, the management system for {{eventName}}.\n\nNext steps\n\nFollow this link to finish creating your account and complete your details:\n\n[Set up my account]({{claimUrl}})\n\n{{accountAccess}}",
+        "body": "Hi,\n\n{{inviterName}} has given you an account on hackOS, the {{eventName}} app.\n\nFinish creating it and complete your details:\n\n[Set up my account]({{claimUrl}})\n\n{{accountAccess}}",
         "organizers": "The organizers",
-        "role": "When you finish creating your account, you will automatically receive the role: {{roleNames}}.",
-        "roles": "When you finish creating your account, you will automatically receive the roles: {{roleNames}}.",
+        "role": "Your account will have the role {{roleNames}}.",
+        "roles": "Your account will have these roles: {{roleNames}}.",
         "enterprise": "Your account will be linked to {{enterpriseName}}."
       },
       "verifyReminder1": {
@@ -39,11 +39,11 @@
         "body": "Hi {{name}},\n\nYou created a hackOS account with this address, but you haven't verified it yet. Until you do, you can't submit applications, view information or make decisions on the platform.\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
       },
       "verifyReminder2": {
-        "subject": "Your hackOS email verification is pending",
+        "subject": "You still haven't verified your hackOS email",
         "body": "Hi {{name}},\n\nWe're writing again because your hackOS account still has an unverified email. Without verification you can't submit applications, view information or use the platform.\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
       },
       "verifyReminder3": {
-        "subject": "hackOS email verification: final reminder",
+        "subject": "Last reminder: verify your hackOS email",
         "body": "Hi {{name}},\n\nThis is the last reminder we'll send. Your hackOS account is still unverified, so you can't submit applications, view information or use the platform.\n\nIf you want to keep it, verify it now:\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
       }
     },
@@ -73,11 +73,11 @@
       "staff": {
         "enter": {
           "subject": "Team entering {{roomName}}",
-          "body": "{{teamName}} was asked to enter room {{roomName}} for {{challengeName}}."
+          "body": "{{teamName}} has been told to enter room {{roomName}} for {{challengeName}}."
         },
         "called": {
           "subject": "Team called for {{roomName}}",
-          "body": "{{teamName}} was called to wait at the door of room {{roomName}} for {{challengeName}}."
+          "body": "{{teamName}} has been told to wait at the door of room {{roomName}} for {{challengeName}}."
         }
       }
     },
@@ -88,7 +88,7 @@
         "accepted": {
           "subject": "Your application to {{eventName}} has been accepted",
           "heading": "Confirm your spot at {{eventName}}",
-          "body": "Hi {{name}},\n\nYour application for {{applicationName}} at {{eventName}} has been accepted. We have reserved a spot pending your attendance confirmation.{{decisionDetails}}\n\nThe {{eventName}} team"
+          "body": "Hi {{name}},\n\nYour application for {{applicationName}} at {{eventName}} has been accepted. We've saved you a spot, but you still need to confirm that you're coming.{{decisionDetails}}\n\nThe {{eventName}} team"
         },
         "rejected": {
           "subject": "About your application for {{applicationName}} at {{eventName}}",
@@ -108,7 +108,7 @@
       },
       "draftReminder3": {
         "subject": "Your application for {{applicationName}} is still unsubmitted",
-        "body": "Hi {{name}},\n\nThis is the last time we'll write to you about this. Your application for {{applicationName}} at {{eventName}} is still a draft, and we won't evaluate drafts.\n\nIf you'd still like to take part, you can submit it whenever you're ready:\n\n[Submit my application]({{applicationUrl}})\n\nWe won't send any more reminders.\n\nThe {{eventName}} team"
+        "body": "Hi {{name}},\n\nThis is the last time we'll write to you about this. Your application for {{applicationName}} at {{eventName}} is still a draft, and we won't evaluate drafts.\n\nIf you'd still like to take part, submit it now:\n\n[Submit my application]({{applicationUrl}})\n\nThe {{eventName}} team"
       },
       "returned": {
         "subject": "Your {{applicationName}} application needs changes",
@@ -119,11 +119,11 @@
         "body": "Hi {{name}},\n\nThank you so much for applying to {{applicationName}} for {{eventName}}! It really means a lot to us that so many people want to be part of this.\n\nWe'll be straight with you: all the places are taken and, sadly, we physically can't host any more people this year. That's why your application is on the reserve list.\n\nIf a place frees up we may get in touch, but please don't count on it: most likely it won't work out this time.\n\nBut we'd love to have you next year. Apply as early as you can and tell us properly who you are and what you want to do: the better you sell yourself, the better your chances.\n\nThanks again for your interest. See you soon!\n\n[View my application]({{applicationUrl}})\n\nThe {{eventName}} team"
       },
       "confirmationReminder": {
-        "subject": "Pending confirmation for {{eventName}}",
+        "subject": "Confirm your spot at {{eventName}}",
         "body": "Hi {{name}},\n\nYour spot at {{eventName}} is still awaiting confirmation.{{confirmationDetails}}\n\nThe {{eventName}} team"
       },
       "confirmationLastChance": {
-        "subject": "Spot confirmation at {{eventName}}: less than 24 hours remaining",
+        "subject": "Less than 24 hours left to confirm your spot at {{eventName}}",
         "body": "Hi {{name}},\n\nThere are less than 24 hours left to confirm your spot at {{eventName}}. This is the final reminder.{{confirmationDetails}}\n\nThe {{eventName}} team"
       },
       "duplicate": {
@@ -184,8 +184,8 @@
     },
     "rsvp": {
       "reminder": {
-        "subject": "RSVP reminder",
-        "body": "Please let us know if you are coming to these activities. Each response deadline is in parentheses.\n\n{{items}}\n\nRespond: {{url}}"
+        "subject": "Tell us if you're coming",
+        "body": "Tell us if you are coming to these activities. The deadline to answer each one is in parentheses.\n\n{{items}}\n\nRespond: {{url}}"
       }
     }
   },
@@ -256,8 +256,8 @@
     },
     "rsvp": {
       "reminder": {
-        "title": "RSVP reminder",
-        "body": "Respond to your activities"
+        "title": "Tell us if you're coming",
+        "body": "You have activities you haven't answered yet."
       }
     }
   }

@@ -880,7 +880,6 @@ export function ScheduleFormModal({
           action={content.languageMenu}
           value={content.description}
           onChange={(value) => content.write("description", value)}
-          placeholder={t("visibleInPublicAgenda")}
         />,
       )}
 

@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import { jsonBody } from "./json-body";
 
 export interface AccountRemovalEligibility {
   action: "delete" | "anonymize";
@@ -47,11 +48,9 @@ export function deleteOwnAccount(
   };
   return apiFetch<AccountRemovalResponse>("/api/me", {
     method: "DELETE",
-    headers: {
-      ...(Object.keys(body).length > 0 ? { "content-type": "application/json" } : {}),
+    ...jsonBody(Object.keys(body).length > 0 ? body : undefined, {
       "Idempotency-Key": makeIdempotencyKey("account-delete"),
-    },
-    ...(Object.keys(body).length > 0 ? { body: JSON.stringify(body) } : {}),
+    }),
   });
 }
 
@@ -66,18 +65,13 @@ export function anonymizeOwnAccount(
   };
   return apiFetch<AccountRemovalResponse>("/api/me/anonymize", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "Idempotency-Key": makeIdempotencyKey("account-anonymize"),
-    },
-    body: JSON.stringify(body),
+    ...jsonBody(body, { "Idempotency-Key": makeIdempotencyKey("account-anonymize") }),
   });
 }
 
 export function cancelPendingAnonymization(): Promise<{ status: "cancelled" }> {
   return apiFetch<{ status: "cancelled" }>("/api/me/anonymize/cancel", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({}),
+    ...jsonBody({}),
   });
 }

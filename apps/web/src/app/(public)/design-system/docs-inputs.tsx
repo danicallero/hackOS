@@ -1302,7 +1302,7 @@ function FormRowsDemo({ variant }: { variant: "grouped" | "settings" }) {
   return (
     <div className="w-full max-w-xl">
       <FormRowsVariant value={variant}>
-        <RowGroup title={t("designSystemSampleProperties")}>
+        <RowGroup title={t("propertiesTitle")}>
           <FieldRow id={`${id}-email`} label={t("email")}>
             <Input id={`${id}-email`} type="email" defaultValue="ada@example.com" />
           </FieldRow>
@@ -1383,7 +1383,7 @@ function RowStates() {
   return (
     <Preview className="block space-y-6">
       <div className="max-w-xl">
-        <RowGroup title={t("designSystemSampleProperties")}>
+        <RowGroup title={t("propertiesTitle")}>
           <FieldRow
             id="rows-error"
             label={t("email")}
@@ -1491,7 +1491,7 @@ export const FORM_ROWS_DOC: ComponentDoc = {
     {
       name: "RowGroup title",
       type: "string",
-      sample: "designSystemSampleProperties",
+      sample: "propertiesTitle",
       description: "dsPropFormRowsTitle",
     },
     requiredProp("FieldRow id", "string", "dsPropFormRowsFieldId"),

@@ -495,7 +495,10 @@ async function ensureCurrentApplicationFormVersion(
 }
 
 async function seedApplications(): Promise<void> {
-  const participantRoleId = await ensureRole("Participant", []);
+  const seeded = await client.query<{ id: number }>(
+    `SELECT id FROM roles WHERE seed_key = 'participant' AND deleted_at IS NULL`,
+  );
+  const participantRoleId = seeded.rows[0]?.id ?? (await ensureRole("Hacker", []));
   const existing = await client.query(
     `SELECT a.id, a.name, a.template FROM applications a
      JOIN application_grants_roles agr ON agr.application_id = a.id

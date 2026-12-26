@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { expectPanelLevel } from "./record-alignment";
 
 const LONG_NOTE = "No shellfish, and the kitchen must keep a separate board. ".repeat(4).trim();
 
-async function openPerson(page: Page) {
+async function openPerson(page: Page, tab?: string) {
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
@@ -49,7 +50,7 @@ async function openPerson(page: Page) {
       return route.fulfill({ json: { ticketToken: null, badgeId: null } });
     return route.fulfill({ json: {} });
   });
-  await page.goto("/users/20");
+  await page.goto(tab ? `/users/20?tab=${tab}` : "/users/20");
   const details = page.getByRole("region", { name: "Profile details", exact: true });
   await expect(details).toBeVisible();
   return details;
@@ -60,6 +61,13 @@ async function box(locator: Locator) {
   if (!bounds) throw new Error("not rendered");
   return bounds;
 }
+
+for (const tab of ["attendance", "access"])
+  test(`a person's properties are level with ${tab}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openPerson(page, tab);
+    await expectPanelLevel(page, tab);
+  });
 
 /** H55 */
 test("a property edits in its own box, grows, and keeps its actions beside the panel", async ({

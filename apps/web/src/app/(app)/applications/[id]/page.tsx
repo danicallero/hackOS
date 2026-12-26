@@ -194,11 +194,7 @@ export default function ApplicationDetailPage() {
 
   async function newDecisionWave(activeWave: number) {
     try {
-      await api.post(
-        `/api/applications/${id}/decision-waves`,
-        { active_wave: activeWave },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      await api.post(`/api/applications/${id}/decision-waves`, { active_wave: activeWave });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("decisionWaveCreateFailed")), t("newDecisionWave"));
     } finally {

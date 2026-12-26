@@ -14,21 +14,14 @@ headers, glass controls, status/navigation bars and tab icons all use the same
 scheme. Only the explicit camera preview retains its dark surface.
 
 On Liquid Glass the scanners put their navigation actions in UIKit's top toolbar;
-iOS <26 and Android draw them (`AdaptiveBackButton`, `ScannerQueueButton`) as
+iOS <26 and Android draw them (`LegacyBackButton`, `ScannerQueueButton`) as
 44-point opaque glass buttons inline on the camera surface. The camera preview
 is non-interactive so it cannot steal those hit targets on older iOS. Activity
 scanning keeps queue status and statistics above the input actions; the general
-scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. Both screens reserve the same header height above the statistics. Scanner and activity
-people-directory actions use the same person-with-magnifier symbol. On iOS
-26+, People Finder has the system's large title, as Gallery, through
-[`ListScreenHeader`](./ui.md#header-buttons). Grouped by role and scrolled past the first
-group, the bar carries the current role and its count under the title. Older iOS and
-Android draw the header every list has there. Because `react-native-screens` can attach an
-asynchronously populated iPad `FlatList` at its compact scroll edge, Queue
-operations renders its regular-width heading
-as the list's first item while keeping back, filter, and search in native
-toolbar chrome. This guarantees the heading is visible on initial entry;
-compact-width iPhone keeps the native large-title presentation.
+scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. "Scanner" stands in the row of the buttons and the name of an activity under them, both in the column of the statistics and actions ([page titles](./ui.md#page-titles)). Scanner and activity
+people-directory actions use the same person-with-magnifier symbol. People Finder is a
+[`TitledPage`](./ui.md#page-titles). Grouped by role and scrolled past the first
+group, the bar carries the current role and its count under the small title.
 Camera-owned torch/manual-entry buttons and modal-owned close/save actions
 remain attached to their surfaces rather than moving into navigation chrome.
 
@@ -207,7 +200,9 @@ accreditation replays first with its own `assignedAt` (the API bounds it: not in
 the future, not before the previous assignment, at most 72 h old) so the scan's
 timestamp is not "before the assignment". If the badge went to someone else the
 accreditation is refused (409) and the dependent scan is rejected too
-(`badge_owner_mismatch`) instead of crediting the real owner.
+(`badge_owner_mismatch`) instead of crediting the real owner. A repeat the
+operator confirms carries `expectedUserId` too, and so does every door scan
+registered from a person's page (H24).
 
 A scan is inserted in SQLite before any network
 request: `pending -> acknowledged` only after a 2xx response (including an

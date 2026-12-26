@@ -1,6 +1,7 @@
 import "./env.js";
 import { describe, expect, it } from "vitest";
 import { buildExportBundle } from "../../src/modules/exports/bundle.js";
+import { setup } from "../edition-fixtures.js";
 import { createUser, useTestApp } from "../helpers.js";
 import {
   addReview,
@@ -62,6 +63,48 @@ describe("buildExportBundle (H54)", () => {
     };
     expect(bundle.judgingParticipation).toEqual([]);
     expect(bundle.projects.submissions).toEqual([]);
+  });
+
+  it("exports the helper profile of every edition with its own topics and hours (H61, H54)", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    await setup();
+    const helper = await createUser();
+    for (const [edition, topic, hour] of [
+      ["e2", "Second topic", "10"],
+      ["e2026", "Current topic", "16"],
+    ]) {
+      const { rows } = await pool.query(
+        `INSERT INTO help_topics (name, name_key) VALUES ($1, $1) RETURNING id`,
+        [topic],
+      );
+      await pool.query(`INSERT INTO helper_profiles (user_id, event_key) VALUES ($1, $2)`, [
+        helper,
+        edition,
+      ]);
+      await pool.query(
+        `INSERT INTO helper_topics (user_id, event_key, topic_id) VALUES ($1, $2, $3)`,
+        [helper, edition, rows[0].id],
+      );
+      await pool.query(
+        `INSERT INTO helper_availability (user_id, event_key, starts_at, ends_at)
+         VALUES ($1, $2, $3, $4)`,
+        [helper, edition, `2026-02-01T${hour}:00:00Z`, `2026-02-01T${hour}:30:00Z`],
+      );
+    }
+
+    const bundle = (await buildExportBundle(helper)) as {
+      helperProfiles: { edition: string; topics: string[]; availability: { startsAt: string }[] }[];
+    };
+    expect(
+      bundle.helperProfiles.map(({ edition, topics, availability }) => ({
+        edition,
+        topics,
+        hours: availability.map((slot) => new Date(slot.startsAt).getUTCHours()),
+      })),
+    ).toEqual([
+      { edition: "e2", topics: ["Second topic"], hours: [10] },
+      { edition: "e2026", topics: ["Current topic"], hours: [16] },
+    ]);
   });
 
   it("omits push token values, keeping only metadata", async () => {

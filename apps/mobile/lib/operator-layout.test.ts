@@ -1,9 +1,7 @@
 import {
   ACTION_ROW_MIN_WIDTH,
-  OPERATOR_COLUMN_MAX,
   OPERATOR_SHORT_HEIGHT,
   operatorLayout,
-  operatorListColumn,
   READER_SYMBOL_SIZE,
   readerFit,
   SCAN_FRAME,
@@ -27,9 +25,8 @@ describe("operator layout", () => {
     expect(layout.symbolSize).toBe(READER_SYMBOL_SIZE.regular);
   });
 
-  it("bounds the column on wide windows and uses a row of equal stats", () => {
+  it("uses a row of equal stats on wide windows", () => {
     const layout = operatorLayout({ ...base, windowWidth: 1400, windowHeight: 900 });
-    expect(layout.columnMaxWidth).toBe(OPERATOR_COLUMN_MAX.expanded);
     expect(layout.stats).toBe("row");
     expect(layout.actions).toBe("row");
   });
@@ -49,7 +46,7 @@ describe("operator layout", () => {
   });
 
   it("estimates the column from the window before the first measurement", () => {
-    // 565pt Stage Manager window: the compact column caps at 440pt: stats on one row, actions stacked.
+    // 565pt Stage Manager window: stats on one row, actions stacked.
     const layout = operatorLayout({ ...base, windowWidth: 565, windowHeight: 1045 });
     expect(layout.gutter).toBe(16);
     expect(layout.stats).toBe("row");
@@ -79,18 +76,6 @@ describe("operator layout", () => {
     expect(scanFrameSize(400, 300)).toBe(210);
     expect(scanFrameSize(200, 200)).toBe(SCAN_FRAME.min);
     expect(scanFrameSize(1400, 900)).toBe(SCAN_FRAME.large);
-  });
-
-  it("centers list content with equal gutters, filling an expanded window", () => {
-    expect(operatorListColumn(390)).toEqual({
-      alignSelf: "center",
-      maxWidth: 720,
-      paddingHorizontal: 16,
-      width: "100%",
-    });
-    expect(operatorListColumn(565).paddingHorizontal).toBe(16);
-    expect(operatorListColumn(700).paddingHorizontal).toBe(24);
-    expect(operatorListColumn(1400)).toMatchObject({ maxWidth: 1400, paddingHorizontal: 32 });
   });
 
   it("keeps the regular stats and actions while they fit with a reader area", () => {
