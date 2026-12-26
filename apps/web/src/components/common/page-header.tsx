@@ -127,7 +127,8 @@ export function PageHeader({
       {backRow && (
         <div
           className={cn(
-            "flex min-h-control items-center md:min-h-header-mark",
+            // The arrow, not its touch target, lines up with the picture under it.
+            "flex min-h-control items-center max-md:-ms-2 md:min-h-header-mark",
             reserveNavigation && "max-md:pl-(--shell-trigger-room)",
           )}
         >

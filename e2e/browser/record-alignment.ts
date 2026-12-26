@@ -26,8 +26,8 @@ export async function expectHeaderLevel(page: Page, name: string) {
     const header = await page.evaluate(() => {
       const rect = (element?: Element | null) => {
         if (!element) return null;
-        const { top, bottom, height } = element.getBoundingClientRect();
-        return { top, bottom, height, middle: top + height / 2 };
+        const { top, bottom, height, left } = element.getBoundingClientRect();
+        return { top, bottom, height, left, middle: top + height / 2 };
       };
       const root = document.querySelector('main [data-slot="page-header"]');
       const text = root?.querySelector("h1, h2")?.closest(".heading-row")?.parentElement;
@@ -43,10 +43,12 @@ export async function expectHeaderLevel(page: Page, name: string) {
           middle: (title.top + (line ?? title).bottom) / 2,
         },
         arrow: rect(root?.querySelector("[data-back-link]")),
+        glyph: rect(root?.querySelector("[data-back-link] svg")),
+        sidebar: document.querySelector("main [data-shell-sidebar-trigger]") !== null,
         wide: window.innerWidth >= 768,
       };
     });
-    const { picture, title, line, text, arrow, wide } = header;
+    const { picture, title, line, text, arrow, glyph, sidebar, wide } = header;
     if (!picture || !title || !text) throw new Error(`${name}: no picture beside the title`);
     const seen = `${name}: ${JSON.stringify(header)}`;
     expect(Math.abs(picture.height - 50), seen).toBeLessThanOrEqual(1);
@@ -57,8 +59,15 @@ export async function expectHeaderLevel(page: Page, name: string) {
       if (line) expect(Math.abs(text.height - picture.height), seen).toBeLessThanOrEqual(1);
     }
     if (!arrow) return;
-    if (wide) expect(Math.abs(arrow.middle - picture.middle), seen).toBeLessThanOrEqual(1);
-    else expect(arrow.bottom, seen).toBeLessThanOrEqual(picture.top + 1);
+    if (wide) {
+      expect(Math.abs(arrow.middle - picture.middle), seen).toBeLessThanOrEqual(1);
+      return;
+    }
+    expect(arrow.bottom, seen).toBeLessThanOrEqual(picture.top + 1);
+    // With no sidebar control before it, the arrow starts where the picture does.
+    if (!sidebar && glyph) {
+      expect(Math.abs(glyph.left - picture.left), seen).toBeLessThanOrEqual(4);
+    }
   }).toPass({ timeout: 10_000 });
 }
 
