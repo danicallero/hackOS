@@ -12,7 +12,7 @@ import {
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { contrastOf } from "./contrast";
-import { Code, DocSection, DoDont, Sample, useComputedValue } from "./doc-kit";
+import { Code, DocSection, DoDont, Sample, useAnchor, useComputedValue } from "./doc-kit";
 import { COLOUR_USES, type ColourToken, colourGroups, readTheme } from "./theme-colours";
 
 const COLUMNS = "sm:grid-cols-[15rem_8rem_8rem_minmax(0,1fr)]";
@@ -34,6 +34,7 @@ function flash(name: string) {
 
 function ColourRow({ token }: { token: ColourToken }) {
   const { t } = useLocale();
+  useAnchor(token.name.slice(2));
   return (
     <li
       id={token.name.slice(2)}
@@ -232,10 +233,6 @@ export function ColourPage() {
   const { t } = useLocale();
   const [groups, setGroups] = useState<ReturnType<typeof colourGroups>>([]);
   useEffect(() => setGroups(colourGroups(readTheme(document.styleSheets))), []);
-  // The sections come after the first paint, too late for the browser to find the one in the address.
-  useEffect(() => {
-    if (groups.length > 0) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-  }, [groups]);
   return (
     <div className="space-y-8">
       {groups.map((group) => (

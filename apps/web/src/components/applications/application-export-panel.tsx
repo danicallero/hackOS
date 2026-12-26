@@ -754,7 +754,7 @@ export function ApplicationExportPanel({
             </RadioGroup>
 
             {catalog.applications.length === 0 && (
-              <EmptyState inline art="document" title={t("applicationExportNoApplications")} />
+              <EmptyState inline art="list" title={t("applicationExportNoApplications")} />
             )}
           </>
         )}

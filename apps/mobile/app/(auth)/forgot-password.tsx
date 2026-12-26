@@ -1,16 +1,10 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import type { TextInput } from "react-native";
 import { AuthFormScreen } from "@/components/auth-form-screen";
-import {
-  AuthButton,
-  AuthField,
-  AuthFieldGroup,
-  AuthHeader,
-  AuthLink,
-  AuthScreen,
-} from "@/components/auth-ui";
+import { AuthField, AuthFieldGroup, AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
 import type { FormError } from "@/components/error-toast";
+import type { InkTextInputRef } from "@/components/ink-text-input";
+import { ActionButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
@@ -20,7 +14,7 @@ export default function ForgotPasswordScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
   const { t } = useLocale();
-  const emailRef = useRef<TextInput>(null);
+  const emailRef = useRef<InkTextInputRef>(null);
   const [email, setEmail] = useState(typeof params.email === "string" ? params.email : "");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -56,8 +50,13 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
-        <AuthHeader align="leading" title={t("checkEmail")} description={t("resetEmailSent")} />
-        <AuthButton label={t("backToSignIn")} onPress={back} />
+        <AuthHeader
+          align="leading"
+          art="envelope"
+          title={t("checkEmail")}
+          description={t("resetEmailSent")}
+        />
+        <ActionButton variant="filled" label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );
   }
@@ -93,7 +92,8 @@ export default function ForgotPasswordScreen() {
           onSubmitEditing={() => void onSubmit()}
         />
       </AuthFieldGroup>
-      <AuthButton
+      <ActionButton
+        variant="filled"
         label={t("sendResetLink")}
         busy={submitting}
         disabled={submitting}

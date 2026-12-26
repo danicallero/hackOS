@@ -30,10 +30,20 @@ Password AutoFill fills them without a JS event, so a controlled value would
 let a re-render (a focus change, a tap outside) write the empty JS state over
 the filled field. Submit ends editing first, which makes iOS report each
 field's real text, then reads it. No focus is forced back after the provider
-sheet closes. Session
-revalidation never unmounts the auth navigator while nobody is signed in (a
-failed request with no session is not a session to recover), and the email
-draft survives a remount; the password never leaves the field.
+sheet closes. The email draft outlives the screen, so it is still there after
+the password-reset step; the password never leaves the field.
+
+**A session check never replaces a signed-out form.** The root layout swaps the
+whole navigator for the session screen when there is no profile and `useMe`
+reports `loading` or `error`, which empties every native field under it. So
+`useMe` reports them only while it is unknown whether someone is signed in. It
+is known after a sign-out, a 401, or a check without a session cookie; from then
+on the foreground check stays silent, even if it is slow or fails. A 401 leaves
+its cookie in SecureStore, and that cookie no longer counts as a session. When a
+check of a possible session fails it is still unknown, so the next check shows
+the session screen, not a sign-in form it might take away.
+`test/ui/signed-out-forms-stay-mounted.test.tsx` covers it for every `(auth)`
+screen.
 
 iOS additionally associates the domain through
 `webcredentials`. The mobile root uses one authoritative, repeatable-read
@@ -52,14 +62,15 @@ revokes that device session and returns to sign-in with a native, modal
 access-denied alert. The route signal is consumed before presentation so
 VoiceOver does not hear the same denial again after a remount. `hasEventAccess`
 is also part of the synchronous protected-stack guard: an ineligible account
-never mounts an event screen while its asynchronous sign-out is running.
+never mounts an event screen while its asynchronous sign-out is running. If that check takes
+longer than 500 ms, the same session progress state shows instead of an empty page.
 (accounts come from the web onboarding/invite flows, H10/H12).
 
 ## Session restore and offline launch
 
 `app/_layout.tsx` keeps a neutral background while the authenticated profile
 restores. It only announces and renders the session progress state
-(`components/session-state.tsx`) after a 500 ms grace period, so a normal
+(`components/session-state.tsx`, Emilia with a key) after a 500 ms grace period, so a normal
 fast restore does not flash an intermediate screen. When the current Better
 Auth session has its own cached `/api/me` profile, a "Continue offline"
 action appears after a further short grace period and restores only that

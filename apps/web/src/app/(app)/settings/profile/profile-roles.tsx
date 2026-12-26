@@ -39,7 +39,7 @@ export function ProfileRoles({ me }: { me: Me }) {
         {hasAllCapabilities ? (
           <p className="text-sm">{capabilityTitle(CAPABILITIES.ADMIN_ALL, t)}</p>
         ) : heldGroups.length === 0 ? (
-          <EmptyState art="shield" inline title={t("noCapabilities")} />
+          <EmptyState art="locked" inline title={t("noCapabilities")} />
         ) : (
           <dl className="grid gap-x-(--space-within-section) gap-y-4 @xl:grid-cols-2">
             {heldGroups.map((group) => (

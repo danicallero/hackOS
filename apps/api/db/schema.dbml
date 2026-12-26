@@ -1155,6 +1155,17 @@ Table judging_session {
   submitted_at "timestamp with time zone"
 }
 
+Table library_duplicate_dismissals {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  first_id integer [not null]
+  library text [not null]
+  second_id integer [not null]
+
+  indexes {
+  (library, first_id, second_id) [pk]
+  }
+}
+
 Table live_activity_devices {
   created_at "timestamp with time zone" [not null, default: `now()`]
   device_id text [unique, not null]

@@ -44,12 +44,10 @@ export function LandingProjects({ items, total }: FeaturedProjects) {
               title={project.name}
               detail={
                 project.winners?.length
-                  ? metaLine(
-                      project.winners.flatMap((winner) => [
-                        winner.challengeTitle,
-                        t("rankLabel", { rank: winner.rank }),
-                      ]),
-                    )
+                  ? metaLine([
+                      t("projectWinner"),
+                      ...project.winners.map((winner) => winner.challengeTitle),
+                    ])
                   : projectSummary(project.description, project.name)
               }
             />

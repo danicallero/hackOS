@@ -68,7 +68,7 @@ describe("fieldValueForDisplay", () => {
 
   it("formats the scheduled reveal date, or a placeholder when unscheduled", () => {
     expect(fieldValueForDisplay("available_from", "2026-08-01T10:00:00.000Z", "en")).toMatch(
-      /^01 Aug 2026, \d{2}:\d{2}$/,
+      /^1 Aug 2026, \d{2}:\d{2}$/,
     );
     expect(fieldValueForDisplay("available_from", null, "en")).toBe("");
   });

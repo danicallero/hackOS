@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -38,7 +39,10 @@ export function PeopleFinderPane({
   useEffect(() => {
     progress.set(
       reducedMotion
-        ? withTiming(open ? 1 : 0, { duration: motion.duration.fast })
+        ? withTiming(open ? 1 : 0, {
+            duration: motion.duration.fast,
+            reduceMotion: ReduceMotion.Never,
+          })
         : withSpring(open ? 1 : 0, { ...motion.springSoft, overshootClamping: true }),
     );
   }, [open, progress, reducedMotion]);

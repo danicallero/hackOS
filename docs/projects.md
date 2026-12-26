@@ -90,10 +90,12 @@ records retain the shared application shell and navigation when signed in;
 anonymous visitors get the public brand, language/theme controls and sign-in
 entry. Both contexts use the same server projection and audience rules. The
 listing uses the shared list toolbar with search and challenge filters, resetting
-pagination when either changes. Published winners show a trophy and localized
-rank on both the list and record. Cards share equal grid tracks, show consent-aware
-team avatar groups at the foot, and preview two challenge names with a popover
-for the complete challenge list without expanding the grid. Records include challenges, all authorized
+pagination when either changes. Published winners show a gold trophy with
+the word and the challenge (`WinnerBadge`) on both the list and record, never their place. Every card is one link to its project and all cards
+have the same height: one line for the name, two for the summary, one for the first prize
+or challenge with a count of the others, and the team's photos with up to four whole first
+names and a count for the rest (members who hide their name go last). When some project
+on the page has a photo, the others keep its place. The project record has the rest. Records include challenges, all authorized
 files for each field, choice labels and the visible team. Gallery navigation,
 challenge links and external files/demos use shared Button variants with
 Phosphor icons; record sections are open `PageSection`s.
@@ -203,7 +205,8 @@ Sponsor representatives record winners and may read the schedule, but only staff
 The scheduled reveal runs in the existing 15 s visibility tick
 (`challenges/visibility-publisher.ts` calling `winner-publication.ts`) using the
 SQL clock. Before reveal, public challenge feed/detail, and the native gallery
-omit winners; after reveal gallery badges omit repo fields. The TV screens
+omit winners; after reveal gallery badges omit repo fields. The place is only for whoever chooses
+the winners: no public web or mobile screen tells it, not even by the order. The TV screens
 never show winners. Reveal emits one public `DATA_CHANGED` after commit;
 private winner edits never trigger public invalidation (`lib/sse-routing.ts`).
 A winner may be a project entered in any challenge of the same queue group.

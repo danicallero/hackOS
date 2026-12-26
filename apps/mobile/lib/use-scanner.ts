@@ -96,6 +96,7 @@ class ScannerSyncStore {
   // `sync()` directly, e.g. from a "retry" button) always goes through
   // regardless of this flag.
   private autoRetryPaused = false;
+  private pendingSave: Promise<Error | null> | null = null;
 
   constructor(ownerUserId: number) {
     this.ownerUserId = ownerUserId;
@@ -134,10 +135,12 @@ class ScannerSyncStore {
       this.autoRetryPaused = false;
       this.setState({
         serverSnapshot: result.snapshot,
-        localError: result.localError,
+        // A save still running has not failed: what was known before it stands until it ends.
+        localError: result.pendingSave ? this.state.localError : result.localError,
         error: null,
         autoRetryPaused: false,
       });
+      this.followSave(result.pendingSave);
       return result.snapshot;
     } catch (cause) {
       const conflict =
@@ -163,6 +166,17 @@ class ScannerSyncStore {
       this.setState({ clockSkewMs: getClockSkewMs(), syncing: false });
     }
   };
+
+  private followSave(save: Promise<Error | null> | null) {
+    if (save === this.pendingSave) return;
+    this.pendingSave = save;
+    void save?.then((localError) => {
+      if (this.pendingSave !== save) return;
+      this.pendingSave = null;
+      this.setState({ localError });
+      void this.refreshLocal();
+    });
+  }
 
   retryFailed = async (): Promise<void> => {
     await retryFailedScans(this.ownerUserId);

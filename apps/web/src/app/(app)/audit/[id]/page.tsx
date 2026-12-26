@@ -59,7 +59,7 @@ export default function AuditEntryPage() {
   if (!row) {
     return (
       <PageState
-        art={error && !isNotFoundError(error) ? "warning" : "lost"}
+        art={error && !isNotFoundError(error) ? "unplugged" : "lost"}
         title={t(error && !isNotFoundError(error) ? "couldNotLoadAuditLog" : "auditEntryNotFound")}
         description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
       />
@@ -232,7 +232,7 @@ export default function AuditEntryPage() {
                 ]}
                 data={diff}
                 getRowId={(d) => d.key}
-                empty={{ title: t("auditNoChangeDetails"), art: "history" }}
+                empty={{ title: t("auditNoChangeDetails"), art: "clock" }}
                 renderMobileRow={(d) => (
                   <div className="space-y-1 py-3 text-sm">
                     <p className="font-medium">{getAuditFieldLabel(d.key, t)}</p>
@@ -272,7 +272,7 @@ export default function AuditEntryPage() {
         </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
-        <EmptyState art="history" inline title={t("auditNoChangeDetails")} />
+        <EmptyState art="clock" inline title={t("auditNoChangeDetails")} />
       )}
     </PageLayout>
   );
