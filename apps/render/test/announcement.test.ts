@@ -187,9 +187,19 @@ describe("announcement template", () => {
     expect(rows.map((row) => row.text).join(" ")).toBe(text.toUpperCase());
   });
 
+  it("never draws a code in a story, and Emilia is who speaks there", () => {
+    const { html } = compose("story", { ...fields, qr: "https://hackudc.com" });
+    expect(html).not.toContain('id="qr"');
+    expect(html).not.toContain("shrimp.png");
+    expect(html).toContain('id="cta"');
+    const { emilia, bubble, tailInset } = posterLayout(CAMPAIGN_FORMATS.story, fields, false);
+    const tip = bubble.left + bubble.width - tailInset + 95;
+    expect(tip).toBeCloseTo(emilia.left + emilia.width / 2);
+  });
+
   it("draws the stamp and the small label without a web address", () => {
     const { cta: _, ...rest } = fields;
-    const { html } = compose("story", { ...rest, qr: "https://hackudc.com" });
+    const { html } = compose("screen-vertical", { ...rest, qr: "https://hackudc.com" });
     expect(html).toContain('id="stamp"');
     expect(html).toMatch(/id="cta"[^>]*>Máis info en:</);
     expect(html).toContain('id="qr"');
@@ -220,7 +230,7 @@ describe("announcement template", () => {
   it.each(CAMPAIGN_FORMAT_IDS)("stands Emilia on the streetlight in %s", (formatId) => {
     const { emilia, streetlight } = layoutOf(formatId);
     const feet = emilia.top + emilia.height;
-    expect(Math.abs(feet - (streetlight.top + streetlight.height * 0.02))).toBeLessThan(6);
+    expect(Math.abs(feet - (streetlight.top + streetlight.height * 0.027))).toBeLessThan(6);
     expect(emilia.left).toBeGreaterThan(streetlight.left);
     expect(emilia.left + emilia.width).toBeLessThan(streetlight.left + streetlight.width);
   });

@@ -13,8 +13,8 @@ jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/lib/help-desk", () => ({ helpMutation: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
+jest.mock("@/lib/api-mutation", () => ({ apiMutation: jest.fn() }));
 const mockSetTopicSelection = jest.fn();
 const mockSelection = {
   selected: [] as { id: number; name: string }[],

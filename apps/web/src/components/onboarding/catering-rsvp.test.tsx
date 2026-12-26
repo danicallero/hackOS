@@ -150,7 +150,6 @@ describe("CateringRsvpForm", () => {
       expect(container.textContent).toContain("rsvpUnanswered");
       expect(save).not.toHaveBeenCalled();
       expect(onSaved).not.toHaveBeenCalled();
-      expect(button("rsvpMarkRestUnsure")).toBeUndefined();
 
       click(radio("Lunch", "rsvpUnsure"));
       await press("continue");

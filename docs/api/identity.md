@@ -28,11 +28,18 @@ invitation listing retains terminal expired, used, and withdrawn records, includ
 the redeemed account and timestamp for used invitations (`GET /api/invites`
 returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`;
 `GET /api/invites/directory` pages emails and reusable links together with
-`status`, `q`, `sort`/`dir` and per-status `counts`), and the
+`status`, `q`, `sort`/`dir` and per-status `counts`). Every invitation list leaves out the
+claim token and link of an invitation whose roles the reader could not have assigned
+(`rolesOutsideInviteAuthority`); only its creator's create, edit or regenerate answer carries it. The
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
-(`role-authority.ts`). Role catalog reads
+(`role-authority.ts`). Default roles carry a `seed_key`; code finds them by it,
+never by name, because an admin can rename them
+(`check:retired-auth` rejects it, and `GET /api/roles` returns it as `seedKey`). Their split is one role per area
+on top of Organizer, and a lead holds everything its team holds (migration
+`1025_role_separation`; `capability-presentation.ts` groups the permissions the
+same way). Role catalog reads
 load capabilities and members in batches while keeping edition and active-account
 filters. Account removal (H54) branches to hard
 delete or irreversible migration to a random `anonymous_participants` subject
@@ -50,7 +57,7 @@ follow the account across devices.
 
 The same role record also carries the independent `event_access` entitlement
 bit. The canonical `user_event_access` projection makes `hasEventAccess` true
-only for an active, non-anonymized user when any assigned, non-deleted role has
+only for an active user when any assigned, non-deleted role has
 that bit enabled; it is an OR across roles and does not depend on role
 visibility, capability grants, application status, or sponsor/
 judge relationships. `hasEventAccess` is the single access signal returned by
@@ -80,7 +87,7 @@ it takes one first answer, then only staff change it, and `/api/me` reports
 `meal_plan` while a sponsor representative has an open offered
 meal without an answer. The meal plan is a facade over per-activity RSVPs ([`catering-rsvp.md`](../catering-rsvp.md)): eligible attendees (never registered participants) read and replace it through `GET`/`PUT
 /api/me/meal-plan`; a meal is offered when its activity kind has meal semantics,
-its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `event_config.meal_plan_cutoff_hours`
+its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `editions.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
 starts; responses carry it as `cutoffHours`. `PUT` ignores meals that ended or stopped being offered since the list
 was loaded, and locked meals that were never answered. Staff read a person's plan through `GET

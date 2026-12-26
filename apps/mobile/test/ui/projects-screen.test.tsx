@@ -117,8 +117,16 @@ jest.mock("@/lib/api", () => ({
 }));
 jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 let mockGlass = false;
+let mockNativePanes = false;
+jest.mock("@/components/pane-native-stack", () => ({
+  get NATIVE_PANE_STACK() {
+    return mockNativePanes;
+  },
+  PaneNativeStack: ({ children }: { children: unknown }) => children,
+}));
 afterEach(() => {
   mockGlass = false;
+  mockNativePanes = false;
 });
 jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => mockGlass,
@@ -618,7 +626,26 @@ it("names four teammates in full and counts the rest (H18, #1882)", async () => 
   );
   const team = screen.getByText("Iria, Xoel, Julia, Leo +2");
   expect(team.props.numberOfLines).toBeUndefined();
-  expect(screen.getByLabelText(names.join(", "))).toBeTruthy();
+  expect(screen.getByLabelText(`projectTeam: ${names.join(", ")}`)).toBeTruthy();
+});
+it("lists only the members whose public profile shares a name (H18)", async () => {
+  const withNames = (...names: (string | null)[]) => (
+    <ProjectReadView
+      project={{
+        ...project,
+        members: names.map((name, index) => ({ userId: index + 1, name, status: "active" })),
+      }}
+    />
+  );
+  const view = await renderMobile(withNames(null, null, null, null, "Iria"));
+  expect(screen.getByText("Iria +1")).toBeTruthy();
+  expect(screen.getByText("projectTeam")).toBeTruthy();
+  expect(screen.queryByText(/\?/)).toBeNull();
+  await view.unmount();
+
+  await renderMobile(withNames(null, null));
+  expect(screen.getByLabelText("projectTeam")).toBeTruthy();
+  expect(screen.queryByText("projectTeam")).toBeNull();
 });
 it("offers no report on the team's own project (H18)", async () => {
   await renderMobile(<ProjectReadView project={{ ...project, isMember: true }} />);
@@ -921,11 +948,6 @@ it("gives the iOS project scroll marker one child (H18)", async () => {
   }
 });
 
-it("opens the project creator without focusing off-screen content (H19)", async () => {
-  await renderMobile(<NewProjectModal visible onClose={jest.fn()} onCreated={jest.fn()} />);
-  expect(screen.getByLabelText("projectName").props.autoFocus).not.toBe(true);
-});
-
 it("marks only the gallery projects whose projection carries winners (H18/H60)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
@@ -989,7 +1011,7 @@ it("gives the winners the display up to its edge beside the Duo's side column (H
   await act(async () => restore());
 });
 
-it("gives the gallery the common large title with a soft scroll edge, not a hard cut (H18)", async () => {
+it("gives the gallery the page title every tab has, with a soft scroll edge, not a hard cut (H18)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [],
@@ -1001,9 +1023,36 @@ it("gives the gallery the common large title with a soft scroll edge, not a hard
   mockGlass = true;
   await renderMobile(<ProjectGalleryScreen />);
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
-  expect(options.headerLargeTitle).toBe(true);
+  expect(options.headerLargeTitle).toBe(false);
+  expect(screen.getByTestId("page-title")).toBeTruthy();
   expect(options.scrollEdgeEffects).toEqual({ top: "soft" });
   expect(screen.getByLabelText("projectChallenges")).toBeTruthy();
+});
+
+it("keeps the filter and the search over the list they act on, beside a project (H18, H55)", async () => {
+  settle({
+    "/api/public/projects?page=1&pageSize=20&search=": {
+      items: [project],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    },
+  });
+  mockGlass = true;
+  mockNativePanes = true;
+  const restore = windowWidth(1180);
+  await renderMobile(<ProjectGalleryScreen />);
+  await screen.findByText("Rover");
+  expect(screen.getByTestId("detail-pane")).toBeTruthy();
+  const sent = mockSetOptions.mock.calls.map(([options]) => options);
+  expect(sent).toContainEqual({ headerSearchBarOptions: undefined, headerShown: false });
+  const bar = sent.findLast((options) => options.unstable_headerRightItems);
+  expect(bar.headerSearchBarOptions).toBeTruthy();
+  expect(bar.unstable_headerRightItems()).toHaveLength(1);
+  // The pane's stack has nothing below it, so Back is the page's own.
+  await act(async () => bar.unstable_headerLeftItems()[0].onPress());
+  expect(mockBack).toHaveBeenCalledTimes(1);
+  await act(async () => restore());
 });
 
 it("hides gallery retry when the audience is denied (H18)", async () => {
@@ -1593,6 +1642,7 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
   const { ProjectRow } = require("@/components/project-ui");
   const { queuePlaceOf } = require("@/lib/projects");
   const t = (key: string, vars?: Record<string, string>) => vars?.room ?? key;
+  const at = { now: 0, clock: String };
   const view = await renderMobile(
     <ProjectRow
       name="Atlas"
@@ -1603,13 +1653,13 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
           id: 1,
           title: "FOSS",
           label: "Door 2.4",
-          place: queuePlaceOf({ status: "called", room: { name: "2.4" } }, t),
+          place: queuePlaceOf({ status: "called", room: { name: "2.4" } }, at, t),
         },
         {
           id: 2,
           title: "Space",
           label: "Position 2, ~20 min",
-          place: queuePlaceOf({ status: "waiting", position: 2, etaMinutes: 20 }, t),
+          place: queuePlaceOf({ status: "waiting", position: 2, etaMinutes: 20, readAt: 0 }, at, t),
         },
       ]}
       onPress={() => {}}

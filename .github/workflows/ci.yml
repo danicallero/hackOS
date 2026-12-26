@@ -104,7 +104,7 @@ jobs:
         run: pnpm --parallel --filter @hackos/api --filter @hackos/web --filter @hackos/mobile --filter @hackos/render typecheck
 
   api-test:
-    name: API integration shard ${{ matrix.shard }}/6
+    name: API integration shard ${{ matrix.shard }}/4
     needs: changes
     # Fail open: if the path classification itself failed its output is empty and
     # the suite runs.
@@ -114,10 +114,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     env:
       CI: true
-      API_TEST_SHARD: ${{ matrix.shard }}
+      API_TEST_JOB: ${{ matrix.shard }}
       NODE_ENV: test
       TEST_DATABASE_URL: postgres://hackos:hackos@localhost:5432/hackos_test
       S3_ENDPOINT: http://localhost:9000
@@ -309,7 +309,7 @@ jobs:
         run: pnpm --filter @hackos/web test --reporter=verbose
 
   browser-smoke:
-    name: browser smoke shard ${{ matrix.shard }}/3
+    name: browser smoke shard ${{ matrix.shard }}/5
     timeout-minutes: 30
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.browser != 'false' }}
@@ -317,7 +317,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     env:
       CI: true
       # The production server compiles nothing at request time, so two workers
@@ -405,13 +405,13 @@ jobs:
           echo "Browser phase: execute Chromium tests against the production server, then upload diagnostics."
           echo "Runner CPU count: $(nproc)"
           free -m
-          pnpm test:ui:browser --project=chromium --shard=${{ matrix.shard }}/3
+          pnpm test:ui:browser --project=chromium --shard=${{ matrix.shard }}/5
 
       # Retries hide flaky tests behind a green shard; list them in the summary.
       - name: Summarize failed and flaky browser tests
         if: always()
         env:
-          SUMMARY_TITLE: Chromium shard ${{ matrix.shard }}/3
+          SUMMARY_TITLE: Chromium shard ${{ matrix.shard }}/5
         shell: bash
         run: node scripts/ci-browser-summary.mjs artifacts/browser-results.json
 

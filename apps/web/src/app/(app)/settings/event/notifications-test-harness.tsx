@@ -34,11 +34,6 @@ export function sectionHarness(element: (onDirtyChange: (dirty: boolean) => void
       act(() => root.unmount());
       harness.container.remove();
     },
-    async remount() {
-      act(() => root.unmount());
-      root = createRoot(harness.container);
-      await harness.render();
-    },
     async render() {
       await act(async () => {
         root.render(element(harness.onDirtyChange));

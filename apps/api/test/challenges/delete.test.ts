@@ -176,6 +176,43 @@ describe("challenge delete (H44)", () => {
     expect(res.json().error.details.assignedToRoom).toBe(true);
   });
 
+  it("blocks delete while a certificate requires the challenge and names it (#1083)", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    await pool.query(`UPDATE users SET language = 'gl' WHERE id = $1`, [admin]);
+    const challengeId = await createOwnedChallenge(await createUser(), "Required Challenge");
+    const { rows: types } = await pool.query(
+      `UPDATE certificate_types SET demo_requirement = 'challenge', demo_challenge_id = $1
+        WHERE legacy_variant = 'participation' RETURNING id, name_i18n->>'gl' AS name`,
+      [challengeId],
+    );
+    const remove = () =>
+      server.inject({
+        method: "DELETE",
+        url: `/api/challenges/${challengeId}`,
+        headers: asUser(admin),
+      });
+
+    try {
+      const refused = await remove();
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error.details).toEqual({
+        code: "challenge_required_by_certificate",
+        challengeId,
+        certificates: types[0].name,
+      });
+      expect(
+        (await pool.query(`SELECT 1 FROM challenges WHERE id = $1`, [challengeId])).rowCount,
+      ).toBe(1);
+    } finally {
+      await pool.query(
+        `UPDATE certificate_types SET demo_requirement = 'none', demo_challenge_id = NULL WHERE id = $1`,
+        [types[0].id],
+      );
+    }
+    expect((await remove()).statusCode).toBe(204);
+  });
+
   it("denies delete to a caller without challenge-management capability, including the owning sponsor rep", async () => {
     const server = await getApp();
     const owner = await createUser();

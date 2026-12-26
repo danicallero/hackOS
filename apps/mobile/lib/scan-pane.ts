@@ -74,21 +74,3 @@ export function backAction(
 export function selectionKey(selection: ScanSelection): string {
   return `${selection.userId}:${selection.focusSource ?? ""}:${selection.focusLogId ?? ""}`;
 }
-
-export const DETAIL_BAND_FADE_DISTANCE = 16;
-
-export function detailBandOpacity(offset: number): number {
-  return Math.min(1, Math.max(0, offset / DETAIL_BAND_FADE_DISTANCE));
-}
-
-export const TITLE_COLLAPSE_START = 8;
-export const TITLE_COLLAPSE_RANGE = 32;
-
-/**
- * 0 at rest (large title shown), 1 once collapsed (inline title and hairline shown). A worklet, so
- * the finder's scroll drives its header on the UI thread without a React render.
- */
-export function collapseProgress(offset: number): number {
-  "worklet";
-  return Math.min(1, Math.max(0, (offset - TITLE_COLLAPSE_START) / TITLE_COLLAPSE_RANGE));
-}

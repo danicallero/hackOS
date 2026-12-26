@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { pool } from "../src/db/pool.js";
-import { assignRole, asUser, createRole, createUser } from "./helpers.js";
+import { assignRole, asUser, createRole, createUser, makeCurrentEdition } from "./helpers.js";
 
 /** H8 */
 export function scoped(userId: number, edition?: string): Record<string, string> {
@@ -8,7 +8,7 @@ export function scoped(userId: number, edition?: string): Record<string, string>
 }
 
 export async function setup() {
-  await pool.query("INSERT INTO event_config (id, event_key, name) VALUES (1, 'e2026', 'E2026')");
+  await makeCurrentEdition("e2026", "E2026");
   await pool.query(
     `INSERT INTO editions (event_key, name, status, closed_at) VALUES
        ('e2', 'E2', 'active', NULL), ('old', 'Old', 'active', NULL)`,

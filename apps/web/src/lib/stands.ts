@@ -50,7 +50,7 @@ export function standQrSvgPath(enterpriseId: number, tagId: number): string {
 export function standTagInUseKey(err: unknown): MessageKey | null {
   if (!(err instanceof ApiError) || err.status !== 409) return null;
   const usedBy = (err.details as { usedBy?: string } | undefined)?.usedBy;
-  if (usedBy === "badge" || usedBy === "ticket") return "standTagInUseBadge";
-  if (usedBy === "stand") return "standTagInUseStand";
+  if (usedBy === "badge" || usedBy === "ticket") return "standTagIsBadge";
+  if (usedBy === "stand") return "standTagIsStand";
   return "standTagInUse";
 }

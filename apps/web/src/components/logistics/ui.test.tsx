@@ -1,3 +1,4 @@
+import { getByLabelText } from "@testing-library/dom";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { setupReactRoot } from "@/test/react-root";
@@ -20,8 +21,7 @@ describe("logistics form primitives", () => {
       );
     });
 
-    const label = dom.container.querySelector<HTMLLabelElement>('label[for="badge"]');
-    expect(label).not.toBeNull();
-    expect(dom.container.querySelector('label[for="direction"]')).not.toBeNull();
+    expect(getByLabelText(dom.container, "Badge").id).toBe("badge");
+    expect(getByLabelText(dom.container, "Direction").id).toBe("direction");
   });
 });

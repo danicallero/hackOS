@@ -128,8 +128,15 @@ describe("queue N+1 guards", () => {
         const { challengeIds } = await createEnterpriseChallenges(1);
         const roomId = await createRoom({ maxInWaitingArea: 0 });
         await assignQueueGroupToRoom(roomId, await queueGroupOf(challengeIds[0]!));
+        // A team at the door keeps the next call ten minutes away.
+        const atDoor = await createRepoWithTeam();
+        await pool.query(
+          `UPDATE queue_entries SET status = 'called', called_at = now(), assigned_room_id = $2
+            WHERE id = $1`,
+          [await enqueueRepo(challengeIds[0]!, atDoor.repoId, 1), roomId],
+        );
         const { repoId } = await createRepoWithTeam();
-        entryIds.push(await enqueueRepo(challengeIds[0]!, repoId, 1));
+        entryIds.push(await enqueueRepo(challengeIds[0]!, repoId, 2));
       }
       return entryIds;
     };

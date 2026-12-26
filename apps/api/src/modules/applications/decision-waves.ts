@@ -57,7 +57,7 @@ export async function activateDecisionWave(
            WHERE r.application_id = $1 AND r.decision_wave = $2
              AND r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
              AND r.decision_sent_at IS NULL AND u.account_state = 'active'
-             AND u.anonymized_at IS NULL AND NOT u.is_test_account
+             AND NOT u.is_test_account
         )`,
       [applicationId, wave],
     );
@@ -93,7 +93,7 @@ export async function moveDecisionWave(
           WHERE r.application_id = $1 AND r.id = ANY($2::integer[]) AND r.decision_wave = $3
             AND r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
             AND r.decision_sent_at IS NULL AND u.account_state = 'active'
-            AND u.anonymized_at IS NULL AND NOT u.is_test_account
+            AND NOT u.is_test_account
           ORDER BY r.id FOR UPDATE OF r
        )
        UPDATE application_responses r SET decision_wave = $4

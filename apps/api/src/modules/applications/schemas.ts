@@ -87,7 +87,7 @@ export const responseIdParamSchema = z.object({
 
 /** Validated against the template only at submit. */
 export const saveDraftSchema = z.object({
-  responses: z.record(z.string(), z.unknown()).default({}),
+  responses: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const submitSchema = z.object({
@@ -210,8 +210,8 @@ export const batchReturnToDraftSchema = batchIdsSchema.extend(returnToDraftSchem
 
 /** H10 */
 export const lateGrantSchema = z.object({
-  auto_accept: z.boolean().default(false),
-  expires_at: z.iso.datetime({ offset: true }).nullable().default(null),
+  auto_accept: z.boolean().optional(),
+  expires_at: z.iso.datetime({ offset: true }).nullable().optional(),
 });
 
 export const lateGrantParamsSchema = idParamSchema.extend({

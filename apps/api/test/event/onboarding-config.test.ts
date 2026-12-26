@@ -61,8 +61,8 @@ describe("onboarding settings", () => {
   it("bumps the revision only when enabled, required or kinds change, and audits the fields", async () => {
     const id = await manager();
     const revision = async () =>
-      (await pool.query(`SELECT onboarding_revision AS r FROM event_config WHERE id = 1`)).rows[0]
-        .r;
+      (await pool.query(`SELECT onboarding_revision AS r FROM edition_settings WHERE is_current`))
+        .rows[0].r;
     await put(id, { share: step() });
     const first = await revision();
     await put(id, { share: step({ reaskOnChange: true }) });

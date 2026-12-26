@@ -1,5 +1,6 @@
 "use client";
 
+import { intlLocales } from "@hackos/shared/intl";
 import { type ReactNode, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
@@ -13,10 +14,10 @@ import type { SampleRequest } from "./samples";
 
 function useAge(request: SampleRequest) {
   const { language } = useLocale();
-  return new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" }).format(
-    -request.minutesAgo,
-    "minute",
-  );
+  return new Intl.RelativeTimeFormat(intlLocales(language), {
+    numeric: "auto",
+    style: "short",
+  }).format(-request.minutesAgo, "minute");
 }
 
 export function RequestItem({

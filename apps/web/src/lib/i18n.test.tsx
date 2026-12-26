@@ -170,8 +170,7 @@ describe("LocaleProvider hydration", () => {
       const { t } = useLocale();
       return (
         <div>
-          {t("judgingClosesAt", { time: "18:00" })}{" "}
-          {t("judgingEstimatedCycle", { minutes: "12", count: "3" })}
+          {t("judgingClosesAt", { time: "18:00" })} {t("judgingMinutes", { minutes: "12" })}
         </div>
       );
     }
