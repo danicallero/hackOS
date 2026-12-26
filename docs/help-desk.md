@@ -240,7 +240,7 @@ Anonymization deletes the helper profile (categories and availability cascade)
 and routed-audience rows, clears `help_topics.proposed_by`, and detaches the
 person from requests: their requests lose description, location and
 requester and are canceled if active; a claim they held returns to `open`. The data
-export includes `helperProfile` and the requests they opened.
+export includes `helperProfiles` (one per edition) and the requests they opened.
 
 ## Categories and staff edits
 

@@ -28,7 +28,9 @@ invitation listing retains terminal expired, used, and withdrawn records, includ
 the redeemed account and timestamp for used invitations (`GET /api/invites`
 returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`;
 `GET /api/invites/directory` pages emails and reusable links together with
-`status`, `q`, `sort`/`dir` and per-status `counts`), and the
+`status`, `q`, `sort`/`dir` and per-status `counts`). Every invitation list leaves out the
+claim token and link of an invitation whose roles the reader could not have assigned
+(`rolesOutsideInviteAuthority`); only its creator's create, edit or regenerate answer carries it. The
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant

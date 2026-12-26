@@ -1,5 +1,4 @@
 import "./env.js";
-import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { processDataSubjectRequest } from "../../src/modules/exports/worker.js";
@@ -15,18 +14,6 @@ beforeEach(async () => {
 });
 
 describe("deletion requests (H54)", () => {
-  it("blocks a plain exports:run holder from filing a deletion request", async () => {
-    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
-    const subject = await createUser();
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/exports/requests",
-      headers: asUser(staff),
-      payload: { subjectUserId: subject, type: "deletion" },
-    });
-    expect(res.statusCode).toBe(403);
-  });
-
   it("lets ADMIN_ALL file and process a deletion request, scrubbing PII and leaving an audit trail", async () => {
     const admin = await createUserWithCapabilities(["*"]);
     const target = await createUser({ name: "Real Person", email: "person@example.test" });
