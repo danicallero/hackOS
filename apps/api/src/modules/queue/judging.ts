@@ -15,6 +15,7 @@ import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { notifyChallengeQueueChanged } from "./notify.js";
 import { queuePositionsSql } from "./positions.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
+import { RESTING_TEAMS_SQL } from "./rest.js";
 import {
   assertTextFieldLeases,
   releaseReviewFieldLeases,
@@ -406,11 +407,13 @@ export async function searchChallengeQueue(challengeId: number, q: string, fixtu
             busy.room_name AS blocked_by_room_name,
             busy.room_name_i18n AS blocked_by_room_name_i18n,
             busy.team_name AS blocked_by_team_name,
-            busy.status AS blocked_by_status
+            busy.status AS blocked_by_status,
+            CASE WHEN qe.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $4
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $4
        LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
+       LEFT JOIN (${RESTING_TEAMS_SQL}) rest ON rest.repo_id = qe.repo_id
        LEFT JOIN (${queuePositionsSql(
          "SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1",
        )}) p ON p.repo_id = qe.repo_id

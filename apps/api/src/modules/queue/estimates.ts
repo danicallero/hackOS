@@ -34,6 +34,9 @@ type EstimateRow = {
 
 const nullableNumber = (value: string | null) => (value === null ? null : Number(value));
 
+const minutesUntil = (at: Date | null) =>
+  at ? Math.max(0, Math.ceil((at.getTime() - Date.now()) / 60_000)) : 0;
+
 function estimateOf(row: EstimateRow, startingEntryId: number | undefined) {
   const timing: QueueTiming = {
     targetMinutes: Number(row.target_minutes),
@@ -64,9 +67,12 @@ function estimateOf(row: EstimateRow, startingEntryId: number | undefined) {
   return {
     queue,
     timing,
-    /** Minutes until the team with this `call_rank` (positions.ts) is called; null once called. */
-    etaMinutes: (callRank: number | null) =>
-      callRank === null ? null : Math.round(callIn(callRank)),
+    /**
+     * Minutes until the team with this `call_rank` (positions.ts) is called; null once called.
+     * `restEndsAt` comes from rest.ts, null when the team is not resting.
+     */
+    etaMinutes: (callRank: number | null, restEndsAt: Date | null) =>
+      callRank === null ? null : Math.round(callIn(callRank, minutesUntil(restEndsAt))),
     step: (callRank: number | null) => (callRank === null ? null : queueStep(queue, callRank)),
   };
 }

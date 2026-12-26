@@ -38,6 +38,7 @@ import { type NotifiedPerson, prepareTeamCalled, repoMemberIds, roomFor } from "
 import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
+import { notRestingSql } from "./rest.js";
 import type { QueueEntryRow } from "./types.js";
 import { DEFAULT_WAITING_CAPACITY, ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
@@ -158,6 +159,7 @@ async function selectCallCandidates(
       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
       WHERE qe.challenge_id = ANY($1) AND qe.status = 'waiting'
+        AND ${notRestingSql("qe.repo_id")}
         AND NOT EXISTS (
           SELECT 1
             FROM queue_entries sib
@@ -193,10 +195,12 @@ async function claimCandidate(
   )
     return null;
   try {
+    // The rest again, after the occupancy check: a presentation can finish since the candidates
+    // were read.
     const res = await client.query<QueueEntryRow>(
       `UPDATE queue_entries
          SET status = 'called', assigned_room_id = $1, called_at = now(), precalled_at = NULL
-       WHERE id = $2 AND status = 'waiting'
+       WHERE id = $2 AND status = 'waiting' AND ${notRestingSql("repo_id")}
        RETURNING *`,
       [roomId, candidate.id],
     );
@@ -227,7 +231,7 @@ async function callCandidate(
 }
 
 /**
- * Skips repos blocked by H30 without losing their position. null when the room is at
+ * Skips repos blocked by H30 or resting without losing their position. null when the room is at
  * capacity (unless `force`) or nobody is eligible.
  */
 export async function callNextForRoom(

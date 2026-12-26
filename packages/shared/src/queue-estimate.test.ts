@@ -58,6 +58,16 @@ describe("callEstimates", () => {
     }
   });
 
+  it("never calls a resting team before its rest ends, nor earlier than its turn (H30)", () => {
+    for (const state of states) {
+      const callIn = callEstimates(state);
+      for (const [i, turn] of waits(state).entries()) {
+        expect(callIn(i + 1, 25)).toBe(Math.max(turn, 25));
+        expect(callIn(i + 1, 0)).toBe(turn);
+      }
+    }
+  });
+
   it("never rises as the minutes go by", () => {
     for (const state of states) {
       const later: EstimateQueue = {

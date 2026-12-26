@@ -1,6 +1,6 @@
 "use client";
 
-// H11, H17, H24, H39, H47-H49, H52
+// H11, H17, H24, H30, H39, H47-H49, H52
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -43,6 +43,7 @@ import {
   withoutBlanks,
 } from "./dates-model";
 import { useEventConfig } from "./event-config-context";
+import { JudgingRestSection, useJudgingRest } from "./judging-rest-section";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -144,7 +145,10 @@ function DatesForm({
   const { t, language } = useLocale();
   const { retry: reloadEventConfig } = useEventConfig();
   const [editing, setEditing] = useState<Editing>(UNEDITED);
-  const { saveError, failSave, clearSaveError } = useSaveError(editing.edits);
+  const rest = useJudgingRest(access.judging);
+  const { saveError, failSave, clearSaveError } = useSaveError(
+    JSON.stringify([editing.edits, rest.draft]),
+  );
   const [pending, setPending] = useState(false);
   const countdownId = useId();
   const anchor = useRef<{ key: MomentKey; top: number } | null>(null);
@@ -160,7 +164,8 @@ function DatesForm({
     ...changedDates(moments, saved, stored, values),
     ...(showStartCountdown !== saved.showStartCountdown ? { showStartCountdown } : {}),
   };
-  const dirty = Object.keys(changes).length > 0;
+  const datesDirty = Object.keys(changes).length > 0;
+  const dirty = datesDirty || rest.part.dirty;
   const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
   const byKey = new Map(moments.map((moment) => [moment.key, moment]));
 
@@ -243,9 +248,15 @@ function DatesForm({
     return was ? formatWall(was, language, "dayMonthTime") : t("withoutDate");
   }
 
+  async function saveDates() {
+    onSaved(await api.patch<EventDatesConfig>("/api/event/dates", changes));
+    setEditing(UNEDITED);
+    void reloadEventConfig();
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (pending || !dirty) return;
+    if (pending || !dirty || rest.part.invalid) return;
     const [invalid] = dateIssues(moments, values, saved, Date.now()).keys();
     if (invalid) {
       openRow(invalid);
@@ -257,18 +268,22 @@ function DatesForm({
     setPending(true);
     setSaveState("saving");
     clearSaveError();
-    try {
-      onSaved(await api.patch<EventDatesConfig>("/api/event/dates", changes));
-      setEditing(UNEDITED);
-      void reloadEventConfig();
+    const saves = [
+      { dirty: datesDirty, save: saveDates, error: t("couldNotSaveDates") },
+      { ...rest.part, error: t(rest.part.saveErrorKey) },
+    ].filter((part) => part.dirty);
+    const results = await Promise.allSettled(saves.map((part) => part.save()));
+    const failures = results.flatMap((result, index) =>
+      result.status === "rejected" ? [apiErrorText(result.reason, t, saves[index].error)] : [],
+    );
+    if (failures.length === 0) {
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("datesSettingsTitle") });
-    } catch (err) {
+    } else {
       setSaveState("error");
-      failSave(apiErrorText(err, t, t("couldNotSaveDates")));
-    } finally {
-      setPending(false);
+      failSave(failures.join(" "));
     }
+    setPending(false);
   }
 
   return (
@@ -276,8 +291,12 @@ function DatesForm({
       onSubmit={submit}
       pending={pending}
       dirty={dirty}
+      disabled={rest.part.invalid}
       error={saveError}
-      onDiscard={() => setEditing(UNEDITED)}
+      onDiscard={() => {
+        setEditing(UNEDITED);
+        rest.part.discard();
+      }}
     >
       {groupByDay(moments, placed).map(({ day, moments: rows }) => (
         <AnnotatedSection
@@ -335,6 +354,7 @@ function DatesForm({
           </RowGroup>
         </AnnotatedSection>
       ))}
+      {access.judging && <JudgingRestSection state={rest} />}
       {access.event && (
         <AnnotatedSection title={t("countdownTitle")}>
           <RowGroup>
