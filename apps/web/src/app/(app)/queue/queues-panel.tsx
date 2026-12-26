@@ -36,6 +36,7 @@ import {
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { QueueDrawResult } from "./queue-draw-result";
+import { QueuePlacesHint } from "./queue-places-hint";
 import { QueueAdvice, useQueuePlan } from "./queue-plan";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
@@ -160,6 +161,7 @@ export function QueuesPanel({
 
   return (
     <div className="space-y-(--page-section-gap)">
+      {canAdmin && <QueuePlacesHint judged={groups.some((queue) => queue.evaluationStarted)} />}
       {draw && <QueueDrawResult draw={draw} onChanged={load} />}
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard

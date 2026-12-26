@@ -42,9 +42,15 @@ const planWith = (over: Partial<typeof planned> = {}, last: object | null = null
   last,
 });
 
-const open = async (canAdmin = true, canRedraw = true, over: object = {}) => {
+const open = async (
+  canAdmin = true,
+  canRedraw = true,
+  over: object = {},
+  startsAt: string | null = "2020-01-10T09:00:00Z",
+) => {
   screen.net.reply("GET /api/queue/groups", { groups: [queue] });
   screen.net.reply("GET /api/queue/draw", { canRedraw, plan: planWith(), draw, ...over });
+  screen.net.reply("GET /api/queue/settings", { schedule_start_at: startsAt });
   await screen.open(<QueuesPanel canAdmin={canAdmin} revision={0} />);
   await screen.shows("Accesibilidad");
 };
@@ -92,6 +98,32 @@ describe("the result of the draw (H29)", () => {
     await open(false);
     expect(screen.has("button", text("queueDrawAgain"))).toBe(false);
     expect(screen.net.requests("GET /api/queue/draw")).toHaveLength(0);
+  });
+});
+
+describe("when the teams will see their places (H38)", () => {
+  const day = 24 * 60 * 60_000;
+  const early = text("queuePlacesShownAt").split("{")[0]!;
+
+  it("gives the hour before the judging starts", async () => {
+    await open(true, true, {}, new Date(Date.now() + day).toISOString());
+    await screen.shows(early);
+    expect(pageText()).not.toContain(text("queuePlacesShownAtFirstCall"));
+  });
+
+  it("says that the first call shows them when there is no hour", async () => {
+    await open(true, true, {}, null);
+    await screen.shows(text("queuePlacesShownAtFirstCall"));
+    expect(pageText()).not.toContain(early);
+  });
+
+  it("says nothing once they are shown", async () => {
+    await open();
+    await screen.until(() =>
+      expect(screen.net.requests("GET /api/queue/settings")).toHaveLength(1),
+    );
+    expect(pageText()).not.toContain(early);
+    expect(pageText()).not.toContain(text("queuePlacesShownAtFirstCall"));
   });
 });
 
