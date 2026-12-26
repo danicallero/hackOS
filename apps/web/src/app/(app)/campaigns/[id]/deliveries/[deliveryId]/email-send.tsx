@@ -1,31 +1,40 @@
 "use client";
 
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
+import { apiReasonText } from "@/lib/api-error-text";
 import { deliveryProblemText } from "@/lib/campaign-delivery-copy";
-import { recipientsKey } from "@/lib/campaign-sends";
+import { failedSchedule } from "@/lib/campaign-schedule";
+import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { expireServerStatePrefix } from "@/lib/server-state";
-import { SendReview } from "./send-review";
+import type { SendMoment } from "./send-review";
 
 /** Only for an approved email: nothing leaves without somebody seeing who gets it (H52). */
 export function EmailSend({
   delivery,
-  onStale,
+  onReview,
 }: {
   delivery: CampaignDeliveryDetail;
-  onStale: () => void;
+  onReview: (moment: SendMoment) => void;
 }) {
-  const { t } = useLocale();
-  const [reviewing, setReviewing] = useState(false);
+  const { t, language } = useLocale();
   const { problems } = delivery;
+  const failure = failedSchedule(delivery);
   return (
     <PageSection prominent title={t("campaignSend")}>
       <div className="space-y-4">
+        {failure && (
+          <ContextualError
+            title={t("campaignScheduleFailed", {
+              date: formatEventDate(failure.schedule.at, language, "dateTime"),
+            })}
+            message={apiReasonText(failure.error, t) ?? t("campaignScheduleFailedHint")}
+          />
+        )}
         {problems.length > 0 ? (
           <ContextualError
             title={t("campaignSendBlocked")}
@@ -42,21 +51,22 @@ export function EmailSend({
         ) : (
           <p className="text-sm text-muted-foreground text-pretty">{t("campaignSendHint")}</p>
         )}
-        <Button
-          type="button"
-          disabled={problems.length > 0}
-          onClick={() => {
-            expireServerStatePrefix(recipientsKey(delivery.id));
-            setReviewing(true);
-          }}
-        >
-          <PaperPlaneTiltIcon aria-hidden="true" />
-          {t("campaignSendReview")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={problems.length > 0} onClick={() => onReview("now")}>
+            <PaperPlaneTiltIcon aria-hidden="true" />
+            {t("campaignSendReview")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={problems.length > 0}
+            onClick={() => onReview("later")}
+          >
+            <ClockIcon aria-hidden="true" />
+            {t("campaignSchedule")}
+          </Button>
+        </div>
       </div>
-      {reviewing && (
-        <SendReview delivery={delivery} onClose={() => setReviewing(false)} onStale={onStale} />
-      )}
     </PageSection>
   );
 }

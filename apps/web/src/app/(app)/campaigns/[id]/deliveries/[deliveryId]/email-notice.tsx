@@ -1,7 +1,13 @@
 "use client";
 
-import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import type {
+  Campaign,
+  CampaignDeliveryDetail,
+  CampaignScheduledSend,
+} from "@hackos/shared/campaigns";
 import { approverName } from "@/lib/campaign-delivery-copy";
+import { authorName } from "@/lib/campaign-pieces";
+import { waitingSchedule } from "@/lib/campaign-schedule";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCampaignStatus } from "../../../use-campaign-status";
@@ -21,6 +27,8 @@ interface NoticeProps {
   /** Leaves the text as it is saved, after asking if something would be lost. */
   onDiscard: () => void;
   onSeeTheirs: () => void;
+  canSchedule: boolean;
+  onReschedule: () => void;
 }
 
 /** The one thing that decides what can be done now, with every way out beside it. */
@@ -28,6 +36,8 @@ export function EmailNotice({ campaign, ...props }: NoticeProps & { campaign: Ca
   if (campaign.status === "archived") return <Archived campaign={campaign} {...props} />;
   if (props.delivery.status === "canceled") return <Canceled {...props} />;
   if (props.delivery.send) return <Sent {...props} />;
+  const waiting = waitingSchedule(props.delivery);
+  if (waiting) return <Scheduled {...props} waiting={waiting} />;
   if (props.draft.conflict) return <Conflict {...props} />;
   if (props.delivery.status === "approved") return <Approved {...props} />;
   return null;
@@ -84,6 +94,37 @@ function Closed({
       })}
     >
       {t(draft.dirty ? "campaignEmailCanceledUnsaved" : hint)}
+    </CampaignNotice>
+  );
+}
+
+function Scheduled({
+  draft,
+  actions,
+  canSchedule,
+  onReschedule,
+  waiting,
+}: NoticeProps & { waiting: CampaignScheduledSend }) {
+  const { t, language } = useLocale();
+  return (
+    <CampaignNotice
+      title={t("campaignGoesOut", {
+        date: formatEventDate(waiting.schedule.at, language, "dateTime"),
+      })}
+      urgent={draft.dirty}
+      actions={when(
+        canSchedule,
+        { label: t("campaignReschedule"), onClick: onReschedule },
+        {
+          label: t("campaignUnschedule"),
+          loading: actions.pending === "unschedule",
+          onClick: () => void actions.unschedule(waiting),
+        },
+      )}
+    >
+      {t(draft.dirty ? "campaignScheduledUnsaved" : "campaignScheduledHint", {
+        name: authorName(waiting.author, t),
+      })}
     </CampaignNotice>
   );
 }

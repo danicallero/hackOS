@@ -14,8 +14,11 @@ import {
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
 import { standingProblems } from "@/lib/campaign-deliveries";
+import { waitingSchedule } from "@/lib/campaign-schedule";
+import { recipientsKey } from "@/lib/campaign-sends";
 import { campaignName } from "@/lib/campaigns";
 import { LANGS, useLocale } from "@/lib/i18n";
+import { expireServerStatePrefix } from "@/lib/server-state";
 import { useCan } from "@/lib/session";
 import { CancelDeliveryModal } from "../../cancel-delivery-modal";
 import { DeliveryFiles } from "./delivery-files";
@@ -29,8 +32,10 @@ import { EmailSend } from "./email-send";
 import { EmailTestPanel } from "./email-test-panel";
 import { OtherVersionPanel } from "./other-version-panel";
 import { SendProgress } from "./send-progress";
+import { type SendMoment, SendReview } from "./send-review";
 import { useEmailActions } from "./use-email-actions";
 import { useEmailDraft } from "./use-email-draft";
+import { useScheduleWatch } from "./use-schedule-watch";
 
 /** What this person can do with the email as it is now. */
 function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopened: boolean) {
@@ -38,17 +43,20 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
   const mayApprove = useCan(CAPABILITIES.CAMPAIGNS_APPROVE);
   const maySend = useCan(CAPABILITIES.CAMPAIGNS_SEND);
   const isActive = campaign.status === "active";
-  const isOpen = isActive && delivery.status !== "canceled" && !delivery.send;
+  const isUnsent = isActive && delivery.status !== "canceled" && !delivery.send;
+  const isWaiting = waitingSchedule(delivery) !== null;
+  const isOpen = isUnsent && !isWaiting;
   const isLocked = delivery.status === "approved" && !reopened;
   return {
     canWrite,
     canApprove: mayApprove && isOpen,
     canCancel: canWrite && isOpen,
-    canTest: canWrite && isOpen,
+    canTest: canWrite && isUnsent,
     canSend: maySend && isOpen && isLocked,
+    canSchedule: maySend && isUnsent && isWaiting,
     canSeeSend: maySend && delivery.send !== null,
     canStop: maySend && isActive,
-    isOpen,
+    isUnsent,
     readOnly: !canWrite || !isOpen || isLocked,
   };
 }
@@ -78,10 +86,17 @@ export function EmailEditor({
   const [seeingTheirs, setSeeingTheirs] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [reviewing, setReviewing] = useState<SendMoment | null>(null);
+  useScheduleWatch(delivery, onStale);
   const access = useAccess(campaign, delivery, reopened);
   const { readOnly } = access;
   const problems = standingProblems(delivery, draft.content);
   const canSave = !readOnly && !draft.conflict && draft.fits;
+
+  function review(moment: SendMoment) {
+    expireServerStatePrefix(recipientsKey(delivery.id));
+    setReviewing(moment);
+  }
 
   async function discard() {
     if (!(await confirmDiscardUnsavedChanges(draft.dirty))) return;
@@ -123,6 +138,8 @@ export function EmailEditor({
           onReopen={() => setReopenedRevision(delivery.revision)}
           onDiscard={() => void discard()}
           onSeeTheirs={() => setSeeingTheirs(true)}
+          canSchedule={access.canSchedule}
+          onReschedule={() => review("later")}
         />
         {access.canSeeSend && <SendProgress delivery={delivery} canStop={access.canStop} />}
         {actions.failure && !draft.conflict && <ContextualError message={actions.failure} />}
@@ -147,7 +164,7 @@ export function EmailEditor({
           campaignId={campaign.id}
           audience={draft.content.audience}
           problems={problems}
-          showsReach={access.isOpen}
+          showsReach={access.isUnsent}
           onChange={readOnly ? undefined : draft.aimAt}
         />
         <ContextualSaveBar
@@ -176,7 +193,15 @@ export function EmailEditor({
       {access.canApprove && delivery.status === "draft" && (
         <EmailApproval delivery={delivery} draft={draft} actions={actions} />
       )}
-      {access.canSend && <EmailSend delivery={delivery} onStale={onStale} />}
+      {access.canSend && <EmailSend delivery={delivery} onReview={review} />}
+      {reviewing && (access.canSend || access.canSchedule) && (
+        <SendReview
+          delivery={delivery}
+          moment={reviewing}
+          onClose={() => setReviewing(null)}
+          onStale={onStale}
+        />
+      )}
       {access.canTest && (
         <EmailTestPanel
           delivery={delivery}

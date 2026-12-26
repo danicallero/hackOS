@@ -1032,6 +1032,12 @@ it, so saving over someone else's edit keeps what only the other person wrote.
   answers that it changed, the list is read again and the person confirms the new one.
 - **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
   waits. Sending the same thing again starts from a copy, which keeps the audience.
+- **Schedule** asks for the day and time on the event's clock and confirms the number in the same way.
+  Until its time the email only reads, the page and the list say when it goes out, and whoever has
+  `campaigns:send` can change the time or cancel the schedule. When the time comes the page reads the
+  delivery again. If it did not go out, the page says why and offers to send or schedule it again.
+- **Results** show what the mail service reported about the accepted messages. Without reports the
+  page says so instead of showing zeros.
 
 ## Concurrency and retries
 

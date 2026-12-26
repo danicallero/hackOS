@@ -1,6 +1,10 @@
 "use client";
 
-import type { CampaignDeliveryDetail, CampaignRecipientPage } from "@hackos/shared/campaigns";
+import type {
+  CampaignDeliveryDetail,
+  CampaignRecipientPage,
+  CampaignSchedule,
+} from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -15,24 +19,37 @@ import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { storeDelivery } from "@/lib/campaign-deliveries";
 import { authorName } from "@/lib/campaign-pieces";
+import { readSchedule, waitingSchedule } from "@/lib/campaign-schedule";
 import { RECIPIENT_PAGE_SIZE, recipientsKey, sendKey, sendsApi } from "@/lib/campaign-sends";
+import { formatEventDate, toDatetimeLocal } from "@/lib/datetime";
+import { useEventTimeZone } from "@/lib/event-time";
 import { languageName, useLocale } from "@/lib/i18n";
 import { writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { LeftOut } from "./left-out";
+import { ScheduleField } from "./schedule-field";
 import { CHANGED_ELSEWHERE } from "./use-email-actions";
 
-/** Who gets it right now, and the button that says to how many: the API sends to no other number. */
+export type SendMoment = "now" | "later";
+
+/** Who gets it right now, and the button that says to how many: the API takes no other number. */
 export function SendReview({
   delivery,
+  moment,
   onClose,
   onStale,
 }: {
   delivery: CampaignDeliveryDetail;
+  moment: SendMoment;
   onClose: () => void;
   onStale: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
+  const zone = useEventTimeZone();
+  const isLater = moment === "later";
+  const waiting = waitingSchedule(delivery);
+  const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule.at ?? null));
+  const { schedule, problem } = readSchedule(written, zone, t);
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -43,21 +60,39 @@ export function SendReview({
   const [seen, setSeen] = useState<CampaignRecipientPage | null>(null);
   if (page.data && page.data !== seen) setSeen(page.data);
   const total = seen?.total ?? 0;
+  const canConfirm = total > 0 && page.error === null && (!isLater || schedule !== null);
+  const failed = t(isLater ? "couldNotScheduleCampaignSend" : "couldNotStartCampaignSend");
+  const confirmLabel =
+    total === 0
+      ? t(isLater ? "campaignSchedule" : "send")
+      : t(isLater ? "campaignScheduleTo" : "campaignSendTo", { count: total });
   // Two people can have the same name, and the API gives no other way to tell them apart.
   const people = (page.data?.items ?? []).map((person, index) => ({
     person,
     position: offset + index,
   }));
 
-  async function send() {
-    if (pending || total === 0) return;
+  async function start() {
+    const send = await sendsApi.start(delivery, total);
+    writeServerState(sendKey(delivery.id), send);
+    storeDelivery({ ...delivery, send: { status: send.status, startedAt: send.startedAt } });
+    toast.success(t("campaignSendStarted"), { compactTitle: t("campaignSend") });
+  }
+
+  async function putOff(chosen: CampaignSchedule) {
+    const scheduledSend = await sendsApi.schedule(delivery, total, chosen);
+    storeDelivery({ ...delivery, scheduledSend });
+    const date = formatEventDate(scheduledSend.schedule.at, language, "dateTime");
+    toast.success(t("campaignGoesOut", { date }), { compactTitle: t("campaignSchedule") });
+  }
+
+  async function confirm() {
+    if (pending || !canConfirm) return;
     setPending(true);
     setFailure(null);
     try {
-      const send = await sendsApi.start(delivery, total);
-      writeServerState(sendKey(delivery.id), send);
-      storeDelivery({ ...delivery, send: { status: send.status, startedAt: send.startedAt } });
-      toast.success(t("campaignSendStarted"), { compactTitle: t("campaignSend") });
+      if (!isLater) await start();
+      else if (schedule) await putOff(schedule);
       onClose();
     } catch (error) {
       const reason = apiErrorReason(error);
@@ -65,7 +100,10 @@ export function SendReview({
         reason === ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED ||
         CHANGED_ELSEWHERE.includes(reason)
       ) {
-        toast.error(apiErrorText(error, t, t("couldNotStartCampaignSend")), t("campaignSend"));
+        toast.error(
+          apiErrorText(error, t, failed),
+          t(isLater ? "campaignSchedule" : "campaignSend"),
+        );
         onStale();
         onClose();
         return;
@@ -86,8 +124,8 @@ export function SendReview({
       onOpenChange={(open) => !open && onClose()}
       pending={pending}
       size="lg"
-      title={t("campaignSendTitle", { name: delivery.name })}
-      description={t("campaignSendDesc")}
+      title={t(isLater ? "campaignScheduleTitle" : "campaignSendTitle", { name: delivery.name })}
+      description={isLater ? undefined : t("campaignSendDesc")}
       footer={
         <>
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
@@ -96,17 +134,23 @@ export function SendReview({
           <Button
             type="button"
             loading={pending}
-            disabled={total === 0 || page.error !== null}
-            onClick={() => void send()}
+            disabled={!canConfirm}
+            onClick={() => void confirm()}
           >
-            {total > 0 ? t("campaignSendTo", { count: total }) : t("send")}
+            {confirmLabel}
           </Button>
         </>
       }
     >
       <div className="space-y-(--page-section-gap)">
-        {failure !== null && (
-          <ContextualError message={apiErrorText(failure, t, t("couldNotStartCampaignSend"))} />
+        {failure !== null && <ContextualError message={apiErrorText(failure, t, failed)} />}
+        {isLater && (
+          <ScheduleField
+            value={written}
+            onChange={setWritten}
+            problem={problem}
+            hint={t("campaignScheduleHint")}
+          />
         )}
         {page.error !== null && (
           <ContextualError

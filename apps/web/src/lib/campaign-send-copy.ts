@@ -1,4 +1,8 @@
-import type { CampaignSend, CampaignSendStatus } from "@hackos/shared/campaigns";
+import type {
+  CampaignSend,
+  CampaignSendResults,
+  CampaignSendStatus,
+} from "@hackos/shared/campaigns";
 import type { MessageKey } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
 
@@ -15,3 +19,13 @@ export const SEND_COUNTS = [
   ["unconfirmed", "campaignSendUnconfirmed"],
   ["failed", "campaignSendFailed"],
 ] as const satisfies readonly (readonly [keyof CampaignSend, MessageKey])[];
+
+/** What the mail service said afterwards about the ones it accepted, each person once. */
+export const SEND_RESULTS = [
+  ["delivered", "campaignResultDelivered"],
+  ["bouncedTemporary", "campaignResultBouncedTemporary"],
+  ["bouncedPermanent", "campaignResultBouncedPermanent"],
+  ["rejected", "campaignResultRejected"],
+  ["complained", "campaignResultComplained"],
+  ["unreported", "campaignResultUnreported"],
+] as const satisfies readonly (readonly [keyof CampaignSendResults, MessageKey])[];

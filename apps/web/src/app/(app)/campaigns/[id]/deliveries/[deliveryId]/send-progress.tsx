@@ -20,6 +20,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { LeftOut } from "./left-out";
+import { SendResults } from "./send-results";
 
 export const PROGRESS_EVERY_MS = 5_000;
 
@@ -120,6 +121,7 @@ export function SendProgress({
               <p className="type-meta text-pretty">{t("campaignSendUnconfirmedHint")}</p>
             )}
           </div>
+          {!isSending || send.results ? <SendResults results={send.results} /> : null}
           <LeftOut
             title={t(isSending ? "campaignLeftOut" : "campaignLeftOutDone")}
             counts={send.leftOut}

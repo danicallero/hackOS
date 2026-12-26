@@ -65,6 +65,7 @@ export function delivery(
     email,
     audience,
     send: null,
+    scheduledSend: null,
     problems: [],
     ...changes,
   };
