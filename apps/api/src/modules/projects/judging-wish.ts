@@ -48,10 +48,7 @@ export async function readJudgingWishes(db: Queryable, repoIds: number[]) {
   const { starts_at: startsAt, opens_at: opensAt, event } = rows[0]!;
   const { rows: placed } = await db.query<{ repo_id: number }>(HAS_PLACE_SQL, [repoIds]);
   const drawnIds = new Set(placed.map((row) => row.repo_id));
-  const hoursOf = await readTeamHours(
-    db,
-    repoIds.filter((id) => !drawnIds.has(id)),
-  );
+  const hoursOf = await readTeamHours(db, repoIds);
   return (
     repoId: number,
     project: { eventKey: string; editionOpen: boolean; ownMember: boolean },
@@ -64,7 +61,7 @@ export async function readJudgingWishes(db: Queryable, repoIds: number[]) {
       drawn,
       opensAt: waits?.toISOString() ?? null,
       several: (hours?.queues ?? 0) > 1,
-      ...clockOf(startsAt, hours?.firstWithin),
+      ...clockOf(startsAt, drawn ? undefined : hours?.firstWithin),
     };
   };
 }

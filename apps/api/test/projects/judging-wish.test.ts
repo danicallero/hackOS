@@ -271,7 +271,11 @@ describe("the judging time a team asks for", () => {
 
   it("closes with the draw, for the team and for staff, and opens if the queue is cleared", async () => {
     await queued("waiting");
-    expect(await wishView()).toMatchObject({ canEdit: false, drawn: true });
+    expect(await wishView()).toMatchObject({ canEdit: false, drawn: true, several: false });
+    // With its places, the team has real times; only which presentation it asked for is left.
+    await challengeWith(12);
+    await enter(await createChallenge("Otro"), [repoId]);
+    expect(await wishView()).toMatchObject({ several: true, times: null, allBefore: null });
     const editor = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
     const byStaff = await app.inject({
       method: "PATCH",
