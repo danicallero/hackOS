@@ -1,0 +1,107 @@
+import {
+  CAMPAIGN_AUDIENCE_MAX_IDS,
+  CAMPAIGN_AUDIENCE_VERSION,
+  type CampaignAudience,
+  type CampaignAudienceCount,
+  type CampaignAudienceGroup,
+  type CampaignAudienceOptions,
+  campaignAudienceSchema,
+} from "@hackos/shared/campaign-audience";
+import { api } from "@/lib/api";
+import type { ServerStateKey } from "@/lib/server-state";
+
+export type AudienceGroupType = CampaignAudienceGroup["type"];
+export type AudienceSide = "include" | "exclude";
+
+export const AUDIENCE_GROUP_TYPES: readonly AudienceGroupType[] = [
+  "attendance",
+  "application",
+  "role",
+  "sponsor_company",
+  "checked_in",
+];
+
+export const NEW_AUDIENCE: CampaignAudience = {
+  version: CAMPAIGN_AUDIENCE_VERSION,
+  include: [],
+  exclude: [],
+};
+
+const NEW_GROUP: Record<AudienceGroupType, CampaignAudienceGroup> = {
+  attendance: { type: "attendance", kinds: [] },
+  application: { type: "application", applicationIds: [], statuses: [] },
+  role: { type: "role", roleIds: [] },
+  sponsor_company: { type: "sponsor_company" },
+  checked_in: { type: "checked_in" },
+};
+
+export const newGroup = (type: AudienceGroupType): CampaignAudienceGroup => ({
+  ...NEW_GROUP[type],
+});
+
+/** Each list a person has to choose from in a group. */
+function choicesOf(group: CampaignAudienceGroup): readonly (readonly (string | number)[])[] {
+  switch (group.type) {
+    case "attendance":
+      return [group.kinds];
+    case "application":
+      return [group.applicationIds, group.statuses];
+    case "role":
+      return [group.roleIds];
+    default:
+      return [];
+  }
+}
+
+export type GroupFlaw = "empty" | "too_many";
+
+export function groupFlaw(group: CampaignAudienceGroup): GroupFlaw | null {
+  const lengths = choicesOf(group).map(({ length }) => length);
+  if (lengths.includes(0)) return "empty";
+  return lengths.some((length) => length > CAMPAIGN_AUDIENCE_MAX_IDS) ? "too_many" : null;
+}
+
+/** Whether the API would store it. Null is an email that nobody has chosen an audience for. */
+export const audienceFits = (audience: CampaignAudience | null): boolean =>
+  audience === null || campaignAudienceSchema.safeParse(audience).success;
+
+/** With nothing chosen it is no audience at all, which is never everyone. */
+export const audienceOrNone = (audience: CampaignAudience): CampaignAudience | null =>
+  audience.include.length + audience.exclude.length + (audience.languages?.length ?? 0) > 0
+    ? audience
+    : null;
+
+// The database gives the keys back in its own order, and the order of a choice means nothing.
+const comparable = (audience: CampaignAudience | null) =>
+  audience && [
+    ...[audience.include, audience.exclude].map((groups) =>
+      groups.map((group) => [group.type, ...choicesOf(group).map((list) => [...list].sort())]),
+    ),
+    [...(audience.languages ?? [])].sort(),
+  ];
+
+export const sameAudience = (
+  left: CampaignAudience | null,
+  right: CampaignAudience | null,
+): boolean => JSON.stringify(comparable(left)) === JSON.stringify(comparable(right));
+
+export const audienceOptionsKey = (campaignId: number): ServerStateKey => [
+  "campaigns",
+  "audience-options",
+  campaignId,
+];
+export const audienceCountKey = (campaignId: number, audience: string): ServerStateKey => [
+  "campaigns",
+  "audience-count",
+  campaignId,
+  audience,
+];
+
+export const audienceApi = {
+  options: (campaignId: number, signal: AbortSignal) =>
+    api.get<CampaignAudienceOptions>(`/api/campaigns/${campaignId}/audience/options`, { signal }),
+  count: (campaignId: number, audience: CampaignAudience, signal: AbortSignal) =>
+    api.post<CampaignAudienceCount>(`/api/campaigns/${campaignId}/audience/count`, audience, {
+      signal,
+    }),
+};

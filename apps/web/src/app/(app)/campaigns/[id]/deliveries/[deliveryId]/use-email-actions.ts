@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
+import { audienceFits } from "@/lib/campaign-audience";
 import {
   deliveriesApi,
   type EmailDraftContent,
@@ -20,11 +21,12 @@ import type { EmailDraft } from "./use-email-draft";
 type Action = "save" | "approve" | "withdraw" | "copy";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
-const CHANGED_ELSEWHERE: readonly (string | null)[] = [
+export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_ARCHIVED,
   ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED,
   ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,
   ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
+  ERROR_REASONS.CAMPAIGN_DELIVERY_SENT,
 ];
 
 const FAILED: Record<Action, MessageKey> = {
@@ -108,10 +110,14 @@ export function useEmailActions(
         delivery.name,
         content.files,
       );
-      const changes = emailChanges({ email: {}, files: content.files }, content);
-      const created = changes.email
-        ? await deliveriesApi.save(copy.current, copy.current.revision, changes)
-        : copy.current;
+      const changes = emailChanges(
+        { email: {}, files: content.files, audience: null },
+        audienceFits(content.audience) ? content : { ...content, audience: null },
+      );
+      const created =
+        Object.keys(changes).length > 0
+          ? await deliveriesApi.save(copy.current, copy.current.revision, changes)
+          : copy.current;
       done(created, "campaignEmailCreated", "campaignEmailCopy");
       // The text is in the copy: leaving must not ask about unsaved changes.
       flushSync(() => draft.startFrom(delivery));

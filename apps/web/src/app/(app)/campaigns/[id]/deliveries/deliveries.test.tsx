@@ -1,9 +1,6 @@
 import type {
-  Campaign,
   CampaignAsset,
   CampaignDeliveryDetail,
-  CampaignEmail,
-  CampaignEmailContent,
   CampaignEmailPreview,
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -19,6 +16,16 @@ import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { PREVIEW_PAUSE_MS } from "./[deliveryId]/use-email-preview";
+import {
+  approved,
+  audience,
+  campaign,
+  delivery,
+  image,
+  listOf,
+  refusal,
+  text,
+} from "./delivery-test-data";
 
 const view = vi.hoisted(() => ({
   caps: new Set<string>(),
@@ -39,72 +46,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 vi.mock("@/lib/session", () => ({
   useCan: (capability: string) => view.caps.has(capability),
+  useMe: () => ({ email: "alba@example.com" }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
-const at = "2026-12-01T10:00:00.000Z";
 const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE } = CAPABILITIES;
-
-const text = (changes: Partial<CampaignEmailContent> = {}): CampaignEmailContent => ({
-  subject: "Doors open",
-  preheader: null,
-  format: "markdown",
-  body: "See you there",
-  ...changes,
-});
-
-const campaign = (status: Campaign["status"] = "active"): Campaign => ({
-  id: 7,
-  name: "Launch",
-  objective: null,
-  status,
-  createdAt: at,
-  updatedAt: at,
-});
-
-const image = (id: number, changes: Partial<CampaignAsset> = {}) =>
-  ({
-    id,
-    campaignId: 7,
-    kind: "image",
-    origin: "uploaded",
-    madeFrom: null,
-    mimeType: "image/png",
-    fileName: `poster-${id}.png`,
-    status: "active",
-    ...changes,
-  }) as CampaignAsset;
-
-function delivery(
-  email: CampaignEmail = { en: text() },
-  changes: Partial<CampaignDeliveryDetail> = {},
-): CampaignDeliveryDetail {
-  return {
-    id: 5,
-    campaignId: 7,
-    kind: "email",
-    name: "Welcome",
-    status: "draft",
-    revision: 3,
-    author: { name: "Alba", surname: "Rey" },
-    approval: null,
-    createdAt: at,
-    updatedAt: at,
-    items: [],
-    email,
-    problems: [],
-    ...changes,
-  };
-}
-
-const approved = (email?: CampaignEmail, changes: Partial<CampaignDeliveryDetail> = {}) =>
-  delivery(email, {
-    status: "approved",
-    revision: 4,
-    approval: { by: { name: "Noa", surname: "Lago" }, at },
-    ...changes,
-  });
 
 const page = (changes: Partial<CampaignEmailPreview> = {}): CampaignEmailPreview => ({
   language: "en",
@@ -115,9 +62,6 @@ const page = (changes: Partial<CampaignEmailPreview> = {}): CampaignEmailPreview
   images: [],
   ...changes,
 });
-
-const listOf = <Item,>(...items: Item[]) => ({ items, total: items.length });
-const refusal = (code: string, status = 409) => new ApiError(status, "conflict", "raw", { code });
 
 /** What the API holds; a test changes it to be someone else working at the same time. */
 const stored = {
@@ -152,6 +96,7 @@ function answer(path: string): unknown {
   if (path.endsWith("/deliveries")) return stored.deliveries;
   if (path.endsWith("/deliveries/5")) return stored.delivery;
   if (path.endsWith("/assets")) return stored.assets;
+  if (path.endsWith("/audience/options")) return { applications: [], roles: [] };
   return stored.campaign;
 }
 
@@ -184,6 +129,7 @@ beforeEach(() => {
   get.mockImplementation((async (path: string) => answer(path)) as typeof api.get);
   answerPost = () => stored.delivery;
   post.mockImplementation((async (path: string, body?: unknown) => {
+    if (path.endsWith("/audience/count")) return new Promise(() => {});
     if (!path.endsWith("/email-preview")) return answerPost(path, body);
     if (stored.preview instanceof ApiError) throw stored.preview;
     return { ...stored.preview, language: (body as { language: string }).language };
@@ -464,7 +410,7 @@ describe("an email that changes while someone writes (#1420)", () => {
     expect(posts("/deliveries")).toHaveLength(1);
     expect(lastPatch()).toEqual([
       "/api/campaigns/7/deliveries/9",
-      { basedOn: 1, email: { en: text({ subject: "Mine" }) } },
+      { basedOn: 1, email: { en: text({ subject: "Mine" }) }, audience },
     ]);
     expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/9");
     hides("unsavedChanges");

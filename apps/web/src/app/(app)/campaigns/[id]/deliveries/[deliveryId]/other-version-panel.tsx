@@ -6,6 +6,7 @@ import { PageSection } from "@/components/common/page-section";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { DeliveryFiles } from "./delivery-files";
+import { EmailAudience } from "./email-audience";
 import { EmailContent } from "./email-content";
 
 /** What someone else saved, beside the text of whoever is still writing. */
@@ -42,6 +43,12 @@ export function OtherVersionPanel({
           title={t("campaignEmailImages")}
           files={delivery.items.map(({ asset }) => asset)}
           problems={delivery.problems}
+        />
+        <EmailAudience
+          campaignId={delivery.campaignId}
+          audience={delivery.audience ?? null}
+          problems={delivery.problems}
+          showsReach={false}
         />
       </div>
     </SidePanelEditor>

@@ -3,7 +3,7 @@
 import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { approverName } from "@/lib/campaign-delivery-copy";
 import { formatEventDate } from "@/lib/datetime";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCampaignStatus } from "../../../use-campaign-status";
 import { CampaignNotice, type NoticeAction } from "../../campaign-notice";
 import type { EmailActions } from "./use-email-actions";
@@ -27,6 +27,7 @@ interface NoticeProps {
 export function EmailNotice({ campaign, ...props }: NoticeProps & { campaign: Campaign }) {
   if (campaign.status === "archived") return <Archived campaign={campaign} {...props} />;
   if (props.delivery.status === "canceled") return <Canceled {...props} />;
+  if (props.delivery.send) return <Sent {...props} />;
   if (props.draft.conflict) return <Conflict {...props} />;
   if (props.delivery.status === "approved") return <Approved {...props} />;
   return null;
@@ -55,11 +56,26 @@ function Archived({ campaign, draft, actions, canWrite }: NoticeProps & { campai
   );
 }
 
-function Canceled({ draft, actions, canWrite }: NoticeProps) {
+const Canceled = (props: NoticeProps) => (
+  <Closed {...props} title="campaignEmailIsCanceled" hint="campaignEmailCanceledHint" />
+);
+
+const Sent = (props: NoticeProps) => (
+  <Closed {...props} title="campaignEmailWasSent" hint="campaignEmailWasSentHint" />
+);
+
+/** Nothing reopens it, so the way on is another email with its content. */
+function Closed({
+  draft,
+  actions,
+  canWrite,
+  title,
+  hint,
+}: NoticeProps & { title: MessageKey; hint: MessageKey }) {
   const { t } = useLocale();
   return (
     <CampaignNotice
-      title={t("campaignEmailIsCanceled")}
+      title={t(title)}
       urgent={draft.dirty}
       actions={when(canWrite, {
         label: t("campaignEmailCopy"),
@@ -67,7 +83,7 @@ function Canceled({ draft, actions, canWrite }: NoticeProps) {
         onClick: () => void actions.copyToNew(),
       })}
     >
-      {t(draft.dirty ? "campaignEmailCanceledUnsaved" : "campaignEmailCanceledHint")}
+      {t(draft.dirty ? "campaignEmailCanceledUnsaved" : hint)}
     </CampaignNotice>
   );
 }

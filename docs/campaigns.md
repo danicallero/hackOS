@@ -874,9 +874,9 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
 ### Editor of an email
 
 `/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
-share and the preview. A social delivery only shows its files there. Saves send only the
-languages the person changed, so saving over someone else's edit keeps the languages that only
-the other person wrote.
+share and the preview. A social delivery only shows its files there. Under it goes who
+receives it. Saves send only the languages the person changed, and the audience if they changed
+it, so saving over someone else's edit keeps what only the other person wrote.
 
 - **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
   approval or the name changed just asks to save again. A canceled email cannot be saved, so
@@ -893,6 +893,19 @@ the other person wrote.
   their own route and writes them in the page.
 - **Dark** shows the email's own dark colors, by replacing its two `color-scheme` rules
   (`campaign-email-page.ts`). It does not imitate mail apps that change the colors by themselves.
+
+### Sending from the web
+
+- **Recipients** are part of the draft of the email. A group without values, or an audience that
+  only excludes, stays on screen and cannot be saved. The page shows the ranges of
+  `audience/count` two seconds after the last change.
+- **Send test** uses what is saved and says so when there is something unsaved. It starts with the
+  person's own address, and names the addresses that the API refuses by position.
+- **Review and send** appears for `campaigns:send` once the email is approved and nobody is editing
+  it. The button says the exact number, and that number is what it sends as `recipients`. If the API
+  answers that it changed, the list is read again and the person confirms the new one.
+- **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
+  waits. Sending the same thing again starts from a copy, which keeps the audience.
 
 ## Concurrency and retries
 

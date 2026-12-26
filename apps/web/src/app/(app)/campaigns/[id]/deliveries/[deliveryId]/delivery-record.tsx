@@ -3,7 +3,7 @@
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
   type Campaign,
-  type CampaignDelivery,
+  type CampaignDeliveryDetail,
 } from "@hackos/shared/campaigns";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/common/back-link";
@@ -13,6 +13,7 @@ import { RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { approverName, DELIVERY_KIND, DELIVERY_STATUS } from "@/lib/campaign-delivery-copy";
 import { authorName } from "@/lib/campaign-pieces";
+import { SEND_STATUS } from "@/lib/campaign-send-copy";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
@@ -24,14 +25,16 @@ export function DeliveryRecord({
   children,
 }: {
   campaign: Campaign;
-  delivery: CampaignDelivery;
+  delivery: CampaignDeliveryDetail;
   actions?: ReactNode;
   /** Absent when the name can only be read. */
   onRename?: (name: string) => Promise<void>;
   children: ReactNode;
 }) {
   const { t, language } = useLocale();
-  const { tone, label } = DELIVERY_STATUS[delivery.status];
+  const { tone, label } = delivery.send
+    ? SEND_STATUS[delivery.send.status]
+    : DELIVERY_STATUS[delivery.status];
   const { approval } = delivery;
   const date = (at: string) => formatEventDate(at, language, "dateTime");
   return (

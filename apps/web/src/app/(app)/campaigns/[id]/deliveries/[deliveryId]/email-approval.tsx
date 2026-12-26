@@ -10,10 +10,12 @@ import type { EmailDraft } from "./use-email-draft";
 
 function blockedKey(delivery: CampaignDeliveryDetail, draft: EmailDraft) {
   if (draft.dirty) return "campaignEmailApproveSaveFirst";
-  if (delivery.problems.some(({ reason }) => reason === "empty")) {
-    return "campaignDeliveryProblem_empty";
+  const reasons = delivery.problems.map(({ reason }) => reason);
+  if (reasons.includes("empty")) return "campaignDeliveryProblem_empty";
+  if (reasons.length === 1 && reasons[0] === "audience_missing") {
+    return "campaignDeliveryProblem_audience_missing";
   }
-  return delivery.problems.length > 0 ? "campaignEmailApproveFixFirst" : null;
+  return reasons.length > 0 ? "campaignEmailApproveFixFirst" : null;
 }
 
 /** After the preview, because what is approved is what is on screen, in that exact revision. */

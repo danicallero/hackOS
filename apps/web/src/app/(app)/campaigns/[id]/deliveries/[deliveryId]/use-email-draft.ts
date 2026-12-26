@@ -1,5 +1,6 @@
 "use client";
 
+import type { CampaignAudience } from "@hackos/shared/campaign-audience";
 import type {
   CampaignAsset,
   CampaignDeliveryDetail,
@@ -7,11 +8,12 @@ import type {
 } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { useState } from "react";
+import { audienceOrNone, sameAudience } from "@/lib/campaign-audience";
 import {
   contentOf,
+  draftFits,
   type EmailDraftContent,
   emailChanges,
-  fitsInEmail,
   sameDraft,
   sameEmail,
   sameFiles,
@@ -33,6 +35,7 @@ function afterSave(
   return {
     email: Object.fromEntries(email),
     files: sameFiles(now.files, sent.files) ? saved.files : now.files,
+    audience: sameAudience(now.audience, sent.audience) ? saved.audience : now.audience,
   };
 }
 
@@ -66,7 +69,7 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
     dirty,
     conflict: isNewer && dirty,
     /** Whether the API would store it. */
-    fits: LANGS.every((language) => fitsInEmail(content.email[language] ?? BLANK)),
+    fits: draftFits(content),
     changes: () => emailChanges(contentOf(base), content),
     write: (language: Language, part: Partial<CampaignEmailContent>) =>
       change(({ email }) => ({
@@ -81,6 +84,7 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
       })),
     detach: (assetId: number) =>
       change(({ files }) => ({ files: files.filter(({ id }) => id !== assetId) })),
+    aimAt: (audience: CampaignAudience) => change(() => ({ audience: audienceOrNone(audience) })),
     startFrom: (delivery: CampaignDeliveryDetail) =>
       setDraft({ base: delivery, content: contentOf(delivery) }),
     saved: (delivery: CampaignDeliveryDetail, sent: EmailDraftContent) =>

@@ -8,7 +8,7 @@ import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon";
 import { SunIcon } from "@phosphor-icons/react/dist/csr/Sun";
 import { TextAlignLeftIcon } from "@phosphor-icons/react/dist/csr/TextAlignLeft";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
@@ -37,10 +37,12 @@ export function EmailPreview({
   delivery,
   draft,
   language,
+  action,
 }: {
   delivery: CampaignDelivery;
   draft: EmailDraftContent;
   language: Language;
+  action?: ReactNode;
 }) {
   const { t } = useLocale();
   const isPhone = useIsMobile();
@@ -55,7 +57,7 @@ export function EmailPreview({
   });
 
   return (
-    <PageSection prominent title={t("campaignEmailPreview")}>
+    <PageSection prominent title={t("campaignEmailPreview")} action={action}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <SegmentedControl<View>

@@ -21,7 +21,7 @@ const text = (changes: Partial<CampaignEmailContent> = {}): CampaignEmailContent
 const file = (id: number) => ({ id }) as CampaignAsset;
 
 describe("what is saved of an email (#1420)", () => {
-  const from = { email: { es: text(), en: text() }, files: [file(1), file(2)] };
+  const from = { email: { es: text(), en: text() }, files: [file(1), file(2)], audience: null };
 
   it("is only what changed", () => {
     expect(emailChanges(from, from)).toEqual({});
@@ -58,7 +58,12 @@ describe("problems of an email (#1420)", () => {
       items: files.map((asset) => ({ asset, source: null })),
       problems: [problem],
     } as unknown as CampaignDeliveryDetail;
-    return standingProblems(delivery, { files, ...draft, email: { en: text(), ...draft } }).length;
+    return standingProblems(delivery, {
+      files,
+      audience: null,
+      ...draft,
+      email: { en: text(), ...draft },
+    }).length;
   };
   const ofText = (reason: CampaignDeliveryProblem["reason"]) =>
     ({ assetId: null, language: "en", reason }) as CampaignDeliveryProblem;
