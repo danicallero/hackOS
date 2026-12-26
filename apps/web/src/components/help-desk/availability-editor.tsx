@@ -14,7 +14,6 @@ import {
   mergeInterval,
 } from "@/components/help-desk/schedule";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatDurationMinutes } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -25,12 +24,14 @@ import { toast } from "@/lib/toast";
 /** H62 */
 export function AvailabilityEditor({
   profile,
-  onSaved,
-  path = "/api/me/helper-profile/availability",
+  onSave,
+  guided = false,
 }: {
-  profile: MyHelperProfile;
-  onSaved: (profile: MyHelperProfile) => void;
-  path?: string;
+  profile: Pick<MyHelperProfile, "availability" | "suggestedInterval">;
+  /** Every change at once; the hours shown go back to `profile` if it fails. */
+  onSave: (intervals: AvailabilityInterval[]) => Promise<unknown>;
+  /** The page's own title already asks for the hours. */
+  guided?: boolean;
 }) {
   const { t } = useLocale();
   const zone = useEventTimeZone();
@@ -47,7 +48,7 @@ export function AvailabilityEditor({
     setError(null);
     setOptimistic(intervals);
     try {
-      onSaved(await api.put<MyHelperProfile>(path, { intervals }));
+      await onSave(intervals);
       return true;
     } catch (err) {
       setError(err);
@@ -97,10 +98,11 @@ export function AvailabilityEditor({
   return (
     <div className="space-y-3">
       <div className="flex min-h-control items-center justify-between gap-3">
-        <h3 className="type-subheading">{t("helpDeskPlanTitle")}</h3>
+        {!guided && <h3 className="type-subheading">{t("helpDeskPlanTitle")}</h3>}
         <Button
           type="button"
           variant="outline"
+          className="ml-auto"
           disabled={pending || profile.availability.length >= MAX_AVAILABILITY_INTERVALS}
           onClick={() => {
             setError(null);
@@ -113,6 +115,11 @@ export function AvailabilityEditor({
           {t("helpDeskAddInterval")}
         </Button>
       </div>
+      {profile.availability.length >= MAX_AVAILABILITY_INTERVALS ? (
+        <p className="text-muted-foreground text-sm">
+          {t("helpDeskIntervalLimit", { count: MAX_AVAILABILITY_INTERVALS })}
+        </p>
+      ) : null}
       <AvailabilityTimeline
         intervals={optimistic ?? profile.availability}
         days={plannedDays}
@@ -140,7 +147,9 @@ export function AvailabilityEditor({
           setAdding(true);
         }}
       />
-      <p className="text-muted-foreground text-sm text-pretty">{t("helpDeskPlanNote")}</p>
+      {!guided && (
+        <p className="text-muted-foreground text-sm text-pretty">{t("helpDeskPlanNote")}</p>
+      )}
       {error && !adding ? (
         <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />
       ) : null}
@@ -226,6 +235,7 @@ function AddIntervalDialog({
     <IntervalDialog
       title={t(editing ? "helpDeskEditIntervalTitle" : "helpDeskAddInterval")}
       submitLabel={t(editing ? "saveChanges" : "helpDeskAddInterval")}
+      removeLabel={t("helpDeskIntervalRemove")}
       initial={initial}
       incompleteMessage={t("helpDeskIntervalIncomplete")}
       validate={(interval) => {

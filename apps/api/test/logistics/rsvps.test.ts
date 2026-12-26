@@ -10,9 +10,9 @@ import {
   createUser,
   createUserWithCapabilities,
   grantAttendeeRole,
+  makeCurrentEdition,
   truncateAll,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 let app: App;
 const HOUR = 3_600_000;
@@ -23,7 +23,6 @@ async function db() {
 
 beforeEach(async () => {
   await truncateAll();
-  await seedEventConfig(await db());
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
   app ??= await buildTestApp();
@@ -80,7 +79,7 @@ async function activity(
     await pool.query(
       `INSERT INTO activity_rsvp_settings
          (activity_id, event_key, enabled, kinds, closes_at)
-       SELECT $1, event_key, $2, $3::text[], $4 FROM event_config WHERE id = 1`,
+       SELECT $1, event_key, $2, $3::text[], $4 FROM edition_settings WHERE is_current`,
       [
         rows[0].id,
         options.enabled ?? true,
@@ -327,6 +326,119 @@ describe("answers", () => {
   });
 });
 
+describe("staff read of one person's RSVPs (#933)", () => {
+  const read = (reader: number, target: number, path = "rsvps") =>
+    app.inject({ method: "GET", url: `/api/users/${target}/${path}`, headers: asUser(reader) });
+
+  it("gives meal-plans:manage and users:read the same meals and activities, unsure included", async () => {
+    const target = await person("sponsor");
+    const meal = await activity({ kinds: ["sponsor"] });
+    const visit = await activity({ category: "talk", startsInHours: 80, kinds: ["sponsor"] });
+    const unanswered = await activity({ startsInHours: 90, kinds: ["sponsor"] });
+    await putAnswers(target, [
+      { activityId: meal, answer: "no" },
+      { activityId: visit, answer: "unsure" },
+    ]);
+    const manager = await createUserWithCapabilities([CAPABILITIES.MEAL_PLANS_MANAGE]);
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+
+    const managed = await read(manager, target, "rsvps");
+    expect(managed.statusCode).toBe(200);
+    expect(
+      managed
+        .json()
+        .items.map((i: { activityId: number; answer: string | null; isMeal: boolean }) => [
+          i.activityId,
+          i.answer,
+          i.isMeal,
+        ]),
+    ).toEqual([
+      [meal, "no", true],
+      [visit, "unsure", false],
+      [unanswered, null, true],
+    ]);
+
+    const seen = await read(reader, target);
+    expect(seen.statusCode).toBe(200);
+    expect(seen.json()).toEqual(managed.json());
+    expect((await read(reader, target, "meal-plan")).json()).not.toHaveProperty("rsvps");
+  });
+
+  it("lets users:read see a participant's answers and correct none", async () => {
+    const target = await person("participant");
+    const talk = await activity({ category: "talk", kinds: ["participant"] });
+    await putAnswers(target, [{ activityId: talk, answer: "yes" }]);
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+
+    const seen = await read(reader, target);
+    expect(seen.statusCode).toBe(200);
+    expect(seen.json().items).toMatchObject([{ activityId: talk, answer: "yes" }]);
+    const correction = await app.inject({
+      method: "PUT",
+      url: `/api/users/${target}/rsvps`,
+      headers: asUser(reader),
+      payload: { answers: [{ activityId: talk, answer: "no" }] },
+    });
+    expect(correction.statusCode).toBe(403);
+    const outsider = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
+    expect((await read(outsider, target)).statusCode).toBe(403);
+  });
+
+  it("matches passes by activity and expects one only where people were scanned (H25, H26)", async () => {
+    const target = await person("sponsor");
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+    const ended = { startsInHours: -5, kinds: ["sponsor"] as Kind[] };
+    const lunch = await activity(ended);
+    const visit = await activity({ ...ended, category: "talk" });
+    const workshop = await activity({ ...ended, category: "talk" });
+    const dinner = await activity({ startsInHours: 5, kinds: ["sponsor"] });
+    const pool = await db();
+    await pool.query(`UPDATE activities SET requires_scan = true WHERE id = $1`, [workshop]);
+    await pool.query(
+      `INSERT INTO activity_logs (user_id, activity_id) VALUES ($1, $2), ($1, $2), ($1, $3)`,
+      [target, lunch, dinner],
+    );
+
+    const due = Object.fromEntries(
+      (await read(reader, target))
+        .json()
+        .items.map((i: { activityId: number; passDue: boolean }) => [i.activityId, i.passDue]),
+    );
+    expect(due).toEqual({ [lunch]: true, [visit]: false, [workshop]: true, [dinner]: false });
+    const { passes } = (await read(reader, target, "activity")).json();
+    expect(passes.map((p: { activityId: number }) => p.activityId).sort()).toEqual(
+      [lunch, lunch, dinner].sort(),
+    );
+    expect((await getItems(target))[0]).not.toHaveProperty("passDue");
+  });
+
+  it("names the items in the reader's language, also after a correction", async () => {
+    const target = await person("mentor");
+    const visit = await activity({ category: "talk", kinds: ["mentor"] });
+    const manager = await createUserWithCapabilities([
+      CAPABILITIES.MEAL_PLANS_MANAGE,
+      CAPABILITIES.USERS_READ,
+    ]);
+    const pool = await db();
+    await pool.query(
+      `UPDATE activity_rsvp_settings SET name_i18n = '{"es": "Visita", "en": "Visit"}' WHERE activity_id = $1`,
+      [visit],
+    );
+    await pool.query(`UPDATE users SET language = 'en' WHERE id = $1`, [target]);
+    await pool.query(`UPDATE users SET language = 'es' WHERE id = $1`, [manager]);
+
+    expect((await read(manager, target, "rsvps")).json().items[0].name).toBe("Visita");
+    const saved = await app.inject({
+      method: "PUT",
+      url: `/api/users/${target}/rsvps`,
+      headers: asUser(manager),
+      payload: { answers: [{ activityId: visit, answer: "yes" }] },
+    });
+    expect(saved.json().items[0]).toMatchObject({ name: "Visita", answer: "yes" });
+    expect((await getItems(target))[0]?.name).toBe("Visit");
+  });
+});
+
 describe("removed option concept", () => {
   it("no longer exposes options on items or summaries and rejects them in settings", async () => {
     const organizer = await createUserWithCapabilities([
@@ -457,7 +569,7 @@ describe("event editions", () => {
       `INSERT INTO editions (event_key, name, status) VALUES ('next-edition', 'Next', 'active')
        ON CONFLICT DO NOTHING`,
     );
-    await pool.query(`UPDATE event_config SET event_key = 'next-edition' WHERE id = 1`);
+    await makeCurrentEdition("next-edition");
     // H59: multi-edition: the new edition offers nothing and the old answer stays as history.
     expect(await getItems(sponsor)).toEqual([]);
     expect(await stored(sponsor)).toEqual([
@@ -582,7 +694,7 @@ describe("organizer settings", () => {
        SELECT user_id, role_id, 'next-edition' FROM user_roles WHERE user_id = $1`,
       [organizer],
     );
-    await pool.query(`UPDATE event_config SET event_key = 'next-edition' WHERE id = 1`);
+    await makeCurrentEdition("next-edition");
     const res = await app.inject({
       method: "GET",
       url: `/api/schedule/${rows[0].schedule_id}/rsvp`,
@@ -704,6 +816,37 @@ describe("RSVPs asked of roles (H59)", () => {
     expect(refused.json().error.details.code).toBe("rsvp_role_invalid");
   });
 
+  it("keeps the asked roles when an update leaves them out (#2037)", async () => {
+    const role = await createRole([], { name: "Speakers" });
+    const pool = await db();
+    await pool.query(`UPDATE roles SET is_visible = true WHERE id = $1`, [role]);
+    const organizer = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const { rows } = await pool.query(`SELECT schedule_id FROM activities WHERE id = $1`, [
+      await activity({ category: "workshop" }),
+    ]);
+    const url = `/api/schedule/${rows[0].schedule_id}/rsvp`;
+    const put = (extra: object) =>
+      app.inject({
+        method: "PUT",
+        url,
+        headers: asUser(organizer),
+        payload: {
+          enabled: true,
+          kinds: [],
+          nameI18n: null,
+          descriptionI18n: null,
+          rsvpDate: null,
+          closesAt: null,
+          ...extra,
+        },
+      });
+    expect((await put({ roleIds: [role] })).statusCode).toBe(200);
+    const kept = await put({});
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect(kept.json().roleIds).toEqual([role]);
+    expect((await put({ kinds: ["mentor"], roleIds: [] })).json().roleIds).toEqual([]);
+  });
+
   it("still never offers meals to participants, even through a role they hold", async () => {
     const participantRole = await createRole([], { name: "Attendees", eventAccess: true });
     const participant = await person("participant");
@@ -712,7 +855,7 @@ describe("RSVPs asked of roles (H59)", () => {
     const id = await activity({ category: "meal" });
     await pool.query(
       `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds, role_ids)
-       SELECT $1, event_key, true, '{}', $2::int[] FROM event_config WHERE id = 1`,
+       SELECT $1, event_key, true, '{}', $2::int[] FROM edition_settings WHERE is_current`,
       [id, [participantRole]],
     );
     expect(await getItems(participant)).toEqual([]);

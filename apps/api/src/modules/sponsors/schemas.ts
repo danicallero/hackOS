@@ -73,7 +73,7 @@ export const reorderEnterprisesBody = z
   })
   .strict()
   .refine((b) => new Set(b.ids).size === b.ids.length, {
-    message: "ids must not repeat an enterprise",
+    message: "ids must not repeat a company",
   })
   .refine((b) => b.priority !== undefined || b.ids.length >= 2, {
     message: "ids needs at least two entries without a target priority",

@@ -72,13 +72,14 @@ export function failureReason(error: unknown, t: Translate): string {
   return apiErrorText(error, t, t("apiErrorRequestRefused"));
 }
 
-type Revocation = { url: string; token?: string; success: string };
+type Revocation = { url: string; token?: string; name?: string; success: string };
 
 export function ActiveDevices() {
   const { t, language } = useLocale();
   const [busy, setBusy] = useState(false);
   // H28: a session older than a day re-authenticates before signing others out.
   const [reauth, setReauth] = useState<Revocation | null>(null);
+  const [reauthOpen, setReauthOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
@@ -95,6 +96,10 @@ export function ActiveDevices() {
   });
 
   async function revoke(revocation: Revocation, withPassword?: string) {
+    if (withPassword === "") {
+      setPasswordError(t("currentPasswordRequired"));
+      return;
+    }
     setBusy(true);
     try {
       await api.post(revocation.url, {
@@ -103,14 +108,15 @@ export function ActiveDevices() {
       });
       closeReauth();
       toast.success(revocation.success, { compactTitle: t("activeDevicesTitle") });
-      reload();
+      void reload();
     } catch (error) {
       const reason = apiErrorReason(error);
       if (reason === "session_revoke_reauthentication_required") {
         setReauth(revocation);
-        if (withPassword !== undefined) setPasswordError(t("accountRemovalPasswordRequired"));
+        setReauthOpen(true);
+        if (withPassword !== undefined) setPasswordError(t("currentPasswordRequired"));
       } else if (reason === "session_revoke_reauthentication_invalid") {
-        setPasswordError(t("accountRemovalPasswordInvalid"));
+        setPasswordError(t("currentPasswordIncorrect"));
       } else {
         closeReauth();
         toast.error(failureReason(error, t), t("couldNotSignOutDevice"));
@@ -121,7 +127,7 @@ export function ActiveDevices() {
   }
 
   function closeReauth() {
-    setReauth(null);
+    setReauthOpen(false);
     setPassword("");
     setPasswordError(null);
   }
@@ -147,6 +153,7 @@ export function ActiveDevices() {
         {ordered.map((session) => {
           const Icon = isMobile(session.userAgent) ? DeviceMobileIcon : DesktopIcon;
           const isCurrent = session.token === current;
+          const name = deviceName(session.userAgent) || t("unknownDevice");
           return (
             <PageRow
               key={session.token}
@@ -154,7 +161,7 @@ export function ActiveDevices() {
               leading={
                 <Icon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
               }
-              title={deviceName(session.userAgent) || t("unknownDevice")}
+              title={name}
               subtitle={
                 isCurrent
                   ? null
@@ -162,18 +169,18 @@ export function ActiveDevices() {
                       when: formatEventDate(session.updatedAt, language, "dateTime"),
                     })
               }
+              status={isCurrent && <StatusBadge tone="success">{t("thisDevice")}</StatusBadge>}
               trailing={
-                isCurrent ? (
-                  <StatusBadge tone="success">{t("thisDevice")}</StatusBadge>
-                ) : (
+                isCurrent ? undefined : (
                   <IconButton
                     variant="ghost"
-                    label={t("signOutDevice")}
+                    label={t("signOutDevice", { name })}
                     disabled={busy}
                     onClick={() =>
                       void revoke({
                         url: "/api/auth/revoke-session",
                         token: session.token,
+                        name,
                         success: t("deviceSignedOut"),
                       })
                     }
@@ -191,27 +198,36 @@ export function ActiveDevices() {
           variant="outline"
           disabled={busy}
           onClick={() =>
-            void revoke({ url: "/api/auth/revoke-other-sessions", success: t("devicesSignedOut") })
+            void revoke({
+              url: "/api/auth/revoke-other-sessions",
+              success: t("devicesSignedOut"),
+            })
           }
         >
           {t("signOutOtherDevices")}
         </Button>
       )}
       <AlertModal
-        open={reauth !== null}
+        open={reauthOpen}
         onOpenChange={(open) => !open && closeReauth()}
-        title={t("accountRemovalPasswordTitle")}
+        title={
+          reauth?.name
+            ? t("signOutDeviceQuestion", { name: reauth.name })
+            : t("signOutOtherDevicesQuestion")
+        }
         description={t("accountRemovalPasswordDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("signOut")}
         pending={busy}
-        confirmDisabled={password === ""}
         onConfirm={() => reauth && void revoke(reauth, password)}
       >
         <div className="space-y-2">
-          <Label htmlFor="revoke-session-password">{t("accountRemovalPasswordLabel")}</Label>
+          <Label htmlFor="revoke-session-password" required>
+            {t("accountRemovalPasswordLabel")}
+          </Label>
           <Input
             id="revoke-session-password"
+            aria-required
             aria-describedby={passwordError ? "revoke-session-password-error" : undefined}
             aria-invalid={passwordError ? true : undefined}
             autoComplete="current-password"
@@ -225,9 +241,7 @@ export function ActiveDevices() {
             value={password}
           />
           {passwordError ? (
-            <FieldError id="revoke-session-password-error" className="pb-0">
-              {passwordError}
-            </FieldError>
+            <FieldError id="revoke-session-password-error">{passwordError}</FieldError>
           ) : null}
         </div>
       </AlertModal>

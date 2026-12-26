@@ -8,6 +8,9 @@ class FakeDatabase {
   }
 
   async runAsync(sql: string, ...args: unknown[]): Promise<{ changes: number }> {
+    // The native module throws on anything else, a `Date` included.
+    const refused = args.find((arg) => arg !== null && typeof arg === "object");
+    if (refused) throw new TypeError(`SQLite cannot store ${String(refused)}`);
     mockRunStatements.push({ sql, args });
     return { changes: 1 };
   }
@@ -125,7 +128,6 @@ jest.mock("./scanner-crypto", () => ({
   resetRosterKey: jest.fn(),
 }));
 
-jest.mock("./scanner-model", () => ({ revokedBadgesFromSnapshot: jest.fn(() => []) }));
 jest.mock("./scanner-roster-backup", () => ({
   clearRosterBackup: jest.fn(),
   loadRosterBackup: jest.fn(async () => null),
@@ -245,21 +247,6 @@ describe("native scanner roster generation fencing", () => {
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith("hackos-scanner-queue.db");
   });
 
-  it("stores a native Date timestamp as text in scanner metadata", async () => {
-    const generatedAt = new Date("2026-01-01T00:00:03.000Z");
-    const revivedSnapshot = {
-      ...snapshot("A"),
-      generatedAt,
-    } as unknown as ScannerSnapshot;
-
-    await applyScannerSnapshot(revivedSnapshot, 7);
-
-    const metadataInsert = mockRunStatements.find(({ sql }) =>
-      sql.includes("INSERT INTO scanner_metadata"),
-    );
-    expect(metadataInsert?.args).toEqual([generatedAt.toISOString()]);
-  });
-
   it("commits scannable activities before a delayed roster encryption completes", async () => {
     let releaseEncryption!: () => void;
     const encryptionGate = new Promise<void>((resolve) => {
@@ -324,7 +311,13 @@ async function withSqliteQueue(
     runAsync: async (sql: string, ...values: unknown[]) => sqlite.prepare(sql).run(...args(values)),
     getAllAsync: async (sql: string, ...values: unknown[]) =>
       sqlite.prepare(sql).all(...args(values)),
-    withTransactionAsync: async (work: () => Promise<void>) => work(),
+    getFirstAsync: async (sql: string, ...values: unknown[]) =>
+      sqlite.prepare(sql).get(...args(values)) ?? null,
+    withTransactionAsync: async (work: () => Promise<void>) => {
+      sqlite.exec("BEGIN");
+      await work();
+      sqlite.exec("COMMIT");
+    },
     withExclusiveTransactionAsync: async (work: (db: unknown) => Promise<void>) => work(real),
     closeAsync: async () => undefined,
   };
@@ -422,6 +415,26 @@ describe("scan queue ownership (H25)", () => {
       expect(await scanner.syncErrorHistory(OWNER)).toEqual([]);
     }));
 
+  it("forgets a scan whose person is gone, but not that it was rejected (H54)", () =>
+    withSqliteQueue(async (scanner, sqlite) => {
+      const id = await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+
+      await scanner.forgetRejectedScan(id, "badge_unknown", OTHER_OWNER);
+      expect(await scanner.pendingScans(OWNER)).toHaveLength(1);
+
+      await scanner.forgetRejectedScan(id, "badge_unknown", OWNER);
+      expect(await scanner.pendingScans(OWNER)).toEqual([]);
+      expect(await scanner.syncErrorHistory(OWNER)).toEqual([
+        expect.objectContaining({
+          scanId: id,
+          kind: scan.kind,
+          type: "rejected",
+          message: "badge_unknown",
+        }),
+      ]);
+      expect(sqlite.prepare("SELECT * FROM pending_scans").all()).toEqual([]);
+    }));
+
   it("purges every owner's queue at an API environment boundary", () =>
     withSqliteQueue(async (scanner) => {
       await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
@@ -433,3 +446,83 @@ describe("scan queue ownership (H25)", () => {
       expect(await scanner.pendingScans(OTHER_OWNER)).toEqual([]);
     }));
 });
+
+describe("people without a connection (H22-H25)", () => {
+  const roster = (): ScannerSnapshot => {
+    const a = snapshot("A");
+    const b = snapshot("B");
+    return {
+      ...a,
+      people: [{ ...a.people[0], revokedBadgeIds: ["badge-A-old"] }, ...b.people],
+      revokedBadgeIds: ["badge-gone"],
+      revokedTicketTokens: ["ticket-B"],
+    };
+  };
+  const person = (userId: number, name: string) => expect.objectContaining({ userId, name });
+
+  async function expectLookups(scanner: typeof import("./scanner-db.native")) {
+    expect(await scanner.findPersonByTicket("ticket-A")).toEqual(person(1, "A"));
+    expect(await scanner.findPersonByTicket("ticket-B")).toBeNull();
+    expect(await scanner.findPersonByTicket("ticket-other")).toBeNull();
+    expect(await scanner.findPersonById(2)).toEqual(person(2, "B"));
+    expect(await scanner.findPersonById(3)).toBeNull();
+    expect(await scanner.findPersonByBadge("badge-B")).toEqual({
+      person: person(2, "B"),
+      revoked: false,
+    });
+    for (const badge of ["badge-gone", "badge-A-old"])
+      expect(await scanner.findPersonByBadge(badge)).toEqual({ person: null, revoked: true });
+    expect(await scanner.findPersonByBadge("badge-other")).toEqual({
+      person: null,
+      revoked: false,
+    });
+    expect((await scanner.listScannerPeople("b@example")).map((found) => found.userId)).toEqual([
+      2,
+    ]);
+  }
+
+  it("finds people by ticket, badge and id, and refuses what was revoked", () =>
+    withSqliteQueue(async (scanner) => {
+      await scanner.applyScannerSnapshot(roster(), OWNER);
+      await expectLookups(scanner);
+    }));
+
+  it("answers the same from the stored copy when the app closed before indexing it", () =>
+    withSqliteQueue(async (scanner) => {
+      const backup =
+        jest.requireMock<typeof import("./scanner-roster-backup")>("./scanner-roster-backup");
+      jest.mocked(backup.loadRosterBackup).mockResolvedValue(roster());
+      await expectLookups(scanner);
+    }));
+
+  it("stores the copy that opens the scanner without a connection", () =>
+    withSqliteQueue(async (scanner) => {
+      const backup =
+        jest.requireMock<typeof import("./scanner-roster-backup")>("./scanner-roster-backup");
+      await scanner.applyScannerSnapshot(roster(), OWNER);
+      expect(backup.saveRosterBackup).toHaveBeenCalledWith(roster());
+    }));
+});
+
+it("marks an accepted scan as sent and gives the person their badge (H22)", () =>
+  withSqliteQueue(async (scanner) => {
+    await scanner.applyScannerSnapshot(snapshot("A"), OWNER);
+    const accepted = { ...scan, ticketToken: "ticket-A", badgeId: "badge-new" };
+    const id = await scanner.enqueueLocalScan(accepted, OWNER, "scan-1");
+
+    await scanner.acknowledgeScan(id, accepted, OWNER);
+
+    expect(await scanner.pendingScans(OWNER, true)).toEqual([]);
+    expect(await scanner.pendingScans(OWNER)).toEqual([
+      expect.objectContaining({ id, status: "acknowledged", acknowledgedAt: expect.any(String) }),
+    ]);
+    expect((await scanner.findPersonByBadge("badge-new")).person?.userId).toBe(1);
+  }));
+
+it("saves scans made at the same moment one after another (H25)", () =>
+  withSqliteQueue(async (scanner) => {
+    await Promise.all(
+      ["scan-1", "scan-2", "scan-3"].map((id) => scanner.enqueueLocalScan(scan, OWNER, id)),
+    );
+    expect(await scanner.pendingScans(OWNER)).toHaveLength(3);
+  }));

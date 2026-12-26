@@ -7,7 +7,10 @@ import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/diary";
 import type { DirectoryEntry } from "@/lib/directory";
+import { HEADLINE_MAX } from "@/lib/networking-profile";
 import { clearProfileSeeds, personSeed, seedPeople, seedRequester } from "@/lib/profile-seed";
+import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
+import { zIndex } from "@/theme/tokens";
 import { renderMobile } from "./render";
 
 let mockId = "101";
@@ -183,6 +186,15 @@ it("shows the whole profile with the saved note", async () => {
   expect(open).toHaveBeenCalledWith("https://github.com/ana");
 });
 
+it("lets the longest headline wrap, centred and uncut (H55)", async () => {
+  const headline = "Robotics ".repeat(9).slice(0, HEADLINE_MAX).trim();
+  personResult = { ...profile, headline };
+  await renderMobile(<PersonProfileScreen />);
+  const line = await screen.findByText(headline);
+  expect(line.props.numberOfLines).toBeUndefined();
+  expect(StyleSheet.flatten(line.props.style).textAlign).toBe("center");
+});
+
 it("draws the photo itself behind the header (H44, H48)", async () => {
   await renderMobile(<PersonProfileScreen />);
   await screen.findByText("Ana Souto");
@@ -259,6 +271,38 @@ it.each([
   59, 47, 20,
 ])("keeps a short profile scrollable to its collapsed header (#935): top inset %i", async (top) => {
   expect(await layOutProfile({ top })).toBeGreaterThan(852);
+});
+
+type HostNode = ReturnType<typeof screen.getByTestId>;
+function topBands(node: HostNode): HostNode[] {
+  const style = StyleSheet.flatten(node.props.style);
+  const own = style?.zIndex === zIndex.band && style.top === 0 ? [node] : [];
+  return own.concat(
+    node.children.flatMap((child) => (typeof child === "string" ? [] : topBands(child))),
+  );
+}
+
+it.each<[string, SideRegion, number]>([
+  [
+    "paints its own band beside a side column, where the bar draws no edge",
+    { edge: "right", size: 84 },
+    1,
+  ],
+  ["leaves the edge to the native bar elsewhere", NO_SIDE_REGION, 0],
+])("%s (H55, #1915)", async (_name, region, bands) => {
+  const glass = jest.spyOn(require("@/components/glass-view"), "isRealLiquidGlassAvailable");
+  glass.mockReturnValue(true);
+  try {
+    await renderMobile(
+      <SideRegionProvider value={region}>
+        <PersonProfileScreen />
+      </SideRegionProvider>,
+    );
+    await screen.findByText("Ana Souto");
+    expect(topBands(screen.getByTestId("person-profile"))).toHaveLength(bands);
+  } finally {
+    glass.mockRestore();
+  }
 });
 
 it("lists every project the person is in (#935)", async () => {
@@ -401,11 +445,10 @@ it("toggles the favorite of the saved entry", async () => {
   expect(await screen.findByRole("button", { name: "diaryUnfavourite" })).toBeTruthy();
 });
 
-it("offers no Save: people get into the diary only by a scan", async () => {
+it("offers no favorite for someone who is not in the diary: people get in only by a scan", async () => {
   diary = [];
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "directorySave" })).toBeNull();
   expect(screen.queryByRole("button", { name: "diaryFavourite" })).toBeNull();
 });
 
@@ -628,9 +671,8 @@ it("shows three talks, upcoming first, and the rest behind See all (H48)", async
   const talk = (id: number, day: string) => ({
     id,
     title: `Talk ${id}`,
-    // `apiFetch` revives timestamps.
-    startsAt: new Date(`${day}T10:00:00Z`) as unknown as string,
-    endsAt: new Date(`${day}T11:00:00Z`) as unknown as string,
+    startsAt: `${day}T10:00:00.000Z`,
+    endsAt: `${day}T11:00:00.000Z`,
     location: null,
   });
   personResult = {

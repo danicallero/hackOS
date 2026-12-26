@@ -9,22 +9,6 @@ jest.mock("expo-router", () => ({
   usePathname: () => mockUsePathname(),
   useRouter: () => mockUseRouter(),
 }));
-jest.mock("expo-status-bar", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    StatusBar: ({ style }: { style: string }) =>
-      ReactLib.createElement(Native.View, { style, testID: "scanner-status-bar" }),
-  };
-});
-jest.mock("expo-navigation-bar", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    NavigationBar: ({ style }: { style: string }) =>
-      ReactLib.createElement(Native.View, { style, testID: "scanner-navigation-bar" }),
-  };
-});
 const mockSwitchTab = jest.fn();
 const mockTriggerPress = jest.fn();
 jest.mock("expo-router/ui", () => {
@@ -147,10 +131,11 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ bottom: 34, left: 0, right: 0, top: 47 }),
 }));
 const mockMenuActions: { current: string[] } = { current: [] };
-jest.mock("@expo/ui/community/menu", () => {
+jest.mock("@/components/app-menu", () => {
   const ReactLib = require("react");
   const Native = jest.requireActual("react-native");
   return {
+    ...jest.requireActual("@/components/app-menu"),
     MenuView: ({ children, actions }: { children: unknown; actions?: { id: string }[] }) => {
       mockMenuActions.current = (actions ?? []).map(({ id }) => id);
       return ReactLib.createElement(Native.View, null, children);
@@ -165,7 +150,7 @@ jest.mock("expo-symbols", () => ({
     return ReactLib.createElement(Native.View, { testID: `symbol-${resolvedName}` });
   },
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/api", () => ({ getCurrentSessionCookie: () => "session=abc" }));
 jest.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
 jest.mock("@/lib/i18n", () => ({
@@ -175,7 +160,6 @@ jest.mock("@/lib/i18n", () => ({
       ({
         tabAccount: "Account",
         tabDiary: "Diary",
-        tabActivities: "Activities",
         tabNotifications: "Notifications",
         tabOthers: "Others",
         tabQueue: "Queue",
@@ -213,7 +197,11 @@ jest.mock("@/theme/colors", () => ({
     accent: "#007aff",
     accentSurface: "#e5f0ff",
     controlShadow: "rgba(0,0,0,0.1)",
+    elevatedSurface: "#ffffff",
+    hover: "#f2f2f7",
+    label: "#000000",
     secondaryLabel: "#6c6c70",
+    separator: "#c6c6c8",
     surface: "#ffffff",
     transparent: "transparent",
   },
@@ -232,49 +220,6 @@ const DEFAULT_PROPS = {
 async function renderTabs() {
   return render(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
 }
-
-describe("OpaqueRouterTabs — Android system bars", () => {
-  beforeEach(() => {
-    Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
-    mockUsePathname.mockReturnValue("/(tabs)/schedule");
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it("keeps Schedule selected while scanning an activity", async () => {
-    mockUsePathname.mockReturnValue("/(tabs)/activities/42");
-    await renderTabs();
-    expect(screen.getByTestId("opaque-tab-schedule").props.accessibilityState.selected).toBe(true);
-  });
-
-  it("uses automatic system bars on scanner and activity routes", async () => {
-    const rendered = await renderTabs();
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-    expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
-
-    await act(async () => {
-      mockUsePathname.mockReturnValue("/(tabs)/scan");
-      rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
-    });
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-    expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
-
-    await act(async () => {
-      mockUsePathname.mockReturnValue("/(tabs)/activities/42");
-      rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
-    });
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-
-    await act(async () => {
-      mockUsePathname.mockReturnValue("/(tabs)/activities/people");
-      rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
-    });
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-    expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
-  });
-});
 
 describe("OpaqueRouterTabs — account photo (#934)", () => {
   beforeEach(() => {
@@ -313,7 +258,7 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
 
   describe("when Account sits behind Others", () => {
     beforeEach(() => {
-      mockPrimaryTabs.mockReturnValue(["schedule", "queue", "activities", "scan"]);
+      mockPrimaryTabs.mockReturnValue(["schedule", "queue", "help-desk", "scan"]);
       mockOverflowTabs.mockReturnValue(["diary", "account"]);
     });
     afterEach(() => {
@@ -323,7 +268,6 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
 
     it.each([
       "/(tabs)/others/account",
-      "/(tabs)/others/wallet",
       "/(tabs)/others/notification-settings",
       "/(tabs)/others/notification-settings/reminders",
       "/(tabs)/others/stands",
@@ -371,7 +315,6 @@ describe("OpaqueRouterTabs — direct Account tab selection", () => {
 
   it.each([
     ["/(tabs)/others/account", true],
-    ["/(tabs)/others/wallet", true],
     ["/(tabs)/others/notification-settings", true],
     ["/(tabs)/others/queue", false],
     ["/(tabs)/schedule", false],
@@ -391,7 +334,7 @@ describe("OpaqueRouterTabs — Account is the bottom-most Others entry (H55)", (
     ["participant with queue", ["queue", "diary", "account"]],
   ];
   beforeEach(() => {
-    mockPrimaryTabs.mockReturnValue(["schedule", "scan", "activities"]);
+    mockPrimaryTabs.mockReturnValue(["schedule", "scan", "help-desk"]);
     mockUsePathname.mockReturnValue("/(tabs)/schedule");
     // The trigger's anchor comes from measureInWindow, absent in the host mock.
     (Native.View.prototype as unknown as Record<string, unknown>).measureInWindow = (

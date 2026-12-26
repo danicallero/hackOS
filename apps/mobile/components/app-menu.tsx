@@ -1,9 +1,4 @@
-import {
-  type MenuAction,
-  type MenuComponentProps,
-  type MenuComponentRef,
-  MenuView as NativeMenuView,
-} from "@expo/ui/community/menu";
+import type { MenuAction, MenuComponentProps, MenuComponentRef } from "@expo/ui/community/menu";
 import {
   RNHostView,
   Button as SwiftButton,
@@ -14,7 +9,10 @@ import {
   Section as SwiftSection,
   Toggle as SwiftToggle,
 } from "@expo/ui/swift-ui";
-import { disabled as disabledModifier } from "@expo/ui/swift-ui/modifiers";
+import {
+  disabled as disabledModifier,
+  accessibilityLabel as labelModifier,
+} from "@expo/ui/swift-ui/modifiers";
 import {
   Fragment,
   type ReactNode,
@@ -28,14 +26,14 @@ import {
 import {
   Modal,
   Platform,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -53,6 +51,8 @@ export type AppMenuAction = Omit<MenuAction, "subactions"> & {
 
 type AppMenuProps = Omit<MenuComponentProps, "actions"> & {
   actions: AppMenuAction[];
+  /** iOS draws the trigger inside its own button, which hides the trigger's name (#1974). */
+  accessibilityLabel: string;
   ref?: Ref<MenuComponentRef>;
 };
 
@@ -148,6 +148,10 @@ export function useMenuPopover() {
     setVisible(false);
     setAnchor(null);
   }, []);
+  const { width, height } = useWindowDimensions();
+  // A resize, rotation or fold moves the trigger away from the open menu.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
+  useEffect(close, [width, height]);
   return { trigger, visible, anchor, open, close };
 }
 
@@ -208,7 +212,7 @@ export function MenuPopover({
 
   return (
     <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={onClose}>
-      <Pressable
+      <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
         onPress={onClose}
@@ -261,7 +265,7 @@ export function MenuPopover({
                 <View
                   style={{
                     backgroundColor: first.groupStart ? colors.hover : colors.separator,
-                    height: first.groupStart ? space.sm : 0.5,
+                    height: first.groupStart ? space.sm : StyleSheet.hairlineWidth,
                     marginLeft: first.groupStart ? 0 : structured ? labelInset : space.lg,
                   }}
                 />
@@ -385,7 +389,7 @@ export function MenuPopover({
                       numberOfLines={2}
                       style={{
                         ...type.body,
-                        color: item.destructive ? colors.destructive : colors.label,
+                        color: item.destructive ? colors.destructiveText : colors.label,
                         fontWeight: item.back ? "600" : undefined,
                       }}
                     >
@@ -415,7 +419,7 @@ export function MenuPopover({
                       accessible={false}
                       name={item.icon as never}
                       size={17}
-                      tintColor={item.destructive ? colors.destructive : colors.label}
+                      tintColor={item.destructive ? colors.destructiveText : colors.label}
                     />
                   ) : null}
                   {item.opens ? (
@@ -485,7 +489,7 @@ function AndroidMenu({
 
   return (
     <>
-      <Pressable
+      <PressableFeedback
         ref={trigger}
         onLongPress={shouldOpenOnLongPress ? show : undefined}
         onPress={shouldOpenOnLongPress ? undefined : show}
@@ -493,7 +497,7 @@ function AndroidMenu({
         testID={testID}
       >
         {children as ReactNode}
-      </Pressable>
+      </PressableFeedback>
       <MenuPopover
         anchor={anchor}
         visible={visible}
@@ -511,20 +515,21 @@ function AndroidMenu({
 /** H55, H59: same props as `@expo/ui/community/menu`. */
 export function MenuView(props: AppMenuProps) {
   if (Platform.OS === "android") return <AndroidMenu {...props} />;
-  if (hasAssetImage(props.actions)) return <AssetImageMenu {...props} />;
-  return <NativeMenuView {...props} actions={props.actions as MenuAction[]} />;
-}
-
-function hasAssetImage(actions: AppMenuAction[]): boolean {
-  return actions.some(
-    (action) => action.assetImage !== undefined || hasAssetImage(action.subactions ?? []),
-  );
+  return <SystemMenu {...props} />;
 }
 
 /**
- * The community `MenuView` passes only SF Symbol names, so app images need SwiftUI `Label` icons.
+ * The community `MenuView` takes neither app images nor a name for its button, so iOS builds the
+ * SwiftUI menu itself.
  */
-function AssetImageMenu({ actions, onPressAction, style, testID, children }: AppMenuProps) {
+function SystemMenu({
+  accessibilityLabel,
+  actions,
+  onPressAction,
+  style,
+  testID,
+  children,
+}: AppMenuProps) {
   const render = (action: AppMenuAction): ReactNode => {
     if (action.attributes?.hidden) return null;
     const key = action.id ?? action.title;
@@ -535,7 +540,11 @@ function AssetImageMenu({ actions, onPressAction, style, testID, children }: App
           {items}
         </SwiftSection>
       ) : (
-        <SwiftMenu key={key} label={action.title}>
+        <SwiftMenu
+          key={key}
+          label={action.title}
+          systemImage={typeof action.image === "string" ? action.image : undefined}
+        >
           {items}
         </SwiftMenu>
       );
@@ -576,6 +585,7 @@ function AssetImageMenu({ actions, onPressAction, style, testID, children }: App
   return (
     <SwiftHost matchContents style={style} testID={testID} ignoreSafeArea="all">
       <SwiftMenu
+        modifiers={[labelModifier(accessibilityLabel)]}
         label={
           <RNHostView matchContents>
             {/* biome-ignore lint/complexity/noUselessFragments: SwiftMenu's label prop needs a ReactElement, children is a ReactNode */}

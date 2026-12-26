@@ -18,16 +18,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { isLanguage, LANGUAGE_COOKIE_MAX_AGE, LANGUAGE_PREFERENCE_KEY } from "./locale";
+import { isLanguage, LANGS, LANGUAGE_COOKIE_MAX_AGE, LANGUAGE_PREFERENCE_KEY } from "./locale";
 import type { MessageKey } from "./message-key";
 import { useMe } from "./session";
 import type { I18nText, Language } from "./types";
 
-export { isLanguage, LOCALE_CODES } from "./locale";
+export { isLanguage, LANGS, LOCALE_CODES } from "./locale";
 
 export type { I18nText } from "./types";
-
-export const LANGS: Language[] = ["es", "gl", "en"];
 
 export function languageName(language: Language): string {
   return { es: "Castellano", gl: "Galego", en: "English" }[language];
@@ -111,7 +109,10 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     if (isKiosk) return;
     if (isLanguage(me?.language)) setLanguage(me.language);
   }, [me?.language, isKiosk]);
-  useEffect(() => {
+  // In a layout effect, so a page the server renders again already finds the new cookie. The Spanish
+  // shell that hydrates first is not a choice and is never stored.
+  useLayoutEffect(() => {
+    if (document.documentElement.dataset.localeReady !== "true") return;
     try {
       window.localStorage.setItem(LANGUAGE_PREFERENCE_KEY, language);
     } catch {

@@ -51,6 +51,7 @@ export function ProfileVisibilityTutorial({
         {
           key: "eye",
           symbol: "eye",
+          art: "incognito",
           title: t("networkingTourEyeTitle"),
           body: t("networkingTourEyeBody"),
           example: (

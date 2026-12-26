@@ -28,11 +28,11 @@ const mix = (from: number, to: number, progress: number) => {
 /** Offsets from the bar's button row centre, for the 100 pt avatar they were measured with. */
 const AVATAR_BELOW_ROW = 40;
 const REFERENCE_AVATAR = 100;
-const NAME_BELOW_ROW = 116;
-const STATUS_BELOW_ROW = 143;
+/** The name starts `space.md` under the avatar, and the status `space.xxs` under the name. */
+const NAME_TOP_BELOW_ROW = 102;
+const STATUS_BELOW_NAME = 4;
 /** The page's own content begins this far under the header's last line (status, else name). */
 const CONTENT_BELOW_HEADER = 20;
-const STATUS_HALF_LINE = 11;
 /** The name shrinks into the bar's title over the last 36 pt before it docks. */
 const TITLE_MORPH = 36;
 /** The status fades out while the name nears the bar, gone 10 pt before it docks. */
@@ -46,6 +46,7 @@ export const PROFILE_NAME_SIZE = 28;
 export const PROFILE_STATUS_SIZE = 17;
 export const PROFILE_TITLE_NAME_SIZE = 17;
 export const PROFILE_NAME_LINE = 34;
+export const PROFILE_STATUS_LINE = 22;
 /** The bar's keys and its title keep this far from the band's edges. */
 const BAR_EDGE = 16;
 
@@ -65,9 +66,12 @@ export type ProfilePageLayout = {
   suctionCarry: number;
 };
 
+/** A header text as the system laid it out, at the reader's text size. */
+export type ProfileTextBox = { width: number; height: number; lines: number };
+
 /**
  * The header at rest, in the page's coordinates. `drop` lowers it for a control in the bar's row
- * that the avatar would touch; `nameLines` is 1 or 2.
+ * that the avatar would touch.
  */
 export function profilePageLayout({
   bandLeft,
@@ -75,7 +79,8 @@ export function profilePageLayout({
   pageWidth = bandLeft + bandWidth,
   avatarSize,
   rowCentreY,
-  nameLines = 1,
+  nameHeight = PROFILE_NAME_LINE,
+  statusHeight = PROFILE_STATUS_LINE,
   drop = 0,
   hasStatus = true,
 }: {
@@ -86,21 +91,20 @@ export function profilePageLayout({
   avatarSize: number;
   /** The bar's button row centre, where the docked title sits. */
   rowCentreY: number;
-  nameLines?: number;
+  nameHeight?: number;
+  statusHeight?: number;
   drop?: number;
   /** Without a status line the content moves up under the name. */
   hasStatus?: boolean;
 }): ProfilePageLayout {
   const row = rowCentreY + drop;
-  const below = (Math.min(2, Math.max(1, nameLines)) - 1) * PROFILE_NAME_LINE;
   const grow = avatarSize - REFERENCE_AVATAR;
   const centreX = bandLeft + bandWidth / 2;
   const avatarCentreY = row + AVATAR_BELOW_ROW + grow / 2;
-  const nameCentreY = row + NAME_BELOW_ROW + grow + below / 2;
-  const statusCentreY = row + STATUS_BELOW_ROW + grow + below;
-  const headerFoot = hasStatus
-    ? statusCentreY + STATUS_HALF_LINE
-    : nameCentreY + PROFILE_NAME_LINE / 2;
+  const nameTop = row + NAME_TOP_BELOW_ROW + grow;
+  const nameCentreY = nameTop + nameHeight / 2;
+  const statusCentreY = nameTop + nameHeight + STATUS_BELOW_NAME + statusHeight / 2;
+  const headerFoot = hasStatus ? statusCentreY + statusHeight / 2 : nameTop + nameHeight;
   const contentTop = headerFoot + CONTENT_BELOW_HEADER;
   return {
     rowCentreY,
@@ -313,60 +317,78 @@ export function profileTitleRoom(layout: ProfilePageLayout, room: ProfileTitleRo
  * The name and status: they ride the page until the name reaches the bar's button row, stay there
  * and shrink to a two-line title (name, role under it) over the last 36 pt, docking at the bar's
  * leading edge as the app's other bar titles do, so a long name keeps most of the room; on the
- * open photo they sit at its foot, leading-aligned. Widths are the texts' at rest; `titleRoom` is
- * how far in from the band's edges the bar's keys reach.
+ * open photo they sit at its foot, leading-aligned. The boxes are the texts' at rest; `titleRoom`
+ * is how far in from the band's edges the bar's keys reach, and `barScale` the bar's text size.
  */
 export function profileTitlePose(
   offset: number,
   expand: number,
   contentShift: number,
   layout: ProfilePageLayout,
-  nameWidth: number,
-  nameLines: number,
-  statusWidth: number,
+  name: ProfileTextBox,
+  status: ProfileTextBox,
   titleRoom: ProfileTitleRoom,
+  barScale = 1,
 ): ProfileTitlePose {
   "worklet";
   const bandMid = layout.bandLeft + layout.bandWidth / 2;
   const scroll = Math.max(0, offset) - contentShift;
   const stretch = Math.max(0, -offset);
+  const nameWidth = name.width;
+  const statusWidth = status.width;
   const twoLines = statusWidth > 0;
+  // The bar and the photo's foot are fixed, so there the texts give back what the reader's text
+  // size added beyond `barScale`.
+  const nameGrowth = name.height / name.lines / PROFILE_NAME_LINE / barScale;
+  const statusGrowth = status.height / status.lines / PROFILE_STATUS_LINE / barScale;
   // The role docks with the name, as a bar subtitle under it on the buttons' row.
-  const lockY = layout.rowCentreY - (twoLines ? DOCKED_NAME_ABOVE_ROW : 0);
+  const lockY = layout.rowCentreY - (twoLines ? DOCKED_NAME_ABOVE_ROW * barScale : 0);
   const collapse = layout.nameCentreY - lockY;
   const docked = smooth(ramp(scroll, collapse - TITLE_MORPH, collapse));
-  const ratio = PROFILE_TITLE_NAME_SIZE / PROFILE_NAME_SIZE;
+  const ratio = PROFILE_TITLE_NAME_SIZE / PROFILE_NAME_SIZE / nameGrowth;
   const { left: roomLeft, width: room } = profileTitleRoom(layout, titleRoom);
-  const usesLine = nameLines > 1 || nameWidth * ratio > room;
+  const usesLine = name.lines > 1 || nameWidth * ratio > room;
   const dockedX = layout.bandLeft + roomLeft + Math.min(nameWidth * ratio, room) / 2;
   const shift = (dockedX - bandMid) * docked;
   const nameScale = mix(1, ratio, docked);
   const nameY = Math.max(layout.nameCentreY - scroll, lockY) + stretch;
-  const statusRatio = PROFILE_DOCKED_STATUS_SIZE / PROFILE_STATUS_SIZE;
+  const statusRatio = PROFILE_DOCKED_STATUS_SIZE / PROFILE_STATUS_SIZE / statusGrowth;
   const statusScale = mix(1, statusRatio, docked);
   // A status wider than the bar's room would spill under its keys: it crossfades to a cut line.
-  const statusUsesLine = statusWidth * statusRatio > room;
+  const statusUsesLine = status.lines > 1 || statusWidth * statusRatio > room;
   const statusDockedX = layout.bandLeft + roomLeft + Math.min(statusWidth * statusRatio, room) / 2;
   const statusShift = (statusDockedX - bandMid) * docked;
-  const statusGap = mix(layout.statusCentreY - layout.nameCentreY, DOCKED_STATUS_GAP, docked);
+  const statusGap = mix(
+    layout.statusCentreY - layout.nameCentreY,
+    DOCKED_STATUS_GAP * barScale,
+    docked,
+  );
   const statusY = nameY + statusGap;
   const onPhoto = clamp01(profilePhotoGrowthAt(expand));
   // The open photo rides a push up with the page until it closes, and its titles ride with it.
   const photoBottom = layout.photoWidth + PROFILE_PHOTO_FOOT + stretch - Math.max(0, offset);
   const leading = layout.bandLeft + ON_PHOTO_INSET;
-  const photoNameX = leading + (nameWidth * ON_PHOTO_NAME_SCALE) / 2 - bandMid;
-  const photoStatusX = leading + (statusWidth * ON_PHOTO_STATUS_SCALE) / 2 - bandMid;
-  // A wrapped name grows upwards on the photo, so its second line never covers the status (H55).
+  const photoNameScale = ON_PHOTO_NAME_SCALE / nameGrowth;
+  const photoStatusScale = ON_PHOTO_STATUS_SCALE / statusGrowth;
+  const photoNameX = leading + (nameWidth * photoNameScale) / 2 - bandMid;
+  const photoStatusX = leading + (statusWidth * photoStatusScale) / 2 - bandMid;
+  // Wrapped lines grow upwards on the photo, so the name never covers the status (H55).
+  const photoStatusRise =
+    (status.height * photoStatusScale * (status.lines - 1)) / status.lines / 2;
   const photoNameRise =
-    ((Math.min(2, Math.max(1, nameLines)) - 1) * PROFILE_NAME_LINE * ON_PHOTO_NAME_SCALE) / 2;
+    (name.height * photoNameScale * (name.lines - 1)) / name.lines / 2 + 2 * photoStatusRise;
   return {
     docked,
     nameX: mix(shift, photoNameX, onPhoto),
-    nameY: mix(nameY, photoBottom - ON_PHOTO_NAME_ABOVE_BOTTOM - photoNameRise, onPhoto),
-    nameScale: mix(nameScale, ON_PHOTO_NAME_SCALE, onPhoto),
+    nameY: mix(nameY, photoBottom - ON_PHOTO_NAME_ABOVE_BOTTOM * barScale - photoNameRise, onPhoto),
+    nameScale: mix(nameScale, photoNameScale, onPhoto),
     statusX: mix(statusShift, photoStatusX, onPhoto),
-    statusY: mix(statusY, photoBottom - ON_PHOTO_STATUS_ABOVE_BOTTOM, onPhoto),
-    statusScale: mix(statusScale, ON_PHOTO_STATUS_SCALE, onPhoto),
+    statusY: mix(
+      statusY,
+      photoBottom - ON_PHOTO_STATUS_ABOVE_BOTTOM * barScale - photoStatusRise,
+      onPhoto,
+    ),
+    statusScale: mix(statusScale, photoStatusScale, onPhoto),
     nameAlpha: usesLine ? mix(smooth(ramp(1 - docked, 0.3, 0.5)), 1, onPhoto) : 1,
     lineAlpha: usesLine ? (1 - smooth(ramp(1 - docked, 0.5, 0.7))) * (1 - onPhoto) : 0,
     statusAlpha: statusUsesLine ? mix(smooth(ramp(1 - docked, 0.3, 0.5)), 1, onPhoto) : 1,

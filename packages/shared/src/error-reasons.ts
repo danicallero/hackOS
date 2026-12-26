@@ -27,6 +27,8 @@ export const ERROR_REASONS = {
   REVIEW_FIELD_LEASE_REQUIRED: "review_field_lease_required",
   /** 409: a team member is busy in another judging room. */
   TEAM_MEMBER_BUSY: "team_member_busy",
+  /** 409: the team is resting between rooms and nobody confirmed the call (H30, H37). */
+  TEAM_RESTING: "team_resting",
   /** 400: schedule item ends at or before it starts. */
   SCHEDULE_ENDS_BEFORE_STARTS: "schedule_ends_before_starts",
   /** 409: certificates are not offered for this edition (#1083). */
@@ -61,6 +63,8 @@ export const ERROR_REASONS = {
   TRANSLATION_LANGUAGE_INCOMPLETE: "translation_language_incomplete",
   /** 409: a submitted project is frozen; the team withdraws the submission to edit. */
   PROJECT_FROZEN: "project_frozen",
+  /** 403: projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20). */
+  PROJECT_WINDOW_CLOSED: "project_window_closed",
   /** 400: the event requires a linked GitHub repository to submit. */
   PROJECT_GITHUB_REQUIRED: "project_github_required",
   /** 400: a schedule audience names a role that is not an existing publicly visible role (H59). */
@@ -71,6 +75,7 @@ export const ERROR_REASONS = {
   SPONSOR_SLOT_TAKEN: "sponsor_slot_taken",
   /** 409: the company already holds as many slots as it may (H68). */
   SPONSOR_SLOT_LIMIT: "sponsor_slot_limit",
+  SPONSOR_ACTIVITY_LIMIT: "sponsor_activity_limit",
   /** 403: the company does not hold the slot (H69). */
   SPONSOR_SLOT_NOT_YOURS: "sponsor_slot_not_yours",
   /** 403: a speaker account that does not belong to the company (H69). */
@@ -133,6 +138,10 @@ export const ERROR_REASONS = {
   DUPLICATE_CASE_EXISTS: "duplicate_case_exists",
   /** 409: the duplicate case was already answered or withdrawn (H13). */
   DUPLICATE_CASE_CLOSED: "duplicate_case_closed",
+  /** 404: a library value was deleted or merged meanwhile (H12, H16, H61). */
+  LIBRARY_VALUE_NOT_FOUND: "library_value_not_found",
+  /** 400: the value that stays in a merge is also one of its sources (H12, H16, H61). */
+  LIBRARY_MERGE_TARGET_SELECTED: "library_merge_target_selected",
   /** 409: only draft or in-review applications can be merged (H13). */
   DUPLICATE_MERGE_DECIDED: "duplicate_merge_decided",
   /** 409: a merge must keep the submission date of a submitted application (H13). */
@@ -151,8 +160,24 @@ export const ERROR_REASONS = {
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
+  /** 409: a shared queue has one waiting room capacity, edited on the queue (H46). */
+  QUEUE_CAPACITY_SHARED: "queue_capacity_shared",
+  /** 409: the queues changed each time the places were drawn (H29). */
+  QUEUE_DRAW_CHANGED: "queue_draw_changed",
+  /** 409: another operator drew the places again first (H29). */
+  QUEUE_DRAW_REPLACED: "queue_draw_replaced",
+  /** 409: the places are fixed once a team has been called (H29). */
+  QUEUE_DRAW_STARTED: "queue_draw_started",
+  /** 409: the judging places were drawn, so the wish no longer counts (H20). */
+  JUDGING_WISH_CLOSED: "judging_wish_closed",
+  JUDGING_WISH_NOT_OPEN: "judging_wish_not_open",
+  JUDGING_WISH_OPENS_TOO_LATE: "judging_wish_opens_too_late",
+  /** 409: the room has no queue to hold teams for (H46). */
+  ROOM_WITHOUT_QUEUE: "room_without_queue",
   /** 403: a company cannot change the public content of a visible challenge (H44). */
   CHALLENGE_VISIBLE_LOCKED: "challenge_visible_locked",
+  /** 409: certificates require the challenge, named in `details.certificates` (H44, #1083). */
+  CHALLENGE_REQUIRED_BY_CERTIFICATE: "challenge_required_by_certificate",
   /** 413: an upload is over its limit, given in `details.maxMb` (H12, H16, H28, H44). */
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
@@ -203,8 +228,11 @@ export function errorDetailsReason(details: unknown): string | null {
 }
 
 export function errorDetailsValues(details: unknown): Record<string, string> {
-  const maxMb = (details as { maxMb?: unknown } | null | undefined)?.maxMb;
-  return typeof maxMb === "number" ? { maxMb: String(maxMb) } : {};
+  const { maxMb, certificates } = (details ?? {}) as { maxMb?: unknown; certificates?: unknown };
+  return {
+    ...(typeof maxMb === "number" ? { maxMb: String(maxMb) } : {}),
+    ...(typeof certificates === "string" ? { certificates } : {}),
+  };
 }
 
 /**

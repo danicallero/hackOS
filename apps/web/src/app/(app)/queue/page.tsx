@@ -19,15 +19,15 @@ import { RoomManagement } from "@/components/queue/room-management";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { enqueueAllChallengeQueues, getAllRoomViews, type RoomView } from "@/lib/queue";
+import { generateAllQueues, getAllRoomViews, type RoomView } from "@/lib/queue";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import type { SseEnvelope } from "@/lib/use-event-source";
+import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
 import { queueOperationsAccess } from "./queue-access";
@@ -61,8 +61,8 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
-  const _isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
+  const [generations, setGenerations] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
   const [storedArrivalHints, setArrivalHints] = usePersistedState<boolean | 0 | 1>(
@@ -122,12 +122,16 @@ export default function QueueOperationsPage() {
   const onGenerate = useCallback(async () => {
     setBusy(true);
     try {
-      const result = await enqueueAllChallengeQueues();
+      const result = await generateAllQueues();
       toast.success(
-        t("queuesGenerated", { inserted: result.inserted, challenges: result.challenges.length }),
+        t("queuesGenerated", {
+          inserted: result.inserted + result.revived,
+          challenges: result.challenges.length,
+        }),
         { compactTitle: t("generateQueues") },
       );
-      roomViews.refetch();
+      setGenerations((count) => count + 1);
+      void roomViews.refetch();
     } catch (err) {
       showErrorToast(err, t("couldNotGenerateQueues"), { compactTitle: t("generateQueues") });
     } finally {
@@ -156,14 +160,14 @@ export default function QueueOperationsPage() {
         title={t("couldNotLoadQueueOps")}
         description={errorText(roomViews.error, t, t("tryAgain"))}
         error={roomViews.error}
-        onRetry={() => void roomViews.refetch()}
+        onRetry={() => roomViews.refetch()}
       />
     );
   }
 
   const searchToggle = canViewRooms && (
     <IconButton
-      variant={searchOpen ? "secondary" : "outline"}
+      variant="outline"
       label={t("queueOpenSearch")}
       aria-expanded={searchOpen}
       onClick={() => setSearchOpen((open) => !open)}
@@ -178,11 +182,12 @@ export default function QueueOperationsPage() {
       canAdmin={canAdmin}
       onClose={() => setSearchOpen(false)}
       onChanged={() => {
-        roomViews.refetch();
+        void roomViews.refetch();
       }}
     />
   );
 
+  const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
   const roomCreateHost = canAdmin && tab === "configuration" && (
     <div ref={setRoomActionHost} className="contents" />
   );
@@ -211,10 +216,13 @@ export default function QueueOperationsPage() {
           )
         }
         secondaryActions={
-          (tab === "queues" || canExport) && (
+          (tab === "queues" || canExport || showAllRoomsMenu) && (
             <>
               {tab === "queues" && searchToggle}
               {canExport && <JudgingExportPanel />}
+              {showAllRoomsMenu && (
+                <AllRoomsMenu rooms={rooms} onChanged={() => void roomViews.refetch()} />
+              )}
             </>
           )
         }
@@ -251,15 +259,11 @@ export default function QueueOperationsPage() {
               </>
             }
             onChanged={() => {
-              roomViews.refetch();
+              void roomViews.refetch();
             }}
           />
         ))}
-      {tab === "queues" && (
-        <div className="max-w-(--page-width-reading)">
-          <QueuesPanel />
-        </div>
-      )}
+      {tab === "queues" && <QueuesPanel canAdmin={canAdmin} revision={generations} />}
       {canAdmin && tab === "configuration" && (
         <RoomManagement embedded actionHost={roomActionHost} />
       )}

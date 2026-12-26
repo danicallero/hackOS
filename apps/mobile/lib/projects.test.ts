@@ -1,15 +1,21 @@
 import {
+  type NativeProject,
   ProjectDraftWriter,
   pickProjectFace,
   projectDraftWriter,
   projectStateOf,
-  queueListEntryOf,
+  queueBriefFor,
+  queueEntryOf,
+  queuePlaceOf,
   queueStatusOf,
   settleProjectDrafts,
   trackProjectTask,
+  winsOf,
 } from "./projects";
 
 jest.mock("./api", () => ({ apiFetch: jest.fn() }));
+
+const at = { now: 0, clock: (ms: number) => `+${ms / 60_000}` };
 
 it("serializes in-flight autosaves and sends newer edits using the returned revision (H20)", async () => {
   let finish!: (value: { revision: number }) => void;
@@ -128,21 +134,31 @@ describe("project state and queue status (H19-H21)", () => {
       shortKey: "projectShortDraft",
       tone: "warning",
     });
-    expect(projectStateOf({ submissionStatus: "submitted" }).key).toBe("projectSubmitted");
+    expect(projectStateOf({ submissionStatus: "submitted" })).toMatchObject({
+      key: "projectSubmitted",
+      art: "ship",
+    });
     expect(
       projectStateOf({
         submissionStatus: "submitted",
         winners: [{ challengeId: 1, rank: 1 }],
       }),
-    ).toEqual({ key: "projectWinner", shortKey: "projectShortWon", tone: "accent" });
+    ).toEqual({
+      key: "projectWinner",
+      shortKey: "projectShortWon",
+      tone: "gold",
+      art: "trophy",
+    });
   });
 
   it("joins a waiting entry's position and estimate and marks a call as a warning", () => {
-    expect(queueStatusOf({ status: "waiting", position: 2, etaMinutes: 10 }, t)).toEqual({
-      label: "queuePosition(2), queueEtaMinutes(10)",
+    expect(
+      queueStatusOf({ status: "waiting", position: 2, etaMinutes: 10, readAt: 0 }, at, t),
+    ).toEqual({
+      label: "queuePosition(2), queueEtaAtTime(queueEtaMinutes(10),+10)",
       tone: "neutral",
     });
-    expect(queueStatusOf({ status: "called" }, t)).toEqual({
+    expect(queueStatusOf({ status: "called" }, at, t)).toEqual({
       label: "queueStatusCalled",
       tone: "warning",
     });
@@ -159,7 +175,7 @@ describe("pickProjectFace (H19)", () => {
 
 describe("queueStatusOf names the room (H29)", () => {
   const t = ((key: string, vars?: Record<string, string>) => `${key}${vars?.n ?? ""}`) as never;
-  const status = (entry: Parameters<typeof queueStatusOf>[0]) => queueStatusOf(entry, t).label;
+  const status = (entry: Parameters<typeof queueStatusOf>[0]) => queueStatusOf(entry, at, t).label;
   it("adds the door or room of a called or presenting entry, and nothing when unknown", () => {
     expect(status({ status: "called", room: { name: "2.4", location: "Floor 2" } })).toBe(
       "queueStatusCalled, 2.4",
@@ -169,7 +185,9 @@ describe("queueStatusOf names the room (H29)", () => {
     expect(status({ status: "waiting", position: 1, room: { name: "2.4" } })).toBe(
       "queuePosition1",
     );
-    expect(status({ status: "waiting", position: 1, etaMinutes: 10 })).toMatch(/^queuePosition1, /);
+    expect(status({ status: "waiting", position: 1, etaMinutes: 10, readAt: 0 })).toMatch(
+      /^queuePosition1, /,
+    );
   });
 });
 
@@ -190,22 +208,54 @@ describe("short state labels (H19)", () => {
   });
 });
 
-describe("queueListEntryOf (H29)", () => {
+describe("queuePlaceOf (H29, H38)", () => {
   const t = ((key: string, vars?: Record<string, string>) =>
     `${key}(${Object.values(vars ?? {}).join("|")})`) as never;
-  it("reads a door, room or position as a short label and value", () => {
-    expect(queueListEntryOf({ status: "called", room: { name: "2.4" } }, t)).toBe(
-      "queueListDoor(2.4)",
-    );
-    expect(queueListEntryOf({ status: "in_room", room: { name: "2.4" } }, t)).toBe(
-      "queueListEnter(2.4)",
-    );
-    expect(queueListEntryOf({ status: "presenting", room: { name: "2.4" } }, t)).toBe(
+  it("gives the place and the time left while the team waits", () => {
+    expect(
+      queuePlaceOf({ status: "waiting", position: 3, etaMinutes: 25, readAt: 0 }, at, t),
+    ).toMatchObject({
+      eta: "queueEtaMinutes(25)",
+      etaAtTime: "queueEtaAtTime(queueEtaMinutes(25)|+25)",
+      next: false,
+      position: 3,
+      short: "3",
+    });
+    expect(
+      queuePlaceOf({ status: "waiting", position: 1, etaMinutes: 10, readAt: 0 }, at, t).next,
+    ).toBe(true);
+  });
+  it("gives the door or room to go to once the team is called", () => {
+    const room = { name: "2.4" };
+    expect(queuePlaceOf({ status: "called", position: 1, room }, at, t)).toMatchObject({
+      eta: null,
+      next: false,
+      position: null,
+      short: "queueListDoor(2.4)",
+      tone: "warning",
+    });
+    expect(queuePlaceOf({ status: "in_room", room }, at, t).short).toBe("queueListEnter(2.4)");
+    expect(queuePlaceOf({ status: "presenting", room }, at, t).short).toBe(
       "queueListPresenting(2.4)",
     );
-    expect(queueListEntryOf({ status: "waiting", position: 1, etaMinutes: 10 }, t)).toBe(
-      "queueListPosition(1|queueEtaMinutes(10))",
+  });
+  it("names the state when there is neither place nor room", () => {
+    expect(queuePlaceOf({ status: "waiting", position: null }, at, t).short).toBe(
+      "queueStatusWaiting()",
     );
+    expect(queuePlaceOf({ status: "called", room: null }, at, t).short).toBe("queueStatusCalled()");
+  });
+});
+
+describe("winsOf (H60)", () => {
+  it("follows the project's challenges, so the order does not tell the places", () => {
+    const challenges = [{ id: 1 }, { id: 2 }] as NativeProject["challenges"];
+    const winners = [
+      { challengeId: 2, rank: 1 },
+      { challengeId: 1, rank: 3 },
+    ];
+    expect(winsOf({ challenges, winners }).map((win) => win.challengeId)).toEqual([1, 2]);
+    expect(winsOf({ challenges, winners: [] })).toEqual([]);
   });
 });
 
@@ -223,5 +273,39 @@ describe("list entry labels fit one line (H29)", () => {
       for (const key of ["queueListDoor", "queueListEnter", "queueListPresenting"])
         expect(messages[key].replace("{room}", "2.4").length).toBeLessThanOrEqual(18);
     }
+  });
+});
+
+describe("which queue entry belongs to a project (H29, H38)", () => {
+  const entry = (entryId: number, repoId: number, challengeId: number, more = {}) => ({
+    entryId,
+    repoId,
+    challengeId,
+    challengeTitle: "Shared queue",
+    status: "waiting",
+    position: null,
+    etaMinutes: null,
+    ...more,
+  });
+
+  it("takes the entry of this project and this challenge, by id before title", () => {
+    const entries = [entry(1, 9, 2), entry(2, 5, 1), entry(3, 5, 2)];
+    const find = (id: number, title: string) => queueEntryOf(entries, 5, { id, title })?.entryId;
+    expect(find(2, "Shared queue")).toBe(3);
+    expect(find(7, "Shared queue")).toBe(2);
+    expect(find(7, "Another")).toBeUndefined();
+    expect(queueEntryOf(entries, 6, { id: 2, title: "Shared queue" })).toBeUndefined();
+  });
+
+  it("lists only this project's entries: called, then by place, then finished", () => {
+    const entries = [
+      entry(1, 5, 1, { status: "completed" }),
+      entry(2, 5, 2, { position: 8 }),
+      entry(3, 9, 3, { position: 1 }),
+      entry(4, 5, 4, { position: 2 }),
+      entry(5, 5, 5, { status: "called" }),
+      entry(6, 5, 6),
+    ];
+    expect(queueBriefFor(entries, 5).map(({ entryId }) => entryId)).toEqual([5, 4, 2, 6, 1]);
   });
 });

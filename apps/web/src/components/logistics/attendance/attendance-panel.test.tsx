@@ -204,7 +204,7 @@ const choose = async (category: string, option: string) => {
 };
 const names = () =>
   [...container.querySelectorAll("tbody td:first-child")].map(
-    (cell) => cell.querySelector(".break-words")?.textContent,
+    (cell) => cell.querySelector(".wrap-break-word")?.textContent,
   );
 const headers = () =>
   [...container.querySelectorAll("thead tr:first-child th")].slice(1).map((th) => th.textContent);
@@ -214,7 +214,7 @@ const tile = (label: string) =>
   );
 /** The narrow layout: the test DOM has no width. */
 const listed = () =>
-  [...container.querySelectorAll("li div.font-semibold")].map((name) => name.textContent);
+  [...container.querySelectorAll("li div.type-subheading")].map((name) => name.textContent);
 
 describe("everyone's RSVPs (H43, H55)", () => {
   it("shows people of every role with their role and company, read-only", async () => {

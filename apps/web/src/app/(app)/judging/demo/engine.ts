@@ -5,6 +5,7 @@
 
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { type Question, validateAnswers } from "@hackos/shared/questions";
+import { callEstimates, type EstimateQueue, paceFigures } from "@hackos/shared/queue-estimate";
 import type { TrackTimingValues } from "@/components/projects/track-timing";
 import { ApiError } from "@/lib/api";
 import type {
@@ -25,7 +26,7 @@ export const DEMO_ROOM_ID = 1;
 export const DEMO_CHALLENGE_ID = 1;
 export const DEMO_OTHER_CHALLENGE_ID = 2;
 export const DEMO_QUEUE_GROUP_ID = 1;
-/** Same default as `room_queue_state.max_in_waiting_area`. */
+/** Same default as `queue_groups.max_in_waiting_area`. */
 const MAX_IN_WAITING_AREA = 2;
 const LEASE_SECONDS = 30;
 const CALLED_TOO_LONG_MINUTES = 15;
@@ -192,14 +193,13 @@ export class JudgingDemoEngine {
   }
 
   roomView(): RoomView {
-    const slot = this.minutesPerSlot();
+    const callIn = callEstimates(this.estimateQueue());
     return {
       room: this.room(),
       state: {
         room_id: DEMO_ROOM_ID,
         is_paused: this.paused,
         max_in_waiting_area: this.waitingQuota,
-        started_at: this.iso(this.startedAt),
         updated_at: this.iso(),
       },
       challenge: {
@@ -211,17 +211,21 @@ export class JudgingDemoEngine {
         judging_panel_criteria: this.content.panel,
       },
       active: this.publicEntry(this.active()),
-      called: this.called().map((entry) => ({ ...this.publicEntry(entry), position: null })),
+      called: this.called().map((entry) => ({
+        ...this.publicEntry(entry),
+        position: this.shownPosition(entry),
+      })),
       next: this.waiting().map((entry, index) => ({
         ...this.publicEntry(entry),
-        position: index + 1,
-        eta_minutes: Math.round((index + 1) * slot),
+        position: this.shownPosition(entry),
+        eta_minutes: Math.round(callIn(index + 1)),
       })),
+      firstWaitingPosition: this.called().length + 1,
       crossRoomSkips: this.waiting()
         .filter((entry) => this.isBusy(entry))
         .map((entry) => ({
           entryId: entry.id,
-          position: this.waiting().indexOf(entry) + 1,
+          position: this.shownPosition(entry),
           reason: "busy_member" as const,
           blockingRoomId: DEMO_ROOM_ID + 1,
           blockingRoomName: this.content.otherRoomName,
@@ -251,51 +255,30 @@ export class JudgingDemoEngine {
     };
   }
 
-  /** H39: same arithmetic as the API's `roomPace`. */
+  /** H39 */
   pace(startingEntryId?: number): RoomPace {
     const now = this.now();
-    const target = this.targetSeconds / 60;
-    const preparation = this.preparationSeconds / 60;
-    const cycle = target + preparation;
-    const pending = this.waiting().length + this.called().length;
-    const active = this.active();
-    let activeWork = 0;
-    if (active && active.id === startingEntryId) activeWork = target;
-    else if (active?.status === "presenting")
-      activeWork = Math.max(0, target - this.presentedSeconds(active) / 60);
-    else if (active) {
-      const entered = active.room_entered_at ?? active.called_at;
-      const elapsed = entered ? (now - Date.parse(entered)) / 60_000 : 0;
-      activeWork = target + Math.max(0, preparation - elapsed);
-    }
+    const targetMinutes = this.targetSeconds / 60;
+    const queue = this.estimateQueue(startingEntryId);
+    const pendingTeams = this.waiting().length + this.called().length;
     const remainingMinutes = Math.max(0, (this.closesAt - now) / 60_000);
-    const requiredMinutes = pending * cycle + activeWork;
-    const insufficientTime = requiredMinutes > remainingMinutes;
-    const suggestedMinutesPerTeam =
-      pending > 0 ? Math.max(0, (remainingMinutes - activeWork) / pending - preparation) : null;
-    const autoAdjusted = insufficientTime && suggestedMinutesPerTeam !== null;
-    const pace = {
+    const figures = paceFigures(queue, { pendingTeams, remainingMinutes, targetMinutes });
+    return {
       roomId: DEMO_ROOM_ID,
-      desiredMinutesPerTeam: target,
+      desiredMinutesPerTeam: targetMinutes,
       configuredPreparationSeconds: this.preparationSeconds,
       configuredPresentationSeconds: this.targetSeconds,
-      estimatedCycleMinutes: cycle,
+      estimatedCycleMinutes: targetMinutes + this.preparationSeconds / 60,
       judgingClosesAt: this.iso(this.closesAt),
-      estimatedFinishAt: pending > 0 || active ? this.iso(now + requiredMinutes * 60_000) : null,
-      exceedsJudgingClose: insufficientTime,
+      estimatedFinishAt:
+        pendingTeams > 0 || this.active() ? this.iso(now + figures.requiredMinutes * 60_000) : null,
+      exceedsJudgingClose: figures.insufficientTime,
       roomCount: 1,
-      pendingCount: pending,
+      pendingCount: pendingTeams,
       remainingMinutes,
-      requiredMinutes,
-      insufficientTime,
-      suggestedMinutesPerTeam,
-      autoAdjusted,
-      effectiveMinutesPerTeam: autoAdjusted
-        ? Math.min(target, suggestedMinutesPerTeam ?? target)
-        : target,
+      ...figures,
       calledTooLongThresholdMinutes: CALLED_TOO_LONG_MINUTES,
     };
-    return pace;
   }
 
   search(query: string): QueueSearchResult[] {
@@ -324,7 +307,7 @@ export class JudgingDemoEngine {
 
   // H35
 
-  setWaitingQuota(quota: number): void {
+  setWaitingQuota(quota = MAX_IN_WAITING_AREA): void {
     this.waitingQuota = quota;
     this.topUp();
   }
@@ -463,11 +446,12 @@ export class JudgingDemoEngine {
     return this.publicEntry(entry);
   }
 
-  moveTo(entryId: number, rank: number): QueueEntry {
+  moveTo(entryId: number, position: number): QueueEntry {
     const entry = this.entry(entryId);
     this.assertFrom(entry, ["waiting", "called"], "move-to");
     this.assertFree(entry);
-    this.placeAtWaitingRank(entry, rank);
+    const calledBefore = this.called().filter((other) => other !== entry).length;
+    this.placeAtWaitingRank(entry, position - calledBefore);
     this.release(entry);
     this.emit("move-to", entry.id);
     this.topUp();
@@ -565,6 +549,7 @@ export class JudgingDemoEngine {
       ended_at: null,
       name: this.judge.name ?? undefined,
       surname: this.judge.surname ?? undefined,
+      photoUrl: null,
     };
     this.sessions.set(entryId, session);
     return session;
@@ -617,7 +602,6 @@ export class JudgingDemoEngine {
         assigned_room_id: evaluated ? DEMO_ROOM_ID : null,
         status: evaluated ? "completed" : "waiting",
         position: evaluated ? null : position,
-        priority: 0,
         call_count: team.callCount ?? 0,
         called_at: null,
         room_entered_at: null,
@@ -724,8 +708,37 @@ export class JudgingDemoEngine {
     if (this.active()) throw conflict("Room already has an active team", { roomId: DEMO_ROOM_ID });
   }
 
-  private minutesPerSlot(): number {
-    return (this.targetSeconds + this.preparationSeconds) / 60;
+  /** The API's `positions.ts`: the called teams enter first, then the queue. */
+  private shownPosition(entry: DemoEntry): number {
+    return [...this.called(), ...this.waiting()].indexOf(entry) + 1;
+  }
+
+  /** The demo plays one open room of a queue already under way. */
+  private estimateQueue(startingEntryId?: number): EstimateQueue {
+    const active = this.active();
+    return {
+      presentationMinutes: this.targetSeconds / 60,
+      preparationMinutes: this.preparationSeconds / 60,
+      startsInMinutes: 0,
+      started: true,
+      rooms: [
+        {
+          paused: this.paused,
+          capacity: this.waitingQuota,
+          atDoor: this.called().length,
+          team: active ? this.teamInRoom(active, startingEntryId) : null,
+        },
+      ],
+    };
+  }
+
+  private teamInRoom(entry: DemoEntry, startingEntryId?: number) {
+    if (entry.id === startingEntryId) return { presenting: true, elapsedMinutes: 0 };
+    if (entry.status === "presenting")
+      return { presenting: true, elapsedMinutes: this.presentedSeconds(entry) / 60 };
+    const entered = entry.room_entered_at ?? entry.called_at;
+    const elapsedMinutes = entered ? (this.now() - Date.parse(entered)) / 60_000 : 0;
+    return { presenting: false, elapsedMinutes };
   }
 
   private presentedSeconds(entry: DemoEntry): number {
@@ -794,9 +807,7 @@ export class JudgingDemoEngine {
   /** H29, H30: busy teams are skipped in place. */
   private topUp(): void {
     while (!this.paused && this.withStatus("called").length < this.waitingQuota) {
-      const next = this.waiting()
-        .sort((a, b) => b.priority - a.priority || a.call_count - b.call_count || byPosition(a, b))
-        .find((entry) => !this.isBusy(entry));
+      const next = this.waiting().find((entry) => !this.isBusy(entry));
       if (!next) return;
       next.status = "called";
       next.assigned_room_id = DEMO_ROOM_ID;

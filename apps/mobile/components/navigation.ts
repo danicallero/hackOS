@@ -1,9 +1,10 @@
 import type { Href, ImperativeRouter } from "expo-router";
 import { useNavigation } from "expo-router";
 import { createElement, useLayoutEffect, useMemo } from "react";
-import { Platform } from "react-native";
+import { Platform, useColorScheme, type ViewStyle } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { fixedScrollHeaderOptions, hiddenBarTitle } from "@/lib/screen-header-options";
 import { useSideRegion } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors } from "@/theme/colors";
@@ -18,20 +19,27 @@ import { type } from "@/theme/tokens";
  * tab navigator would offer the route group's name, "(tabs)".
  */
 export const nativeStackScreenOptions = {
+  // H55: a route with no title of its own shows its file name, "scan/person/presence/[id]".
+  title: "",
   gestureEnabled: true,
   fullScreenGestureEnabled: true,
   headerBackButtonDisplayMode: "minimal",
   headerBackButtonMenuEnabled: false,
-  // H55: Android draws its bar like `AndroidDetailHeader` (glass back circle,
-  // bold title on the page color, no Material elevation), so native-bar
-  // screens match the ones that draw their own header.
+  // H55: Android draws its own bar (glass back circle, bold title on the page color, no Material
+  // elevation), so native-bar screens match the ones that draw their own header.
   ...(process.env.EXPO_OS === "android"
     ? {
         headerLeft: (props: { canGoBack?: boolean }) => createElement(AndroidStackBack, props),
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: {
+          get backgroundColor() {
+            return colors.background;
+          },
+        },
         headerTitleStyle: {
-          color: colors.label,
+          get color() {
+            return colors.label;
+          },
           fontSize: type.title2.fontSize,
           fontWeight: "700" as const,
         },
@@ -49,6 +57,8 @@ export function useTabStackScreenOptions() {
   const { left, right } = useSideInsets();
   const side = useSideRegion();
   const slotPadsSide = Platform.OS === "android";
+  const scheme = useColorScheme();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   return useMemo(
     () => ({
       ...nativeStackScreenOptions,
@@ -60,7 +70,7 @@ export function useTabStackScreenOptions() {
         paddingRight: slotPadsSide && side.edge === "right" ? 0 : right,
       },
     }),
-    [left, right, slotPadsSide, side.edge],
+    [left, right, scheme, slotPadsSide, side.edge],
   );
 }
 
@@ -100,7 +110,8 @@ export const helpSheetOptions = {
   headerLargeTitle: false,
   headerShadowVisible: false,
   headerShown: true,
-  headerTransparent: true,
+  // Only iOS insets the content under a transparent bar: Android's would cover its first rows.
+  headerTransparent: Platform.OS === "ios",
   ...sheetPresentation,
   scrollEdgeEffects: { top: "soft" },
 } as const;
@@ -112,7 +123,7 @@ export const helpSheetOptions = {
  * straight to the top with no half-height stop.
  */
 export function glassSheetOptions(
-  contentStyle: object,
+  contentStyle: ViewStyle,
   { fullHeight = false }: { fullHeight?: boolean } = {},
 ) {
   return {
@@ -131,6 +142,10 @@ export function glassSheetOptions(
             : null),
         }
       : null),
+    // Android's bar is opaque: on another colour than the page it reads as a band.
+    ...(Platform.OS === "android"
+      ? { headerStyle: { backgroundColor: contentStyle.backgroundColor } }
+      : null),
   };
 }
 
@@ -145,10 +160,18 @@ export const transparentDetailHeaderOptions = {
   headerStyle: { backgroundColor: "transparent" },
   // The bar draws no title, but the screen keeps one (`useBackMenuTitle`, or the route's own):
   // the back button's long-press menu lists earlier screens by it, and an empty one left those
-  // rows blank. A custom title view would not hide it: iOS falls back to the title text.
-  headerTitleStyle: { color: "transparent" },
+  // rows blank.
+  headerTitle: Platform.OS === "android" ? "" : hiddenBarTitle,
   headerTransparent: true,
 } as const;
+
+/**
+ * H55: the route of a `TitledPage`, so its bar is already right before the page mounts. Without real
+ * glass the page draws the bar itself.
+ */
+export function titledPageOptions(title: string) {
+  return { ...fixedScrollHeaderOptions(title), headerShown: isRealLiquidGlassAvailable() };
+}
 
 export function useBackMenuTitle(title: string | null | undefined) {
   const navigation = useNavigation();

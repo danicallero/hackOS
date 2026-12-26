@@ -13,7 +13,7 @@ const declarations = (css: string, block: RegExp): [string, string][] =>
   [...(css.match(block)?.[1] ?? "").matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]);
 
 const stage = declarations(journey, /\n\.journey \{([\s\S]*?)\n\}/);
-const light = [...declarations(theme, /:root\s*\{([\s\S]*?)\n\}/), ...stage];
+const light = [...declarations(theme, /:root,\s*\.light,\s*\.dark\s*\{([\s\S]*?)\n\}/), ...stage];
 const dark = [
   ...light,
   ...declarations(theme, /\.dark\s*\{([\s\S]*?)\n\}/),

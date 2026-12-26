@@ -77,7 +77,6 @@ export const EVENTS = {
   LOGISTICS_BADGE_ROTATED: "logistics.badge.rotated", // H23/H28
   LOGISTICS_PRESENCE_SCAN: "logistics.presence.scan", // H24
   LOGISTICS_ACTIVITY_SCAN: "logistics.activity.scan", // H25/H26
-  LOGISTICS_MEAL_SCAN_BATCH: "logistics.meal_scan_batch.processed", // H25
   LOGISTICS_WALLET_PASS_UPDATED: "logistics.wallet_pass.updated", // H28
   LOGISTICS_MEAL_PLAN_UPDATED: "logistics.meal_plan.updated", // Payload `{ activityIds }` only (#933).
   LOGISTICS_RSVP_UPDATED: "logistics.rsvp.updated",

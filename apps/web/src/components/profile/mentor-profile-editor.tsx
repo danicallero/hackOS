@@ -1,18 +1,17 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { type Ref, useEffect, useId, useImperativeHandle, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
+import { CheckboxRow, SwitchRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { TopicsPicker } from "@/components/help-desk/shared";
-import { ShareToggleCard } from "@/components/profile/public-profile-form";
-import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   Select,
   SelectContent,
@@ -21,10 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
+import { saveHelperProfile, useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -40,6 +38,12 @@ import { toast } from "@/lib/toast";
  */
 type AlertScope = "all" | "own" | "some";
 
+export interface MentorProfileHandle {
+  /** Resolves to why it failed, or null. */
+  save: () => Promise<string | null>;
+  discard: () => void;
+}
+
 export function MentorProfileEditor({
   onSaved,
   onDirtyChange,
@@ -47,9 +51,8 @@ export function MentorProfileEditor({
   submitLabel,
   extra,
   subjectId,
-  guidedPhase,
-  publishOnSave = false,
   saveBar = false,
+  controller,
 }: {
   onSaved?: (profile: MentorProfile) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -58,12 +61,10 @@ export function MentorProfileEditor({
   extra?: React.ReactNode;
   /** User management: edit this person's profile instead of the caller's. */
   subjectId?: number;
-  /** Parts not shown stay mounted, so nothing typed is lost. */
-  guidedPhase?: "what" | "when";
-  /** Saving publishes: in the guided flow reaching the end is the opt-in. */
-  publishOnSave?: boolean;
   /** On a settings page (docs/ui-standard.md T4) Save lives in the contextual save bar. */
   saveBar?: boolean;
+  /** The page saves this form together with its own, from one save bar. */
+  controller?: Ref<MentorProfileHandle>;
 }) {
   const { t } = useLocale();
   const labelId = useId();
@@ -97,6 +98,13 @@ export function MentorProfileEditor({
       shownChallenges.join() !== (helper?.challengeIds ?? []).join());
   useUnsavedChangesGuard(dirty);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  useImperativeHandle(controller, () => ({
+    save,
+    discard: () => {
+      setError(null);
+      resetDraft();
+    },
+  }));
 
   if (profile.error)
     return (
@@ -106,7 +114,7 @@ export function MentorProfileEditor({
         onRetry={profile.reload}
       />
     );
-  if (!stored || own.loading) return <Spinner className="size-5" />;
+  if (!stored || own.loading) return <Spinner className="size-5" label={t("loading")} />;
   if (!stored.eligible && !helper) return null;
 
   const alertScope: AlertScope = shownOwnOnly
@@ -138,31 +146,27 @@ export function MentorProfileEditor({
   }
 
   const viewPublished = helper?.published && canBrowse && (
-    <Button asChild variant={saveBar ? "outline" : "ghost"}>
-      <Link href={`/help-desk/helpers/${helper.preview.userId}`}>{t("helpDeskViewPublished")}</Link>
-    </Button>
+    <LinkButton variant="outline" href={`/help-desk/helpers/${helper.preview.userId}`}>
+      {t("helpDeskViewPublished")}
+    </LinkButton>
   );
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save(): Promise<string | null> {
     setPending(true);
     setError(null);
     try {
       // One switch, both profiles: each side is written only when this person has it.
-      const publishNow = publishOnSave || shownPublished;
       const [saved, savedHelper] = await Promise.all([
-        stored?.eligible ? saveMentorProfile(publishNow, subjectId) : Promise.resolve(stored),
+        stored?.eligible ? saveMentorProfile(shownPublished, subjectId) : Promise.resolve(stored),
         helper
-          ? api.put<MyHelperProfile>(
-              subjectId === undefined
-                ? "/api/me/helper-profile"
-                : `/api/users/${subjectId}/helper-profile`,
+          ? saveHelperProfile(
               {
-                published: publishNow,
+                published: shownPublished,
                 topicIds: shownTopics.map((topic) => topic.id),
                 challengeIds: shownChallenges,
                 ...(ownOnly === null ? {} : { ownChallengesOnly: ownOnly }),
               },
+              subjectId,
             )
           : Promise.resolve(null),
       ]);
@@ -177,30 +181,40 @@ export function MentorProfileEditor({
       resetDraft();
       toast.success(t("mentorProfileSaved"));
       onSaved?.(saved);
+      return null;
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveMentorProfile")));
+      const message = apiErrorText(cause, t, t("couldNotSaveMentorProfile"));
+      setError(message);
+      return message;
     } finally {
       setPending(false);
     }
   }
 
+  const publishing = {
+    checked: shownPublished,
+    onCheckedChange: setPublished,
+    label: t("mentorPublish"),
+    hint: ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint"),
+    disabled: ownConsentOnly,
+  };
   return (
     <form
-      onSubmit={save}
-      className="space-y-(--page-section-gap)"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+      className="space-y-(--space-within-section)"
       aria-label={t("mentorProfileTitle")}
     >
-      {!guidedPhase && (
-        <ShareToggleCard
-          checked={shownPublished}
-          onChange={setPublished}
-          label={t("mentorPublish")}
-          hint={ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint")}
-          disabled={ownConsentOnly}
-        />
+      {saveBar ? (
+        <SwitchRow plain labelClassName="font-semibold" {...publishing} />
+      ) : (
+        <CheckboxRow {...publishing} />
       )}
-      {saveBar && viewPublished && <div>{viewPublished}</div>}
-      <div hidden={guidedPhase === "when"} className="space-y-(--page-section-gap)">
+      {(saveBar || controller) && viewPublished && <div>{viewPublished}</div>}
+      <div className="space-y-(--space-within-section)">
         {helper && (
           <div className="space-y-2">
             <div className="flex items-center gap-1">
@@ -218,14 +232,16 @@ export function MentorProfileEditor({
         )}
         {helper && (helper.company || helper.challengeOptions.length > 0) && (
           <div className="space-y-2">
-            <Label htmlFor={`${labelId}-alerts`}>{t("helpDeskAlertScope")}</Label>
+            <Label htmlFor={`${labelId}-alerts`} required>
+              {t("helpDeskAlertScope")}
+            </Label>
             {/* H66: one choice over the stored pair (own company only, or a challenge list; none is every request). */}
             <Select
               value={alertScope}
               onValueChange={(scope) => chooseScope(scope as AlertScope)}
               disabled={pending}
             >
-              <SelectTrigger id={`${labelId}-alerts`} className="w-full sm:w-auto">
+              <SelectTrigger id={`${labelId}-alerts`} aria-required className="w-full sm:w-auto">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -263,13 +279,14 @@ export function MentorProfileEditor({
           </div>
         )}
       </div>
-      <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && <FieldError className="pb-0">{error}</FieldError>}
-      {!guidedPhase &&
+      {extra}
+      {error && !controller && !saveBar && <ContextualError message={error} />}
+      {!controller &&
         (saveBar ? (
           <ContextualSaveBar
             dirty={dirty}
             pending={pending}
+            error={error}
             onDiscard={() => {
               setError(null);
               resetDraft();

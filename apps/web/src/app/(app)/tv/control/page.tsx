@@ -14,7 +14,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
@@ -23,10 +23,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { isLanguage, languageName, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import {
@@ -111,7 +111,6 @@ export default function TvControlPage() {
     if (canControl) void load(false);
   }, [canControl, load]);
 
-  const _isMobile = useIsMobile();
   const { connected, hasConnected } = useEventSource(domainScope(SSE_TOPICS.TV), {
     events: [EVENTS.TV_MODE_CHANGED, EVENTS.TV_CONFIG_CHANGED],
     onEvent: () => {
@@ -199,10 +198,10 @@ export default function TvControlPage() {
         }
       />
 
-      <div className="flex flex-col gap-(--page-section-gap)">
-        <LiveBar className="flex-wrap" connected={connected} hasConnected={hasConnected}>
+      <div className="flex flex-col gap-(--space-within-section)">
+        <LiveBar connected={connected} hasConnected={hasConnected}>
           {current && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--space-within-section) gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
               <span className="text-muted-foreground">
                 {t(isManuallySelected ? "sourceManual" : "sourceDefault")}
@@ -221,7 +220,7 @@ export default function TvControlPage() {
           )}
         </LiveBar>
 
-        <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[320px_minmax(0,1fr)]">
           <Lane>
             <LaneSection title={t("displayMode")}>
               <RadioGroup
@@ -257,7 +256,7 @@ export default function TvControlPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="default">{t("tvDisplayLanguageDefault")}</SelectItem>
-                    {(["es", "gl", "en"] as const).map((item) => (
+                    {LANGS.map((item) => (
                       <SelectItem key={item} value={item}>
                         {languageName(item)}
                       </SelectItem>
@@ -275,11 +274,15 @@ export default function TvControlPage() {
             <LaneSection
               title={t("currentBroadcast")}
               action={
-                <IconButton asChild variant="ghost" size="icon-xs" label={t("openTvDisplay")}>
-                  <a href="/tv" target="_blank" rel="noreferrer">
-                    <EyeIcon aria-hidden="true" />
-                  </a>
-                </IconButton>
+                <LinkIconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  label={t("openTvDisplay")}
+                  href="/tv"
+                  newTab
+                >
+                  <EyeIcon aria-hidden="true" />
+                </LinkIconButton>
               }
             >
               <div className="pt-3">
@@ -287,10 +290,10 @@ export default function TvControlPage() {
                   <LoadFailure
                     title={t("couldNotLoadTvMode")}
                     error={loadError}
-                    onRetry={() => void load()}
+                    onRetry={() => load()}
                   />
                 ) : (
-                  <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
+                  <div className="aspect-video w-full overflow-hidden rounded-frame border bg-print-dark">
                     <iframe
                       src="/tv"
                       title={t("liveTvPreview")}
@@ -304,7 +307,7 @@ export default function TvControlPage() {
             {/* "live" is a placeholder until the stored mode arrives (H72). */}
             {current !== null && mode === "live" && (
               <LaneSection title={t("modeLive")}>
-                <div className="grid gap-(--page-section-gap) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid gap-x-(--column-gap) gap-y-(--space-within-section) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <LiveSettings value={liveConfig} onChange={setLiveConfig} />
                   <div className="xl:pt-3">
                     <LiveModePreview config={liveConfig} />

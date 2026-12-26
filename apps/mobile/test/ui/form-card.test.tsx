@@ -9,6 +9,10 @@ jest.mock("@/lib/vertical-bar-edge", () => ({
   useCardChromeTop: () => 47 + 18,
   useSideInsets: () => mockSideInsets,
 }));
+const mockStatusBar = jest.fn((_props: { style: string }) => null);
+jest.mock("expo-status-bar", () => ({
+  StatusBar: (props: { style: string }) => mockStatusBar(props),
+}));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 
 import { FormCard, IMMERSIVE_HEADER_BAND, RisingFormCard } from "@/components/form-card";
@@ -32,6 +36,22 @@ function Card({ dirty, onClosed }: { dirty: boolean; onClosed: () => void }) {
 }
 
 describe("FormCard (H55, #935)", () => {
+  it("keeps the clock readable on its dark wash without the rising route (#1948)", async () => {
+    await renderMobile(
+      <FormCard
+        onClose={() => {}}
+        onSave={() => {}}
+        saveDisabled={false}
+        saving={false}
+        title="New"
+        ambient={null}
+      >
+        <View />
+      </FormCard>,
+    );
+    expect(mockStatusBar).toHaveBeenCalledWith({ style: "light" });
+  });
+
   afterEach(() => {
     mockSideInsets = { left: 0, right: 0 };
   });
@@ -53,12 +73,11 @@ describe("FormCard (H55, #935)", () => {
 
   it("centers the title between the X and the checkmark at the card's chrome top", async () => {
     await renderMobile(<Card dirty={false} onClosed={jest.fn()} />);
-    const title = StyleSheet.flatten(
-      screen.getByRole("header", { name: "Edit profile" }).props.style,
-    );
-    expect(title.textAlign).toBe("center");
-    expect(title.top).toBe(47 + 18);
-    expect(title.left).toBe(title.right);
+    const title = screen.getByRole("header", { name: "Edit profile" });
+    expect(StyleSheet.flatten(title.props.style).textAlign).toBe("center");
+    const box = StyleSheet.flatten(title.parent?.props.style);
+    expect(box.top).toBe(47 + 18);
+    expect(box.left).toBe(box.right);
     expect(screen.getByRole("button", { name: "cancel" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "save" })).toBeTruthy();
   });
@@ -70,9 +89,24 @@ describe("FormCard (H55, #935)", () => {
     expect(clean).toHaveBeenCalledTimes(1);
 
     const dirty = jest.fn();
-    screen.unmount();
+    await screen.unmount();
     await renderMobile(<Card dirty onClosed={dirty} />);
     await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
     expect(dirty).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no checkmark when the form saves itself, and the X only closes", async () => {
+    const closed = jest.fn();
+    await renderMobile(
+      <RisingFormCard onClosed={closed}>
+        <FormCard ambient={null} onClose={closed} title="Profile">
+          <View />
+        </FormCard>
+      </RisingFormCard>,
+    );
+    expect(screen.queryByRole("button", { name: "save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "cancel" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "close" }));
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 });

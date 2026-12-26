@@ -8,6 +8,7 @@ import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Dot } from "@/components/common/dot";
 import { EmptyState } from "@/components/common/empty-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
@@ -119,8 +120,8 @@ function NowBadge({ live }: { live: boolean }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full px-1.5 py-px text-xs leading-4 font-semibold uppercase",
-        live ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary",
+        "shrink-0 rounded-full px-1.5 type-label",
+        live ? "bg-destructive text-primary-foreground" : "bg-primary/10 text-primary",
       )}
     >
       {live ? t("scheduleNow") : t("scheduleNext")}
@@ -167,7 +168,7 @@ export function ScheduleTimeline({
   const now = useNow(30_000);
   const [view, setView] = useState<"day" | "week">("day");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [selectedItem, setSelectedItem] = useState<PublicScheduleItem | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [fitHeight, setFitHeight] = useState(0);
@@ -187,6 +188,8 @@ export function ScheduleTimeline({
   }, []);
   const today = instantToWallClock(new Date(now).toISOString(), timezone).slice(0, 10);
   const source = rangeItems ?? items;
+  const selectedItem =
+    selectedId === null ? null : (source.find((item) => item.id === selectedId) ?? null);
   const visibleIds = new Set(items.map((item) => item.id));
   // Red marks what is on right now (like the time marker); primary marks what comes next.
   const { liveIds, nextIds } = useMemo(() => {
@@ -260,8 +263,7 @@ export function ScheduleTimeline({
   );
   const axis = timeAxis(windows, hourPx);
   const nowHour = hour(new Date(now).toISOString());
-  const openItem = (item: PublicScheduleItem) =>
-    setSelectedItem(items.find((original) => original.id === item.id) ?? item);
+  const openItem = (item: PublicScheduleItem) => setSelectedId(item.id);
   // `/timetable?activity=ID` (company and person pages) opens that activity once.
   const deepLinked = useRef(false);
   useEffect(() => {
@@ -271,7 +273,7 @@ export function ScheduleTimeline({
     const target = source.find((item) => item.id === id);
     if (!target) return;
     setSelectedDay(instantToWallClock(target.startsAt, timezone).slice(0, 10));
-    setSelectedItem(target);
+    setSelectedId(target.id);
   }, [source, timezone]);
   function goToNow() {
     setSelectedDay(today);
@@ -301,7 +303,7 @@ export function ScheduleTimeline({
       <div className="space-y-3">
         {renderToolbar?.(null)}
         <EmptyState
-          art={emptyTitle ? "search" : "calendar"}
+          art={emptyTitle ? "search" : "schedule"}
           title={emptyTitle ?? t("schedulePending")}
         />
       </div>
@@ -336,9 +338,7 @@ export function ScheduleTimeline({
         <span className="block truncate first-letter:uppercase">
           {dateFormatter.format(new Date(activeDay[1][0].startsAt))}
         </span>
-        {activeDay[0] === today && (
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" />
-        )}
+        {activeDay[0] === today && <Dot tone="danger" />}
       </span>
     </div>
   );
@@ -379,7 +379,7 @@ export function ScheduleTimeline({
           above={
             view === "day" && (
               <div className="pb-2 sm:hidden">
-                <div className="sticky top-0 z-raised bg-shell">{dayHeader}</div>
+                <div className="sticky top-0 z-raised bg-background">{dayHeader}</div>
                 {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
                   activeDay[1]
                     .filter((item) => visibleIds.has(item.id))
@@ -404,7 +404,7 @@ export function ScheduleTimeline({
                     ))
                 ) : (
                   <EmptyState
-                    art={emptyTitle ? "search" : "calendar"}
+                    art={emptyTitle ? "search" : "schedule"}
                     title={emptyTitle ?? t("schedulePending")}
                     className="py-10"
                   />
@@ -505,7 +505,7 @@ export function ScheduleTimeline({
       <SidePanelEditor
         open={selectedItem !== null}
         onOpenChange={(open) => {
-          if (!open) setSelectedItem(null);
+          if (!open) setSelectedId(null);
         }}
         title={selectedItem?.title ?? ""}
         description={

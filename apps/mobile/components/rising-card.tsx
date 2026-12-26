@@ -1,18 +1,24 @@
 import { StatusBar } from "expo-status-bar";
-import { createContext, type ReactElement, type ReactNode, useContext, useEffect } from "react";
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 import { StyleSheet, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { rubberBand, shouldDismissCard } from "@/lib/card-dismiss";
-import { colors, motion, radius } from "@/theme";
+import { colors, radius } from "@/theme";
 
 const SETTLE = { dampingRatio: 0.88, duration: 420 };
 const STRETCH_LIMIT = 80;
@@ -29,26 +35,32 @@ export function CardDragArea({ children }: { children: ReactElement }) {
 export function RisingCard({
   children,
   closing,
-  frameInsets = { left: 0, right: 0 },
   onClosed,
   onDismiss,
 }: {
   children: ReactNode;
   closing: boolean;
-  /** Keeps the card on one page of a vertical book crease. */
-  frameInsets?: { left: number; right: number };
   onClosed: () => void;
   onDismiss: () => void;
 }) {
   const { height } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
   const offset = useSharedValue(height);
   const grabbedAt = useSharedValue(0);
   const releaseVelocity = useSharedValue(0);
-  const frameLeft = useSharedValue(frameInsets.left);
-  const frameRight = useSharedValue(frameInsets.right);
+  const leaving = useSharedValue(false);
+
+  // Callers pass inline callbacks: a render must not restart the spring, nor pop two routes.
+  const latestOnClosed = useRef(onClosed);
+  latestOnClosed.current = onClosed;
+  const reported = useRef(false);
+  const reportClosed = useCallback(() => {
+    if (reported.current) return;
+    reported.current = true;
+    latestOnClosed.current();
+  }, []);
 
   useEffect(() => {
+    leaving.value = closing;
     if (!closing) {
       offset.value = withSpring(0, { dampingRatio: 0.88, duration: 520 });
       return;
@@ -58,28 +70,24 @@ export function RisingCard({
       height,
       { dampingRatio: 1, duration: 380, overshootClamping: true, velocity: releaseVelocity.value },
       (finished) => {
-        if (finished) runOnJS(onClosed)();
+        if (finished) runOnJS(reportClosed)();
       },
     );
-  }, [closing, height, offset, onClosed, releaseVelocity]);
-
-  useEffect(() => {
-    const transition = (value: number) =>
-      reduceMotion ? value : withTiming(value, { duration: motion.duration.base });
-    frameLeft.value = transition(frameInsets.left);
-    frameRight.value = transition(frameInsets.right);
-  }, [frameInsets.left, frameInsets.right, frameLeft, frameRight, reduceMotion]);
+  }, [closing, height, leaving, offset, releaseVelocity, reportClosed]);
 
   const drag = Gesture.Pan()
     .activeOffsetY([-8, 8])
     .onStart(() => {
+      if (leaving.value) return;
       grabbedAt.value = offset.value;
     })
     .onUpdate(({ translationY }) => {
+      if (leaving.value) return;
       const next = grabbedAt.value + translationY;
       offset.value = next < 0 ? -rubberBand(-next, STRETCH_LIMIT) : next;
     })
     .onEnd(({ velocityY }) => {
+      if (leaving.value) return;
       if (shouldDismissCard(offset.value, velocityY, height)) {
         releaseVelocity.value = velocityY;
         runOnJS(onDismiss)();
@@ -100,10 +108,6 @@ export function RisingCard({
     const rounded = interpolate(offset.value, [0, CORNER_RISE], [0, radius.screen], "clamp");
     return { borderTopLeftRadius: rounded, borderTopRightRadius: rounded };
   });
-  const frame = useAnimatedStyle(() => ({
-    marginLeft: frameLeft.value,
-    marginRight: frameRight.value,
-  }));
   const scrim = useAnimatedStyle(() => ({
     opacity: interpolate(offset.value, [0, height], [0.25, 0], "clamp"),
   }));
@@ -125,7 +129,6 @@ export function RisingCard({
             },
             corners,
             card,
-            frame,
           ]}
         >
           {children}

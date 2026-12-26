@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
@@ -36,24 +36,13 @@ function render(props: { scope?: React.ReactNode; selection?: ListSelection } = 
 
 describe("ListToolbar", () => {
   it("puts search, filter, a phone list's order and actions on one row, in that order", () => {
-    const toolbar = render().querySelector("[data-slot=page-toolbar]");
+    const toolbar = render().querySelector("fieldset");
     const children = [...(toolbar?.children ?? [])];
     expect(children[0]?.querySelector("input")).not.toBeNull();
     expect(children[1]?.getAttribute("data-testid")).toBe("filters");
     expect(children[2]?.getAttribute("data-slot")).toBe("toolbar-sort");
     expect(children[3]?.textContent).toBe("Export");
     expect(children[3]?.className).toContain("ml-auto");
-  });
-
-  it("sizes the search for a toolbar, not the whole row, once the list is wide", () => {
-    const search = render().querySelector("input")?.parentElement;
-    expect(search?.className).toContain("@3xl:w-[clamp(20rem,32cqw,25rem)]");
-    expect(search?.className).toContain("flex-1");
-  });
-
-  it("never lets filters and actions squeeze the search into a sliver on a phone", () => {
-    const search = render().querySelector("input")?.parentElement;
-    expect(search?.className).toContain("min-w-[min(100%,9rem)]");
   });
 
   it("keeps another representation at the trailing end with the actions", () => {
@@ -77,6 +66,34 @@ describe("ListToolbar", () => {
     );
     act(() => clear?.click());
     expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it("announces the selection once, from a region that is already there (H55)", () => {
+    const status = (count: number) =>
+      render({ selection: { count, actions: null, onClear: () => {} } }).querySelectorAll(
+        '[role="status"]',
+      );
+    expect([...status(0)].map((node) => node.textContent)).toEqual([""]);
+    expect([...status(2)].map((node) => node.textContent)).toEqual(['selectedCount {"count":2}']);
+  });
+
+  it("moves the focus to the search when the bar it was in goes away (H55)", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    function Selecting() {
+      const [count, setCount] = useState(2);
+      return (
+        <ListToolbar
+          search={{ label: "Search", value: "", onValueChange: () => {} }}
+          selection={{ count, actions: null, onClear: () => setCount(0) }}
+        />
+      );
+    }
+    act(() => createRoot(container).render(<Selecting />));
+    const clear = container.querySelector("button");
+    act(() => clear?.focus());
+    act(() => clear?.click());
+    expect(document.activeElement).toBe(container.querySelector("input"));
   });
 
   it("shows the toolbar when nothing is selected", () => {

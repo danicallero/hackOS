@@ -241,13 +241,13 @@ export function JudgingTour({
           </h2>
           <p className="text-sm text-pretty">{t(step.body)}</p>
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground text-xs tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="type-meta whitespace-nowrap tabular-nums">
             {resolved + 1} / {TOUR_STEPS.length}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {!isLast && (
-              <Button type="button" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="outline" onClick={onClose}>
                 {t("judgingTourSkip")}
               </Button>
             )}

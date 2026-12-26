@@ -1,9 +1,9 @@
 import { View } from "react-native";
-import { GlassView, type GlassViewProps } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
 import { AndroidFilterMenu } from "@/components/native-ui";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
+import { MIN_TARGET } from "@/theme/tokens";
 
 export interface FilterMenuProps {
   items: Array<{
@@ -20,25 +20,17 @@ export interface FilterMenuProps {
     /** Picking this row dismisses the menu; by default it stays open for further toggles. */
     closes?: boolean;
   }>;
-  colorScheme?: GlassViewProps["colorScheme"];
-  embedded?: boolean;
   accessibilityLabel: string;
   active: boolean;
   onSelect: (id: string) => void;
 }
 
-export function FilterMenu({
-  items,
-  accessibilityLabel,
-  active,
-  onSelect,
-  colorScheme = "auto",
-  embedded = false,
-}: FilterMenuProps) {
+export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const content = (
-    <View style={{ width: 48, height: 48 }}>
+    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
       <AndroidFilterMenu
         accessibilityLabel={accessibilityLabel}
+        active={active}
         items={items.map((item) => ({
           ...item,
           icon: typeof item.icon === "string" ? item.icon : undefined,
@@ -51,21 +43,11 @@ export function FilterMenu({
           accessible={false}
           name="line.3.horizontal.decrease"
           size={19}
-          tintColor={active ? colors.accent : colorScheme === "dark" ? "white" : colors.label}
+          weight="semibold"
+          tintColor={active ? colors.accent : colors.label}
         />
       </AndroidFilterMenu>
     </View>
   );
-  return embedded ? (
-    content
-  ) : (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ width: 48, height: 48, borderRadius: radius.full }}
-    >
-      {content}
-    </GlassView>
-  );
+  return <GlassCircle>{content}</GlassCircle>;
 }

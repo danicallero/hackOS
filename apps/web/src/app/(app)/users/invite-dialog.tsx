@@ -5,7 +5,7 @@ import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EntityCombobox } from "@/components/common/entity-combobox";
@@ -24,6 +24,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
 import { PERMISSIONS_RESOURCES } from "@/lib/permissions-resources";
 import { rolesApi } from "@/lib/roles-api";
@@ -32,6 +33,7 @@ import type { EnterpriseSummary, Invite, InviteKind, UserInviteLink } from "@/li
 type Method = "email" | "link";
 type Uses = "unlimited" | "limited";
 type Expiration = "week" | "custom" | "never";
+type InviteField = "email" | "enterprise" | "roles" | "uses" | "expiration";
 
 function OptionLoadError({
   id,
@@ -42,7 +44,7 @@ function OptionLoadError({
   id: string;
   message: string;
   error: unknown;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   return (
     <div id={id}>
@@ -78,6 +80,26 @@ export function InviteUserDialog({
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ field: InviteField; message: string } | null>(null);
+  const refuse = (field: InviteField, message: string) => {
+    setProblem({ field, message });
+    focusFirstInvalid(body.current);
+  };
+  const problemProps = (field: InviteField) =>
+    problem?.field === field
+      ? { "aria-invalid": true as const, "aria-describedby": `invite-${field}-error` }
+      : {};
+  const problemText = (field: InviteField) =>
+    problem?.field === field && (
+      <FieldError id={`invite-${field}-error`}>{problem.message}</FieldError>
+    );
+  const body = useRef<HTMLDivElement>(null);
+  const edited =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      setProblem(null);
+      set(value);
+    };
 
   const roleOptions = useServerResource(
     PERMISSIONS_RESOURCES.roles,
@@ -85,7 +107,7 @@ export function InviteUserDialog({
     { enabled: open && !sponsorOnly },
   );
   const roles = (roleOptions.data ?? []).filter(
-    (role) => !role.isProtected && role.name.toLowerCase() !== "sponsor",
+    (role) => !role.isProtected && role.seedKey !== "sponsor",
   );
   const { loading: rolesLoading, error: roleError, reload: loadRoles } = roleOptions;
   const rolesError = roleError ? apiErrorText(roleError, t, t("couldNotLoadRoles")) : null;
@@ -153,28 +175,32 @@ export function InviteUserDialog({
     setCustomExpiresAt("");
     setResult(null);
     setError(null);
+    setProblem(null);
   }
+
+  const rolesRequired = method === "link" && !enterpriseId && !applicationId;
 
   async function submit() {
     setError(null);
-    if (method === "email" && !email.trim()) return setError(t("emailRequired"));
-    if (sponsorOnly && !enterpriseId) return setError(t("selectEnterprisePlaceholder"));
+    setProblem(null);
+    if (method === "email" && !email.trim()) return refuse("email", t("emailRequired"));
+    if (sponsorOnly && !enterpriseId) return refuse("enterprise", t("companyRequired"));
     const participant = method === "email" ? applicationAccess : applicationId !== "";
     const kind: InviteKind = enterpriseId ? "sponsor" : participant ? "participant" : "staff";
     if (method === "link" && kind === "staff" && roleIds.length === 0)
-      return setError(t("staffLinkGroupsRequired"));
+      return refuse("roles", t("staffLinkGroupsRequired"));
     const limitedUses = Number(maxUses);
     if (
       method === "link" &&
       uses === "limited" &&
       (!Number.isInteger(limitedUses) || limitedUses < 1)
     )
-      return setError(t("enterAtLeastOneUse"));
+      return refuse("uses", t("enterAtLeastOneUse"));
     const customMinutes = customExpiresAt
       ? Math.ceil((Date.parse(fromDatetimeLocal(customExpiresAt) ?? "") - Date.now()) / 60_000)
       : 0;
     if (method === "link" && expiration === "custom" && customMinutes < 1)
-      return setError(t("selectExpirationDate"));
+      return refuse("expiration", t("selectExpirationDate"));
     setPending(true);
     try {
       if (method === "email") {
@@ -223,30 +249,33 @@ export function InviteUserDialog({
   return (
     <SidePanelEditor
       open={open}
+      pending={pending}
+      dirty={result ? false : undefined}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) reset();
       }}
       trigger={
-        <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
-          <UserPlusIcon className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t("inviteUser")}</span>
+        <Button>
+          <UserPlusIcon aria-hidden="true" />
+          {t("inviteUser")}
         </Button>
       }
       className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
       icon={method === "email" ? EnvelopeSimpleIcon : LinkIcon}
       title={method === "email" ? t("inviteUser") : t("createLink")}
+      cancel={!result}
       footer={
         result ? (
           <div className="flex gap-2">
             <Button variant="outline" onClick={reset}>
-              {t("createAnotherLink")}
+              {t(method === "email" ? "inviteAnotherUser" : "createAnotherLink")}
             </Button>
-            <Button onClick={() => setOpen(false)}>{t("done")}</Button>
+            <Button onClick={() => setOpen(false)}>{t("close")}</Button>
           </div>
         ) : (
           <SubmitButton pending={pending} onClick={submit}>
-            {method === "email" ? t("sendInvite") : t("createLink")}
+            {t(method === "email" ? "inviteUser" : "createLink")}
           </SubmitButton>
         )
       }
@@ -275,87 +304,93 @@ export function InviteUserDialog({
           )}
         </div>
       ) : (
-        <div className="space-y-(--page-section-gap)">
+        <div ref={body} className="space-y-(--space-within-section)">
           {!sponsorOnly && (
-            <fieldset className="grid min-w-0 grid-cols-2 gap-2" aria-label={t("inviteUser")}>
-              <Button
-                type="button"
-                variant={method === "email" ? "default" : "outline"}
-                aria-pressed={method === "email"}
-                onClick={() => setMethod("email")}
-              >
-                <EnvelopeSimpleIcon className="size-4" aria-hidden="true" /> {t("emailInvitation")}
-              </Button>
-              <Button
-                type="button"
-                variant={method === "link" ? "default" : "outline"}
-                aria-pressed={method === "link"}
-                onClick={() => setMethod("link")}
-              >
-                <LinkIcon className="size-4" aria-hidden="true" /> {t("inviteLink")}
-              </Button>
-            </fieldset>
+            <RadioGroup
+              label={t("inviteUser")}
+              variant="card"
+              layout="grid"
+              value={method}
+              onValueChange={setMethod}
+            >
+              <RadioOption value="email" label={t("emailInvitation")} icon={EnvelopeSimpleIcon} />
+              <RadioOption value="link" label={t("inviteLink")} icon={LinkIcon} />
+            </RadioGroup>
           )}
           {method === "email" && (
             <div className={fieldClass}>
-              <Label htmlFor="invite-email">{t("email")}</Label>
+              <Label htmlFor="invite-email" required>
+                {t("email")}
+              </Label>
               <Input
                 id="invite-email"
                 type="email"
                 value={email}
                 placeholder={t("emailPlaceholder")}
-                onChange={(event) => setEmail(event.target.value)}
+                aria-required
+                {...problemProps("email")}
+                onChange={(event) => edited(setEmail)(event.target.value)}
               />
+              {problemText("email")}
             </div>
           )}
           <section className="space-y-4">
             <h2 className="type-section-title">{t("access")}</h2>
             {!sponsorOnly && (
               <div className={fieldClass}>
-                <Label htmlFor="invite-roles">{t("rolesTitle")}</Label>
+                <Label htmlFor="invite-roles" required={rolesRequired}>
+                  {t("rolesTitle")}
+                </Label>
                 <MultiSelect
                   id="invite-roles"
                   options={roles.map((role) => ({ value: String(role.id), label: role.name }))}
                   value={roleIds}
-                  onChange={setRoleIds}
+                  onChange={edited(setRoleIds)}
+                  aria-required={rolesRequired || undefined}
                   disabled={rolesLoading || rolesError !== null}
-                  aria-describedby={rolesError ? "invite-roles-error" : undefined}
+                  aria-describedby={rolesError ? "invite-roles-load-error" : undefined}
+                  {...problemProps("roles")}
                   placeholder={t("selectRolesPlaceholder")}
                   searchPlaceholder={t("searchRolesPlaceholder")}
                   emptyText={t("noRolesYet")}
                 />
+                {problemText("roles")}
                 {rolesError && (
                   <OptionLoadError
-                    id="invite-roles-error"
+                    id="invite-roles-load-error"
                     message={rolesError}
                     error={roleError}
-                    onRetry={() => void loadRoles()}
+                    onRetry={() => loadRoles()}
                   />
                 )}
               </div>
             )}
             <div className={fieldClass}>
-              <Label htmlFor="invite-enterprise">{t("enterpriseLabel")}</Label>
+              <Label htmlFor="invite-enterprise" required={sponsorOnly}>
+                {t("enterpriseLabel")}
+              </Label>
               <EntityCombobox
                 id="invite-enterprise"
                 options={enterprises}
                 value={enterpriseId}
-                onChange={(value) => setEnterpriseId(value)}
+                onChange={edited(setEnterpriseId)}
+                aria-required={sponsorOnly || undefined}
                 getId={(enterprise) => enterprise.id}
                 getLabel={(enterprise) => enterprise.name}
                 disabled={enterprisesLoading || enterprisesError !== null}
                 aria-describedby={enterprisesError ? "invite-enterprises-error" : undefined}
+                {...problemProps("enterprise")}
                 placeholder={t("selectEnterprisePlaceholder")}
+                noneLabel={sponsorOnly ? undefined : t("noEnterpriseAssigned")}
               />
-              {enterpriseId && (
-                <p className="text-muted-foreground text-xs">{t("sponsorRoleAutomatic")}</p>
-              )}
+              {problemText("enterprise")}
+              {enterpriseId && <p className="type-meta">{t("sponsorRoleAutomatic")}</p>}
               {enterprisesError && (
                 <OptionLoadError
                   id="invite-enterprises-error"
                   message={enterprisesError}
                   error={enterpriseError}
-                  onRetry={() => void loadEnterprises()}
+                  onRetry={() => loadEnterprises()}
                 />
               )}
             </div>
@@ -378,21 +413,21 @@ export function InviteUserDialog({
                 <Label htmlFor="invite-form">{t("lateFormLabel")}</Label>
                 <EntityCombobox
                   id="invite-form"
-                  options={[{ id: "", name: t("lateFormPlaceholder") }, ...forms]}
+                  options={forms}
                   value={enterpriseId ? "" : applicationId}
                   onChange={(value) => setApplicationId(value)}
                   getId={(form) => form.id}
                   getLabel={(form) => form.name}
                   disabled={Boolean(enterpriseId) || formsLoading || formsError !== null}
                   aria-describedby={formsError ? "invite-forms-error" : undefined}
-                  placeholder={t("lateFormPlaceholder")}
+                  noneLabel={t("lateFormPlaceholder")}
                 />
                 {formsError && (
                   <OptionLoadError
                     id="invite-forms-error"
                     message={formsError}
                     error={formError}
-                    onRetry={() => void loadForms()}
+                    onRetry={() => loadForms()}
                   />
                 )}
               </div>
@@ -403,6 +438,7 @@ export function InviteUserDialog({
               <h2 className="type-section-title">{t("linkSettings")}</h2>
               <RadioGroup
                 label={t("uses")}
+                required
                 showLabel
                 name="invite-uses"
                 layout="inline"
@@ -417,14 +453,18 @@ export function InviteUserDialog({
                     type="number"
                     min="1"
                     aria-label={t("uses")}
+                    aria-required
+                    {...problemProps("uses")}
                     value={maxUses}
-                    onChange={(event) => setMaxUses(event.target.value)}
+                    onChange={(event) => edited(setMaxUses)(event.target.value)}
                   />
                 )}
               </RadioGroup>
+              {problemText("uses")}
               <div className="space-y-2">
                 <RadioGroup
                   label={t("expiration")}
+                  required
                   showLabel
                   name="invite-expiration"
                   layout="inline"
@@ -438,14 +478,17 @@ export function InviteUserDialog({
                 {expiration === "custom" && (
                   <DateTimeInput
                     aria-label={t("expiration")}
+                    aria-required
+                    {...problemProps("expiration")}
                     value={customExpiresAt}
-                    onChange={setCustomExpiresAt}
+                    onChange={edited(setCustomExpiresAt)}
                   />
                 )}
+                {problemText("expiration")}
               </div>
             </section>
           )}
-          {error && <FieldError className="pb-0">{error}</FieldError>}
+          {error && <ContextualError message={error} />}
         </div>
       )}
     </SidePanelEditor>

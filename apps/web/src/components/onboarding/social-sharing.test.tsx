@@ -522,7 +522,7 @@ describe("<SocialSharing />", () => {
     await mount();
     await openShareMenu();
     const linkedin = menuItem(/LinkedIn/) as HTMLAnchorElement;
-    const x = menuItem(/^X$/) as HTMLAnchorElement;
+    const x = menuItem(/^X opens/) as HTMLAnchorElement;
     for (const a of [linkedin, x]) {
       expect(a.target).toBe("_blank");
       expect(a.rel).toContain("noopener");
@@ -532,6 +532,27 @@ describe("<SocialSharing />", () => {
     expect(new URL(linkedin.href).searchParams.get("text")).toBe(caption);
     expect(new URL(x.href).searchParams.get("text")).toBe(caption);
     expect(document.body.textContent).toContain("no adjuntan la imagen");
+  });
+
+  it.each([
+    [true, "success", "Imagen descargada y texto copiado. Pégalo en LinkedIn."],
+    [false, "error", "No se pudo copiar el texto."],
+  ] as const)("says what LinkedIn needs next when the browser copies: %s", async (allowed, kind, message) => {
+    vi.spyOn(window, "open").mockReturnValue(window);
+    const user = userEvent.setup();
+    if (!allowed)
+      vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+        new DOMException("", "NotAllowedError"),
+      );
+    await mount();
+    await openShareMenu();
+    await act(async () => user.click(menuItem(/LinkedIn/) as Element));
+    expect(saveBlob).toHaveBeenCalledTimes(1);
+    expect(toast[kind]).toHaveBeenCalledWith(
+      message,
+      ...(allowed ? [expect.anything()] : ["LinkedIn"]),
+    );
+    expect(toast[allowed ? "error" : "success"]).not.toHaveBeenCalled();
   });
 
   it("copies the caption from the Share menu", async () => {
@@ -581,7 +602,7 @@ describe("<SocialSharing />", () => {
 
   it.each([
     ["LinkedIn", /LinkedIn/, "linkedin.com", "Pégalo en LinkedIn."],
-    ["X", /^X$/, "x.com", "Pégalo en X."],
+    ["X", /^X opens/, "x.com", "Pégalo en X."],
   ])("downloads the image and copies the text before opening %s", async (_name, label, host, tail) => {
     const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
     await mount();

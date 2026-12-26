@@ -2,374 +2,88 @@
 
 // H11
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { ContextualError } from "@/components/common/contextual-error";
-import { DateTimeInput } from "@/components/common/datetime-input";
+import { useEffect, useId, useState } from "react";
 import { FormActions } from "@/components/common/form-actions";
-import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useRoles } from "@/hooks/use-roles";
+import { useSaveError } from "@/hooks/use-save-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type ApplicationForm, fromLocalInput, toLocalInput } from "@/lib/applications";
+import type { ApplicationForm } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
-import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
-
-type MetaValues = {
-  name: string;
-  description: string;
-  open_at: string;
-  close_at: string;
-  capacity: string;
-  confirmation_window_hours: string;
-  ask_shirt_size: boolean;
-  ask_food_intolerances: boolean;
-  waitlist_enabled: boolean;
-  grants_role_ids: string[];
-};
+import { ApplicationProperties } from "./application-properties";
 
 export function MetadataCard({
   form,
   onSaved,
   onDirtyChange,
-  section,
 }: {
   form: ApplicationForm;
-  section: "basics" | "dates" | "admission" | "logistics";
   onSaved: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
-  const [saveState, setSaveState] = useState<SaveState>("saved");
-  const { roles: allRoles, error: rolesError, reload: reloadRoles } = useRoles();
-  // The assign route 403s protected roles (H8).
-  const roles = useMemo(() => allRoles.filter((role) => !role.isProtected), [allRoles]);
-  const localizedMetaSchema = useMemo(
-    () =>
-      z.object({
-        name: z.string().min(1, t("required")).max(200),
-        description: z.string(),
-        open_at: z.string(),
-        close_at: z.string(),
-        capacity: z.string(),
-        confirmation_window_hours: z.string(),
-        ask_shirt_size: z.boolean(),
-        ask_food_intolerances: z.boolean(),
-        waitlist_enabled: z.boolean(),
-        grants_role_ids: z.array(z.string()),
-      }),
-    [t],
-  );
-  const rhf = useForm<MetaValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(localizedMetaSchema),
-    defaultValues: {
-      name: form.name,
-      description: form.description ?? "",
-      open_at: toLocalInput(form.open_at),
-      close_at: toLocalInput(form.close_at),
-      capacity: form.capacity != null ? String(form.capacity) : "",
-      confirmation_window_hours: String(form.confirmation_window_hours),
-      ask_shirt_size: form.ask_shirt_size,
-      ask_food_intolerances: form.ask_food_intolerances,
-      waitlist_enabled: form.waitlist_enabled,
-      grants_role_ids: form.grants_role_ids.map(String),
-    },
-  });
+  const id = useId();
+  const saved = form.description ?? "";
+  const [edit, setEdit] = useState<string | null>(null);
+  const description = edit ?? saved;
+  const dirty = description !== saved;
+  const [pending, setPending] = useState(false);
+  const { saveError, failSave } = useSaveError(description);
 
   useEffect(() => {
-    onDirtyChange?.(rhf.formState.isDirty);
-  }, [rhf.formState.isDirty, onDirtyChange]);
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
-  async function onSubmit(values: MetaValues) {
-    const capacityNum = values.capacity.trim() ? Number(values.capacity) : null;
-    if (capacityNum !== null && (!Number.isInteger(capacityNum) || capacityNum < 1)) {
-      rhf.setError("capacity", { message: t("mustBePositiveWholeNumber") });
-      return;
-    }
-    const windowHours = Number(values.confirmation_window_hours);
-    if (!Number.isInteger(windowHours) || windowHours < 1) {
-      rhf.setError("confirmation_window_hours", { message: t("mustBePositiveWholeNumber") });
-      return;
-    }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
     try {
-      setSaveState("saving");
       // Audited server-side (H11, H53).
       await api.patch<ApplicationForm>(`/api/applications/${form.id}`, {
-        name: values.name.trim(),
-        description: values.description.trim() || null,
-        open_at: fromLocalInput(values.open_at),
-        close_at: fromLocalInput(values.close_at),
-        capacity: capacityNum,
-        confirmation_window_hours: windowHours,
-        ask_shirt_size: values.ask_shirt_size,
-        ask_food_intolerances: values.ask_food_intolerances,
-        waitlist_enabled: values.waitlist_enabled,
-        grants_role_ids: values.grants_role_ids.map(Number),
+        description: description.trim() || null,
       });
       await onSaved();
-      rhf.reset(values);
-      setSaveState("saved");
+      setEdit(null);
       toast.success(t("formUpdated"), { compactTitle: t("toastSaveForm") });
     } catch (err) {
-      setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveForm")), t("toastSaveForm"));
+      failSave(apiErrorText(err, t, t("couldNotSaveForm")));
+    } finally {
+      setPending(false);
     }
   }
 
-  const currentSaveState: SaveState = rhf.formState.isSubmitting
-    ? "saving"
-    : saveState === "error"
-      ? "error"
-      : rhf.formState.isDirty
-        ? "unsaved"
-        : "saved";
-
   return (
-    <Form {...rhf}>
-      <form onSubmit={rhf.handleSubmit(onSubmit)}>
-        <PageSection
-          prominent
-          title={t(
-            section === "basics"
-              ? "builderBasics"
-              : section === "dates"
-                ? "datesSettingsTitle"
-                : section === "admission"
-                  ? "applicationAdmissionSettings"
-                  : "builderLogistics",
+    <PageSection prominent namedBy="index" title={t("builderBasics")}>
+      <ApplicationProperties form={form} onSaved={onSaved} />
+      <form noValidate className="space-y-2 pt-(--space-within-section)" onSubmit={submit}>
+        <Label htmlFor={id}>{t("descriptionLabel")}</Label>
+        <Hint id={`${id}-hint`}>{t("shownToApplicants")}</Hint>
+        <Textarea
+          id={id}
+          rows={2}
+          aria-describedby={`${id}-hint`}
+          value={description}
+          onChange={(event) => setEdit(event.target.value)}
+        />
+        <div className="form-action-footer">
+          {saveError && !pending && (
+            <FieldError className="mb-(--space-related)">{saveError}</FieldError>
           )}
-        >
-          <div>
-            <div hidden={section !== "basics"}>
-              <div className="space-y-4">
-                <FormField
-                  control={rhf.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("name")}</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={rhf.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("descriptionLabel")}</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          rows={2}
-                          placeholder={t("shownToApplicantsPlaceholder")}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className="space-y-3">
-                  <FormField
-                    control={rhf.control}
-                    name="grants_role_ids"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("grantsRolesLabel")}</FormLabel>
-                        <FormControl>
-                          <MultiSelect
-                            options={roles.map((role) => ({
-                              value: String(role.id),
-                              label: role.name,
-                            }))}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder={t("grantsRolesPlaceholder")}
-                            searchPlaceholder={t("searchRolesPlaceholder")}
-                            emptyText={t("noRolesYet")}
-                          />
-                        </FormControl>
-                        {rolesError != null && (
-                          <ContextualError
-                            message={apiErrorText(rolesError, t, t("couldNotLoadRoles"))}
-                            error={rolesError}
-                            onRetry={reloadRoles}
-                          />
-                        )}
-                        {form.has_confirmed_responses && (
-                          <Alert>
-                            <InfoIcon aria-hidden="true" />
-                            <AlertDescription>
-                              {t("grantsRolesNotRetroactiveNotice")}
-                            </AlertDescription>
-                          </Alert>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div hidden={section !== "dates"} className="space-y-4">
-              <div className="space-y-4">
-                <FormField
-                  control={rhf.control}
-                  name="open_at"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("colOpens")}</FormLabel>
-                      <FormControl>
-                        <DateTimeInput
-                          value={field.value}
-                          onChange={field.onChange}
-                          nullOption={{ label: t("openImmediately") }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={rhf.control}
-                  name="close_at"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("colCloses")}</FormLabel>
-                      <FormControl>
-                        <DateTimeInput
-                          value={field.value}
-                          onChange={field.onChange}
-                          nullOption={{ label: t("neverCloses") }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-            <div hidden={section !== "admission"} className="space-y-4">
-              <div className="space-y-4">
-                <FormField
-                  control={rhf.control}
-                  name="capacity"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("colQuota")}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1}
-                          placeholder={t("unlimitedPlaceholder")}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={rhf.control}
-                  name="confirmation_window_hours"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("confirmWindowLabel")}</FormLabel>
-                      <FormControl>
-                        <Input type="number" min={1} {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="space-y-3 border-t pt-4">
-                <FormField
-                  control={rhf.control}
-                  name="waitlist_enabled"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-4">
-                      <FormLabel className="font-normal">{t("waitlistSettingLabel")}</FormLabel>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
-            <div hidden={section !== "logistics"}>
-              <div className="space-y-(--page-section-gap)">
-                <div className="space-y-3">
-                  <FormField
-                    control={rhf.control}
-                    name="ask_shirt_size"
-                    render={({ field }) => (
-                      <FormItem className="flex items-center justify-between gap-4">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <FormLabel className="font-normal">{t("askShirtSizeLabel")}</FormLabel>
-                          {field.value && (
-                            <span className="text-muted-foreground text-xs">
-                              {t("requiredAtSubmitBadge")}
-                            </span>
-                          )}
-                        </div>
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={rhf.control}
-                    name="ask_food_intolerances"
-                    render={({ field }) => (
-                      <FormItem className="flex items-center justify-between gap-4">
-                        <FormLabel className="font-normal">
-                          {t("askFoodIntolerancesLabel")}
-                        </FormLabel>
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="form-action-footer">
-            <FormActions pending={rhf.formState.isSubmitting} state={currentSaveState} />
-          </div>
-        </PageSection>
+          <FormActions
+            pending={pending}
+            disabled={!dirty}
+            state={saveError ? "error" : dirty ? "unsaved" : "saved"}
+          />
+        </div>
       </form>
-    </Form>
+    </PageSection>
   );
 }
 
@@ -377,14 +91,9 @@ export function ApplicationDangerZone({ onDelete }: { onDelete: () => void }) {
   const { t } = useLocale();
 
   return (
-    <PageSection prominent title={t("dangerZone")}>
+    <PageSection prominent namedBy="index" title={t("dangerZone")}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h3 className="type-subheading text-foreground">{t("deleteApplicationForm")}</h3>
-          <p className="text-muted-foreground text-pretty text-sm">
-            {t("deleteApplicationFormDesc")}
-          </p>
-        </div>
+        <h3 className="type-subheading text-foreground min-w-0">{t("deleteApplicationForm")}</h3>
         <Button
           type="button"
           variant="outline"

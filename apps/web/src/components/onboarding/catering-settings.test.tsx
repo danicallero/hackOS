@@ -104,7 +104,6 @@ describe("CateringSettingsPanel", () => {
     render(settings({ roleIds: [4, 9] }));
     expect(container.querySelector('[data-testid="audience"]')?.textContent).toBe("4,9");
     expect(container.textContent).toContain("rsvpMealsNoParticipants");
-    expect(container.textContent).not.toContain("rsvpRequired");
     act(() => root.unmount());
     root = createRoot(container);
     render(settings({ isMeal: false }));

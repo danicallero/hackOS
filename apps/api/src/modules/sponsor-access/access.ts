@@ -47,7 +47,7 @@ export async function assertCanEditEnterprise(
   const userId = context.userId;
   if (userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
@@ -55,12 +55,12 @@ export async function assertCanEditEnterprise(
     `SELECT 1 FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
     [enterpriseId],
   );
-  if (rowCount === 0) throw new NotFoundError("Enterprise not found", { enterpriseId });
+  if (rowCount === 0) throw new NotFoundError("Company not found", { enterpriseId });
   await assertFixtureEnterpriseScope(pool, userId, enterpriseId);
 
   if (await userHasCapability(context, CAPABILITIES.SPONSORS_MANAGE)) return "admin";
   if (await ownsEnterprise(userId, enterpriseId)) return "owner";
-  throw new ForbiddenError("Not allowed to edit this enterprise", { enterpriseId });
+  throw new ForbiddenError("Not allowed to edit this company", { enterpriseId });
 }
 
 /**
@@ -76,7 +76,7 @@ export function requireEnterpriseJudgeManager(
       `SELECT 1 FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
       [enterpriseId],
     );
-    if (rowCount === 0) throw new NotFoundError("Enterprise not found", { enterpriseId });
+    if (rowCount === 0) throw new NotFoundError("Company not found", { enterpriseId });
     await assertCanManageEnterpriseJudging(request, enterpriseId);
   };
 }
@@ -89,7 +89,7 @@ export async function assertCanManageEnterpriseJudging(
   if (request.userId == null) throw new UnauthorizedError();
   await assertFixtureEnterpriseScope(pool, request.userId, enterpriseId);
   const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [request.userId],
   );
   if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
@@ -97,7 +97,7 @@ export async function assertCanManageEnterpriseJudging(
   if (await userHasCapability(context, CAPABILITIES.QUEUE_ADMIN)) return;
   if (await userHasCapability(context, CAPABILITIES.SPONSORS_MANAGE)) return;
   if (await ownsEnterprise(request.userId, enterpriseId)) return;
-  throw new ForbiddenError("Not allowed to manage this enterprise's judging", { enterpriseId });
+  throw new ForbiddenError("Not allowed to manage this company's judging", { enterpriseId });
 }
 
 /** H43/H44 */
@@ -109,7 +109,7 @@ export const enterpriseAccessPolicy: ContextualPolicyResolver<EnterpriseResource
       `SELECT id FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
       [id],
     );
-    if (!rows[0]) throw new NotFoundError("Enterprise not found", { enterpriseId: id });
+    if (!rows[0]) throw new NotFoundError("Company not found", { enterpriseId: id });
     return { id: Number(rows[0].id) };
   },
   async authorize(request, enterprise) {
@@ -130,7 +130,7 @@ export function requireEnterpriseAccess(locator: ContextualResourceLocator): pre
 
 export function enterpriseAccessFor(request: FastifyRequest): EnterpriseAccess {
   const result = enterpriseAccesses.get(request);
-  if (!result) throw new Error("Enterprise access missing: requireEnterpriseAccess must run first");
+  if (!result) throw new Error("Company access missing: requireEnterpriseAccess must run first");
   return result;
 }
 
@@ -138,7 +138,7 @@ export function enterpriseAccessFor(request: FastifyRequest): EnterpriseAccess {
 export async function requireSponsorPortalAccess(request: FastifyRequest): Promise<void> {
   if (request.userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [request.userId],
   );
   if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");

@@ -1,0 +1,201 @@
+import ts from "typescript";
+import { countIn, sources } from "./source-files";
+
+/** One component drawn for each platform is one component. */
+const withoutPlatform = (path: string) => path.replace(/(\.(ios|android|native|web))?\.tsx?$/, "");
+
+function componentNames(tree: ts.SourceFile) {
+  return tree.statements.flatMap((node) =>
+    ts.isFunctionDeclaration(node) && /^[A-Z]/.test(node.name?.text ?? "") ? [node.name!.text] : [],
+  );
+}
+
+it("no two components share a name (H55)", () => {
+  const files = new Map<string, Set<string>>();
+  for (const { path, tree } of sources(["components"])) {
+    for (const name of componentNames(tree)) {
+      files.set(name, (files.get(name) ?? new Set()).add(withoutPlatform(path)));
+    }
+  }
+  const repeated = [...files].filter(([, paths]) => paths.size > 1).map(([name]) => name);
+  expect(repeated.sort()).toEqual([]);
+});
+
+/** A row that opens something takes `onPress`, so its name, chevron and highlight are always the same. */
+function wrappedRows(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText() === "PressableFeedback" &&
+      node.children.some(
+        (child) => ts.isJsxSelfClosingElement(child) && child.tagName.getText() === "InfoRow",
+      )
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("no InfoRow is wrapped in a control of its own (H55)", () => {
+  expect(countIn(["app", "components"], wrappedRows)).toEqual({});
+});
+
+/** `undefined` takes the search away; anything else comes from `lib/use-header-search.ts` (R025). */
+function searchBarsByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      node.name.getText() === "headerSearchBarOptions" &&
+      holdsLiteral(node.initializer)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+function holdsLiteral(value: ts.Expression): boolean {
+  if (ts.isConditionalExpression(value)) {
+    return holdsLiteral(value.whenTrue) || holdsLiteral(value.whenFalse);
+  }
+  return ts.isObjectLiteralExpression(value);
+}
+
+it("the header's search is configured in one place (H55)", () => {
+  expect(countIn(["app", "components", "lib"], searchBarsByHand)).toEqual({});
+});
+
+function searchFieldsByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText() === "InkTextInput" &&
+      node.attributes.properties.some((attribute) =>
+        /^(placeholder|accessibilityLabel|returnKeyType)=.*search/i.test(attribute.getText()),
+      )
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("a search inside a page is SearchField (H55)", () => {
+  expect(countIn(["app", "components"], searchFieldsByHand)).toEqual({
+    "components/search-field.tsx": 1,
+  });
+});
+
+/** The library's own menu leaves its button without a name on iOS (#1974). */
+function libraryMenus(tree: ts.SourceFile) {
+  return tree.statements.filter(
+    (node) =>
+      ts.isImportDeclaration(node) &&
+      node.moduleSpecifier.getText().includes("@expo/ui/community/menu") &&
+      !node.importClause?.isTypeOnly,
+  ).length;
+}
+
+it("every menu is app-menu's (H55)", () => {
+  expect(countIn(["app", "components"], libraryMenus)).toEqual({});
+});
+
+const RULE_SIZE = /^(height|width|border(Top|Bottom|Left|Right|Start|End)?Width)$/;
+
+/** Half a point is 1.5 pixels at 3x: between two rows it came out as two pixels, one or none. */
+function halfPointRules(tree: ts.SourceFile) {
+  let total = 0;
+  const isHalf = (node: ts.Expression): boolean =>
+    ts.isConditionalExpression(node)
+      ? isHalf(node.whenTrue) || isHalf(node.whenFalse)
+      : ts.isNumericLiteral(node) && Number(node.text) === 0.5;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      RULE_SIZE.test(node.name.getText()) &&
+      isHalf(node.initializer)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("every line between rows is a whole pixel (H55)", () => {
+  expect(countIn(["app", "components"], halfPointRules)).toEqual({});
+});
+
+/** A muted heading is the name of a group, and `GroupTitle` draws all of them. */
+function mutedHeadings(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText() === "Text" &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /color: \w+\.secondaryLabel/.test(node.getText())
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("the heading over a group is only written once (H55)", () => {
+  expect(countIn(["app", "components"], mutedHeadings)).toEqual({
+    // The day over the schedule, and a menu's own sections.
+    "app/(tabs)/schedule/index.tsx": 1,
+    "components/app-menu.tsx": 1,
+    "components/native-ui.tsx": 1,
+  });
+});
+
+/** A heading as large as the title of a page. */
+function pageTitlesByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      /Text$/.test(node.tagName.getText()) &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /\btype\.(largeTitle|title)\b|\bSCREEN_TITLE\b|dynamicTypeRamp="(largeTitle|title1)"/.test(
+        node.getText(),
+      )
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("the title of a page is PageTitle (H55)", () => {
+  expect(countIn(["app", "components"], pageTitlesByHand)).toEqual({
+    // PageTitle itself, in the row of the buttons.
+    "components/page-title.tsx": 1,
+    // No page of the app is open yet.
+    "components/auth-ui.tsx": 1,
+    "components/onboarding-frame.tsx": 1,
+    // A person's name, centred under or over their photo.
+    "components/person-hero-page.tsx": 1,
+    "components/profile-card.tsx": 1,
+    "components/profile-page.tsx": 1,
+    // On the row of the close button, over a page that opens out of a button.
+    "components/reveal-overlay.tsx": 1,
+  });
+});

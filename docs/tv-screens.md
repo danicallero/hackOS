@@ -55,7 +55,7 @@ screen cannot grant judging access.
 | `schedule` | What is on now in one block, with how far along it is (up to three at once; with nothing running, what starts next), and the rest of the programme in the other (`agendaAt()`). Finished activities leave the screen; only another day is named |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
 | `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
-| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
+| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people; named only as their public profile allows, else by GitHub username). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
 Only the seven modes above are valid in a Valkey selection. Migration 0404
@@ -242,7 +242,7 @@ browser must never change what a public screen shows, so `LocaleProvider`
 language" sync on `/tv`; `TvDisplay`'s own `load()` is the only thing that
 calls `setLanguage` there, driven by the venue config it already fetches.
 
-`language` lives in `event_config.tv_language` (nullable —
+`language` lives in the current edition's `editions.tv_language` (nullable —
 null means "no override", the wall falls back to Spanish) alongside the Wi-Fi
 fields, so it survives control-page reloads and applies even when nobody is
 at the control page. `GET /api/tv/config` serves it publicly; `PATCH
@@ -253,7 +253,7 @@ other TV change.
 
 ## Venue Wi-Fi
 
-Credentials live in `event_config` (`wifi_ssid`, `wifi_password`), edited in
+Credentials live in the current edition's row of `editions` (`wifi_ssid`, `wifi_password`), edited in
 **Settings → Event → Venue** behind
 `VENUE_MANAGE`. `GET /api/tv/config` serves them to the screens; both the
 `live` screen and the full-screen `wifi` mode read from there, so a *scheduled*
@@ -335,8 +335,8 @@ fewer than two (`bestSponsorColumns`).
 - Events: `TV_MODE_CHANGED` and `TV_CONFIG_CHANGED` in
   `packages/shared/src/events.ts`, both on the `tv` SSE topic.
 - [TV design rules](./design-tv.md) — TV surface rules.
-- [Event config & Wallet pass](./event-config-wallet.md) — the `event_config`
-  singleton the Wi-Fi fields join.
+- [Event config & Wallet pass](./event-config-wallet.md) — the
+  other settings of the edition.
 
 ## Multiplexed realtime transport (#892)
 

@@ -115,7 +115,7 @@ export function MerchVersionHistory({ onRestored }: { onRestored: () => Promise<
       entries={entries}
       loading={pending && versions === null}
       error={error}
-      onRetry={() => void load()}
+      onRetry={() => load()}
       onLoadMore={
         versions && versions.length < total ? () => void load(versions.length, true) : undefined
       }

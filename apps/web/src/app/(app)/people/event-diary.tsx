@@ -178,6 +178,7 @@ function DiaryPage() {
       )}
       {stale && <StaleDataNotice error={staleError} onRetry={load} />}
       <DataTable
+        label={t("diaryPeopleTab")}
         columns={columns}
         data={rows}
         getRowId={(row) => row.key}
@@ -188,7 +189,7 @@ function DiaryPage() {
         error={
           loadError ? { title: t("diaryCouldNotLoad"), cause: error, onRetry: load } : undefined
         }
-        empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "scanNfc" }}
+        empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "contacts" }}
         filteredEmpty={{
           active: filtering,
           onClear: () => {

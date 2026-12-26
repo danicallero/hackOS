@@ -22,15 +22,15 @@ const GROUPS = [
   {
     titleKey: "invitesSponsorsGroup",
     fields: [
-      { name: "requireSponsorShirtSize", labelKey: "requireSponsorShirtSizeLabel" },
-      { name: "requireSponsorDietary", labelKey: "requireSponsorDietaryLabel" },
+      { name: "requireSponsorShirtSize", labelKey: "requireShirtSizeLabel" },
+      { name: "requireSponsorDietary", labelKey: "requireDietaryLabel" },
     ],
   },
   {
     titleKey: "invitesStaffGroup",
     fields: [
-      { name: "requireStaffShirtSize", labelKey: "requireStaffShirtSizeLabel" },
-      { name: "requireStaffDietary", labelKey: "requireStaffDietaryLabel" },
+      { name: "requireStaffShirtSize", labelKey: "requireShirtSizeLabel" },
+      { name: "requireStaffDietary", labelKey: "requireDietaryLabel" },
     ],
   },
 ] as const;
@@ -57,7 +57,7 @@ export function InvitesTab() {
   }
 
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {GROUPS.map(({ titleKey, fields }) => (
         <AnnotatedSection key={titleKey} title={t(titleKey)}>
           <RowGroup>

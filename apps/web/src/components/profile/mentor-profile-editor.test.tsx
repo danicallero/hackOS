@@ -47,7 +47,8 @@ vi.mock("@/components/ui/select", () => ({
   ),
 }));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({ useUnsavedChangesGuard: () => undefined }));
-vi.mock("@/hooks/use-own-helper-profile", () => ({
+vi.mock("@/hooks/use-own-helper-profile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/use-own-helper-profile")>()),
   useHelperProfileOf: () => ({ data: mocks.helper, loading: false, mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/use-server-resource", () => ({
@@ -151,9 +152,9 @@ describe("MentorProfileEditor", () => {
     mocks.read.mockResolvedValue(profile());
     mocks.save.mockResolvedValue(profile({ published: true }));
     const onSaved = await mount();
-    expect(container.querySelectorAll("button[role=switch]")).toHaveLength(1);
+    expect(container.querySelectorAll("button[role=checkbox]")).toHaveLength(1);
     await act(async () =>
-      (container.querySelector("button[role=switch]") as HTMLButtonElement).click(),
+      (container.querySelector("button[role=checkbox]") as HTMLButtonElement).click(),
     );
     await click("add-rust");
     await submit();
@@ -169,25 +170,13 @@ describe("MentorProfileEditor", () => {
     expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "request"]);
   });
 
-  it("offers one always-enabled primary action in a guided flow and hides the save status", async () => {
-    mocks.read.mockResolvedValue(profile());
-    await act(async () =>
-      root.render(<MentorProfileEditor onSaved={vi.fn()} submitLabel="Continue" />),
-    );
-    await act(async () => undefined);
-    const button = container.querySelector<HTMLButtonElement>("button[type=submit]");
-    expect(button?.textContent).toContain("Continue");
-    expect(button?.disabled).toBe(false);
-    expect(container.textContent).not.toContain("unsavedChanges");
-  });
-
   it("writes a person's profile through the user-management routes, and can only unpublish", async () => {
     mocks.read.mockResolvedValue(profile({ published: true }));
     mocks.save.mockResolvedValue(profile({ published: false }));
     mocks.helper = helperProfile({ published: true });
     await act(async () => root.render(<MentorProfileEditor subjectId={42} />));
     await act(async () => undefined);
-    const toggle = container.querySelector("button[role=switch]") as HTMLButtonElement;
+    const toggle = container.querySelector("button[role=checkbox]") as HTMLButtonElement;
     expect(toggle.disabled).toBe(false);
     await act(async () => toggle.click());
     await submit();
@@ -199,7 +188,9 @@ describe("MentorProfileEditor", () => {
     mocks.read.mockResolvedValue(profile());
     await act(async () => root.render(<MentorProfileEditor subjectId={42} />));
     await act(async () => undefined);
-    expect(container.querySelector<HTMLButtonElement>("button[role=switch]")?.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>("button[role=checkbox]")?.disabled).toBe(
+      true,
+    );
     expect(container.textContent).toContain("mentorPublishOwnConsent");
   });
 

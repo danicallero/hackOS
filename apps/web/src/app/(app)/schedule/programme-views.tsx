@@ -43,7 +43,7 @@ function AttendanceView({ nav }: { nav: React.ReactNode }) {
   return (
     <PageLayout width="workspace">
       <PageHeader
-        title={t("workspaceProgramme")}
+        title={t("schedule")}
         nav={nav}
         secondaryActions={canExport ? <ActivityExportPanel /> : undefined}
       />
@@ -57,7 +57,7 @@ function RsvpView({ nav, view }: { nav: React.ReactNode; view: "rsvp" | "diets" 
   const { t } = useLocale();
   return (
     <PageLayout width="workspace">
-      <PageHeader title={t("workspaceProgramme")} nav={nav} />
+      <PageHeader title={t("schedule")} nav={nav} />
       <AttendancePanel view={view} />
     </PageLayout>
   );

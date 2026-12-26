@@ -6,9 +6,12 @@ import { NavRow, OpenSection } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import type { GithubStatus } from "@/lib/github";
 import { useLocale } from "@/lib/i18n";
-import { projectMutation } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { colors } from "@/theme";
 
 const openUrl = (url: string) => void WebBrowser.openBrowserAsync(url);
@@ -51,7 +54,7 @@ export function ProjectGithubLink({
       setStatus(await apiFetch<GithubStatus>(base));
       setError(null);
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     }
   }, [base]);
   // The repository sheet links and closes: refresh when returning to the editor.
@@ -64,12 +67,11 @@ export function ProjectGithubLink({
   async function unlink() {
     if (busy) return;
     setBusy(true);
-    setError(null);
     try {
-      await projectMutation(base, "DELETE");
+      await apiMutation(base, undefined, "DELETE");
       await load();
     } catch (cause) {
-      setError(cause as Error);
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void unlink());
     } finally {
       setBusy(false);
     }

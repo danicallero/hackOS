@@ -19,6 +19,7 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
@@ -93,8 +94,8 @@ function Person({ response, t }: { response: DuplicateResponse | undefined; t: T
   }
   return (
     <div className="min-w-0 space-y-0.5">
-      <div className="truncate font-medium">{response.name}</div>
-      <div className="text-muted-foreground truncate text-xs">{response.email}</div>
+      <div className="truncate type-row-title">{response.name}</div>
+      <div className="truncate type-meta">{response.email}</div>
     </div>
   );
 }
@@ -127,9 +128,7 @@ export function DuplicatesTab({
     const title = row.status === "pending" ? t("duplicateWithdraw") : t("duplicateUndoDismiss");
     setBusyCase(row.id);
     try {
-      await api.post(`/api/applications/${id}/duplicates/${row.id}/cancel`, undefined, {
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      });
+      await api.post(`/api/applications/${id}/duplicates/${row.id}/cancel`);
       await refetch();
     } catch (err) {
       showErrorToast(err, title);
@@ -215,10 +214,11 @@ export function DuplicatesTab({
     : null;
 
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <section className="space-y-3">
         <h2 className="type-subheading">{t("duplicateCandidatesHeading")}</h2>
         <DataTable
+          label={t("duplicateCandidatesHeading")}
           columns={candidateColumns}
           data={data?.candidates ?? []}
           getRowId={(row) => `${row.first_response_id}-${row.second_response_id}`}
@@ -229,7 +229,7 @@ export function DuplicatesTab({
               ? {
                   title: t("duplicateCouldNotLoad"),
                   cause: error,
-                  onRetry: () => void refetch(),
+                  onRetry: () => refetch(),
                 }
               : undefined
           }
@@ -242,9 +242,15 @@ export function DuplicatesTab({
         <section className="space-y-3">
           <h2 className="type-subheading">{t("duplicateCasesHeading")}</h2>
           <DataTable
+            label={t("duplicateCasesHeading")}
             columns={caseColumns}
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
+            rowName={(row) =>
+              [row.first_response_id, row.second_response_id]
+                .flatMap((id) => (id === null ? [] : (byId.get(id)?.name ?? [])))
+                .join(", ")
+            }
             empty={{ title: t("noResultsLabel"), art: "search" }}
             rowActions={(row) => {
               if (row.status !== "dismissed" && !(row.status === "pending" && canEdit)) return [];
@@ -293,14 +299,11 @@ function keyLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function PairTag({ index, className }: { index: number; className?: string }) {
+function PairTag({ index }: { index: number }) {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "text-muted-foreground w-3 shrink-0 text-xs font-semibold sm:hidden",
-        className,
-      )}
+      className="text-muted-foreground w-3 shrink-0 text-xs font-semibold sm:hidden"
     >
       {index === 0 ? "A" : "B"}
     </span>
@@ -412,11 +415,9 @@ function ComparePanel({
   async function dismiss() {
     setPending("dismiss");
     try {
-      await api.post(
-        `/api/applications/${applicationId}/duplicates/dismiss`,
-        { response_ids: [first.id, second.id] },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      await api.post(`/api/applications/${applicationId}/duplicates/dismiss`, {
+        response_ids: [first.id, second.id],
+      });
       await onDone();
     } catch (err) {
       showErrorToast(err, t("duplicateDismiss"));
@@ -437,7 +438,6 @@ function ComparePanel({
               field_sources: sources,
               submitted_from_response_id: submittedFrom,
             },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
       );
       setConfirmOpen(false);
       toast.success(t("duplicateProposeSent"), { compactTitle: proposeLabel });
@@ -456,9 +456,11 @@ function ComparePanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(open) => !open && pending === null && onClose()}
+      pending={pending !== null}
+      onOpenChange={(open) => !open && onClose()}
       title={t("duplicateCompareTitle")}
       size="expanded"
+      cancel={false}
       footer={
         // One shared cell, so opening the confirmation cannot resize the footer (H13).
         <div className="grid w-full">
@@ -505,7 +507,7 @@ function ComparePanel({
                     : "duplicateProposeConfirmDesc",
               )}
               cancelLabel={t("cancel")}
-              confirmLabel={t("duplicateProposeSend")}
+              confirmLabel={proposeLabel}
               pending={pending === "propose"}
               onCancel={() => setConfirmOpen(false)}
               onConfirm={() => void propose()}
@@ -514,19 +516,19 @@ function ComparePanel({
         </div>
       }
     >
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
           {pair.map((response, index) => (
-            <div key={response.id} className="flex min-w-0 items-start gap-2">
-              <PairTag index={index} className="leading-6" />
+            <div key={response.id} className="flex min-w-0 items-baseline gap-2">
+              <PairTag index={index} />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="truncate font-medium">{response.name}</span>
+                  <span className="truncate type-row-title">{response.name}</span>
                   <StatusBadge tone={applicationStatusTone(response.status)} className="shrink-0">
                     {applicationStatusLabel(response.status, t)}
                   </StatusBadge>
                 </div>
-                <div className="text-muted-foreground truncate text-xs">{response.email}</div>
+                <div className="truncate type-meta">{response.email}</div>
               </div>
             </div>
           ))}
@@ -591,23 +593,24 @@ function ChoiceRow({
     <div className="border-border space-y-2 border-t pt-4">
       {same ? (
         <>
-          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="text-muted-foreground type-label">{label}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{a.text}</p>
         </>
       ) : readOnly ? (
         <>
-          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="text-muted-foreground type-label">{label}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option, index) => (
               <div
                 key={option.id}
                 className={cn(
-                  "flex min-w-0 gap-2 rounded-control border p-2.5 text-sm",
-                  selected === option.id ? "border-primary bg-primary/5" : "border-border",
+                  surfaceVariants({ padding: "compact" }),
+                  "flex min-w-0 items-baseline gap-2 text-sm",
+                  selected === option.id && "border-primary bg-primary/5",
                   option.disabled && "text-muted-foreground",
                 )}
               >
-                <PairTag index={index} className="leading-5" />
+                <PairTag index={index} />
                 <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
               </div>
             ))}
@@ -617,7 +620,7 @@ function ChoiceRow({
         <RadioGroup
           label={label}
           showLabel
-          labelClassName="text-muted-foreground text-xs"
+          labelClassName="text-muted-foreground type-label"
           name={name}
           variant="card"
           layout="grid"
@@ -629,8 +632,8 @@ function ChoiceRow({
               key={option.id}
               value={option.id}
               label={
-                <span className="flex min-w-0 gap-2">
-                  <PairTag index={index} className="leading-5" />
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <PairTag index={index} />
                   <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
                 </span>
               }

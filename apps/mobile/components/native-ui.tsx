@@ -1,41 +1,41 @@
-import Stack from "expo-router/stack";
-import type { ReactElement, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type ColorValue,
+  Dimensions,
+  type LayoutChangeEvent,
   Platform,
-  Pressable,
+  type StyleProp,
   StyleSheet,
   Switch,
   type SwitchProps,
   Text,
-  TextInput,
   type TextStyle,
   useColorScheme,
   useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-  type SharedValue,
-  useAnimatedStyle,
-  useReducedMotion,
-} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
-import { useInk } from "@/components/form-ink";
-import {
-  GlassView,
-  type GlassViewProps,
-  isRealLiquidGlassAvailable,
-} from "@/components/glass-view";
+import { EmptyArt } from "@/components/empty-art";
+import { type Ink, switchOffTrack, useInk } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { GlassView } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SearchField } from "@/components/search-field";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { type HapticIntent, haptic } from "@/lib/haptics";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
+import { type HapticIntent, withSystemHaptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -49,9 +49,43 @@ import {
   space,
   type,
 } from "@/theme";
-import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
+import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
+
+/** The name over a group. `trailing` is the control that acts on that group. */
+export function GroupTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
+  const ink = useInk();
+  const heading = (
+    <Text
+      selectable
+      accessibilityRole="header"
+      style={{
+        ...type.headline,
+        color: ink.secondaryLabel,
+        flexShrink: 1,
+        paddingHorizontal: trailing ? 0 : space.lg,
+      }}
+    >
+      {title}
+    </Text>
+  );
+  if (!trailing) return heading;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        justifyContent: "space-between",
+        minHeight: MIN_TARGET,
+        paddingLeft: space.lg,
+      }}
+    >
+      {heading}
+      {trailing}
+    </View>
+  );
+}
 
 export function Section({
   title,
@@ -65,19 +99,7 @@ export function Section({
   const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
-      {title ? (
-        <Text
-          selectable
-          accessibilityRole="header"
-          style={{
-            ...type.headline,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
+      {title ? <GroupTitle title={title} /> : null}
       <View
         style={{
           backgroundColor: ink.card,
@@ -133,6 +155,29 @@ export function RowIcon({
   );
 }
 
+/** What iOS 26 leaves on each side of a floating sheet. */
+const SHEET_MARGIN = 8;
+
+/**
+ * iOS shrinks a floating sheet to fit between its margins, and a line of one pixel that lands
+ * between two is not drawn. Growing it back by the same share, and a hair more, keeps it on one
+ * pixel in the sheet and changes nothing outside.
+ */
+function sheetGrowth() {
+  const { width, height } = Dimensions.get("screen");
+  const across = Math.min(width, height);
+  return (across / (across - 2 * SHEET_MARGIN)) * 1.001;
+}
+
+/** Read as it renders: a foldable changes its screen. */
+export function hairline(direction: "horizontal" | "vertical" = "horizontal"): ViewStyle {
+  const horizontal = direction === "horizontal";
+  const size = { [horizontal ? "height" : "width"]: StyleSheet.hairlineWidth };
+  if (Platform.OS !== "ios") return size;
+  const growth = sheetGrowth();
+  return { ...size, transform: [horizontal ? { scaleY: growth } : { scaleX: growth }] };
+}
+
 export function Separator({
   inset = space.lg,
   trailingInset = 0,
@@ -144,8 +189,8 @@ export function Separator({
   return (
     <View
       style={{
+        ...hairline(),
         backgroundColor: ink.separator,
-        height: 0.5,
         marginLeft: inset,
         marginRight: trailingInset,
       }}
@@ -157,20 +202,25 @@ export function Separator({
  * RN's iOS Switch defaults to `alignSelf: "flex-start"`, which overrides a row's
  * `alignItems: "center"` in rows taller than the switch.
  */
-export const SWITCH_IN_ROW_STYLE: ViewStyle = { alignSelf: "center" };
+const CENTERED: ViewStyle = { alignSelf: "center" };
 
 /** Android draws UIKit's switch (`IosSwitch`) instead of Material's. Use this, not RN's Switch. */
-export function AppSwitch(props: SwitchProps) {
+export function AppSwitch({ style, onValueChange, ...rest }: SwitchProps) {
   const ink = useInk();
+  const styled = { ...rest, style: [CENTERED, style] };
   // UIKit draws the off track from the system appearance, which a dark wash must not change.
   if (Platform.OS !== "android") {
+    const props = {
+      ...styled,
+      onValueChange: (value: boolean) => withSystemHaptic(() => void onValueChange?.(value)),
+    };
     return ink.scheme === "dark" ? (
-      <Switch ios_backgroundColor="rgba(255, 255, 255, 0.32)" {...props} />
+      <Switch ios_backgroundColor={switchOffTrack(ink)} {...props} />
     ) : (
       <Switch {...props} />
     );
   }
-  return <IosSwitch {...props} />;
+  return <IosSwitch {...styled} onValueChange={onValueChange} />;
 }
 
 const ROW_STYLE: ViewStyle = {
@@ -222,10 +272,10 @@ function RowDivider() {
   return (
     <View
       style={{
+        ...hairline("vertical"),
         alignSelf: "stretch",
         backgroundColor: ink.separator,
         marginVertical: space.md,
-        width: StyleSheet.hairlineWidth,
       }}
     />
   );
@@ -236,6 +286,8 @@ export function MenuRow({
   label,
   detail,
   value,
+  icon,
+  busy = false,
   accessibilityLabel,
   onPress,
   menu,
@@ -243,17 +295,27 @@ export function MenuRow({
   label: string;
   detail?: string;
   value: string;
+  icon?: SymbolViewProps["name"];
+  /** The choice is being saved: the menu's options cannot be picked meanwhile. */
+  busy?: boolean;
   accessibilityLabel?: string;
   onPress?: () => void;
   menu: (trigger: ReactElement) => ReactNode;
 }) {
   const ink = useInk();
-  const text = <RowText label={label} detail={detail} />;
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const text = (
+    <>
+      {icon ? <RowIcon name={icon} /> : null}
+      <RowText label={label} detail={detail} />
+    </>
+  );
   const trigger = (
     <View
       accessible
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? `${label}, ${value}`}
+      accessibilityState={{ busy, disabled: busy }}
       style={{
         alignItems: "center",
         flexDirection: "row",
@@ -262,7 +324,10 @@ export function MenuRow({
         minHeight: MIN_TARGET,
       }}
     >
-      <Text numberOfLines={1} style={{ ...type.body, color: ink.secondaryLabel, flexShrink: 1 }}>
+      <Text
+        numberOfLines={stacked ? undefined : 1}
+        style={{ ...type.body, color: ink.secondaryLabel, flexShrink: 1 }}
+      >
         {value}
       </Text>
       <SymbolView
@@ -275,24 +340,37 @@ export function MenuRow({
     </View>
   );
   return (
-    <View style={ROW_STYLE}>
+    <View
+      style={[
+        ROW_STYLE,
+        stacked ? { alignItems: "stretch", flexDirection: "column", gap: 0 } : null,
+      ]}
+    >
       {onPress ? (
         <PressableFeedback
           feedback="opacity"
           accessibilityLabel={detail ? `${label}, ${detail}` : label}
           accessibilityRole="button"
           onPress={onPress}
-          style={{ alignSelf: "stretch", flex: 1, flexDirection: "row" }}
+          style={{ alignSelf: "stretch", flexDirection: "row", ...rowShare(!stacked) }}
         >
           {text}
           <Disclosure />
         </PressableFeedback>
+      ) : stacked ? (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.md }}>{text}</View>
       ) : (
         text
       )}
-      {onPress ? <RowDivider /> : null}
+      {onPress && !stacked ? <RowDivider /> : null}
       {/* The value never squeezes the label below half the row: it ellipsizes instead. */}
-      <View style={{ alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }}>
+      <View
+        style={
+          stacked
+            ? { alignItems: "flex-start" }
+            : { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }
+        }
+      >
         {menu(trigger)}
       </View>
     </View>
@@ -343,7 +421,6 @@ export function ToggleRow({
         accessibilityLabel={accessibilityLabel ?? label}
         disabled={disabled || busy}
         onValueChange={onChange}
-        style={SWITCH_IN_ROW_STYLE}
         value={value}
       />
     </View>
@@ -352,7 +429,7 @@ export function ToggleRow({
 
 export function InfoRow({
   label,
-  value,
+  value = "",
   icon,
   iconColor,
   accessoryIcon,
@@ -360,9 +437,12 @@ export function InfoRow({
   accessoryLabel,
   valueStyle,
   loading = false,
+  onPress,
+  external = false,
+  expanded,
 }: {
   label: string;
-  value: string;
+  value?: string;
   loading?: boolean;
   icon?: SymbolViewProps["name"];
   iconColor?: ColorValue;
@@ -371,13 +451,19 @@ export function InfoRow({
   /** Only when the icon means more than a disclosure chevron, which stays hidden from VoiceOver. */
   accessoryLabel?: string;
   valueStyle?: TextStyle;
+  onPress?: () => void;
+  /** Leaves the app, so it is a link with its own mark. */
+  external?: boolean;
+  /** Set on a row that opens what is under it. */
+  expanded?: boolean;
 }) {
   // At accessibility text sizes the value moves under its label, as in
   // UIKit's value cells: side by side, a fixed-width label squeezed the value
   // to a letter per line.
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const ink = useInk();
-  return (
+  const accessory = accessoryIcon ?? (onPress ? rowAccessory(external, expanded) : undefined);
+  const row = (
     <View style={[ROW_STYLE, { paddingVertical: space.row }]}>
       {icon ? <RowIcon name={icon} color={iconColor} /> : null}
       <View
@@ -395,14 +481,17 @@ export function InfoRow({
               }
         }
       >
-        <Text selectable style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}>
+        <Text
+          selectable={!onPress}
+          style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}
+        >
           {label}
         </Text>
         {loading ? (
           <SkeletonBar width={72} height={type.body.fontSize} />
         ) : stacked && !value ? null : (
           <Text
-            selectable
+            selectable={!onPress}
             style={[
               stacked
                 ? { color: ink.secondaryLabel, fontSize: type.body.fontSize }
@@ -418,27 +507,45 @@ export function InfoRow({
           </Text>
         )}
       </View>
-      {accessoryIcon ? (
+      {accessory ? (
         <SymbolView
-          name={accessoryIcon}
+          name={accessory}
           tintColor={accessoryColor ?? ink.tertiaryLabel}
           size={accessoryColor ? 18 : 12}
           weight="semibold"
-          accessible={!!accessoryLabel}
           accessibilityLabel={accessoryLabel}
         />
       ) : null}
     </View>
   );
+  if (!onPress) return row;
+  return (
+    <PressableFeedback
+      feedback="row"
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityRole={external ? "link" : "button"}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+    >
+      {row}
+    </PressableFeedback>
+  );
+}
+
+function rowAccessory(external: boolean, expanded?: boolean): SymbolViewProps["name"] {
+  if (expanded !== undefined) return expanded ? "chevron.up" : "chevron.down";
+  return external ? "arrow.up.right" : "chevron.right";
 }
 
 export function StatusPill({
   children,
   tone = "neutral",
+  icon,
   style,
 }: {
   children: ReactNode;
   tone?: "neutral" | "accent" | "success" | "warning" | "destructive";
+  icon?: SymbolViewProps["name"];
   /**
    * `alignSelf` defaults to "flex-start" so the pill doesn't stretch in a parent that stretches its
    * children. Pass "center" inside an `alignItems: "center"` row, or the pill drifts to the top.
@@ -446,7 +553,7 @@ export function StatusPill({
   style?: ViewStyle;
 }) {
   const palette = {
-    neutral: { background: colors.elevatedSurface, foreground: colors.secondaryLabel },
+    neutral: { background: colors.elevatedSurface, foreground: colors.onElevatedSurface },
     accent: { background: colors.accentSurface, foreground: colors.onAccentSurface },
     success: { background: colors.successSurface, foreground: colors.onSuccessSurface },
     warning: { background: colors.warningSurface, foreground: colors.onWarningSurface },
@@ -459,16 +566,22 @@ export function StatusPill({
     <View
       style={[
         {
+          alignItems: "center",
           alignSelf: "flex-start",
           backgroundColor: palette.background,
           borderCurve: "continuous",
           borderRadius: radius.full,
+          flexDirection: "row",
+          gap: 4,
           paddingHorizontal: 10,
           paddingVertical: 5,
         },
         style,
       ]}
     >
+      {icon ? (
+        <SymbolView name={icon} tintColor={palette.foreground} size={12} accessible={false} />
+      ) : null}
       <Text
         selectable
         style={{ color: palette.foreground, fontSize: type.caption.fontSize, fontWeight: "700" }}
@@ -479,93 +592,102 @@ export function StatusPill({
   );
 }
 
+export const ACTION_HEIGHT = 50;
+
+type ActionVariant = "plain" | "quiet" | "filled";
+
+function actionColors(ink: Ink, variant: ActionVariant, destructive: boolean) {
+  const onWash = Boolean(ink.scheme);
+  if (variant === "filled") {
+    if (onWash) {
+      return {
+        fill: colors.onBackdrop,
+        foreground: destructive ? colors.destructiveFill : colors.onBackdropInverse,
+      };
+    }
+    return destructive
+      ? { fill: colors.destructiveFill, foreground: colors.onBadge }
+      : { fill: colors.primaryAction, foreground: colors.primaryActionText };
+  }
+  if (variant === "quiet") {
+    return {
+      fill: onWash ? colors.onBackdropCard : colors.quietAction,
+      foreground: destructive ? ink.destructive : ink.label,
+    };
+  }
+  return { fill: undefined, foreground: destructive ? ink.destructive : ink.action };
+}
+
+/**
+ * Every text button. One `filled` per page; what sits beside it is `quiet`, and an action inside a
+ * card or under the main one is `plain`. `glass` is for a button that floats over content.
+ */
 export function ActionButton({
   label,
+  accessibilityLabel = label,
+  accessibilityState,
   onPress,
   disabled = false,
   busy = false,
   destructive = false,
   variant = "plain",
+  size = "regular",
+  glass = false,
   icon,
   haptic: hapticIntent = "light",
+  maxFontSizeMultiplier,
   style,
   testID,
 }: {
   label: string;
-  onPress: () => void;
+  accessibilityLabel?: string;
+  accessibilityState?: { selected?: boolean; expanded?: boolean };
+  onPress?: () => void;
   disabled?: boolean;
   busy?: boolean;
   destructive?: boolean;
-  variant?: "plain" | "filled" | "outlined";
+  variant?: ActionVariant;
+  /** `compact` sits in a row or a bar. */
+  size?: "regular" | "compact";
+  glass?: boolean;
   icon?: SymbolViewProps["name"];
   haptic?: HapticIntent | false;
-  style?: ViewStyle;
+  /** Only in a bar, which cannot grow with the text. */
+  maxFontSizeMultiplier?: number;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const isDisabled = disabled || busy;
-  const filledDestructive = variant === "filled" && destructive;
-  const disabledFilledDestructive = filledDestructive && disabled && !busy;
-  // On a category wash the page's blue and red sink into the colour: the backdrop's own light
-  // tones keep the action legible, as `AuthButton` does there.
-  const onWash = Boolean(useInk().scheme);
-  const foreground = onWash
-    ? variant === "filled"
-      ? disabledFilledDestructive
-        ? colors.onBackdropTertiary
-        : colors.onBackdropInverse
-      : destructive
-        ? colors.onBackdropDestructive
-        : colors.onBackdrop
-    : filledDestructive
-      ? disabledFilledDestructive
-        ? colors.tertiaryLabel
-        : colors.destructive
-      : variant === "filled"
-        ? colors.primaryActionText
-        : destructive
-          ? colors.destructive
-          : colors.accent;
-  const filledBackground =
-    variant === "filled"
-      ? onWash
-        ? disabledFilledDestructive
-          ? colors.onBackdropTrack
-          : destructive
-            ? colors.onBackdropDestructive
-            : colors.onBackdrop
-        : destructive
-          ? disabledFilledDestructive
-            ? colors.elevatedSurface
-            : colors.surface
-          : colors.primaryAction
-      : undefined;
-  return (
+  const ink = useInk();
+  const unavailable = disabled && !busy;
+  const { fill, foreground: activeForeground } = actionColors(ink, variant, destructive);
+  // Without its tint the glass is pale, where the filled label would not show.
+  const foreground = glass && unavailable ? ink.label : activeForeground;
+  const button = (
     <PressableFeedback
       testID={testID}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ busy }}
-      disabled={isDisabled}
-      feedback={variant === "plain" ? "opacity" : "scale"}
+      accessibilityState={{ ...accessibilityState, busy }}
+      disabled={disabled || busy}
+      feedback={variant === "plain" || glass ? "opacity" : "scale"}
+      focusRadius={radius.full}
       haptic={hapticIntent === false ? undefined : hapticIntent}
       onPress={onPress}
       style={[
         {
           alignItems: "center",
-          backgroundColor: filledBackground,
-          borderColor:
-            variant === "outlined" || (filledDestructive && !onWash) ? colors.separator : undefined,
+          backgroundColor: glass ? undefined : fill,
           borderCurve: "continuous",
-          borderRadius: variant === "plain" ? 0 : radius.control,
-          borderWidth: variant === "outlined" || (filledDestructive && !onWash) ? 1 : 0,
+          borderRadius: radius.full,
           flexDirection: "row",
+          flexGrow: glass ? 1 : undefined,
           gap: space.sm,
           justifyContent: "center",
-          minHeight: 50,
-          opacity: busy ? 0.75 : undefined,
-          paddingHorizontal: space.lg,
+          minHeight: size === "compact" ? MIN_TARGET : ACTION_HEIGHT,
+          paddingHorizontal: size === "compact" ? space.lg : space.xl,
+          paddingVertical: space.sm,
         },
-        style,
+        glass ? null : style,
       ]}
     >
       {busy ? (
@@ -573,367 +695,71 @@ export function ActionButton({
       ) : icon ? (
         <SymbolView name={icon} tintColor={foreground} size={18} accessible={false} />
       ) : null}
-      <Text style={[type.callout, { color: foreground, fontWeight: "600" }]}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[
+          size === "compact" ? type.callout : type.headline,
+          { color: foreground, flexShrink: 1, fontWeight: "600", textAlign: "center" },
+        ]}
+      >
+        {label}
+      </Text>
     </PressableFeedback>
   );
-}
-
-/**
- * Fallback for iOS 18, where a transparent native header still owns its area even when its
- * toolbar items don't render reliably.
- */
-export function LegacyScreenHeader({
-  topInset,
-  title,
-  searchOpen,
-  searchQuery,
-  onSearchQueryChange,
-  onOpenSearch,
-  onCloseSearch,
-  searchLabel,
-  searchPlaceholder,
-  cancelLabel,
-  leading,
-  actions,
-  searchEnabled = true,
-  showSearchButton = true,
-  inlineTitle = false,
-  titleFade,
-}: {
-  topInset: number;
-  title: string;
-  searchOpen: boolean;
-  searchQuery: string;
-  onSearchQueryChange: (text: string) => void;
-  onOpenSearch: () => void;
-  onCloseSearch: () => void;
-  searchLabel: string;
-  searchPlaceholder: string;
-  cancelLabel: string;
-  leading?: ReactNode;
-  actions: ReactNode;
-  searchEnabled?: boolean;
-  showSearchButton?: boolean;
-  inlineTitle?: boolean;
-  /** 0..1, driven by the list's scroll. */
-  titleFade?: SharedValue<number>;
-}) {
-  const reducedMotion = useReducedMotion();
-  const headerTransition = reducedMotion ? undefined : LinearTransition.duration(180);
-  const titleFadeStyle = useAnimatedStyle(() => ({ opacity: titleFade ? titleFade.get() : 1 }));
-  const hairlineStyle = useAnimatedStyle(() => ({ opacity: titleFade ? titleFade.get() : 0 }));
-
-  return (
-    <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: topInset, zIndex: zIndex.control }}>
-      <Animated.View
-        key={searchOpen && searchEnabled ? "search" : "actions"}
-        entering={reducedMotion ? undefined : FadeIn.duration(180)}
-        exiting={reducedMotion ? undefined : FadeOut.duration(120)}
-        layout={headerTransition}
-      >
-        {searchOpen && searchEnabled ? (
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 8,
-              paddingBottom: 4,
-              paddingTop: 8,
-            }}
-          >
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              style={{ borderRadius: radius.control, flex: 1, height: 40, overflow: "hidden" }}
-            >
-              <View
-                style={{
-                  alignItems: "center",
-                  flex: 1,
-                  flexDirection: "row",
-                  gap: 6,
-                  paddingHorizontal: 12,
-                }}
-              >
-                <SymbolView
-                  accessible={false}
-                  name="magnifyingglass"
-                  tintColor={colors.tertiaryLabel}
-                  size={16}
-                />
-                <TextInput
-                  autoFocus
-                  accessibilityLabel={searchLabel}
-                  onChangeText={onSearchQueryChange}
-                  placeholder={searchPlaceholder}
-                  placeholderTextColor={colors.tertiaryLabel}
-                  returnKeyType="search"
-                  style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
-                  value={searchQuery}
-                />
-              </View>
-            </GlassView>
-            <Pressable
-              accessibilityLabel={cancelLabel}
-              accessibilityRole="button"
-              onPress={onCloseSearch}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-            >
-              <Text
-                style={{ color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" }}
-              >
-                {cancelLabel}
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              // Actions that do not fit beside a page title at large text go below it.
-              flexWrap: inlineTitle ? "nowrap" : "wrap",
-              justifyContent: "space-between",
-              paddingBottom: 4,
-              paddingTop: 8,
-            }}
-          >
-            <View
-              style={{
-                alignItems: "center",
-                flexBasis: inlineTitle ? 0 : "auto",
-                flexGrow: 1,
-                flexShrink: 1,
-                flexDirection: "row",
-                gap: 4,
-              }}
-            >
-              {leading}
-              {inlineTitle ? null : (
-                <Text
-                  style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
-                >
-                  {title}
-                </Text>
-              )}
-            </View>
-            <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-              {actions}
-              {searchEnabled && showSearchButton ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    icon="magnifyingglass"
-                    accessibilityLabel={searchLabel}
-                    onPress={onOpenSearch}
-                  />
-                </GlassView>
-              ) : null}
-            </View>
-            {inlineTitle ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    alignItems: "center",
-                    bottom: 0,
-                    justifyContent: "center",
-                    left: 0,
-                    position: "absolute",
-                    right: 0,
-                    top: 0,
-                  },
-                  titleFadeStyle,
-                ]}
-              >
-                <Text
-                  accessibilityRole="header"
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                  adjustsFontSizeToFit
-                  minimumFontScale={CHROME_MIN_FONT_SCALE}
-                  style={{ ...type.headline, color: colors.label, maxWidth: "50%" }}
-                >
-                  {title}
-                </Text>
-              </Animated.View>
-            ) : null}
-          </View>
-        )}
-      </Animated.View>
-      {titleFade ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            { backgroundColor: colors.separator, height: StyleSheet.hairlineWidth },
-            hairlineStyle,
-          ]}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-export function LegacyHeaderIconButton({
-  icon,
-  accessibilityLabel,
-  accessibilityState,
-  tintColor,
-  onPress,
-  iconSize = 19,
-  weight = "semibold",
-  width = 44,
-}: {
-  icon: SymbolViewProps["name"];
-  accessibilityLabel: string;
-  accessibilityState?: { expanded?: boolean; selected?: boolean };
-  tintColor?: ColorValue;
-  onPress: () => void;
-  iconSize?: number;
-  weight?: SymbolViewProps["weight"];
-  width?: number;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
-      onPress={() => {
-        void haptic("light");
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        cursor: "pointer",
-        borderRadius: radius.full,
-        height: 44,
-        justifyContent: "center",
-        opacity: pressed ? 0.6 : 1,
-        width,
-      })}
-    >
-      <SymbolView
-        accessible={false}
-        name={icon}
-        tintColor={tintColor ?? colors.label}
-        size={iconSize}
-        weight={weight}
-      />
-    </Pressable>
-  );
-}
-
-/** H55 */
-export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconButton>[0]) {
+  if (!glass) return button;
   return (
     <GlassView
-      colorScheme="auto"
+      colorScheme={ink.scheme ?? "auto"}
       glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
+      isInteractive={!disabled && !busy}
+      tintColor={variant === "filled" && !unavailable ? fill : undefined}
+      style={[{ borderCurve: "continuous", borderRadius: radius.full }, style]}
     >
-      <LegacyHeaderIconButton {...props} />
+      {button}
     </GlassView>
+  );
+}
+
+/** Between Back, or what stands in its place, and the title of a bar we draw or of Android's own. */
+export const BACK_TITLE_GAP = space.md;
+
+/** The search field of a bar we draw, in the place of its buttons. */
+export function HeaderSearchRow({
+  cancelLabel,
+  onChange,
+  onClose,
+  placeholder,
+  value,
+}: {
+  cancelLabel: string;
+  onChange: (text: string) => void;
+  onClose: () => void;
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.sm }}>
+      <View style={{ flex: 1 }}>
+        <SearchField autoFocus onChange={onChange} placeholder={placeholder} value={value} />
+      </View>
+      <PressableFeedback accessibilityRole="button" onPress={onClose}>
+        <Text
+          style={{
+            color: colors.interactiveText,
+            fontSize: type.callout.fontSize,
+            fontWeight: "600",
+          }}
+        >
+          {cancelLabel}
+        </Text>
+      </PressableFeedback>
+    </View>
   );
 }
 
 export function LegacyBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
-    >
-      <LegacyHeaderIconButton
-        accessibilityLabel={t("back")}
-        icon="chevron.left"
-        onPress={onPress}
-      />
-    </GlassView>
-  );
-}
-
-/** Content starts at `insets.top + this + 16`. */
-const ANDROID_DETAIL_HEADER_BAR = 60;
-
-export function useAndroidDetailHeaderInset(): number {
-  return useAndroidTopInset() + ANDROID_DETAIL_HEADER_BAR + 16;
-}
-
-function truncateHeaderTitle(title: string): string {
-  // Android's Text ellipsize can wrap before applying the tail ellipsis between two
-  // fixed-size icon buttons, so the title is cut deterministically.
-  const maxCharacters = 22;
-  return title.length > maxCharacters ? `${title.slice(0, maxCharacters - 1)}…` : title;
-}
-
-/** The screen sets `headerShown: false` and pads with `useAndroidDetailHeaderInset`. */
-export function AndroidDetailHeader({
-  title,
-  onBack,
-  trailing,
-}: {
-  title: string;
-  onBack: () => void;
-  trailing?: ReactNode;
-}) {
-  const topInset = useAndroidTopInset();
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.background,
-        flexDirection: "row",
-        gap: 8,
-        height: topInset + ANDROID_DETAIL_HEADER_BAR,
-        left: 0,
-        paddingBottom: 4,
-        paddingHorizontal: 16,
-        paddingTop: topInset + 8,
-        position: "absolute",
-        right: 0,
-        ...androidHeaderShadow,
-        top: 0,
-        zIndex: zIndex.control,
-      }}
-    >
-      <LegacyBackButton onPress={onBack} />
-      <Text
-        ellipsizeMode="tail"
-        numberOfLines={1}
-        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-        adjustsFontSizeToFit
-        minimumFontScale={CHROME_MIN_FONT_SCALE}
-        selectable
-        style={[
-          noTextShadow,
-          {
-            color: colors.label,
-            flex: 1,
-            flexBasis: 0,
-            fontSize: type.title2.fontSize,
-            fontWeight: "700",
-            flexShrink: 1,
-            height: 30,
-            includeFontPadding: false,
-            lineHeight: 30,
-            minWidth: 0,
-            overflow: "hidden",
-            width: 0,
-          },
-        ]}
-      >
-        {truncateHeaderTitle(title)}
-      </Text>
-      {trailing}
-    </View>
-  );
+  return <GlassIconButton accessibilityLabel={t("back")} icon="chevron.left" onPress={onPress} />;
 }
 
 /**
@@ -990,17 +816,18 @@ export function MenuTriggerIcon({
  */
 export function AndroidFilterMenu({
   accessibilityLabel,
+  active,
   items,
   onSelect,
   children,
-  align = "right",
   closeOnSelect = true,
 }: {
   accessibilityLabel: string;
+  /** Read as "selected": some filter is on. */
+  active: boolean;
   items: MenuPopoverItem[];
   onSelect: (id: string) => void;
-  children?: ReactNode;
-  align?: "left" | "right";
+  children: ReactNode;
   closeOnSelect?: boolean;
 }) {
   const { trigger, visible, anchor, open, close } = useMenuPopover();
@@ -1011,26 +838,15 @@ export function AndroidFilterMenu({
         <PressableFeedback
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="button"
-          accessibilityState={{ expanded: visible }}
+          accessibilityState={{ expanded: visible, selected: active }}
           onPress={open}
           style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
         >
-          {children ?? (
-            <SymbolView
-              name="line.3.horizontal.decrease"
-              tintColor={
-                items.some((item) => item.selected) && !items[0]?.selected
-                  ? colors.accent
-                  : colors.label
-              }
-              size={19}
-              weight="semibold"
-            />
-          )}
+          {children}
         </PressableFeedback>
       </View>
       <MenuPopover
-        align={align}
+        align="right"
         anchor={anchor}
         visible={visible}
         items={items}
@@ -1044,119 +860,25 @@ export function AndroidFilterMenu({
   );
 }
 
-/** Use the floating controls instead when the action belongs to a camera or modal surface. */
-export function AdaptiveToolbarButton({
-  top,
-  side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: Extract<SymbolViewProps["name"], string>;
-  tintColor?: SymbolViewProps["tintColor"];
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  if (process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable()) {
-    return (
-      <Stack.Toolbar placement={side}>
-        <Stack.Toolbar.Button
-          accessibilityLabel={accessibilityLabel}
-          disabled={disabled}
-          icon={icon}
-          onPress={onPress}
-          selected={accessibilityState?.selected}
-          tintColor={tintColor}
-        />
-      </Stack.Toolbar>
-    );
-  }
-
-  return (
-    <FloatingGlassButton
-      top={top}
-      side={side}
-      icon={icon}
-      tintColor={tintColor}
-      colorScheme={colorScheme}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      onPress={onPress}
-    />
-  );
-}
-
+/** Placed in a corner of a sheet or a viewer, concentric with it. */
 export function FloatingGlassButton({
   top,
   side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: SymbolViewProps["name"];
-  tintColor?: SymbolViewProps["tintColor"];
-  /**
-   * Camera surfaces pass "dark" so the opaque fallback (Android, iOS <26) isn't a white pill over
-   * the viewfinder.
-   */
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
+  ...button
+}: ComponentProps<typeof GlassIconButton> & { top: number; side?: "left" | "right" }) {
   const inset = useSideInsets();
   return (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
+    <GlassIconButton
+      {...button}
       style={{
-        borderRadius: radius.full,
-        height: 44,
         position: "absolute",
         top,
-        width: 44,
         zIndex: zIndex.viewerControl,
         ...(side === "left"
           ? { left: CONTROL_INSET + inset.left }
           : { right: CONTROL_INSET + inset.right }),
       }}
-    >
-      <Pressable
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={accessibilityState}
-        disabled={disabled}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flex: 1,
-          justifyContent: "center",
-          cursor: disabled ? "auto" : "pointer",
-          borderRadius: radius.full,
-          opacity: disabled ? 0.4 : 1,
-        }}
-      >
-        <SymbolView name={icon} tintColor={tintColor ?? colors.label} size={19} weight="semibold" />
-      </Pressable>
-    </GlassView>
+    />
   );
 }
 
@@ -1194,69 +916,98 @@ export function AndroidStatusBarScrim({ color = colors.background }: { color?: C
   );
 }
 
-export function AdaptiveBackButton({
-  top,
-  colorScheme = "auto",
-  tintColor,
-  onPress,
-}: {
-  top: number;
-  colorScheme?: GlassViewProps["colorScheme"];
-  tintColor?: SymbolViewProps["tintColor"];
-  onPress: () => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <AdaptiveToolbarButton
-      top={top}
-      icon="chevron.left"
-      colorScheme={colorScheme}
-      tintColor={tintColor}
-      accessibilityLabel={t("back")}
-      onPress={onPress}
-    />
-  );
+/** The title bar and the tab bar, which cover the ends of a page. */
+const BARS_HEIGHT = 148;
+const EMPTY_TEXT_WIDTH = 360;
+
+/** The height from where a view starts to the bottom of its page. */
+function useRestOfPage(enabled: boolean) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const ref = useRef<View>(null);
+  const [top, setTop] = useState(0);
+  // Measured before the first paint, or the drawing would jump into place.
+  useLayoutEffect(() => {
+    if (enabled) ref.current?.measure((_x, y) => setTop(y));
+  }, [enabled]);
+  if (!enabled) return null;
+  return {
+    ref,
+    onLayout: ({ nativeEvent }: LayoutChangeEvent) => setTop(nativeEvent.layout.y),
+    minHeight: Math.max(0, height - insets.top - insets.bottom - BARS_HEIGHT - top),
+  };
 }
 
+/**
+ * Nothing to show in a list, a card or a page. With `art` it is the page's only content, so it
+ * centres itself in the space left under what comes before it: never centre its parent.
+ */
 export function EmptyState({
   icon,
+  art,
   title,
   description,
   action,
   bare = false,
+  fill = Boolean(art),
 }: {
   icon: SymbolViewProps["name"];
+  /** The mascot, for a whole screen or list with nothing in it; `icon` stands in without one. */
+  art?: EmptyArtKind;
   title: string;
   description?: string;
-  action?: ReactNode;
+  /** The one thing to do from here; always the same button. */
+  action?: { label: string; onPress: () => void };
   bare?: boolean;
+  /** Off when the parent already gives it the whole page. */
+  fill?: boolean;
 }) {
+  const ink = useInk();
+  const rest = useRestOfPage(fill);
   return (
-    <View style={{ alignItems: "center", gap: 10, paddingHorizontal: 32, paddingVertical: 52 }}>
-      {bare ? (
-        <SymbolView name={icon} tintColor={colors.secondaryLabel} size={36} accessible={false} />
-      ) : (
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.surface,
-            borderCurve: "continuous",
-            borderRadius: radius.container,
-            justifyContent: "center",
-            minHeight: 64,
-            minWidth: 64,
-          }}
-        >
-          <SymbolView name={icon} tintColor={colors.secondaryLabel} size={30} accessible={false} />
-        </View>
-      )}
+    <View
+      ref={rest?.ref}
+      onLayout={rest?.onLayout}
+      style={{
+        alignItems: "center",
+        gap: 10,
+        justifyContent: "center",
+        minHeight: rest?.minHeight,
+        paddingHorizontal: 32,
+        paddingVertical: rest ? 24 : 52,
+      }}
+    >
+      <EmptyArt
+        kind={art}
+        fallback={
+          bare ? (
+            <SymbolView name={icon} tintColor={ink.secondaryLabel} size={36} accessible={false} />
+          ) : (
+            <View
+              style={{
+                alignItems: "center",
+                backgroundColor: ink.card,
+                borderCurve: "continuous",
+                borderRadius: radius.container,
+                justifyContent: "center",
+                minHeight: 64,
+                minWidth: 64,
+              }}
+            >
+              <SymbolView name={icon} tintColor={ink.secondaryLabel} size={30} accessible={false} />
+            </View>
+          )
+        }
+      />
       <Text
         selectable
         accessibilityRole="header"
+        dynamicTypeRamp="title3"
         style={{
-          color: colors.label,
+          color: ink.label,
           fontSize: type.title3.fontSize,
           fontWeight: "700",
+          maxWidth: EMPTY_TEXT_WIDTH,
           textAlign: "center",
         }}
       >
@@ -1266,16 +1017,24 @@ export function EmptyState({
         <Text
           selectable
           style={{
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             fontSize: type.subhead.fontSize,
             lineHeight: 21,
+            maxWidth: EMPTY_TEXT_WIDTH,
             textAlign: "center",
           }}
         >
           {description}
         </Text>
       ) : null}
-      {action}
+      {action ? (
+        <ActionButton
+          label={action.label}
+          onPress={action.onPress}
+          variant="filled"
+          style={{ marginTop: space.sm, paddingHorizontal: space.xxl }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -1299,33 +1058,15 @@ export function AndroidHeaderButton({
   return (
     <>
       <View ref={trigger} collapsable={false}>
-        <PressableFeedback
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled, expanded: menu ? visible : undefined }}
-          disabled={disabled || busy}
+        <ActionButton
+          variant="filled"
+          size="compact"
+          label={label}
+          accessibilityState={{ expanded: menu ? visible : undefined }}
+          busy={busy}
+          disabled={disabled}
           onPress={menu ? open : onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.primaryAction,
-            borderRadius: radius.full,
-            justifyContent: "center",
-            minHeight: 44,
-            opacity: disabled ? 0.45 : 1,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {busy ? (
-            <AppActivityIndicator color={colors.primaryActionText} />
-          ) : (
-            <Text
-              numberOfLines={1}
-              style={{ ...type.callout, color: colors.primaryActionText, fontWeight: "600" }}
-            >
-              {label}
-            </Text>
-          )}
-        </PressableFeedback>
+        />
       </View>
       {menu ? (
         <MenuPopover

@@ -144,17 +144,16 @@ describe("DuplicatesTab comparison", () => {
     expect(actions?.parentElement).toBe(confirmation?.parentElement);
     expect(mocks.post).not.toHaveBeenCalled();
 
-    await act(async () => buttonNamed("duplicateProposeSend").click());
-
-    expect(mocks.post).toHaveBeenCalledWith(
-      "/api/applications/7/duplicates/merges",
-      {
-        response_ids: [11, 12],
-        field_sources: { motivation: 11, travel_mode: 11 },
-        submitted_from_response_id: 11,
-      },
-      expect.objectContaining({ headers: expect.any(Object) }),
+    const propose = [...(confirmation?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent === "duplicatePropose",
     );
+    await act(async () => propose?.click());
+
+    expect(mocks.post).toHaveBeenCalledWith("/api/applications/7/duplicates/merges", {
+      response_ids: [11, 12],
+      field_sources: { motivation: 11, travel_mode: 11 },
+      submitted_from_response_id: 11,
+    });
     expect(mocks.refetch).toHaveBeenCalled();
   });
 

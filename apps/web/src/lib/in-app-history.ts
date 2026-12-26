@@ -43,7 +43,9 @@ function locationOf(url: string | URL | null | undefined): string {
 /** An immersive page is a detour, never named as the way back (H44, H73). */
 function leavingHeading(known: string | null): string | null {
   if (document.querySelector("[data-immersive-page]")) return null;
-  return document.querySelector("main h1")?.textContent?.trim() || known;
+  const heading = document.querySelector<HTMLElement>("main h1");
+  // Views under one shared title are told apart by the name of the view.
+  return heading?.dataset.viewTitle || heading?.textContent?.trim() || known;
 }
 
 /** Idempotent. */

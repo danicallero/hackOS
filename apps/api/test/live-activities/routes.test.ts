@@ -304,11 +304,10 @@ describe("GET /api/me/live-activities", () => {
     await createScannableActivity({ startsInMinutes: -5 });
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
-      `INSERT INTO event_config (id, event_starts_at, hacking_starts_at)
-       VALUES (1, now() + interval '30 minutes', now() + interval '2 hours')
-       ON CONFLICT (id) DO UPDATE
-         SET event_starts_at = EXCLUDED.event_starts_at,
-             hacking_starts_at = EXCLUDED.hacking_starts_at`,
+      `UPDATE editions
+          SET starts_at = now() + interval '30 minutes',
+              hacking_starts_at = now() + interval '2 hours'
+        WHERE is_current`,
     );
     // H22
     for (const [index, attendeeRole] of (["participant", "mentor"] as const).entries()) {

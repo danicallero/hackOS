@@ -56,6 +56,7 @@ vi.mock("@/hooks/use-server-resource", () => ({
 }));
 vi.mock("@/components/public/public-page", () => ({ PublicPage: () => <p>event information</p> }));
 
+import { setEventTimeZone } from "@/lib/event-time";
 import { MY_PROJECTS_KEY } from "@/lib/native-projects";
 import { PUBLIC_APPLICATIONS_KEY, PUBLIC_EVENT_KEY } from "@/lib/public-content";
 import { EventHome } from "./event-home";
@@ -119,6 +120,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(() => {
+  setEventTimeZone(null);
   act(() => root.unmount());
   container.remove();
 });
@@ -133,15 +135,19 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
       status,
       position,
       etaMinutes: position && position * 10,
+      readAt: Date.parse("2027-02-20T11:50:00Z"),
       room: null,
       rooms: [{ id: 1, name: "Aula 1", location: null }],
     });
     mocks.live["my-queue"] = {
       data: [entry(1, "waiting", 4), entry(2, "called", null), entry(3, "completed", null)],
     };
+    setEventTimeZone("Asia/Tokyo");
     await render();
     expect(container.textContent).toContain("4 queuePositionLabel");
-    expect(container.textContent).toContain("queueEtaLine(queueEtaMinutes(40))");
+    expect(container.textContent).toContain(
+      "queueEtaLine(queueEtaAtTime(queueEtaMinutes(30)|21:30))",
+    );
     expect(container.textContent).toContain("queuePresentInOne(Aula 1)");
     expect(container.textContent).not.toMatch(/Reto [23]/);
     expect(links().map(([, href]) => href)).toEqual(["/my-project/3"]);
@@ -161,7 +167,7 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("queueGoToDoor(Aula 1)");
     expect(alert?.textContent).toContain("homeCalledDetail(SafeWalk|Mejor IA)");
-    expect(links()).toEqual([["openProject", "/my-project/3"]]);
+    expect(links()).toEqual([["myProjectPage", "/my-project/3"]]);
 
     mocks.live[String(MY_PROJECTS_KEY[0])] = projects("finished");
     await render();
@@ -177,7 +183,7 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     await render();
     expect(container.textContent).toContain("youreInConfirmTitle");
     expect(container.textContent).toContain("deadlineLabel(");
-    expect(links()).toEqual([["confirmPlace", "/my-applications/1"]]);
+    expect(links()).toEqual([["myApplication", "/my-applications/1"]]);
   });
 
   it("points to the unanswered RSVPs until none can be answered (H59)", async () => {
@@ -191,7 +197,7 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno")] } };
     await render();
     expect(container.textContent).toContain("homeRsvpsPending(2)");
-    expect(links()).toEqual([["homeRsvpAnswer", "/settings/profile?tab=attendance"]]);
+    expect(links()).toEqual([["scheduleMyAttendance", "/settings/profile?tab=attendance"]]);
 
     mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno", "no")] } };
     await render();

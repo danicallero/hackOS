@@ -90,7 +90,7 @@ describe("StandsScreen (#935)", () => {
     await screen.findByText("Acme");
     expect(mockSetOptions).toHaveBeenLastCalledWith({ headerShown: false });
     await fireEvent.press(screen.getByLabelText("scheduleSearch"));
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "ACM");
+    await fireEvent.changeText(screen.getByLabelText("standsSearchPlaceholder"), "ACM");
     expect(screen.getByText("Acme")).toBeTruthy();
     expect(screen.queryByText("Zeta")).toBeNull();
   });
@@ -131,12 +131,12 @@ describe("StandsScreen (#935)", () => {
     await renderMobile(<StandsScreen />);
     await tapLink("Acme");
     await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith("standsLinkNfc", "standsTagIsBadge"),
+      expect(Alert.alert).toHaveBeenCalledWith("standsLinkNfc", "standTagIsBadge"),
     );
     linkResult = () => Promise.reject(conflict("stand"));
     await tapLink("Zeta");
     await waitFor(() =>
-      expect(Alert.alert).toHaveBeenLastCalledWith("standsLinkNfc", "standsTagIsStand"),
+      expect(Alert.alert).toHaveBeenLastCalledWith("standsLinkNfc", "standTagIsStand"),
     );
     expect(screen.queryByText(/standsLinked/)).toBeNull();
   });
@@ -157,7 +157,7 @@ describe("StandsScreen (#935)", () => {
   });
 
   it("shows localized copy, not the server message, for an unexpected link failure", async () => {
-    linkResult = () => Promise.reject(new ApiError("Enterprise not found", 404, "not_found"));
+    linkResult = () => Promise.reject(new ApiError("Company not found", 404, "not_found"));
     await renderMobile(<StandsScreen />);
     await tapLink("Acme");
     await waitFor(() =>
@@ -176,7 +176,7 @@ describe("StandsScreen (#935)", () => {
   it("is staff only and does not load without sponsors:manage", async () => {
     mockDevice.capabilities = [CAPABILITIES.ACCREDIT_SCAN];
     await renderMobile(<StandsScreen />);
-    expect(screen.getByText("requestUnavailable")).toBeTruthy();
+    expect(screen.getByText("noAccessTitle")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

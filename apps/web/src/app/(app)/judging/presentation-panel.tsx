@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { textForDisplay } from "@/lib/challenges";
 
 // H32, H33, H36-H39
@@ -17,6 +18,7 @@ import { LaneSection } from "@/components/common/live-bar";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Progress } from "@/components/ui/progress";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -93,7 +95,7 @@ export function PresentationPanel({
             <Button
               {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
               type="button"
-              variant="ghost"
+              variant="outline"
               size="xs"
               disabled={!canJudge || busy != null}
               onClick={() => setConfirmSendBack(true)}
@@ -105,7 +107,7 @@ export function PresentationPanel({
       }
     >
       <div data-enter key={entry.status} className="flex flex-col gap-4 pt-4">
-        <h2 className="text-2xl leading-8 font-semibold text-balance">{entryLabel(entry, t)}</h2>
+        <h2 className="type-section-title text-balance">{entryLabel(entry, t)}</h2>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)} className="min-w-0 flex-1">
             {isPresenting ? (
@@ -163,6 +165,7 @@ export function PresentationPanel({
           description={t("confirmSendBackDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("requeueWaitingRoom")}
+          warning
           autoClose
           onConfirm={() =>
             onEntryAction(
@@ -265,7 +268,7 @@ function ProjectInfo({
       label: `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email,
     }))
     .filter(({ label }) => Boolean(label));
-  const projectLink = { label: t("openProject"), href: projectHref(entry.repo_id) };
+  const projectLink = { label: t("projectPage"), href: projectHref(entry.repo_id) };
   return (
     <div className="space-y-4">
       {Boolean(resource.error) && (
@@ -277,7 +280,7 @@ function ProjectInfo({
       )}
       <nav
         aria-label={t("projectLinks")}
-        className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 border-t border-border/60 pt-4 text-sm"
+        className="flex flex-wrap items-center gap-x-(--space-within-section) gap-y-1 border-t border-border pt-4 text-sm"
       >
         {[projectLink, ...links].map((link) => (
           <a
@@ -291,6 +294,7 @@ function ProjectInfo({
           >
             {link.label}
             <ArrowSquareOutIcon aria-hidden="true" className="size-3.5" />
+            <NewTabNote />
           </a>
         ))}
         {activity && (
@@ -321,37 +325,36 @@ function ProjectInfo({
           </span>
         )}
       </nav>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-(--page-section-gap) gap-y-2 text-sm">
-        <dt className="text-muted-foreground">{t("membersLabel")}</dt>
-        <dd className="flex flex-wrap gap-x-4 gap-y-(--space-related)">
-          {teamMembers.map(({ member, label }) => (
-            <span key={member.userId ?? member.email} className="inline-flex items-center gap-2">
-              <UserAvatar
-                decorative
-                name={label}
-                userId={member.userId ?? undefined}
-                image={member.image}
-                className="size-6"
-              />
-              {label}
-            </span>
-          ))}
-        </dd>
+      <PropertyList compact fold={false} title={t("projectDetailsTitle")} className="text-sm">
+        <Property label={t("membersLabel")}>
+          <span className="flex flex-wrap gap-x-4 gap-y-(--space-related)">
+            {teamMembers.map(({ member, label }) => (
+              <span key={member.userId ?? member.email} className="inline-flex items-center gap-2">
+                <UserAvatar
+                  decorative
+                  name={label}
+                  userId={member.userId ?? undefined}
+                  image={member.image}
+                  className="size-6"
+                  enlarge="control"
+                />
+                {label}
+              </span>
+            ))}
+          </span>
+        </Property>
         {queues.length > 0 && (
-          <>
-            <dt className="text-muted-foreground">{t("judgingChallenges")}</dt>
-            <dd className="text-pretty">
-              {[...queues]
-                .sort((a, b) => Number(isNow(b)) - Number(isNow(a)))
-                .map((queue) => queue.title)
-                .join(", ")}
-            </dd>
-          </>
+          <Property label={t("judgingChallenges")}>
+            {[...queues]
+              .sort((a, b) => Number(isNow(b)) - Number(isNow(a)))
+              .map((queue) => queue.title)
+              .join(", ")}
+          </Property>
         )}
-      </dl>
+      </PropertyList>
 
       {detailsOpen && project && (
-        <div className="space-y-4 border-t border-border/60 pt-4">{projectAnswers}</div>
+        <div className="space-y-4 border-t border-border pt-4">{projectAnswers}</div>
       )}
     </div>
   );
@@ -393,7 +396,7 @@ function PresentationTimer({
       <p className="flex flex-wrap items-baseline gap-x-3">
         <span
           className={cn(
-            "text-4xl leading-10 font-semibold tabular-nums whitespace-nowrap",
+            "type-figure text-4xl whitespace-nowrap",
             timerTone === "warning" && "text-warning",
             timerTone === "danger" && "text-destructive",
           )}
@@ -401,7 +404,7 @@ function PresentationTimer({
           {secondsLabel(elapsedSeconds)}
         </span>
         {totalSeconds != null && (
-          <span className="text-muted-foreground text-lg tabular-nums">
+          <span className="text-muted-foreground text-base tabular-nums">
             / {secondsLabel(totalSeconds)}
           </span>
         )}
@@ -418,12 +421,10 @@ function PresentationTimer({
         )}
       </p>
       <Progress
+        aria-label={t("presentationTimerProgress")}
         value={progressValue}
-        className={cn(
-          "h-1",
-          timerTone === "warning" && "**:data-[slot=progress-indicator]:bg-warning",
-          timerTone === "danger" && "**:data-[slot=progress-indicator]:bg-destructive",
-        )}
+        size="thin"
+        tone={timerTone === "warning" || timerTone === "danger" ? timerTone : "default"}
       />
     </div>
   );
@@ -445,17 +446,15 @@ function PreparationTimer({
   const over = scheduledSeconds != null && seconds > scheduledSeconds;
   return (
     <p className="flex flex-wrap items-baseline gap-x-3">
-      <span
-        className={cn("text-4xl leading-10 font-semibold tabular-nums", over && "text-destructive")}
-      >
+      <span className={cn("type-figure text-4xl", over && "text-destructive")}>
         {secondsLabel(seconds)}
       </span>
       {scheduledSeconds != null && (
-        <span className="text-muted-foreground text-lg tabular-nums">
+        <span className="text-muted-foreground text-base tabular-nums">
           / {secondsLabel(scheduledSeconds)}
         </span>
       )}
-      <span className="text-muted-foreground text-sm">{t("presentationPreparationTime")}</span>
+      <span className="text-muted-foreground text-sm">{t("preparationTime")}</span>
     </p>
   );
 }

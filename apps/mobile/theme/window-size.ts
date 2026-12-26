@@ -73,10 +73,6 @@ export function windowSizeClass(width: number): WindowSizeClass {
   return "expanded";
 }
 
-export function contentFrameWidth(windowWidth: number): number {
-  return Math.min(windowWidth, maxContentWidth(windowWidth));
-}
-
 export function useWindowSizeClass(): {
   width: number;
   height: number;

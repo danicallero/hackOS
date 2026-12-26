@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockSetOptions = jest.fn();
 
@@ -7,8 +7,14 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: mockSetOptions }),
   usePathname: () => "/operations",
   useRouter: () => ({ push: jest.fn() }),
+  useScrollToTop: () => {},
 }));
 
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
+jest.mock("@/components/glass-view", () => ({
+  GlassView: ({ children }: { children: unknown }) => children,
+  isRealLiquidGlassAvailable: () => true,
+}));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
   apiFetch: jest.fn(),
@@ -28,7 +34,6 @@ jest.mock("@/lib/i18n", () => ({
         queueOpsSearchResultCount: `${params?.count} results`,
         queueOpsSearchResultCountOne: "1 result",
         scannerNoResults: "No results",
-        queueOpsNoSearchResults: "No teams or people match this search.",
         queuePossibleRoomsLabel: "Possible rooms",
         queuePositionLabel: "Position",
         queueStatusWaiting: "Waiting",
@@ -88,6 +93,10 @@ const ROOMS = [
   roomViewFor(4, "Aula 3.9"),
 ];
 
+async function select(name: string) {
+  await fireEvent.press(screen.getByRole("menuitem", { name }));
+}
+
 async function search(text: string) {
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
   await act(async () => {
@@ -113,8 +122,8 @@ describe("queue operations search (H29-H31)", () => {
       hideWhenScrolling: true,
       placement: "integratedButton",
     });
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight).toEqual(expect.any(Function));
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.embedded).toBe(true);
+    // #1997: a native item, which iOS keeps in "More" when the bar runs out of room.
+    expect(screen.getByLabelText("scheduleFilter")).toBeTruthy();
 
     await search("daniel ca");
 
@@ -136,22 +145,19 @@ describe("queue operations search (H29-H31)", () => {
     });
     await renderMobile(<QueueOperationsScreen />);
     await waitFor(() => expect(screen.getByText("Aula 3.1")).toBeTruthy());
-    const select = async (id: string) => {
-      await act(async () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onSelect(id));
-    };
-    await select("live");
+    await select("queueOpsFilterLive");
     expect(screen.queryByText("Aula 3.1")).toBeNull();
-    await select("paused");
+    await select("queueOpsFilterPaused");
     expect(screen.getByText("Aula 3.1")).toBeTruthy();
     expect(screen.getByText("Aula 3.0")).toBeTruthy();
-    await select("live");
+    await select("queueOpsFilterLive");
     expect(screen.queryByText("Aula 3.0")).toBeNull();
     await search("daniel");
     expect(screen.getByText("Aula 3.1")).toBeTruthy();
     expect(screen.queryByText("Aula 3.0")).toBeNull();
-    await select("all");
+    await select("queueOpsFilterAll");
     expect(screen.getByText("Aula 3.0")).toBeTruthy();
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.active).toBe(false);
+    expect(screen.getByRole("menuitem", { name: "queueOpsFilterAll" }).props.isOn).toBe(true);
   });
 
   it("falls back to the empty state, with no duplicate count line, when nothing matches", async () => {
@@ -160,10 +166,7 @@ describe("queue operations search (H29-H31)", () => {
 
     await search("nobody");
 
-    await waitFor(() =>
-      expect(screen.getByText("No teams or people match this search.")).toBeTruthy(),
-    );
-    expect(screen.getAllByText("No results")).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByText("No results")).toHaveLength(1));
     expect(screen.queryByText("K2 Platform")).toBeNull();
   });
 });

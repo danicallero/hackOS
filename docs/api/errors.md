@@ -26,7 +26,7 @@ return silent success or swallow a failure. The global error handler
 | `ConflictError` | 409 | `conflict` — capacity full, a double transition, a stale badge, an already-used token |
 | `EditionClosedError` | 409 | `edition_closed` — a write into a closed (read-only) edition |
 | `TooManyRequestsError` | 429 | `too_many_requests` — carries `retryAfterSeconds` |
-| `ServiceUnavailableError` | 503 | `service_unavailable` — a dependent provider/credential isn't configured (e.g. unset Wallet signing keys) |
+| `ServiceUnavailableError` | 503 | `service_unavailable` — a dependent provider/credential isn't configured (e.g. unset Wallet signing keys), or no database connection could be opened |
 
 A request Fastify itself rejects before the handler (a malformed JSON body, an
 unsupported media type, an oversized payload) keeps its 4xx status with
@@ -34,6 +34,16 @@ unsupported media type, an oversized payload) keeps its 4xx status with
 `application/json` is read as no body (`app.ts`), so body-less actions such as
 `POST /api/helpdesk/requests/:id/cancel` work either way; a route that requires
 a body still answers 400 `validation`.
+
+### No database connection
+
+A connection to Postgres that drops while it is opening is opened again, up to
+three times (`db/pool.ts`). No query has been sent yet, so nothing is repeated.
+If none opens, or the pool has none free in time, the answer is 503 with
+`Retry-After`, never a 500. Better Auth hides the reason behind its own 500, so
+the session lookup and the auth routes take it from the request context
+(`dbCheckoutError`). A connection lost during a query still answers 500: its
+effect may be unknown.
 
 ### Machine-readable reasons (#996)
 
@@ -57,6 +67,7 @@ code when there is no reason.
 | `schedule_ends_before_starts` | 400 | Schedule item ends at or before it starts |
 
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
+| `project_window_closed` | 403 | Projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20) |
 | `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 

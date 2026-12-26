@@ -1,16 +1,15 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
-import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageLayout } from "@/components/common/page-layout";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { INDEXABLE_ROBOTS } from "@/lib/metadata";
 import type { NativeProject } from "@/lib/native-projects";
+import { projectCoverUrl } from "@/lib/project-assets";
 import type { Language } from "@/lib/types";
 import { galleryContext } from "./data";
 import { GalleryClosed } from "./gallery-closed";
@@ -82,21 +81,22 @@ export default async function GalleryPage({
     const closed = galleryClosedNotice(error, copy, language);
     return (
       <PageLayout width="workspace">
-        <GalleryRefresh />
+        <GalleryRefresh language={language} />
         <ProjectsSectionHeader />
         {closed ? (
           <GalleryClosed title={closed} />
         ) : (
-          <p role="alert">{apiErrorText(error, t, t("apiErrorServer"))}</p>
+          <LoadFailure title={apiErrorText(error, t, t("apiErrorServer"))} />
         )}
       </PageLayout>
     );
   }
+  const illustrated = result.items.some((project) => projectCoverUrl(project.files));
   const filtered = Boolean(query.search || query.challengeId || query.winnersOnly === "true");
 
   return (
     <PageLayout width="workspace">
-      <GalleryRefresh />
+      <GalleryRefresh language={language} />
       <ProjectsSectionHeader />
       <GalleryToolbar
         search={query.search ?? ""}
@@ -109,26 +109,26 @@ export default async function GalleryPage({
       />
       <div className={GALLERY_GRID}>
         {result.items.map((project) => (
-          <GalleryProjectCard key={project.id} project={project} />
+          <GalleryProjectCard key={project.id} project={project} illustrated={illustrated} />
         ))}
       </div>
       {result.total > result.pageSize && (
         <nav aria-label={copy.projectGallery} className="flex gap-3">
           {result.page > 1 && (
-            <Button asChild variant="outline">
-              <Link href={{ pathname: "/gallery", query: { ...query, page: result.page - 1 } }}>
-                <ArrowLeftIcon aria-hidden="true" />
-                {copy.previous}
-              </Link>
-            </Button>
+            <LinkButton
+              variant="outline"
+              href={{ pathname: "/gallery", query: { ...query, page: result.page - 1 } }}
+            >
+              {copy.galleryPreviousPage}
+            </LinkButton>
           )}
           {result.page * result.pageSize < result.total && (
-            <Button asChild variant="outline">
-              <Link href={{ pathname: "/gallery", query: { ...query, page: result.page + 1 } }}>
-                {copy.next}
-                <ArrowRightIcon aria-hidden="true" />
-              </Link>
-            </Button>
+            <LinkButton
+              variant="outline"
+              href={{ pathname: "/gallery", query: { ...query, page: result.page + 1 } }}
+            >
+              {copy.galleryNextPage}
+            </LinkButton>
           )}
         </nav>
       )}

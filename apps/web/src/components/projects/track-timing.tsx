@@ -2,13 +2,15 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { DialogProperty } from "@/components/common/property-list";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 
 export type TrackTimingValues = {
   targetSeconds: number | null;
@@ -33,28 +35,53 @@ export const liveTrackTiming: TrackTimingSource = {
   update: (challengeId, body) => api.patch(`/api/queue/challenges/${challengeId}/timing`, body),
 };
 
+function inRange(value: string, min: number, max: number) {
+  return value !== "" && Number(value) >= min && Number(value) <= max;
+}
+
 export function TrackTiming({
   challengeId,
   onSaved,
-  iconOnly = false,
+  properties,
+  challengeTitle,
   source = liveTrackTiming,
 }: {
   challengeId: number;
   onSaved?: () => void;
-  iconOnly?: boolean;
+  /** Opens from rows of the record's property list instead of a button. */
+  properties?: { id: string; label: string; value: string; hint: string }[];
+  /** Where several challenges have their button on the same screen. */
+  challengeTitle?: string;
   /** Where the timing is stored; the judging demo keeps its own (H39). */
   source?: TrackTimingSource;
 }) {
   const { t } = useLocale();
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggers = useRef(new Map<string, HTMLButtonElement | null>());
+  const opener = useRef("");
+  const heading = challengeTitle
+    ? t("judgingTrackTimingOf", { challenge: challengeTitle })
+    : t("judgingTrackTiming");
+  const trigger = (id: string) => ({
+    ref: (node: HTMLButtonElement | null) => {
+      triggers.current.set(id, node);
+    },
+    open: () => {
+      opener.current = id;
+      setOpen(true);
+    },
+  });
   const [open, setOpen] = useState(false);
   const [timing, setTiming] = useState<TrackTimingValues | null>(null);
   const [target, setTarget] = useState("");
   const [preparation, setPreparation] = useState("");
   const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const targetInvalid = !inRange(target, 0.5, 120);
+  const preparationInvalid = !inRange(preparation, 0, 30);
   const [failure, setFailure] = useState<{
     cause: unknown;
-    message: string;
+    /** Said on render: a load that depended on `t` would run again on a change of language and drop edits. */
+    fallback: MessageKey;
     retry: () => Promise<void>;
   } | null>(null);
   const load = useCallback(async () => {
@@ -69,15 +96,20 @@ export function TrackTiming({
     } catch (e) {
       setFailure({
         cause: e,
-        message: apiErrorText(e, t, t("couldNotLoadChallenge")),
+        fallback: "couldNotLoadChallenge",
         retry: load,
       });
     }
-  }, [challengeId, source, t]);
+  }, [challengeId, source]);
   useEffect(() => {
     if (open) void load();
   }, [load, open]);
   async function save() {
+    if (targetInvalid || preparationInvalid) {
+      setAttempted(true);
+      document.getElementById(targetInvalid ? "track-target" : "track-preparation")?.focus();
+      return;
+    }
     setBusy(true);
     setFailure(null);
     try {
@@ -89,61 +121,63 @@ export function TrackTiming({
       onSaved?.();
       setOpen(false);
     } catch (e) {
-      setFailure({ cause: e, message: apiErrorText(e, t, t("couldNotSaveProject")), retry: save });
+      setFailure({ cause: e, fallback: "couldNotSaveProject", retry: save });
     } finally {
       setBusy(false);
     }
   }
   return (
     <>
-      {iconOnly ? (
+      {properties ? (
+        properties.map(({ id, ...property }) => (
+          <DialogProperty key={id} {...property} ref={trigger(id).ref} onOpen={trigger(id).open} />
+        ))
+      ) : (
         <IconButton
           type="button"
-          ref={triggerRef}
-          label={t("judgingTrackTiming")}
-          title={t("judgingTrackTiming")}
+          ref={trigger("button").ref}
+          label={heading}
           variant="ghost"
-          onClick={() => setOpen(true)}
+          onClick={trigger("button").open}
         >
-          <PencilSimpleIcon aria-hidden="true" className="size-4" />
+          <PencilSimpleIcon aria-hidden="true" />
         </IconButton>
-      ) : (
-        <Button type="button" ref={triggerRef} variant="outline" onClick={() => setOpen(true)}>
-          {t("judgingTrackTiming")}
-        </Button>
       )}
       <SidePanelEditor
         open={open}
+        pending={busy}
         onOpenChange={setOpen}
         size="wide"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          triggerRef.current?.focus();
+          triggers.current.get(opener.current)?.focus();
         }}
-        title={t("judgingTrackTiming")}
+        title={heading}
         footer={
-          <Button
-            loading={busy}
-            disabled={!timing || !target || Number(target) < 0.5 || Number(preparation) < 0}
-            onClick={() => void save()}
-          >
-            {t("save")}
+          <Button loading={busy} disabled={!timing} onClick={() => void save()}>
+            {t("saveTrackTiming")}
           </Button>
         }
       >
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <section className="space-y-3">
             <div>
-              <h3 className="type-label">{t("judgingConfiguredPace")}</h3>
+              <h3 className="type-label">{t("judgingConfiguredTimes")}</h3>
               <p className="text-muted-foreground text-sm text-pretty">
                 {t("judgingTimingShared")}
               </p>
             </div>
-            <div className="grid items-start gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label className="type-label" htmlFor="track-target">
-                  {t("judgingTargetMinutes")}
-                </label>
+            <RowGroup>
+              <FieldRow
+                id="track-target"
+                label={t("presentationTime")}
+                required
+                error={
+                  attempted && targetInvalid
+                    ? t("timingRangeError", { min: 0.5, max: 120 })
+                    : undefined
+                }
+              >
                 <Input
                   id="track-target"
                   type="number"
@@ -151,13 +185,21 @@ export function TrackTiming({
                   max={120}
                   step={0.5}
                   value={target}
+                  className="w-20"
                   onChange={(e) => setTarget(e.target.value)}
                 />
-              </div>
-              <div className="space-y-2">
-                <label className="type-label" htmlFor="track-preparation">
-                  {t("judgingPreparationMinutes")}
-                </label>
+                <span className="type-meta">{t("minutesUnit")}</span>
+              </FieldRow>
+              <FieldRow
+                id="track-preparation"
+                label={t("preparationTime")}
+                required
+                error={
+                  attempted && preparationInvalid
+                    ? t("timingRangeError", { min: 0, max: 30 })
+                    : undefined
+                }
+              >
                 <Input
                   id="track-preparation"
                   type="number"
@@ -165,18 +207,20 @@ export function TrackTiming({
                   max={30}
                   step={0.5}
                   value={preparation}
+                  className="w-20"
                   onChange={(e) => setPreparation(e.target.value)}
                 />
-              </div>
-            </div>
+                <span className="type-meta">{t("minutesUnit")}</span>
+              </FieldRow>
+            </RowGroup>
           </section>
           {timing && (
             <section className="space-y-3 border-t pt-4">
-              <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
-              <dl className="grid gap-x-(--page-section-gap) gap-y-3 text-sm sm:grid-cols-2">
+              <h3 className="type-label">{t("judgingMeasuredTimes")}</h3>
+              <dl className="grid gap-x-(--space-within-section) gap-y-3 text-sm sm:grid-cols-2">
                 {timing.observed_presentation_minutes !== null && (
                   <div>
-                    <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
+                    <dt className="text-muted-foreground">{t("presentationTime")}</dt>
                     <dd className="font-medium tabular-nums">
                       {t("judgingMinutes", {
                         minutes: Number(timing.observed_presentation_minutes).toFixed(1),
@@ -186,7 +230,7 @@ export function TrackTiming({
                 )}
                 {timing.observed_preparation_minutes !== null && (
                   <div>
-                    <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
+                    <dt className="text-muted-foreground">{t("preparationTime")}</dt>
                     <dd className="font-medium tabular-nums">
                       {t("judgingMinutes", {
                         minutes: Number(timing.observed_preparation_minutes).toFixed(1),
@@ -214,9 +258,9 @@ export function TrackTiming({
           )}
           {failure && (
             <ContextualError
-              message={failure.message}
+              message={apiErrorText(failure.cause, t, t(failure.fallback))}
               error={failure.cause}
-              onRetry={() => void failure.retry()}
+              onRetry={failure.retry}
             />
           )}
         </div>

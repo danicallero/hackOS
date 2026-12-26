@@ -45,8 +45,8 @@ The hours policy above is shared. Each certificate type then adds its own requir
 
 | Field | Meaning |
 |---|---|
-| `requiresEventEnd` | Self-service and bulk issue wait until `event_config.event_ends_at` has passed (`certificate_event_not_ended`). On by default for **Attendance**, which states the event was completed; **Attendance hours** and **Activities** are available at any time. |
-| `demoRequirement` | `none`; `any` (the team started or finished a presentation in the queue: `queue_entries.presentation_started_at` / `completed_at`, `certificate_demo_required`); `mandatory` (presented to a challenge marked mandatory); or `challenge` with `demoChallengeId` (presented to that challenge's jury). The last two answer `certificate_demo_jury_required`. A deleted challenge never matches, so the requirement fails closed. A manual award stands in for the presentation, not for the event-end wait. |
+| `requiresEventEnd` | Self-service and bulk issue wait until `editions.ends_at` has passed (`certificate_event_not_ended`). On by default for **Attendance**, which states the event was completed; **Attendance hours** and **Activities** are available at any time. |
+| `demoRequirement` | `none`; `any` (the team started or finished a presentation in the queue: `queue_entries.presentation_started_at` / `completed_at`, `certificate_demo_required`); `mandatory` (presented to a challenge marked mandatory); or `challenge` with `demoChallengeId` (presented to that challenge's jury). The last two answer `certificate_demo_jury_required`. A challenge cannot be deleted while a certificate requires it: 409 `challenge_required_by_certificate`, naming the certificates. A certificate whose challenge was deleted before that rule has no challenge, so nobody meets it until staff choose another. A manual award stands in for the presentation, not for the event-end wait. |
 | `exemptRoleIds` | Holders of these roles (for example organizers) skip the hours policy, the event-end wait and the presentation. An exempt person's stated hours are their award, else the policy's `awardHours`, else measured hours; **Attendance hours** with none of them answers `certificate_hours_not_met`. |
 
 Staff can skip the event-end and presentation requirements for one person by issuing from the
@@ -64,7 +64,9 @@ attendees and the complete event-access roster. Filter by university, open a
 person, and inspect the existing presence timeline: all door signals and all
 scanned activities, including meals, late-night activities and invalid or
 provisional windows. A missed meal is evidence to assess, not an automatic
-rejection. The same award controls are available in the person's Attendance tab.
+rejection. The award controls and the
+evidence timeline are both in the person's **Certificates** view
+(`/users/:id?tab=certificates`), which only `presence:manage` sees.
 
 `POST /api/users/:id/certificate-approval` requires explicit positive
 `certifiedHours` and a review `reason`. It records the award, reviewer and time
@@ -255,7 +257,7 @@ document the first time and always returns the same stored copy. Staff with
 `presence:manage` get the same rows for a person, plus a row menu (verify, revoke),
 their other documents (other languages, talks, revoked) and the certified-hours
 review. The attendance review roster opens on pending reviews, or on attendees
-when none are waiting; each row opens the person's record on its Attendance view,
+when none are waiting; each row opens the person's record on its Certificates view,
 where the evidence timeline sits above this panel (`presence:manage` alone reads
 the timeline through `GET /api/users/:id/certificate-evidence`). The roster keeps
 its search, filters, sort and page for the session, so returning continues the

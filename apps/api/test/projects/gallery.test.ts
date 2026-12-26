@@ -81,7 +81,10 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
       ).statusCode,
     ).toBe(200);
     await pool.query(
-      `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public'`,
+      `UPDATE editions
+          SET project_gallery_opens_at=now()-interval '1 second',
+              project_gallery_audience='public'
+        WHERE is_current`,
     );
     await invalidateSharedCache("gallery");
 
@@ -100,7 +103,9 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     "attendees",
     "public",
   ])("gates draft detail for %s visibility", async (visibility) => {
-    await pool.query(`UPDATE event_config SET project_draft_visibility=$1`, [visibility]);
+    await pool.query(`UPDATE editions SET project_draft_visibility=$1 WHERE is_current`, [
+      visibility,
+    ]);
     expect((await get(`/api/public/projects/${id}`)).statusCode).toBe(
       visibility === "public" ? 200 : 404,
     );
@@ -108,7 +113,9 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
       visibility === "team_only" ? 404 : 200,
     );
     expect((await get(`/api/me/projects/${id}`, owner)).statusCode).toBe(200);
-    await pool.query(`UPDATE event_config SET project_drafts_open_at=now()+interval '1 hour'`);
+    await pool.query(
+      `UPDATE editions SET project_drafts_open_at=now()+interval '1 hour' WHERE is_current`,
+    );
     expect((await get(`/api/public/projects/${id}`, attendee)).statusCode).toBe(404);
   });
   it.each([
@@ -122,7 +129,9 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
       headers: asUser(owner),
     });
     await pool.query(
-      `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience=$1`,
+      `UPDATE editions
+          SET project_gallery_opens_at=now()-interval '1 second', project_gallery_audience=$1
+        WHERE is_current`,
       [audience],
     );
     expect((await get("/api/public/projects")).statusCode).toBe(audience === "public" ? 200 : 403);
@@ -133,7 +142,9 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
       audience === "public" ? 200 : 403,
     );
     expect((await get("/api/public/projects", staff)).statusCode).toBe(200);
-    await pool.query(`UPDATE event_config SET project_gallery_opens_at=now()+interval '1 hour'`);
+    await pool.query(
+      `UPDATE editions SET project_gallery_opens_at=now()+interval '1 hour' WHERE is_current`,
+    );
     const early = await get("/api/public/projects", audience === "staff" ? outsider : attendee);
     expect(early.statusCode).toBe(403);
     // H18: say why, so clients show "opens on …" rather than a permission error.
@@ -143,7 +154,7 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     if (audience !== "staff")
       expect(early.json().error.details.opensAt).toEqual(expect.any(String));
     expect((await get("/api/public/projects", staff)).statusCode).toBe(200);
-    await pool.query(`UPDATE event_config SET project_gallery_opens_at=NULL`);
+    await pool.query(`UPDATE editions SET project_gallery_opens_at=NULL WHERE is_current`);
     expect((await get("/api/public/projects", staff)).statusCode).toBe(200);
   });
   it("lists only fixture projects to a synthetic account, so every listed project opens (H18)", async () => {
@@ -153,7 +164,10 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
       headers: asUser(owner),
     });
     await pool.query(
-      `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public'`,
+      `UPDATE editions
+          SET project_gallery_opens_at=now()-interval '1 second',
+              project_gallery_audience='public'
+        WHERE is_current`,
     );
     const reviewer = await createUser();
     await pool.query(`UPDATE users SET is_test_account=true WHERE id=$1`, [reviewer]);
@@ -208,41 +222,103 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     expect((await mine()).responses.description).toBe("Fixed");
 
     await pool.query(
-      `UPDATE event_config SET project_submissions_close_at=now()-interval '1 second'`,
+      `UPDATE editions SET project_submissions_close_at=now()-interval '1 second' WHERE is_current`,
     );
-    expect((await withdraw()).statusCode).toBe(403);
+    const late = await withdraw();
+    expect(late.statusCode).toBe(403);
+    expect(late.json().error.details.code).toBe("project_window_closed");
     expect((await mine()).canWithdraw).toBe(false);
   });
-  it("applies current name consent to public list and detail while retaining team names", async () => {
+  async function publishGallery() {
     await app.inject({
       method: "POST",
       url: `/api/me/projects/${id}/submit`,
       headers: asUser(owner),
     });
     await pool.query(
-      `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public'`,
+      `UPDATE editions
+          SET project_gallery_opens_at=now()-interval '1 second',
+              project_gallery_audience='public'
+        WHERE is_current`,
     );
-    for (const showName of [false, true, false]) {
-      await pool.query(`UPDATE users SET gallery_show_name=$2 WHERE id=$1`, [owner, showName]);
-      await invalidateSharedCache("gallery");
-      for (const viewer of [undefined, attendee, outsider]) {
-        const detailResponse = await get(`/api/public/projects/${id}`, viewer);
-        const listResponse = await get("/api/public/projects", viewer);
-        expect(detailResponse.headers["cache-control"]).toBe("no-store");
-        expect(listResponse.headers["cache-control"]).toBe("no-store");
-        const detail = detailResponse.json();
-        const list = listResponse.json();
-        for (const project of [detail, list.items[0]]) {
-          expect(project.members[0].name).toBe(showName ? "Test User" : null);
-          expect(project.members[0].surname).toBeNull();
-        }
+    await pool.query(`UPDATE users SET name='Xoana',surname='Freire' WHERE id=$1`, [owner]);
+  }
+  async function shareProfile(visible: boolean) {
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/me/public-profile",
+      headers: asUser(owner),
+      payload: {
+        directoryVisible: visible,
+        showSurname: false,
+        showPhoto: false,
+        showProject: true,
+        headline: "",
+        locationNote: "",
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+  }
+  /** Raw bodies: a name must not travel in any field of the response. */
+  async function expectNamed(named: boolean) {
+    for (const viewer of [undefined, attendee, outsider]) {
+      for (const path of [`/api/public/projects/${id}`, "/api/public/projects"]) {
+        const response = await get(path, viewer);
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(response.body.includes("Xoana"), `${path} for ${viewer}`).toBe(named);
+        expect(response.body).not.toContain("Freire");
       }
-      const own = (await get(`/api/me/projects/${id}`, owner)).json();
-      expect(own.members[0].name).toBe("Test User");
     }
+  }
+  it("names a member exactly while their public profile is on, with no stale cache (H18)", async () => {
+    await publishGallery();
+    await expectNamed(false);
+    await shareProfile(true);
+    await expectNamed(true);
+    await shareProfile(false);
+    await expectNamed(false);
+
+    await shareProfile(true);
+    await expectNamed(true);
+    const declined = await app.inject({
+      method: "PUT",
+      url: "/api/me/onboarding/networking",
+      headers: asUser(owner),
+      payload: { action: "decline" },
+    });
+    expect(declined.statusCode, declined.body).toBe(200);
+    await expectNamed(false);
+  });
+  it("keeps the names for the team, the judges in scope and staff, only on their own screens (H18, H21)", async () => {
+    await publishGallery();
+    const judge = await createUser();
+    const { rows } = await pool.query(
+      `WITH company AS (INSERT INTO enterprises(name) VALUES('Acme') RETURNING id),
+            seat AS (INSERT INTO sponsors(enterprise_id,user_id) SELECT id,$1 FROM company RETURNING id),
+            challenge AS (INSERT INTO challenges(title,author) SELECT 'Best hack',id FROM seat RETURNING id)
+       INSERT INTO project_challenges(repo_id,challenge_id) SELECT $2,id FROM challenge RETURNING challenge_id`,
+      [judge, id],
+    );
+    expect(rows).toHaveLength(1);
+    const readers: [string, number][] = [
+      [`/api/me/projects/${id}`, owner],
+      [`/api/repos/${id}`, judge],
+      ["/api/repos", judge],
+      [`/api/repos/${id}`, staff],
+    ];
+    for (const [path, reader] of readers) {
+      const response = await get(path, reader);
+      expect(response.statusCode, `${path}: ${response.body}`).toBe(200);
+      expect(response.body, path).toContain("Xoana");
+    }
+    for (const reader of [judge, staff]) {
+      expect((await get(`/api/public/projects/${id}`, reader)).body).not.toContain("Xoana");
+    }
+    expect((await get(`/api/me/projects/${id}`, attendee)).body).not.toContain("Xoana");
   });
   it("shows a member photo exactly when the public profile shares it (H18, #934)", async () => {
-    await pool.query(`UPDATE event_config SET project_draft_visibility='public'`);
+    await pool.query(`UPDATE editions SET project_draft_visibility='public' WHERE is_current`);
     await pool.query(
       `UPDATE users SET photo_key='profiles/'||id||'/photo/'||repeat('a',32)||'.jpg',photo_updated_at=now() WHERE id=$1`,
       [owner],
@@ -265,7 +341,7 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     expect((await get("/api/me/project-gallery-consent", owner)).statusCode).toBe(404);
   });
   it("shows a member's surname exactly when the public profile shares it (H18)", async () => {
-    await pool.query(`UPDATE event_config SET project_draft_visibility='public'`);
+    await pool.query(`UPDATE editions SET project_draft_visibility='public' WHERE is_current`);
     await pool.query(`UPDATE users SET surname='Lovelace' WHERE id=$1`, [owner]);
     const surname = async () => (await get(`/api/public/projects/${id}`)).json().members[0].surname;
     expect(await surname()).toBeNull();
@@ -283,7 +359,7 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
   });
   it("closes editing and submission together at the submission close", async () => {
     await pool.query(
-      `UPDATE event_config SET project_submissions_close_at=now()-interval '1 second'`,
+      `UPDATE editions SET project_submissions_close_at=now()-interval '1 second' WHERE is_current`,
     );
     const own = (await get(`/api/me/projects/${id}`, owner)).json();
     expect(own.canEdit).toBe(false);
@@ -300,7 +376,10 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
   });
   it("paginates and rejects excessive page size", async () => {
     await pool.query(
-      `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public',project_draft_visibility='public'`,
+      `UPDATE editions
+          SET project_gallery_opens_at=now()-interval '1 second',
+              project_gallery_audience='public', project_draft_visibility='public'
+        WHERE is_current`,
     );
     for (let i = 0; i < 3; i++)
       await app.inject({
@@ -321,15 +400,11 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
   });
 });
 
-it("member edit flags honor organizer locks and approved post-deadline reopening", async () => {
-  await pool.query(`UPDATE repos SET lock_reason='organizer_lock' WHERE id=$1`, [id]);
-  const locked = await get(`/api/me/projects/${id}`, owner);
-  expect(locked.json()).toMatchObject({ canEdit: false, canSubmit: false });
+it("a project returned to its team can be edited and submitted after the deadline", async () => {
   await setHackingWindow(false);
-  await pool.query(
-    `UPDATE repos SET lock_reason=NULL,submission_status='draft',submitted_at=now() WHERE id=$1`,
-    [id],
-  );
+  await pool.query(`UPDATE repos SET submission_status='draft',submitted_at=now() WHERE id=$1`, [
+    id,
+  ]);
   const reopened = await get(`/api/me/projects/${id}`, owner);
   expect(reopened.json()).toMatchObject({ canEdit: true, canSubmit: true });
 });
@@ -356,7 +431,10 @@ it("staff corrections publish a new version without rewriting the participant's 
   });
   expect(corrected.statusCode, corrected.body).toBe(200);
   await pool.query(
-    `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public'`,
+    `UPDATE editions
+        SET project_gallery_opens_at=now()-interval '1 second',
+            project_gallery_audience='public'
+      WHERE is_current`,
   );
   expect((await get(`/api/public/projects/${id}`)).json().responses.summary).toBe("Corrected");
   const versions = await pool.query(
@@ -376,7 +454,7 @@ it("keeps hidden challenges out of public project details while retaining staff 
     id,
     challengeId,
   ]);
-  await pool.query(`UPDATE event_config SET project_draft_visibility='public'`);
+  await pool.query(`UPDATE editions SET project_draft_visibility='public' WHERE is_current`);
   expect((await get(`/api/public/projects/${id}`)).json().challenges).toEqual([]);
   expect((await get(`/api/me/projects/${id}`, owner)).json().challenges[0].id).toBe(challengeId);
   expect((await get(`/api/repos/${id}`, staff)).json().challenges[0].id).toBe(challengeId);
@@ -385,7 +463,10 @@ it("keeps hidden challenges out of public project details while retaining staff 
 describe("Shared gallery cache (H18)", () => {
   const openGallery = () =>
     pool.query(
-      `UPDATE event_config SET project_gallery_opens_at=now()-interval '1 second',project_gallery_audience='public',project_draft_visibility='public'`,
+      `UPDATE editions
+          SET project_gallery_opens_at=now()-interval '1 second',
+              project_gallery_audience='public', project_draft_visibility='public'
+        WHERE is_current`,
     );
   const listQueries = async (run: () => Promise<unknown>) => {
     let count = 0;

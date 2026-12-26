@@ -64,7 +64,7 @@ describe("Native lifecycle (#1006,#1007,H20)", () => {
     expect(snapshot.snapshot.project.responses.description).toBe("Built here");
   });
   it("requires a linked GitHub repository when the event asks for it (H18)", async () => {
-    await pool.query(`UPDATE event_config SET project_github_required=true WHERE id=1`);
+    await pool.query(`UPDATE editions SET project_github_required=true WHERE is_current`);
     const id = await create();
     await app.inject({
       method: "PUT",

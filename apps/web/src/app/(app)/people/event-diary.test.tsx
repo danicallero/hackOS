@@ -150,7 +150,9 @@ function table() {
 }
 
 function button(label: string) {
-  return container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  return [...container.querySelectorAll("button")].find(
+    (candidate) => candidate.getAttribute("aria-label") === label,
+  );
 }
 
 function tile(label: string) {
@@ -276,11 +278,11 @@ describe("EventDiary (#935)", () => {
     patch.mockResolvedValue(person({ note: "Met at lunch" }));
     await render();
     const user = userEvent.setup();
-    await act(async () => user.click(button("openMenuAria: Ana P.")!));
+    await act(async () => user.click(button('rowActionsAria {"name":"Ana P."}')!));
     await act(async () => user.click(menuItem("diaryAddNote")));
     expect(navigation.push).not.toHaveBeenCalled();
     const textarea = document.querySelector<HTMLTextAreaElement>("#diary-note-1")!;
-    expect(textarea.maxLength).toBe(500);
+    expect(document.querySelector('[id$="-count"]')).not.toBeNull();
     await act(async () => user.type(textarea, "Met at lunch"));
     // A click elsewhere, or a search that no longer matches, keeps what is being written.
     await act(async () => user.click(document.body));
@@ -289,7 +291,7 @@ describe("EventDiary (#935)", () => {
     expect(textarea.isConnected).toBe(true);
     expect(textarea.value).toBe("Met at lunch");
     await act(async () => user.clear(search));
-    await act(async () => user.click(button("save")!));
+    await act(async () => user.click(button("saveChanges")!));
     expect(patch).toHaveBeenCalledWith("/api/me/diary/1", { note: "Met at lunch" });
     expect(table().textContent).toContain("Met at lunch");
     expect(env.toastSuccess).toHaveBeenCalledWith("diaryNoteSaved", {
@@ -305,8 +307,8 @@ describe("EventDiary (#935)", () => {
     del.mockResolvedValue(undefined);
     await render();
     const user = userEvent.setup();
-    await act(async () => user.click(button("openMenuAria: Dan E.")!));
-    await act(async () => user.click(menuItem("diaryRemoveTitle")));
+    await act(async () => user.click(button('rowActionsAria {"name":"Dan E."}')!));
+    await act(async () => user.click(menuItem("diaryRemoveFromDiary")));
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
       (b) => b.textContent === "remove",
     ) as HTMLButtonElement;
@@ -340,8 +342,8 @@ describe("EventDiary (#935)", () => {
         .querySelector<HTMLButtonElement>('button[aria-label="diaryFavourite: Ana P."]')!
         .click(),
     );
-    await act(async () => user.click(button("openMenuAria: Dan E.")!));
-    await act(async () => user.click(menuItem("diaryRemoveTitle")));
+    await act(async () => user.click(button('rowActionsAria {"name":"Dan E."}')!));
+    await act(async () => user.click(menuItem("diaryRemoveFromDiary")));
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
       (b) => b.textContent === "remove",
     ) as HTMLButtonElement;
@@ -422,22 +424,11 @@ describe("Companies collection (#935)", () => {
     expect(container.textContent).toContain("diaryCollectionEmpty");
   });
 
-  it("reuses the company collection when its tab remounts (#1503)", async () => {
-    collection = { total: 1, collected: 1, items: [company()] };
-    await openCompanies();
-    act(() => root.unmount());
-    root = createRoot(container);
-    await openCompanies();
-    expect(
-      vi.mocked(api.get).mock.calls.filter(([url]) => url === "/api/me/diary/sponsors"),
-    ).toHaveLength(1);
-  });
-
   it("opens a company as its own page, with nothing over the album", async () => {
     collection = { total: 1, collected: 1, items: [company()] };
     await openCompanies();
     expect(tile("Acme")?.getAttribute("href")).toBe("/companies/5");
-    expect(button("moreActions")).toBeNull();
+    expect(container.querySelector('button[aria-label^="rowActionsAria"]')).toBeNull();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 

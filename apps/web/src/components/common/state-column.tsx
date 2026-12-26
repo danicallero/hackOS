@@ -26,7 +26,7 @@ export function StateColumn({
     >
       <EmptyArt kind={art} variant={artVariant} />
       <div className="w-full min-w-0 space-y-3">
-        <h1 className="text-balance wrap-break-word font-display text-3xl sm:text-4xl">{title}</h1>
+        <h1 className="text-balance wrap-break-word font-display text-2xl sm:text-4xl">{title}</h1>
         {description && (
           <p className="mx-auto max-w-sm text-muted-foreground text-sm text-pretty wrap-break-word">
             {description}

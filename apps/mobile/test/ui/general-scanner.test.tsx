@@ -28,23 +28,23 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/QrCamera", () => ({
-  QrCamera: (props: { surfaceHeader?: (layout: unknown) => unknown }) => {
+  QrCamera: (props: { surface: { header: (layout: unknown) => unknown } }) => {
     mockCameraProps(props);
     // The stats ride in the camera surface's header, so the mock renders it.
     const { operatorLayout } = jest.requireActual("@/theme/layout-screens");
-    return props.surfaceHeader?.(
+    return props.surface.header(
       operatorLayout({ windowWidth: 390, windowHeight: 844, fontScale: 1, columnWidth: null }),
     );
   },
 }));
 jest.mock("@/components/person-operations-screen", () => ({ PersonOperationsScreen: () => null }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
   ApiError: class ApiError extends Error {},
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerPeople: async () => mockPeople }));
@@ -72,7 +72,9 @@ describe("scanner role counters (H8, H27)", () => {
   it("opens the general scanner with NFC first and no automatic session", async () => {
     mockApiFetch.mockResolvedValue({ byRole: [] });
     await renderMobile(<GeneralScannerScreen />);
-    expect(mockCameraProps).toHaveBeenLastCalledWith(expect.objectContaining({ nfcFirst: true }));
+    expect(mockCameraProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ surface: expect.objectContaining({ title: "tabScan" }) }),
+    );
     expect(mockCameraProps.mock.calls.at(-1)?.[0].autoStartNfc).toBeUndefined();
   });
 

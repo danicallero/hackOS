@@ -27,7 +27,10 @@ linked companies (no speakers, no pictures). On compact single-pane screens,
 small dots use the leading color of the activity's detail gradient, replacing
 the rail icons, and its gaps narrow to give the
 cards more horizontal room while keeping the times separate. The time column
-grows with text size so repeated hours stay legible. The list rests below the
+comes from `timeColumnWidth` (`lib/time-column.ts`), which fits the widest label of
+the phone's clock ("12:30 AM") and grows with text size (#2002). At accessibility text sizes
+the card takes the full width, with the category icon, the bell and the times
+above the title, and the timeline is not drawn (#1914). The list rests below the
 transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
 reminder bell sits absolutely positioned in the card's top-right corner
 (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
@@ -38,8 +41,8 @@ filled/accent means on, outline/grey off.
 The header branches on
 `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
 a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
-own Stack so `navigation.setOptions` can drive one) with a compact
-left-aligned title, `Stack.Toolbar.Button` pair for the Notifications bell (unread
+own Stack so `navigation.setOptions` can drive one) beside the title the page draws
+([page titles](./ui.md#page-titles)), with `HeaderActions` for the Notifications bell (unread
 count badge, `lib/use-unread-notifications.ts`) and the filter —
 real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
 on its own, no manual divider or shadow to get wrong — and Apple's own
@@ -48,14 +51,10 @@ expand/collapse animation and Cancel affordance). On Mac, the same toolbar
 position opens a focused field above the list and changes to Close. Closing
 clears the query. This avoids activating the UIKit search controller that
 crashes there. Everywhere else (iOS
-<26, Android) the shared `LegacyScreenHeader` from
-`components/native-ui.tsx` renders the original hand-rolled header in the
-screen body instead: a title row with a glass bell+filter pill and a
-separate glass search button that swaps the row for an inline text field
-with a Cancel button. Activities and People Finder reuse the same component
-so their fallback search transition and 44-point hit targets stay identical.
+<26, Android) `TitledPage` draws the bell, the filter and the search as circles in the page's own
+bar, and the magnifier swaps them for a field with Cancel.
 
-The filter is the shared `FilterMenu` (`useScheduleFilterMenu` in `components/schedule-filter-button.tsx`): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
+The filter is the shared one (`useScheduleFilterMenu` in `components/schedule-filter-menu.ts`, `docs/mobile/ui.md` § Filters): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
 
 ## Pinned dates (H45)
 
@@ -64,9 +63,17 @@ On a single-pane iOS Liquid Glass screen,
 height, so its sticky section headers stop below the bar. The list mounts only
 after the native bar reports its measured height, with its inset and initial offset already set;
 its initial jump to the current activity completes before the list is shown.
-Expo Router exposes that measurement before its debounced height update ([expo/expo#53691](https://github.com/expo/expo/issues/53691)), and the React Native iOS patch reapplies inset and offset after view recycling.
+UIKit can report the bar before placing it under the status bar (54 pt, then 116 pt on an iPhone 18 Pro), so that
+jump is repeated at the new height until the person scrolls (#1886).
+Expo Router exposes that measurement before its debounced height update ([expo/expo#53691](https://github.com/expo/expo/issues/53691)).
+A full-screen modal such as the onboarding moves the bar behind it (64 pt on that phone), and `react-native-screens`
+ignored the layout that puts it back because the modal is still closing, so our patch lets that one through (#1904).
+A filter or sort change mounts a new list on the native scroll view of the old one, which has lost its inset;
+`HeaderInsetSectionList` asks for a slightly different inset on every mount so React Native sends it again.
 The native local
 module `scroll-edge-container` renders the date as a UIKit `UILabel`.
+The label wraps and reserves its own height, because React Native cannot measure it, and rebuilds its
+font when the system text size changes with the app open (#1930).
 While it is still in the list it is plain text. Only at the pinned position
 does the module move that label into a sibling overlay outside the scroll
 content and attach `UIScrollEdgeElementContainerInteraction` to extend the
@@ -74,7 +81,15 @@ existing soft edge behind it. Putting the protected label inside the source
 scroll content blurs the date itself; registering every inline date extends
 the effect down the entire page. KVO follows native scroll offsets; the pinned state and the push-out by the next
 date come from layout positions, not from React Native's sticky transform,
-which lands frames late and left dates over cards or under the bar. No second
+which lands frames late and left dates over cards or under the bar. The pin line is the list's own inset, never
+the safe area: while a page is popped UIKit counts the bar twice there (170 pt instead of 116) and doesn't announce
+the way back, which left the date over the first card (#1904). UIKit ignores for good
+an interaction added inside a transparent view, and the list is transparent until its initial jump, so no date is pinned
+before `listShown`; pinned earlier, the soft edge ended at the bar and the card showed through the date (#1989). Once added,
+UIKit follows the container's size and place by itself. A label alone gets a very weak edge there, so the container also
+holds a blank `UIButton`, which UIKit protects fully, reaching below the date (less as the next date comes up). Judge the
+edge by a capture with a card's text behind the date: the height of UIKit's effect view does not tell how strong it is. A wrong height is fixed where the bar reports it. A date
+the next one has replaced is hidden instead of scrolling on under the bar (#1886). No second
 frosted material is painted. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
 Apple documents custom edge containers in
@@ -91,19 +106,21 @@ The native pickers only speak the phone's zone, so `DateTimeField` feeds them
 the event wall clock as device-local fields (`toPickerDate`) and converts the
 result back (`fromPickerDate`); props and callbacks stay real instants. A
 terse zone name (e.g. "CEST") follows a time only when the zone differs from
-the phone's. Not yet converted: scan logs, scanner confirmations and sync
-queue timestamps, which describe when something happened on this device.
+the phone's. RSVP days and deadlines, inbox and announcement dates, the
+team queue history and the Android live activity follow it too. Not yet
+converted: scan logs, scanner confirmations, sync queue timestamps and the last
+scan in Statistics, which describe when something happened on this device; only
+those screens use `formatDeviceClock` (`pnpm check:patterns`).
 
 ## Activity detail
 
-- `app/schedule/[id].tsx` — iOS draws its own page over a category-tinted
-backdrop (`components/activity-hero.tsx`): kind and large title, the company
+- `app/schedule/[id].tsx` — a [`DetailPage`](./ui.md#detail-bar-titles) over a category-tinted
+backdrop (`components/activity-hero.tsx`): the kind over the name, the company
 byline when there is exactly one, the day, the start time in bold with the
 end secondary, and the location. Within a day of the start it shows "Starts
 in …"; while running, a pulsing "Live" with the time left
 (`components/activity-status.tsx`); nothing once over. Glass back and action
-buttons float on top and the title joins them once it scrolls away. Android
-keeps its in-screen header.
+buttons float on top and the title joins them once it scrolls away.
 - **Actions** (`lib/activity-action-plan.ts`) depend on who is looking and
   stay available at any time: scanners get Scanner (highlighted from 30
   minutes before until 30 after), schedule managers Edit, everyone the
@@ -162,10 +179,11 @@ other matches (closest names first) and Add, in the same list and a pull away wh
 list allows it (coordinators), a typed name that has no account is added from the same sheet.
 
 The language menu switches title, location and description together. Title and description are required in
-only one language: when the editor's own language is blank,
+only one language: when the language the form opened in is blank,
 `prepareScheduleSubmission`
 (`lib/schedule-save.ts`) promotes the first filled translation and sends its
-`titleLanguage`. A failed save shows the localized reason
+`titleLanguage`, which every save carries. The menu also moves a text to the
+language it is really in, or swaps it with the text already there. A failed save shows the localized reason
 (`scheduleSaveError`: business/validation errors from the API, the
 connection message only when the request never got a response) in a banner
 at the top of the form, scrolled into view.
@@ -185,7 +203,8 @@ a scroll begun there is never offered to the row gesture in the first place.
 Reminder writes use one serialized optimistic
 queue: individual last-item category promotion is included in the same PUT,
 and committed preference snapshots update mounted caches without triggering
-inbox/unread reloads. Covered by `test/ui/schedule-list.test.tsx`,
+inbox/unread reloads. A refused change takes back only itself. Covered by
+`lib/notification-preference-writes.test.ts`, `test/ui/schedule-list.test.tsx`,
 `test/ui/schedule-swipe-row.test.tsx`, and `lib/notification-events.test.ts`.
 
 The activity and announcement editors use the same iOS native sheet

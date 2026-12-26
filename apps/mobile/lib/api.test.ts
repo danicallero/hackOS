@@ -52,6 +52,34 @@ describe("apiFetch", () => {
     );
   });
 
+  it("keeps the repeat key while the answer is unknown and changes it after one (#995)", async () => {
+    const sentKey = async (error: { status?: number } | null) => {
+      mockFetch.mockResolvedValueOnce({ data: {}, error });
+      await apiFetch("/api/schedule/3", { method: "DELETE" }).catch(() => undefined);
+      return mockFetch.mock.lastCall[1].headers["idempotency-key"];
+    };
+    const lost = await sentKey({});
+    const answered = await sentKey(null);
+    const again = await sentKey(null);
+
+    expect(lost).toEqual(expect.any(String));
+    expect(answered).toBe(lost);
+    expect(again).not.toBe(lost);
+  });
+
+  it("reads every date as the text the API sent, and an empty answer as null (H25)", async () => {
+    mockFetch.mockResolvedValue({ data: null, error: null });
+    await apiFetch("/api/scanner/snapshot");
+
+    const { jsonParser } = mockFetch.mock.calls[0][1] as { jsonParser: (text: string) => unknown };
+    const snapshot = {
+      generatedAt: "2026-02-27T20:00:00.000Z",
+      activities: [{ startsAt: "2026-02-27T21:00:00Z" }],
+    };
+    expect(jsonParser(JSON.stringify(snapshot))).toEqual(snapshot);
+    expect(jsonParser("")).toBeNull();
+  });
+
   it("overrides the Expo plugin cookie at request time for a bound session", async () => {
     mockFetch.mockResolvedValue({ data: { ok: true }, error: null });
 

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { Dimensions } from "react-native";
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockSchedule: { data: ScheduleItem[] } = { data: [] };
@@ -12,6 +13,7 @@ const mockSetOptions = jest.fn();
 const mockTogglePreference = jest.fn();
 const mockSetChannels = jest.fn();
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: () => {},
@@ -224,7 +226,7 @@ describe("Activity reminders settings (H59)", () => {
   it("offers only email for queue calls, as a switch locked while no device is registered (H51)", async () => {
     await renderMobile(<NotificationSettingsScreen />);
     expect(await screen.findByText("Queue calls by email")).toBeTruthy();
-    expect(screen.getByText(/Queue calls always arrive in the app/)).toBeTruthy();
+    expect(screen.getByText(/They always arrive in the app/)).toBeTruthy();
     // A single channel is a switch, never a menu with Off and one choice.
     expect(screen.queryByLabelText(/^Queue calls, /)).toBeNull();
   });
@@ -273,5 +275,17 @@ describe("Activity reminders settings (H59)", () => {
     for (const toggle of switches) {
       expect(toggle).toHaveStyle({ alignSelf: "center" });
     }
+  });
+
+  it("stacks the time over the name at accessibility sizes, never shrinking it (#2002)", async () => {
+    const metrics = { width: 390, height: 844, scale: 2, fontScale: 3.571 };
+    const before = Dimensions.get("window");
+    Dimensions.set({ window: metrics, screen: metrics });
+    await renderMobile(<ReminderPickerScreen kind="talk" />);
+    const name = screen.getByText("Activity 1");
+    expect(name.props.numberOfLines).toBeUndefined();
+    const row = screen.getByRole("button", { name: /^Activity 1/ });
+    expect(row).toHaveStyle({ flexDirection: "column" });
+    Dimensions.set({ window: before, screen: before });
   });
 });

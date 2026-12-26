@@ -49,7 +49,6 @@ export async function resolveByBadge(
     `SELECT id FROM users
       WHERE badge_id = $1
         AND badge_event_key = current_edition()
-        AND anonymized_at IS NULL
         AND (
           account_state = 'active'
           OR ($2::boolean AND account_state = 'removal_pending' AND removal_requires_exit = true)
@@ -78,60 +77,14 @@ export async function resolveByBadge(
 }
 
 /**
- * H23/H54: resolveByBadge for offline batches in a fixed number of queries. Errors are
- * returned, not thrown, so callers keep their own per-badge precedence.
+ * H54: the person the operator saw. A badge given out offline may end up with someone else, and
+ * then the scan is rejected instead of crediting its real owner.
  */
-export async function resolveByBadges(
-  db: Queryable,
-  badgeIds: string[],
-): Promise<Map<string, number | AppError>> {
-  const out = new Map<string, number | AppError>();
-  if (badgeIds.length === 0) return out;
-  const revokedError = () =>
-    new AppError(409, "badge_revoked", "This badge has been revoked", {
-      code: ERROR_REASONS.BADGE_REVOKED,
-    });
-
-  const digests = badgeIds.map((badgeId) => scannerCredentialDigest("badge", badgeId));
-  const tombstones = await db.query<{ credential_digest: string }>(
-    `SELECT credential_digest FROM scanner_revoked_badges
-      WHERE credential_digest = ANY($1::text[]) AND event_key = current_edition()`,
-    [digests],
-  );
-  const tombstoned = new Set(tombstones.rows.map((r) => r.credential_digest));
-
-  const current = await db.query<{ id: number; badge_id: string }>(
-    `SELECT id, badge_id FROM users
-      WHERE badge_id = ANY($1::text[])
-        AND badge_event_key = current_edition()
-        AND anonymized_at IS NULL
-        AND account_state = 'active'`,
-    [badgeIds],
-  );
-  const owners = new Map(current.rows.map((r) => [r.badge_id, r.id]));
-
-  const revoked = await db.query<{ badge_id: string }>(
-    `SELECT b AS badge_id FROM unnest($1::text[]) AS b
-      WHERE EXISTS (
-        SELECT 1 FROM badge_id_history h
-         WHERE h.badge_id = b AND h.event_key = current_edition()
-      ) OR EXISTS (
-        SELECT 1 FROM users
-         WHERE badge_id = b AND badge_event_key = current_edition()
-           AND account_state = 'removal_pending'
-      )`,
-    [badgeIds],
-  );
-  const revokedIds = new Set(revoked.rows.map((r) => r.badge_id));
-
-  badgeIds.forEach((badgeId, i) => {
-    const owner = owners.get(badgeId);
-    if (tombstoned.has(digests[i] as string)) out.set(badgeId, revokedError());
-    else if (owner != null) out.set(badgeId, owner);
-    else if (revokedIds.has(badgeId)) out.set(badgeId, revokedError());
-    else out.set(badgeId, new AppError(404, "badge_unknown", "Badge not recognized"));
+export function assertExpectedOwner(userId: number, expectedUserId: number | undefined): void {
+  if (expectedUserId == null || expectedUserId === userId) return;
+  throw new AppError(409, "badge_owner_mismatch", "This badge belongs to someone else", {
+    code: ERROR_REASONS.BADGE_OWNER_MISMATCH,
   });
-  return out;
 }
 
 /** H54 */

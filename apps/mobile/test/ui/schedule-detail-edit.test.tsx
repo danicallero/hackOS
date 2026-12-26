@@ -4,6 +4,7 @@ import { Pressable as MockPressable, Text as MockText, View as MockView } from "
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockFetchAdminSchedule = jest.fn();
+let mockCapabilities = ["schedule:manage"];
 const mockLoad = jest.fn();
 const mockData: unknown[] = [];
 const mockBack = jest.fn();
@@ -30,6 +31,7 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: () => undefined }),
+  useRoute: () => ({ key: "detail" }),
   useFocusEffect: (effect: () => void) => {
     mockFocus.add(effect);
   },
@@ -54,8 +56,8 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
   EmptyState: () => null,
-  LegacyHeaderIconButton: () => null,
   Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({
@@ -95,7 +97,7 @@ jest.mock("@/lib/i18n", () => ({
   }),
 }));
 jest.mock("@/lib/me-context", () => ({
-  useMeContext: () => ({ me: { id: 1, capabilities: ["staff"] } }),
+  useMeContext: () => ({ me: { id: 1, capabilities: mockCapabilities } }),
 }));
 jest.mock("@/lib/schedule", () => ({
   activityKindSymbol: () => "calendar",
@@ -112,11 +114,6 @@ jest.mock("@/lib/schedule", () => ({
   scheduleTypeLabel: () => "Talk",
   updateScheduleItem: jest.fn(),
   upsertScheduleItem: jest.fn(),
-}));
-jest.mock("@/lib/tabs", () => ({
-  has: () => true,
-  canManageSchedule: () => true,
-  canReadFullSchedule: () => true,
 }));
 jest.mock("@/lib/use-cached-api", () => ({
   useCachedApi: () => ({
@@ -148,6 +145,19 @@ import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
 import { renderMobile } from "./render";
 
 const adminCopy = { ...mockActivity, owners: [{ id: 1 }, { id: 2 }] };
+
+it("offers Edit only to who may manage the schedule (H59)", async () => {
+  mockFetchAdminSchedule.mockResolvedValue([adminCopy]);
+  mockCapabilities = ["schedule:read"];
+  const view = await renderMobile(<ScheduleDetailScreen />);
+  expect((await screen.findAllByText(mockActivity.title)).length).toBeGreaterThan(0);
+  expect(screen.queryByLabelText("Edit")).toBeNull();
+  await view.unmount();
+
+  mockCapabilities = ["schedule:manage"];
+  await renderMobile(<ScheduleDetailScreen />);
+  expect(await screen.findByLabelText("Edit")).toBeTruthy();
+});
 
 describe("schedule detail: editing when the staff copy fails to load", () => {
   beforeEach(() => mockFetchAdminSchedule.mockReset());

@@ -57,6 +57,11 @@ describe("representative invitations (H43)", () => {
     await click("copyInviteLink");
     expect(copy).toHaveBeenCalledWith(`${window.location.origin}/claim-account?token=token`);
     await click("withdrawLink");
+    expect(document.body.textContent).toContain("withdrawLinkDesc");
+    await click("cancel");
+    expect(api.post).toHaveBeenCalledTimes(1);
+    await click("withdrawLink");
+    await click("withdrawLink");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/7/invite-links/12/withdraw");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/7/invite-links");
     expect(document.querySelector("[role=dialog]")).toBeNull();

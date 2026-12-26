@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { SaveStatus } from "@/components/common/save-status";
@@ -9,7 +10,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { EditorSection } from "../editor-section";
 
@@ -22,7 +23,8 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
   const [state, setState] = useState<SaveState>("saved");
   const [failure, setFailure] = useState<{
     cause: unknown;
-    message: string;
+    /** Said on render: a load that depended on `t` would run again on a change of language and drop edits. */
+    fallback: MessageKey;
     retry: () => Promise<void>;
   } | null>(null);
   useUnsavedChangesGuard(state === "unsaved" || state === "error");
@@ -36,9 +38,9 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       setValue(toLocalInputValue(result.publishAt));
       setFailure(null);
     } catch (cause) {
-      setFailure({ cause, message: apiErrorText(cause, t, t("couldNotLoadWinners")), retry: load });
+      setFailure({ cause, fallback: "couldNotLoadWinners", retry: load });
     }
-  }, [challengeId, t]);
+  }, [challengeId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -53,7 +55,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       setPublication(result);
       setState("saved");
     } catch (cause) {
-      setFailure({ cause, message: apiErrorText(cause, t, t("couldNotSaveWinner")), retry: save });
+      setFailure({ cause, fallback: "couldNotSaveWinner", retry: save });
       setState("error");
     }
   }
@@ -61,9 +63,9 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
     <EditorSection title={t("projectWinnersPublishAt")}>
       {failure && (
         <ContextualError
-          message={failure.message}
+          message={apiErrorText(failure.cause, t, t(failure.fallback))}
           error={failure.cause}
-          onRetry={() => void failure.retry()}
+          onRetry={failure.retry}
         />
       )}
       {publication?.publishedAt ? (
@@ -83,8 +85,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
           setState("unsaved");
         }}
       />
-      <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-4">
-        <SaveStatus state={state} showIcon={state !== "saving"} />
+      <ActionGroup className="pt-4">
         <Button
           type="button"
           onClick={() => void save()}
@@ -93,7 +94,8 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
         >
           {t("saveChanges")}
         </Button>
-      </div>
+        <SaveStatus state={state} showIcon={state !== "saving"} />
+      </ActionGroup>
     </EditorSection>
   );
 }

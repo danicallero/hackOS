@@ -70,3 +70,33 @@ describe("fields that open a list", () => {
     ).toEqual([]);
   });
 });
+
+// H72, H55: a frame or a box drawn at the call site is how these controls drifted apart.
+const OWNERS = ["components/ui/option-row.tsx", "components/ui/checkbox.tsx"];
+const frameless =
+  /<SelectTrigger\b(?:(?!<SelectValue)[\s\S])*?(?:BARE_FIELD|\bborder-0\b)/;
+const drawnBox =
+  /["`](?=(?:[^"`]*\s)?size-4\b)(?=[^"`]*\brounded-mark\b)(?=[^"`]*\bborder\b)[^"`]*["`]/;
+
+describe("the look of a list", () => {
+  it("finds a frameless trigger and a hand-drawn option box", () => {
+    expect("<SelectTrigger id={id} className={BARE_FIELD}>").toMatch(frameless);
+    expect("<SelectTrigger id={id}><SelectValue />").not.toMatch(frameless);
+    expect('"flex size-4 rounded-mark border"').toMatch(drawnBox);
+  });
+
+  it("comes from Select bare and OptionBox", () => {
+    const found = sourceFiles(SRC).flatMap((file) => {
+      const path = relative(SRC, file);
+      const text = readFileSync(file, "utf8");
+      return [
+        // An attached list draws the frame of its value.
+        ...(frameless.test(text) && !text.includes("<SelectContent attached")
+          ? [`${path}: Select bare`]
+          : []),
+        ...(drawnBox.test(text) && !OWNERS.includes(path) ? [`${path}: OptionBox`] : []),
+      ];
+    });
+    expect(found).toEqual([]);
+  });
+});

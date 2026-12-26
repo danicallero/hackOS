@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 import { mayNeedPlace } from "@/lib/next-steps";
 import { useSessionContext } from "@/lib/session";
@@ -18,9 +17,9 @@ export function GalleryClosed({ title }: { title: string }) {
       description={needsPlace ? t("galleryNeedsPlace") : undefined}
       action={
         needsPlace ? (
-          <Button asChild variant="outline">
-            <Link href="/my-applications">{t("myApplications")}</Link>
-          </Button>
+          <LinkButton variant="outline" href="/my-applications">
+            {t("myApplications")}
+          </LinkButton>
         ) : undefined
       }
     />

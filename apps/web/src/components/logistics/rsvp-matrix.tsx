@@ -7,8 +7,8 @@ import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import Link from "next/link";
 import { TOTALS_ROW } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
+import { PersonCell } from "@/components/common/person-cell";
 import { StatusBadge } from "@/components/common/status-badge";
-import { UserAvatar } from "@/components/common/user-avatar";
 import {
   Table,
   TableBody,
@@ -68,7 +68,7 @@ export interface AskedActivity {
   totals: Record<AnswerState, number>;
 }
 
-export const STICKY = "sticky left-0 z-raised bg-shell";
+export const STICKY = "sticky left-0 z-raised bg-background";
 
 export const ownFirst = <M extends Member>(members: readonly M[], ownId: number | undefined) =>
   [...members].sort((a, b) => Number(b.userId === ownId) - Number(a.userId === ownId));
@@ -97,11 +97,11 @@ export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
   const me = useMe();
   const activities = askedActivities(companies.flatMap((company) => company.members));
   if (activities.length === 0)
-    return <EmptyState art="calendar" title={t("rsvpNoAskedActivities")} />;
+    return <EmptyState art="schedule" title={t("rsvpNoAskedActivities")} />;
 
   return (
     <Table>
-      <TableCaption className="sr-only">{t("sponsorRsvpActivities")}</TableCaption>
+      <TableCaption className="sr-only">{t("onboardingStepRsvp")}</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead scope="col" className={cn(STICKY, "min-w-36 md:w-64")}>
@@ -130,7 +130,7 @@ export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
           {ownFirst(company.members, me?.id).map((member) => (
             <TableRow key={member.userId} className="hover:bg-transparent">
               <TableHead scope="row" className={cn(STICKY, "h-14 whitespace-normal py-2")}>
-                <PersonCell member={member} />
+                <MemberCell member={member} />
               </TableHead>
               {activities.map(({ item }) => (
                 <TableCell key={item.activityId}>
@@ -162,47 +162,46 @@ export function ActivityName({ item }: { item: AskedActivity["item"] }) {
   return (
     <>
       <span className="block wrap-anywhere">{item.name}</span>
-      <span className="block whitespace-nowrap font-normal text-muted-foreground text-xs tabular-nums">
+      <span className="block whitespace-nowrap font-normal type-meta tabular-nums">
         {rsvpWhen(item, language)}
       </span>
     </>
   );
 }
 
-export function PersonCell({ member, description }: { member: Member; description?: string }) {
+export function MemberCell({ member, description }: { member: Member; description?: string }) {
   const { t } = useLocale();
   const me = useMe();
   return (
-    <span className="flex items-center gap-2">
-      <UserAvatar
-        decorative
-        name={memberName(member)}
-        userId={member.userId}
-        image={member.photoUrl}
-        className="size-7 max-md:hidden"
-      />
-      <span className="min-w-0">
-        <span className="block break-words">{memberName(member)}</span>
-        {description && (
-          <span className="block font-normal text-muted-foreground text-xs wrap-anywhere">
-            {description}
-          </span>
-        )}
-        {member.userId === me?.id && (
-          <span className="block font-normal text-muted-foreground text-xs">
-            {t("sponsorRsvpYou")}
-            {member.items.length > 0 && (
-              <Link
-                href="/settings/profile?tab=attendance"
-                className="block text-foreground underline underline-offset-2"
-              >
-                {t("sponsorRsvpChangeMine")}
-              </Link>
+    <PersonCell
+      size="sm"
+      wrap
+      userId={member.userId}
+      name={memberName(member)}
+      image={member.photoUrl}
+      enlarge="control"
+      avatarClassName="max-md:hidden"
+      meta={
+        (description || member.userId === me?.id) && (
+          <>
+            {description && <span className="block">{description}</span>}
+            {member.userId === me?.id && (
+              <span className="block">
+                {t("sponsorRsvpYou")}
+                {member.items.length > 0 && (
+                  <Link
+                    href="/settings/profile?tab=attendance"
+                    className="block text-foreground underline underline-offset-2"
+                  >
+                    {t("sponsorRsvpChangeMine")}
+                  </Link>
+                )}
+              </span>
             )}
-          </span>
-        )}
-      </span>
-    </span>
+          </>
+        )
+      }
+    />
   );
 }
 

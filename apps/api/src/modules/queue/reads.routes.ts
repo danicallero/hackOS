@@ -70,7 +70,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Challenge queue progress",
-        description: "Counts of the challenge's queue entries by status (H40).",
+        description:
+          "Teams by status in the queue the challenge is judged in (H40). A team in several challenges of a shared queue counts once, at its furthest status. `other` is the withdrawn teams; those taken out by clearing the queue are not counted.",
         params: challengeIdParam,
       },
     },
@@ -97,7 +98,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         params: repoIdParam,
         summary: "List a team's queue memberships",
         description:
-          "Every non-canceled queue entry of the team with its waiting rank, ETA, assigned room and the rooms serving its queue. `busy_room_id`/`busy_room_name`/`busy_status` report where a team member (shared-member relation of the H30 guard, test fixtures excluded) is `called`, `in_room` or `presenting` in a separate queue entry, including in the same room; an evaluation blocks moves, any of them blocks another call (#931). Completed and disqualified rows never carry it. `eligible` is false when the project is excluded from judging (H38): it can be reordered but never called. A native projects import is excluded only by an explicit organizer override (H21).",
+          "Every non-canceled queue entry of the team with its position in the queue (1 is the next team to enter, counting the called teams; null once in a room), the ETA until it is called, assigned room and the rooms serving its queue. `busy_room_id`/`busy_room_name`/`busy_status` report where a team member (shared-member relation of the H30 guard, test fixtures excluded) is `called`, `in_room` or `presenting` in a separate queue entry, including in the same room; an evaluation blocks moves, any of them blocks another call (#931). Completed and disqualified rows never carry it. `eligible` is false when the project is excluded from judging (H38): it can be reordered but never called. A native projects import is excluded only by an explicit organizer override (H21).",
       },
     },
     async (req) => repoChallenges(req.params.repoId),

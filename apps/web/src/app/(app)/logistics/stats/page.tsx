@@ -3,22 +3,16 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -55,7 +49,6 @@ const LOGISTICS_EVENTS = [
   EVENTS.LOGISTICS_BADGE_ROTATED,
   EVENTS.LOGISTICS_PRESENCE_SCAN,
   EVENTS.LOGISTICS_ACTIVITY_SCAN,
-  EVENTS.LOGISTICS_MEAL_SCAN_BATCH,
   EVENTS.LOGISTICS_WALLET_PASS_UPDATED,
 ];
 
@@ -172,7 +165,10 @@ export default function LogisticsStatsPage() {
     .map((scope) => scope.id);
   const selectedApplicationId =
     selectedApplicationIds.length === 1 ? selectedApplicationIds[0] : null;
-  const layoutKey = activeScopeFilters.slice().sort().join("|");
+  const layoutKey = activeScopeFilters
+    .slice()
+    .sort((a, b) => a.localeCompare(b))
+    .join("|");
 
   const loadBefore = useCallback(
     async (background = false) => {
@@ -277,27 +273,20 @@ export default function LogisticsStatsPage() {
 
             {activePhase === "before" &&
               (editMode ? (
-                <Button variant="secondary" onClick={() => setEditMode(false)}>
+                <Button variant="outline" onClick={() => setEditMode(false)}>
                   {t("finishCustomizePanel")}
                 </Button>
               ) : canManageVisibility ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <IconButton variant="outline" label={t("moreActions")}>
-                      <DotsThreeIcon aria-hidden="true" weight="bold" />
-                    </IconButton>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setEditMode(true)}>
-                      <SquaresFourIcon aria-hidden="true" />
-                      {t("customizePanel")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
-                      <EyeIcon aria-hidden="true" />
-                      {t("panelVisibility")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <MoreMenu>
+                  <DropdownMenuItem onSelect={() => setEditMode(true)}>
+                    <SquaresFourIcon aria-hidden="true" />
+                    {t("customizePanel")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
+                    <EyeIcon aria-hidden="true" />
+                    {t("panelVisibility")}
+                  </DropdownMenuItem>
+                </MoreMenu>
               ) : (
                 <Button variant="outline" onClick={() => setEditMode(true)}>
                   <SquaresFourIcon aria-hidden="true" />
@@ -362,7 +351,7 @@ function BeforePanel({
   loading: boolean;
   error: unknown;
   editMode: boolean;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   return (
     <BeforePanels

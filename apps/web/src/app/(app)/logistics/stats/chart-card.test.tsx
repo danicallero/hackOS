@@ -1,11 +1,11 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { StatsChartDatum, StatsChartType } from "@/components/common/stats-chart";
 import { ChartCard, chartEmptyReason } from "./chart-card";
-import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 
 const drawn = vi.hoisted(() => ({ chart: [] as string[], globe: [] as string[] }));
-vi.mock("./stats-chart", () => ({
+vi.mock("@/components/common/stats-chart", () => ({
   StatsChart: ({ data, note }: { data: StatsChartDatum[]; note?: ReactNode }) => {
     drawn.chart = data.map((row) => row.label);
     return note ?? null;
@@ -80,6 +80,18 @@ describe("chartEmptyReason (H27)", () => {
   it("draws one category as a bar or a pie", () => {
     expect(chartEmptyReason(one, "bar")).toBeNull();
     expect(chartEmptyReason(one, "pie")).toBeNull();
+  });
+
+  it.each([
+    "bar",
+    "pie",
+    "line",
+    "globe",
+    "flow",
+  ] as const)("has nothing to draw as a %s when every value is 0", (type) => {
+    const zeros = rows.map(({ label }) => ({ label, n: 0 }));
+    expect(chartEmptyReason(zeros, type)).toBe("noDistributionData");
+    expect(chartEmptyReason(rows, type)).toBeNull();
   });
 
   it("asks for a second point before drawing a line", () => {

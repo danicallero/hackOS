@@ -2,7 +2,7 @@ import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { photoUrl } from "../../lib/profile-files.js";
-import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 
 const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
 const isoOrNull = (value: unknown): string | null =>
@@ -132,7 +132,7 @@ export async function scannerSnapshot(actorId?: number) {
             ORDER BY tl.scanned_at DESC, tl.id DESC
             LIMIT 1
          ) last_presence ON true
-        WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${subjectScope}
+        WHERE u.account_state = 'active'${subjectScope}
         ORDER BY u.id`,
     ),
     pool.query(
@@ -149,7 +149,7 @@ export async function scannerSnapshot(actorId?: number) {
          FROM activity_logs al
          JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
          JOIN users u ON u.id = al.user_id
-        WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+        WHERE u.account_state = 'active'
           ${subjectScope}
         GROUP BY user_id, activity_id`,
     ),

@@ -1,11 +1,11 @@
 import {
   COMPACT_MAX_WIDTH,
-  contentFrameWidth,
   EXPANDED_MAX_CONTENT_WIDTH,
   isCompactPassportWindow,
   listDetailLayout,
   MAX_CONTENT_WIDTH,
   MEDIUM_MAX_WIDTH,
+  maxContentWidth,
   TABLET_TAB_BAR_MIN_WIDTH,
   windowSizeClass,
 } from "@/theme/window-size";
@@ -23,10 +23,8 @@ describe("window size classes", () => {
   });
 
   it("never lets content grow past the readable column", () => {
-    expect(contentFrameWidth(390)).toBe(390);
-    expect(contentFrameWidth(MAX_CONTENT_WIDTH)).toBe(MAX_CONTENT_WIDTH);
-    expect(contentFrameWidth(841)).toBe(841); // expanded: most of the width
-    expect(contentFrameWidth(1280)).toBe(EXPANDED_MAX_CONTENT_WIDTH);
+    expect(maxContentWidth(390)).toBe(MAX_CONTENT_WIDTH);
+    expect(maxContentWidth(1280)).toBe(EXPANDED_MAX_CONTENT_WIDTH);
   });
 });
 
