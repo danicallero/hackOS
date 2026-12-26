@@ -94,7 +94,7 @@ describe("renderCampaign", () => {
     ],
     ...["0", "-3", "03", "1.5", "3 ", "tres", "1000"].map((number): [string, object, string] => [
       `"${number}" as what is left`,
-      { template: "countdown", fields: { number, after: "días", event: "para HackUDC" } },
+      { template: "countdown", fields: { number, after: "días" } },
       "a whole number from 1 to 999 in number",
     ]),
   ])("refuses %s before starting the engine", async (_, change, message) => {

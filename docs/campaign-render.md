@@ -58,6 +58,9 @@ the files through `BrandStage`, which copies the ones a composition uses next to
 `index.html` and records the SHA-256 of each in the result. A template that uses art from
 the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
+Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
+`apps/render/art/` and the library names them with `repo(…)`.
+
 ## Templates
 
 ### `announcement`
@@ -137,9 +140,8 @@ galleries behind. It takes one image, `logo` (required).
 
 One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
 the 2027 poster. The navy stub says when and where, with the time as the largest text of the
-piece; the rest of the ticket says what it is and who gives it. The crab holds the ticket or
-looks out from behind it, the shrimp stands on the QR card, a gull flies by and A Coruña's
-galleries are behind. It takes one optional image, `photo`.
+piece; the rest of the ticket says what it is and who gives it. A laptop stands by the ticket,
+a gull flies by and A Coruña's galleries are behind. It takes one optional image, `photo`.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -151,15 +153,14 @@ galleries are behind. It takes one optional image, `photo`.
 | `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
 | `lead` | 110 | A short paragraph under the ticket |
 | `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 
 - **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
   middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
   that place on the ticket.
-- **Layout per shape.** Wide formats lay the ticket down with the QR code in a column on the
-  right and the crab standing under it. Near-square ones lay it across the piece, and taller
-  ones stand it up with the stub on top; both put the words and the QR code in a row under it.
-  The shrimp needs height over the QR card, so only wide and very tall formats have it.
+- **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
+  between the words and the address under it. Near-square ones lay it down too, with the laptop
+  on top; taller ones stand it up with the stub on top and have no room for the laptop.
 - **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
   of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
   back into the stub, so the last frame is the first.
@@ -167,7 +168,7 @@ galleries are behind. It takes one optional image, `photo`.
 ### `countdown`
 
 How much is left until something, on a tear-off calendar that two gulls carry over the sea
-beside the Tower of Hercules, with the ribbon of the 2027 cover for the date. It is not the
+beside the Tower of Hercules, with the date in large letters. It is not the
 places-left counter: that one is a dark photo with an amber number, this one a light scene
 with a red number on paper.
 
@@ -176,10 +177,9 @@ with a red number on paper.
 | `number` (required) | | A whole number from 1 to 999 |
 | `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
 | `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
-| `event` (required) | 40 | What it counts down to, connecting word included: «para HackUDC 2027» |
-| `date`, `place` | 28, 36 | The ribbon; either one shows without the other |
+| `date`, `place` | 28, 36 | The date in Arvo and the place under it; either one shows without the other |
 | `edition` | 14 | Red tag by the lockup |
-| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 
 - **The number is the request's.** The template never reads the clock: the same request must
   give the same file on any day, so whoever asks for the piece works out what is left. The words
@@ -190,8 +190,8 @@ with a red number on paper.
 - **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
   and the next, and it lands on the real number at 3.3 s. The words around the number come with
   that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
-  9.2 s the gulls take the calendar away, so the last frame is the first; what it counts down
-  to, the date and the links are on screen the whole time.
+  9.2 s the gulls take the calendar away, so the last frame is the first; the date
+  and the address are on screen the whole time.
 
 ## Blocks
 
@@ -271,7 +271,7 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template countdown --format story --locale es --output mp4 --field before=Faltan \
-  --field number=3 --field after=días --field event="para HackUDC 2027" \
+  --field number=3 --field after=días \
   --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \

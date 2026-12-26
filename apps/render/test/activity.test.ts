@@ -49,7 +49,6 @@ const longest = {
   edition: "Quinta edición",
   infoLabel: "Coñece máis cousas aquí:",
   cta: "hackudc.gpul.org/horario",
-  qr: `https://hackudc.com/${"a".repeat(100)}`,
 };
 const INPUTS: [string, Record<string, string>][] = [
   ["usual texts", fields],
@@ -96,7 +95,6 @@ function blocks(layout: ActivityLayout, input: Record<string, string>): Record<s
     ticket: layout.ticket.box,
     ...(input.edition && { tag: layout.tag }),
     ...(input.lead && { lead: layout.lead }),
-    ...((input.qr ?? input.cta) && { qr: layout.qr }),
     ...((input.cta ?? input.infoLabel) && { pill: layout.pill }),
   };
 }
@@ -133,11 +131,9 @@ describe("activity template", () => {
     const drawn = blocks(layout, input);
     expectApart(drawn, layout.safe);
     const { ticket: _, ...others } = drawn;
-    for (const drawing of [layout.crab, layout.shrimp, layout.gull]) {
+    for (const drawing of [layout.laptop, layout.gull]) {
       for (const [name, box] of Object.entries(others)) {
-        // The shrimp stands on the QR card, as on the poster.
-        if (!drawing || (drawing === layout.shrimp && name === "qr")) continue;
-        expect(overlap(drawing, box), name).toBe(false);
+        if (drawing) expect(overlap(drawing, box), name).toBe(false);
       }
     }
   });
@@ -209,13 +205,23 @@ describe("activity template", () => {
     expect(role).not.toContain(octopus);
   });
 
-  it("draws the code and its shrimp from the qr field or the address, and only then", () => {
-    expect(compose().html).toContain('id="qr-code"');
-    const label = compose({ ...needed, infoLabel: "Stand 4" }).html;
-    expect(label).not.toContain('id="qr-code"');
-    expect(label).not.toContain('id="shrimp"');
-    expect(label).toMatch(/id="cta"[^>]*>Stand 4</);
-    expect(compose({ ...needed, qr: "https://hackudc.com" }).html).toContain('id="qr-code"');
+  it("writes the address or the label alone in a card no wider than its words", () => {
+    expect(compose().html).not.toContain('id="qr-code"');
+    expect(compose({ ...needed, infoLabel: "Stand 4" }).html).toMatch(/id="cta"[^>]*>Stand 4</);
+    const width = (cta: string) =>
+      activityLayout(CAMPAIGN_FORMATS.square, { ...needed, cta }, true).pill.width;
+    expect(width("a.gal")).toBeLessThan(width("www.hackudc.com"));
+  });
+
+  it.each([
+    ["screen", true],
+    ["x-landscape", true],
+    ["square", true],
+    ["instagram-post", false],
+    ["story", false],
+    ["screen-vertical", false],
+  ] as const)("has the laptop in %s: %s", (id, shown) => {
+    expect(compose(fields, CAMPAIGN_FORMATS[id]).html.includes('id="laptop"')).toBe(shown);
   });
 
   it("escapes every field and marks the language", () => {
@@ -244,8 +250,10 @@ describe("activity template", () => {
 
   it("keeps the drawings inside the piece", () => {
     for (const { format, input, photo } of CASES) {
-      const { canvas, crab } = activityLayout(format, input, photo);
-      expect(inside(crab, { left: 0, top: 0, ...canvas })).toBe(true);
+      const { canvas, laptop, gull } = activityLayout(format, input, photo);
+      for (const drawing of [laptop, gull]) {
+        if (drawing) expect(inside(drawing, { left: 0, top: 0, ...canvas })).toBe(true);
+      }
     }
   });
 });

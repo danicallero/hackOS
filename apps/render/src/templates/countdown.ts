@@ -7,14 +7,13 @@ import {
   EDITION_CSS,
   editionTag,
   header,
+  huggedCard,
   img,
   LOCKUP,
   need,
   POSTER,
   px,
-  qrCard,
 } from "../blocks/poster.js";
-import { qrTarget } from "../blocks/qr.js";
 import {
   type Canvas,
   canvasAt,
@@ -48,21 +47,19 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  */
 export const countdownTemplate: CampaignTemplate = {
   id: "countdown",
-  version: 1,
+  version: 2,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["number", "after", "event"],
-  optionalFields: ["before", "date", "place", "edition", "infoLabel", "cta", "qr"],
+  requiredFields: ["number", "after"],
+  optionalFields: ["before", "date", "place", "edition", "infoLabel", "cta"],
   fieldMaxLength: {
     before: 16,
     after: 16,
-    event: 40,
     date: 28,
     place: 36,
     edition: 14,
     infoLabel: 24,
     cta: 24,
-    qr: 120,
   },
   fieldRules: {
     number: { pattern: /^[1-9]\d{0,2}$/, hint: "a whole number from 1 to 999" },
@@ -70,18 +67,14 @@ export const countdownTemplate: CampaignTemplate = {
   compose: composeCountdown,
 };
 
-const EVENT_LINE = 1.12;
 const WORD_LINE = 1.1;
-const DATE_LINE = 1.15;
+const DATE_LINE = 1.08;
+const PLACE_LINE = 1.2;
 const NUMBER_LINE = 1;
 /** Arvo's digits are 0.74 of the size tall, so a line of 1 leaves air above and below them. */
 const NUMBER_MAX = 760;
-const PILL_HEIGHT = 107;
 const INFO_LABEL = 30;
-const QR_SIDE = 264;
 const GAP = 28;
-/** Between the ribbon and the address, which together are as tall as the QR code. */
-const ROW_GAP = 18;
 const LIGHTHOUSE_RATIO = 253.25 / 383.43;
 /** The tower ends here; the rest of the drawing is the rock going down to the sea. */
 const TOWER_RIGHT = 0.46;
@@ -100,7 +93,7 @@ export interface Pad {
   after: Fitted;
 }
 
-export interface Ribbon {
+export interface When {
   box: Box;
   date: Fitted;
   place: Fitted;
@@ -112,9 +105,7 @@ export interface CountdownLayout extends Canvas {
   tag: Box & { size: number };
   pad: Pad;
   gulls: [Box, Box];
-  event: Box & { fitted: Fitted };
-  ribbon: Ribbon;
-  qr: Box;
+  when: When;
   pill: Box;
   lighthouse: Box;
 }
@@ -162,26 +153,6 @@ function gullsOver(pad: Box): [Box, Box] {
   ];
 }
 
-function ribbonIn(box: Box, fields: Record<string, string>): Ribbon {
-  const width = box.width - 80;
-  const height = box.height - 28;
-  const date = fitText("interBold", fields.date ?? "", {
-    max: 58,
-    width,
-    height: height * (fields.place ? 0.52 : 1),
-    line: DATE_LINE,
-    lines: 1,
-  });
-  const place = fitText("interRegular", fields.place ?? "", {
-    max: fields.date ? 34 : 50,
-    width,
-    height: height - date.height,
-    line: DATE_LINE,
-    lines: 2,
-  });
-  return { box, date, place };
-}
-
 /** The tower beside everything, its rock running into the sea and out of the piece. */
 function lighthouseAt(right: number, top: number, bottom: number, tallest: number): Box {
   const height = Math.min(bottom - top, tallest);
@@ -189,68 +160,48 @@ function lighthouseAt(right: number, top: number, bottom: number, tallest: numbe
   return { left: right - width * TOWER_RIGHT, top: bottom - height, width, height };
 }
 
-interface Given {
-  qr: number;
-  pill: number;
-  ribbon: number;
+/** The heights the date and place, the address and the gap between them take when given. */
+const WORDS = {
+  wide: { date: 190, place: 60, pill: 130, gap: 26 },
+  stack: { date: 150, place: 56, pill: 118, gap: 26 },
+} as const;
+
+function heightsOf(fields: Record<string, string>, arrangement: "wide" | "stack") {
+  const { date, place, pill, gap } = WORDS[arrangement];
+  const when = (fields.date ? date : 0) + (fields.place ? place : 0);
+  const address = (fields.cta ?? fields.infoLabel) ? pill : 0;
+  return { when, address, all: when + address + (when > 0 && address > 0 ? gap : 0) };
 }
 
-/** The heights of the blocks a request brings; zero for the ones it does not. */
-function givenIn(fields: Record<string, string>): Given {
-  return {
-    qr: qrTarget(fields) === null ? 0 : QR_SIDE,
-    pill: (fields.cta ?? fields.infoLabel) ? PILL_HEIGHT : 0,
-    ribbon: (fields.date ?? fields.place) ? 139 : 0,
-  };
-}
-
-const withGap = (height: number) => (height > 0 ? height + GAP : 0);
-
-/** Event, date and links one under the other in `area`, from its bottom up. */
-function wordsIn(fields: Record<string, string>, area: Box, rowed: boolean) {
-  const given = givenIn(fields);
-  const { left } = area;
-  const bottom = area.top + area.height;
-  const right = left + area.width;
-  const inRow = given.qr > 0 ? given.qr + GAP : 0;
-  const qr = { left, top: bottom - given.qr, width: given.qr, height: given.qr };
-  const pill = {
-    left: left + inRow,
-    top: bottom - given.pill,
-    width: Math.min(area.width - inRow, 560),
-    height: given.pill,
-  };
-  // Beside the code when there is width for it; otherwise over it, across the column.
-  const row = Math.max(given.qr, given.pill);
-  const ribbonBox = rowed
-    ? {
-        left: left + inRow,
-        top: bottom - (given.pill > 0 ? given.pill + ROW_GAP : 0) - given.ribbon,
-        width: area.width - inRow,
-        height: given.ribbon,
-      }
-    : { left, top: bottom - withGap(row) - given.ribbon, width: area.width, height: given.ribbon };
-  const top = Math.min(qr.top, ribbonBox.top);
-  const eventHeight = top - GAP - area.top;
-  const fitted = fitText("arvoBold", fields.event ?? "", {
-    max: 84,
-    width: area.width,
-    height: eventHeight,
-    line: EVENT_LINE,
+/** The date and the place over the address card, all of it ending at `bottom`. */
+function wordsIn(
+  fields: Record<string, string>,
+  { left, width, bottom }: { left: number; width: number; bottom: number },
+  arrangement: "wide" | "stack",
+) {
+  const { when, address, all } = heightsOf(fields, arrangement);
+  const box = { left, top: bottom - all, width, height: when };
+  const placeHeight = fields.place ? WORDS[arrangement].place : 0;
+  const date = fitText("arvoBold", fields.date ?? "", {
+    max: 116,
+    width,
+    height: when - placeHeight,
+    line: DATE_LINE,
+    lines: 2,
   });
-  return {
-    qr,
-    pill,
-    ribbon: ribbonIn(ribbonBox, fields),
-    event: {
-      left,
-      top: top - GAP - fitted.height,
-      width: right - left,
-      height: fitted.height,
-      fitted,
-    },
-  };
+  const place = fitText("interRegular", fields.place ?? "", {
+    max: 44,
+    width,
+    height: placeHeight,
+    line: PLACE_LINE,
+    lines: 1,
+  });
+  const pill = { left, top: bottom - address, width: address > 0 ? width : 0, height: address };
+  return { when: { box, date, place }, pill: huggedCard(fields, pill, INFO_LABEL) };
 }
+
+/** Where the calendar starts when wide, under its gulls; the lockup lines up with it. */
+const PAD_TOP = 250;
 
 /** The calendar on the left, as in reading order; the words in a column; then the tower. */
 function wideBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
@@ -258,24 +209,23 @@ function wideBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
   const lighthouse = lighthouseAt(right, safe.top + 60, canvas.height, 1000);
   const column = 680;
   const left = lighthouse.left - 44 - column;
-  const lockup = { left, top: safe.top, ...LOCKUP };
+  const lockup = { left, top: safe.top + PAD_TOP, ...LOCKUP };
   const tag = editionTag(
     fields.edition,
-    { ...lockup, left: left - LOCKUP.width - 32, top: safe.top + LOCKUP.height - 20 },
+    { ...lockup, left: left - LOCKUP.width - 32, top: lockup.top + LOCKUP.height - 20 },
     left + column,
   );
-  const top = tag.top + (fields.edition ? tag.height : 0) + GAP;
   const padBox = {
     left: safe.left,
-    top: safe.top + 250,
+    top: safe.top + PAD_TOP,
     width: left - 56 - safe.left,
-    height: safe.height - 250,
+    height: safe.height - PAD_TOP,
   };
   return {
     lockup,
     tag,
     pad: padIn(padBox, fields),
-    ...wordsIn(fields, { left, top, width: column, height: safe.top + safe.height - top }, false),
+    ...wordsIn(fields, { left, width: column, bottom: safe.top + safe.height }, "wide"),
     lighthouse,
   };
 }
@@ -286,19 +236,15 @@ function stackBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
   const lockup = { left: safe.left, top: safe.top, ...LOCKUP };
   const lighthouse = lighthouseAt(right, safe.top + LOCKUP.height + 70, canvas.height, 860);
   const width = lighthouse.left - 36 - safe.left;
-  const wordsHeight = QR_SIDE + GAP + clamp(safe.height * 0.11, 130, 210);
-  const wordsTop = safe.top + safe.height - wordsHeight;
-  const words = wordsIn(
-    fields,
-    { left: safe.left, top: wordsTop, width, height: wordsHeight },
-    true,
-  );
+  const bottom = safe.top + safe.height;
+  const words = wordsIn(fields, { left: safe.left, width, bottom }, "stack");
+  const wordsHeight = heightsOf(fields, "stack").all;
   const padTop = safe.top + LOCKUP.height + 20 + gullHeight(gullWidth(width));
   const padBox = {
     left: safe.left,
     top: padTop,
     width,
-    height: words.event.top - 32 - padTop,
+    height: bottom - (wordsHeight > 0 ? wordsHeight + 44 : GAP) - padTop,
   };
   return {
     lockup,
@@ -371,14 +317,10 @@ function clouds({ brand }: TemplateInput, { canvas }: Canvas): string {
   return `${place(-0.06, 0.34, 380, "cloud-0")}${place(0.84, 0.05, 340, "cloud-1")}`;
 }
 
-/** The ribbon of the 2027 cover: a navy band whose cut ends sit a little lower. */
-function ribbon({ box, date, place }: Ribbon): string {
-  if (box.height === 0) return "";
-  const { width: w, height: h } = box;
-  const band = h - 16;
-  const path = `M0 16H34V0H${n(w - 34)}V16H${n(w)}L${n(w - 20)} ${n(16 + band / 2)}L${n(w)} ${h}H${n(w - 60)}V${band}H60V${h}H0L20 ${n(16 + band / 2)}Z`;
-  return `<div id="ribbon" style="${at(box)}"><svg viewBox="0 0 ${n(w)} ${n(h)}"><path d="${path}"/></svg><div id="ribbon-words" style="height:${px(band)}">${textBlock("date", date)}${textBlock("place", place)}</div></div>`;
-}
+const whenBlock = ({ box, date, place }: When): string =>
+  box.height > 0
+    ? `<div id="when" style="${at(box)}">${textBlock("date", date)}${textBlock("place", place)}</div>`
+    : "";
 
 const numberOn = (page: string, { size, top, height }: Pad["number"]) =>
   `<div class="number" style="top:${px(top)};height:${px(height)};font-size:${px(size)}">${page}</div>`;
@@ -419,13 +361,9 @@ function styles({ pad, canvas }: CountdownLayout): string {
       #sea, #shore { left: 0; top: 0; width: ${px(canvas.width)}; height: ${px(canvas.height)}; }
       ${EDITION_CSS}
       ${ADDRESS_CSS}
-      #event { font-family: Arvo, serif; font-weight: 700; line-height: ${EVENT_LINE}; text-wrap: balance; }
-      #ribbon { color: ${c.cream}; }
-      #ribbon svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: ${c.ink}; }
-      #ribbon-words { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; text-align: center; }
-      #date { font-weight: 700; line-height: ${DATE_LINE}; }
-      #place { line-height: ${DATE_LINE}; text-wrap: balance; }
+      #when { display: flex; flex-direction: column; justify-content: flex-end; }
+      #date { font-family: Arvo, serif; font-weight: 700; line-height: ${DATE_LINE}; text-wrap: balance; }
+      #place { line-height: ${PLACE_LINE}; }
       #carried, #bob { left: 0; top: 0; width: 100%; height: 100%; }
       #bob, #pad, #strings { position: absolute; }
       #strings { left: 0; top: 0; width: 100%; height: 100%; fill: none; stroke: ${c.ink}; stroke-width: 5; stroke-linecap: round; }
@@ -458,17 +396,13 @@ function styles({ pad, canvas }: CountdownLayout): string {
 function composeCountdown(input: TemplateInput): string {
   const { format, fields, brand } = input;
   const layout = countdownLayout(format, fields);
-  const { event } = layout;
-  const target = qrTarget(fields);
   const stage = `${clouds(input, layout)}
       ${shore(layout)}
       ${figure(brand, "illustrations", "lighthouse", layout.lighthouse)}
       ${sea(layout)}
       ${calendar(input, layout)}
       ${header(brand, fields.edition, layout)}
-      ${textBlock("event", event.fitted, event)}
-      ${ribbon(layout.ribbon)}
-      ${target ? qrCard(target, layout.qr) : ""}
+      ${whenBlock(layout.when)}
       ${addressCard(fields, layout.pill, { labelSize: INFO_LABEL })}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,

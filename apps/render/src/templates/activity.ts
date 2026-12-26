@@ -7,14 +7,13 @@ import {
   EDITION_CSS,
   editionTag,
   header,
+  huggedCard,
   img,
   LOCKUP,
   need,
   POSTER,
   px,
-  qrCard,
 } from "../blocks/poster.js";
-import { qrTarget } from "../blocks/qr.js";
 import {
   type Canvas,
   canvasAt,
@@ -46,11 +45,11 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  */
 export const activityTemplate: CampaignTemplate = {
   id: "activity",
-  version: 1,
+  version: 2,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
   requiredFields: ["title", "day", "time", "place"],
-  optionalFields: ["kind", "speaker", "role", "lead", "edition", "infoLabel", "cta", "qr"],
+  optionalFields: ["kind", "speaker", "role", "lead", "edition", "infoLabel", "cta"],
   optionalImages: ["photo"],
   fieldMaxLength: {
     title: 60,
@@ -64,7 +63,6 @@ export const activityTemplate: CampaignTemplate = {
     edition: 14,
     infoLabel: 24,
     cta: 24,
-    qr: 120,
   },
   compose: composeActivity,
 };
@@ -78,15 +76,9 @@ const BODY_GAP = 24;
 const PIN = 1.3;
 const PILL_HEIGHT = 107;
 const INFO_LABEL = 28;
-const CRAB_RATIO = 1145 / 554;
-const SHRIMP_RATIO = 642 / 359;
+const LAPTOP_RATIO = 900 / 441;
 const OCTOPUS_RATIO = 946 / 996;
 const SCALLOP_RATIO = 531 / 486;
-/** How much of the crab shows over the ticket when it looks out from behind. */
-const PEEK = 0.68;
-/** The poster's shrimp stands a little inside the top edge of the QR card. */
-const PERCH = 0.8;
-
 export interface Stub {
   box: Box;
   padding: number;
@@ -116,11 +108,8 @@ export interface ActivityLayout extends Canvas {
   ticket: { box: Box; axis: "x" | "y"; stub: Stub; body: Body };
   lead: Box & { fitted: Fitted };
   pill: Box;
-  qr: Box;
-  shrimp: Box | null;
-  crab: Box;
-  /** In front, holding the ticket up, or looking out from behind it. */
-  crabHolds: boolean;
+  /** Tall formats have no room for it. */
+  laptop: Box | null;
   gull: Box | null;
 }
 
@@ -210,7 +199,7 @@ function ticketIn(
 ): ActivityLayout["ticket"] {
   const [stub, body] =
     axis === "x"
-      ? splitAcross(box, clamp(box.width * 0.45, 490, 640))
+      ? splitAcross(box, clamp(box.width * 0.43, 440, 640))
       : splitDown(box, box.height * 0.5);
   return {
     box,
@@ -230,13 +219,6 @@ const splitDown = (box: Box, first: number): [Box, Box] => [
   { ...box, top: box.top + first, height: box.height - first },
 ];
 
-const perched = (card: Box, width: number): Box => ({
-  left: card.left + 8,
-  top: card.top - (width / SHRIMP_RATIO) * PERCH,
-  width,
-  height: width / SHRIMP_RATIO,
-});
-
 const leadIn = (lead: string | undefined, box: Box, max: number) => ({
   ...box,
   fitted: fitText("interRegular", lead ?? "", { ...box, max, line: LEAD_LINE }),
@@ -244,17 +226,22 @@ const leadIn = (lead: string | undefined, box: Box, max: number) => ({
 
 interface Given {
   hasPhoto: boolean;
-  hasQr: boolean;
   hasPill: boolean;
 }
 
-/** The QR code in a column on the right; the crab stands on the frame and holds the ticket. */
+const laptopAt = (left: number, bottom: number, height: number): Box => ({
+  left,
+  top: bottom - height,
+  width: height * LAPTOP_RATIO,
+  height,
+});
+
+/** The ticket across the piece; under it the lead, the laptop on the frame and the address. */
 function wideBlocks(fields: Record<string, string>, safe: Box, given: Given) {
   const right = safe.left + safe.width - 58;
   const bottom = safe.top + safe.height;
   const left = safe.left + 58;
   const lockup = { left, top: safe.top, ...LOCKUP };
-  const column = given.hasQr ? 420 : 0;
   const pillWidth = given.hasPill ? 420 : 0;
   const pill = {
     left: right - pillWidth,
@@ -262,25 +249,15 @@ function wideBlocks(fields: Record<string, string>, safe: Box, given: Given) {
     width: pillWidth,
     height: PILL_HEIGHT,
   };
-  const qr = {
-    left: right - column,
-    top: (given.hasPill ? pill.top - 24 : bottom - 40) - column,
-    width: column,
-    height: column,
-  };
-  const ticketRight = right - (column > 0 ? column + 48 : 0);
-  const box = { left, top: safe.top + 172, width: ticketRight - left, height: 556 };
-  // Without a QR code the address goes under the ticket, and the crab leaves it its place.
-  const crabRight = given.hasPill && !given.hasQr ? pill.left - 24 : ticketRight - 24;
-  const crabTop = box.top + box.height - 52;
-  const crabHeight = bottom - crabTop + 4;
-  const crab = {
-    left: crabRight - crabHeight * CRAB_RATIO,
-    top: crabTop,
-    width: crabHeight * CRAB_RATIO,
-    height: crabHeight,
-  };
-  const leadTop = box.top + box.height + 32;
+  const box = { left, top: safe.top + 172, width: right - left, height: 556 };
+  const under = box.top + box.height;
+  const laptopHeight = bottom - 2 - under - 26;
+  const laptop = laptopAt(
+    left + (box.width - laptopHeight * LAPTOP_RATIO) / 2,
+    bottom - 2,
+    laptopHeight,
+  );
+  const leadTop = under + 32;
   const gullWidth = 210;
   return {
     lockup,
@@ -288,14 +265,11 @@ function wideBlocks(fields: Record<string, string>, safe: Box, given: Given) {
     ticket: ticketIn(box, "x", fields, { hasPhoto: given.hasPhoto, bottom: 72 }),
     lead: leadIn(
       fields.lead,
-      { left, top: leadTop, width: crab.left - 24 - left, height: bottom - 36 - leadTop },
+      { left, top: leadTop, width: laptop.left - 24 - left, height: bottom - 36 - leadTop },
       42,
     ),
-    pill,
-    qr,
-    shrimp: given.hasQr ? perched(qr, 230) : null,
-    crab,
-    crabHolds: true,
+    pill: huggedCard(fields, pill, INFO_LABEL, "right"),
+    laptop,
     gull: {
       left: right - gullWidth - 40,
       top: safe.top - 4,
@@ -305,34 +279,28 @@ function wideBlocks(fields: Record<string, string>, safe: Box, given: Given) {
   };
 }
 
-/** The ticket across the whole piece, with the crab behind it, and the rest in a row under it. */
+/** The ticket across the whole piece and the words under it; a lying one has the laptop on top. */
 function stackBlocks(fields: Record<string, string>, safe: Box, axis: "x" | "y", given: Given) {
   const right = safe.left + safe.width - 36;
   const bottom = safe.top + safe.height - 36;
   const left = safe.left + 36;
+  const width = right - left;
   const lockup = { left: safe.left + 58, top: safe.top, ...LOCKUP };
-  const row = rowHeight(fields, safe, axis, given);
-  const side = given.hasQr ? row : 0;
-  const qr = { left: right - side, top: bottom - side, width: side, height: side };
-  const wordsWidth = right - left - (side > 0 ? side + 36 : 0);
+  const row = rowHeight(fields, given);
   const pill = {
     left,
     top: bottom - PILL_HEIGHT,
-    width: Math.min(wordsWidth, 560),
+    width: given.hasPill ? width : 0,
     height: PILL_HEIGHT,
   };
-  // Shorter pieces keep that height for the ticket, where the time gets its size.
-  const shrimp = side > 0 && safe.height > 1700 ? perched(qr, side * 0.62) : null;
-  const crabWidth = clamp(safe.height * 0.3, 380, 520);
-  const crab = {
-    left: right - crabWidth - 30,
-    top: safe.top + LOCKUP.height + 6,
-    width: crabWidth,
-    height: crabWidth / CRAB_RATIO,
-  };
-  const top = crab.top + crab.height * PEEK;
-  const underTicket = shrimp ? shrimp.top - 16 : bottom - row - 32;
-  const box = { left, top, width: right - left, height: (row > 0 ? underTicket : bottom) - top };
+  const under = safe.top + LOCKUP.height;
+  const laptopHeight = 190;
+  const laptop =
+    axis === "x"
+      ? laptopAt(right - laptopHeight * LAPTOP_RATIO - 30, under + 6 + laptopHeight, laptopHeight)
+      : null;
+  const top = laptop ? laptop.top + laptop.height - 4 : under + 44;
+  const box = { left, top, width, height: bottom - (row > 0 ? row + 32 : 0) - top };
   const ticket = ticketIn(box, axis, fields, { hasPhoto: given.hasPhoto, bottom: 44 });
   const leadTop = box.top + box.height + 32;
   const leadBottom = given.hasPill ? pill.top - 20 : bottom;
@@ -342,24 +310,17 @@ function stackBlocks(fields: Record<string, string>, safe: Box, axis: "x" | "y",
     ticket,
     lead: leadIn(
       fields.lead,
-      { left: left + 12, top: leadTop, width: wordsWidth - 12, height: leadBottom - leadTop },
+      { left: left + 12, top: leadTop, width: width - 12, height: leadBottom - leadTop },
       46,
     ),
-    pill,
-    qr,
-    shrimp,
-    crab,
-    crabHolds: false,
+    pill: huggedCard(fields, pill, INFO_LABEL, fields.lead ? "left" : "center"),
+    laptop,
     gull: gullOnStub(ticket.stub),
   };
 }
 
-function rowHeight(fields: Record<string, string>, safe: Box, axis: "x" | "y", given: Given) {
-  const full = axis === "y" ? clamp(safe.height * 0.19, 260, 340) : 280;
-  if (given.hasQr) return full;
-  const words = fields.lead ? 170 : 0;
-  return words + (given.hasPill ? PILL_HEIGHT : 0);
-}
+const rowHeight = (fields: Record<string, string>, given: Given) =>
+  (fields.lead ? 170 : 0) + (given.hasPill ? PILL_HEIGHT : 0);
 
 /** The gull flies over the stub when the day and the time leave it enough of their lines. */
 function gullOnStub({ box, padding, day, time }: Stub): Box | null {
@@ -400,7 +361,6 @@ export function activityLayout(
   const { safe } = canvas;
   const given = {
     hasPhoto,
-    hasQr: qrTarget(fields) !== null,
     hasPill: Boolean(fields.cta ?? fields.infoLabel),
   };
   const blocks =
@@ -538,12 +498,10 @@ function styles(): string {
       #body { animation: out-x 900ms ${EASE_OUT} 300ms both, in-x 500ms ${EASE_IN} 7.3s forwards; }
       .y #body { animation-name: out-y, in-y; }
       #lead { animation: rise 600ms ${EASE_OUT} 1s both, leave 400ms linear 6.9s forwards; }
-      .rise { animation: rise 600ms ${EASE_OUT} 1.1s both, leave 400ms linear 6.9s forwards; }
       .slide { animation: rise 600ms ${EASE_OUT} 1.2s both, leave 400ms linear 6.9s forwards; }
-      #crab { animation: climb 700ms ${POP} 1.2s both, duck 400ms ${EASE_IN} 6.9s forwards; }
-      #shrimp { animation: rise 600ms ${POP} 1.6s both, leave 400ms linear 6.9s forwards; }
+      #laptop { animation: climb 700ms ${POP} 1.2s both, duck 400ms ${EASE_IN} 6.9s forwards; }
       #gull .art { animation: glide 2s ease-in-out 0s 4; }
-      #crab-art, #shrimp-art, #octopus-art, #scallop-art { transform-origin: 50% 100%; animation: sway 2s ease-in-out 2.4s 2; }
+      #octopus-art, #scallop-art { transform-origin: 50% 100%; animation: sway 2s ease-in-out 2.4s 2; }
       @keyframes out-x { from { transform: translateX(-102%); } to { transform: none; } }
       @keyframes in-x { to { transform: translateX(-102%); } }
       @keyframes out-y { from { transform: translateY(-102%); } to { transform: none; } }
@@ -559,22 +517,17 @@ function styles(): string {
 function composeActivity(input: TemplateInput): string {
   const { format, fields, images, brand } = input;
   const layout = activityLayout(format, fields, Boolean(images.photo));
-  const { ticket, lead, gull } = layout;
-  const target = qrTarget(fields);
-  const crab = figure(brand, "characters", "crab", layout.crab);
+  const { ticket, lead, gull, laptop } = layout;
   const bird = gull ? flyingGull(brand, "gull", gull, { seconds: DURATION }) : "";
   const stage = `${galleries(input, layout)}
       <div id="frame" style="${at(layout.frame)}"></div>
       ${header(brand, fields.edition, layout)}
-      ${layout.crabHolds ? "" : crab}
+      ${laptop ? figure(brand, "illustrations", "laptop", laptop) : ""}
       ${bodyHalf(input, ticket)}
       ${stubHalf(ticket)}
       ${bird}
       ${textBlock("lead", lead.fitted, lead)}
-      ${target ? qrCard(target, layout.qr) : ""}
-      ${layout.shrimp ? figure(brand, "characters", "shrimp", layout.shrimp) : ""}
-      ${addressCard(fields, layout.pill, { labelSize: INFO_LABEL })}
-      ${layout.crabHolds ? crab : ""}`;
+      ${addressCard(fields, layout.pill, { labelSize: INFO_LABEL })}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,
     sky: `linear-gradient(180deg, ${POSTER.skyTop} 0%, ${POSTER.sky} 100%)`,
