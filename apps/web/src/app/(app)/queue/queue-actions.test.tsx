@@ -197,6 +197,11 @@ describe("finding one team across the queues (H29, H31, H37)", () => {
     await screen.shows(text("queueActionBlockedBusy"));
   });
 
+  it("tells staff the wait and the event's time of the call (H38)", async () => {
+    await search(membership(21, { eta_minutes: 24 }));
+    expect(pageText()).toMatch(/~24 min, .*\d\d:\d[05]/);
+  });
+
   it("never lists one team's queues under another team", async () => {
     let answerFirst!: (response: Response) => void;
     await search(membership(21));

@@ -64,6 +64,7 @@
   "queuePresentInMany": "Possible rooms: {rooms}",
   "queueActionGoToDoor": "Wait outside. Do not enter yet.",
   "queueActionEnter": "Enter now",
+  "queueEtaAtTime": "{eta}, around {time}",
   "queueEtaLine": "Est. wait {eta}",
   "queueTourWaitingBody": "No need to wait by the door.\nGo eat or take a break; we’ll notify you when your turn is closer.",
   "queueTourGetReadyBody": "You’ll soon need to wait outside a room. Gather your team or get your demo ready.",

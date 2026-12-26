@@ -178,6 +178,8 @@
   "scheduleDurationHours": "{hours} h",
   "queueEmpty": "When your project joins one, you'll see it here.",
   "queueEmptyTitle": "Not in a queue",
+  "queueNotificationsOff": "Notifications are off",
+  "queueNotificationsTurnOn": "Turn on",
   "queueWaitLabel": "Estimated wait",
   "queuePossibleRoomsLabel": "Possible rooms",
   "queueHowItWorksTitle": "How the queue works",

@@ -178,6 +178,8 @@
   "scheduleDurationHours": "{hours} h",
   "queueEmpty": "Cando o teu proxecto entre nunha, verala aquí.",
   "queueEmptyTitle": "Non estás en ningunha cola",
+  "queueNotificationsOff": "As notificacións están desactivadas",
+  "queueNotificationsTurnOn": "Activar",
   "queueWaitLabel": "Espera estimada",
   "queuePossibleRoomsLabel": "Salas posibles",
   "queueHowItWorksTitle": "Como funciona a cola",
