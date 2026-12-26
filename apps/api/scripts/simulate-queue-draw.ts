@@ -28,8 +28,8 @@ const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 
 type Order = Map<number, number[]>;
 
-function measure(input: DrawInput, order: Order) {
-  const { summary, timetable } = playOrder(input, order);
+function measure(input: DrawInput, order: Order, skipResting: boolean) {
+  const { summary, timetable } = playOrder(input, order, { skipResting });
   const gaps = gapsBetweenPresentations(input, timetable);
   const planned = gapsBetweenPresentations(input, timetableWithoutSkips(input, order));
   return {
@@ -76,23 +76,32 @@ for (const [name, shape] of Object.entries(SCENARIOS)) {
   const drawn: DrawResult[] = events.map((event, index) => draw(event, `event ${index}`));
   const took = (performance.now() - started) / EVENTS;
   console.log(`\n**${name}** (draw in ${Math.round(took)} ms)\n`);
-  console.log(
-    "| Order | Wishes met | Clashes planned | Teams with a tight gap | Teams waiting over 90 min | Shortest gap | Longest gap | Finish |",
-  );
-  console.log("|---|---|---|---|---|---|---|---|");
   const orders: [string, (event: DrawInput, index: number) => Order][] = [
     ["Before", (event) => orderBeforeTheDraw(event)],
     ["Plain shuffle", (event, index) => plainShuffle(event, index + 1)],
     ["Draw", (_event, index) => drawn[index]!.order],
   ];
-  for (const [pace, factor] of Object.entries(PACES))
-    for (const [label, order] of orders)
-      console.log(
-        row(
-          `${label}, ${pace}`,
-          events.map((event, index) => measure(atPace(event, factor), order(event, index))),
-        ),
-      );
+  for (const skipResting of [true, false]) {
+    console.log(
+      skipResting
+        ? "Calls pass over a resting team, as they do now:\n"
+        : "\nWithout that rule, to see what the order alone does:\n",
+    );
+    console.log(
+      "| Order | Wishes met | Clashes planned | Teams with a tight gap | Teams waiting over 90 min | Shortest gap | Longest gap | Finish |",
+    );
+    console.log("|---|---|---|---|---|---|---|---|");
+    for (const [pace, factor] of Object.entries(PACES))
+      for (const [label, order] of orders)
+        console.log(
+          row(
+            `${label}, ${pace}`,
+            events.map((event, index) =>
+              measure(atPace(event, factor), order(event, index), skipResting),
+            ),
+          ),
+        );
+  }
 }
 
 const seeds = Number(process.argv[2] ?? 0);

@@ -106,7 +106,7 @@ describe("drawing every queue", () => {
     const { drawId } = (await generateAll()).json();
     expect((await storedDraw(drawId)).input.sharedPeople).toEqual([[one, two]]);
     const places = [(await lineOf(first)).indexOf(one), (await lineOf(second)).indexOf(two)];
-    // Ten minutes a team, so one place in between is the least that leaves the seven of the margin.
+    // Ten minutes a team, so one place in between is the least that leaves the five of the rest.
     expect(Math.abs(places[0]! - places[1]!)).toBeGreaterThanOrEqual(2);
     expect((await report()).draw).toMatchObject({ tightTeams: 0, longWaitTeams: 0 });
   });

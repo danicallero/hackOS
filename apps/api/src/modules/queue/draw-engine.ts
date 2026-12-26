@@ -27,6 +27,7 @@ export interface DrawInput {
   teams: { id: number; wish: JudgingWish }[];
   /** Teams that share a person, who can only be in one of them at a time (H30). */
   sharedPeople: number[][];
+  /** H30: from the end of a presentation until its people can be called again (`rest.ts`). */
   handoffMinutes: number;
   /** The judging window, or null to use the time the queues take. */
   window: { start: number; end: number } | null;
@@ -195,7 +196,7 @@ function buildProblem(input: DrawInput, random: Random): Problem {
     .map((queue, index) => ({
       id: queue.id,
       cycle: queue.cycleMinutes,
-      rest: input.handoffMinutes + queue.preparationMinutes,
+      rest: input.handoffMinutes,
       rooms: queue.rooms,
       placed: addTurns(queue.placed, index),
       free: addTurns(
@@ -400,7 +401,7 @@ function* improve(problem: Problem, free: number[][], random: Random): Generator
  * H30: plays the queues as they will be called. A room that gets free takes the first team whose
  * people are not in another room, and waits when there is none, so nobody is ever in two places.
  */
-function playQueues(problem: Problem, free: number[][]): number[][] {
+function playQueues(problem: Problem, free: number[][], restMinutes = 0): number[][] {
   const busyUntil = problem.agendas.map(() => 0);
   const waiting = problem.queues.map((queue, index) => [...queue.placed, ...free[index]!]);
   const roomFreeAt = problem.queues.map((queue) => new Array<number>(queue.rooms).fill(0));
@@ -431,7 +432,7 @@ function playQueues(problem: Problem, free: number[][]): number[][] {
     const [turn] = line.splice(next, 1) as [number];
     const end = now + problem.queues[queue]!.cycle;
     problem.turns[turn]!.start = now;
-    for (const agenda of problem.agendasOfTurn[turn]!) busyUntil[agenda] = end;
+    for (const agenda of problem.agendasOfTurn[turn]!) busyUntil[agenda] = end + restMinutes;
     roomFreeAt[queue]![room] = end;
     played[queue]!.push(turn);
   }
@@ -445,7 +446,8 @@ function summarize(problem: Problem): DrawSummary {
       const turn = problem.turns[after]!;
       const teams = [problem.turns[before]!.team, turn.team];
       for (const team of teams) {
-        if (gap < problem.queues[turn.queue]!.rest) tight.add(team);
+        // Sums of fractional minutes can fall a hair short of an exact rest.
+        if (gap < problem.queues[turn.queue]!.rest - 0.001) tight.add(team);
         if (gap > LONG_WAIT_MINUTES) long.add(team);
       }
     });
@@ -524,12 +526,17 @@ export function draw(input: DrawInput, seed: string): DrawResult {
 }
 
 /** The timetable and figures of an order decided elsewhere, to compare it with a draw. */
-export function playOrder(input: DrawInput, order: ReadonlyMap<number, number[]>): DrawResult {
+export function playOrder(
+  input: DrawInput,
+  order: ReadonlyMap<number, number[]>,
+  /** As the automatic calls do, which pass over a resting team (H30). */
+  { skipResting = false } = {},
+): DrawResult {
   const problem = buildProblem(input, randomFrom(""));
   const teamIndex = new Map(problem.teamIds.map((id, index) => [id, index]));
   const free = problem.queues.map((queue) => {
     const turnOf = new Map(queue.free.map((turn) => [problem.turns[turn]!.team, turn]));
     return (order.get(queue.id) ?? []).map((id) => turnOf.get(teamIndex.get(id)!)!);
   });
-  return resultOf(problem, playQueues(problem, free));
+  return resultOf(problem, playQueues(problem, free, skipResting ? input.handoffMinutes : 0));
 }

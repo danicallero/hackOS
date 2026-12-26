@@ -7250,7 +7250,7 @@
   "queueDrawWishesValue": "{met} de {asked} equipos",
   "queueDrawNoWishes": "Nadie ha pedido hora",
   "queueDrawTight": "Poco descanso",
-  "queueDrawTightHint": "Equipos que entre dos presentaciones tienen menos tiempo que el cambio de sala más la preparación.",
+  "queueDrawTightHint": "Equipos a los que les toca en otra sala antes de haber descansado. La llamada automática deja pasar antes a otro equipo.",
   "queueDrawLongWait": "Espera larga",
   "queueDrawLongWaitHint": "Equipos que esperan más de hora y media entre dos presentaciones.",
   "queueDrawTeams_one": "{count} equipo",

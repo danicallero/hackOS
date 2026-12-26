@@ -7250,7 +7250,7 @@
   "queueDrawWishesValue": "{met} of {asked} teams",
   "queueDrawNoWishes": "Nobody asked for a time",
   "queueDrawTight": "Little rest",
-  "queueDrawTightHint": "Teams with less time between two presentations than the room change plus the preparation.",
+  "queueDrawTightHint": "Teams whose turn in another room comes before they have rested. The automatic call lets another team go first.",
   "queueDrawLongWait": "Long wait",
   "queueDrawLongWaitHint": "Teams that wait more than an hour and a half between two presentations.",
   "queueDrawTeams_one": "{count} team",

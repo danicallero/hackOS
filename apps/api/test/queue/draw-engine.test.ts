@@ -127,6 +127,22 @@ describe("the wish", () => {
     expect(order.get(1)?.at(-1)).toBe(2);
   });
 
+  it("leaves nobody with less than the rest when calls pass over resting teams", () => {
+    const input = inventEvent(SCENARIOS["60 teams, 6 challenges, up to 3 rooms"]!, 101);
+    const uneven = {
+      ...input,
+      queues: input.queues.map((q) => ({
+        ...q,
+        cycleMinutes: q.cycleMinutes * (q.id % 2 ? 1.3 : 0.85),
+      })),
+    };
+    const { order } = draw(input, "uneven rooms");
+    expect(playOrder(uneven, order).summary.tightTeams).toBeGreaterThan(0);
+    const called = playOrder(uneven, order, { skipResting: true });
+    expect(called.summary.tightTeams).toBe(0);
+    expect(called.order.get(1)).toHaveLength(input.queues[0]!.toPlace.length);
+  });
+
   it("still meets most wishes when the rooms run 30% late", () => {
     const shape = SCENARIOS["60 teams, 6 challenges, 1 room"]!;
     const rates = range(101, 5).map((number) => {
