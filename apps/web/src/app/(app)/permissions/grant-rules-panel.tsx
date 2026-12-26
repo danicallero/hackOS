@@ -282,7 +282,7 @@ export function GrantRulesPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {!disabled && (
         <Button onClick={openCreate}>
           <PlusIcon aria-hidden="true" /> {t("createGrantRule")}
@@ -294,7 +294,7 @@ export function GrantRulesPanel({
           <div className="space-y-1">
             {!scopedRole && <h2 className="type-section-title">{t("grantRulesTitle")}</h2>}
             {disabled && (
-              <p className="text-muted-foreground text-sm text-pretty">
+              <p className="mb-3 flex min-h-control items-center text-muted-foreground text-sm text-pretty">
                 {t("superadminLockedDesc")}
               </p>
             )}
@@ -311,7 +311,7 @@ export function GrantRulesPanel({
             {rules.map((rule) => (
               <li
                 key={rule.id}
-                className="list-row flex flex-wrap items-center justify-between gap-3 py-3"
+                className="list-row flex flex-wrap items-center justify-between gap-3 py-2.5"
               >
                 <PlainButton
                   type="button"
