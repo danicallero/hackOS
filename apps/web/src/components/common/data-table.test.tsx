@@ -45,9 +45,9 @@ vi.mock("@/lib/i18n", () => ({
         rangeOfTotal: "{start}–{end} of {total}",
         previous: "Previous",
         next: "Next",
-        selectionCount: "{count} rows selected",
         selectAll: "Select all",
         selectRow: "Select row",
+        selectRowNamed: "Select {name}",
         retry: "Retry",
         openRow: "Open row",
         sortOrder: "Sort",
@@ -109,6 +109,7 @@ describe("DataTable accessibility and interactions", () => {
   it("closes every page with the totals of its columns, aligned with them (H43)", () => {
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={[
           { id: "name", header: "Name", cell: (row: Row) => row.name, footer: "Total" },
@@ -136,6 +137,7 @@ describe("DataTable accessibility and interactions", () => {
     const user = userEvent.setup();
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         grid="demo"
         columns={[
@@ -174,6 +176,7 @@ describe("DataTable accessibility and interactions", () => {
   it("spaces the column after a right-aligned one (H46)", () => {
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={[{ id: "score", header: "Score", align: "right", cell: () => 7 }, ...columns]}
         data={rows}
@@ -186,43 +189,34 @@ describe("DataTable accessibility and interactions", () => {
     expect(spaced).toEqual(["Name", "Ada", "Grace"]);
   });
 
-  it("settles sorted row notifications when a parent recreates columns (H13)", async () => {
-    const report = vi.fn();
-    function ReviewTable({ data = rows }: { data?: Row[] }) {
-      const [visible, setVisible] = useState<Row[]>([]);
-      return (
-        <>
-          <output>{visible.map((row) => row.name).join(",")}</output>
-          <DataTable
-            empty={{ art: "list", title: "empty" }}
-            columns={[...columns]}
-            data={data}
-            getRowId={(row) => row.id}
-            onVisibleRowsChange={(next) => {
-              report(next);
-              if (report.mock.calls.length > 10) throw new Error("Row notification loop");
-              setVisible(next);
-            }}
-          />
-        </>
+  it("keeps the chosen order when the parent recreates columns or data (H13)", async () => {
+    const show = (data: Row[]) =>
+      render(
+        <DataTable
+          label="People"
+          empty={{ art: "list", title: "empty" }}
+          columns={[...columns]}
+          data={data}
+          getRowId={(row) => row.id}
+        />,
       );
-    }
-    render(<ReviewTable />);
+    const names = () =>
+      [...container.querySelectorAll("tbody tr")].map(
+        (row) => row.querySelector("td")?.textContent,
+      );
+    show(rows);
     const sortButton = container.querySelector("th button") as HTMLButtonElement;
     await act(async () => sortButton.click());
-    expect(report).toHaveBeenCalledTimes(1);
     await act(async () => sortButton.click());
-    expect(report).toHaveBeenCalledTimes(2);
-    expect(container.querySelector("output")?.textContent).toBe("Grace,Ada");
-    const updated = [{ ...rows[0], name: "Zoe" }, rows[1]] as Row[];
-    render(<ReviewTable data={updated} />);
-    expect(report).toHaveBeenCalledTimes(3);
-    expect(container.querySelector("output")?.textContent).toBe("Zoe,Grace");
+    expect(names()).toEqual(["Grace", "Ada"]);
+    show([{ ...rows[0], name: "Zoe" }, rows[1]] as Row[]);
+    expect(names()).toEqual(["Zoe", "Grace"]);
   });
 
   it("makes the first cell the row's real link, with no chevron column", async () => {
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -283,6 +277,7 @@ describe("DataTable accessibility and interactions", () => {
     });
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={presenceColumns}
         data={rows}
@@ -302,6 +297,7 @@ describe("DataTable accessibility and interactions", () => {
     });
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={presenceColumns}
         data={rows}
@@ -319,6 +315,7 @@ describe("DataTable accessibility and interactions", () => {
     });
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -345,10 +342,38 @@ describe("DataTable accessibility and interactions", () => {
     expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Ada");
   });
 
+  it("opens the row from a cut cell and shows its text with the link's focus (H55)", async () => {
+    Object.defineProperties(HTMLTableCellElement.prototype, {
+      clientWidth: { configurable: true, get: () => 20 },
+      scrollWidth: { configurable: true, get: () => 120 },
+    });
+    render(
+      <DataTable
+        label="People"
+        empty={{ art: "list", title: "empty" }}
+        columns={[...columns, { id: "id", header: "Id", cell: (row: Row) => `Badge ${row.id}` }]}
+        data={rows}
+        getRowId={(row) => row.id}
+        getRowHref={(row) => `/people/${row.id}`}
+      />,
+    );
+    const [first, second] = [...container.querySelectorAll<HTMLElement>("tbody td")];
+    expect(second.getAttribute("title")).toBe("Badge 1");
+    expect(container.querySelector("tbody td[tabindex]")).toBeNull();
+    await act(async () => userEvent.click(second));
+    expect(routerPush).toHaveBeenCalledExactlyOnceWith("/people/1");
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    const link = first.querySelector("a");
+    if (link) vi.spyOn(link, "matches").mockReturnValue(true);
+    act(() => link?.focus());
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Ada");
+  });
+
   it("navigates via the router when a row with an href is clicked", async () => {
     const onRowClick = vi.fn();
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -369,6 +394,7 @@ describe("DataTable accessibility and interactions", () => {
   it("renders an accessible mobile drill-down row when configured", () => {
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -414,6 +440,7 @@ describe("DataTable accessibility and interactions", () => {
     const mount = () =>
       render(
         <DataTable
+          label="People"
           empty={{ art: "list", title: "empty" }}
           columns={columns}
           data={rows}
@@ -449,6 +476,7 @@ describe("DataTable accessibility and interactions", () => {
   it("gives a short list without a toolbar no order control (docs/ui-standard.md T1s)", () => {
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -464,6 +492,7 @@ describe("DataTable accessibility and interactions", () => {
       <PageLayout>
         <ToolbarSortSlot />
         <DataTable
+          label="People"
           empty={{ art: "list", title: "empty" }}
           columns={columns}
           data={rows}
@@ -489,6 +518,7 @@ describe("DataTable accessibility and interactions", () => {
     const onRowClick = vi.fn();
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -511,6 +541,7 @@ describe("DataTable accessibility and interactions", () => {
     const select = vi.fn();
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -552,6 +583,7 @@ describe("DataTable accessibility and interactions", () => {
     const clear = vi.fn();
     render(
       <DataTable
+        label="People"
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
@@ -573,6 +605,7 @@ describe("DataTable accessibility and interactions", () => {
     const create = vi.fn();
     render(
       <DataTable
+        label="People"
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
@@ -600,6 +633,7 @@ describe("DataTable accessibility and interactions", () => {
   it("updates sort direction and pagination announcements with the visible page", () => {
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -632,15 +666,17 @@ describe("DataTable accessibility and interactions", () => {
     expect(container.textContent).not.toContain("Ada");
   });
 
-  it("announces live selection changes", () => {
+  it("names each checkbox, tints the selected row and marks a partial selection (H55)", () => {
     function SelectableTable() {
       const [selected, setSelected] = useState<Set<string>>(new Set());
       return (
         <DataTable
+          label="People"
           empty={{ art: "list", title: "empty" }}
           columns={columns}
           data={rows}
           getRowId={(row) => row.id}
+          rowName={(row) => row.name}
           selectable
           selectedIds={selected}
           onSelectionChange={setSelected}
@@ -649,51 +685,156 @@ describe("DataTable accessibility and interactions", () => {
     }
 
     render(<SelectableTable />);
-    expect(container.textContent).toContain("0 rows selected");
-    const rowCheckboxes = container.querySelectorAll('[role="checkbox"]');
-    act(() => (rowCheckboxes[1] as HTMLElement | undefined)?.click());
-    expect(container.textContent).toContain("1 rows selected");
+    const boxes = [...container.querySelectorAll<HTMLElement>('[role="checkbox"]')];
+    expect(boxes.map((box) => box.getAttribute("aria-label"))).toEqual([
+      "Select all",
+      "Select Ada",
+      "Select Grace",
+    ]);
+    const states = () => boxes.map((box) => box.getAttribute("aria-checked"));
+    const tinted = () =>
+      [...container.querySelectorAll("tbody tr")].map((row) => row.getAttribute("data-state"));
+    expect(states()).toEqual(["false", "false", "false"]);
+    act(() => boxes[1].click());
+    expect(states()).toEqual(["mixed", "true", "false"]);
+    expect(tinted()).toEqual(["selected", null]);
+    act(() => boxes[0].click());
+    expect(states()).toEqual(["true", "true", "true"]);
+    expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("keeps the selection menu beside Select all on phones, out of the toolbar (H13)", () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <PageLayout>
+        <div data-toolbar="">
+          <ToolbarSortSlot />
+        </div>
+        <DataTable
+          label="People"
+          empty={{ art: "list", title: "empty" }}
+          columns={columns}
+          data={rows}
+          getRowId={(row) => row.id}
+          selectable
+          selectedIds={new Set()}
+          onSelectionChange={onSelectionChange}
+          selectionMenu={<button type="button">By score</button>}
+          renderMobileRow={(row) => row.name}
+        />
+      </PageLayout>,
+    );
+    const header = container.querySelector('[data-slot="list-select-all"]');
+    expect(header?.textContent).toBe("Select allBy score");
+    expect(container.querySelector("[data-toolbar]")?.textContent).not.toContain("By score");
+    const all = header?.querySelector('[role="checkbox"]') as HTMLButtonElement;
+    act(() => all.click());
+    expect(onSelectionChange).toHaveBeenCalledWith(new Set(rows.map((row) => row.id)));
+  });
+
+  it("names the table and its phone list (H55)", () => {
+    render(
+      <DataTable
+        label="People"
+        empty={{ art: "list", title: "empty" }}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        renderMobileRow={(row) => row.name}
+      />,
+    );
+    expect(container.querySelector("table")?.getAttribute("aria-label")).toBe("People");
+    expect(container.querySelector("ul")?.getAttribute("aria-label")).toBe("People");
+  });
+
+  describe("focus when the focused row leaves (H55)", () => {
+    const people: Row[] = [...rows, { id: "3", name: "Katherine" }];
+    const show = (data: Row[], props: { loading?: boolean; dialog?: boolean } = {}) =>
+      render(
+        <>
+          <DataTable
+            label="People"
+            empty={{ art: "list", title: "empty", action: <button type="button">Invite</button> }}
+            columns={columns}
+            data={data}
+            getRowId={(row) => row.id}
+            getRowHref={(row) => `/people/${row.id}`}
+            loading={props.loading}
+            rowControl={{
+              width: "w-20",
+              cell: (row) => <button type="button">{`Remove ${row.name}`}</button>,
+            }}
+          />
+          {props.dialog && (
+            <div role="dialog">
+              <button type="button">Close</button>
+            </div>
+          )}
+        </>,
+      );
+    const button = (name: string) =>
+      [...container.querySelectorAll("button")].find((item) => item.textContent === name)!;
+    const focused = () => document.activeElement?.textContent;
+
+    it("passes to the same control of the row that takes its place, or of the last one", () => {
+      show(people);
+      act(() => button("Remove Grace").focus());
+      show([people[0], people[2]]);
+      expect(focused()).toBe("Remove Katherine");
+      show([people[0]]);
+      expect(focused()).toBe("Remove Ada");
+      show([]);
+      expect(focused()).toBe("Invite");
+    });
+
+    it("waits for the list to load again", () => {
+      show(people);
+      act(() => button("Remove Ada").focus());
+      show([], { loading: true });
+      expect(document.activeElement).toBe(document.body);
+      show(people.slice(1));
+      expect(focused()).toBe("Remove Grace");
+    });
+
+    it("waits for the dialog that confirmed it to close", async () => {
+      show(people);
+      act(() => button("Remove Ada").focus());
+      show(people, { dialog: true });
+      act(() => button("Close").focus());
+      show(people.slice(1), { dialog: true });
+      expect(focused()).toBe("Close");
+      show(people.slice(1));
+      await vi.waitFor(() => expect(focused()).toBe("Remove Grace"));
+    });
+
+    it("leaves the focus alone when the person had moved on", () => {
+      show(people);
+      act(() => button("Remove Ada").focus());
+      act(() => {
+        document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        button("Remove Ada").blur();
+      });
+      show(people.slice(1));
+      expect(document.activeElement).toBe(document.body);
+    });
   });
 
   it("keeps errors visible and offers a retry action", () => {
     const retry = vi.fn();
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        error={{ title: "Could not load people", onRetry: retry }}
+        error={{ title: "Could not load people", cause: new Error(), onRetry: retry }}
       />,
     );
 
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "Could not load people",
     );
-    const retryButton = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Retry",
-    );
-    act(() => retryButton?.click());
-    expect(retry).toHaveBeenCalledOnce();
-  });
-
-  it("keeps rows available beside persistent mutation errors and safely retries", () => {
-    const retry = vi.fn();
-    render(
-      <DataTable
-        empty={{ art: "list", title: "empty" }}
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        mutationError={{ message: "Could not update selected rows", onRetry: retry }}
-      />,
-    );
-
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      "Could not update selected rows",
-    );
-    expect(container.textContent).toContain("Ada");
-    expect(container.textContent).toContain("Grace");
     const retryButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Retry",
     );
@@ -724,6 +865,7 @@ describe("DataTable accessibility and interactions", () => {
     ];
     render(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={gradedColumns}
         data={graded}
@@ -825,6 +967,7 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
     act(() =>
       root.render(
         <DataTable
+          label="People"
           empty={{ art: "list", title: "empty" }}
           columns={personColumns}
           data={people}
@@ -836,6 +979,7 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
     act(() =>
       root.render(
         <DataTable
+          label="People"
           empty={{ art: "list", title: "empty" }}
           columns={personColumns}
           data={people}
@@ -898,6 +1042,7 @@ describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
     act(() =>
       root.render(
         <DataTable
+          label="People"
           empty={{ art: "list", title: "empty" }}
           columns={repoColumns}
           data={repos}
@@ -926,6 +1071,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("shows eight skeleton rows while loading", () => {
     const { container, unmount } = mount(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={[]}
@@ -941,6 +1087,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("holds the pagination footer while rows load so they do not push the page down", () => {
     const { container, unmount } = mount(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={[]}
@@ -951,13 +1098,14 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
     );
     const nav = container.querySelector("nav");
     expect(nav).not.toBeNull();
-    expect(nav?.querySelectorAll("button:disabled")).toHaveLength(2);
+    expect(nav?.querySelectorAll('button:not([aria-disabled="true"])')).toHaveLength(0);
     unmount();
   });
 
   it("hides the row menu until the row is hovered or focused, except on touch", () => {
     const { container, unmount } = mount(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -980,6 +1128,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("sizes rows at 40 px with a 13 px muted header", () => {
     const { container, unmount } = mount(
       <DataTable
+        label="People"
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
@@ -987,7 +1136,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
       />,
     );
     expect(container.querySelector("tbody td")?.className).toContain("h-10");
-    expect(container.querySelector("thead th")?.className).toContain("text-meta");
+    expect(container.querySelector("thead th")?.className).toContain("type-label");
     expect(container.querySelector("thead th")?.className).toContain("text-muted-foreground");
     unmount();
   });

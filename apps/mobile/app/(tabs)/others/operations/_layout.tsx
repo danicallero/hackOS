@@ -1,8 +1,9 @@
 import { Slot } from "expo-router";
 import { Stack } from "expo-router/stack";
-import { nativeStackScreenOptions } from "@/components/navigation";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { isPadIdiom } from "@/lib/tabs";
+import { headerSearchOptions } from "@/lib/use-header-search";
 
 /**
  * iPad/macOS leaves this route in the parent Others stack so its controls can
@@ -12,22 +13,17 @@ import { isPadIdiom } from "@/lib/tabs";
  */
 export default function OperationsLayout() {
   const { t } = useLocale();
+  const stackScreenOptions = useTabStackScreenOptions();
   if (isPadIdiom()) return <Slot />;
 
   return (
-    <Stack screenOptions={nativeStackScreenOptions}>
+    <Stack screenOptions={stackScreenOptions}>
       <Stack.Screen
         name="index"
         options={{
           headerLargeTitle: true,
           title: t("tabQueueOperations"),
-          headerSearchBarOptions: {
-            placeholder: t("queueOpsSearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-          },
+          headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder")),
         }}
       />
     </Stack>

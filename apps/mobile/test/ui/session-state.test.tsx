@@ -11,16 +11,24 @@ jest.mock("@/components/auth-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
   return {
-    AuthButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    AuthLink: ({ label, onPress }: { label: string; onPress: () => void }) =>
       ReactLib.createElement(
         Native.Pressable,
-        { accessibilityLabel: label, accessibilityRole: "button", onPress },
+        { accessibilityLabel: label, accessibilityRole: "link", onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
-    AuthHeader: ({ title, description }: { title: string; description: string }) =>
+    AuthHeader: ({
+      art,
+      title,
+      description,
+    }: {
+      art?: string;
+      title: string;
+      description: string;
+    }) =>
       ReactLib.createElement(
         Native.View,
-        null,
+        { testID: `art-${art}` },
         ReactLib.createElement(Native.Text, null, title),
         ReactLib.createElement(Native.Text, null, description),
       ),
@@ -28,6 +36,7 @@ jest.mock("@/components/auth-ui", () => {
       ReactLib.createElement(Native.View, { testID: "session-state" }, children),
   };
 });
+jest.mock("@/components/native-ui", () => require("./native-ui-mocks").nativeUi);
 jest.mock("@/lib/auth-client", () => ({
   forceLocalSignOut: jest.fn(),
 }));
@@ -54,8 +63,21 @@ jest.mock("@/theme/colors", () => ({
 }));
 
 import { SessionState } from "@/components/session-state";
+import { ApiError } from "@/lib/api";
 import { forceLocalSignOut } from "@/lib/auth-client";
 import { renderMobile } from "./render";
+
+describe("the drawing of each session state (H4, H55)", () => {
+  it("holds a key while the session is checked and a plug when it cannot be recovered", async () => {
+    await renderMobile(<SessionState loading error={null} onRetry={jest.fn()} />);
+    expect(screen.getByRole("progressbar", { name: "Restoring session" })).toBeTruthy();
+    expect(screen.getByTestId("art-key")).toBeTruthy();
+    await renderMobile(
+      <SessionState loading={false} error={new TypeError("offline")} onRetry={jest.fn()} />,
+    );
+    expect(screen.getByTestId("art-unplugged")).toBeTruthy();
+  });
+});
 
 describe("session recovery sign-out fallback", () => {
   beforeEach(() => {
@@ -63,7 +85,9 @@ describe("session recovery sign-out fallback", () => {
   });
 
   it("offers one local escape to sign in when session restoration fails", async () => {
-    await renderMobile(<SessionState loading={false} onRetry={jest.fn()} />);
+    await renderMobile(
+      <SessionState loading={false} error={new TypeError("offline")} onRetry={jest.fn()} />,
+    );
 
     expect(screen.getByRole("link", { name: "Back to sign in" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
@@ -73,12 +97,21 @@ describe("session recovery sign-out fallback", () => {
     expect(mockReplace).toHaveBeenCalledWith("/(auth)/sign-in");
   });
 
+  it("keeps the way back to sign in when a refusal hides Retry (H4)", async () => {
+    await renderMobile(
+      <SessionState loading={false} error={new ApiError("", 403)} onRetry={jest.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toBeTruthy();
+  });
+
   it("offers offline entry only after the recovery grace period", async () => {
     jest.useFakeTimers();
     const onContinueOffline = jest.fn();
     await renderMobile(
       <SessionState
         loading
+        error={null}
         offlineAvailable
         onContinueOffline={onContinueOffline}
         onRetry={jest.fn()}

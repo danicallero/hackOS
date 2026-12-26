@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import type { StatsChartDatum } from "@/components/common/stats-chart";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats } from "@/lib/logistics";
 import { hourlyFlowRows } from "./event-series";
-import type { StatsChartDatum } from "./stats-chart";
 
 /** H27 */
 export function useEventChartRows(stats: LogisticsStats | null): {

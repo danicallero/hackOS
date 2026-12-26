@@ -339,6 +339,131 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     ).toEqual([{ queue_group_id: secondGroupId }]);
   });
 
+  describe("a room and its company in one save (H29, H46)", () => {
+    const save = (method: "POST" | "PATCH", url: string, payload: object, key?: string) =>
+      app.inject({
+        method,
+        url,
+        headers: { ...asUser(adminId), ...(key ? { "idempotency-key": key } : {}) },
+        payload,
+      });
+    const stored = async (roomId: number) => {
+      const { pool } = await import("../../src/db/pool.js");
+      const { rows } = await pool.query(
+        `SELECT rooms.name, re.enterprise_id, rqg.queue_group_id
+           FROM rooms
+           LEFT JOIN room_enterprises re ON re.room_id = rooms.id
+           LEFT JOIN room_queue_groups rqg ON rqg.room_id = rooms.id
+          WHERE rooms.id = $1`,
+        [roomId],
+      );
+      return rows[0];
+    };
+    const audited = async (roomId: number) => {
+      const { pool } = await import("../../src/db/pool.js");
+      const { rows } = await pool.query(
+        `SELECT action FROM audit_log WHERE entity_type = 'room' AND entity_id = $1 ORDER BY id`,
+        [String(roomId)],
+      );
+      return rows.map((row) => row.action);
+    };
+    const company = async () => {
+      const { pool } = await import("../../src/db/pool.js");
+      const queueGroupId = await queueGroupOf(await createChallenge());
+      const { rows } = await pool.query(`SELECT enterprise_id FROM queue_groups WHERE id = $1`, [
+        queueGroupId,
+      ]);
+      return { enterpriseId: Number(rows[0].enterprise_id), queueGroupId: Number(queueGroupId) };
+    };
+
+    it("creates the room with its company once per key, or no room at all", async () => {
+      const { enterpriseId, queueGroupId } = await company();
+      const body = { name: "Together", enterpriseId };
+      const created = await save("POST", "/api/queue/rooms", body, "room-together");
+      expect(created.statusCode).toBe(201);
+      const replayed = await save("POST", "/api/queue/rooms", body, "room-together");
+      expect(replayed.json().id).toBe(created.json().id);
+      expect(await stored(created.json().id)).toEqual({
+        name: "Together",
+        enterprise_id: enterpriseId,
+        queue_group_id: queueGroupId,
+      });
+
+      const refused = await save("POST", "/api/queue/rooms", {
+        name: "Alone",
+        enterpriseId: 99999,
+      });
+      expect(refused.statusCode).toBe(404);
+      const { pool } = await import("../../src/db/pool.js");
+      expect((await pool.query(`SELECT 1 FROM rooms WHERE name = 'Alone'`)).rowCount).toBe(0);
+    });
+
+    it("moves and clears the company with the name, and audits each change", async () => {
+      const first = await company();
+      const second = await company();
+      const room = await save("POST", "/api/queue/rooms", {
+        name: "Before",
+        enterpriseId: first.enterpriseId,
+      });
+      const url = `/api/queue/rooms/${room.json().id}`;
+
+      await save("PATCH", url, { name: "After", enterpriseId: second.enterpriseId });
+      expect(await stored(room.json().id)).toEqual({
+        name: "After",
+        enterprise_id: second.enterpriseId,
+        queue_group_id: second.queueGroupId,
+      });
+
+      await save("PATCH", url, { enterpriseId: null });
+      expect(await stored(room.json().id)).toEqual({
+        name: "After",
+        enterprise_id: null,
+        queue_group_id: null,
+      });
+      expect(await audited(room.json().id)).toEqual([
+        "create",
+        "assign_enterprise",
+        "assign_queue_group",
+        "assign_enterprise",
+        "assign_queue_group",
+        "update",
+        "remove_enterprise",
+        "remove_queue_group",
+        "update",
+      ]);
+    });
+
+    it("saves neither half when the company is refused", async () => {
+      const { enterpriseId, queueGroupId } = await company();
+      const room = await save("POST", "/api/queue/rooms", { name: "Kept", enterpriseId });
+      const refused = await save("PATCH", `/api/queue/rooms/${room.json().id}`, {
+        name: "Lost",
+        enterpriseId: 99999,
+      });
+      expect(refused.statusCode).toBe(404);
+      expect(await stored(room.json().id)).toEqual({
+        name: "Kept",
+        enterprise_id: enterpriseId,
+        queue_group_id: queueGroupId,
+      });
+    });
+
+    it("keeps the queue a room serves when its company does not change", async () => {
+      const { enterpriseId, queueGroupId } = await company();
+      const room = await save("POST", "/api/queue/rooms", { name: "Serving", enterpriseId });
+      const { pool } = await import("../../src/db/pool.js");
+      await pool.query(
+        `INSERT INTO queue_groups (enterprise_id, display_name) VALUES ($1, 'Second queue')`,
+        [enterpriseId],
+      );
+      for (const body of [{ name: "Same" }, { name: "Same", enterpriseId }]) {
+        const saved = await save("PATCH", `/api/queue/rooms/${room.json().id}`, body);
+        expect(saved.statusCode).toBe(200);
+        expect((await stored(room.json().id)).queue_group_id).toBe(queueGroupId);
+      }
+    });
+  });
+
   it("does not auto-serve a queue when the enterprise runs zero or several", async () => {
     const created = await app.inject({
       method: "POST",

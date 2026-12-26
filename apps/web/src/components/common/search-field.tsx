@@ -3,8 +3,8 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef } from "react";
+import { FieldAction } from "@/components/common/field-action";
 import { ShortcutKbd } from "@/components/common/shortcut-hint";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 import { ariaKeyShortcuts, SEARCH_SHORTCUT_ATTR, SHORTCUTS } from "@/lib/shortcuts";
@@ -61,7 +61,7 @@ export function SearchField({
           onValueChange("");
         }}
         placeholder={placeholder ?? label}
-        className="pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
+        className="pr-10 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
         {...{ [SEARCH_SHORTCUT_ATTR]: "" }}
         aria-keyshortcuts={ariaKeyShortcuts(SHORTCUTS.focusSearch, false)}
       />
@@ -74,18 +74,15 @@ export function SearchField({
         />
       )}
       {value && (
-        <div className="absolute inset-y-0 right-0.5 z-raised flex items-center">
-          <IconButton
-            variant="ghost"
-            label={t("clearSearch")}
-            onClick={() => {
-              onValueChange("");
-              inputRef.current?.focus();
-            }}
-          >
-            <XIcon aria-hidden="true" />
-          </IconButton>
-        </div>
+        <FieldAction
+          label={t("clearSearch")}
+          onClick={() => {
+            onValueChange("");
+            inputRef.current?.focus();
+          }}
+        >
+          <XIcon aria-hidden="true" />
+        </FieldAction>
       )}
     </div>
   );

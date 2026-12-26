@@ -1,3 +1,4 @@
+import { skipCardHandover } from "./card-handover";
 import { expect, test } from "./fixtures";
 
 const labels = { es: "Dieta vegana", gl: "Dieta vegana (galego)", en: "Vegan diet" };
@@ -21,6 +22,7 @@ for (const initial of ["es", "gl", "en"] as const) {
           email: "invite@example.test",
           kind: "staff",
           reusable: false,
+          roleNames: ["Mentor"],
           expired: false,
           requireShirtSize: false,
           requireDietary: true,
@@ -35,6 +37,7 @@ for (const initial of ["es", "gl", "en"] as const) {
       submitted = route.request().postDataJSON();
       await route.fulfill({ json: {} });
     });
+    await skipCardHandover(page);
     await page.goto("/claim-account?token=language-test");
     const form = page.locator("form");
     await expect(form.getByRole("combobox")).toHaveText(

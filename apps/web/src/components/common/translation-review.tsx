@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { type TextEdits, useTextEdits } from "@/hooks/use-text-edits";
 import { useTranslationAvailable } from "@/hooks/use-translation-available";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -260,11 +260,12 @@ export function TranslationReview({
             </p>
           </div>
         )}
-        <div className="-ml-5.25 flex flex-wrap items-center">
+        <div className="flex flex-wrap items-center">
           {waiting && (
             <Button
               type="button"
               variant="ghost"
+              flush="start"
               disabled={busy !== null}
               loading={busy === `approve:${id}`}
               onClick={() => void approveCell(text, language)}
@@ -277,6 +278,7 @@ export function TranslationReview({
             <Button
               type="button"
               variant="ghost"
+              flush={waiting ? undefined : "start"}
               disabled={busy !== null}
               loading={busy === id}
               onClick={() => void retranslate(text, language)}
@@ -289,6 +291,7 @@ export function TranslationReview({
             <Button
               type="button"
               variant="ghost"
+              flush={waiting || canSuggest ? undefined : "start"}
               disabled={busy !== null}
               onClick={() => write(text, language, text.values[language])}
             >
@@ -321,9 +324,8 @@ export function TranslationReview({
   return (
     <Modal
       open={open}
-      onOpenChange={(next) => {
-        if (busy === null) onOpenChange(next);
-      }}
+      pending={busy !== null}
+      onOpenChange={onOpenChange}
       size="xl"
       icon={SparkleIcon}
       title={title}
@@ -350,11 +352,12 @@ export function TranslationReview({
         </>
       }
     >
-      <div className="@container space-y-(--page-section-gap)">
+      <div className="@container space-y-(--space-within-section)">
         {error !== null && (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotTranslate"))}
-            onRetry={canRetry(error) ? () => void load() : undefined}
+            error={error}
+            onRetry={() => load()}
             retrying={loading}
           />
         )}

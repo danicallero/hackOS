@@ -164,7 +164,7 @@ describe("ConnectionsGraph", () => {
       const groups = [...texts].map((text) => text.textContent?.match(/Person (\d)-/)?.[1]);
       expect(new Set(groups).size).toBe(1);
       expect(texts[0]?.getAttribute("paint-order")).toBe("stroke");
-      expect(texts[0]?.getAttribute("stroke")).toBe("#030846");
+      expect(texts[0]?.getAttribute("stroke")).toBe("var(--brand-ink)");
       observer.disconnect();
       act(() => root.unmount());
       container.remove();

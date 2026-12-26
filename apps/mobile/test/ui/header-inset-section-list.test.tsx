@@ -27,8 +27,18 @@ describe("HeaderInsetSectionList", () => {
 
   it("mounts with the inset and offset already in place (H45)", async () => {
     const { ref } = await mount(96);
-    expect(ref.current?.props.contentInset).toEqual({ top: 96, bottom: 0 });
-    expect(ref.current?.props.contentOffset).toEqual({ x: 0, y: -96 });
+    expect(ref.current?.props.contentInset).toEqual({ top: expect.closeTo(96, 0), bottom: 0 });
+    expect(ref.current?.props.contentOffset).toEqual({ x: 0, y: expect.closeTo(-96, 0) });
+  });
+
+  it("asks for a new inset and offset on every mount, so a recycled scroll view applies them (H45)", async () => {
+    const first = await mount(96);
+    const before = first.ref.current?.props;
+    await first.unmount();
+    const second = await mount(96);
+    const after = second.ref.current?.props;
+    expect(after?.contentInset).not.toEqual(before?.contentInset);
+    expect(after?.contentOffset).not.toEqual(before?.contentOffset);
   });
 
   it("keeps a scrolled list in place when the bar height changes", async () => {
@@ -42,7 +52,7 @@ describe("HeaderInsetSectionList", () => {
     );
     await rerender(view(120));
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(ref.current?.props.contentOffset).toEqual({ x: 0, y: -96 });
+    expect(ref.current?.props.contentOffset).toEqual({ x: 0, y: expect.closeTo(-96, 0) });
   });
 
   it("scrolls a list resting at its top to the inset once it arrives late (H4)", async () => {
@@ -60,6 +70,7 @@ describe("HeaderInsetSectionList", () => {
 
   it("restores an inset UIKit reports smaller than the bar, once per loss (H45)", async () => {
     const { ref } = await mount(96);
+    const asked = (ref.current?.props.contentInset as { top: number }).top;
     const scrollTo = jest.fn();
     jest
       .spyOn(ref.current as SectionList<string, { data: string[] }>, "getScrollResponder")
@@ -72,7 +83,7 @@ describe("HeaderInsetSectionList", () => {
       jest.advanceTimersByTime(50);
     });
     expect((ref.current?.props.contentInset as { top: number } | undefined)?.top).toBeGreaterThan(
-      96,
+      asked,
     );
     expect(scrollTo).toHaveBeenCalledWith({ x: 0, y: -96, animated: false });
   });

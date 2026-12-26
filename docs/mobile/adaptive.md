@@ -45,21 +45,30 @@ is rebuilt (the lookup fails soft).
 
  `components/adaptive-frame.tsx` wraps the navigator in
 `app/_layout.tsx` and every `Modal` sheet (and, as `SheetFrame`, every native
-modal route). Compact/medium content is capped at 720 dp, expanded content at
-960 dp. Large landscape windows (at least 1100 × 800 dp) and Mac windows give the root
-navigator the whole window instead: navigation belongs at the display edge,
-not inside a centered reading column. Schedule uses a proportional list beside
+modal route). A sheet's content is capped at 720 dp on compact and medium windows and at
+960 dp on expanded ones. The root navigator always gets the whole window, in portrait too:
+navigation and backdrops belong at the display edge, and each screen caps its own reading
+column (`useParticipantLayout`, `useOperatorListColumn`). Schedule uses a proportional list beside
 a detail column capped at 760 dp and aligned to the divider. The Scanner
-profile uses the same alignment and its color wash covers the full pane.
+profile uses the same alignment and its photo hero spans the full pane.
 Company profiles, Help requests, the project editor and My queue center their
 reading columns within the full window. Company and project editor hero
 backgrounds still span the viewport. On wide windows the project editor uses
 a centered inline title in a transparent bar so the wash reaches the top.
 
+#### List and detail
+
+The Schedule, the Scanner and the project gallery are one `TwoPane` (`components/two-pane.tsx`).
+`useTwoPane()` reads the window and the crease and says whether there is room for both panes
+(`enabled`), whether each one is its own native stack (`native`), the list's width and the crease to
+keep clear. `TwoPane` draws the list, the hairline and the detail, or the placeholder while nothing
+is chosen; the list keeps its place in the tree at every width. A screen passes `nativeBars: false`
+where it has no native bar to give its panes (no Liquid Glass, iPad app on Mac).
+`scripts/check-patterns.mjs` rejects `listDetailLayout` in any other screen or component.
+
 #### Scanner list/detail
 
-The Scanner uses the same list/detail rule (`lib/scan-pane.ts`): where
-`listDetailLayout().enabled`, the reader stays on the left and a scanned badge or QR opens that
+Where `useTwoPane().enabled` (`lib/scan-pane.ts` holds the rules), the reader stays on the left and a scanned badge or QR opens that
 person's profile (`PersonOperationsScreen` with `embedded`) on the right instead of pushing
 `scan/person/[id]`; a new scan replaces the person, Android back clears the pane, and the person
 route hands a deep link or a people-list/history tap to the scanner as `personId` params. Compact
@@ -69,10 +78,9 @@ every person's account photo, whether or not their public profile shares it; the
 screen uses the person profile's header (blurred photo hero bleeding to the viewport edges, centered
 avatar, name and email). The embedded person's name stays centered below the avatar, not in the pane
 bar; its cards use the full available embedded detail-pane width, including in non-compact windows,
-while its saturated activity wash and symbol-free mesh sit under the photo hero. `SideBleed` plus the
-scroll-edge blur continue under the system column while foreground content stays within the host's
-side inset. Folded standalone person routes use the same saturated activity wash and
-symbol-free mesh under the photo hero; asymmetric side-column insets keep the hero centered
+over the neutral page. `SideBleed` plus the scroll-edge blur continue under the system column while
+foreground content stays within the host's side inset. Folded standalone person routes use the same
+neutral page under the photo hero; asymmetric side-column insets keep the hero centered
 on the display. Standalone person routes
 keep the hidden native title as the back-chevron label.
 The meal/activity scan result shows the same photo. On iOS the pane is its own
@@ -84,15 +92,29 @@ under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
 `lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
 An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
 ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
-The scanner surface (`NfcScannerSurface`) never scrolls: it measures its own height and
-`surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and a row of
-icon-over-label actions, then shrink and hide the reader symbol, instead. On
+The scanner surface (`NfcScannerSurface`) doesn't scroll at the standard text sizes: it measures its
+own height and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
+a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
+text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
+so the actions can always be reached (#1906). `useNativeBarClearance` gives `topInset`: beside a side
+column the top inset is 0 but the native bar still stands lower, so there its own height counts (#1921). On
 tablet-width windows without NFC, the availability message and alternative
-actions stay together below the stats. The embedded Activities scanner aligns
-that column with the leading edge of its pane, with regular-width actions
-grouped below the statistics.
+actions stay together below the stats.
+Actions side by side go through `ScannerActionRow`, never through one `ScannerActionButton` per
+column: a long label ("Introducir código manualmente") wraps and every button takes the tallest
+height. On iOS the row is a single SwiftUI `Host`, since separate Hosts size themselves alone (#1895).
+The compact row draws the icon above the label on both platforms and never shrinks the text. It is
+56 pt with one line of label and 74 pt with two, icons and first lines level. On iOS its label stops
+growing at 17 pt (`xxLarge`), the size React Native gives it on Android at the largest standard
+setting; accessibility sizes use the column instead. A third of a narrow pane
+only holds short words, so the manual entry action reads "Teclear código" there instead of
+"Introducir código manualmente"; a word over eight letters would be split (#1907).
 Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
 remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
+
+A list pane with a native bar is at least `NATIVE_SEARCH_PANE_MIN` (388 pt) wide: UIKit never makes an
+open search field narrower than 280 pt, and in a narrower bar the field ran off the display's leading
+edge (#1922).
 
 ### Asymmetric safe areas
 
@@ -102,7 +124,8 @@ a plain `ScrollView` never insets for them. Foreground content is padded per edg
 root screens through `contentStyle` in `app/_layout.tsx`, each tab's Stack through
 `useTabStackScreenOptions` (`components/navigation.ts`; the foldable `TabSlot` stays
 unpadded so the system can move its native bars into the column; Android pads
-`TabSlot` itself), sheets through `SheetFrame` (which measures the
+`TabSlot` itself; a Stack nested in a tab's Stack pads its own screens the same way and its route
+in the parent takes no side padding, or its bar is cut at the column and stays horizontal, #1915), sheets through `SheetFrame` (which measures the
 sheet's own safe area). Backgrounds still fill the display. The DEV badge clears the
 same side.
 
@@ -164,15 +187,14 @@ Insets come from `react-native-safe-area-context`, per edge.
 
  The navigation theme paints the same page background behind
 floating bars and sidebars, avoiding a visible seam with the navigation library's
-default canvas on iPad and Duo. Help desk, Activities, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
+default canvas on iPad and Duo. Help desk, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
 (`lib/screen-header-options.ts`) with a fixed `SCREEN_TITLE` leading title and native soft
 scroll-edge blur: clear at rest, blurred under scrolling content, without a permanent material
 background. Their list stays first in the native descendant chain. The hidden native navigation title uses a measurement-only font size so it does not
 compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
 and My projects use automatic list insets, with their scroll view before toolbar
 portals in a full-height page container. The
-two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`, as
-Activities does) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
 and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
 items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
 visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
@@ -192,11 +214,32 @@ left app gets the column on its left edge while its safe-area insets stay 0, so 
 collapse uses the island region as its morph target; when that sits in the side column, off the
 page's axis, it drains into the top edge instead (see [the profile page](./profiles.md#the-profile-page-h7-h55-935)). Schedule mounts its
 `ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
-view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `theme/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `theme/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. The hook also returns the target as a plain width, so the pane keeps its size if Reanimated's first update is lost while the Duo unfolds (#1908). In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+
+### Freezes while unfolding (iOS 27)
+
+Unfolding rebuilds the two-pane screens, so the main thread and the JS thread measure text at the
+same time. UIKit's search field leaves a main-queue observer on its text storage after both are gone;
+when React Native's JS thread creates a storage at that address, it waits for the main thread while it
+holds the text-measure lock the main thread needs, and the app never answers again (#1898).
+`modules/text-storage-observers` removes a text storage's observers when the storage is freed. It covers
+every screen, since any resize, rotation or synchronous layout can meet the same lock. The lock itself is
+in React Native's core, which is prebuilt on iOS, so `patches/` cannot change it: delete the module once
+the app ships a React Native with [the upstream fix](https://github.com/react/react-native/pull/59614).
+`test/text-storage-observers.test.ts` proves the wait and the fix on a Mac; elsewhere it only checks that
+the module is linked.
+
+To diagnose a freeze, run `sample <pid>` on the simulator app: this one shows
+`TextLayoutManager::measure` waiting on a mutex on the main thread and `NSOperation waitUntilFinished`
+under `NSTextStorage processEditing` on the JS thread.
 
 ### Full-bleed backdrops and sheets
 
-Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `components/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
+A backdrop reaches the display's edges on every device and only the content keeps its reading width (#1894). Three things cut it short, so a new one goes through the shared piece for each: a page padded for the side column (draw the base wash in `SideBleed`), a scroll view on that page, which clips a hero drawn inside it (`useScrollBleed` gives the scroll view the column and hands the padding back to its content), and a width cap above it (never put a hero inside `readable.content`; the ticket's stage is painted by `RevealOverlay`, behind the capped frame). `test/ui/painted-span.ts` measures the stretch a view really paints; assert it for a new hero. When the content container is itself the reading column (`WashPage`, onboarding, the gallery), `useScrollBleed().column(readable.content)` keeps the column's width and place. A horizontal strip (`ImageStrip`) runs under the column too, so its page's scroll view has to bleed (#1916).
+
+`SheetBar` adds no side inset: every sheet's frame already stands beside the column, and a second offset put the action over the title on a folded Duo (#1917).
+
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `components/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and draws them with `ActionButton`; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".

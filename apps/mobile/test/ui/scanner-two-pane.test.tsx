@@ -20,7 +20,7 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,
   isRealLiquidGlassAvailable: () => false,
 }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 
 let mockMounts = 0;
 let mockUnmounts = 0;

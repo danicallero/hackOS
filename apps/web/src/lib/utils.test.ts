@@ -19,3 +19,20 @@ describe("cn control height tokens (H55)", () => {
     expect(cn("h-24", "h-control-xs")).toBe("h-control-xs");
   });
 });
+
+describe("cn type roles (H72)", () => {
+  it("lets a role replace the size, weight and line height before it", () => {
+    expect(cn("text-sm leading-none font-medium", "type-label")).toBe("type-label");
+    expect(cn("type-row-title", "type-label")).toBe("type-label");
+  });
+
+  it("replaces a colour only with a role that has one", () => {
+    expect(cn("text-foreground", "type-meta")).toBe("type-meta");
+    expect(cn("text-destructive", "type-row-title")).toBe("text-destructive type-row-title");
+  });
+
+  it("keeps the utility a caller adds after a role", () => {
+    expect(cn("type-figure", "text-4xl")).toBe("type-figure text-4xl");
+    expect(cn("type-meta", "text-foreground")).toBe("type-meta text-foreground");
+  });
+});

@@ -1,11 +1,15 @@
 import { type Href, Link } from "expo-router";
 import { Children, createContext, type ReactNode, useContext } from "react";
 import { type ColorValue, Text, View } from "react-native";
+import { useInk } from "@/components/form-ink";
+import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { usePressOnce } from "@/lib/use-press-once";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
+import { rowShare } from "@/theme/row-share";
 
 /** #935 */
 const ProminentSections = createContext(false);
@@ -19,7 +23,7 @@ export function ProminentSectionsProvider({ children }: { children: ReactNode })
 /** See `docs/design-mobile.md`. */
 export function SectionTitle({
   children,
-  color = colors.secondaryLabel,
+  color,
   trailing,
 }: {
   children: string;
@@ -27,23 +31,27 @@ export function SectionTitle({
   trailing?: ReactNode;
 }) {
   const prominent = useContext(ProminentSections);
+  const ink = useInk();
   if (prominent)
     return (
       <View style={{ gap: space.md }}>
-        <View style={{ backgroundColor: colors.separator, height: 0.5 }} />
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+        <Separator inset={0} />
+        <TitleLine trailing={trailing}>
           <Text
             accessibilityRole="header"
-            style={[noTextShadow, type.title2, { color: colors.label, flexShrink: 1 }]}
+            dynamicTypeRamp="title2"
+            style={[noTextShadow, type.title2, { color: colors.label }]}
           >
             {children}
           </Text>
-          {trailing ? <View style={{ marginLeft: "auto" }}>{trailing}</View> : null}
-        </View>
+        </TitleLine>
       </View>
     );
   return (
-    <Text accessibilityRole="header" style={[noTextShadow, type.headline, { color }]}>
+    <Text
+      accessibilityRole="header"
+      style={[noTextShadow, type.headline, { color: color ?? ink.secondaryLabel }]}
+    >
       {children}
     </Text>
   );
@@ -57,9 +65,7 @@ export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: 
           // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
           key={index}
         >
-          {index > 0 ? (
-            <View style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: inset }} />
-          ) : null}
+          {index > 0 ? <Separator inset={inset} /> : null}
           {child}
         </View>
       ))}
@@ -105,6 +111,7 @@ export function PageRow({
   onPress?: () => void;
 }) {
   const beginNavigation = usePressOnce();
+  const ink = useInk();
   const layout = {
     alignItems: "center",
     flexDirection: "row",
@@ -122,7 +129,7 @@ export function PageRow({
       ) : (
         leading
       )}
-      <View style={{ flex: compact ? undefined : 1, flexShrink: 1, gap: space.hair }}>
+      <View style={{ ...rowShare(!compact), flexShrink: 1, gap: space.hair }}>
         <Text
           numberOfLines={compact ? 1 : 2}
           style={[noTextShadow, compact ? type.subhead : type.body, { color: colors.label }]}
@@ -132,7 +139,7 @@ export function PageRow({
         {subtitle ? (
           <Text
             numberOfLines={compact ? 1 : 2}
-            style={[noTextShadow, type.footnote, { color: subtitleColor ?? colors.secondaryLabel }]}
+            style={[noTextShadow, type.footnote, { color: subtitleColor ?? ink.secondaryLabel }]}
           >
             {subtitle}
           </Text>
@@ -167,7 +174,7 @@ export function PageRow({
         accessible={false}
         name="chevron.right"
         size={compact ? 12 : 14}
-        tintColor={colors.tertiaryLabel}
+        tintColor={ink.tertiaryLabel}
       />
     </PressableFeedback>
   );

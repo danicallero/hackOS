@@ -1,5 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Pressable as MockPressable, Text as MockText, View as MockView, Text } from "react-native";
+import {
+  Dimensions,
+  Pressable as MockPressable,
+  Text as MockText,
+  View as MockView,
+  Text,
+} from "react-native";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 type MockItem = {
@@ -31,6 +38,7 @@ jest.mock("expo-router/stack", () => {
           {children}
         </MockView>
       ),
+      Label: () => null,
       MenuAction: ({ children }: MockItem) => <MockText>{children}</MockText>,
       Spacer: () => null,
       View: () => null,
@@ -38,22 +46,23 @@ jest.mock("expo-router/stack", () => {
   };
   return { __esModule: true, default: Stack, Stack };
 });
-jest.mock("@/components/app-refresh-control", () => ({ AppRefreshControl: () => null }));
+jest.mock("@/components/app-refresh-control", () => ({ usePullRefresh: () => undefined }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => mockGlass }));
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("@/components/native-ui", () => ({ Section: () => null, StatusPill: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
-jest.mock("@/components/project-ui", () => ({
-  CircleButton: ({
+jest.mock("@/components/glass-icon-button", () => ({
+  GlassIconButton: ({
     icon,
-    label,
+    accessibilityLabel,
     onPress,
   }: {
     icon: string;
-    label: string;
+    accessibilityLabel: string;
     onPress: () => void;
-  }) => <MockPressable accessibilityLabel={label} onPress={onPress} testID={icon} />,
+  }) => <MockPressable accessibilityLabel={accessibilityLabel} onPress={onPress} testID={icon} />,
 }));
+jest.mock("@/components/project-ui", () => ({ NavRow: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000" }) }));
@@ -229,4 +238,21 @@ describe("help desk bar destinations (H63)", () => {
     expect(screen.getByLabelText("More")).toBeTruthy();
     expect(screen.queryByLabelText("Support team")).toBeNull();
   });
+});
+
+it.each([
+  "live",
+  "resolved",
+  "cancelled",
+] as const)("runs the %s request's hero under the Duo's side column (H55, #1894)", async (tone) => {
+  const page = { left: 0, right: 84 };
+  await renderMobile(
+    <HelpPage title="helpRequestTitle" tinted hero={{ tone }}>
+      <Text testID="request">request</Text>
+    </HelpPage>,
+    { insets: page },
+  );
+  const { width } = Dimensions.get("window");
+  expect(paintedSpan("help-hero", width, page)).toEqual({ left: 0, right: width });
+  expect(paintedSpan("request", width, page).right).toBeLessThanOrEqual(width - page.right);
 });

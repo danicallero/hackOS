@@ -184,7 +184,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
     };
     const openMenu = () =>
-      logistics.getByRole("button", { name: "More options: Logistics", exact: true }).click();
+      logistics.getByRole("button", { name: "Actions for Logistics", exact: true }).click();
 
     await expect(logistics).toContainText("T-shirt size");
     await expect(logistics).toContainText("Dietary restrictions");
