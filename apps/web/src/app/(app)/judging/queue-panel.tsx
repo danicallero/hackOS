@@ -2,6 +2,7 @@
 
 // H29-H35
 
+import { restMinutesLeft } from "@hackos/shared/queue-ladder";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
@@ -104,9 +105,11 @@ export function QueuePanel({
         {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
         title={t("judgingAtDoor")}
         emptyArt="queueGoToDoor"
-        count={quota ? `${calledEntries.length}/${quota}` : calledEntries.length}
+        count={quota !== undefined ? `${calledEntries.length}/${quota}` : calledEntries.length}
         action={
-          onSaveQuota && quota ? <DoorCapacity quota={quota} onSave={onSaveQuota} /> : undefined
+          onSaveQuota && quota !== undefined ? (
+            <DoorCapacity quota={quota} onSave={onSaveQuota} />
+          ) : undefined
         }
         numbered
         entries={calledEntries}
@@ -184,7 +187,8 @@ export function QueuePanel({
         entries={waitingEntries}
         renderMeta={(entry) => {
           const blocked = blockedByEntry.get(entry.id);
-          if (!blocked) return null;
+          const rest = restMinutesLeft(entry, now);
+          if (!blocked) return rest > 0 ? t("teamRestingMinutes", { count: rest }) : null;
           return blocked.reason === "ineligible" ? t("projectIneligible") : t("judgingInOtherRoom");
         }}
         renderTrailing={(entry) => {
@@ -417,7 +421,7 @@ function DoorCapacity({
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(String(quota));
   const next = Number(value);
-  const valid = Number.isSafeInteger(next) && next >= 1;
+  const valid = /^\d+$/.test(value) && Number.isSafeInteger(next);
   return (
     <Popover
       open={open}
@@ -433,13 +437,13 @@ function DoorCapacity({
       </PopoverTrigger>
       <PopoverContent align="end" aria-label={t("roomCapacityChange")} className="w-56 space-y-3">
         <Label htmlFor="room-capacity" required>
-          {t("roomCapacityEdit")}
+          {t("waitingRoomCapacity")}
         </Label>
         <Input
           id="room-capacity"
           aria-required
           type="number"
-          min={1}
+          min={0}
           step={1}
           inputMode="numeric"
           value={value}
@@ -447,7 +451,7 @@ function DoorCapacity({
           aria-invalid={!valid}
           aria-describedby={valid ? undefined : "room-capacity-error"}
         />
-        {!valid && <FieldError id="room-capacity-error">{t("wholeNumberRequired")}</FieldError>}
+        {!valid && <FieldError id="room-capacity-error">{t("wholeNumberFromZero")}</FieldError>}
         <div className="flex justify-end">
           <Button
             disabled={valid && next === quota}

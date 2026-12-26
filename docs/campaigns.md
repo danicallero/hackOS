@@ -32,7 +32,7 @@ The rest of this page describes what exists today.
 
 ## Campaign
 
-Table `campaigns` (migration `1030_campaigns.sql`).
+Table `campaigns` (migration `1050_campaigns.sql`).
 
 | Field | Rule |
 |---|---|

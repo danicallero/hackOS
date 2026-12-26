@@ -1,10 +1,8 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
-import { type I18nText, i18nTextSchema } from "@hackos/shared/questions";
+import { i18nTextSchema } from "@hackos/shared/questions";
 import {
   PASS_FIELD_LABEL_KEYS,
   PASS_FIELD_VISIBILITY_KEYS,
-  type PassFieldLabels,
-  type PassFieldVisibility,
 } from "@hackos/shared/wallet-pass-labels";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -19,6 +17,13 @@ import {
   requireAnyCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
+import {
+  type EventSettings,
+  type EventSettingsPatch,
+  lockEventSettings,
+  readEventSettings,
+  saveEventSettings,
+} from "../../lib/event-info.js";
 import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
@@ -191,128 +196,62 @@ const eventConfigBody = z
   })
   .strict();
 
-const DEFAULTS = {
-  event_key: "default",
-  name: null,
-  tagline: null,
-  tagline_i18n: null,
-  timezone: "Europe/Madrid",
-  event_starts_at: null,
-  event_ends_at: null,
-  hacking_starts_at: null,
-  hacking_ends_at: null,
-  show_start_countdown: false,
-  presence_auto_entry_at: null,
-  presence_certainty_window_minutes: 720,
-  venue_name: null,
-  venue_latitude: null,
-  venue_longitude: null,
-  wifi_ssid: null,
-  wifi_password: null,
-  pass_front_fields: [],
-  pass_back_fields: [],
-  pass_field_labels: {},
-  pass_field_visibility: {},
-  require_sponsor_shirt_size: false,
-  require_sponsor_dietary: false,
-  require_staff_shirt_size: false,
-  require_staff_dietary: false,
-  shirt_sizes: ["XS", "S", "M", "L", "XL", "XXL"],
-  meal_plan_cutoff_hours: 24,
-  project_drafts_open_at: null,
-  project_submissions_close_at: null,
-  project_draft_visibility: "team_only",
-  project_gallery_opens_at: null,
-  project_gallery_audience: "staff",
-  project_max_team_size: null,
-  project_github_required: false,
-} as const;
-
-export interface EventConfigRow {
-  event_key: string;
-  project_drafts_open_at: string | null;
-  project_submissions_close_at: string | null;
-  project_draft_visibility: string;
-  project_gallery_opens_at: string | null;
-  project_gallery_audience: string;
-  project_max_team_size: number | null;
-  project_github_required: boolean;
-
-  name: string | null;
-  tagline: string | null;
-  tagline_i18n: I18nText | null;
-  timezone: string;
-  event_starts_at: string | null;
-  event_ends_at: string | null;
-  hacking_starts_at: string | null;
-  hacking_ends_at: string | null;
-  show_start_countdown: boolean;
-  presence_auto_entry_at: string | null;
-  presence_certainty_window_minutes: number;
-  venue_name: string | null;
-  venue_latitude: number | null;
-  venue_longitude: number | null;
-  wifi_ssid: string | null;
-  wifi_password: string | null;
-  pass_front_fields: { label: string; value: string }[];
-  pass_back_fields: { label: string; value: string }[];
-  pass_field_labels: PassFieldLabels;
-  pass_field_visibility: PassFieldVisibility;
-  require_sponsor_shirt_size: boolean;
-  require_sponsor_dietary: boolean;
-  require_staff_shirt_size: boolean;
-  require_staff_dietary: boolean;
-  shirt_sizes: string[];
-  meal_plan_cutoff_hours: number;
-}
-
 export type EventConfigBody = z.infer<typeof eventConfigBody>;
 
-const CLEARABLE_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
-  ["name", "name"],
-  ["tagline", "tagline"],
-  ["event_starts_at", "eventStartsAt"],
-  ["event_ends_at", "eventEndsAt"],
-  ["hacking_starts_at", "hackingStartsAt"],
-  ["hacking_ends_at", "hackingEndsAt"],
-  ["show_start_countdown", "showStartCountdown"],
-  ["presence_auto_entry_at", "presenceAutoEntryAt"],
-  ["venue_name", "venueName"],
-  ["venue_latitude", "venueLatitude"],
-  ["venue_longitude", "venueLongitude"],
-  ["wifi_ssid", "wifiSsid"],
-  ["wifi_password", "wifiPassword"],
-  ["pass_back_fields", "passBackFields"],
-  ["pass_field_labels", "passFieldLabels"],
-  ["pass_field_visibility", "passFieldVisibility"],
-  ["require_sponsor_shirt_size", "requireSponsorShirtSize"],
-  ["require_sponsor_dietary", "requireSponsorDietary"],
-  ["require_staff_shirt_size", "requireStaffShirtSize"],
-  ["require_staff_dietary", "requireStaffDietary"],
-  ["shirt_sizes", "shirtSizes"],
-];
+// Columns are literals, never request input.
+const SETTING_COLUMNS = {
+  name: "name",
+  tagline: "tagline",
+  taglineI18n: "tagline_i18n",
+  timezone: "timezone",
+  eventStartsAt: "event_starts_at",
+  eventEndsAt: "event_ends_at",
+  hackingStartsAt: "hacking_starts_at",
+  hackingEndsAt: "hacking_ends_at",
+  showStartCountdown: "show_start_countdown",
+  projectDraftsOpenAt: "project_drafts_open_at",
+  projectSubmissionsCloseAt: "project_submissions_close_at",
+  projectDraftVisibility: "project_draft_visibility",
+  projectGalleryOpensAt: "project_gallery_opens_at",
+  projectGalleryAudience: "project_gallery_audience",
+  projectMaxTeamSize: "project_max_team_size",
+  projectGithubRequired: "project_github_required",
+  presenceAutoEntryAt: "presence_auto_entry_at",
+  presenceCertaintyWindowMinutes: "presence_certainty_window_minutes",
+  venueName: "venue_name",
+  venueLatitude: "venue_latitude",
+  venueLongitude: "venue_longitude",
+  wifiSsid: "wifi_ssid",
+  wifiPassword: "wifi_password",
+  passFrontFields: "pass_front_fields",
+  passBackFields: "pass_back_fields",
+  passFieldLabels: "pass_field_labels",
+  passFieldVisibility: "pass_field_visibility",
+  requireSponsorShirtSize: "require_sponsor_shirt_size",
+  requireSponsorDietary: "require_sponsor_dietary",
+  requireStaffShirtSize: "require_staff_shirt_size",
+  requireStaffDietary: "require_staff_dietary",
+  mealPlanCutoffHours: "meal_plan_cutoff_hours",
+  shirtSizes: "shirt_sizes",
+} as const satisfies Record<
+  Exclude<keyof EventConfigBody, "eventKey" | "eventReminderScheduledAt">,
+  keyof EventSettingsPatch
+>;
 
-// Required columns: null keeps the stored value.
-const REQUIRED_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
-  ["event_key", "eventKey"],
-  ["timezone", "timezone"],
-  ["presence_certainty_window_minutes", "presenceCertaintyWindowMinutes"],
-  ["meal_plan_cutoff_hours", "mealPlanCutoffHours"],
-];
-
-function applyConfigPatch(base: EventConfigRow, b: EventConfigBody): EventConfigRow {
-  const next: Record<string, unknown> = { ...base };
-  for (const [column, key] of CLEARABLE_FIELDS) if (b[key] !== undefined) next[column] = b[key];
-  for (const [column, key] of REQUIRED_FIELDS) next[column] = b[key] ?? base[column];
-  return next as unknown as EventConfigRow;
+function settingsPatch(body: EventConfigBody): EventSettingsPatch {
+  return Object.fromEntries(
+    Object.entries(SETTING_COLUMNS)
+      .map(([field, column]) => [column, body[field as keyof typeof SETTING_COLUMNS]])
+      .filter(([, value]) => value !== undefined),
+  );
 }
 
-function assertEndAfterStart(start: string | null, end: string | null, window: string) {
-  if (start !== null && end !== null && new Date(end).getTime() <= new Date(start).getTime())
+function assertEndAfterStart(start: Date | null, end: Date | null, window: string) {
+  if (start !== null && end !== null && end <= start)
     throw new BadRequestError(`${window}EndsAt must be after ${window}StartsAt`);
 }
 
-function assertVenueCoordinatesPaired(next: EventConfigRow) {
+function assertVenueCoordinatesPaired(next: EventSettings) {
   if ((next.venue_latitude === null) !== (next.venue_longitude === null))
     throw new BadRequestError("venueLatitude and venueLongitude must be set together");
 }
@@ -334,46 +273,6 @@ async function assertShirtSizesRemovable(client: Queryable, before: string[], af
   }
 }
 
-// Columns are literals, never request input.
-const EXTRA_SETTINGS: ReadonlyArray<[keyof EventConfigBody, string, string]> = [
-  ["taglineI18n", "tagline_i18n", "$1::jsonb"],
-  ["projectDraftsOpenAt", "project_drafts_open_at", "$1"],
-  ["projectSubmissionsCloseAt", "project_submissions_close_at", "$1"],
-  ["projectDraftVisibility", "project_draft_visibility", "$1"],
-  ["projectGalleryOpensAt", "project_gallery_opens_at", "$1"],
-  ["projectGalleryAudience", "project_gallery_audience", "$1"],
-  ["projectMaxTeamSize", "project_max_team_size", "$1"],
-  ["passFrontFields", "pass_front_fields", "$1::jsonb"],
-  ["projectGithubRequired", "project_github_required", "$1"],
-];
-
-async function applyExtraSettings(client: Queryable, b: EventConfigBody) {
-  for (const [key, column, placeholder] of EXTRA_SETTINGS) {
-    const value = b[key];
-    if (value === undefined) continue;
-    await client.query(`UPDATE event_config SET ${column}=${placeholder} WHERE id=1`, [
-      key === "passFrontFields" ? JSON.stringify(value) : value,
-    ]);
-  }
-}
-
-export async function readConfig(db: Queryable = pool): Promise<EventConfigRow> {
-  const { rows } = await db.query(
-    `SELECT event_key, name, tagline, tagline_i18n, timezone, event_starts_at, event_ends_at,
-            hacking_starts_at, hacking_ends_at,
-            show_start_countdown,
-            presence_auto_entry_at, presence_certainty_window_minutes,
-            venue_name, venue_latitude, venue_longitude,
-            wifi_ssid, wifi_password,
-            pass_front_fields, pass_back_fields, pass_field_labels, pass_field_visibility,
-            require_sponsor_shirt_size, require_sponsor_dietary,
-            require_staff_shirt_size, require_staff_dietary, shirt_sizes,
-            meal_plan_cutoff_hours, project_drafts_open_at,project_submissions_close_at,project_draft_visibility,project_gallery_opens_at,project_gallery_audience,project_max_team_size,project_github_required
-       FROM event_config WHERE id = 1`,
-  );
-  return rows[0] ?? DEFAULTS;
-}
-
 /** H39: owned by the queue module. */
 export async function readJudgingWindow(db: Queryable = pool): Promise<{
   judging_starts_at: string | null;
@@ -389,7 +288,7 @@ export async function readJudgingWindow(db: Queryable = pool): Promise<{
 }
 
 function toPublic(
-  row: EventConfigRow,
+  row: EventSettings,
   judging: { judging_starts_at: string | null; judging_ends_at: string | null },
 ) {
   return {
@@ -432,7 +331,7 @@ function toPublic(
 
 /** H42: Wi-Fi credentials are deliberately absent from /api/public/event. */
 function toAdmin(
-  row: EventConfigRow,
+  row: EventSettings,
   judging: { judging_starts_at: string | null; judging_ends_at: string | null },
   eventReminder: EventReminder | null = null,
 ) {
@@ -458,13 +357,8 @@ function isKnownTimeZone(timeZone: string): boolean {
   }
 }
 
-/** H45, H52 */
-export async function lockEventConfig(client: Queryable): Promise<void> {
-  await client.query("SELECT pg_advisory_xact_lock(603, 1)");
-}
-
 /** H49: a different plain `tagline` replaces the translations, which would otherwise hide it. */
-function withTaglineMirror(input: EventConfigBody, current: EventConfigRow): EventConfigBody {
+function withTaglineMirror(input: EventConfigBody, current: EventSettings): EventConfigBody {
   if (input.taglineI18n) {
     const { text, translations } = mirrorTranslations(input.taglineI18n);
     return { ...input, tagline: text, taglineI18n: translations };
@@ -482,11 +376,11 @@ export async function saveEventConfig(
   input: EventConfigBody,
 ) {
   // H45/H52: serialize edits, including first-save scheduling.
-  await lockEventConfig(client);
-  const current = await readConfig(client);
+  await lockEventSettings(client);
+  const current = await readEventSettings(client, "current");
   const reminderBefore = await readEventReminder(client);
-  // A key change activates the target edition first: activation replaces the live row, so edits
-  // must apply onto the target. `current` stays the pre-change state for audit and wallet diff.
+  // A key change activates the target edition first: edits must apply onto
+  // the target's own settings. `current` stays the pre-change state for audit and wallet diff.
   if (input.eventKey !== undefined && input.eventKey !== current.event_key) {
     if (current.event_key !== "default" && input.eventKey === "default") {
       throw new BadRequestError("The legacy default event key cannot be reused");
@@ -497,96 +391,21 @@ export async function saveEventConfig(
   }
   const base =
     input.eventKey !== undefined && input.eventKey !== current.event_key
-      ? await readConfig(client)
+      ? await readEventSettings(client, "current")
       : current;
   const b = withTaglineMirror(input, base);
-  const next = applyConfigPatch(base, b);
+  const patch = settingsPatch(b);
+  const next = { ...base, ...patch };
   assertEndAfterStart(next.hacking_starts_at, next.hacking_ends_at, "hacking");
   await assertShirtSizesRemovable(client, base.shirt_sizes, next.shirt_sizes);
   assertEndAfterStart(next.event_starts_at, next.event_ends_at, "event");
   assertVenueCoordinatesPaired(next);
-  const { rows } = await client.query(
-    `INSERT INTO event_config
-      (id, name, tagline, timezone, event_starts_at, event_ends_at,
-       hacking_starts_at, hacking_ends_at,
-       show_start_countdown,
-       presence_auto_entry_at, presence_certainty_window_minutes,
-       venue_name, venue_latitude, venue_longitude,
-       wifi_ssid, wifi_password,
-       pass_back_fields, pass_field_labels, pass_field_visibility,
-       require_sponsor_shirt_size, require_sponsor_dietary,
-       require_staff_shirt_size, require_staff_dietary, shirt_sizes,
-       meal_plan_cutoff_hours, event_key)
-   VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17::jsonb, $18::jsonb, $19, $20, $21, $22, $23, $24, $25)
-   ON CONFLICT (id) DO UPDATE
-      SET name = EXCLUDED.name, tagline = EXCLUDED.tagline, timezone = EXCLUDED.timezone,
-          event_starts_at = EXCLUDED.event_starts_at,
-          event_ends_at = EXCLUDED.event_ends_at,
-          hacking_starts_at = EXCLUDED.hacking_starts_at,
-          hacking_ends_at = EXCLUDED.hacking_ends_at,
-          show_start_countdown = EXCLUDED.show_start_countdown,
-          presence_auto_entry_at = EXCLUDED.presence_auto_entry_at,
-          presence_certainty_window_minutes = EXCLUDED.presence_certainty_window_minutes,
-          venue_name = EXCLUDED.venue_name,
-          venue_latitude = EXCLUDED.venue_latitude,
-          venue_longitude = EXCLUDED.venue_longitude,
-          wifi_ssid = EXCLUDED.wifi_ssid,
-          wifi_password = EXCLUDED.wifi_password,
-          pass_back_fields = EXCLUDED.pass_back_fields,
-          pass_field_labels = EXCLUDED.pass_field_labels,
-          pass_field_visibility = EXCLUDED.pass_field_visibility,
-          require_sponsor_shirt_size = EXCLUDED.require_sponsor_shirt_size,
-          require_sponsor_dietary = EXCLUDED.require_sponsor_dietary,
-          require_staff_shirt_size = EXCLUDED.require_staff_shirt_size,
-          require_staff_dietary = EXCLUDED.require_staff_dietary,
-          shirt_sizes = EXCLUDED.shirt_sizes,
-          meal_plan_cutoff_hours = EXCLUDED.meal_plan_cutoff_hours
-   RETURNING name, tagline, timezone, event_starts_at, event_ends_at,
-             hacking_starts_at, hacking_ends_at,
-             show_start_countdown,
-             presence_auto_entry_at, presence_certainty_window_minutes,
-             venue_name, venue_latitude, venue_longitude,
-             wifi_ssid, wifi_password,
-             pass_back_fields, pass_field_labels, pass_field_visibility,
-             require_sponsor_shirt_size, require_sponsor_dietary,
-             require_staff_shirt_size, require_staff_dietary, shirt_sizes,
-             meal_plan_cutoff_hours`,
-    [
-      next.name,
-      next.tagline,
-      next.timezone,
-      next.event_starts_at,
-      next.event_ends_at,
-      next.hacking_starts_at,
-      next.hacking_ends_at,
-      next.show_start_countdown,
-      next.presence_auto_entry_at,
-      next.presence_certainty_window_minutes,
-      next.venue_name,
-      next.venue_latitude,
-      next.venue_longitude,
-      next.wifi_ssid,
-      next.wifi_password,
-      JSON.stringify(next.pass_back_fields),
-      JSON.stringify(next.pass_field_labels),
-      JSON.stringify(next.pass_field_visibility),
-      next.require_sponsor_shirt_size,
-      next.require_sponsor_dietary,
-      next.require_staff_shirt_size,
-      next.require_staff_dietary,
-      next.shirt_sizes,
-      next.meal_plan_cutoff_hours,
-      // The column default is the request-scoped edition, which was just left behind.
-      next.event_key,
-    ],
-  );
-  await applyExtraSettings(client, b);
-  const phaseCheck = await client.query(
-    `SELECT COALESCE(project_submissions_close_at,hacking_ends_at) < COALESCE(project_drafts_open_at,hacking_starts_at) AS invalid FROM event_config WHERE id=1`,
-  );
-  if (phaseCheck.rows[0]?.invalid)
+  const draftsOpenAt = next.project_drafts_open_at ?? next.hacking_starts_at;
+  const submissionsCloseAt = next.project_submissions_close_at ?? next.hacking_ends_at;
+  if (draftsOpenAt && submissionsCloseAt && submissionsCloseAt < draftsOpenAt)
     throw new BadRequestError("Project submission close must follow draft opening");
-  rows[0] = await readConfig(client);
+  await saveEventSettings(client, patch);
+  const row = await readEventSettings(client, "current");
   if (b.eventReminderScheduledAt !== undefined)
     await saveEventReminder(client, actorId, b.eventReminderScheduledAt);
   const reminder = await readEventReminder(client);
@@ -600,25 +419,25 @@ export async function saveEventConfig(
     before: toAdmin(current, judging, reminderBefore),
     // The Wi-Fi password is a credential: audit only that it changed.
     after: {
-      ...toAdmin(rows[0], judging, reminder),
-      wifiPassword: rows[0].wifi_password ? "***" : null,
+      ...toAdmin(row, judging, reminder),
+      wifiPassword: row.wifi_password ? "***" : null,
     },
   });
 
-  return { current, row: rows[0], judging, reminder };
+  return { current, row, judging, reminder };
 }
 
 export const eventTexts: LocalizedContentSource = {
   type: "event",
   currentEditionOnly: true,
   async list(db) {
-    const { name, tagline_i18n } = await readConfig(db);
+    const { name, tagline_i18n } = await readEventSettings(db, "current");
     return tagline_i18n ? [{ id: "1", label: name ?? "", content: { tagline: tagline_i18n } }] : [];
   },
   async edit(actorId, _id, change) {
     const saved = await withTransaction(async (client) => {
-      await lockEventConfig(client);
-      const { tagline_i18n } = await readConfig(client);
+      await lockEventSettings(client);
+      const { tagline_i18n } = await readEventSettings(client, "current");
       const next = change({ tagline: tagline_i18n });
       return saveEventConfig(client, actorId, { taglineI18n: i18nTextSchema.parse(next.tagline) });
     });
@@ -650,7 +469,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
     },
     () =>
       sharedCache("content", "event-public", 15, async () =>
-        toPublic(await readConfig(), await readJudgingWindow()),
+        toPublic(await readEventSettings(pool, "current"), await readJudgingWindow()),
       ),
   );
 
@@ -667,7 +486,11 @@ export function registerEventRoutes(app: FastifyInstance): void {
       },
     },
     async () =>
-      toAdmin(await readConfig(), await readJudgingWindow(), await readEventReminder(pool)),
+      toAdmin(
+        await readEventSettings(pool, "current"),
+        await readJudgingWindow(),
+        await readEventReminder(pool),
+      ),
   );
 
   r.put(

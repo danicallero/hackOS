@@ -17,6 +17,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
     repoId: 1,
     challengeTitle: "Open source",
     repoName: "Rover",
+    readAt: Date.now(),
   };
   switch (step) {
     case "waiting":

@@ -9,7 +9,7 @@ import {
 } from "@hackos/shared/onboarding";
 import { pool, type Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { currentEventKey } from "../../lib/event-context.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { attendanceKind, hasAcceptedApplication } from "../access/attendance.js";
 import { offeredRsvps } from "../rsvps/service.js";
 
@@ -74,18 +74,7 @@ async function loadStepStates(db: Queryable, userId: number, eventKey: string) {
 }
 
 export async function readOnboarding(db: Queryable = pool, userId: number) {
-  const { rows: configs } = await db.query<{
-    event_key: string;
-    onboarding_revision: number;
-    onboarding_config: OnboardingConfig;
-  }>("SELECT event_key,onboarding_revision,onboarding_config FROM event_config WHERE id=1");
-  // `event_config` holds the current edition's settings; step states are per viewed edition.
-  const event = {
-    onboarding_revision: 1,
-    onboarding_config: {} as OnboardingConfig,
-    ...configs[0],
-    event_key: await currentEventKey(db),
-  };
+  const event = await readEventSettings(db, "viewed");
   const kind = await attendanceKind(db, userId);
   const eligible = await userHasCapability(
     createAuthorizationContext(userId, db),

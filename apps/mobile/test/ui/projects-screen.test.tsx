@@ -626,7 +626,26 @@ it("names four teammates in full and counts the rest (H18, #1882)", async () => 
   );
   const team = screen.getByText("Iria, Xoel, Julia, Leo +2");
   expect(team.props.numberOfLines).toBeUndefined();
-  expect(screen.getByLabelText(names.join(", "))).toBeTruthy();
+  expect(screen.getByLabelText(`projectTeam: ${names.join(", ")}`)).toBeTruthy();
+});
+it("lists only the members whose public profile shares a name (H18)", async () => {
+  const withNames = (...names: (string | null)[]) => (
+    <ProjectReadView
+      project={{
+        ...project,
+        members: names.map((name, index) => ({ userId: index + 1, name, status: "active" })),
+      }}
+    />
+  );
+  const view = await renderMobile(withNames(null, null, null, null, "Iria"));
+  expect(screen.getByText("Iria +1")).toBeTruthy();
+  expect(screen.getByText("projectTeam")).toBeTruthy();
+  expect(screen.queryByText(/\?/)).toBeNull();
+  await view.unmount();
+
+  await renderMobile(withNames(null, null));
+  expect(screen.getByLabelText("projectTeam")).toBeTruthy();
+  expect(screen.queryByText("projectTeam")).toBeNull();
 });
 it("offers no report on the team's own project (H18)", async () => {
   await renderMobile(<ProjectReadView project={{ ...project, isMember: true }} />);
@@ -1623,6 +1642,7 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
   const { ProjectRow } = require("@/components/project-ui");
   const { queuePlaceOf } = require("@/lib/projects");
   const t = (key: string, vars?: Record<string, string>) => vars?.room ?? key;
+  const at = { now: 0, clock: String };
   const view = await renderMobile(
     <ProjectRow
       name="Atlas"
@@ -1633,13 +1653,13 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
           id: 1,
           title: "FOSS",
           label: "Door 2.4",
-          place: queuePlaceOf({ status: "called", room: { name: "2.4" } }, t),
+          place: queuePlaceOf({ status: "called", room: { name: "2.4" } }, at, t),
         },
         {
           id: 2,
           title: "Space",
           label: "Position 2, ~20 min",
-          place: queuePlaceOf({ status: "waiting", position: 2, etaMinutes: 20 }, t),
+          place: queuePlaceOf({ status: "waiting", position: 2, etaMinutes: 20, readAt: 0 }, at, t),
         },
       ]}
       onPress={() => {}}

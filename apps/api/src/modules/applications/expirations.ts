@@ -27,7 +27,7 @@ export async function expireDueConfirmations(): Promise<{ expired: number }> {
          AND a.event_key = current_edition()
          AND r.decision_sent_at IS NOT NULL
          AND r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) < now()
-         AND u.account_state = 'active' AND u.anonymized_at IS NULL
+         AND u.account_state = 'active'
          AND u.is_test_account = false
        ORDER BY u.id, r.id`,
     );
@@ -36,7 +36,7 @@ export async function expireDueConfirmations(): Promise<{ expired: number }> {
     const userIds = [...new Set(candidates.map((candidate) => candidate.user_id))];
     const { rows: users } = await client.query<{ id: number }>(
       `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'
-        AND anonymized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED`,
+        ORDER BY id FOR UPDATE SKIP LOCKED`,
       [userIds],
     );
     if (users.length === 0) return { expired: 0 };

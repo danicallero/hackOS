@@ -131,7 +131,7 @@ starting its new replica before draining the old one.
   HTTP ingress, but its NAT egress reaches Expo Push, mail and APNs.
 - **What it does:** repeatable BullMQ ticks drain DB-backed tables, while
   event-driven jobs carry explicit payloads for request-started work such as
-  account-removal cleanup, meal scans, wallet sync and queue invalidations —
+  account-removal cleanup, wallet sync and queue invalidations —
   see [`background-workers.md`](./background-workers.md). Domain state remains
   authoritative in Postgres; the event-driven jobs own their own idempotency
   and retry policy, while BullMQ provides the dispatch and repeatable timing.

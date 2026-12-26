@@ -1,9 +1,11 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { useEffect } from "react";
 import type { AskedActivity, Member } from "@/components/logistics/rsvp-matrix";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { loadAllPages } from "@/lib/load-all-pages";
 import type { RsvpSummary } from "@/lib/rsvp";
+import { subscribeServerStateLanguage } from "@/lib/server-state";
 import type { Person } from "./people";
 
 export type AskedPerson = Person & Member;
@@ -29,13 +31,21 @@ async function loadAskedPeople(signal?: AbortSignal): Promise<AskedPeople> {
 }
 
 /** logistics:stats */
-export const useAskedPeople = (enabled: boolean) =>
-  useLiveQuery(
+export function useAskedPeople(enabled: boolean) {
+  const query = useLiveQuery(
     loadAskedPeople,
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_RSVP_UPDATED],
     { enabled, resourceKey: ["logistics", "rsvp-people"] },
   );
+  const { refetch } = query;
+  // H50: the API names the activities in the account's language.
+  useEffect(
+    () => (enabled ? subscribeServerStateLanguage(() => void refetch()) : undefined),
+    [enabled, refetch],
+  );
+  return query;
+}
 
 /** Activities that ask for attendance and reach nobody, which no person's answers reveal. */
 export const activitiesAskingNobody = (

@@ -8,7 +8,8 @@ are next in the queue?
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
-Event-wide judging hours belong to Event settings → Dates and times.
+Event-wide judging hours belong to Event settings → Dates and times, and so does
+the [rest between rooms](#rest-between-rooms).
 
 Room configuration supports inline name, location and enterprise edits in the
 desktop table. At narrow widths, each row shows the room name and actions,
@@ -36,16 +37,43 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
+Queue administrators can also pause or resume every room of the edition at once,
+from **More actions** on the All rooms overview tab. The confirmation says how many
+rooms change; rooms already in that state are left alone and get no audit record.
+Each room behaves as when it is paused or resumed alone: a team inside finishes,
+called teams go back to the top of their queue in the order they were called, also
+when several rooms share the queue, and resuming refills the waiting areas. All
+the rooms change in one transaction or none does.
+
+**Export** has **All queues**, one CSV to print in case the system goes down (H40).
+It has one row per team and queue, with the room, position, project, status and
+estimated call time in the event's time zone. A waiting team shows every room that
+may call it; a team in two queues has two rows, and a shared queue (H46) lists it
+once. Only waiting teams have a call time. It needs `judging:export` plus `queue:admin` or `projects:read`; a judge
+without those only exports their own challenges. It has no team members, like the
+export of one challenge.
+
 Each room lane contains the room name, its queue name, the **At the door**
 waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
 intentionally omitted from this operational view.
 
-Waiting capacity has two homes (H46). A challenge's own capacity is its default,
-set on the challenge page. A queue with several challenges has one limit on its
-page: saving it writes that value to every challenge of the queue and to each
-room serving it, so a later split keeps it. A queue admin changes one room's
-capacity with the pencil beside **At the door** in the judging desk.
+Each queue has one waiting room capacity (H46), set on the queue page. A
+challenge with a queue of its own can also change it from the challenge page; in
+a shared queue the challenge page only shows it and links to the queue. When
+several rooms serve the queue, whoever can change the queue's can give one room
+its own capacity, on the queue page or with the pencil beside **At the door** in
+the judging desk: queue and sponsor administrators, and representatives of the
+company in the rooms serving its queues.
+Changing the queue's leaves that room as it is; emptying the room's on the queue
+page returns it to the queue's.
+
+The queues list and the queue page show each queue's **Presentation time** and
+**Preparation time** (H39), as configured, never as measured. The queue page
+edits both when the queue has one challenge. A shared queue applies the shortest
+presentation and the longest preparation of its challenges, so its page edits
+them in each challenge. The judging desk shows the same two times; when there is
+not enough time left, the presentation one says what it was shortened from.
 
 **Remind waiting room** stays visible on a called team row and repeats the
 original “come to room X and wait” notification without asking the team to
@@ -95,6 +123,42 @@ only blocks calling into other rooms, so Manual add keeps that room enabled.
 Completed and disqualified rows carry no occupancy warning. A blocked move
 names the room where the shared member is being evaluated (`Busy in {room}`).
 
+## The draw
+
+**Generate queues** draws the places of every queue at once (H29). Until the first
+call, the **Queues** tab shows queue administrators how it went: how many teams got the
+time they asked for, how many have little rest between two rooms and how many wait more
+than an hour and a half. The time asked for is the one each team saw, for its first
+presentation.
+
+The table gives the expected end of each queue, or its length when there is no judging
+start, also before generating the queues. Under its name, a queue says when it has no
+room, when it would end after the judging and how many rooms it would need, or when it
+ends long after the others. These are warnings and block nothing. Everything follows the
+rooms at once. If they change after the draw, the result says so and already counts the
+new ones, and it can be drawn again until the first call.
+
+**Draw again** changes every place, so it asks to confirm. It disappears with the
+first call. Teams added later go to the end. The rules are in
+[queue groups](./queue-groups.md#the-draw).
+
+**Teams choose when to present from**, in Event settings → Dates and times, holds the
+choice back until there are more projects, because the hours come from how many there
+are. Empty, teams can choose from the creation of the project.
+
+## Rest between rooms
+
+A team that has just presented is not called to another room until its rest ends
+(H30). **Rest between rooms** is set in Event settings → Dates and times, after
+the judging dates: whole minutes from 0 to 60, where 0 means no rest. It needs
+`queue:admin`, is audited, and applies from the next call.
+
+The judging desk, its search, the team lookup and the queue page show
+“Resting, 3 min left” where they give other reasons for a wait. The team can
+still be called by hand: the screen says who is resting and for how long, and
+asks to confirm. The rules are in
+[queue groups](./queue-groups.md#rest-between-rooms).
+
 ## Data contract
 
 The board consumes the live `RoomView[]` projection returned by
@@ -134,9 +198,8 @@ queue. It must be sized per room and per queue group, and must count distinct
 teams (`repo_id`), not people or challenge memberships. A project entered in
 several challenges of the same shared queue is still one team to call.
 
-For a shared queue, its optional door-buffer setting overrides the room limit
-for every room serving that queue. An empty setting leaves each room's own
-limit in effect.
+The buffer is the queue's waiting room capacity, or the room's own when it has
+one ([Waiting room capacity](queue-groups.md#waiting-room-capacity)).
 
 The operational rule is:
 
@@ -150,8 +213,8 @@ The operational rule is:
 For an initial event-day policy, treat a queue with five or fewer eligible
 teams remaining as small and use a one-team door buffer. Above five, use two.
 This threshold is an operational starting point, not a domain invariant: it
-can be tuned per shared queue from observed travel time, no-shows, and the
-average judging duration; rooms without a queue override keep their own limit.
+can be tuned per queue or per room from observed travel time, no-shows, and the
+average judging duration.
 
 The trade-off is intentional. Two teams are the safer default because one
 team can be late or unavailable while the other remains ready. One team is
@@ -257,3 +320,25 @@ Submitting asks for confirmation when a criterion has no answer, optional ones
 included, or when the presentation has not started: it lists what is missing and says
 that the team's turn ends (H36). Missing required criteria still block the button. The
 companion window does not check the start, because it reads the team's status only once.
+
+### Unsaved evaluations
+
+An answer or note stays in the judge's browser until the server confirms it, so a
+reload, a closed tab or a lost connection loses nothing (H36). `lib/review-draft.ts`
+stores one draft per person, edition and evaluation; `useReviewEdits` uses it in the
+judging desk, its companion window and `/queue/reviews/:entryId`. The demo stores nothing.
+
+- On return the edits are put back over the latest version. The desk saves them by
+  itself; the evaluation page waits for its Save button.
+- Each edit remembers what the server held when it began. If that answer is different
+  now, or the evaluation was submitted meanwhile, nothing is sent until the judge
+  chooses the latest version or their own changes. A change to another answer is not a
+  conflict. The same check runs after every lost connection.
+- An answer the form no longer accepts is not sent; the form says so and shows its text.
+- Drafts of evaluations that are not open are saved when the desk opens or the
+  connection returns. The desk lists those that cannot be saved.
+- A draft is removed when saved, when the judge leaves the evaluation page without
+  saving, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
+  An expired session keeps it for the same person.
+- With storage blocked or full the edits live in memory only, and the offline notice
+  asks to keep the form open.

@@ -57,7 +57,7 @@ export async function createWalletOperation(
       `INSERT INTO wallet_operation_passes(operation_id,pass_id)
       SELECT $1, p.id FROM wallet_passes p JOIN users u ON u.id=p.user_id
       WHERE p.status <> 'voided' AND p.event_key = current_edition()
-        AND u.account_state='active' AND u.anonymized_at IS NULL AND u.is_test_account=$2
+        AND u.account_state='active' AND u.is_test_account=$2
         AND EXISTS (SELECT 1 FROM user_event_access a WHERE a.user_id=u.id)`,
       [id, synthetic],
     );
@@ -131,7 +131,7 @@ async function closeDelivery(
 async function holderStillEligible(delivery: Delivery): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM users u JOIN user_event_access a ON a.user_id=u.id
-        WHERE u.id=$1 AND u.account_state='active' AND u.anonymized_at IS NULL`,
+        WHERE u.id=$1 AND u.account_state='active'`,
     [delivery.user_id],
   );
   return !!rowCount && delivery.status !== "voided";

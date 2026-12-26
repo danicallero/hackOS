@@ -96,7 +96,7 @@ async function lockPhotoOwner(
 ): Promise<string | null> {
   const { rows } = await db.query<{ account_state: string; photo_key: string | null }>(
     `SELECT account_state, photo_key FROM users
-      WHERE id = $1 AND anonymized_at IS NULL
+      WHERE id = $1
       FOR NO KEY UPDATE`,
     [userId],
   );
@@ -291,7 +291,7 @@ export function registerPhotoRoutes(app: FastifyInstance): void {
       const subjectId = req.params.id;
       if (!(await canSeePhoto(req, subjectId))) throw new NotFoundError("Photo not found");
       const { rows } = await pool.query<{ photo_key: string | null }>(
-        `SELECT photo_key FROM users WHERE id = $1 AND anonymized_at IS NULL`,
+        `SELECT photo_key FROM users WHERE id = $1`,
         [subjectId],
       );
       const key = rows[0]?.photo_key;
