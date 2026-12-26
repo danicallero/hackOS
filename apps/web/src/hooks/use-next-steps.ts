@@ -40,7 +40,10 @@ export function useNextSteps() {
   );
   const event = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent, { enabled: hasProject });
   const attends = me?.hasEventAccess ?? false;
-  const rsvps = useServerResource(rsvpsKey(me?.id ?? null), fetchRsvps, { enabled: attends });
+  const rsvps = useServerResource(rsvpsKey(me?.id ?? null), fetchRsvps, {
+    enabled: attends,
+    namedByAccount: true,
+  });
   const acceptedForm = applications.data?.responses.find(
     (response) => response.status === "accepted",
   )?.application_id;

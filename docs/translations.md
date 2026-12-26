@@ -5,6 +5,7 @@ reviewed and kept up to date.
 
 ## Contents
 
+- [The reader's language](#the-readers-language)
 - [Rules](#rules)
 - [Where it appears](#where-it-appears)
 - [API](#api)
@@ -13,6 +14,26 @@ reviewed and kept up to date.
 - [Translation memory](#translation-memory)
 - [Markdown](#markdown)
 - [Provider](#provider)
+
+## The reader's language
+
+- Signed in, the account decides (`users.language`), on every device and after
+  each load. It also wins over a language picked on the sign-in page.
+- Signed out, the browser decides: the `hackos-language` cookie, local storage,
+  the browser's own language and then Spanish, in that order.
+- On the web `useLanguageChoice` is the only way to change it. It shows the
+  language at once and saves it to the account; with `setLanguage` alone the old
+  one comes back on the next load. The TV follows the venue instead (H41).
+- Keep the record in state and resolve its texts on render, so a change of
+  language needs no new read. An effect that loads or clears a form must not
+  depend on `t`, or the change drops unsaved work.
+- When the API writes names in the account's language, read them with
+  `useServerResource(…, { namedByAccount: true })`.
+- Build every `Intl` object with `dateLocales`: Chrome has no Galician data and
+  would answer in the browser's language.
+
+`pnpm check:patterns` rejects a page-only `setLanguage` and translated text kept
+in state.
 
 ## Rules
 

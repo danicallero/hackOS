@@ -39,12 +39,16 @@ export function RsvpSection({ userId }: { userId: number }) {
     reload,
     refresh,
     mutate,
-  } = useServerResource(["users", userId, "rsvps"], async (signal) => {
-    const read = await api.get<{ items: StaffRsvpItem[] }>(`/api/users/${userId}/rsvps`, {
-      signal,
-    });
-    return read.items;
-  });
+  } = useServerResource(
+    ["users", userId, "rsvps"],
+    async (signal) => {
+      const read = await api.get<{ items: StaffRsvpItem[] }>(`/api/users/${userId}/rsvps`, {
+        signal,
+      });
+      return read.items;
+    },
+    { namedByAccount: true },
+  );
   const { data: activity } = useActivityPasses(userId);
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
