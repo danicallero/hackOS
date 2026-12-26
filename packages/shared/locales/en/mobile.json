@@ -574,7 +574,7 @@
   "personBadgeOptions": "Badge options",
   "noRestrictions": "No restrictions",
   "networkingOnboardingOptOut": "Opt out",
-  "networkingOnboardingOptOutEffect": "Nobody sees your profile. You can turn it on later in Account.",
+  "networkingOnboardingOptOutEffect": "Nobody sees your profile, and the project gallery doesn't show your name. You can turn it on later in Account.",
   "onboardingStepDietaryReview": "Check your food details",
   "onboardingDescDietaryReview": "What the kitchen will go by.",
   "onboardingDietaryReviewHelp": "If something is wrong, tell the organization as soon as possible so we can fix your meals.",

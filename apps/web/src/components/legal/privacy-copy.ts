@@ -5,7 +5,7 @@ export const privacyCopy: Record<Language, LegalDocumentCopy> = {
   es: {
     title: "Política de privacidad",
     description: "Política de privacidad conjunta de HackUDC y su plataforma hackOS.",
-    updatedAt: "17 de diciembre de 2026",
+    updatedAt: "26 de diciembre de 2026",
     body: `## 1. GPUL: responsable y ámbito
 
 Esta política cubre conjuntamente el tratamiento de datos de la inscripción y participación en HackUDC y el uso de su plataforma oficial hackOS, ambos gestionados por GPUL. Es una única política para el evento y la instancia de hackOS operada por GPUL.
@@ -53,6 +53,10 @@ Algunos formularios o registros de proyectos pueden pedirte que proporciones enl
 **Conservación.** Solo se muestra información de la edición activa, con los datos de conexión que ya existen en las agendas del evento. Los cambios (dejar de compartir, perder el acceso al evento, cerrar la cuenta o quitar un contacto del que la otra persona tampoco conserva el suyo) se reflejan en la pantalla en la siguiente actualización.
 
 **Límites.** La pantalla y sus datos son públicos: cualquiera puede fotografiarlos, grabarlos o copiarlos, y una copia no se puede retirar. Si quitas un contacto, la otra persona lo conserva y la conexión sigue mostrándose mientras lo conserve.
+
+### 3.5. Galería de proyectos
+
+Los proyectos enviados pueden publicarse en la galería, para el público que decida la organización. Tu nombre solo sale en tu proyecto si compartes tu perfil de networking; el apellido completo y la foto, solo si además los has elegido en ese perfil. Si dejas de compartirlo, desaparecen de la galería. Tu equipo, los jueces y la organización siguen viendo quién forma el equipo para poder hacer su trabajo.
 
 ## 4. Información común: finalidades, destinatarios y derechos
 
@@ -113,7 +117,7 @@ Para cualquier consulta sobre privacidad, escribe a [hackudc@gpul.org](mailto:ha
   gl: {
     title: "Política de privacidade",
     description: "Política de privacidade conxunta de HackUDC e a súa plataforma hackOS.",
-    updatedAt: "17 de decembro de 2026",
+    updatedAt: "26 de decembro de 2026",
     body: `## 1. GPUL: responsable e ámbito
 
 Esta política cobre conxuntamente o tratamento de datos da inscrición e participación en HackUDC e o uso da súa plataforma oficial hackOS, ambos xestionados por GPUL. É unha única política para o evento e a instancia de hackOS operada por GPUL.
@@ -161,6 +165,10 @@ Algúns formularios ou rexistros de proxectos poden pedirche que proporciones li
 **Conservación.** Só se amosa información da edición activa, cos datos de conexión que xa existen nas axendas do evento. Os cambios (deixar de compartir, perder o acceso ao evento, pechar a conta ou quitar un contacto do que a outra persoa tampouco conserva o seu) reflíctense na pantalla na seguinte actualización.
 
 **Límites.** A pantalla e os seus datos son públicos: calquera pode fotografalos, gravalos ou copialos, e unha copia non se pode retirar. Se quitas un contacto, a outra persoa consérvao e a conexión segue amosándose mentres o conserve.
+
+### 3.5. Galería de proxectos
+
+Os proxectos enviados poden publicarse na galería, para o público que decida a organización. O teu nome só sae no teu proxecto se compartes o teu perfil de networking; o apelido completo e a foto, só se ademais os escolliches nese perfil. Se deixas de compartilo, desaparecen da galería. O teu equipo, os xuíces e a organización seguen vendo quen forma o equipo para poder facer o seu traballo.
 
 ## 4. Información común: finalidades, destinatarios e dereitos
 
@@ -221,7 +229,7 @@ Para calquera consulta sobre privacidade, escribe a [hackudc@gpul.org](mailto:ha
   en: {
     title: "Privacy policy",
     description: "Joint privacy policy for HackUDC and its hackOS platform.",
-    updatedAt: "December 17, 2026",
+    updatedAt: "December 26, 2026",
     body: `## 1. GPUL: controller and scope
 
 This policy jointly covers data processing for registration and participation in HackUDC and use of its official hackOS platform, both managed by GPUL. It is one policy for the event and the hackOS instance operated by GPUL.
@@ -269,6 +277,10 @@ Some forms or project records may ask you to provide links to external websites,
 **Retention.** Only information from the active edition is shown, built from the connection data that already exists in event diaries. Changes (stopping sharing, losing event access, closing your account, or removing a contact the other person has also removed) reach the screen at its next refresh.
 
 **Limits.** The screen and its data are public: anyone can photograph, record or copy them, and a copy cannot be withdrawn. If you remove a contact, the other person keeps it and the connection stays on screen while they do.
+
+### 3.5. Project gallery
+
+Submitted projects may be published in the gallery, for the audience the organizers choose. Your name appears on your project only while you share your networking profile; your full surname and photo, only if you also chose them in that profile. If you stop sharing it, they disappear from the gallery. Your team, the judges and the organizers still see who is on the team so they can do their work.
 
 ## 4. Common information: purposes, recipients and rights
 

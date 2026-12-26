@@ -203,6 +203,8 @@ export function ProjectReadView({
   };
   const projectHero = useProjectHero(project.files);
   const state = projectStateOf(project);
+  // H18: like the web record, only members whose public profile shares their name.
+  const named = project.members.filter((member) => member.name);
   return (
     <WashInk>
       <DetailPage
@@ -280,9 +282,11 @@ export function ProjectReadView({
           readOnly
           files={project.files}
         />
-        <OpenSection title={t("projectTeam")}>
-          <ProjectMembers project={project} />
-        </OpenSection>
+        {named.length > 0 ? (
+          <OpenSection title={t("projectTeam")}>
+            <ProjectMembers project={{ ...project, members: named }} />
+          </OpenSection>
+        ) : null}
         <ChallengeStates project={project} chosen={project.challenges} />
       </DetailPage>
     </WashInk>

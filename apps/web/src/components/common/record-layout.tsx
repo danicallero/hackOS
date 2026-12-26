@@ -45,7 +45,6 @@ export function RecordLayout({
   aside,
   children,
   wide = false,
-  startsWithText = false,
   backdrop,
 }: {
   header: ReactNode;
@@ -54,8 +53,6 @@ export function RecordLayout({
   aside?: ReactNode;
   children: ReactNode;
   wide?: boolean;
-  /** The main column opens with plain text instead of a control or a section heading. */
-  startsWithText?: boolean;
   backdrop?: HeroBackdropProps;
 }) {
   const top = (
@@ -84,15 +81,10 @@ export function RecordLayout({
                 : "lg:grid-cols-[minmax(0,760px)_360px]"),
           )}
         >
-          {/* Levels the first 32px property row with the main column's first line: a 36px control or
-            heading, or bare text (docs/design-web.md, side-by-side columns). */}
+          {/* Levels the first 32px property row with the main column's first line, a 36px control or
+            heading (docs/design-web.md, side-by-side columns). */}
           {aside && (
-            <aside
-              className={cn(
-                "min-w-0 lg:sticky lg:top-6 lg:order-last lg:has-data-panel-heading:mt-0",
-                startsWithText ? "lg:-mt-1.5" : "lg:mt-0.5",
-              )}
-            >
+            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
               {aside}
             </aside>
           )}

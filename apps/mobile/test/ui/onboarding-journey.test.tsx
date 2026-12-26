@@ -648,7 +648,9 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("Set up my profile")).toBeTruthy();
     expect(
-      screen.getByText("Nobody sees your profile. You can turn it on later in Account."),
+      screen.getByText(
+        "Nobody sees your profile, and the project gallery doesn't show your name. You can turn it on later in Account.",
+      ),
     ).toBeTruthy();
   });
 

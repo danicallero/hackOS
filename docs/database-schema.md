@@ -59,6 +59,7 @@ longer exists.
 | Is a room paused? | `room_queue_state.is_paused` | `rooms.status`: unused, dropped in the next release (#2045). The `status` the API returns comes from `is_paused` |
 | How many teams wait at a door? | `room_queue_groups.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The columns of the same name in `challenges` and `room_queue_state`: unused, dropped in the next release (#2045) |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
+| Whose name shows in the gallery? | `user_public_profiles.directory_visible` with `consented_at` | `users.gallery_show_name`: unused, dropped in the next release (#2045) |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
 | Which company holds a slot? | `schedule.claimed_enterprise_id` | `schedule_enterprises`: companies shown on the item |
 | Did a message arrive? | `notification_outbox` | `announcements` |
@@ -222,8 +223,8 @@ erDiagram
 | `email_verification_tokens` | A one-use link sent by email. `type` says which: account or company invitation, place confirmation, removal of an unverified account | account, applications, account removal |
 | `user_invite_links` | A reusable invitation link, for staff, sponsors or participants, with the roles it gives | identity, sponsors |
 | `user_invite_link_redemptions` | One use of that link | identity |
-| `enterprise_invite_links` | An older company link. No new ones are created, but the old ones still work | identity |
-| `enterprise_invite_link_redemptions` | One use of an older link | identity |
+| `enterprise_invite_links` | Nothing: unused, dropped in the next release (#2045) | Nobody |
+| `enterprise_invite_link_redemptions` | Nothing: unused, dropped in the next release (#2045) | Nobody |
 
 ## Applications
 
@@ -277,7 +278,7 @@ erDiagram
 | `enterprise_judges` | A judge who does not represent the company | sponsors |
 | `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
 | `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
-| `sponsor_activity_versions` | A copy of the talk after each change. No screen shows it | sponsors, logistics |
+| `sponsor_activity_versions` | Nothing: unused, dropped in the next release (#2045). Changes are in `audit_log` | Nobody |
 | `sponsor_slot_settings` | How many slots each company may take in an edition | sponsors |
 | `sponsor_merch` | Something the company brings to the tote bag or the stand | sponsors |
 | `sponsor_merch_versions` | A copy after each change. It outlives the item, to restore it | sponsors |
