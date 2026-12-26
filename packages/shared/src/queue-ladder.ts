@@ -103,13 +103,12 @@ export const QUEUE_STEP_NAME = {
 /** Past this the estimate is not worth its precision: "~+3 h". */
 export const MAX_ETA_MINUTES = 180;
 
+type EtaKey = "queueAnyMoment" | "queueEtaMinutes" | "queueEtaHours" | "queueEtaHoursMinutes";
+
 /** The one wait-time format of every queue surface: ~10 min, ~1 h 20 min, ~+3 h. */
 export function formatEtaMinutes(
   minutes: number | null,
-  t: (
-    key: "queueAnyMoment" | "queueEtaMinutes" | "queueEtaHours" | "queueEtaHoursMinutes",
-    vars?: Record<string, string>,
-  ) => string,
+  t: (key: EtaKey, vars?: Record<string, string>) => string,
 ) {
   if (minutes == null) return null;
   if (minutes <= 0) return t("queueAnyMoment");
@@ -120,4 +119,13 @@ export function formatEtaMinutes(
   return remainder
     ? t("queueEtaHoursMinutes", { hours: String(hours), minutes: String(remainder) })
     : t("queueEtaHours", { hours: String(hours) });
+}
+
+/** The same wait on a line without a label: "Est. wait ~10 min", or "Any moment" alone. */
+export function formatEtaLine(
+  minutes: number | null,
+  t: (key: EtaKey | "queueEtaLine", vars?: Record<string, string>) => string,
+) {
+  const eta = formatEtaMinutes(minutes, t);
+  return eta && (minutes ?? 0) > 0 ? t("queueEtaLine", { eta }) : eta;
 }

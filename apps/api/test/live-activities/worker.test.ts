@@ -239,6 +239,37 @@ describe("queue Live Activity (H38)", () => {
     expect(apns.events()).toEqual(["start", "start"]);
   });
 
+  it("sends nothing while only the clock moves the estimate, and one update when the queue does", async () => {
+    await openJudgingWindow();
+    const { userId, entryId, challengeId, roomId } = await participantInQueue({ position: 4 });
+    const device = await registerDevice(userId);
+    const { pool } = await import("../../src/db/pool.js");
+    const { myQueueStatus } = await import("../../src/modules/queue/reads.js");
+    const presentingFor = (minutes: number) =>
+      pool.query(
+        `UPDATE queue_entries
+            SET status = 'presenting', assigned_room_id = $2, position = NULL,
+                presentation_started_at = now() - make_interval(mins => $3)
+          WHERE challenge_id = $1 AND (position = 1 OR status = 'presenting')`,
+        [challengeId, roomId, minutes],
+      );
+    await presentingFor(0);
+    await tick();
+    await setActivityToken(device.id, "activity-token");
+
+    const estimates: Array<number | null> = [];
+    for (const minutes of [1, 2, 5, 9, 20]) {
+      await presentingFor(minutes);
+      estimates.push((await myQueueStatus(userId))[0]?.etaMinutes ?? null);
+      expect(await tick()).toMatchObject({ started: 0, updated: 0 });
+    }
+    expect(estimates).toEqual([7, 6, 3, 0, 0]);
+
+    await pool.query(`UPDATE queue_entries SET position = 0 WHERE id = $1`, [entryId]);
+    expect(await tick()).toMatchObject({ updated: 1 });
+    expect(await tick()).toMatchObject({ updated: 0 });
+  });
+
   it("re-sends an unchanged queue state before iOS marks it stale", async () => {
     await openJudgingWindow();
     const { userId } = await participantInQueue();

@@ -280,7 +280,6 @@
   "queueTeamQueues": "Colas",
   "queueTeamNoQueues": "Este equipo non está en ningunha cola activa",
   "queueTeamPosition": "Posición {position}",
-  "queueTeamApproxCall": "Chamada aproximada en {minutes} min",
   "queueTeamNoEstimate": "Hora de chamada non dispoñible",
   "queueTeamMoved": "Posición do equipo actualizada.",
   "queueTeamMoveFailed": "Non se puido actualizar a posición do equipo.",

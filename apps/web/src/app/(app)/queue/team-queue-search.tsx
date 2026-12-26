@@ -1,6 +1,7 @@
 "use client";
 
 import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
+import { formatEtaLine } from "@hackos/shared/queue-ladder";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -56,8 +57,7 @@ function entriesForRoom(room: RoomView): QueueEntry[] {
 
 function etaLabel(entry: RepoChallenge, t: Translate): string | null {
   if (entry.status !== "waiting") return null;
-  if (entry.eta_minutes == null) return t("queueTeamNoEstimate");
-  return t("queueTeamApproxCall", { minutes: entry.eta_minutes });
+  return formatEtaLine(entry.eta_minutes, t) ?? t("queueTeamNoEstimate");
 }
 
 function queueStatusLabel(status: string, t: Translate): string {
