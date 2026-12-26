@@ -38,7 +38,10 @@ export function PageHeader({
   reserveNavigation = true,
 }: {
   context?: React.ReactNode;
-  /** Never a page action; the only control it may hold is a menu that edits that image. */
+  /**
+   * Its picture takes `size-header-mark`. Never a page action; the only control it may hold is a
+   * menu that edits that image.
+   */
   leading?: React.ReactNode;
   title: string;
   tabTitle?: string;
@@ -124,7 +127,7 @@ export function PageHeader({
       {backRow && (
         <div
           className={cn(
-            "flex min-h-control items-center",
+            "flex min-h-control items-center md:min-h-header-mark",
             reserveNavigation && "max-md:pl-(--shell-trigger-room)",
           )}
         >
@@ -140,19 +143,26 @@ export function PageHeader({
         )}
       >
         {/* docs/ui-standard.md §1 */}
-        {leading && <div className={cn("shrink-0")}>{leading}</div>}
+        {leading && (
+          <div data-slot="header-mark" className="shrink-0">
+            {leading}
+          </div>
+        )}
         <div
           className={cn(
-            "min-w-0 md:space-y-1",
-            leading ? "space-y-1" : "max-md:contents",
+            "min-w-0",
+            // Centred while the text is no taller than the picture; a title that wraps starts at its top.
+            leading
+              ? "flex min-h-header-mark flex-col justify-center"
+              : "max-md:contents md:space-y-1",
             backRow && "max-md:flex-1",
           )}
         >
           <div
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
-              reserveNavigation && "max-md:min-h-control",
-              "md:min-h-control",
+              !leading && reserveNavigation && "max-md:min-h-control",
+              !leading && "md:min-h-control",
               !leading && "max-md:min-w-0 max-md:flex-1",
               !leading && reserveNavigation && "max-md:pl-(--shell-trigger-room)",
             )}
@@ -224,6 +234,7 @@ export function PageHeader({
         <ActionGroup
           className={cn(
             "empty:hidden shrink-0 max-md:group-data-stacked/title:basis-full md:justify-end",
+            leading && "md:min-h-header-mark",
             backRow && "max-md:justify-end",
           )}
         >

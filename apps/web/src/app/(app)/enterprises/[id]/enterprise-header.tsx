@@ -82,7 +82,7 @@ export function EnterpriseHeader({
               name={enterprise.name}
               logoUrl={enterprise.logo_url}
               logoNegativeUrl={enterprise.logo_negative_url}
-              size="large"
+              size="header"
             />
             <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
               <CameraIcon aria-hidden="true" className="size-3" />

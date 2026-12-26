@@ -57,6 +57,10 @@ Common to all:
   side panels and whole-screen cards (16 below 640 px). The header, body and footer
   of an overlay share one edge.
 - Title row 36 px. The way back is an arrow at the start of the title row.
+- A record's picture, logo or initial in `PageHeader` has one size, `size-header-mark`
+  (50 px): the title's line plus the line under it. The text is centred beside it, with or
+  without that second line, and so are the arrow and the actions from 768 px. A title that
+  wraps starts at the picture's top. `e2e/browser/record-header.spec.ts` measures it.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:
   actions never get a row of their own there.

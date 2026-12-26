@@ -15,12 +15,16 @@ export function CompanyMark({
   logoUrl: string | null | undefined;
   logoNegativeUrl?: string | null;
   compact?: boolean;
-  size?: "default" | "large";
+  /** `header`: the picture of a `PageHeader`. */
+  size?: "default" | "header";
   className?: string;
 }) {
   const initialsMark = (
     <span
-      className={cn("font-medium text-muted-foreground", size === "large" ? "text-2xl" : "text-xs")}
+      className={cn(
+        "font-medium text-muted-foreground",
+        size === "header" ? "text-base" : "text-xs",
+      )}
     >
       {initials(name)}
     </span>
@@ -30,7 +34,7 @@ export function CompanyMark({
       aria-hidden="true"
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-surface bg-print p-1 dark:bg-card",
-        size === "large" ? "size-20 p-2 sm:size-24" : compact ? "size-7" : "size-10",
+        size === "header" ? "size-header-mark" : compact ? "size-7" : "size-10",
         className,
       )}
     >
