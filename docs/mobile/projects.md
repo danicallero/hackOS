@@ -235,8 +235,8 @@ do; a push says when the team is close; the real row with its position, estimate
 possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
 until the team must go up to the door, not until it presents, since the door can add 5 to 10
 minutes; an average that changes with each room's pace; one room means that room, several mean
-any of them), Get ready (soon, not necessarily next: prepare the demo and services), Go to the
-door (the real card; wait outside, possibly 5 to 10 minutes; do not knock or enter, keep quiet;
+any of them), Get ready (soon, not necessarily next: get together and prepare the demo), Go to the
+door (the real card; wait outside, maybe with other teams; do not knock or enter, keep quiet;
 several teams can wait at one door, and a team waiting at one is not called into another
 challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
 push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample

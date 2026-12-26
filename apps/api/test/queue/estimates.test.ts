@@ -20,7 +20,7 @@ import {
 const getApp = useTestApp();
 
 beforeEach(async () => {
-  await judgingWindow(null, null);
+  await judgingWindow(-60, null);
 });
 
 async function judgingWindow(startsInMinutes: number | null, endsInMinutes: number | null) {
@@ -117,6 +117,7 @@ describe("before judging starts", () => {
   });
 
   it("keeps one full slot before the first call when no start time is set", async () => {
+    await judgingWindow(null, null);
     const one = await queueOf({ teams: 3, capacity: 2, paused: true });
     expect(await waits(one.rooms[0]!)).toEqual([10, 20, 30]);
     expect(await minutesToFinish(one.rooms[0]!)).toBe(30);
@@ -131,6 +132,7 @@ describe("before judging starts", () => {
   });
 
   it("ignores calls of an earlier day or before the start time", async () => {
+    await judgingWindow(null, null);
     const { rooms, teams } = await queueOf({ teams: 5, rooms: 2, paused: true });
     await put(teams[0]!, "completed", rooms[0]!, 8);
     await pool.query(`UPDATE queue_history SET created_at = now() - interval '2 days'`);

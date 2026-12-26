@@ -41,6 +41,7 @@ import {
   winsOf,
 } from "@/lib/projects";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useQueueChanges } from "@/lib/use-queue-changes";
 import { useWaitClock } from "@/lib/use-wait-clock";
 import { colors, space } from "@/theme";
 
@@ -119,6 +120,7 @@ export function MyProjectsScreen() {
       return subscribeToCategory("queue", () => void load());
     }, [load]),
   );
+  useQueueChanges(loadQueue);
   const glassAvailable = isRealLiquidGlassAvailable();
   const openInvites = useCallback(() => router.push("/queue/invites"), [router]);
   const openGallery = useCallback(() => router.push("/projects/gallery"), [router]);
@@ -183,7 +185,12 @@ export function MyProjectsScreen() {
         won={won}
       />
     );
-    const mine = won ? [] : queueBriefFor(queue, project.id).filter(isInQueue);
+    // H38: until the judging starts there is no place, so the challenge stays with the others.
+    const mine = won
+      ? []
+      : queueBriefFor(queue, project.id).filter(
+          (entry) => isInQueue(entry) && (entry.status !== "waiting" || entry.position != null),
+        );
     const queues = mine.map((entry) => {
       const place = { ...entry, room: entry.room && resolveRoom(entry.room, language) };
       return {

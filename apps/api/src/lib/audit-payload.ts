@@ -204,6 +204,10 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   university_degree: ["name"],
   food_intolerance: ["label"],
   role: ["name"],
+  edition: ["name"],
+  help_topic: ["name", "names"],
+  queue_group: ["display_name", "displayName"],
+  sponsor_activity: ["title", "title_i18n"],
 };
 const PRIVATE_CONTENT_KEY =
   /password|secret|token|credential|email|phone|dni|notes?|answers|responses|serial|badge|device|storage/i;
