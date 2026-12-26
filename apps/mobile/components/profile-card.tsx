@@ -4,19 +4,22 @@ import { Text, View } from "react-native";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
 import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
-import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts";
-import { DetailRow, VisibilityToggle } from "@/components/profile-parts";
+import {
+  DetailRow,
+  HeadlineField,
+  PROFILE_ROW_INSET,
+  ProfileFieldRow,
+  VisibilityToggle,
+} from "@/components/profile-parts";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RevealView } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { DirectoryEntry } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
-
-const ROW_ICON_INSET = 52;
 
 const PROJECT_KINDS: { kind: "project"; one: MessageKey; many: MessageKey }[] = [
   { kind: "project", one: "directoryProject", many: "directoryProjects" },
@@ -119,32 +122,13 @@ export function ProfileCard({
   const rows: ReactNode[] = [];
   if (edit) {
     rows.push(
-      <DetailRow
+      <ProfileFieldRow
         key="location"
         icon="mappin"
-        label={t("publicProfileLocation")}
-        value={locationNote ?? ""}
-        valueNode={
-          <>
-            <InkTextInput
-              accessibilityLabel={t("publicProfileLocation")}
-              accessibilityHint={t("networkingLocationHint")}
-              maxLength={edit.locationMax}
-              onChangeText={edit.onLocationNote}
-              placeholder={t("publicProfileLocationPlaceholder")}
-              style={{
-                color: ink.label,
-                fontSize: type.callout.fontSize,
-                lineHeight: 22,
-                padding: 0,
-              }}
-              value={edit.locationNote}
-            />
-            <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-              {t("networkingLocationHint")}
-            </Text>
-          </>
-        }
+        name={t("publicProfileLocation")}
+        value={edit.locationNote}
+        maxLength={edit.locationMax}
+        onChangeText={edit.onLocationNote}
       />,
     );
   }
@@ -240,31 +224,12 @@ export function ProfileCard({
           </View>
         )}
         {edit ? (
-          <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
-            <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
-              {t(edit.participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
-            </Text>
-            <InkTextInput
-              accessibilityLabel={t(
-                edit.participant ? "publicProfileHeadline" : "publicProfileHeadlineWork",
-              )}
-              maxLength={edit.headlineMax}
-              onChangeText={edit.onHeadline}
-              placeholder={t(
-                edit.participant
-                  ? "publicProfileHeadlinePlaceholder"
-                  : "networkingHeadlineWorkPlaceholder",
-              )}
-              style={{
-                color: ink.label,
-                fontSize: type.callout.fontSize,
-                lineHeight: 21,
-                minWidth: 160,
-                textAlign: "center",
-              }}
-              value={edit.headline}
-            />
-          </View>
+          <HeadlineField
+            name={t("publicProfileHeadlineWork")}
+            value={edit.headline}
+            maxLength={edit.headlineMax}
+            onChangeText={edit.onHeadline}
+          />
         ) : headline && !pageHeader ? (
           <Text
             selectable
@@ -325,22 +290,14 @@ export function ProfileCard({
 
       {edit ? (
         <Section>
-          <InkTextInput
-            accessibilityLabel={t("networkingBio")}
-            maxLength={edit.bioMax}
-            multiline
-            onChangeText={edit.onBio}
-            placeholder={t("networkingBio")}
-            style={{
-              color: ink.label,
-              fontSize: type.callout.fontSize,
-              lineHeight: 23,
-              minHeight: 96,
-              paddingHorizontal: 16,
-              paddingVertical: 14,
-              textAlignVertical: "top",
-            }}
+          <ProfileFieldRow
+            icon="pencil"
+            name={t("networkingBio")}
+            prompt={t("networkingBioPrompt")}
             value={edit.bio}
+            maxLength={edit.bioMax}
+            onChangeText={edit.onBio}
+            paragraphs
           />
         </Section>
       ) : bio && pageHeader ? (
@@ -408,7 +365,7 @@ export function ProfileCard({
         <Section>
           {rows.map((row, index) => (
             <View key={(row as { key: string }).key}>
-              {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
+              {index > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
               {row}
             </View>
           ))}

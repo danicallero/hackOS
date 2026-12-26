@@ -77,20 +77,20 @@ the app, so the X or a drag only closes. Saves run one after another (`lib/netwo
 and an answer never overwrites what was typed meanwhile. A failed save keeps the edits and
 offers Retry; a link that is invalid or repeated is marked on its row and left out, without
 holding back the rest. While a CV or photo uploads, saving and closing wait for it. A glass panel docked at the bottom, as wide as the cards, holds the
-"Share my profile" switch with a line saying whether it is shared, "More info" (a glass card: wristband scanning, being a
+"Share my profile" switch with its state (Shared or Not shared) right beside it, also part of
+the switch's name, and "More info" (a glass card: wristband scanning, being a
 dot in the connections graph on public screens, which can be photographed, and
-turning sharing off) and
-"Preview", which opens the pending card in the very screen a scan opens
-(`PersonProfileScreen` with `preview`; nothing there writes). The switch is the only
+turning sharing off). "View", opposite the close button,
+opens the pending card in the very screen a scan opens
+(`PersonProfileScreen` with `preview`; nothing there writes), shared or not. The switch is the only
 decision and applies at once: turning it on first asks for confirmation with the full notice
 (#934, #935), turning it off never asks, and a failure puts it back. Onboarding opens the same
 screen: closing it shared completes the step, and closing it unshared comes back with "Opt out"
 chosen, so Continue goes on.
 
-The card keeps its layout and is edited in place: headline under the name,
-bio and where-to-find-you as inputs (headline and location carry a visible
-label and an example, the location also a line saying it is optional and what
-it is for; same wording as web), the account photo through
+The card keeps its layout and is edited in place, with no visible labels: headline under the
+name, bio and where-to-find-you ([`design-mobile.md`](../design-mobile.md), "Fields without a
+label"), the account photo through
 `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
 stored by the upload itself (`?showOnProfile=true`), while the other edits stay
 a draft and Save waits for the upload; the Account avatar never changes it

@@ -6,6 +6,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { constantTimeEqual, makeSignature } from "better-auth/crypto";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import { trimmedNames } from "../../lib/person-name.js";
 import { enqueueAuthEmail } from "./outbox.js";
 import { valkeyRateLimitStorage } from "./rate-limit-storage.js";
 
@@ -136,6 +137,12 @@ export const auth = betterAuth({
   database: pool,
   trustedOrigins,
   databaseHooks: {
+    user: {
+      create: {
+        // H1: phone keyboards leave a space after a suggested name.
+        before: async (user) => ({ data: { ...user, ...trimmedNames(user) } }),
+      },
+    },
     session: {
       create: {
         before: async (session) => {

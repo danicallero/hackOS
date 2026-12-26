@@ -505,11 +505,21 @@ export default function NetworkingProfileScreen() {
     );
   }
 
+  const sharingState = t(profile?.directoryVisible ? "networkingShared" : "networkingNotShared");
   const shareBand = Math.max(space.lg, insets.bottom) + SHARE_PANEL_ROOM;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <RisingFormCard dirty={held} onClosed={leave}>
         <FormCard
+          action={
+            profile && draft
+              ? {
+                  label: t("networkingPreview"),
+                  accessibilityLabel: t("networkingPreviewOpen"),
+                  onPress: () => setPreviewing(true),
+                }
+              : undefined
+          }
           ambient={
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <ActivityBackdrop dark type="workshop" vivid />
@@ -555,38 +565,18 @@ export default function NetworkingProfileScreen() {
                     <TitleLine
                       style={{ flex: 1 }}
                       trailing={
-                        <PressableFeedback
-                          accessibilityRole="button"
-                          feedback="opacity"
-                          haptic="light"
-                          hitSlop={10}
-                          onPress={() => setPreviewing(true)}
-                          style={{
-                            justifyContent: "center",
-                            minHeight: 44,
-                            paddingHorizontal: space.xs,
-                          }}
+                        // The switch beside it says the same in its name.
+                        <Text
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          style={{ ...type.footnote, color: colors.onBackdropSecondary }}
                         >
-                          <Text
-                            style={{
-                              ...type.footnote,
-                              color: colors.onBackdrop,
-                              fontWeight: "600",
-                            }}
-                          >
-                            {t("networkingPreview")}
-                          </Text>
-                        </PressableFeedback>
+                          {sharingState}
+                        </Text>
                       }
                     >
                       <Text style={{ ...type.body, color: colors.onBackdrop }}>
                         {t("publicProfileVisible")}
-                      </Text>
-                      <Text
-                        accessibilityLiveRegion="polite"
-                        style={{ ...type.footnote, color: colors.onBackdropSecondary }}
-                      >
-                        {t(profile.directoryVisible ? "networkingShared" : "networkingNotShared")}
                       </Text>
                       <PressableFeedback
                         accessibilityRole="button"
@@ -609,7 +599,7 @@ export default function NetworkingProfileScreen() {
                       </PressableFeedback>
                     </TitleLine>
                     <AppSwitch
-                      accessibilityLabel={t("publicProfileVisible")}
+                      accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
                       value={Boolean(draft.directoryVisible)}
                       disabled={uploading}
                       onValueChange={changeSharing}

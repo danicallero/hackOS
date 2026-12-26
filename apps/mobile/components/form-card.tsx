@@ -7,13 +7,14 @@ import { ErrorToastHost } from "@/components/error-toast-host";
 import { BACKDROP_INK, HeaderBackdropContext, type Ink, InkContext } from "@/components/form-ink";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SheetDismissContext, useSheetDismiss } from "@/components/native-form-sheet";
-import { FloatingGlassButton } from "@/components/native-ui";
+import { ActionButton, FloatingGlassButton } from "@/components/native-ui";
 import { CardDragArea, RisingCard } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { radius, type } from "@/theme";
+import { CONTROL_INSET, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { type ContentKind, useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -24,10 +25,13 @@ export const IMMERSIVE_HEADER_BAND = 72;
  * The grabber and the title share the axis of the area the system's side column leaves, so the
  * grabber is not centred on the whole window while the title sits off to one side.
  */
-export function immersiveHeaderFrame(side: { left: number; right: number }) {
+export function immersiveHeaderFrame(
+  side: { left: number; right: number },
+  titleClearance = TITLE_CONTROL_CLEARANCE,
+) {
   return {
     band: { left: side.left, right: side.right },
-    title: { left: TITLE_CONTROL_CLEARANCE, right: TITLE_CONTROL_CLEARANCE },
+    title: { left: titleClearance, right: titleClearance },
   };
 }
 
@@ -37,12 +41,23 @@ const TITLE_CONTROL_CLEARANCE = 72;
  * The band takes its own touches, so dragging it pulls the card down however far the form has
  * scrolled.
  */
-export function ImmersiveHeader({ ink, title, top }: { ink: Ink; title: string; top: number }) {
+export function ImmersiveHeader({
+  ink,
+  title,
+  titleClearance,
+  top,
+}: {
+  ink: Ink;
+  title: string;
+  /** Kept free at both ends, so the title stays centred beside a wide control. */
+  titleClearance?: number;
+  top: number;
+}) {
   const side = useSideInsets();
   const band = top + IMMERSIVE_HEADER_BAND;
   const backdrop = useContext(HeaderBackdropContext);
   const grabberDrawn = useContext(SheetGrabberDrawnContext);
-  const frame = immersiveHeaderFrame(side);
+  const frame = immersiveHeaderFrame(side, titleClearance);
   return (
     <>
       <StatusBar style="light" />
@@ -96,8 +111,17 @@ export function ImmersiveHeader({ ink, title, top }: { ink: Ink; title: string; 
 /** Gap between the header's controls and a notice floating under them. */
 const NOTICE_GAP = 12;
 
+/** A word at the header's trailing end, for what no symbol says by itself (H55). */
+export interface FormCardAction {
+  label: string;
+  /** Contains `label`, so it can also be pressed by voice. */
+  accessibilityLabel: string;
+  onPress: () => void;
+}
+
 /** H50, H55, H59. Host it in a `RisingFormCard` route or push it through `/form-screen`. */
 export function FormCard({
+  action,
   ambient,
   headerBackdrop = ambient,
   children,
@@ -116,6 +140,8 @@ export function FormCard({
   scrollTestID,
   title,
 }: {
+  /** Not beside `onSave`, whose checkmark takes the same place. */
+  action?: FormCardAction;
   ambient: ReactNode;
   /** What the header's blur shows through, when it differs from `ambient`. */
   headerBackdrop?: ReactNode;
@@ -143,6 +169,10 @@ export function FormCard({
   const readable = useParticipantLayout(contentKind, true);
   const dismiss = useSheetDismiss();
   const [dragging, setDragging] = useState(false);
+  const [actionWidth, setActionWidth] = useState(0);
+  const titleClearance = action
+    ? Math.max(TITLE_CONTROL_CLEARANCE, CONTROL_INSET + actionWidth + space.sm)
+    : undefined;
   const noticeTop = chromeTop + 44 + NOTICE_GAP;
   return (
     <HeaderBackdropContext.Provider value={headerBackdrop}>
@@ -170,7 +200,12 @@ export function FormCard({
             </SortableScrollLock.Provider>
           </KeyboardScrollView>
           {overlay}
-          <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
+          <ImmersiveHeader
+            ink={ink}
+            title={title}
+            titleClearance={titleClearance}
+            top={chromeTop}
+          />
           <InkContext.Provider value={ink}>
             <FloatingGlassButton
               accessibilityLabel={t(onSave ? "cancel" : "close")}
@@ -180,6 +215,27 @@ export function FormCard({
               side="left"
               top={chromeTop}
             />
+            {action ? (
+              <View
+                onLayout={({ nativeEvent }) => setActionWidth(nativeEvent.layout.width)}
+                style={{
+                  position: "absolute",
+                  right: CONTROL_INSET + side.right,
+                  top: chromeTop,
+                  zIndex: zIndex.viewerControl,
+                }}
+              >
+                <ActionButton
+                  accessibilityLabel={action.accessibilityLabel}
+                  glass
+                  label={action.label}
+                  maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                  onPress={action.onPress}
+                  size="compact"
+                  variant="quiet"
+                />
+              </View>
+            ) : null}
             {onSave ? (
               <FloatingGlassButton
                 accessibilityLabel={saveLabel ?? t("save")}
