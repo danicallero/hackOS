@@ -55,7 +55,10 @@ export function useQueuePlan(plan: QueuePlan | null) {
 export function QueueAdvice({ advice }: { advice: { text: string; warning: boolean } | null }) {
   if (!advice) return null;
   return (
-    <span {...ROW_META} className={cn(ROW_META.className, advice.warning && "text-warning")}>
+    <span
+      {...ROW_META}
+      className={cn(ROW_META.className, "w-full", advice.warning && "text-warning")}
+    >
       {advice.text}
     </span>
   );

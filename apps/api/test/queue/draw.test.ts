@@ -389,9 +389,10 @@ describe("when each queue ends with its rooms (H39)", () => {
     await (await db()).query(`UPDATE repos SET submission_status = 'draft' WHERE id = $1`, [first]);
     const closes = (at: string) =>
       db().then((pool) =>
-        pool.query(`UPDATE event_config SET project_submissions_close_at = now() + $1::interval`, [
-          at,
-        ]),
+        pool.query(
+          `UPDATE editions SET project_submissions_close_at = now() + $1::interval WHERE is_current`,
+          [at],
+        ),
       );
     await closes("1 hour");
     expect(await planOf(challengeId)).toMatchObject(before);
@@ -482,5 +483,17 @@ describe("when each queue ends with its rooms (H39)", () => {
 
     await redraw(drawId);
     expect((await report()).draw).toMatchObject({ outdated: false });
+  });
+
+  it("does not say that the rooms changed when only one queue was drawn", async () => {
+    const first = await createChallenge();
+    const second = await createChallenge();
+    await assignChallengeToRoom(await createRoom(), first);
+    await assignChallengeToRoom(await createRoom(), second);
+    await teams(3, [first, second]);
+    for (const challengeId of [first, second]) {
+      await post(`/api/queue/groups/${await queueGroupOf(challengeId)}/generate`);
+      expect((await report()).draw).toMatchObject({ outdated: false });
+    }
   });
 });
