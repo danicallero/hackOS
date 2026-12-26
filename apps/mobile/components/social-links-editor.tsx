@@ -6,7 +6,7 @@ import { useInk } from "@/components/form-ink";
 import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { VisibilityToggle } from "@/components/profile-parts";
+import { PROFILE_ROW_INSET, VisibilityToggle } from "@/components/profile-parts";
 import {
   SOCIAL_TILE_SIZE,
   SocialGlyph,
@@ -24,7 +24,6 @@ const KINDS = ["linkedin", "x", "instagram", "website", "other"] as const;
 type Kind = (typeof KINDS)[number];
 type Link = NetworkingDraft["socials"][number];
 const KIND_WIDTH = 104;
-const ROW_TEXT_INSET = space.lg + SOCIAL_TILE_SIZE + space.md;
 const REMOVE = "remove";
 
 /** Matches web. */
@@ -65,6 +64,7 @@ function KindMenu({
   const ink = useInk();
   return (
     <MenuView
+      accessibilityLabel={`${t("networkingLinkType")} ${index + 1}, ${label(link.kind)}`}
       shouldOpenOnLongPress={false}
       actions={[
         {
@@ -176,6 +176,7 @@ function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object
   return (
     <View style={rowStyle}>
       <MenuView
+        accessibilityLabel={`GitHub, ${login}`}
         shouldOpenOnLongPress={false}
         actions={[
           {
@@ -192,7 +193,7 @@ function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object
           },
           {
             id: RELINK,
-            title: t("networkingGithubRelink"),
+            title: t("githubLinkAnother"),
             image: "arrow.triangle.2.circlepath",
             attributes: { disabled: github.linking },
           },
@@ -244,12 +245,15 @@ export function SocialLinksEditor({
   links,
   invalid,
   github,
+  maximum = SOCIALS_MAX,
   onChange,
 }: {
   links: NetworkingDraft["socials"];
   /** Rows whose address cannot be saved as it is. */
   invalid: string[];
   github?: GithubProps;
+  /** Stops offering another link; the ones already there stay. */
+  maximum?: number;
   onChange: (links: NetworkingDraft["socials"]) => void;
 }) {
   const { t } = useLocale();
@@ -271,7 +275,7 @@ export function SocialLinksEditor({
         const prefix = SOCIAL_HANDLE_PREFIX[link.kind];
         return (
           <View key={link.id}>
-            {index > 0 ? <Separator inset={ROW_TEXT_INSET} /> : null}
+            {index > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
             <View style={rowStyle}>
               <KindMenu
                 link={link}
@@ -329,7 +333,7 @@ export function SocialLinksEditor({
                   ...type.footnote,
                   color: ink.destructive,
                   paddingBottom: space.md,
-                  paddingLeft: ROW_TEXT_INSET,
+                  paddingLeft: PROFILE_ROW_INSET,
                   paddingRight: space.lg,
                 }}
               >
@@ -341,14 +345,14 @@ export function SocialLinksEditor({
       })}
       {github?.login || github?.configured ? (
         <>
-          {links.length > 0 ? <Separator inset={ROW_TEXT_INSET} /> : null}
+          {links.length > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
           <GithubRow github={github} rowStyle={rowStyle} />
         </>
       ) : null}
-      {links.length < SOCIALS_MAX ? (
+      {links.length < maximum ? (
         <>
           {links.length > 0 || github?.login || github?.configured ? (
-            <Separator inset={ROW_TEXT_INSET} />
+            <Separator inset={PROFILE_ROW_INSET} />
           ) : null}
           <PressableFeedback
             accessibilityRole="button"

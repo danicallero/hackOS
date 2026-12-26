@@ -1,5 +1,5 @@
 import { Stack } from "expo-router/stack";
-import { useTabStackScreenOptions } from "@/components/navigation";
+import { titledPageOptions, useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
 
@@ -13,10 +13,6 @@ export const unstable_settings = { anchor: "index" };
 export default function QueueLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
   const { t } = useLocale();
-  const header = {
-    contentStyle: { ...stackScreenOptions.contentStyle, backgroundColor: colors.background },
-    headerShadowVisible: false,
-  };
   return (
     <Stack
       screenOptions={{
@@ -25,10 +21,7 @@ export default function QueueLayout() {
       }}
     >
       <Stack.Screen name="index" />
-      <Stack.Screen
-        name="invites"
-        options={{ ...header, headerLargeTitle: true, title: t("projectInvitations") }}
-      />
+      <Stack.Screen name="invites" options={titledPageOptions(t("projectInvitations"))} />
     </Stack>
   );
 }

@@ -32,11 +32,9 @@ jest.mock("@/theme", () => ({
 
 import { HelpCoverageScreen } from "@/components/help-desk/coverage-screen";
 
-describe("secondary help desk list pages use the tab's fixed header", () => {
-  it("coverage asks for the fixed title, not a large one", async () => {
+describe("secondary help desk pages", () => {
+  it("coverage is a page of the help desk, with its title", async () => {
     await render(<HelpCoverageScreen />);
-    expect(mockHelpPage).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "helpCoverage", fixedTitle: true }),
-    );
+    expect(mockHelpPage).toHaveBeenCalledWith(expect.objectContaining({ title: "helpCoverage" }));
   });
 });

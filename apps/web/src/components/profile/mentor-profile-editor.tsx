@@ -20,10 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
+import { saveHelperProfile, useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -52,8 +51,6 @@ export function MentorProfileEditor({
   submitLabel,
   extra,
   subjectId,
-  guidedPhase,
-  publishOnSave = false,
   saveBar = false,
   controller,
 }: {
@@ -64,10 +61,6 @@ export function MentorProfileEditor({
   extra?: React.ReactNode;
   /** User management: edit this person's profile instead of the caller's. */
   subjectId?: number;
-  /** Parts not shown stay mounted, so nothing typed is lost. */
-  guidedPhase?: "what" | "when";
-  /** Saving publishes: in the guided flow reaching the end is the opt-in. */
-  publishOnSave?: boolean;
   /** On a settings page (docs/ui-standard.md T4) Save lives in the contextual save bar. */
   saveBar?: boolean;
   /** The page saves this form together with its own, from one save bar. */
@@ -163,20 +156,17 @@ export function MentorProfileEditor({
     setError(null);
     try {
       // One switch, both profiles: each side is written only when this person has it.
-      const publishNow = publishOnSave || shownPublished;
       const [saved, savedHelper] = await Promise.all([
-        stored?.eligible ? saveMentorProfile(publishNow, subjectId) : Promise.resolve(stored),
+        stored?.eligible ? saveMentorProfile(shownPublished, subjectId) : Promise.resolve(stored),
         helper
-          ? api.put<MyHelperProfile>(
-              subjectId === undefined
-                ? "/api/me/helper-profile"
-                : `/api/users/${subjectId}/helper-profile`,
+          ? saveHelperProfile(
               {
-                published: publishNow,
+                published: shownPublished,
                 topicIds: shownTopics.map((topic) => topic.id),
                 challengeIds: shownChallenges,
                 ...(ownOnly === null ? {} : { ownChallengesOnly: ownOnly }),
               },
+              subjectId,
             )
           : Promise.resolve(null),
       ]);
@@ -218,14 +208,13 @@ export function MentorProfileEditor({
       className="space-y-(--space-within-section)"
       aria-label={t("mentorProfileTitle")}
     >
-      {!guidedPhase &&
-        (saveBar ? (
-          <SwitchRow plain labelClassName="font-semibold" {...publishing} />
-        ) : (
-          <CheckboxRow {...publishing} />
-        ))}
+      {saveBar ? (
+        <SwitchRow plain labelClassName="font-semibold" {...publishing} />
+      ) : (
+        <CheckboxRow {...publishing} />
+      )}
       {(saveBar || controller) && viewPublished && <div>{viewPublished}</div>}
-      <div hidden={guidedPhase === "when"} className="space-y-(--space-within-section)">
+      <div className="space-y-(--space-within-section)">
         {helper && (
           <div className="space-y-2">
             <div className="flex items-center gap-1">
@@ -290,10 +279,9 @@ export function MentorProfileEditor({
           </div>
         )}
       </div>
-      <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && !controller && (guidedPhase || !saveBar) && <ContextualError message={error} />}
-      {!guidedPhase &&
-        !controller &&
+      {extra}
+      {error && !controller && !saveBar && <ContextualError message={error} />}
+      {!controller &&
         (saveBar ? (
           <ContextualSaveBar
             dirty={dirty}

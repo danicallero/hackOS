@@ -9,7 +9,6 @@ export interface PanePeopleStackProps {
   open: boolean;
   onClose: () => void;
   onSelect: (person: ScannerPerson) => void;
-  backLabel: string;
   requireBadge?: boolean;
   rootTitle?: string;
   rootHeaderRight?: Array<PaneBarButton | PaneBarMenu>;
@@ -18,7 +17,6 @@ export interface PanePeopleStackProps {
 
 /** H22-H26, H55: the pane under the finder stays mounted. */
 export function PanePeopleStack({
-  backLabel,
   children,
   enabled,
   onClose,
@@ -31,7 +29,6 @@ export function PanePeopleStack({
       {children}
       {enabled ? (
         <PeopleFinderPane
-          backLabel={backLabel}
           onClose={onClose}
           onSelect={onSelect}
           open={open}

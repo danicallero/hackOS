@@ -11,6 +11,7 @@ import {
 } from "@hackos/shared/translation";
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { jsonBody } from "@/lib/json-body";
 
 /** H50: one multilingual text of a form, as the review sheet shows it. */
 export interface ReviewText {
@@ -52,8 +53,7 @@ export interface ReviewedText {
 const post = <T>(path: string, body: unknown) =>
   apiFetch<T>(path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...jsonBody(body),
   });
 
 /** False when the deployment has no translation provider: hide the action. */

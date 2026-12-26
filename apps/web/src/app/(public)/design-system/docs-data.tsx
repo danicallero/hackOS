@@ -280,7 +280,7 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
       name={COMPANY}
       logoUrl={COMPANY_LOGO}
       compact={compact === true}
-      size={size as "default" | "large"}
+      size={size as "default" | "header" | "large"}
     />
   ),
   preview: (
@@ -312,9 +312,9 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     booleanProp("compact", "dsPropCompanyMarkCompact"),
     {
       name: "size",
-      type: '"default" | "large"',
+      type: '"default" | "header" | "large"',
       default: '"default"',
-      values: ["default", "large"],
+      values: ["default", "header", "large"],
       description: "dsPropCompanyMarkSize",
     },
     prop("className", "string", "dsPropClassName"),
@@ -912,7 +912,7 @@ function RecordsDemo({ start }: { start: RecordsState }) {
             window.setTimeout(() => setState("ready"), 600);
           },
         }}
-        failure={t("couldNotLoadPeople")}
+        failure={t("couldNotLoadDirectory")}
         empty={<EmptyState art="contacts" title={t("designSystemSampleEmpty")} />}
       >
         {(rows) => (
@@ -975,7 +975,7 @@ function UselessRetry() {
         <EmptyState
           key={attempts}
           art="unplugged"
-          title={t("couldNotLoadPeople")}
+          title={t("couldNotLoadDirectory")}
           action={
             <Button variant="outline" onClick={() => setAttempts((count) => count + 1)}>
               {t("retry")}

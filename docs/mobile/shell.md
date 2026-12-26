@@ -199,6 +199,11 @@ bar; when stack history exists the native back item remains in charge. Entry
 toolbar actions replace with the owning page rather than popping unrelated
 parent-tab history.
 
+UIKit gives the back button it draws in iPhone Duo's side bar no accessibility
+label, so our `react-native-screens` patch sets one on the previous page's back
+item: its title. Every page therefore needs a title even when the header shows
+none (#1974).
+
 The root iOS back recognizer covers side navigation and the bottom dock outside child stacks; native stacks retain their content gesture. A dock back swipe never starts inside the direct tab group: the group's gesture activates on touch-down and blocks it, so drags there always scrub; outside the group the dock still accepts the back swipe. It rejects vertical drags and short horizontal movements. 
 
 ## Android window adaptation

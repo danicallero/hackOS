@@ -46,6 +46,7 @@ export interface AdminAnnouncement {
 export type { AnnouncementInput } from "@hackos/shared/announcement-form";
 
 import type { AnnouncementInput } from "@hackos/shared/announcement-form";
+import { jsonBody } from "./json-body";
 
 export async function fetchAdminAnnouncements(
   offset: number,
@@ -64,8 +65,7 @@ export async function fetchAnnouncement(id: number): Promise<AdminAnnouncement> 
 export async function createAnnouncement(body: AnnouncementInput): Promise<AdminAnnouncement> {
   return apiFetch<AdminAnnouncement>("/api/announcements", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...jsonBody(body),
   });
 }
 
@@ -75,8 +75,7 @@ export async function updateAnnouncement(
 ): Promise<AdminAnnouncement> {
   return apiFetch<AdminAnnouncement>(`/api/announcements/${id}`, {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...jsonBody(body),
   });
 }
 

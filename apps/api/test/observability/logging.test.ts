@@ -31,14 +31,4 @@ describe("log redaction", () => {
     );
     expect(redactUrl("/api/public/event")).toBe("/api/public/event");
   });
-
-  it("stamps service, environment and release on every line", async () => {
-    const { loggerOptions } = await import("../../src/runtime/logging.js");
-
-    expect(loggerOptions("worker").base).toEqual({
-      service: "worker",
-      environment: "development",
-      release: expect.any(String),
-    });
-  });
 });

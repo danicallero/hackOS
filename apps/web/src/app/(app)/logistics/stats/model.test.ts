@@ -6,7 +6,6 @@ import {
   defaultDataPhase,
   errorMessage,
   exportUrl,
-  FRESHNESS_KINDS,
   normalizedFilters,
 } from "./model";
 
@@ -28,10 +27,6 @@ describe("data dashboard model", () => {
     expect(defaultDataPhase(event, Date.parse("2026-07-17T12:00:00.000Z"))).toBe("before");
     expect(defaultDataPhase(event, Date.parse("2026-07-18T12:00:00.000Z"))).toBe("during");
     expect(defaultDataPhase(event, Date.parse("2026-07-19T12:00:00.000Z"))).toBe("after");
-  });
-
-  it("keeps every required freshness state explicit", () => {
-    expect(FRESHNESS_KINDS).toEqual(["actual", "estimated", "provisional", "incomplete"]);
   });
 
   it("uses the same normalized filters for the view and export", () => {

@@ -13,10 +13,10 @@ key + same body = same response, no second write or delivery).
 
 | Constant | String | Grants | Seeded on |
 | --- | --- | --- | --- |
-| `HELPDESK_OFFER` | `helpdesk:offer` | Own helper profile and availability; helper inbox; claim/release/resolve | Mentor, Sponsor, Organizer, Day Staff, Event Director |
-| `HELPDESK_REQUEST` | `helpdesk:request` | Browse helpers; create, follow and cancel own requests | Participant, Event Director |
-| `HELPDESK_COVERAGE` | `helpdesk:coverage` | Coverage view (H67) | Organizer, Event Director |
-| `HELPDESK_MANAGE` | `helpdesk:manage` | Rename and merge categories; set the opening hours | Event Director |
+| `HELPDESK_OFFER` | `helpdesk:offer` | Own helper profile and availability; helper inbox; claim/release/resolve | Mentor, Sponsor, Organizer, Volunteer, Event Director |
+| `HELPDESK_REQUEST` | `helpdesk:request` | Browse helpers; create, follow and cancel own requests | Hacker, Event Director |
+| `HELPDESK_COVERAGE` | `helpdesk:coverage` | Coverage view (H67) | Organizer, Hacker Experience, Event Director |
+| `HELPDESK_MANAGE` | `helpdesk:manage` | Rename and merge categories; set the opening hours | Hacker Experience, Event Director |
 
 `*` passes every check. **Browsing** helpers needs any of `helpdesk:request`, `helpdesk:offer`,
 `helpdesk:coverage`. The category catalog (`GET /api/helpdesk/topics`)
@@ -176,7 +176,7 @@ means always open. Only creating requests is gated.
 
 | Method & path | Guard | Body | Response |
 | --- | --- | --- | --- |
-| `GET /api/me/helper-profile` | authenticated | — | `MyHelperProfile` (works before event access; `eligible:false` when not a helper). Also `challengeIds: number[]` (empty = every request), `challenges: {id, name}[]` (selected) and `challengeOptions: {id, name}[]` (visible challenges to pick from), and `suggestedInterval: {startsAt, endsAt} \| null` (event_config hacking window, else event window, else null; clients prefill new availability with it). |
+| `GET /api/me/helper-profile` | authenticated | — | `MyHelperProfile` (works before event access; `eligible:false` when not a helper). Also `challengeIds: number[]` (empty = every request), `challenges: {id, name}[]` (selected) and `challengeOptions: {id, name}[]` (visible challenges to pick from), and `suggestedInterval: {startsAt, endsAt} \| null` (the edition's hacking window, else event window, else null; clients prefill new availability with it). |
 | `PUT /api/me/helper-profile` | eligible (403 otherwise) | `{ published: boolean, topicIds: number[] (0-20, existing), challengeIds?: number[] (≤50 visible challenges, else 400; omitted keeps the stored set, [] clears it) }` (strict: any other field, `bio` included, is 400) | `MyHelperProfile`. Publishing needs no topic (a helper with none is a generalist). The bio and every other profile field are edited only through `PUT /api/me/public-profile`. Turning publication on (unpublished → published) also sets the public profile's `directory_visible` (and `consented_at`) in the same transaction, audited as changed field `directoryVisible`; unpublishing never unshares. Help desk readers get `profile.cvUrl` when the helper shares their CV and download it from `GET /api/directory/:userId/cv`, as a badge scanner would. |
 | `PUT /api/me/helper-profile/availability` | eligible | `{ intervals: AvailabilityInterval[] }` (0-30, each ≤24 h, no overlaps, none starting before `suggestedInterval.startsAt` or ending after midnight following its final day in the event timezone; replaces the set) | `MyHelperProfile`; 400 `availability_overlap` / `availability_invalid` / `availability_before_window` |
 
@@ -199,7 +199,7 @@ readable by browsers through the existing photo route.
 | `POST /api/helpdesk/requests` | `helpdesk:request` + event access | `{ description (1-500), location (1-120), topicIds: number[] (0-5), other: boolean, challengeId?: visible challenge id or null, preferSponsor?: boolean (default false) }` — needs ≥1 topic or `other` | `201 HelpRequest`. 409 `help_request_active` when the caller already has an open/claimed request; 409 `helpdesk_closed` outside the configured opening hours; 403 without event access or active membership in `projectId`. |
 | `GET /api/helpdesk/requests/mine` | `helpdesk:request` | — | `{ requests: HelpRequest[] }` the caller's own, newest first |
 | `GET /api/helpdesk/requests/:id` | requester, helper (`helpdesk:offer` eligible), coverage, `helpdesk:manage` | — | `HelpRequest & { requesterProfile: DirectoryEntry \| null }` — the profile only for a routed helper, the claimer or `helpdesk:manage`, and only while the requester shares their public profile; 404 otherwise |
-| `PATCH /api/helpdesk/requests/:id` | requester | `{ description, location, topicIds, other, challengeId?, preferSponsor? }` (creation rules) | `HelpRequest`, moved to the end of the queue and re-routed (only new matches are notified); 409 `help_request_already_claimed` when claimed, `help_request_closed` when resolved/cancelled |
+| `PATCH /api/helpdesk/requests/:id` | requester | `{ description, location, topicIds, other, challengeId?, preferSponsor? }` (creation rules; the optional ones keep their stored value when left out) | `HelpRequest`, moved to the end of the queue and re-routed (only new matches are notified); 409 `help_request_already_claimed` when claimed, `help_request_closed` when resolved/cancelled |
 | `POST /api/helpdesk/requests/:id/cancel` | requester | — | `HelpRequest` (`cancelled`, retained in history); 409 `help_request_closed` when resolved/cancelled |
 
 ### Requests — helper side (H65, H66)

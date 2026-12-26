@@ -9,6 +9,7 @@ import { ModalSheet } from "@/components/sheet-scaffold";
 import { ApiError, getCurrentSessionCookie } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { editionHeaders } from "@/lib/edition";
+import { toError } from "@/lib/to-error";
 import filePreview, { type RenderedPdf } from "@/modules/file-preview";
 
 export interface PrivateFile {
@@ -194,7 +195,7 @@ function FileViewerSheet({
         dialogTitle: file.title,
       });
     } catch (cause) {
-      setShareError(cause instanceof Error ? cause : new Error(String(cause)));
+      setShareError(toError(cause));
     } finally {
       setSharing(false);
     }

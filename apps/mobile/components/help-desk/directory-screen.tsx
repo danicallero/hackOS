@@ -119,7 +119,6 @@ export function HelpersScreen() {
   return (
     <HelpPage
       title={t("helpHelpers")}
-      fixedTitle
       refresh={() => result.load()}
       filter={allowed && (roleOptions.length || topicOptions.length) ? filter : undefined}
       onEndReached={list.onEndReached}
@@ -144,12 +143,12 @@ export function HelpersScreen() {
                 }
               />
             ) : (
-              <EmptyState icon="person.2" art="help" title={t("helpNoHelpers")} />
+              <EmptyState icon="person.2" art="help" title={t("helpDeskNoHelpers")} />
             )
           ) : null}
           {[
             {
-              title: t("helpInside"),
+              title: t("insideVenue"),
               items: helpers?.filter((helper) => helper.present) ?? [],
               count: inside,
             },

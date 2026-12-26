@@ -16,7 +16,7 @@ const ENTITY_LABEL_SQL = `CASE al.entity_type
     WHEN 'activity' THEN (SELECT name FROM activities WHERE id::text = al.entity_id)
     WHEN 'presence_activity' THEN (SELECT name FROM activities WHERE id::text = al.entity_id)
     WHEN 'user' THEN (SELECT NULLIF(concat_ws(' ', name, surname), '') FROM users
-      WHERE id::text = al.entity_id AND account_state = 'active' AND anonymized_at IS NULL)
+      WHERE id::text = al.entity_id AND account_state = 'active')
   END AS entity_label`;
 
 export interface AuditFilters {
@@ -86,7 +86,7 @@ export async function queryAuditLog(
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const from =
-    "FROM audit_log al LEFT JOIN users u ON u.id = al.actor_id AND u.account_state = 'active' AND u.anonymized_at IS NULL LEFT JOIN users i ON i.id = al.initiated_by AND i.account_state = 'active' AND i.anonymized_at IS NULL";
+    "FROM audit_log al LEFT JOIN users u ON u.id = al.actor_id AND u.account_state = 'active' LEFT JOIN users i ON i.id = al.initiated_by AND i.account_state = 'active'";
 
   const limitParamIdx = params.length + 1;
   const offsetParamIdx = params.length + 2;
@@ -146,9 +146,9 @@ export async function queryAuditLogById(db: Queryable, id: number): Promise<unkn
     `SELECT al.*, u.name AS actor_name, u.surname AS actor_surname, u.email AS actor_email, NULLIF(concat_ws(' ', i.name, i.surname), '') AS initiator_name, ${ENTITY_LABEL_SQL}
      FROM audit_log al
      LEFT JOIN users u ON u.id = al.actor_id
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL
+       AND u.account_state = 'active'
      LEFT JOIN users i ON i.id = al.initiated_by
-       AND i.account_state = 'active' AND i.anonymized_at IS NULL
+       AND i.account_state = 'active'
      WHERE al.id = $1`,
     [id],
   );

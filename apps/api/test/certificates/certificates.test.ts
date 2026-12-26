@@ -34,10 +34,11 @@ beforeEach(async () => {
   await truncateAll();
   app ??= await buildTestApp();
   await pool.query(
-    `INSERT INTO event_config (id, name, venue_name, event_starts_at, event_ends_at)
-     VALUES (1, 'HackUDC', 'Facultad de Informática', '2026-02-27T09:00:00Z', '2026-03-01T17:00:00Z')
-     ON CONFLICT (id) DO UPDATE SET name = 'HackUDC', venue_name = 'Facultad de Informática',
-       event_starts_at = '2026-02-27T09:00:00Z', event_ends_at = '2026-03-01T17:00:00Z'`,
+    `UPDATE editions
+        SET name = 'HackUDC', venue_name = 'Facultad de Informática',
+            starts_at = '2026-02-27T09:00:00Z', ends_at = '2026-03-01T17:00:00Z',
+            name_is_placeholder = false
+      WHERE is_current`,
   );
   await pool.query(
     `UPDATE certificate_settings SET min_hours = 10, min_review_hours = NULL, award_hours = NULL, issuer_name = DEFAULT`,
@@ -897,7 +898,7 @@ describe("per-type requirements", () => {
 
   it("waits for the event to end for Attendance, while Attendance hours is available any time", async () => {
     await presence(person, 12);
-    await pool.query(`UPDATE event_config SET event_ends_at = now() + interval '2 days'`);
+    await pool.query(`UPDATE editions SET ends_at = now() + interval '2 days' WHERE is_current`);
     expect(await code("participation")).toBe("certificate_event_not_ended");
     expect((await issue(person, { variant: "hours" })).statusCode).toBe(200);
     const overview = (await get("/api/me/certificates", person)).json();
@@ -905,7 +906,7 @@ describe("per-type requirements", () => {
       overview.types.find((t: { name: { en: string } }) => t.name.en === name);
     expect(byName("Attendance").availability).toBe("event_not_ended");
     expect(byName("Attendance hours").availability).toBeNull();
-    await pool.query(`UPDATE event_config SET event_ends_at = now() - interval '1 hour'`);
+    await pool.query(`UPDATE editions SET ends_at = now() - interval '1 hour' WHERE is_current`);
     expect((await issue(person)).statusCode).toBe(200);
   });
 
@@ -935,7 +936,7 @@ describe("per-type requirements", () => {
   });
 
   it("lets exempt roles skip hours, event end and presentation, and staff skip them with a reason", async () => {
-    await pool.query(`UPDATE event_config SET event_ends_at = now() + interval '2 days'`);
+    await pool.query(`UPDATE editions SET ends_at = now() + interval '2 days' WHERE is_current`);
     const organiser = await createUser({ name: "Org" });
     await admitParticipant(organiser);
     const role = await createRole([], { eventAccess: true });
@@ -1522,8 +1523,8 @@ describe("configured types and the durable guest register", () => {
 
   it("issues a separate HackUDC 2027 admission letter with verification in each language", async () => {
     await pool.query(
-      `UPDATE event_config SET name = 'HackUDC 2027',
-         event_starts_at = '2027-02-26T09:00:00Z', event_ends_at = '2027-02-28T18:00:00Z'`,
+      `UPDATE editions SET name_is_placeholder = false, name = 'HackUDC 2027',
+         starts_at = '2027-02-26T09:00:00Z', ends_at = '2027-02-28T18:00:00Z' WHERE is_current`,
     );
     await pool.query("UPDATE users SET dni = 'AB-123 45' WHERE id = $1", [person]);
     const { rows } = await pool.query(
