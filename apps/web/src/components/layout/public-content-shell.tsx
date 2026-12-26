@@ -21,10 +21,11 @@ export function PublicContentShell({ children }: { children: React.ReactNode }) 
   return (
     <div className="min-h-dvh">
       <PublicTopBar />
+      {/* No sidebar control here, so a phone's titles leave no room for one. */}
       <main
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
-        className="outline-none mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8"
+        className="outline-none mx-auto max-w-7xl px-4 py-6 max-md:[--shell-trigger-room:0px] sm:px-6 lg:py-8"
       >
         {children}
       </main>

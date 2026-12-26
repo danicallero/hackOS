@@ -182,8 +182,7 @@ export async function assertAuthenticatedProfileUser(req: FastifyRequest): Promi
     `SELECT 1
        FROM users
       WHERE id = $1
-        AND account_state IN ('active', 'removal_pending')
-        AND anonymized_at IS NULL`,
+        AND account_state IN ('active', 'removal_pending')`,
     [req.userId],
   );
   if (!rows[0]) throw new UnauthorizedError("This account is closed or being removed");

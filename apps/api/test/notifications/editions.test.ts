@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { runAnnouncementsPublisherOnce } from "../../src/modules/notifications/announcements-publisher.js";
-import { asUser, buildTestApp, createRole, createUser } from "../helpers.js";
+import { asUser, buildTestApp, createRole, createUser, makeCurrentEdition } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
 /** H50-H52: lists and feed are per edition, the inbox is global, closed editions reject writes. */
@@ -188,7 +188,7 @@ describe("announcement editions", () => {
 
   it("does not publish scheduled announcements once the current edition is closed", async () => {
     await createEdition("closing");
-    await pool.query("INSERT INTO event_config (id, event_key, name) VALUES (1, 'closing', 'C')");
+    await makeCurrentEdition("closing", "C");
     const admin = await createUser();
     await pool.query(
       `INSERT INTO announcements (title, body, author_id, notify_users, channels, event_key)

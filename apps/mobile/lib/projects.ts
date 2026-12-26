@@ -1,6 +1,12 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
+import type { JudgingWish, JudgingWishState } from "@hackos/shared/judging-wish";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
-import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
+import {
+  formatEta,
+  formatEtaMinutes,
+  type QueueWait,
+  type WaitClock,
+} from "@hackos/shared/queue-ladder";
 import { apiMutation } from "@/lib/api-mutation";
 import { apiFetch } from "./api";
 import type { EmptyArtKind } from "./brand-artwork";
@@ -10,6 +16,9 @@ export interface NativeProject {
   id: number;
   name: string;
   submissionStatus: "draft" | "submitted";
+  presentationTimingPreference?: JudgingWish;
+  /** Only for the team. */
+  judgingWish?: JudgingWishState;
   responses: Record<string, unknown>;
   revision: number;
   template: TemplateField[];
@@ -97,6 +106,7 @@ export interface ProjectQueueEntry {
   status: string;
   position: number | null;
   etaMinutes: number | null;
+  readAt?: number;
   room?: LocalizedRoom | null;
 }
 
@@ -142,12 +152,12 @@ const QUEUE_STATUS_TONE: Record<string, StateTone> = {
 };
 
 export function queueStatusOf(
-  entry: {
+  entry: QueueWait & {
     status: string;
     position?: number | null;
-    etaMinutes?: number | null;
     room?: { name: string; location?: string | null } | null;
   },
+  at: WaitClock,
   t: (key: MessageKey, vars?: Record<string, string>) => string,
 ) {
   const status =
@@ -156,10 +166,7 @@ export function queueStatusOf(
       : entry.status === "presenting" || entry.status === "in_room"
         ? t("queueBeInRoom")
         : t(QUEUE_STATUS_KEY[entry.status] ?? "queueStatusWaiting");
-  const eta =
-    entry.status === "waiting" && entry.etaMinutes !== undefined
-      ? formatEtaMinutes(entry.etaMinutes, t)
-      : null;
+  const eta = entry.status === "waiting" ? formatEta(entry, at, t) : null;
   // Where to be: the room of a called or presenting team, by name only. Silent when unknown.
   const place = entry.status !== "waiting" && entry.room ? entry.room.name : null;
   return {
@@ -178,20 +185,22 @@ export interface QueuePlace {
   /** What fits a capsule: the place, or the door or room to go to. */
   short: string;
   eta: string | null;
+  /** The same with the time of the call, for a line of its own. */
+  etaAtTime: string | null;
 }
 
 /** One queue of a project as its list row and its own page draw it (H38). */
 export function queuePlaceOf(
-  entry: {
+  entry: QueueWait & {
     status: string;
     position?: number | null;
-    etaMinutes?: number | null;
     room?: { name: string } | null;
   },
+  at: WaitClock,
   t: (key: MessageKey, vars?: Record<string, string>) => string,
 ): QueuePlace {
   const tone = QUEUE_STATUS_TONE[entry.status] ?? "neutral";
-  const status = queueStatusOf({ ...entry, room: null }, t).label;
+  const status = queueStatusOf({ ...entry, room: null }, at, t).label;
   if (entry.status === "waiting") {
     const position = entry.position ?? null;
     return {
@@ -200,10 +209,8 @@ export function queuePlaceOf(
       position,
       next: position === 1,
       short: position === null ? t("queueStatusWaiting") : String(position),
-      eta:
-        position !== null && entry.etaMinutes !== undefined
-          ? formatEtaMinutes(entry.etaMinutes, t)
-          : null,
+      eta: position === null ? null : formatEtaMinutes(entry, at, t),
+      etaAtTime: position === null ? null : formatEta(entry, at, t),
     };
   }
   const key =
@@ -225,6 +232,7 @@ export function queuePlaceOf(
     next: false,
     short: key && entry.room ? t(key, { room: entry.room.name }) : status,
     eta: null,
+    etaAtTime: null,
   };
 }
 
