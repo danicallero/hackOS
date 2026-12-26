@@ -11,6 +11,7 @@ import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
 import { queuePositionsSql } from "./positions.js";
+import { notRestingSql } from "./rest.js";
 import { callNextForRoom } from "./service.js";
 import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
@@ -61,11 +62,19 @@ export function scheduleTopUp(roomId: number): Promise<void> {
   return afterCommit(`topUpRoom(${roomId})`, () => topUpRoom(roomId));
 }
 
+/** One after another, so rooms of a shared queue do not wait on each other's locks. */
+export function scheduleTopUps(roomIds: number[]): Promise<void> {
+  return afterCommit(`topUpRooms(${roomIds.join(",")})`, async () => {
+    for (const roomId of roomIds) await topUpRoom(roomId);
+  });
+}
+
 export async function pumpTick(): Promise<void> {
   // Multi-edition: a closed edition has nothing to call.
   if (await isScopedEditionClosed(pool)) return;
   // A lock-free hint that skips full or idle rooms; `callNextForRoom` re-verifies under
-  // lock.
+  // lock. A room whose waiting teams all rest is asked again every tick, so the first rest to
+  // end is called without another event.
   const { rows: rooms } = await pool.query(
     `SELECT rqs.room_id AS id
        FROM room_queue_state rqs
@@ -87,6 +96,7 @@ export async function pumpTick(): Promise<void> {
             JOIN queue_entries waiting ON waiting.challenge_id = qgc.challenge_id
                                       AND waiting.status = 'waiting'
            WHERE rqg.room_id = rqs.room_id
+             AND ${notRestingSql("waiting.repo_id")}
         )
       ORDER BY rqs.room_id`,
   );
@@ -184,20 +194,21 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
          FROM (${queuePositionsSql("ARRAY[$1::int]")}) p
         WHERE p.is_test_account = $2
           AND p.call_rank IS NOT NULL
+          AND ${notRestingSql("p.repo_id")}
           AND NOT EXISTS (${WARNED_SQL})
         ORDER BY p.call_rank`,
       [queueGroupId, groupMarker],
     );
     const estimate = (await readQueueEstimates(client, [queueGroupId])).get(queueGroupId);
     const due = unwarned.flatMap((team): DueTeam[] => {
-      const minutes = estimate?.etaMinutes(team.call_rank) ?? null;
+      const minutes = estimate?.etaMinutes(team.call_rank, null) ?? null;
       return minutes !== null && minutes <= threshold
         ? [{ repo_id: team.repo_id, eta_minutes: minutes }]
         : [];
     });
     if (due.length === 0) return [];
 
-    // H30, H38: ineligible or busy-elsewhere teams are not warned.
+    // H30, H38: ineligible, resting or busy-elsewhere teams are not warned.
     const dueRepoIds = due.map((team) => Number(team.repo_id));
     const { rows: ineligibleRows } = await client.query<{ repo_id: number }>(
       `SELECT repo_id FROM project_eligibility WHERE repo_id = ANY($1::int[]) AND eligible = false`,
@@ -319,6 +330,7 @@ async function emitPreCallWarnings(): Promise<void> {
        FROM (${queuePositionsSql("$1::int[]")}) p
        JOIN g ON g.id = p.queue_group_id AND g.marker = p.is_test_account
       WHERE p.call_rank IS NOT NULL
+        AND ${notRestingSql("p.repo_id")}
         AND NOT EXISTS (${WARNED_SQL})
       GROUP BY p.queue_group_id
       ORDER BY p.queue_group_id`,
@@ -329,7 +341,7 @@ async function emitPreCallWarnings(): Promise<void> {
     nextUnwarned.map((row) => row.queue_group_id),
   );
   for (const { queue_group_id, call_rank } of nextUnwarned) {
-    const minutes = estimates.get(queue_group_id)?.etaMinutes(call_rank) ?? null;
+    const minutes = estimates.get(queue_group_id)?.etaMinutes(call_rank, null) ?? null;
     if (minutes !== null && minutes <= threshold) await claimPreCallsForGroup(queue_group_id);
   }
 }

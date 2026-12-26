@@ -162,7 +162,7 @@ const moreMenuOwner = "apps/web/src/components/common/more-menu.tsx";
 const destructiveAlerts = new Set([
   "apps/web/src/components/common/contextual-error.tsx",
   "apps/web/src/app/(app)/settings/event/reset-judging-data-tab.tsx",
-  "apps/web/src/app/(app)/judging/review-form.tsx",
+  "apps/web/src/app/(app)/judging/review-conflict-alert.tsx",
   "apps/web/src/app/(app)/applications/[id]/responses-tab.tsx",
   "apps/web/src/components/applications/application-export-panel.tsx",
   "apps/web/src/components/layout/pending-removal-screen.tsx",
@@ -1504,6 +1504,37 @@ for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
       violations.push(
         `${file}:${source.slice(0, match.index).split("\n").length}: random Idempotency-Key (let api add it)`,
       );
+  }
+// H50: a language picked on the web belongs to the account, or the next load brings the old one back.
+const languageOwners = new Set([
+  "apps/web/src/lib/i18n.ts",
+  "apps/web/src/hooks/use-language-choice.ts",
+  // The wall follows the venue's setting, never the account of whoever opened it (H41).
+  "apps/web/src/app/(public)/tv/tv-display.tsx",
+]);
+const resolvesText =
+  /^(?:resolve(?:ScheduleText|ActivityText|Location|Room|LocalizedText|MirroredText)|pickText|displayText)$/;
+for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || languageOwners.has(file)) continue;
+    const text = readFileSync(file, "utf8");
+    const at = (index) => `${file}:${text.slice(0, index).split("\n").length}`;
+    for (const match of text.matchAll(/\bsetLanguage\b[^;=]*\}\s*=\s*useLocale\(\)/g))
+      violations.push(
+        `${at(match.index)}: language set for this page only (use useLanguageChoice)`,
+      );
+    if (!/\b(?:resolve[A-Z]\w+|pickText|displayText)\(/.test(text)) continue;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    (function visit(node, stored) {
+      const callee = ts.isCallExpression(node) ? node.expression.getText(source) : "";
+      if (stored && resolvesText.test(callee))
+        violations.push(
+          `${at(node.getStart(source))}: translated text kept in state (store the record and resolve on render)`,
+        );
+      const inside = stored || /^set[A-Z]\w*$/.test(callee);
+      ts.forEachChild(node, (child) => visit(child, inside));
+    })(source, false);
   }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);

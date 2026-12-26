@@ -17,6 +17,7 @@ import { PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { type QueueTurn, useMyQueue } from "@/hooks/use-my-queue";
+import { useWaitClock } from "@/hooks/use-wait-clock";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import type { Tone } from "@/lib/tones";
@@ -91,8 +92,9 @@ function WaitingRow({
   href?: string;
 }) {
   const { t } = useLocale();
+  const at = useWaitClock();
   const done = step === "done";
-  const eta = done ? null : formatEtaLine(entry.etaMinutes, t);
+  const eta = done ? null : formatEtaLine(entry, at, t);
   const rooms = entry.rooms.map((room) => room.name).join(", ");
   const className = "flex min-w-0 items-start gap-4 py-3";
   const content = (

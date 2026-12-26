@@ -363,7 +363,27 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     slotMocks.assignAsStaff.mockReset().mockResolvedValue({ id: 3 });
     slotMocks.assignmentOptions.mockReset().mockResolvedValue({
       companies: [
-        { id: 7, name: "Acme", activities: [{ id: 21, title: "Acme talk", scheduleId: 3 }] },
+        {
+          id: 7,
+          name: "Acme",
+          activities: [
+            {
+              id: 21,
+              title: "Acme talk",
+              scheduleId: 3,
+              content: {
+                title: "Acme talk",
+                description: null,
+                type: "talk",
+                primaryLanguage: "en",
+                titleI18n: {},
+                descriptionI18n: {},
+                guestSpeakers: [],
+                speakers: [],
+              },
+            },
+          ],
+        },
         {
           id: 8,
           name: "Globex",

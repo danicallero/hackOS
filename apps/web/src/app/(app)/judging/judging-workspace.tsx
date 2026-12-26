@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
+import { useManualCall } from "@/components/common/use-manual-call";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -35,10 +36,11 @@ import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { queueErrorToastContent } from "./helpers";
+import { entryLabel, queueErrorToastContent } from "./helpers";
 import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
 import { IdleStage } from "./judging-stage";
+import { PendingReviewDrafts } from "./pending-review-drafts";
 import { PresentationPanel } from "./presentation-panel";
 import { QueuePanel } from "./queue-panel";
 import { ReviewForm } from "./review-form";
@@ -246,7 +248,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       setBusy(key);
       setActionError(null);
       try {
-        await action();
+        if ((await action()) === false) return;
         toast.success(success, { compactTitle: t("judging"), undo });
         refreshRoomView();
       } catch (err) {
@@ -258,21 +260,21 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     [refreshRoomView, t],
   );
 
-  const handleManualCall = useCallback(
-    (entry: QueueEntry, targetStatus: "called" | "in_room") =>
-      activeRoomId &&
-      mutate(
-        `manual-${entry.id}`,
-        () =>
-          api.entryAction(entry.id, "manual-call", {
-            targetStatus,
-            roomId: activeRoomId,
-            reason: "Manual queue selection",
-          }),
-        targetStatus === "in_room" ? t("teamBroughtIn") : t("teamCalled"),
-      ),
-    [activeRoomId, api, mutate, t],
-  );
+  const manualCall = useManualCall(api.entryAction);
+  const handleManualCall = (entry: QueueEntry, targetStatus: "called" | "in_room") =>
+    activeRoomId &&
+    mutate(
+      `manual-${entry.id}`,
+      () =>
+        manualCall.call({
+          entryId: entry.id,
+          team: entryLabel(entry, t),
+          targetStatus,
+          roomId: activeRoomId,
+          reason: "Manual queue selection",
+        }),
+      targetStatus === "in_room" ? t("teamBroughtIn") : t("teamCalled"),
+    );
 
   // H37 search-as-you-type
   // biome-ignore lint/correctness/useExhaustiveDependencies: roomView.data changes after each SSE-backed room refresh and intentionally refreshes open search eligibility.
@@ -501,6 +503,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         />
       )}
 
+      {/* The room says which evaluation is open, and that one saves its own. */}
+      {canJudge && view && <PendingReviewDrafts openEntryId={reviewTargetId} />}
+
       {actionError && (
         <ContextualError message={actionError} onDismiss={() => setActionError(null)} />
       )}
@@ -581,7 +586,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                     mutate(
                       `add-waiting-${entry.id}`,
                       () =>
-                        api.entryAction(entry.id, "manual-call", {
+                        manualCall.call({
+                          entryId: entry.id,
+                          team: entryLabel(entry, t),
                           targetStatus: "called",
                           roomId: activeRoomId,
                           reason: "Search: to waiting room",
@@ -628,6 +635,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           </div>
         </Tabs>
       )}
+      {manualCall.question}
     </div>
   );
 }
