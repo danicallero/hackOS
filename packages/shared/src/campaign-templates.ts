@@ -113,7 +113,7 @@ export const CAMPAIGN_TEMPLATES = {
     id: "sponsors",
     version: 1,
     requiredFields: ["headline"],
-    optionalFields: ["lead", "edition", "infoLabel", "cta", "qr", "logoSurface"],
+    optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
     optionalImages: [
       "logo3",
@@ -133,7 +133,6 @@ export const CAMPAIGN_TEMPLATES = {
       edition: 14,
       infoLabel: 24,
       cta: 24,
-      qr: 120,
     },
     fieldValues: { logoSurface: ["light", "dark"] },
   },

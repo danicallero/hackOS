@@ -150,17 +150,17 @@ galleries behind. It takes one image, `logo` (required).
 ### `sponsors`
 
 Thanks to every sponsor at once (H50): the logos fill the piece, one white card each and all the
-same size, in the look of the 2027 poster. The octopus looks over the last card of the first row
-and Emilia stands by the address. It takes from two to twelve images, `logo1` to `logo12`: the
+same size, in the look of the 2027 poster. Emilia stands on the address card,
+or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
 first two are required and they are drawn by their number, so the order of the sponsors is the
 one of the form.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | The thanks in the speech bubble, as in `announcement` |
+| `headline` (required) | 40 | The thanks, in Arvo capitals as large as their place allows |
 | `lead` | 100 | A short paragraph, shrunk to its box |
 | `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 | `logoSurface` | | `light` (white, the default) or `dark` (navy): every card at once |
 
 - **The grid.** As many columns as make the logos largest for their number and the format; a

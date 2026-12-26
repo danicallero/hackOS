@@ -5,23 +5,18 @@ import {
   addressCard,
   at,
   type Box,
-  BUBBLE_CSS,
-  BUBBLE_PAD,
-  bubble,
   EDITION_CSS,
   editionTag,
-  HEADLINE_LINE,
   header,
-  headlineLines,
-  headlineSize,
-  headlineWidth,
+  huggedCard,
   img,
   LOCKUP,
   POSTER,
   px,
-  qrCard,
+  TITLE_CSS,
+  title,
+  titleIn,
 } from "../blocks/poster.js";
-import { qrTarget } from "../blocks/qr.js";
 import {
   character,
   fitBox,
@@ -48,7 +43,6 @@ export const sponsorsTemplate: CampaignTemplate = {
   stillAtSeconds: 4,
   sampleFields: {
     headline: "¡Gracias a quienes lo hacéis posible!",
-    lead: "Sin vosotros no habría HackUDC 2027.",
     edition: "5ª edición",
     infoLabel: "Más info en:",
     cta: "www.hackudc.com",
@@ -66,21 +60,19 @@ const CLEAR = 0.14;
 /** Most sponsors send a logo about this much wider than tall. */
 const USUAL_LOGO = 2.4;
 const EMILIA_RATIO = 700 / 821;
-const OCTOPUS_RATIO = 946 / 996;
-/** How much of the octopus shows over the cards. */
-const PEEK = 0.54;
+/** How much of Emilia is in front of the card she stands on. */
+export const SINK = 0.035;
+const LABEL_SIZE = 28;
+const TITLE_SIZE = 92;
 
 export interface SponsorsLayout extends Scene {
   frame: Box;
   lockup: Box;
   tag: Box & { size: number };
-  bubble: Box;
-  headline: { size: number; lines: number };
+  title: Box & { size: number };
   lead: Box & { size: number };
   pill: Box;
-  qr: Box;
   emilia: Box;
-  octopus: Box;
   cards: Box[];
 }
 
@@ -122,146 +114,96 @@ export function placeLogo(logo: { width: number; height: number }, card: Box): B
   return { left: (card.width - width) / 2, top: (card.height - height) / 2, width, height };
 }
 
-function headlineBubble(fields: Record<string, string>, box: Omit<Box, "height">) {
-  const headline = fields.headline ?? "";
-  const room = headlineWidth(box.width);
-  const size = headlineSize(headline, room);
-  const lines = headlineLines(headline, size, room);
+/** The words from the top, as tall as they need, and where what is under them can start. */
+function wordsIn(
+  fields: Record<string, string>,
+  {
+    titleHeight,
+    leadHeight,
+    ...at
+  }: Omit<Box, "height"> & { titleHeight: number; leadHeight: number },
+) {
+  const heading = titleIn(fields.headline ?? "", { ...at, height: titleHeight }, TITLE_SIZE);
+  const top = heading.top + heading.height;
+  if (!fields.lead) return { title: heading, lead: { ...NOWHERE, size: 1 }, under: top + 24 };
+  const lead = { ...at, top: top + 18, height: leadHeight };
   return {
-    bubble: { ...box, height: lines * size * HEADLINE_LINE + 2 * BUBBLE_PAD },
-    headline: { size, lines },
+    title: heading,
+    lead: { ...lead, size: fitBox(fields.lead, lead, LEAD) },
+    under: lead.top + leadHeight + 22,
   };
 }
 
-/** Behind the last card of the first row, never between two. */
-function peeking(cards: readonly Box[], width: number): Box {
-  const [first = NOWHERE] = cards;
-  const card = cards.findLast(({ top }) => top === first.top) ?? first;
-  const height = width / OCTOPUS_RATIO;
-  return {
-    left: card.left + (card.width - width) / 2,
-    top: card.top - height * PEEK,
-    width,
-    height,
-  };
+/** The address on its card, or a place on the floor for Emilia when there is none. */
+function addressIn(
+  fields: Record<string, string>,
+  { left, width, bottom }: { left: number; width: number; bottom: number },
+  align: "left" | "center",
+) {
+  if (!(fields.cta ?? fields.infoLabel)) {
+    return { pill: NOWHERE, perch: { x: left + width / 2, y: bottom } };
+  }
+  const box = { left, width, top: bottom - PILL_HEIGHT, height: PILL_HEIGHT };
+  const pill = huggedCard(fields, box, LABEL_SIZE, align);
+  return { pill, perch: { x: pill.left + pill.width / 2, y: pill.top } };
 }
 
-/** The words, the address, Emilia and the QR code in one row, in the order they are read. */
-function wordsIn(fields: Record<string, string>, row: Box, emiliaWidth: number) {
-  const bottom = row.top + row.height;
-  const right = row.left + row.width;
-  const qrSide = qrTarget(fields) ? Math.min(row.height, 280) : 0;
-  const qr = { left: right - qrSide, top: bottom - qrSide, width: qrSide, height: qrSide };
-  const emiliaHeight = Math.min(row.height, emiliaWidth / EMILIA_RATIO);
-  const emilia = {
-    left: qr.left - (qrSide > 0 ? GAP : 0) - emiliaHeight * EMILIA_RATIO,
-    top: bottom - emiliaHeight,
-    width: emiliaHeight * EMILIA_RATIO,
-    height: emiliaHeight,
-  };
-  const width = emilia.left - GAP - row.left;
-  const hasPill = Boolean(fields.cta ?? fields.infoLabel);
-  const pill = hasPill
-    ? {
-        left: row.left,
-        top: bottom - PILL_HEIGHT,
-        width: Math.min(width, 520),
-        height: PILL_HEIGHT,
-      }
-    : NOWHERE;
-  const lead = {
-    left: row.left,
-    top: row.top,
-    width,
-    height: row.height - (hasPill ? PILL_HEIGHT + 20 : 0),
-  };
-  return { qr, emilia, pill, lead: { ...lead, size: fitBox(fields.lead ?? "", lead, LEAD) } };
-}
+const emiliaOn = ({ x, y }: { x: number; y: number }, height: number): Box => ({
+  left: x - (height * EMILIA_RATIO) / 2,
+  top: y - height * (1 - SINK),
+  width: height * EMILIA_RATIO,
+  height,
+});
 
-/** The QR code in the corner and Emilia standing on the address card beside it. */
-function wideFooter(fields: Record<string, string>, row: Box) {
-  const bottom = row.top + row.height;
-  const right = row.left + row.width;
-  const qrSide = qrTarget(fields) ? Math.min(row.height, 280) : 0;
-  const qr = { left: right - qrSide, top: bottom - qrSide, width: qrSide, height: qrSide };
-  const width = row.width - (qrSide > 0 ? qrSide + GAP : 0);
-  const hasPill = Boolean(fields.cta ?? fields.infoLabel);
-  const pill = hasPill
-    ? {
-        left: row.left,
-        top: bottom - PILL_HEIGHT,
-        width: Math.min(width, 520),
-        height: PILL_HEIGHT,
-      }
-    : NOWHERE;
-  const feet = hasPill ? pill.top : bottom;
-  const height = Math.min(feet - row.top, 290);
-  const emilia = {
-    left: row.left + (width - height * EMILIA_RATIO) / 2,
-    top: feet - height,
-    width: height * EMILIA_RATIO,
-    height,
-  };
-  return { qr, pill, emilia };
-}
-
-/** The words in a column on the left and the logos beside them, as tall as the frame. */
+/** The words over Emilia on the left and the logos beside them, as tall as the frame. */
 function wideBlocks(fields: Record<string, string>, safe: Box) {
   const grid = {
     left: safe.left + safe.width * 0.43,
-    top: safe.top + 200,
+    top: safe.top + 116,
     width: safe.width * 0.57 - INSET,
-    height: safe.height - 200 - INSET,
+    height: safe.height - 116 - INSET,
   };
-  const said = headlineBubble(fields, {
-    left: safe.left + 28,
-    top: safe.top + 190,
-    width: grid.left - GAP - safe.left - 28,
-  });
   const left = safe.left + 48;
   const width = grid.left - 40 - left;
-  const leadBox = { left, top: said.bubble.top + said.bubble.height + 66, width, height: 124 };
-  const top = leadBox.top + (fields.lead ? leadBox.height + 20 : 0);
-  const height = safe.top + safe.height - INSET - top;
-  return {
-    ...said,
-    ...wideFooter(fields, { left, top, width, height }),
-    lead: { ...leadBox, size: fitBox(fields.lead ?? "", leadBox, LEAD) },
-    grid,
-    octopusWidth: 180,
-    tagEnd: safe.left + safe.width - 420,
-  };
+  const { under, ...words } = wordsIn(fields, {
+    left,
+    top: safe.top + 172,
+    width,
+    titleHeight: 340,
+    leadHeight: 60,
+  });
+  const bottom = safe.top + safe.height - INSET;
+  const { pill, perch } = addressIn(fields, { left, width, bottom }, "left");
+  const height = Math.min(400, perch.y - under);
+  // She can be wider than a short address, but not past the start of the words.
+  const x = Math.max(perch.x, left + (height * EMILIA_RATIO) / 2);
+  return { ...words, pill, emilia: emiliaOn({ ...perch, x }, height), grid };
 }
 
-/** Bubble, logos and words one under the other. */
+/** Words, logos and Emilia on the address card, one under the other. */
 function stackBlocks(fields: Record<string, string>, safe: Box, isSquare: boolean) {
-  const bottom = safe.top + safe.height;
-  const said = headlineBubble(fields, {
-    left: safe.left + 28,
-    top: safe.top + 156,
-    width: safe.width - 56,
+  const left = safe.left + 48;
+  const width = safe.width - 96;
+  const { under, ...words } = wordsIn(fields, {
+    left,
+    top: safe.top + 164,
+    width,
+    titleHeight: isSquare ? 190 : 260,
+    leadHeight: 58,
   });
-  const octopusWidth = isSquare ? 120 : 180;
-  const top = said.bubble.top + said.bubble.height + 14 + (octopusWidth / OCTOPUS_RATIO) * PEEK;
-  const rowHeight = isSquare ? 220 : 270;
-  const grid = {
-    left: safe.left + INSET,
-    top,
-    width: safe.width - 2 * INSET,
-    height: bottom - INSET - rowHeight - GAP - top,
-  };
-  const row = {
-    left: safe.left + 48,
-    top: bottom - INSET - rowHeight,
-    width: safe.width - 48 - INSET,
-    height: rowHeight,
-  };
+  const bottom = safe.top + safe.height - INSET;
+  const { pill, perch } = addressIn(fields, { left, width, bottom }, "center");
+  const height = isSquare ? 130 : Math.min(190, Math.max(140, safe.height * 0.12));
   return {
-    ...said,
-    ...wordsIn(fields, row, isSquare ? 170 : 210),
-    grid,
-    octopusWidth,
-    tagEnd: safe.left + safe.width,
+    ...words,
+    pill,
+    emilia: emiliaOn(perch, height),
+    grid: {
+      left: safe.left + INSET,
+      top: under,
+      width: safe.width - 2 * INSET,
+      height: perch.y - height - 30 - under,
+    },
   };
 }
 
@@ -272,20 +214,18 @@ export function sponsorsLayout(
 ): SponsorsLayout {
   const scene = sceneOf(format, { side: 1200, stack: 1080 });
   const { safe, arrangement } = scene;
-  const { grid, octopusWidth, tagEnd, ...blocks } =
+  const { grid, ...blocks } =
     arrangement === "wide"
       ? wideBlocks(fields, safe)
       : stackBlocks(fields, safe, arrangement === "side");
   const lockup = { left: safe.left + 58, top: safe.top, ...LOCKUP };
-  const cards = gridOf(count, grid);
   return {
     ...scene,
     ...blocks,
     lockup,
-    tag: editionTag(fields.edition, lockup, tagEnd),
+    tag: editionTag(fields.edition, lockup, safe.left + safe.width),
     frame: { left: safe.left, top: safe.top + 68, width: safe.width, height: safe.height - 68 },
-    cards,
-    octopus: peeking(cards, octopusWidth),
+    cards: gridOf(count, grid),
   };
 }
 
@@ -306,31 +246,24 @@ function styles(cards: number): string {
   return `
       [id^="gallery-"] { opacity: 0.32; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
-      .card { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 40px; }
       .logo { border: 3px solid ${c.ink}; border-radius: 28px; background: #ffffff; }
       .logo.dark { background: ${c.ink}; box-shadow: inset 0 0 0 4px ${c.cream}; }
       .logo img { object-fit: contain; }
-      #qr-code svg { display: block; width: 100%; height: 100%; }
       ${EDITION_CSS}
-      ${BUBBLE_CSS}
+      ${TITLE_CSS}
       ${ADDRESS_CSS}
       #lead { font-family: Inter, sans-serif; font-weight: 400; line-height: ${LEAD.lineHeight}; }
       /* Everything enters by 2.6 s and is gone by 7.4 s, so the last frame is the first. */
       .logo { animation: pop 600ms ${POP} both, leave 400ms linear 6.9s forwards; }
       ${delays.join("\n      ")}
-      .pop { animation: pop 600ms ${POP} 300ms both, leave 400ms linear 6.9s forwards; transform-origin: 80% 100%; }
-      #tail { animation: fade 300ms linear 700ms both, leave 400ms linear 6.9s forwards; }
-      .in, .rise { animation: rise 700ms ${EASE_OUT} 900ms both, leave 400ms linear 6.9s forwards; }
+      .in { animation: rise 700ms ${EASE_OUT} 400ms both, leave 400ms linear 6.9s forwards; }
       .slide { animation: slide 700ms ${EASE_OUT} 1s both, leave 400ms linear 6.9s forwards; }
-      #octopus { animation: peek 700ms ${POP} 1.9s both, leave 400ms linear 6.9s forwards; }
       #emiliaWave { animation: rise 700ms ${EASE_OUT} 1.2s both, leave 400ms linear 6.9s forwards; }
       .character img { transform-origin: 50% 100%; animation: sway 2s ease-in-out 2.6s 2; }
       @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
       @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
       @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-      @keyframes peek { from { opacity: 0; transform: translateY(70%); } 20% { opacity: 1; } to { opacity: 1; transform: none; } }
       @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
       @keyframes leave { to { opacity: 0; } }`;
 }
 
@@ -338,7 +271,6 @@ function composeSponsors(input: TemplateInput): string {
   const { format, fields, images, brand } = input;
   const logos = logosOf(images);
   const layout = sponsorsLayout(format, fields, logos.length);
-  const target = qrTarget(fields);
   const surface = fields.logoSurface ?? "light";
   const cards = logos.map((logo, index) => {
     const card = layout.cards[index] ?? NOWHERE;
@@ -350,13 +282,11 @@ function composeSponsors(input: TemplateInput): string {
   const stage = `
       ${galleries(brand, layout.canvas)}
       <div id="frame" style="${at(layout.frame)}"></div>
-      ${character(brand, "octopus", layout.octopus)}
       ${cards.join("\n      ")}
       ${header(brand, fields.edition, layout)}
-      ${bubble(fields.headline ?? "", layout.headline.size, layout.bubble)}
+      ${title(fields.headline ?? "", layout.title)}
       ${fields.lead ? `<p id="lead" class="in" style="${at(layout.lead)};font-size:${px(layout.lead.size)}">${escapeHtml(fields.lead)}</p>` : ""}
-      ${target ? qrCard(target, layout.qr) : ""}
-      ${addressCard(fields, layout.pill, { labelSize: 28 })}
+      ${addressCard(fields, layout.pill, { labelSize: LABEL_SIZE })}
       ${character(brand, "emiliaWave", layout.emilia)}`;
   return page(input, layout, { duration: DURATION, css: styles(logos.length), stage });
 }
