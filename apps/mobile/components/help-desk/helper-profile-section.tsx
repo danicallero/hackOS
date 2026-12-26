@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
@@ -26,6 +26,7 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
+import { useOptimisticWrites } from "@/lib/use-optimistic-writes";
 import { colors } from "@/theme";
 import { AppText } from "../app-text";
 import { AvailabilityTimeline } from "./availability-timeline";
@@ -33,6 +34,7 @@ import { TopicField } from "./primitives";
 
 const HOUR = 3_600_000;
 
+type HelperProfile = MyHelperProfile<DirectoryEntry>;
 type AlertScope = "all" | "own" | "some";
 
 interface Draft {
@@ -46,27 +48,20 @@ interface Draft {
 export function HelperProfileSection({
   onProfileChange,
 }: {
-  onProfileChange?: (profile: MyHelperProfile<DirectoryEntry>) => void;
+  onProfileChange?: (profile: HelperProfile) => void;
 } = {}) {
   const { t, language } = useLocale();
   const router = useRouter();
-  const [profile, setProfile] = useState<MyHelperProfile<DirectoryEntry> | null>(null);
+  const [stored, setStored] = useState<HelperProfile | null>(null);
+  const { value: profile, current, enqueue } = useOptimisticWrites(stored, setStored);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const latest = useRef<{
-    profile: MyHelperProfile<DirectoryEntry> | null;
-    saveProfile: (
-      published: boolean,
-      topics: HelpTopic[],
-      challengeIds?: number[],
-    ) => Promise<boolean>;
-  }>({ profile: null, saveProfile: async () => false });
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setProfile(await apiFetch<MyHelperProfile<DirectoryEntry>>("/api/me/helper-profile"));
+      setStored(await apiFetch<HelperProfile>("/api/me/helper-profile"));
     } catch (cause) {
       setError(toError(cause));
     }
@@ -80,94 +75,65 @@ export function HelperProfileSection({
     if (profile) onProfileChange?.(profile);
   }, [profile, onProfileChange]);
 
-  // Saves are optimistic (no disabled or faded controls while one is in flight, so
-  // toggling never flickers); the server's answer replaces the guess, and only
-  // the latest answer counts when several are in flight.
-  const sequence = useRef(0);
-  async function save(
-    optimistic: Partial<MyHelperProfile<DirectoryEntry>>,
-    request: () => Promise<MyHelperProfile<DirectoryEntry>>,
-  ): Promise<boolean> {
-    const previous = latest.current.profile;
-    const ticket = ++sequence.current;
-    if (previous) setProfile({ ...previous, ...optimistic });
-    try {
-      const saved = await request();
-      if (ticket === sequence.current) setProfile(saved);
-      return true;
-    } catch (cause) {
-      if (ticket === sequence.current && previous) setProfile(previous);
-      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => {
-        void save(optimistic, request);
-      });
-      return false;
-    }
-  }
-  const saveProfile = (published: boolean, topics: HelpTopic[], challengeIds?: number[]) =>
-    save(
-      {
-        published,
-        topics,
-        ...(challengeIds === undefined
-          ? {}
-          : {
-              challengeIds,
-              challenges: (latest.current.profile?.challengeOptions ?? []).filter((option) =>
-                challengeIds.includes(option.id),
-              ),
-            }),
-      },
-      () =>
-        apiMutation<MyHelperProfile<DirectoryEntry>>(
+  // Controls never disable or fade while a save is in flight, so toggling never flickers.
+  const save = useCallback(
+    (
+      change: Partial<HelperProfile>,
+      send: (target: HelperProfile) => Promise<HelperProfile>,
+    ): Promise<boolean> =>
+      enqueue({
+        key: Object.keys(change).join(),
+        apply: (state) => ({ ...state, ...change }),
+        send,
+        onFailure: (cause) =>
+          showFailure(
+            cause,
+            apiErrorText(cause, t, t("changesNotSaved")),
+            () => void save(change, send),
+          ),
+      }),
+    [enqueue, t],
+  );
+  const saveCard = useCallback(
+    (
+      change: Partial<HelperProfile>,
+      alerts: { ownChallengesOnly?: boolean; challengeIds?: number[] } = {},
+    ) =>
+      save({ ...change, ...alerts }, (target) =>
+        apiMutation<HelperProfile>(
           "/api/me/helper-profile",
           {
-            published,
-            topicIds: topics.map((topic) => topic.id),
-            ...(challengeIds === undefined ? {} : { challengeIds }),
+            published: target.published,
+            topicIds: target.topics.map((topic) => topic.id),
+            ...alerts,
           },
           "PUT",
         ),
-    );
+      ),
+    [save],
+  );
   /** H66: one choice over the stored pair; "some" keeps the stored list for the picker. */
-  const saveAlertScope = (scope: AlertScope) => {
-    const ownChallengesOnly = scope === "own";
-    const challengeIds = scope === "all" ? [] : undefined;
-    return save(
-      { ownChallengesOnly, ...(challengeIds ? { challengeIds, challenges: [] } : {}) },
-      () => {
-        const current = latest.current.profile;
-        return apiMutation<MyHelperProfile<DirectoryEntry>>(
-          "/api/me/helper-profile",
-          {
-            published: current?.published ?? false,
-            topicIds: (current?.topics ?? []).map((topic) => topic.id),
-            ownChallengesOnly,
-            ...(challengeIds ? { challengeIds } : {}),
-          },
-          "PUT",
-        );
-      },
-    );
-  };
+  const saveAlertScope = (scope: AlertScope) =>
+    saveCard(scope === "all" ? { challenges: [] } : {}, {
+      ownChallengesOnly: scope === "own",
+      ...(scope === "all" ? { challengeIds: [] } : {}),
+    });
   const saveAvailability = (intervals: AvailabilityInterval[]) =>
     save({ availability: intervals }, () =>
-      apiMutation<MyHelperProfile<DirectoryEntry>>(
-        "/api/me/helper-profile/availability",
-        { intervals },
-        "PUT",
-      ),
+      apiMutation<HelperProfile>("/api/me/helper-profile/availability", { intervals }, "PUT"),
     );
 
   // TopicField reports the picker's selection from an effect, so the callback
   // stays stable and ignores a selection equal to the saved one (no save loop).
-  latest.current = { profile, saveProfile };
-  const changeTopics = useCallback((topics: HelpTopic[]) => {
-    const current = latest.current.profile;
-    if (!current) return;
-    const ids = (list: HelpTopic[]) => list.map((topic) => topic.id).join(",");
-    if (ids(topics) === ids(current.topics)) return;
-    void latest.current.saveProfile(current.published, topics, current.challengeIds);
-  }, []);
+  const changeTopics = useCallback(
+    (topics: HelpTopic[]) => {
+      const shown = current();
+      if (!shown) return;
+      const ids = (list: HelpTopic[]) => list.map((topic) => topic.id).join(",");
+      if (ids(topics) !== ids(shown.topics)) void saveCard({ topics });
+    },
+    [current, saveCard],
+  );
 
   if (!profile?.eligible) {
     return error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null;
@@ -262,7 +228,7 @@ export function HelperProfileSection({
         <ToggleRow
           label={t("helpMentorAvailable")}
           value={profile.published}
-          onChange={(published) => void saveProfile(published, profile.topics)}
+          onChange={(published) => void saveCard({ published })}
         />
         {scopes.length > 1 ? (
           <>

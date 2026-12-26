@@ -181,3 +181,50 @@ it("offers no company option to someone who represents no company", async () => 
   expect(await screen.findByLabelText("helpDeskAlertSome")).toBeTruthy();
   expect(screen.queryByLabelText(/helpDeskAlertOwn/)).toBeNull();
 });
+
+describe("two quick changes (H61, H66)", () => {
+  const PUBLISHED = "helpMentorAvailable";
+  /** What the API holds; each save waits for its answer before it is applied or refused. */
+  let server: typeof profile;
+  let waiting: Array<(outcome: "saved" | "refused") => void>;
+
+  beforeEach(() => {
+    server = profile;
+    waiting = [];
+    mockHelpMutation.mockImplementation(async (_path: string, body: Partial<typeof profile>) => {
+      const outcome = await new Promise((resolve) => waiting.push(resolve));
+      if (outcome === "refused") throw new Error("refused");
+      server = {
+        ...server,
+        published: body.published ?? server.published,
+        ownChallengesOnly: body.ownChallengesOnly ?? server.ownChallengesOnly,
+      };
+      return server;
+    });
+  });
+
+  it.each([
+    ["refused", "saved"],
+    ["refused", "refused"],
+    ["saved", "refused"],
+    ["saved", "saved"],
+  ] as const)("shows what was saved when the first is %s and the second %s", async (...outcomes) => {
+    await renderMobile(<HelperProfileSection />);
+    await act(async () => fireEvent(await screen.findByLabelText(PUBLISHED), "valueChange", false));
+    await act(async () => fireEvent.press(screen.getByLabelText(OWN)));
+    const shown = () => ({
+      published: screen.getByLabelText(PUBLISHED).props.value,
+      ownChallengesOnly: screen.queryByLabelText(`${SCOPE}, ${OWN}`) !== null,
+    });
+    expect(shown()).toEqual({ published: false, ownChallengesOnly: true });
+
+    for (const outcome of outcomes) await act(async () => waiting.shift()?.(outcome));
+
+    const { published, ownChallengesOnly } = server;
+    expect({ published, ownChallengesOnly }).toEqual({
+      published: outcomes[0] === "refused",
+      ownChallengesOnly: outcomes[1] === "saved",
+    });
+    expect(shown()).toEqual({ published, ownChallengesOnly });
+  });
+});
