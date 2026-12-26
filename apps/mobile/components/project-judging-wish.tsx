@@ -60,7 +60,11 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
           }}
         />
       ) : (
-        <InfoRow icon="clock" label={t("judgingWish")} value={chosen.label} />
+        <InfoRow
+          icon="clock"
+          label={t(state.drawn ? "judgingWishAsked" : "judgingWish")}
+          value={chosen.label}
+        />
       )}
     </Section>
   );

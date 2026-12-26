@@ -75,7 +75,7 @@ describe("what a project record lets you change (H18, H21)", () => {
 
   it("shows the judging time without a way to change it after the draw (H20)", async () => {
     await render(false, false, { canEdit: false, drawn: true, times: null });
-    expect(labels()).toEqual(["judgingWish"]);
+    expect(labels()).toEqual(["judgingWishAsked"]);
     expect(dom.container.textContent).toContain("judgingWishNone");
     expect(dom.container.querySelector('[role="combobox"]')).toBeNull();
   });

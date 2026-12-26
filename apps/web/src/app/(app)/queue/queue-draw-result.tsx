@@ -71,7 +71,7 @@ export function QueueDrawResult({
       }
     >
       <PropertyList title={t("queueDrawTitle")}>
-        <Property label={t("queueDrawWishes")}>
+        <Property label={t("queueDrawWishes")} hint={t("queueDrawWishesHint")}>
           {asked === 0 ? t("queueDrawNoWishes") : t("queueDrawWishesValue", { met, asked })}
         </Property>
         <Property label={t("queueDrawTight")} hint={t("queueDrawTightHint")}>

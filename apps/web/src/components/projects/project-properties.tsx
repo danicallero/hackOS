@@ -20,13 +20,10 @@ type Changes = {
 export function ProjectProperties({
   project,
   staff,
-  stacked,
   onSaved,
 }: {
   project: NativeProject;
   staff: boolean;
-  /** For a column too narrow to edit beside the label. */
-  stacked?: boolean;
   onSaved: (changes: Changes) => void;
 }) {
   const { t, language } = useLocale();
@@ -43,7 +40,7 @@ export function ProjectProperties({
     onSaved(githubUrl === undefined ? changes : { ...changes, githubUrl });
   }
   return (
-    <PropertyList title={t("projectProperties")} stacked={stacked}>
+    <PropertyList title={t("projectProperties")} stacked>
       {project.canEdit && (
         <TextProperty
           label={t("projectNameLabel")}
@@ -55,7 +52,7 @@ export function ProjectProperties({
       )}
       {wish && (
         <SelectProperty
-          label={t("judgingWish")}
+          label={t(wish.drawn ? "judgingWishAsked" : "judgingWish")}
           value={project.presentationTimingPreference}
           options={judgingWishOptions(wish.times, t, (instant) =>
             formatEventDate(instant, language, "clock"),
