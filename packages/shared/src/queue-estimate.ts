@@ -53,6 +53,10 @@ function freeRooms(queue: EstimateQueue): Array<{ room: EstimateRoom | null; fre
   return [{ room: null, freeIn: paused.length > 0 ? Math.min(...paused) : opensIn }];
 }
 
+/** The first of equals; the list is never empty. */
+const earliest = <T>(items: T[], at: (item: T) => number): T =>
+  items.reduce((first, item) => (at(item) < at(first) ? item : first), items[0] as T);
+
 /** `callIn(1)` is the wait of the next team to be called. It never decreases with the rank. */
 export function callEstimates(queue: EstimateQueue): (callRank: number) => number {
   const cycle = cycleMinutes(queue);
@@ -69,7 +73,7 @@ export function callEstimates(queue: EstimateQueue): (callRank: number) => numbe
   const nextCall = (slot: CallSlots) => (slot.places > 0 ? opensIn : slot.next);
   return (callRank) => {
     while (calls.length < callRank) {
-      const slot = slots.reduce((a, b) => (nextCall(b) < nextCall(a) ? b : a));
+      const slot = earliest(slots, nextCall);
       calls.push(nextCall(slot));
       if (slot.places > 0) slot.places -= 1;
       else slot.next += cycle;
@@ -97,7 +101,7 @@ export function paceFigures(
   const cycle = cycleMinutes(queue);
   const rooms = freeRooms(queue).map(({ freeIn }) => ({ freeIn, doneIn: freeIn, teams: 0 }));
   for (let i = 0; i < pendingTeams; i++) {
-    const room = rooms.reduce((a, b) => (b.doneIn < a.doneIn ? b : a));
+    const room = earliest(rooms, ({ doneIn }) => doneIn);
     room.doneIn += cycle;
     room.teams += 1;
   }
