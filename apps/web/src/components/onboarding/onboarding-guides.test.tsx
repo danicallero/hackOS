@@ -36,6 +36,10 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
+// The real one shows its image only once it loads, which never happens here.
+vi.mock("@/components/common/user-avatar", () => ({
+  UserAvatar: ({ image }: { image?: string | null }) => <span data-photo={image ?? "none"} />,
+}));
 vi.mock("@/components/help-desk/shared", () => ({
   TopicsPicker: ({ onChange }: { onChange: (topics: Row[]) => void }) => (
     <button type="button" onClick={() => onChange([{ id: 3, name: "React" }])}>
@@ -370,6 +374,11 @@ describe("sharing the profile (H55)", () => {
 
   it("holds the answers back while teams see the hidden profile at the help desk", async () => {
     helper = { ...helper, published: true };
+    await open("/onboarding?step=networking&part=ask");
+    expect(container.textContent).toContain("shareYesEffectHelpDesk");
+    expect(container.textContent).toContain("shareNoEffectHelpDesk");
+    act(() => root.unmount());
+    root = createRoot(container);
     await open("/onboarding?step=networking&part=headline");
     await type("Backend");
     await press("onboardingContinue");
@@ -400,6 +409,13 @@ describe("sharing the profile (H55)", () => {
       "networkingShowSurname",
       "publicProfileShowProject",
     ]);
+    const card = () => container.querySelector("[data-photo]")?.getAttribute("data-photo");
+    const photo = container.querySelector<HTMLButtonElement>("form [role=switch]");
+    expect(card()).toBe("none");
+    await act(async () => photo?.click());
+    expect(card()).toContain("/api/users/7/photo");
+    await act(async () => photo?.click());
+    expect(card()).toBe("none");
   });
 });
 
