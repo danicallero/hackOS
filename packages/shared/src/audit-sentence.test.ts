@@ -149,6 +149,9 @@ describe("audit sentences (H53)", () => {
     expect(say({ ...row, actor_kind: "unknown" }, names)).toBe(
       "Alguien sin identificar añadió a Pau al rol Hacker",
     );
+    expect(say({ ...row, actor_kind: "user" }, names)).toBe(
+      "Una persona que ya no está en hackOS añadió a Pau al rol Hacker",
+    );
     expect(say({ ...row, actor_id: 9, actor_name: null, actor_surname: null }, names)).toBe(
       "Una persona que ya no está en hackOS añadió a Pau al rol Hacker",
     );
@@ -169,6 +172,47 @@ describe("audit sentences (H53)", () => {
       about: { application: { kind: "application", id: "3" } as const },
     };
     expect(say(row, names)).toBe("Ana López envió su solicitud para Hackers");
+  });
+
+  it("says which way each permission went", () => {
+    const state = (capability: string, state: string) => ({ capability, state });
+    const change = (before: object[], after: object[]) =>
+      say(
+        {
+          action: "set_capabilities",
+          before: { capabilities: before },
+          after: { capabilities: after },
+        },
+        { "role:2": { name: "Volunteer" } },
+      );
+    const role = "Ana López cambió los permisos del rol Volunteer";
+    expect(change([], [state("audit:read", "allow")])).toBe(`${role}: dio leer el registro`);
+    expect(change([state("audit:read", "allow")], [])).toBe(`${role}: quitó leer el registro`);
+    expect(change([], [state("audit:read", "deny")])).toBe(`${role}: denegó leer el registro`);
+    expect(change([state("audit:read", "allow")], [state("users:read", "allow")])).toBe(
+      `${role}: dio leer el registro; quitó leer el registro`,
+    );
+  });
+
+  it("only says nothing changed when nothing did", () => {
+    const names = { "role:2": { name: "Volunteer" } };
+    const row = { action: "update", before: { name: "A" }, after: { name: "A" } };
+    expect(say(row, names)).toBe("Ana López editó el rol Volunteer sin cambiar nada");
+    const hidden = { ...row, before: { notes: "[private]" }, after: { notes: "[private]" } };
+    const role = "Ana López editó el rol Volunteer";
+    const changed = entry({ ...hidden, changed_fields: ["notes"] });
+    expect(say(changed, names)).toBe(`${role}: notas (contenido privado)`);
+    expect(auditShownChanges(changed).map(({ key, after }) => [key, after])).toEqual([
+      ["notes", "[private]"],
+    ]);
+    expect(say({ ...hidden, changed_fields: ["q_12"] }, names)).toBe(`${role}: contenido privado`);
+    const mixed = {
+      ...row,
+      before: { name: "A", isVisible: true, notes: "[private]" },
+      after: { name: "B", isVisible: false, notes: "[private]" },
+      changed_fields: ["name", "isVisible", "notes"],
+    };
+    expect(say(mixed, names)).toMatch(/: nombre y .+; notas \(contenido privado\)$/);
   });
 
   it("follows an edit with the value it changed, or the fields", () => {
@@ -247,6 +291,12 @@ describe("audit changes (H53)", () => {
       ["eventAccess", false, true],
       ["capabilities.audit:read", "inherit", "allow"],
     ]);
+  });
+
+  it("does not take permissions away when the new side does not list them", () => {
+    const before = { name: "A", capabilities: [{ capability: "audit:read", state: "allow" }] };
+    const changes = auditChanges(facts({ action: "update", before, after: { name: "B" } }));
+    expect(changes.map((change) => change.key)).toEqual(["name"]);
   });
 
   it("does not take a field the new side never recorded for a removed one", () => {

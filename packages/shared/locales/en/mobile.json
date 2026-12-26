@@ -98,7 +98,7 @@
   "accountDeleteStepErase": "Your profile, photo, CV and personal details are erased.",
   "accountDeleteConfirmAlertTitle": "Delete your account?",
   "accountDeleteOutcomeDelete": "Full deletion",
-  "accountDeleteOutcomeDeleteBody": "Nothing is kept.",
+  "accountDeleteOutcomeDeleteBody": "Your data is deleted. Changes you made to other people or the event stay without your name.",
   "accountDeleteOutcomeAnonymize": "Closure with anonymization",
   "accountDeleteOutcomeAnonymizeBody": "Anonymous attendance and demographic data stay, no longer linked to you.",
   "accountDeleteIntegrityWarning": "Some event records don't match an accreditation; the organization will reconcile them.",

@@ -37,7 +37,7 @@ const roomsInUse = (queue: EstimateQueue) =>
 export const roomsInUseCount = (queue: EstimateQueue) => Math.max(1, roomsInUse(queue).length);
 
 /** Never negative, so a talk that runs over holds the estimates still instead of raising them. */
-function teamMinutesLeft(queue: EstimateQueue, { team }: EstimateRoom): number {
+export function teamMinutesLeft(queue: EstimateQueue, { team }: EstimateRoom): number {
   if (!team) return 0;
   if (team.presenting) return Math.max(0, queue.presentationMinutes - team.elapsedMinutes);
   return queue.presentationMinutes + Math.max(0, queue.preparationMinutes - team.elapsedMinutes);
@@ -94,6 +94,18 @@ export function callEstimates(
 export const queueStep = (queue: EstimateQueue, callRank: number) =>
   Math.round((callRank * cycleMinutes(queue)) / roomsInUseCount(queue));
 
+/** The turns of each room in use, one after another from `freeIn`: teams go to the first one free. */
+export function roomTurns(queue: EstimateQueue, pendingTeams: number) {
+  const cycle = cycleMinutes(queue);
+  const rooms = freeRooms(queue).map(({ freeIn }) => ({ freeIn, doneIn: freeIn, teams: 0 }));
+  for (let i = 0; i < pendingTeams; i++) {
+    const room = earliest(rooms, ({ doneIn }) => doneIn);
+    room.doneIn += cycle;
+    room.teams += 1;
+  }
+  return rooms;
+}
+
 /**
  * H39: when the last team is done, and the time per team that would fit before the close, never
  * above the target. ADVISORY ONLY: nothing ends a judging session on a clock.
@@ -103,13 +115,7 @@ export function paceFigures(
   input: { pendingTeams: number; remainingMinutes: number | null; targetMinutes: number },
 ) {
   const { pendingTeams, remainingMinutes, targetMinutes } = input;
-  const cycle = cycleMinutes(queue);
-  const rooms = freeRooms(queue).map(({ freeIn }) => ({ freeIn, doneIn: freeIn, teams: 0 }));
-  for (let i = 0; i < pendingTeams; i++) {
-    const room = earliest(rooms, ({ doneIn }) => doneIn);
-    room.doneIn += cycle;
-    room.teams += 1;
-  }
+  const rooms = roomTurns(queue, pendingTeams);
   const busy = rooms.filter((room) => room.teams > 0);
   const requiredMinutes = Math.max(
     0,
@@ -137,7 +143,14 @@ export function paceFigures(
   };
 }
 
-const OPEN_ROOM: EstimateRoom = { paused: false, capacity: 0, atDoor: 0, team: null };
+/** From the first call to the end of the last team. */
+export const queueMinutes = (queue: Omit<EstimateQueue, "startsInMinutes">, teams: number) =>
+  paceFigures(
+    { ...queue, startsInMinutes: 0 },
+    { pendingTeams: teams, remainingMinutes: null, targetMinutes: queue.presentationMinutes },
+  ).requiredMinutes;
+
+export const OPEN_ROOM: EstimateRoom = { paused: false, capacity: 0, atDoor: 0, team: null };
 
 /** H39: how many rooms the queue needs to be done in `minutes`; null when no number is enough. */
 export function roomsToEndWithin(
