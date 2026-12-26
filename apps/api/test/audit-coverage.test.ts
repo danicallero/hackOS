@@ -35,7 +35,6 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/helpdesk/requests",
     "PATCH /api/helpdesk/requests/:id",
     "POST /api/helpdesk/requests/:id/cancel",
-    "POST /api/auth/resend-verification",
   ],
   "a person's own reading state, preferences and devices": [
     "PATCH /api/me/ui-prefs",
