@@ -9,6 +9,7 @@ import {
   createRoom,
   enqueueRepo,
   getEntry,
+  judgingStartsIn,
 } from "./fixtures.js";
 
 /** H29, H38, H40, H41: multi-edition queue scoping. */
@@ -117,6 +118,7 @@ describe("queue lists are scoped to the viewed edition", () => {
   });
 
   it("scopes the room views board and the public TV snapshot", async () => {
+    await judgingStartsIn(-60);
     await createEdition("e2");
     const staff = await staffIn([CAPABILITIES.QUEUE_OPERATE], ["e2"]);
     const roomE1 = await createRoom({ name: "TV E1" });

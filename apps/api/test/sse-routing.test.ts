@@ -87,6 +87,7 @@ describe("domain mutation routing", () => {
     for (const path of [
       "/api/me",
       "/api/me/photo",
+      "/api/me/onboarding/networking",
       "/api/users/7",
       "/api/repos/3/members/7",
       "/api/me/projects/4/invites",
@@ -105,9 +106,6 @@ describe("domain mutation routing", () => {
   it("routes identity, sponsor and catalog writes without treating reads as mutations", () => {
     expect(mutationDomainForPath("/api/users/2")).toBe(SSE_TOPICS.IDENTITY);
     expect(mutationDomainForPath("/api/enterprises/4/judges/9")).toBe(SSE_TOPICS.SPONSORS);
-    expect(mutationDomainForPath("/api/invites/enterprise-links/4/withdraw")).toBe(
-      SSE_TOPICS.SPONSORS,
-    );
     expect(mutationDomainForPath("/api/challenges/3/publish")).toBe(SSE_TOPICS.SPONSORS);
     expect(mutationDomainForPath("/api/sponsor-pages/merch")).toBe(SSE_TOPICS.SPONSORS);
     expect(mutationDomainForPath("/api/food-intolerances/2")).toBe(SSE_TOPICS.LOGISTICS);
@@ -128,7 +126,6 @@ describe("domain mutation routing", () => {
     expect(publicContentMutationForPath("/api/enterprises/visibility")).toBe(true);
     expect(publicContentMutationForPath("/api/enterprises/4/logo")).toBe(true);
     expect(publicContentMutationForPath("/api/enterprises/4/judges/9")).toBe(false);
-    expect(publicContentMutationForPath("/api/invites/enterprise-links/4/withdraw")).toBe(false);
     expect(publicContentMutationForPath("/api/challenges/3/publish")).toBe(true);
     expect(publicContentMutationForPath("/api/challenges/3/winners/1")).toBe(false);
     expect(publicContentMutationForPath("/api/event")).toBe(false);

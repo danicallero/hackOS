@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Pressable as MockPressable, Switch as MockSwitch, View as MockView } from "react-native";
 
@@ -180,4 +180,92 @@ it("offers no company option to someone who represents no company", async () => 
   await renderMobile(<HelperProfileSection />);
   expect(await screen.findByLabelText("helpDeskAlertSome")).toBeTruthy();
   expect(screen.queryByLabelText(/helpDeskAlertOwn/)).toBeNull();
+});
+
+describe("two quick changes (H61, H66)", () => {
+  const PUBLISHED = "helpMentorAvailable";
+  /** What the API holds; each save waits for its answer before it is applied or refused. */
+  let server: typeof profile;
+  let waiting: Array<(outcome: "saved" | "refused") => void>;
+
+  beforeEach(() => {
+    server = profile;
+    waiting = [];
+    mockHelpMutation.mockImplementation(async (path: string, body: Partial<typeof profile>) => {
+      if (path === "/api/me/mentor-profile") return body;
+      const outcome = await new Promise((resolve) => waiting.push(resolve));
+      if (outcome === "refused") throw new Error("refused");
+      server = {
+        ...server,
+        published: body.published ?? server.published,
+        ownChallengesOnly: body.ownChallengesOnly ?? server.ownChallengesOnly,
+      };
+      return server;
+    });
+  });
+
+  it.each([
+    ["refused", "saved"],
+    ["refused", "refused"],
+    ["saved", "refused"],
+    ["saved", "saved"],
+  ] as const)("shows what was saved when the first is %s and the second %s", async (...outcomes) => {
+    await renderMobile(<HelperProfileSection />);
+    await act(async () => fireEvent(await screen.findByLabelText(PUBLISHED), "valueChange", false));
+    await act(async () => fireEvent.press(screen.getByLabelText(OWN)));
+    const shown = () => ({
+      published: screen.getByLabelText(PUBLISHED).props.value,
+      ownChallengesOnly: screen.queryByLabelText(`${SCOPE}, ${OWN}`) !== null,
+    });
+    expect(shown()).toEqual({ published: false, ownChallengesOnly: true });
+
+    for (const outcome of outcomes) await act(async () => waiting.shift()?.(outcome));
+
+    const { published, ownChallengesOnly } = server;
+    expect({ published, ownChallengesOnly }).toEqual({
+      published: outcomes[0] === "refused",
+      ownChallengesOnly: outcomes[1] === "saved",
+    });
+    expect(shown()).toEqual({ published, ownChallengesOnly });
+  });
+});
+
+const mentorProfile = (stored: { eligible: boolean; published: boolean }) =>
+  mockApiFetch.mockImplementation((path: string) =>
+    Promise.resolve(path === "/api/me/mentor-profile" ? stored : { ...profile, published: false }),
+  );
+const mentorWrites = () =>
+  mockHelpMutation.mock.calls.filter(([path]) => path === "/api/me/mentor-profile");
+
+async function switchMentoring(on: boolean) {
+  mockHelpMutation.mockResolvedValue({ ...profile, published: on });
+  await renderMobile(<HelperProfileSection />);
+  const control = await screen.findByLabelText("helpMentorAvailable");
+  await act(async () => fireEvent(control, "valueChange", on));
+}
+
+it.each([true, false])("sets the mentor profile with the same switch: %s (H61)", async (on) => {
+  mentorProfile({ eligible: true, published: !on });
+  await switchMentoring(on);
+  await waitFor(() =>
+    expect(mentorWrites()).toEqual([["/api/me/mentor-profile", { published: on }, "PUT"]]),
+  );
+});
+
+it("leaves the mentor profile alone for someone who cannot have one yet (H61)", async () => {
+  mentorProfile({ eligible: false, published: false });
+  await switchMentoring(true);
+  await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith("/api/me/mentor-profile"));
+  expect(mentorWrites()).toEqual([]);
+});
+
+it("keeps the switch on and says why when only the mentor profile fails (H61)", async () => {
+  mockApiFetch.mockImplementation((path: string) =>
+    path === "/api/me/mentor-profile"
+      ? Promise.reject(new Error("offline"))
+      : Promise.resolve({ ...profile, published: false }),
+  );
+  await switchMentoring(true);
+  expect(screen.getByLabelText("helpMentorAvailable").props.value).toBe(true);
+  await waitFor(() => expect(currentError()).not.toBeNull());
 });

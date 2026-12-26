@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { haptic, pressWithHaptic, withSystemHaptic } from "./haptics";
 
 jest.mock("expo-haptics", () => ({
-  ImpactFeedbackStyle: { Light: "light", Medium: "medium" },
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Rigid: "rigid", Soft: "soft" },
   NotificationFeedbackType: { Error: "error", Success: "success", Warning: "warning" },
   impactAsync: jest.fn(() => Promise.resolve()),
   notificationAsync: jest.fn(() => Promise.resolve()),
@@ -20,6 +20,8 @@ describe("mobile haptics", () => {
     ["selection", "selectionAsync"],
     ["light", "impactAsync"],
     ["medium", "impactAsync"],
+    ["rigid", "impactAsync"],
+    ["soft", "impactAsync"],
     ["success", "notificationAsync"],
     ["warning", "notificationAsync"],
     ["error", "notificationAsync"],
@@ -31,7 +33,7 @@ describe("mobile haptics", () => {
       notificationAsync: Haptics.notificationAsync,
       selectionAsync: Haptics.selectionAsync,
     };
-    expect(calls[method]).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(calls[method]).mock.calls).toEqual([intent === "selection" ? [] : [intent]]);
   });
 
   it("does not reject when the native haptics module fails", async () => {

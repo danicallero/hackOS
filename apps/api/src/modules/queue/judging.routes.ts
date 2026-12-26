@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
 import { getRequestAuthorizationContext, requireCapability } from "../../lib/capabilities.js";
+import { sendCsv } from "../../lib/csv.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
@@ -12,13 +13,14 @@ import { readablePhotoUrls } from "../directory/photo-links.js";
 import { actor } from "./actor.js";
 import { broadcastReviewChanged } from "./broadcast.js";
 import {
+  requireAllQueuesExport,
   requireChallengeExport,
   requireChallengeJudgeOrCapability,
   requireEntryJudgeOrCapability,
   requireReviewEntryAccess,
   requireReviewScopeAccess,
 } from "./contextual-access.js";
-import { exportEvaluationsCsv, exportQueueCsv } from "./exports.js";
+import { exportAllQueuesCsv, exportEvaluationsCsv, exportQueueCsv } from "./exports.js";
 import {
   getAttemptReview,
   joinJudgingSession,
@@ -367,8 +369,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Export the challenge queue as CSV",
-        description:
-          "CSV download of the challenge's queue entries (H40). The `priority` column is deprecated: it is always 0 and does not affect the call order.",
+        description: "CSV download of the challenge's queue entries (H40).",
         params: challengeIdParam,
       },
     },
@@ -380,6 +381,28 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       );
       return exportQueueCsv(req.params.challengeId, await isSyntheticOperator(pool, req.userId!));
     },
+  );
+
+  // H40
+  typed.get(
+    "/api/queue/export/queues.csv",
+    {
+      preHandler: requireAllQueuesExport,
+      config: {
+        routeAccessPolicy: { kind: "contextual", policy: "all-queues-export" },
+      },
+      schema: {
+        summary: "Export every queue as CSV",
+        description:
+          "One CSV with every queue of the edition, as a paper fallback: queue, room (the assigned one, or every room that may call the team), position, project, status and estimated call time in the event's time zone. One row per team and queue. Needs the judging export plus queue administration or project reading, the grants that already open every challenge's export (H40).",
+      },
+    },
+    async (req, reply) =>
+      sendCsv(
+        reply,
+        "queues.csv",
+        await exportAllQueuesCsv(await isSyntheticOperator(pool, req.userId!)),
+      ),
   );
 
   typed.get(
