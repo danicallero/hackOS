@@ -470,7 +470,7 @@ export function suggestRooms(
     else next = addTrialRoom(next, newRoomName(next, data, roomName), queueId);
   }
   const unused = spare.filter((room) => room.trial).map((room) => room.id);
-  return unused.reduce(removeTrial, next);
+  return unused.reduce((current, id) => removeTrial(current, id), next);
 }
 
 /** Starts again from the queues and rooms of an earlier edition, all of them on trial. */

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { JudgingPlannerData, PlanChanges } from "../../packages/shared/src/judging-plan";
 import { expect, shellUser, test } from "./fixtures";
 import { stubRealtimeStream } from "./realtime-stub";
@@ -50,7 +51,8 @@ const planner = (): JudgingPlannerData => {
   };
 };
 
-test("gives a spare room to a late queue and applies it to the event", async ({ page }) => {
+/** The event behind the plan: applying moves its rooms, and each request is kept. */
+async function openPlan(page: Page) {
   await stubRealtimeStream(page);
   const data = planner();
   const applied: PlanChanges[] = [];
@@ -73,6 +75,12 @@ test("gives a spare room to a late queue and applies it to the event", async ({ 
   });
 
   await page.goto("/queue?tab=plan");
+  await expect(page.locator("[data-plan-answer]")).toBeVisible();
+  return applied;
+}
+
+test("gives a spare room to a late queue and applies it to the event", async ({ page }) => {
+  const applied = await openPlan(page);
   const answer = page.locator("[data-plan-answer]");
   await expect(answer).toContainText("With 2 rooms it ends around");
   await expect(answer).toContainText("late");
@@ -100,4 +108,44 @@ test("gives a spare room to a late queue and applies it to the event", async ({ 
   ]);
   await expect(row).toContainText("Room A, Room C");
   await expect(page.getByRole("button", { name: "Apply to the event" })).toHaveCount(0);
+});
+
+test("moves a room between queues with the keyboard, and never writes a trial queue", async ({
+  page,
+}) => {
+  const applied = await openPlan(page);
+  await page.getByRole("button", { name: "Compare rooms for Open data" }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("combobox", { name: "Bring a room" }).focus();
+  await page.keyboard.press("Enter");
+  const roomB = page.getByRole("option", { name: /Room B/ });
+  await expect(roomB).toContainText("Hardware");
+  await expect(page.getByRole("option", { name: /Room C/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(roomB).toBeFocused();
+  await page.keyboard.press("Enter");
+  // The room is in the queue and the focus is back on the menu, ready for another one.
+  await expect(panel.getByRole("button", { name: /Room B/ })).toBeVisible();
+  await expect(panel.getByRole("combobox", { name: "Bring a room" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.locator('[data-plan-queue="1"]')).toContainText("Room A, Room B");
+  await expect(page.locator('[data-plan-queue="2"]')).toContainText("No room");
+
+  await page.getByRole("button", { name: "Add a trial queue" }).click();
+  await panel.getByLabel("Name").fill("Best game");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const trial = page.locator("[data-plan-queue]").filter({ hasText: "Best game" });
+  await expect(trial).toContainText("Trial");
+
+  await page.getByRole("button", { name: "Apply to the event" }).click();
+  await expect(panel).toContainText("Left out: Best game");
+  await panel.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(panel).toBeHidden();
+  expect(applied).toEqual([
+    { rooms: [{ roomId: 12, from: 2, to: 1 }], newRooms: [], doorPlaces: [], times: [] },
+  ]);
+  await expect(trial).toBeVisible();
 });
