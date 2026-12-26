@@ -60,10 +60,10 @@ export function setupNetwork() {
     sent,
     requests: (route: string) =>
       sent.filter((request) => `${request.method} ${request.path}` === route),
-    /** Every write, in order, as `["POST /api/x", body]`. */
+    /** Every write a person caused, in order, as `["POST /api/x", body]`. */
     writes: () =>
       sent
-        .filter((request) => request.method !== "GET")
+        .filter(({ method, path }) => method !== "GET" && !path.startsWith("/api/telemetry/"))
         .map((request) => [`${request.method} ${request.path}`, request.body]),
     emit(topic: string, type?: string) {
       eventId += 1;
