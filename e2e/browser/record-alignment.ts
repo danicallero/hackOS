@@ -20,7 +20,7 @@ export async function expectPanelLevel(page: Page, name: string) {
   }).toPass({ timeout: 10_000 });
 }
 
-/** docs/ui-standard.md §1: a record's picture is as tall as its title and the line under it. */
+/** docs/ui-standard.md §1: a record's picture is centred on its text and never shorter than it. */
 export async function expectHeaderLevel(page: Page, name: string) {
   await expect(async () => {
     const header = await page.evaluate(() => {
@@ -48,22 +48,19 @@ export async function expectHeaderLevel(page: Page, name: string) {
         wide: window.innerWidth >= 768,
       };
     });
-    const { picture, title, line, text, arrow, glyph, sidebar, wide } = header;
+    const { picture, title, text, arrow, glyph, sidebar, wide } = header;
     if (!picture || !title || !text) throw new Error(`${name}: no picture beside the title`);
     const seen = `${name}: ${JSON.stringify(header)}`;
-    expect(Math.abs(picture.height - 50), seen).toBeLessThanOrEqual(1);
-    if (text.height > picture.height + 1) {
-      expect(Math.abs(text.top - picture.top), seen).toBeLessThanOrEqual(1);
-    } else {
-      expect(Math.abs(text.middle - picture.middle), seen).toBeLessThanOrEqual(1);
-      if (line) expect(Math.abs(text.height - picture.height), seen).toBeLessThanOrEqual(1);
-    }
+    expect(Math.abs(text.middle - picture.middle), seen).toBeLessThanOrEqual(1);
+    // A title that wraps may outgrow it; a single line, with or without another under it, may not.
+    const lines = title.height > 40 ? 0 : text.height;
+    expect(picture.height, seen).toBeGreaterThanOrEqual(Math.max(49, lines - 1));
     if (!arrow) return;
     if (wide) {
       expect(Math.abs(arrow.middle - picture.middle), seen).toBeLessThanOrEqual(1);
       return;
     }
-    expect(arrow.bottom, seen).toBeLessThanOrEqual(picture.top + 1);
+    expect(arrow.bottom, seen).toBeLessThanOrEqual(Math.min(picture.top, text.top) + 1);
     // With no sidebar control before it, the arrow starts where the picture does.
     if (!sidebar && glyph) {
       expect(Math.abs(glyph.left - picture.left), seen).toBeLessThanOrEqual(4);

@@ -50,7 +50,7 @@ export function CompanyRecordHeader({
               name={company.name}
               logoUrl={company.logoUrl}
               logoNegativeUrl={company.logoNegativeUrl}
-              size="header"
+              size="large"
             />
           )
         }
@@ -64,7 +64,7 @@ export function CompanyRecordHeader({
               href={company.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="type-meta inline-flex min-w-0 max-w-full items-center gap-1 hover:text-foreground hover:underline"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 text-sm hover:text-foreground hover:underline"
             >
               <span className="truncate">{socialLinkText(company.website)}</span>
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />

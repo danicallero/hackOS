@@ -3,7 +3,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { expectColumnsLevel, expectHeaderLevel, expectPanelLevel } from "./record-alignment";
 
-// docs/ui-standard.md §1: one picture size for every record header.
+// docs/ui-standard.md §1: no record's picture is shorter than its text.
 const text = (en: string) => ({ en, es: en, gl: en });
 const LONG_NAME =
   "Tidepool Sensors for every shellfish gatherer between Fisterra and the mouth of the Miño, with tides, weather and closures";
@@ -112,7 +112,7 @@ for (const [width, height] of [
         await expectHeaderLevel(page, name);
       });
 
-    test("a title that wraps starts at the picture's top (H55)", async ({ page }) => {
+    test("a title that wraps stays centred on the picture (H55)", async ({ page }) => {
       await open(page, "/my-project/10", LONG_NAME.repeat(2));
       await expectHeaderLevel(page, "long title");
     });

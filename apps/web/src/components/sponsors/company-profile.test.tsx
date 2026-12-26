@@ -42,17 +42,17 @@ afterEach(async () => {
 const render = (value: CompanyProfile) =>
   act(async () => root.render(<CompanyView company={value} context={null} />));
 describe("company record header (H44, H55)", () => {
-  it("shows the company logo at the header size", async () => {
+  it("shows the enlarged company logo", async () => {
     await render(company({ logoUrl: "https://cdn.test/acme.png" }));
     expect(node.querySelector("h1")?.textContent).toBe("Acme Example Labs");
-    expect(node.querySelector(".size-header-mark img")?.getAttribute("src")).toBe(
+    expect(node.querySelector(".size-20 img")?.getAttribute("src")).toBe(
       "https://cdn.test/acme.png",
     );
   });
 
   it("falls back to the company's initials without a logo", async () => {
     await render(company());
-    expect(node.querySelector(".size-header-mark")?.textContent).toBe("AL");
+    expect(node.querySelector(".size-20")?.textContent).toBe("AL");
   });
 
   it("groups the website and description with the company identity", async () => {

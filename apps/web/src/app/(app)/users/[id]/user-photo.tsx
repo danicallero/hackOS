@@ -12,7 +12,7 @@ import type { UserDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { fullName } from "./shared";
 
-const AVATAR = "size-header-mark ring-1 ring-border";
+const AVATAR = "size-14 ring-1 ring-border sm:size-16";
 
 /** #934. Editing needs `users:write` (H8). */
 export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: () => unknown }) {
@@ -47,9 +47,9 @@ export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: ()
         />
         <span
           aria-hidden="true"
-          className="bg-background text-foreground border-border absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border shadow-floating"
+          className="bg-background text-foreground border-border absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border shadow-floating"
         >
-          {pending ? <Spinner className="size-3" /> : <CameraIcon className="size-3" />}
+          {pending ? <Spinner className="size-3.5" /> : <CameraIcon className="size-3.5" />}
         </span>
       </PhotoMenu>
     </>

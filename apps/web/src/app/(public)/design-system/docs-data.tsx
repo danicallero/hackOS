@@ -280,7 +280,7 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
       name={COMPANY}
       logoUrl={COMPANY_LOGO}
       compact={compact === true}
-      size={size as "default" | "header"}
+      size={size as "default" | "header" | "large"}
     />
   ),
   preview: (
@@ -312,9 +312,9 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     booleanProp("compact", "dsPropCompanyMarkCompact"),
     {
       name: "size",
-      type: '"default" | "header"',
+      type: '"default" | "header" | "large"',
       default: '"default"',
-      values: ["default", "header"],
+      values: ["default", "header", "large"],
       description: "dsPropCompanyMarkSize",
     },
     prop("className", "string", "dsPropClassName"),

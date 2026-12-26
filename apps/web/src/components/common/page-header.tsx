@@ -39,7 +39,7 @@ export function PageHeader({
 }: {
   context?: React.ReactNode;
   /**
-   * Its picture takes `size-header-mark`. Never a page action; the only control it may hold is a
+   * Its picture is `size-header-mark` or larger. Never a page action; the only control it may hold is a
    * menu that edits that image.
    */
   leading?: React.ReactNode;
@@ -119,7 +119,7 @@ export function PageHeader({
       className={cn(
         "group/title min-h-control gap-(--space-within-section)",
         backRow
-          ? "grid grid-cols-[minmax(min-content,1fr)_auto] items-start md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-(--space-related)"
+          ? "grid grid-cols-[minmax(min-content,1fr)_auto] items-start md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-x-(--space-related)"
           : "flex items-start justify-between max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1",
       )}
     >
@@ -128,7 +128,7 @@ export function PageHeader({
         <div
           className={cn(
             // The arrow, not its touch target, lines up with the picture under it.
-            "flex min-h-control items-center max-md:-ms-2 md:min-h-header-mark",
+            "flex min-h-control items-center max-md:-ms-2",
             reserveNavigation && "max-md:pl-(--shell-trigger-room)",
           )}
         >
@@ -137,7 +137,8 @@ export function PageHeader({
       )}
       <div
         className={cn(
-          "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
+          "relative flex min-w-0 gap-(--space-related) md:pl-0",
+          leading ? "items-center" : "items-start",
           leading ? !backRow && "max-md:flex-1" : "max-md:contents",
           backRow && "max-md:order-last max-md:col-span-2",
           reserveNavigation && leading && !backRow && "max-md:pl-(--shell-trigger-room)",
@@ -152,10 +153,7 @@ export function PageHeader({
         <div
           className={cn(
             "min-w-0",
-            // Centred while the text is no taller than the picture; a title that wraps starts at its top.
-            leading
-              ? "flex min-h-header-mark flex-col justify-center"
-              : "max-md:contents md:space-y-1",
+            !leading && "max-md:contents md:space-y-1",
             backRow && "max-md:flex-1",
           )}
         >
@@ -235,7 +233,7 @@ export function PageHeader({
         <ActionGroup
           className={cn(
             "empty:hidden shrink-0 max-md:group-data-stacked/title:basis-full md:justify-end",
-            leading && "md:min-h-header-mark",
+            leading && "md:self-center",
             backRow && "max-md:justify-end",
           )}
         >
