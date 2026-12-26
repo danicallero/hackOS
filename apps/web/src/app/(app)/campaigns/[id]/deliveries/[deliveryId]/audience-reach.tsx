@@ -60,7 +60,9 @@ export function AudienceReach({
       </p>
       {smallGroups > 0 && (
         <p className="type-meta text-pretty">
-          {t("campaignAudienceSmallGroups", { count: smallGroups })}
+          {t("campaignAudienceReachUncounted", {
+            parts: t("campaignAudienceSmallGroups", { count: smallGroups }),
+          })}
         </p>
       )}
       {byHand > 0 && (

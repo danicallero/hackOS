@@ -1319,7 +1319,7 @@ function projectForCaller(
 
 async function seededSponsorRoleId(): Promise<number | null> {
   const { rows } = await pool.query<{ id: number }>(
-    `SELECT id FROM roles WHERE name = 'Sponsor' AND is_seeded AND deleted_at IS NULL LIMIT 1`,
+    `SELECT id FROM roles WHERE seed_key = 'sponsor' AND deleted_at IS NULL`,
   );
   return rows[0] ? Number(rows[0].id) : null;
 }

@@ -4,7 +4,12 @@ import { config } from "../config.js";
 import { captureError } from "../runtime/logging.js";
 import { dbGateMetrics, register } from "../runtime/metrics.js";
 import { RequestAdmission } from "../runtime/request-admission.js";
-import { editionSessionSettings, getRequestContext } from "../runtime/request-context.js";
+import {
+  editionSessionSettings,
+  getRequestContext,
+  type RequestContext,
+} from "../runtime/request-context.js";
+import { isConnectionLoss } from "./connection-loss.js";
 
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,
@@ -73,13 +78,47 @@ function connectionLossBehind(err: unknown, client: pg.PoolClient): unknown {
   return isGeneric ? (connectionLosses.get(client) ?? err) : err;
 }
 
+const CONNECT_RETRY_DELAYS_MS = [50, 200, 500];
+const connectFailures = new WeakSet<Error>();
+
+/** Postgres could not be reached at all, so nothing of the request ran in it. */
+export function isDatabaseUnreachable(err: unknown): boolean {
+  return err instanceof Error && connectFailures.has(err);
+}
+
+/** No query has been sent on a connection that did not open, so opening another repeats nothing. */
+async function connectWithRetry(): Promise<pg.PoolClient> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rawConnect();
+    } catch (err) {
+      if (!isConnectionLoss(err)) throw err;
+      const delay = CONNECT_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) {
+        connectFailures.add(err);
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 async function gatedConnect(): Promise<pg.PoolClient> {
   const context = getRequestContext();
+  try {
+    return await checkOut(context);
+  } catch (err) {
+    if (context) context.dbCheckoutError = err;
+    throw err;
+  }
+}
+
+async function checkOut(context: RequestContext | undefined): Promise<pg.PoolClient> {
   const lane = context?.dbCheckouts ? "P0" : (context?.lane ?? "P1");
   const lease = await checkoutGate.acquire(lane);
   let client: pg.PoolClient;
   try {
-    client = await rawConnect();
+    client = await connectWithRetry();
   } catch (err) {
     lease.release();
     throw err;

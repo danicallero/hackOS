@@ -18,9 +18,6 @@ export function SendResults({ results }: { results: CampaignSendResults | null }
           ([count, label]) => ({ id: count, label: t(label), value: results[count] }),
         )}
       />
-      {results.bouncedPermanent + results.complained > 0 && (
-        <p className="mt-2 type-meta text-pretty">{t("campaignResultsNoMoreEmail")}</p>
-      )}
     </PageSection>
   );
 }

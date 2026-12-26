@@ -27,6 +27,8 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     controller.delegate = self
     controller.onLayout = { [weak self] in self?.placeAnchor() }
     controller.view.backgroundColor = .clear
+    // See `resizeController`.
+    controller.view.autoresizingMask = []
     images.onLoad = { [weak self] in self?.apply() }
     anchor.showsMenuAsPrimaryAction = true
     anchor.isAccessibilityElement = false
@@ -35,13 +37,14 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    attachController()
+    setNeedsLayout()
   }
 
-  /// The view can reach a window before its view controller is in the responder chain
-  /// (a re-presented screen, a reload), so attaching repeats at layout.
+  /// Attached at layout, not on entering the window: a page covered while the phone unfolds comes
+  /// back with its old size and grows in the same pass. A tab bar controller that is narrower than
+  /// the window, even for that moment, loses its side column until the next resize (H55, #1923).
   private func attachController() {
-    guard window != nil, let parent = owningViewController() else { return }
+    guard window != nil, !bounds.isEmpty, let parent = owningViewController() else { return }
     if controller.parent === parent {
       if controller.view.superview !== self {
         insertSubview(controller.view, at: 0)
@@ -52,8 +55,7 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
       detachController()
     }
     parent.addChild(controller)
-    controller.view.frame = bounds
-    controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    resizeController()
     insertSubview(controller.view, at: 0)
     controller.didMove(toParent: parent)
   }
@@ -84,9 +86,16 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     super.layoutSubviews()
     attachController()
     if controller.parent != nil {
-      controller.view.frame = bounds
+      resizeController()
     }
     placeAnchor()
+  }
+
+  /// Sized only at layout, never by autoresizing or to an empty size, for the same reason: React
+  /// Native gives a hidden subtree an empty frame and can restore it in one pass.
+  private func resizeController() {
+    guard !bounds.isEmpty else { return }
+    controller.view.frame = bounds
   }
 
   /// A menu opens from where its button stood before the touch, so the anchor cannot

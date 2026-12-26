@@ -53,8 +53,11 @@ describe("a page that draws its own title (H55)", () => {
     expect(headerOn("android").headerTitle).toBe("");
   });
 
-  it("keeps it on iOS for the menu of the back button", () => {
-    expect(headerOn("ios")).not.toHaveProperty("headerTitle");
+  it("puts a silent view in its place on iOS, where the title still names the menu of Back", () => {
+    const { headerTitle } = headerOn("ios");
+    expect((headerTitle as () => { props: object })().props).toMatchObject({
+      accessibilityElementsHidden: true,
+    });
   });
 });
 

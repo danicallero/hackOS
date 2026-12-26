@@ -93,7 +93,7 @@ const COPY: Record<
       ["rooms", "queueTourMarkRooms"],
     ],
   },
-  getReady: { title: "queueTourGetReadyTitle", body: "queueTourGetReadyBody" },
+  getReady: { title: "queueStepNameGetReady", body: "queueTourGetReadyBody" },
   goToDoor: {
     title: "queueTourGoToDoorTitle",
     body: "queueTourGoToDoorBody",

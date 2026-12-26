@@ -9,22 +9,32 @@ import type {
   EmailContentWarning,
   EmailContentWarningCode,
 } from "@hackos/shared/email-content";
+import type { Icon } from "@phosphor-icons/react";
+import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { authorName } from "@/lib/campaign-pieces";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { SEND_STATUS } from "@/lib/campaign-send-copy";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
 
-const DELIVERY_STATUS: Record<CampaignDeliveryStatus, { tone: Tone; label: MessageKey }> = {
-  draft: { tone: "warning", label: "campaignDeliveryDraft" },
+export interface CampaignState {
+  tone: Tone;
+  label: MessageKey;
+  /** In place of the mark of its tone. */
+  icon?: Icon;
+}
+
+const DELIVERY_STATUS: Record<CampaignDeliveryStatus, CampaignState> = {
+  draft: { tone: "neutral", label: "campaignDeliveryDraft" },
   approved: { tone: "success", label: "campaignDeliveryApproved" },
   canceled: { tone: "neutral", label: "campaignDeliveryCanceled" },
 };
 
 /** How far it has got, which is one thing for whoever looks at it. */
-export function deliveryState(delivery: CampaignDelivery): { tone: Tone; label: MessageKey } {
+export function deliveryState(delivery: CampaignDelivery): CampaignState {
   if (delivery.send) return SEND_STATUS[delivery.send.status];
-  if (waitingSchedule(delivery)) return { tone: "info", label: "campaignScheduled" };
+  if (waitingSchedule(delivery))
+    return { tone: "info", label: "campaignScheduled", icon: ClockIcon };
   return DELIVERY_STATUS[delivery.status];
 }
 

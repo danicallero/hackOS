@@ -132,7 +132,6 @@ function LanguageFields({
       <EmailLine
         id={`${id}-preheader`}
         label={t("campaignEmailPreheader")}
-        hint={t("campaignEmailPreheaderHint")}
         value={content.preheader ?? ""}
         max={CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH}
         readOnly={readOnly}
@@ -196,7 +195,6 @@ function LanguageFields({
 function EmailLine({
   id,
   label,
-  hint,
   value,
   max,
   problems = [],
@@ -206,7 +204,6 @@ function EmailLine({
 }: {
   id: string;
   label: string;
-  hint?: string;
   value: string;
   max: number;
   problems?: readonly CampaignDeliveryProblem[];
@@ -231,7 +228,6 @@ function EmailLine({
         onChange={(event) => onChange(event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " "))}
       />
       <FieldNote id={id} problems={problems}>
-        {hint && <p>{hint}</p>}
         <TextLength length={value.length} max={max} />
       </FieldNote>
     </div>

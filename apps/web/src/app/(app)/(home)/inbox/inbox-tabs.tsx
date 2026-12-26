@@ -402,7 +402,7 @@ export function PreferencesTab() {
     } catch (err) {
       setLoadError(err);
       toast.error(
-        apiErrorText(err, t, t("couldNotLoadPreferencesToast")),
+        apiErrorText(err, t, t("couldNotLoadPreferences")),
         t("toastNotificationSettings"),
       );
     } finally {
@@ -517,7 +517,7 @@ export function PreferencesTab() {
   if (!prefs) {
     return (
       <PageState
-        title={t("couldNotLoadPreferencesTitle")}
+        title={t("couldNotLoadPreferences")}
         description={apiErrorText(loadError, t, t("couldNotLoadPreferencesDesc"))}
         error={loadError}
         onRetry={() => load()}

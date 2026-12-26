@@ -253,7 +253,10 @@ async function revertToInternalDecision(
   return updated.rows[0];
 }
 
-/** H14: reverting to accepted re-checks capacity. */
+/**
+ * H14: reverting to accepted re-checks capacity. An accepted response can still hold the role an
+ * auto-accept return kept (H12); taking the decision back takes the role too.
+ */
 export async function revertDecision(
   actorId: number,
   responseId: number,
@@ -263,11 +266,20 @@ export async function revertDecision(
   if (returnToDraft && newDecision !== "rejected") {
     throw new ConflictError("Only a rejection can return the response as a draft");
   }
-  return withTransaction(async (client) => {
+  let voidedPassIds: number[] = [];
+  const reverted = await withTransaction(async (client) => {
+    await lockRoleGraph(client);
     const resp = await lockResponse(client, responseId, actorId);
-    if (newDecision === "review") return revertToReview(client, actorId, resp);
-    return revertToInternalDecision(client, actorId, resp, newDecision, returnToDraft);
+    const response =
+      newDecision === "review"
+        ? await revertToReview(client, actorId, resp)
+        : await revertToInternalDecision(client, actorId, resp, newDecision, returnToDraft);
+    await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, actorId);
+    voidedPassIds = (await reconcileTicketAccess(client, resp.user_id)).voidedPassIds;
+    return response;
   });
+  await pushTicketVoid(reverted.user_id, voidedPassIds);
+  return reverted;
 }
 
 export async function sendDecision(
