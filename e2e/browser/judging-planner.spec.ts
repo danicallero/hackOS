@@ -175,6 +175,9 @@ for (const theme of ["light", "dark"] as const)
     const panel = page.getByRole("dialog", { name: "Open data" });
     for (const name of ["With more or fewer rooms", "Its rooms", "Teams and times"])
       await expect(panel.getByRole("heading", { name })).toBeVisible();
+    await expect(panel.locator("[data-plan-door-advice]")).toContainText(
+      "Better 2 teams, about 6 people.",
+    );
     await check();
     await panel.getByRole("combobox", { name: "Bring a room" }).click();
     await page.getByRole("option", { name: "A new trial room" }).click();

@@ -108,14 +108,15 @@ function DoorHint({
   onUse: (places: number) => void;
 }) {
   const { t } = useLocale();
-  if (places === queue.doorPlaces) return null;
   const people = Math.round(places * peoplePerTeam);
   return (
     <div className="col-span-2 space-y-1" data-plan-door-advice="">
       <Hint>{t("judgingPlanDoorAdvice", { count: places, people })}</Hint>
-      <Button variant="outline" size="xs" onClick={() => onUse(places)}>
-        {t("judgingPlanDoorUse", { count: places })}
-      </Button>
+      {places !== queue.doorPlaces && (
+        <Button variant="outline" size="xs" onClick={() => onUse(places)}>
+          {t("judgingPlanDoorUse", { count: places })}
+        </Button>
+      )}
     </div>
   );
 }
