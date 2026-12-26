@@ -1,0 +1,339 @@
+# Campaign rendering
+
+How campaign pieces become PNG and MP4 files (#1420). This is the first milestone of the
+epic: a local lab with no database, API or web surface yet.
+
+## Pieces
+
+| Where | What |
+|---|---|
+| `packages/shared/src/campaign-render.ts` | The engine-independent contract: the six formats with their safe zones, the request schema and the result shape |
+| `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
+| `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
+| `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `activity`, `countdown` and `meal` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
+| `apps/render/src/cli.ts` | The command line |
+
+A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
+`mp4`) and the template's text fields. The result repeats the request and adds the template
+version, the engine name and version, the size, the duration (videos only), the byte count
+and a SHA-256, which is what a stored result needs to be reproduced later.
+
+## Formats
+
+| Id | Size | Safe zone (top, right, bottom, left) |
+|---|---|---|
+| `instagram-post` | 1080×1350 | 80 on every side |
+| `square` | 1080×1080 | 80 on every side |
+| `story` | 1080×1920 | 250, 80, 340, 80 (Instagram header and reply bar) |
+| `x-landscape` | 1600×900 | 60, 80, 60, 80 |
+| `screen` | 1920×1080 | 54, 96, 54, 96 (5 % title-safe) |
+| `screen-vertical` | 1080×1920 | 96, 54, 96, 54 (5 % title-safe) |
+
+Templates lay out each format on their own; nothing crops one image into the others.
+
+## Brand library
+
+`apps/render/src/brand/hackudc-2027.ts` lists the HackUDC 2027 palette, typefaces, logos,
+mark, characters and illustrations, each with the width and height of its file so a
+template keeps its proportions. The art is not AGPL ([BRANDING.md](../BRANDING.md)), so the
+library only points at what the repo already ships (Arvo, the mark, the standing Emilia,
+the cloud); Inter comes from `@fontsource/inter`, and the rest lives in a folder outside
+git named by `HACKOS_BRAND_DIR`:
+
+| Folder | Files | Source |
+|---|---|---|
+| `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
+| `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
+| `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
+| `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
+| `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
+
+`HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
+exists at the size the library declares; without the variable it fails, because the art
+kept out of git would go unchecked. The render tests check the repo files on every run. Templates reach
+the files through `BrandStage`, which copies the ones a composition uses next to its
+`index.html` and records the SHA-256 of each in the result. A template that uses art from
+the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
+
+Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
+`apps/render/art/` and the library names them with `repo(…)`.
+
+## Templates
+
+### `announcement`
+
+The registration piece, a copy of the 2027 registration poster @gpul_ published
+(`cartel-registro-16x9.svg`): the cream lockup on navy with the red edition tag, the
+headline in a speech bubble with its sparks, the facts with icons, the QR code with the
+shrimp on its card, Emilia on the red streetlight, the web address with its round stamp,
+the organizer and partner row (GPUL, UDC, AMTEGA) and the MLH 2027 badge. It uses the
+poster's own ink, `#141244`, and sky gradient. One template covers every registration state
+(waitlist, open, acceptances, last places), because only the words change.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; shrunk until it takes two lines and no word is cut |
+| `edition` | 20 | Red tag beside the lockup, shrunk to end in the safe zone |
+| `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
+| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
+| `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
+| `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
+| `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
+| `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
+
+A field over its maximum is refused before the engine starts, like an unknown one; a field
+left out is not drawn. The text is the request's, in its language; the template adds no
+copy of its own.
+
+- **Layout per format.** `screen` and `x-landscape` keep the poster's geometry, scaled so
+  every block with words fits the safe zone; the sky, the MLH badge hanging from the top
+  edge and the streetlight's post still reach the edges. `square` and `instagram-post` stack
+  the same blocks at the same sizes: lockup, the framed text, then the address card, Emilia on
+  the streetlight beside the QR card, and the organizer row at the bottom, with the post going
+  behind it. The square has no height left under the text, so its QR card docks on the frame's
+  right edge beside the facts, with the address card under it. `story` and `screen-vertical` set
+  the words larger, with the facts in one column: the screen docks its QR card beside the last
+  ones, and the story gives that place to Emilia on a larger streetlight. The bubble's tail
+  points at whoever is speaking: the shrimp, or Emilia where there is none.
+- **QR code.** Generated, not shipped as art: see the QR block below.
+- **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
+  the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
+  7.2 s everything fades, so the last frame matches the first and a screen can loop the MP4.
+
+### `sponsor`
+
+The welcome of one sponsor: the structure of the 2026 posts (a gold folder holding the logo,
+the package as a code tag, a big welcome) in the look of the 2027 poster. The folder's cover
+carries the sponsor's name and its tab the package; the logo is on a sheet that comes out of
+it. The octopus, the crab with the laptop and the scallop are the cast, with A Coruña's
+galleries behind. It takes one image, `logo` (required).
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The welcome in the speech bubble, as in `announcement` |
+| `sponsor` (required) | 40 | The name on the cover, in one line or two |
+| `package` | 12 | The code tag on the tab; `root`, `<root>` and `</root>` are the same. The tab is red for `root`, navy for `admin`, sky for `user` and cream for `collab`; any other name gets the red one, and without it the tab is plain |
+| `lead` | 140 | A short paragraph, shrunk to its box; without it the folder and the crab take its height |
+| `edition` | 14 | Red tag beside the lockup |
+| `logoSurface` | | `light` (white, the default) or `dark` (navy): the sheet behind the logo |
+
+- **No link.** The piece welcomes someone; it has no address and no QR code.
+- **The logo.** Any proportion: it is drawn whole, as large as the sheet allows with 36 units
+  clear on every side, above the tab or, when that makes it larger, down to the cover beside
+  it. White, so a logo saved on a white box shows no box; a light logo without a
+  background needs `logoSurface=dark`, which the template cannot find out by itself. Give it
+  cropped to the drawing, since empty margins make it look smaller, and at least 1000 px on
+  its long side.
+- **Layout per shape.** Wide formats put the text on the left and the folder as tall as the
+  frame on the right, with the crab under the text; the others put the folder across the whole
+  piece, with the text under it and the octopus saying the welcome. The choice
+  depends on the aspect ratio and the safe zone, not on the format's name. No text goes under
+  20 px in the six formats, even at its maximum length.
+- **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
+  the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
+  everything goes back and the folder closes, so the last frame is the first.
+
+### `activity`
+
+One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
+the 2027 poster. The navy stub says when and where, with the time as the largest text of the
+piece; the rest of the ticket says what it is and who gives it. A laptop stands by the ticket,
+a gull flies by and A Coruña's galleries are behind. It takes one optional image, `photo`.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `title` (required) | 60 | What it is, in Arvo, on as many lines as make it largest |
+| `day` (required) | 18 | «Sábado 27», in capitals on one line |
+| `time` (required) | 13 | «17:30», or «19:00 - 20:00» on one line or two |
+| `place` (required) | 32 | The room, with the map icon, on up to two lines |
+| `kind` | 20 | The pill over the title: talk, workshop, tournament |
+| `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
+| `lead` | 110 | A short paragraph under the ticket |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
+  middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
+  that place on the ticket.
+- **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
+  between the words and the address under it. Near-square ones lay it down too, with the laptop
+  on top; taller ones stand it up with the stub on top and have no room for the laptop.
+- **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
+  of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
+  back into the stub, so the last frame is the first.
+
+### `countdown`
+
+How much is left until something, on a tear-off calendar that two gulls carry over the sea
+beside the Tower of Hercules, with the date in large letters. It is not the
+places-left counter: that one is a dark photo with an amber number, this one a light scene
+with a red number on paper.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `number` (required) | | A whole number from 1 to 999 |
+| `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
+| `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
+| `date`, `place` | 28, 36 | The date in Arvo and the place under it; either one shows without the other |
+| `edition` | 14 | Red tag by the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **The number is the request's.** The template never reads the clock: the same request must
+  give the same file on any day, so whoever asks for the piece works out what is left. The words
+  around it are fields because their order and number change with the language: «Faltan 3
+  días», «Falta 1 día», «3 days to go».
+- **Layout per shape.** Wide formats go calendar, words, lighthouse from left to right; the
+  others put the calendar over the words, with the lighthouse along the right side.
+- **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
+  and the next, and it lands on the real number at 3.3 s. The words around the number come with
+  that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
+  9.2 s the gulls take the calendar away, so the last frame is the first; the date
+  and the address are on screen the whole time.
+
+### `meal`
+
+What there is to eat, when and where: one to three dishes, each drawn over its name.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 32 | «¡A comer!», «Hora de cenar» |
+| `day`, `time` (required) | 18, 13 | On the navy card, with the time as its largest text |
+| `place` | 32 | On the same card, with the map icon |
+| `dish1` (required), `dish2`, `dish3` | 32 each | The name of each dish, all at one size |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`; a dish without one shows its name alone |
+| `edition` | 14 | Red tag beside the lockup |
+
+- **Layout per shape.** Wide and near-square formats stand the dishes on one table with their
+  names written on it. Taller ones give each dish a shelf, with the drawing on alternate sides;
+  a single dish keeps the table and takes the whole width.
+- **8 seconds.** The day, the time and the place are on screen the whole time. The dishes are
+  served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
+  last frame is the first.
+
+## Blocks
+
+### Poster parts (`src/blocks/poster.ts`)
+
+The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
+address card, with their CSS, so every 2027 piece draws them alike.
+
+### Scene (`src/blocks/scene.ts`)
+
+What `activity`, `countdown` and `meal` share around those parts: `canvasAt` scales a canvas in design
+units to a format and gives its safe zone in those units, `fitText` measures a text to a box
+(width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
+`sceneDocument` writes the composition.
+
+### QR code (`src/blocks/qr.ts`)
+
+Any template draws a QR code with `qrSvg(text, style)`: inline SVG in module units, sharp at
+any size and with no file in the brand folder. It uses `qrcode`, as the API's stand codes do,
+with the same error correction (Q), so a worn print or a sticker over a corner still scans.
+
+- `style.color` paints the modules, `style.background` the square behind them (transparent
+  when left out) and `style.quietZone` sets the light margin in modules (4 by default; a card
+  that is already light can use 2).
+- `style.shape: "rounded"` joins neighboring modules and rounds only their outer corners,
+  with softened corner eyes, as on the 2027 poster; `"square"` is the plain code. Modules
+  stay whole squares in both, which is what scanners need.
+- `qrTarget(fields)` is the convention for templates: the request's `qr` field, or its `cta`
+  web address with `https://` added when it has no scheme. A template that draws a QR code
+  lists `qr` among its fields and leaves the code out when this returns null.
+- Text from 1 to 300 characters; a template sets a lower maximum when its code is small.
+
+### Text fit (`src/blocks/text-fit.ts`)
+
+A template returns its HTML without a browser, so it measures text with the advances of the
+brand fonts (Arvo bold; Inter 400, 600 and 700), kept as a table in the file. `fitSize` gives
+the size at which a text fits one line, `fitLines` at which it fits several without cutting a
+word, and `wrappedLines` how many it takes. Accents add no width, kerning is ignored and an
+unknown character counts as a full em, so a measure is never short. Any text with a maximum
+length needs one of them, or room for its widest letters.
+
+## Running it
+
+Requirements: Node 22, FFmpeg and FFprobe on `PATH` (or `HYPERFRAMES_FFMPEG_PATH`) and a
+Chrome that HyperFrames can drive. `pnpm --filter @hackos/render exec hyperframes browser
+ensure` downloads one (it needs `unzip` on Linux); `HYPERFRAMES_BROWSER_PATH` points to an
+existing one instead. `pnpm --filter @hackos/render exec hyperframes doctor` checks all of it.
+
+```sh
+pnpm --filter @hackos/render render \
+  --template sample --format story --locale gl --output mp4 \
+  --field title="Inscricións abertas" --field subtitle="Do 12 ao 14 de marzo" \
+  --out renders/story.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template announcement --format screen --locale es --output mp4 \
+  --field edition="5ª edición" --field headline="¡Inscripciones abiertas!" \
+  --field lead="Demuestra tus habilidades, conecta con empresas, y desafía tus límites." \
+  --field place="Facultad Informática (UDC)" --field dates="26 - 28 Febrero 2027" \
+  --field people="500 Hackers" --field duration="36 horas" --field infoLabel="Más info en:" \
+  --field cta=www.hackudc.com --field stamp="Regístrate ahora" \
+  --field organizer="Organiza:" --field partners="Colabora:" --out renders/announcement-screen.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template sponsor --format instagram-post --locale es --output png \
+  --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
+  --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
+  --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
+  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template activity --format screen --locale es --output mp4 --image photo=ana.png \
+  --field title="Contenedores desde cero" --field kind=Taller --field day="Sábado 27" \
+  --field time=17:30 --field place="Laboratorio 1.2" --field speaker="Ana Ferreiro" \
+  --field role="Ingeniera de plataforma, Nimbora" --field cta=www.hackudc.com \
+  --out renders/activity-screen.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template countdown --format story --locale es --output mp4 --field before=Faltan \
+  --field number=3 --field after=días \
+  --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template meal --format story --locale es --output png --field headline="¡A comer!" \
+  --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
+  --field dish1=Hamburguesa --field dish1Drawing=burger \
+  --field dish2=Tortilla --field dish2Drawing=tortilla --out renders/meal.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template brand-sheet --format screen --locale es --output png --out renders/brand.png
+```
+
+A template that takes images lists them in `requiredImages` or `optionalImages`, and the
+command gives each with `--image name=path`: a PNG, JPEG or WebP file, checked by its bytes.
+The composition gets a copy, and the result records it as `input:<name>` with its SHA-256,
+never its path.
+
+It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
+invalid (unknown template or field, missing required field, a field longer than the template
+allows, outside its set values or breaking its rule, wrong extension) or the engine
+fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
+(seconds, default 300) stops a render that hangs.
+
+## Constraints
+
+- **One Chrome worker per render** and outside files refused: the composition can only
+  read what the template wrote into its folder.
+- **No network.** Motion is CSS keyframes (seekable by HyperFrames) instead of GSAP from a
+  CDN, and telemetry is off (`HYPERFRAMES_NO_TELEMETRY=1`).
+- **No files read relative to the code.** Templates return their HTML as a string, and the
+  HyperFrames binary is found through package resolution, so the same code runs from `tsx`,
+  a bundle or a container (#1258, #1561).
+- **Work folder next to the output**, removed afterwards, never the system temp folder:
+  renders write many frames and the hosts keep `/tmp` small.
+
+## Not done yet
+
+- The isolated render container, its memory and CPU limits and the ARM64 check of the
+  staging host belong to the second milestone, after the question on where it runs.
+- The places-left counter and information templates come in their own PRs, as
+  does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
+- A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
+  PRs; today the PNG is the still at 4 s.
+- On the servers the brand folder will live in hackOS storage, per edition; today it is a
+  local folder.
