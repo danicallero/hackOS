@@ -595,15 +595,25 @@ dialog only the text scrolls and the buttons stay in view.
   description is always Markdown: `MarkdownText` on its detail, its `compact` form
   inside a card, `plainText` for the system calendar.
 
+## Texts in several languages (H50)
+
+A field stored per language shows `LanguageMenu`: the code of the language being
+written and, while one is missing, a dot. The menu names the missing languages,
+translates everything and moves a misfiled text. Every field of the form shows
+the same menu, because the language belongs to the whole form, and its label for
+VoiceOver starts with the field. After an edit, a sparkle button appears beside
+the menu of that field. After saving, `useSavedTranslationReview` offers what is
+missing ([Translations](./translations.md#where-it-appears)).
+
 ## Activity fields (H48, H59)
 
 In the mobile editor, top to bottom:
 
 | Field | Decision |
 | --- | --- |
-| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and opens the translation review sheet; after an edit, a sparkle button beside it does too. |
+| Title | Large, multiline, first. Its language menu works as described below. |
 | Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
-| Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
+| Location, description | One card. The location has its language menu at the end of the row; the description row previews plain text and opens a full-screen Markdown editor, with the menu in its bar. |
 | Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |
 | Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. It does not restrict scanning. |
 | Publishing | Draft, Scheduled or Shown. The "Publish at" date sits under Scheduled. The Live Activity switch lives here. |
