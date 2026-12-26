@@ -47,3 +47,26 @@ test("#1005 leaves immutable SQL history and ordinary live-activity reconciliati
     assert.equal(check().status, 0);
   });
 });
+
+test("H8 rejects finding a default role by name", () => {
+  for (const contents of [
+    "const sql = `SELECT id FROM roles r WHERE r.name = 'Hacker'`;",
+    "const sql = `SELECT id FROM roles WHERE lower(name) IN ('sponsor')`;",
+    'const hidden = role.name.toLowerCase() !== "sponsor";',
+    'const pill = person.role === "Mentor";',
+  ]) {
+    fixture((write, check) => {
+      write("apps/api/src/new.ts", contents);
+      const result = check();
+      assert.equal(result.status, 1, contents);
+      assert.match(result.stderr, /finds a default role by name/);
+    });
+  }
+  fixture((write, check) => {
+    write(
+      "apps/api/src/new.ts",
+      "const sql = `SELECT 1 FROM roles WHERE seed_key = 'mentor'`; if (kind === \"sponsor\") {}",
+    );
+    assert.equal(check().status, 0);
+  });
+});

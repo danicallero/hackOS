@@ -267,21 +267,6 @@ export const activityScanBody = z
     message: "Provide deviceId and clientScanId together",
   });
 
-export const mealScanBatchBody = z.object({
-  deviceId: z.string().min(1),
-  scans: z
-    .array(
-      z.object({
-        clientScanId: z.string().min(1),
-        badgeId: z.string().min(1),
-        allowRepeat: z.boolean().default(false),
-        scannedAt: z.coerce.date().optional(),
-      }),
-    )
-    .min(1)
-    .max(100),
-});
-
 export const walletPurposeParam = z.object({ purpose: z.enum(["ticket", "badge"]) });
 
 export const ticketResponse = z.object({

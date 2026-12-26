@@ -13,7 +13,7 @@ function scanLogUnion(subjectFilter: string): string {
          cil.badge_id, cil.check_in_method AS method,
          NULL::integer AS activity_id, NULL::text AS activity_name,
          NULL::text AS activity_category, NULL::text AS door_kind,
-         NULL::text AS door_location, cil.notes
+         NULL::text AS door_location, NULL::text AS notes
     FROM check_in_logs cil JOIN users u ON u.id = cil.user_id
    WHERE cil.staff_id = $1 AND cil.event_key = current_edition()
      AND u.account_state = 'active' AND u.anonymized_at IS NULL${subjectFilter}

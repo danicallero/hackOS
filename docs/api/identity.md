@@ -35,7 +35,8 @@ hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
 (`role-authority.ts`). Default roles carry a `seed_key`; code finds them by it,
-never by name, because an admin can rename them. Their split is one role per area
+never by name, because an admin can rename them
+(`check:retired-auth` rejects it, and `GET /api/roles` returns it as `seedKey`). Their split is one role per area
 on top of Organizer, and a lead holds everything its team holds (migration
 `1025_role_separation`; `capability-presentation.ts` groups the permissions the
 same way). Role catalog reads

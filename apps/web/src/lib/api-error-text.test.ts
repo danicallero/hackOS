@@ -28,6 +28,15 @@ describe("apiErrorText", () => {
     expect(apiErrorText(err, t, "fb")).toBe("O ficheiro supera o límite de 2 MB.");
   });
 
+  it("names the certificates that require a challenge", () => {
+    const err = new ApiError(409, "conflict", "English", {
+      code: ERROR_REASONS.CHALLENGE_REQUIRED_BY_CERTIFICATE,
+      certificates: "Asistencia, Presentación",
+    });
+    const t: Translate = (key, values) => translateMessage("es", key, values);
+    expect(apiErrorText(err, t, "fb")).toContain("Asistencia, Presentación");
+  });
+
   it("uses generic localized copy by status for unknown reasons", () => {
     expect(apiErrorText(new ApiError(403, "forbidden", "No"), tGl, "fb")).toBe(
       commonGl.apiErrorForbidden,

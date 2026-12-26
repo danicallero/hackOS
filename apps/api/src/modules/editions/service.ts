@@ -534,7 +534,6 @@ async function applyClosingEffects(
       WHERE qe.id = l.queue_entry_id AND qe.event_key = $1`,
     [eventKey],
   );
-  await client.query("UPDATE rooms SET status = 'paused' WHERE event_key = $1", [eventKey]);
   const { requests, recipients } = await cancelOpenHelpRequests(client, eventKey);
   // H62/H67
   const helpWindowsClosed = await endWindowsAndDropFuture(

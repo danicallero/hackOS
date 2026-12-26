@@ -48,7 +48,7 @@ export function registerCertificateTypeRoutes(app: FastifyInstance) {
         `SELECT id,name FROM roles WHERE deleted_at IS NULL ORDER BY position DESC,id`,
       );
       const challenges = await pool.query(
-        `SELECT id,title,mandatory FROM challenges WHERE event_key=current_edition() ORDER BY mandatory DESC,title,id`,
+        `SELECT id,title,mandatory FROM challenges WHERE event_key=current_edition() AND NOT is_test_account ORDER BY mandatory DESC,title,id`,
       );
       return {
         items: await listCertificateTypes(),
