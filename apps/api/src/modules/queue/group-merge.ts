@@ -269,13 +269,12 @@ async function assertEnterpriseChallenges(
   challengeIds: number[],
 ): Promise<Array<{ id: number; queue_group_id: number }>> {
   const { rows } = await client.query(
-    `SELECT c.id, s.enterprise_id, qgc.queue_group_id
+    `SELECT c.id, c.enterprise_id, qgc.queue_group_id
        FROM challenges c
-       JOIN sponsors s ON s.id = c.author
        LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = c.id
       WHERE c.id = ANY($1::int[])
         AND c.is_test_account = false
-      FOR SHARE OF c, s`,
+      FOR SHARE OF c`,
     [challengeIds],
   );
   const found = new Set(rows.map((row: { id: number }) => Number(row.id)));

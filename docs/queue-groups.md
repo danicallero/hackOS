@@ -130,7 +130,7 @@ that may have to be rolled back to (#2045).
 ## Invariants enforced in the database
 
 1. **A group never spans enterprises.** Every member challenge's owning
-   enterprise (`challenges.author → sponsors.enterprise_id`) must equal
+   enterprise (`challenges.enterprise_id`) must equal
    `queue_groups.enterprise_id`. A plain FK cannot express that cross-table
    equality, so it is a deferrable `CONSTRAINT TRIGGER`
    (`queue_group_enterprise_guard`) on inserts/updates of
@@ -141,7 +141,7 @@ that may have to be rolled back to (#2045).
    and its first member row are legitimately written by a single statement
    (the backfill below), which a `BEFORE` trigger's snapshot would not see.
 
-   Re-pointing `challenges.author` at a sponsor of another enterprise would
+   Moving a challenge to another enterprise would
    break the same invariant from the other side; there is no product surface
    for that today, so it is deliberately not guarded.
 

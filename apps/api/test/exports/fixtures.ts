@@ -51,13 +51,13 @@ export async function createChallenge(ownerId: number, title?: string): Promise<
   const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
   ]);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    ownerId,
+  ]);
   const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [sponsor.rows[0].id, title ?? `Challenge ${crypto.randomUUID().slice(0, 8)}`],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+    [enterprise.rows[0].id, title ?? `Challenge ${crypto.randomUUID().slice(0, 8)}`],
   );
   return rows[0].id;
 }
