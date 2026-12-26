@@ -32,6 +32,7 @@ jest.mock("@/components/scanner-action-button", () => {
 });
 
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { PAGE_TOP_GAP } from "@/components/page-title";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
 import { readingColumn } from "@/theme/layout-participant";
 import { renderMobile, testMetrics } from "./render";
@@ -95,7 +96,6 @@ describe("scanner surface (H22-H26)", () => {
         onOpenPeople={() => {}}
         onValue={() => {}}
         scanningEnabled
-        topInset={150}
       />,
     );
     await resize(330);
@@ -104,7 +104,7 @@ describe("scanner surface (H22-H26)", () => {
     expect(surface.type).toBe("RCTScrollView");
     expect(StyleSheet.flatten(surface.props.contentContainerStyle)).toMatchObject({
       flexGrow: 1,
-      paddingTop: 150,
+      paddingTop: testMetrics.insets.top + PAGE_TOP_GAP,
     });
     for (const label of ACTIONS) {
       expect(within(surface).getByText(`${label}:large`)).toBeTruthy();

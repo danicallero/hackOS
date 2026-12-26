@@ -20,6 +20,7 @@ import { HeaderActions } from "@/components/header-actions";
 import { ActionButton, LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
+import { BarRow } from "@/components/page-title";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -57,7 +58,6 @@ import { MIN_TARGET, radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { useReadingColumn } from "@/theme/layout-participant";
 import type { StatBlockLayout } from "@/theme/layout-screens";
-import { zIndex } from "@/theme/tokens";
 
 interface ActivityScanResult {
   scanId?: string;
@@ -81,7 +81,7 @@ export function ActivityScannerScreen() {
   const activityId = Number(id);
   const router = useRouter();
   const { language, t } = useLocale();
-  const insets = useSafeAreaInsets();
+  const _insets = useSafeAreaInsets();
   const column = useReadingColumn();
   const [drawnItems, setDrawnItems] = useState<number | null>(null);
   const glassAvailable = isRealLiquidGlassAvailable();
@@ -468,24 +468,12 @@ export function ActivityScannerScreen() {
           {queueStatus}
         </>
       ) : (
-        <View
-          pointerEvents="box-none"
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            left: column.content.paddingHorizontal,
-            position: "absolute",
-            right: column.content.paddingHorizontal,
-            top: insets.top,
-            zIndex: zIndex.scannerControl,
-          }}
-        >
+        <BarRow column={column}>
           <LegacyBackButton onPress={goBack} />
           <View onLayout={({ nativeEvent }) => setDrawnItems(nativeEvent.layout.width)}>
             {queueStatus}
           </View>
-        </View>
+        </BarRow>
       )}
       <View style={{ flex: 1 }}>
         <NfcScannerSurface

@@ -186,6 +186,8 @@ function pageTitlesByHand(tree: ts.SourceFile) {
 
 it("the title of a page is PageTitle (H55)", () => {
   expect(countIn(["app", "components"], pageTitlesByHand)).toEqual({
+    // PageTitle itself, in the row of the buttons.
+    "components/page-title.tsx": 1,
     // No page of the app is open yet.
     "components/auth-ui.tsx": 1,
     "components/onboarding-journey-screen.tsx": 1,

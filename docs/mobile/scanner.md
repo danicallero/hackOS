@@ -18,7 +18,7 @@ iOS <26 and Android draw them (`LegacyBackButton`, `ScannerQueueButton`) as
 44-point opaque glass buttons inline on the camera surface. The camera preview
 is non-interactive so it cannot steal those hit targets on older iOS. Activity
 scanning keeps queue status and statistics above the input actions; the general
-scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. "Scanner", or the name of the activity, is the first line of the surface of both scanners, in the column of its statistics and actions ([page titles](./ui.md#page-titles)). Scanner and activity
+scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. "Scanner" stands in the row of the buttons and the name of an activity under them, both in the column of the statistics and actions ([page titles](./ui.md#page-titles)). Scanner and activity
 people-directory actions use the same person-with-magnifier symbol. People Finder is a
 [`TitledPage`](./ui.md#page-titles). Grouped by role and scrolled past the first
 group, the bar carries the current role and its count under the small title.

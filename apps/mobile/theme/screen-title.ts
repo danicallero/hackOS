@@ -1,8 +1,6 @@
 /**
- * The title every top-level screen shows in the bar row (Activities, Scanner, Schedule, Contacts):
- * one size and weight, so they read the same whichever of them draws it. The native bar's items
- * center on `SCREEN_TITLE_CENTER` pt from the top of the window; a title drawn by a screen itself
- * (the two-pane Schedule) sits on the same line.
+ * The size of a title in the row of a bar's buttons. Beside a side column the native bar's items
+ * center on `SCREEN_TITLE_CENTER` pt from the top of the window.
  */
 import { type } from "./tokens";
 

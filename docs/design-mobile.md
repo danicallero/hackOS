@@ -308,8 +308,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   floating-button row. Floating controls remain for camera/modal surfaces and
   the platform fallback, aligned within their own safe-area coordinate space.
 - A title and the rows under it start on one line at every window size, and the
-  screen reader finds one heading for the page. The title is `PageTitle`, the first
-  line of the page, never a text of a screen's own nor one in the bar
+  screen reader finds one heading for the page. A page with no Back has its title in
+  the row of the buttons, where it stays; a pushed page has it large under the bar.
+  A title that does not fit beside its buttons goes under them, never cut or shrunk.
+  It is `PageTitle`, never a text of a screen's own
   ([`ui.md`](./mobile/ui.md#page-titles)).
 - Touch and layout: primary targets ≥ 44 pt; safe-area insets respected for
   fixed actions and scanner feedback; critical scan actions never depend on

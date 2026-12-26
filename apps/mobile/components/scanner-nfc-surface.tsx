@@ -22,6 +22,7 @@ import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
+import { useBarInSideColumn } from "@/lib/side-region";
 import { colors } from "@/theme/colors";
 import type { ReadingColumn } from "@/theme/layout-participant";
 import {
@@ -34,12 +35,11 @@ import {
 import { space, type } from "@/theme/tokens";
 import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 
-const TITLE_GAP = space.sm;
+const TITLE_GAP = space.lg;
 
 // H22–H26: both operational readers share capture geometry and input alternatives.
 export function NfcScannerSurface({
   onValue,
-  topInset = 0,
   title,
   titleKind,
   titleTestID,
@@ -58,8 +58,6 @@ export function NfcScannerSurface({
   onDismissError,
 }: {
   onValue: (value: string) => void;
-  /** Height of the bar over the surface; its content starts below and scrolls under it. */
-  topInset?: number;
   /** H55: the page's title, its first line. */
   title: string;
   titleKind?: "page" | "name";
@@ -94,12 +92,15 @@ export function NfcScannerSurface({
   const [surfaceHeight, setSurfaceHeight] = useState<number | null>(null);
   const [readerHeight, setReaderHeight] = useState<number | null>(null);
   const baseLayout = useOperatorLayout(columnWidth);
-  const page = usePageTitle({ besideBarItems: true });
-  const pageTop = usePageTop();
-  const top = Math.max(topInset, pageTop);
+  const page = usePageTitle({ root: !back });
+  // Beside a side column iOS stands the bar's own items in the column.
+  const barInColumn = useBarInSideColumn();
+  const top = usePageTop();
   // A name can take more than one line.
   const [titleHeight, setTitleHeight] = useState<number | null>(null);
-  const titleRoom = titleHeight ?? type.largeTitle.lineHeight * Math.max(1, fontScale) + TITLE_GAP;
+  const titleRoom = page.inBar
+    ? 0
+    : (titleHeight ?? type.largeTitle.lineHeight * Math.max(1, fontScale) + TITLE_GAP);
   const { content } = column;
   // The surface fits the height it was given (a short pane included) by going dense, and the reader
   // area, which takes what the header and actions leave, shrinks last. Accessibility text scrolls.
@@ -178,13 +179,15 @@ export function NfcScannerSurface({
               ...(fit.scrolls ? { flexGrow: 1 } : { flex: 1, minHeight: 0 }),
             }}
           >
-            <View
-              onLayout={setHeight(setTitleHeight)}
-              style={{ paddingBottom: TITLE_GAP }}
-              testID={titleTestID}
-            >
-              <PageTitle page={page} title={title} kind={titleKind} />
-            </View>
+            {page.inBar ? null : (
+              <View
+                onLayout={setHeight(setTitleHeight)}
+                style={{ paddingBottom: TITLE_GAP }}
+                testID={titleTestID}
+              >
+                <PageTitle page={page} title={title} kind={titleKind} />
+              </View>
+            )}
             {header?.(layout)}
             {error ? (
               <View
@@ -265,10 +268,9 @@ export function NfcScannerSurface({
         page={page}
         title={title}
         backdrop={null}
-        besideBarItems
         column={column}
         back={back}
-        end={barEnd}
+        end={barInColumn ? 0 : barEnd}
         padded
       />
       <ScannerCodeEntry

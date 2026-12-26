@@ -30,9 +30,8 @@ keeps the contact and the connection can stay on public event screens while they
 
 ### Header
 
-Contacts is a [`TitledPage`](./ui.md#page-titles): "Contacts" (`tabDiary`) is the first line of
-the list, under the bar's buttons, and the small title takes its place in the bar once it has
-scrolled away. On iOS 26 (`isRealLiquidGlassAvailable`) the bar is the transparent native one, with
+Contacts is a [`TitledPage`](./ui.md#page-titles): "Contacts" (`tabDiary`) stands in the
+row of the bar's buttons, and under them where it does not fit. On iOS 26 (`isRealLiquidGlassAvailable`) the bar is the transparent native one, with
 the system's scroll-edge effect. The native search
 (`headerSearchBarOptions`, `integratedButton` placement) and the favorites
 star, a native bar button (`star` / `star.fill`) drawn as the same

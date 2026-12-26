@@ -3,10 +3,10 @@ import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "ex
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackHandler, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { safeBack } from "@/components/navigation";
+import { BarRow, barItemsRoom } from "@/components/page-title";
 import { PanePeopleStack } from "@/components/pane-people-stack";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
@@ -54,11 +54,10 @@ import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useReadingColumn } from "@/theme/layout-participant";
 import type { StatBlockLayout } from "@/theme/layout-screens";
 import { twoPaneBandHeight } from "@/theme/screen-title";
-import { MIN_TARGET, space, zIndex } from "@/theme/tokens";
+import { space } from "@/theme/tokens";
 
-const DRAWN_BAR_HEIGHT = 48;
-/** The filter and the queue's state: UIKit reports no width for the items of its bar. */
-const NATIVE_ITEMS_ROOM = (MIN_TARGET + space.lg) * 2;
+/** The queue's state is a word in a wide pane, not a symbol. */
+const STATUS_LABEL_ROOM = 100;
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -72,14 +71,14 @@ export function GeneralScannerScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const glassAvailable = isRealLiquidGlassAvailable();
-  const [drawnBar, setDrawnBar] = useState<{ height: number; width: number } | null>(null);
+  const [drawnItems, setDrawnItems] = useState<number | null>(null);
   // The reader sits at the same place in the tree at every width, so a fold or rotation never
   // remounts it.
   const { fontScale } = useWindowDimensions();
   const panes = useTwoPane();
   const { enabled: twoPane, native: nativePane, listWidth } = panes;
+  const statusLabelled = statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale));
   const detailBand = twoPaneBandHeight(fontScale);
   const column = useReadingColumn({ pane: panes.pane });
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
@@ -296,35 +295,16 @@ export function GeneralScannerScreen() {
       {nativePane ? null : glassAvailable ? (
         queueStatus
       ) : (
-        <View
-          pointerEvents="box-none"
-          style={{
-            left: 0,
-            position: "absolute",
-            top: insets.top,
-            ...(twoPane ? { width: listWidth } : { right: 0 }),
-            zIndex: zIndex.scannerControl,
-          }}
-        >
+        <BarRow column={column} width={twoPane ? listWidth : undefined}>
+          <View />
           <View
-            pointerEvents="box-none"
-            style={{ paddingHorizontal: column.content.paddingHorizontal }}
+            onLayout={({ nativeEvent }) => setDrawnItems(nativeEvent.layout.width)}
+            style={{ flexDirection: "row", gap: space.sm }}
           >
-            <View
-              onLayout={({ nativeEvent }) => setDrawnBar(nativeEvent.layout)}
-              style={{
-                alignItems: "center",
-                alignSelf: "flex-end",
-                flexDirection: "row",
-                gap: space.sm,
-                minHeight: DRAWN_BAR_HEIGHT,
-              }}
-            >
-              <FilterMenu {...roleFilter} />
-              {queueStatus}
-            </View>
+            <FilterMenu {...roleFilter} />
+            {queueStatus}
           </View>
-        </View>
+        </BarRow>
       )}
       <TwoPane
         layout={panes}
@@ -362,7 +342,7 @@ export function GeneralScannerScreen() {
                 ? t("scannerStateAttention")
                 : t("scannerStateReady"),
               onPress: () => router.push("/scan/sync-queue"),
-              showLabel: statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale)),
+              showLabel: statusLabelled,
             }),
           ]}
           rootTitle={t("tabScan")}
@@ -372,8 +352,10 @@ export function GeneralScannerScreen() {
               surface={{
                 title: t("tabScan"),
                 column,
-                topInset: drawnBar ? insets.top + drawnBar.height + space.sm : 0,
-                barEnd: (drawnBar?.width ?? NATIVE_ITEMS_ROOM) + space.sm,
+                barEnd:
+                  drawnItems ??
+                  barItemsRoom(2, glassAvailable ? "native" : "drawn") +
+                    (nativePane && statusLabelled ? STATUS_LABEL_ROOM : 0),
                 header: (layout) => (
                   <>
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}

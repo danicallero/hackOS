@@ -120,12 +120,19 @@ Android's sheet bar is opaque. `glassSheetOptions` paints it in the color of the
 
 ## Page titles
 
-`PageTitle` (`components/page-title.tsx`, H55) is the title of a page. The app draws it as the first line of what scrolls, inside the same column as the rows, so both start on one line at every window size. The bar over it holds only buttons. Every page of the app uses it.
+`PageTitle` and `PageBarTitle` (`components/page-title.tsx`, H55) are the title of every page. The app draws it on the line where the page's rows start, at every window size. Whether the page has Back decides where it stands:
 
-- `usePageTitle()` holds the scroll of the page and the handover: pass each scroll offset to `onOffset`. When the title has gone under the bar, `PageBarTitle` shows the small one there. A screen reader finds one of the two, never both.
-- `usePageTop()` is where the first line stands: 56 pt under the safe area, the same on every tab, and lower beside a side column where the native bar needs it.
-- `kind="page"` (the default) is `type.largeTitle`, 34 pt, for a place in the app named with a word of ours. `kind="name"` is `type.title`, 28 pt, for what someone called a company, a project or an activity: it is longer and stands under a logo or a kicker. There is no third size and none for the Mac.
-- `TitledPage` (`components/titled-page.tsx`) is the whole of such a page: it owns the scroll view, the column, the title, the bar and its buttons, Back, the search, pull to refresh and the small title. A screen hands over its rows, and its `loading`, failed and empty states are rows too, so the title never moves between them. `back` names the owner of a pushed page: iOS 26 keeps its own back item and gets ours only for a page opened on its own, and Android and iOS 18 get the drawn circle (`LegacyBackButton`). A page whose title is a person's name or arrives late passes `backTitle`, the name Back gives it. Its route takes `titledPageOptions(title)` (`components/navigation.ts`).
+- **A page with no Back** (the root of a tab or of a list pane) has its title in the row of the buttons, centered with them, in `type.title` (28 pt). It stays there while the page scrolls under the soft edge, and the content starts right under the bar: the name of a place someone returns to all day should not cost the first rows of the screen.
+- **A pushed page** has its title under the bar, as the first line of what scrolls, because Back stands where the title would start. When it has gone under the bar, a small one takes over there.
+- **A root title that does not fit** beside its buttons behaves as a pushed one. It is never cut, shrunk or kept from growing with the text size: a shorter word would say something else. `titleFitsBar` compares the natural width of the title with the room from the line of the rows to the first button. It also goes under when the text is taller than the row, or when the window controls of a windowed iPad stand on that line. The title is measured before the first paint, and needs 6 pt more to return than to stay, so a window being resized does not make it flip.
+
+No screen chooses. It gives `back`, or not, and its buttons.
+
+- Where the system draws no bar, `BarRow` is the row of the buttons, and their width is measured. UIKit answers for its items only after it has drawn them, too late to place the title without a jump, so `barItemsRoom` counts them. Beside a side column (iPhone Duo) iOS stands its items in the column and the title has the whole row.
+- `usePageTitle()` holds the scroll of the page and the place of the title: pass each scroll offset to `onOffset`. A screen reader finds one title, never two.
+- `usePageTop()` is where the content starts: 56 pt under the safe area, the same on every page, and lower beside a side column where the native bar needs it. A screen adds no space of its own over its first row. A list gets `title` as `null` while the title is in the bar: it leaves out a header that would then be empty, because the gap of the list would still count.
+- Under the bar, `kind="page"` (the default) is `type.largeTitle`, 34 pt, for a place in the app named with a word of ours. `kind="name"` is `type.title`, 28 pt, for what someone called a company, a project or an activity: it is longer and stands under a logo or a kicker. There is no third size and none for the Mac.
+- `TitledPage` (`components/titled-page.tsx`) is the whole of such a page: it owns the scroll view, the column, the title, the bar and its buttons, Back, the search and pull to refresh. A screen hands over its rows, and its `loading`, failed and empty states are rows too, so the title never moves between them. `back` names the owner of a pushed page: iOS 26 keeps its own back item and gets ours only for a page opened on its own, and Android and iOS 18 get the drawn circle (`LegacyBackButton`). A page whose title is a person's name or arrives late passes `backTitle`, the name Back gives it. Its route takes `titledPageOptions(title)` (`components/navigation.ts`).
 - A virtualized list passes `children` as a function and spreads what it receives (`title`, `contentStyle`, `scroll`). A list that pins headers of its own, as Schedule, also passes `pinned`: the content inset it takes, or `"band"` where the platform has none and the list starts under a solid bar.
 - On the iPad app on a Mac UIKit's integrated search crashes (H47), so `TitledPage` opens a field under the bar there.
 - A screen whose layout does not scroll, as the scanners, uses `PageTitle` and `PageBarTitle` themselves.
@@ -135,7 +142,7 @@ Android's sheet bar is opaque. `glassSheetOptions` paints it in the color of the
 
 Three titles are not a `PageTitle`: a person's name, centered with their photo (`PersonHeroPage`, `ProfilePage`), and the one on the close button's row of a page that opens out of a button (`RevealOverlay`).
 
-`test/ui/page-title.test.tsx` fails when a title and its rows start on different lines, or when a page has two headings for a screen reader. `test/one-of-each.test.ts` fails when a screen writes a title of its own, and `scripts/check-patterns.mjs` when it asks for a native large title.
+`test/ui/page-title.test.tsx` fails when a title and its rows start on different lines, when a title stands in the wrong place or is cut, or when a page has two headings for a screen reader. `test/one-of-each.test.ts` fails when a screen writes a title of its own, and `scripts/check-patterns.mjs` when it asks for a native large title.
 
 ## Detail bar titles
 

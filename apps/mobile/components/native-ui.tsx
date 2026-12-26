@@ -734,7 +734,7 @@ export function HeaderSearchRow({
   value: string;
 }) {
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+    <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.sm }}>
       <View style={{ flex: 1 }}>
         <SearchField autoFocus onChange={onChange} placeholder={placeholder} value={value} />
       </View>

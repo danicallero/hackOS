@@ -725,7 +725,8 @@ export default function ScheduleScreen() {
                         </View>
                       }
                       ListHeaderComponentStyle={{
-                        paddingBottom: space.sm,
+                        paddingBottom:
+                          page.title || staleSince || notifications.error ? space.sm : 0,
                         paddingHorizontal: gutter,
                         paddingTop: page.top,
                       }}

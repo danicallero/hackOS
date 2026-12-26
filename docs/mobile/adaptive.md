@@ -88,7 +88,7 @@ on the display. Standalone person routes
 keep the hidden native title as the back-chevron label.
 The meal/activity scan result shows the same photo. On iOS the pane is its own
 native stack (`components/pane-people-stack.ios.tsx`, an independent react-navigation tree):
-its root bar carries the role filter and sync status over the title the page draws, `People` is pushed with the native
+its root bar carries the role filter and sync status beside the title the page draws, `People` is pushed with the native
 back item, integrated search and filter over the same page the tab has, and the route's header is hidden
 (`headerShown: false`) because a native bar over the pane swallows touches on RN chrome drawn
 under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
@@ -193,13 +193,13 @@ Insets come from `react-native-safe-area-context`, per edge.
 
  The navigation theme paints the same page background behind
 floating bars and sidebars, avoiding a visible seam with the navigation library's
-default canvas on iPad and Duo. Every page draws its title in the page
+default canvas on iPad and Duo. Every page draws its own title
 ([page titles](./ui.md#page-titles)) under `fixedScrollHeaderOptions`
 (`lib/screen-header-options.ts`): a transparent bar with the native soft
 scroll-edge blur, clear at rest and blurred under scrolling content, without a permanent material
 background. The scroll view stays first in the native descendant chain. The
 two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the filter menu
-and the native integrated search over the title and the cards; the detail pane's bar holds the alerts and add
+and the native integrated search beside the title; the detail pane's bar holds the alerts and add
 items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
 visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
 position depends on a header height. Android and iPad on Mac draw the bar of each column.

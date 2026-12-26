@@ -1,14 +1,18 @@
 import "./scanner-pane-mocks";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 let mockGlass = true;
+let mockSideColumn = false;
 type Measured = (x: number, y: number, width: number, height: number) => void;
 const mockSetOptions = jest.fn();
 const mockReplace = jest.fn();
 const mockMarker = jest.fn();
-const mockNavigation = { setOptions: (options: unknown) => mockSetOptions(options) };
+const mockNavigation = {
+  getState: () => undefined,
+  setOptions: (options: unknown) => mockSetOptions(options),
+};
 jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useIsFocused: () => true,
@@ -38,6 +42,10 @@ jest.mock("react-native-screens/experimental", () => ({
     mockMarker();
     return children;
   },
+}));
+jest.mock("@/lib/side-region", () => ({
+  ...jest.requireActual("@/lib/side-region"),
+  useBarInSideColumn: () => mockSideColumn,
 }));
 jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 jest.mock("@/components/person-operations-screen", () => ({ PersonOperationsScreen: () => null }));
@@ -83,6 +91,7 @@ jest.mock("@/components/pane-people-stack", () => ({
 }));
 
 import { GeneralScannerScreen } from "@/components/general-scanner-screen";
+import { titleFitsBar } from "@/components/page-title";
 import { TitledPage } from "@/components/titled-page";
 import { hiddenBarTitle } from "@/lib/screen-header-options";
 import { type } from "@/theme";
@@ -126,25 +135,175 @@ const WINDOWS = [
 beforeEach(() => {
   mockMarker.mockClear();
   mockGlass = true;
+  mockSideColumn = false;
+  layOut(1180, { width: 120 });
 });
 
-describe("one title for every tab (H55)", () => {
+/** What the layout engine would answer: the width of the page and the natural size of the title. */
+function layOut(page: number, title: { width: number; height?: number }) {
+  type Host = { measure: (done: Measured) => void; props: { testID?: string } };
+  for (const host of [View, Text])
+    jest.spyOn(host.prototype as unknown as Host, "measure").mockImplementation(function (
+      this: Host,
+      done,
+    ) {
+      if (this.props.testID === "title-measure") done(0, 0, title.width, title.height ?? 34);
+      else done(0, 0, page, 44);
+    });
+}
+
+/** The four buttons of Contacts: three of its own and the search. */
+const FOUR_BUTTONS: Partial<ComponentProps<typeof TitledPage>> = {
+  actions: ["one", "two", "three"].map((label) => ({ icon: "star", label, onPress: () => {} })),
+  search: { label: "Search", placeholder: "Search", query: "", onChange: () => {} },
+};
+
+const titleSize = () =>
+  StyleSheet.flatten(screen.getByTestId("page-title").props.style).fontSize as number;
+const contentTop = () =>
+  StyleSheet.flatten(screen.getByTestId("scroll").props.contentContainerStyle).paddingTop;
+
+describe("a page with no Back (H55)", () => {
+  it("has its title in the row of the buttons, which stays there as the page scrolls", async () => {
+    await renderMobile(<Page />, { insets: { top: 59 } });
+    const title = screen.getByRole("header", { name: "Contacts" });
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject(type.title);
+    expect(title.props.dynamicTypeRamp).toBe("title1");
+    const row = StyleSheet.flatten(title.parent?.parent?.props.style);
+    expect(row).toMatchObject({ height: 44, justifyContent: "center", top: 59 });
+    expect(contentTop()).toBe(59 + 56);
+
+    await scrollTo("scroll", 300);
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+    expect(screen.getByTestId("page-title")).toBeVisible();
+    expect(screen.queryByTestId("bar-title")).toBeNull();
+  });
+
+  it.each([
+    ["stays in the bar on a 402 pt iPhone", 402, 137, 28],
+    ["goes under it on a 375 pt one", 375, 137, 34],
+    ["goes under it when the word is longer", 402, 233, 34],
+  ])("with four buttons %s", async (_case, width, title, size) => {
+    await setWindow(width, 874);
+    layOut(width, { width: title });
+    await renderMobile(<Page {...FOUR_BUTTONS} />);
+    expect(titleSize()).toBe(size);
+    expect(screen.getAllByRole("header")).toHaveLength(1);
+  });
+
+  it("is never cut, shrunk or kept from growing", async () => {
+    for (const width of [137, 400]) {
+      layOut(402, { width });
+      const { unmount } = await renderMobile(<Page {...FOUR_BUTTONS} />);
+      const { props } = screen.getByTestId("page-title");
+      expect(props.numberOfLines).toBeUndefined();
+      expect(props.adjustsFontSizeToFit).toBeUndefined();
+      expect(props.maxFontSizeMultiplier).toBeUndefined();
+      await unmount();
+    }
+  });
+
+  it("goes under the bar when the text is taller than the buttons", async () => {
+    await setWindow(1180, 820);
+    layOut(1180, { width: 260, height: 70 });
+    await renderMobile(<Page />);
+    expect(titleSize()).toBe(34);
+  });
+
+  it("hands over to the small title once it is under the bar", async () => {
+    await setWindow(375, 667);
+    layOut(375, { width: 137 });
+    await renderMobile(<Page {...FOUR_BUTTONS} />);
+    await scrollTo("scroll", 300);
+    const headers = screen.getAllByRole("header");
+    expect(headers).toHaveLength(1);
+    expect(headers[0]?.props.testID).toBe("bar-title");
+  });
+
+  it("does not flip while a window is resized around the width where it stops fitting", () => {
+    const fits = (pageWidth: number, inBar: boolean) =>
+      titleFitsBar({
+        title: { width: 120, height: 34 },
+        pageWidth,
+        lead: 16,
+        gutter: 16,
+        end: 218,
+        windowControls: 0,
+        inBar,
+      });
+    const least = 16 + 120 + 8 + 218 + 16;
+    expect(fits(least, true)).toBe(true);
+    expect(fits(least - 1, true)).toBe(false);
+    expect(fits(least + 1, false)).toBe(false);
+    expect(fits(least + 6, false)).toBe(true);
+  });
+
+  it("goes under the bar where the window's controls stand on its line", () => {
+    const fits = (lead: number) =>
+      titleFitsBar({
+        title: { width: 120, height: 34 },
+        pageWidth: 1000,
+        lead,
+        gutter: 24,
+        end: 100,
+        windowControls: 84,
+        inBar: true,
+      });
+    expect(fits(24)).toBe(false);
+    expect(fits(140)).toBe(true);
+  });
+
+  it("has the whole row where iOS stands the buttons in a side column", async () => {
+    mockSideColumn = true;
+    await setWindow(420, 300);
+    layOut(420, { width: 330 });
+    await renderMobile(<Page {...FOUR_BUTTONS} />);
+    expect(titleSize()).toBe(28);
+  });
+
+  it("is over the Scanner's counters, which start right under the bar", async () => {
+    await setWindow(402, 874);
+    layOut(402, { width: 109 });
+    await renderMobile(<GeneralScannerScreen />, { insets: { top: 59 } });
+    expect(titleSize()).toBe(28);
+    const surface = screen.getByTestId("scanner-surface");
+    expect(within(surface).queryByTestId("page-title")).toBeNull();
+    expect(StyleSheet.flatten(surface.props.contentContainerStyle).paddingTop).toBe(59 + 56);
+  });
+
+  it("gives a list no title to draw, so no empty header adds to the gap under the bar", async () => {
+    const list = jest.fn(() => null);
+    await renderMobile(<TitledPage title="Rooms">{list}</TitledPage>, { insets: { top: 59 } });
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ title: null, top: 59 + 56 }));
+  });
+
+  it("leaves the row to the search field", async () => {
+    mockGlass = false;
+    await renderMobile(<Page {...FOUR_BUTTONS} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Search" }));
+    expect(screen.queryByTestId("page-title")).toBeNull();
+  });
+});
+
+describe("one title for every page (H55)", () => {
   it.each(
     WINDOWS,
   )("starts the title and the rows on one line on %s", async (_name, width, height) => {
     await setWindow(width, height);
-    const { unmount } = await renderMobile(<Page />);
-    const line = paintedSpan("page-title", width).left;
-    expect(paintedSpan("row", width).left).toBe(line);
-    expect(line).toBe(readingColumn(width).lead);
-    await unmount();
+    for (const back of [undefined, "/(tabs)/scan" as const]) {
+      const { unmount } = await renderMobile(<Page back={back} />);
+      const line = paintedSpan("page-title", width).left;
+      expect(paintedSpan("row", width).left).toBe(line);
+      expect(line).toBe(readingColumn(width).lead);
+      await unmount();
+    }
 
     await renderMobile(<GeneralScannerScreen />);
     expect(paintedSpan("scanner-stats", width).left).toBe(paintedSpan("page-title", width).left);
   });
 
-  it("draws the title at Apple's large size, under the bar", async () => {
-    await renderMobile(<Page />, { insets: { top: 59 } });
+  it("draws the title of a pushed page at Apple's large size, under the bar", async () => {
+    await renderMobile(<Page back="/(tabs)/scan" />, { insets: { top: 59 } });
     const title = screen.getByRole("header", { name: "Contacts" });
     expect(StyleSheet.flatten(title.props.style)).toMatchObject(type.largeTitle);
     expect(title.props.dynamicTypeRamp).toBe("largeTitle");
@@ -164,9 +323,9 @@ describe("one title for every tab (H55)", () => {
 
   it.each(
     WINDOWS,
-  )("hands over to a small title on the same line on %s", async (_n, width, height) => {
+  )("hands over to a small title on a pushed page on %s", async (_n, width, height) => {
     await setWindow(width, height);
-    await renderMobile(<Page />);
+    await renderMobile(<Page back="/(tabs)/scan" />);
     expect(screen.getAllByRole("header")).toHaveLength(1);
     expect(screen.queryByTestId("bar-title")).toBeNull();
 
@@ -174,7 +333,8 @@ describe("one title for every tab (H55)", () => {
     const headers = screen.getAllByRole("header");
     expect(headers).toHaveLength(1);
     expect(headers[0]?.props.testID).toBe("bar-title");
-    expect(paintedSpan("bar-title", width).left).toBe(paintedSpan("row", width).left);
+    // Clear of Back, which stands at the leading edge of the bar.
+    expect(paintedSpan("bar-title", width).left).toBe(Math.max(84, paintedSpan("row", width).left));
 
     await scrollTo("scroll", 0);
     expect(screen.getAllByRole("header")[0]?.props.testID).toBe("page-title");

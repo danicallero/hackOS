@@ -246,7 +246,7 @@ Reuse `fixedScrollHeaderOptions` in `lib/screen-header-options.ts` for a fixed
 section title. The accepted composition is a transparent native stack header,
 `headerLargeTitle: false`, `headerBlurEffect: "none"` and
 `scrollEdgeEffects: { top: "soft" }`, with no opaque `headerStyle`. The
-visible title is `PageTitle`, drawn by the page (`TitledPage`); the native
+visible title is drawn by the page (`TitledPage`); the native
 navigation title stays populated for Back, and the shared helper draws an
 empty view in its place so a screen reader finds one heading.
 

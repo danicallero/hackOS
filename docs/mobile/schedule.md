@@ -41,7 +41,7 @@ filled/accent means on, outline/grey off.
 The header branches on
 `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
 a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
-own Stack so `navigation.setOptions` can drive one) over the title the page draws
+own Stack so `navigation.setOptions` can drive one) beside the title the page draws
 ([page titles](./ui.md#page-titles)), with `HeaderActions` for the Notifications bell (unread
 count badge, `lib/use-unread-notifications.ts`) and the filter —
 real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule

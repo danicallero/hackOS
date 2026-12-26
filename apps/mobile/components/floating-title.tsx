@@ -17,7 +17,7 @@ import { zIndex } from "@/theme/tokens";
 
 /** How far below its place the bar title starts: it rises this much over the scroll that hands over. */
 const RISE = 16;
-const ROW_HEIGHT = 44;
+export const BAR_ROW_HEIGHT = 44;
 
 /** The bar's leading corner where a back circle stands: its inset, 44 pt and a gap. */
 const BACK_ROOM = 84;
@@ -90,12 +90,12 @@ export function useBarTitleTop({
 }: BarTitlePlace = {}) {
   const barTop = useBarTop();
   const barInColumn = useBarInSideColumn();
-  if (barInColumn && besideBarItems) return SCREEN_TITLE_CENTER - ROW_HEIGHT / 2;
-  return floatingBack ? barTop : barTop + (nativeBarHeight() - ROW_HEIGHT) / 2;
+  if (barInColumn && besideBarItems) return SCREEN_TITLE_CENTER - BAR_ROW_HEIGHT / 2;
+  return floatingBack ? barTop : barTop + (nativeBarHeight() - BAR_ROW_HEIGHT) / 2;
 }
 
 export function useBarCentreY(place: BarTitlePlace = {}) {
-  return useBarTitleTop(place) + ROW_HEIGHT / 2;
+  return useBarTitleTop(place) + BAR_ROW_HEIGHT / 2;
 }
 
 const NO_INSETS = { left: 0, right: 0 };
@@ -182,7 +182,7 @@ export function ScrollBarTitle({
   const bleed = padded ? side : NO_INSETS;
   const windowControls = useWindowControlsRoom();
   const reduceMotion = useReducedMotion();
-  const height = top + ROW_HEIGHT + space.xxl;
+  const height = top + BAR_ROW_HEIGHT + space.xxl;
   const band = useAnimatedStyle(() => ({ opacity: progress.value }));
   const name = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -193,7 +193,7 @@ export function ScrollBarTitle({
   const diffuse = useAnimatedStyle(() => ({ opacity: 4 * progress.value * (1 - progress.value) }));
   const android = process.env.EXPO_OS === "android";
   const row = {
-    height: ROW_HEIGHT,
+    height: BAR_ROW_HEIGHT,
     justifyContent: "center",
     left: column ? 0 : left,
     position: "absolute",

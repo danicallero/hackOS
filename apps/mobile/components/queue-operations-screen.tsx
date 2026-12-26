@@ -285,11 +285,13 @@ export function QueueOperationsScreen() {
             keyExtractor={(item) => String(item.entry.id)}
             contentContainerStyle={{ ...contentStyle, gap: space.md }}
             ListHeaderComponent={
-              <View style={{ gap: space.md }}>
-                {title}
-                {/* Zero is left to the empty state below, which already says "No results". */}
-                {searchResults.length ? <SearchResultCount count={searchResults.length} /> : null}
-              </View>
+              title || searchResults.length ? (
+                <View style={{ gap: space.md }}>
+                  {title}
+                  {/* Zero is left to the empty state below, which already says "No results". */}
+                  {searchResults.length ? <SearchResultCount count={searchResults.length} /> : null}
+                </View>
+              ) : null
             }
             ListEmptyComponent={
               <NoResultsState
@@ -307,14 +309,17 @@ export function QueueOperationsScreen() {
             numColumns={columns}
             contentContainerStyle={{ ...contentStyle, gap: space.md }}
             columnWrapperStyle={columns > 1 ? { gap: space.md } : undefined}
+            // An empty header would still push the first card down by the list's gap.
             ListHeaderComponent={
-              <View style={{ gap: space.md }}>
-                {title}
-                <StaleDataBanner updatedAt={staleSince} />
-                {error && data ? (
-                  <RequestFeedback error={error} onRetry={() => void load()} />
-                ) : null}
-              </View>
+              title || staleSince || (error && data) ? (
+                <View style={{ gap: space.md }}>
+                  {title}
+                  <StaleDataBanner updatedAt={staleSince} />
+                  {error && data ? (
+                    <RequestFeedback error={error} onRetry={() => void load()} />
+                  ) : null}
+                </View>
+              ) : null
             }
             ListEmptyComponent={
               loading ? (

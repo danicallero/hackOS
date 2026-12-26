@@ -62,7 +62,7 @@ export function QrCamera({
   /** A page of its own that reads tags first and opens the camera over itself. */
   surface?: Pick<
     ComponentProps<typeof NfcScannerSurface>,
-    "barEnd" | "column" | "error" | "header" | "onDismissError" | "title" | "topInset"
+    "barEnd" | "column" | "error" | "header" | "onDismissError" | "title"
   >;
 }) {
   const nfcFirst = surface !== undefined;

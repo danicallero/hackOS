@@ -10,7 +10,7 @@ import {
 } from "react";
 import { ScrollView, type ScrollViewProps, View, type ViewStyle } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { useBarTitleTop } from "@/components/floating-title";
+import { BAR_ROW_HEIGHT, useBarTitleTop } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   DrawnHeaderActions,
@@ -21,7 +21,14 @@ import {
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { HeaderSearchRow, LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
-import { PageBarTitle, PageTitle, usePageTitle, usePageTop } from "@/components/page-title";
+import {
+  BarRow,
+  barItemsRoom,
+  PageBarTitle,
+  PageTitle,
+  usePageTitle,
+  usePageTop,
+} from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/search-field";
 import { useLocale } from "@/lib/i18n";
@@ -32,10 +39,9 @@ import { useBarInSideColumn } from "@/lib/side-region";
 import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
 import { type TrueTopScrollable, useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, MIN_TARGET, space } from "@/theme";
+import { colors, space } from "@/theme";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { type ListPane, type ReadingColumn, useReadingColumn } from "@/theme/layout-participant";
-import { zIndex } from "@/theme/tokens";
 
 export interface PageSearch {
   label: string;
@@ -47,7 +53,8 @@ export interface PageSearch {
 /** What a page that draws a list of its own spreads on it. */
 export interface PageList {
   /** The page's title, for the list's header. */
-  title: ReactElement;
+  /** Null while the title stands in the bar. */
+  title: ReactElement | null;
   column: ReadingColumn;
   /** Where the first line stands. */
   top: number;
@@ -63,10 +70,6 @@ export interface PageList {
   > &
     ReturnType<typeof useTrueTopScroll>["scrollProps"];
 }
-
-/** UIKit parts its bar items more than the circles we draw, and reports no width for them. */
-const NATIVE_ITEM_ROOM = MIN_TARGET + space.lg;
-const DRAWN_ITEM_ROOM = MIN_TARGET + space.sm;
 
 const NO_EDGES = { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;
 const NO_ACTIONS: HeaderAction[] = [];
@@ -168,13 +171,13 @@ export function TitledPage({
     ? shown.filter((item) => typeof item === "object" && "control" in item).length
     : shown.length + (search ? 1 : 0);
   const place = { besideBarItems: barInColumn && inBar > 0 };
-  const page = usePageTitle(place);
+  const page = usePageTitle({ ...place, root: !back });
   const barTop = useBarTitleTop(place);
   const { onOffset } = page;
   const fieldOpen = Boolean(searchField && searchOpen);
   const inset = typeof pinned === "number" ? pinned : 0;
   const solidBar = pinned === "band";
-  const band = solidBar || fieldOpen ? barTop + MIN_TARGET : 0;
+  const band = solidBar || fieldOpen ? barTop + BAR_ROW_HEIGHT : 0;
   const top = Math.max(0, pageTop - inset - band);
 
   const scrollView = useRef<ScrollView>(null);
@@ -241,7 +244,7 @@ export function TitledPage({
   ]);
 
   const list: PageList = {
-    title: <PageTitle page={page} title={title} kind={kind} />,
+    title: page.inBar ? null : <PageTitle page={page} title={title} kind={kind} />,
     column,
     top,
     contentStyle: {
@@ -304,7 +307,8 @@ export function TitledPage({
       </ScrollEdge>
       <PageBarTitle
         page={page}
-        title={searching ? undefined : title}
+        title={title}
+        searching={searching}
         subtitle={subtitle}
         backdrop={null}
         besideBarItems={place.besideBarItems}
@@ -312,9 +316,7 @@ export function TitledPage({
         back={Boolean(back)}
         solid={band > 0}
         // Beside a detail the route's own bar ends over the detail, not over this pane.
-        end={
-          glass && pane === "drawn" ? 0 : inBar * (nativeBar ? NATIVE_ITEM_ROOM : DRAWN_ITEM_ROOM)
-        }
+        end={glass && pane === "drawn" ? 0 : barItemsRoom(inBar, nativeBar ? "native" : "drawn")}
         padded
       />
       {nativePane ? null : glass ? (
@@ -329,16 +331,7 @@ export function TitledPage({
           />
         </>
       ) : (
-        <View
-          pointerEvents="box-none"
-          style={{
-            left: column.content.paddingHorizontal,
-            position: "absolute",
-            right: column.content.paddingHorizontal,
-            top: barTop,
-            zIndex: zIndex.control,
-          }}
-        >
+        <BarRow column={column}>
           {search && searchOpen ? (
             <HeaderSearchRow
               cancelLabel={t("cancel")}
@@ -351,10 +344,7 @@ export function TitledPage({
               value={search.query}
             />
           ) : (
-            <View
-              pointerEvents="box-none"
-              style={{ flexDirection: "row", justifyContent: "space-between" }}
-            >
+            <>
               {back ? (
                 <LegacyBackButton
                   onPress={typeof back === "function" ? back : () => safeBack(router, back)}
@@ -372,9 +362,9 @@ export function TitledPage({
                   },
                 ]}
               />
-            </View>
+            </>
           )}
-        </View>
+        </BarRow>
       )}
     </View>
   );
