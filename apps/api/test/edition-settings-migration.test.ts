@@ -151,6 +151,7 @@ async function seedEditions(client: pg.PoolClient): Promise<void> {
             hacking_starts_at = '2026-02-27T10:00Z', wifi_password = 'new',
             onboarding_config = '{}', onboarding_revision = 7`,
   );
+  await client.query("DELETE FROM editions WHERE event_key = 'default'");
 }
 
 describe("1034 edition settings (H45, H53)", () => {
@@ -212,7 +213,8 @@ describe("1034 edition settings (H45, H53)", () => {
 
       await previousRelease.tvLanguage(client, "gl");
       expect((await editions(client)).e2026.tv_language).toBe("gl");
-      expect(await editions(client)).not.toHaveProperty("default.is_current", true);
+      // Its upsert carries the default key, which used to create an edition nobody asked for.
+      expect(await editions(client)).not.toHaveProperty("default");
 
       await previousRelease.activate(client, "e2025");
       expect((await editions(client)).e2025).toMatchObject({

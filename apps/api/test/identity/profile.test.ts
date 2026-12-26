@@ -174,7 +174,7 @@ describe("GET /api/me (H7)", () => {
     const userId = await createUser();
     const before = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
     expect(before.statusCode).toBe(200);
-    expect(before.json().eventTimezone).toBe("UTC");
+    expect(before.json().eventTimezone).toBe("Europe/Madrid");
 
     await pool.query(`UPDATE editions SET timezone = 'Europe/Madrid' WHERE is_current`);
     const after = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });

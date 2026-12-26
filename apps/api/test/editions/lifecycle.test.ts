@@ -457,6 +457,22 @@ describe("edition lifecycle (H8, H53)", () => {
     expect(await eligible()).toBe(false);
   });
 
+  it("renders a past edition's pass with that edition's settings (H28, H45)", async () => {
+    await seedCurrentEdition();
+    await pool.query("UPDATE editions SET venue_name = 'Old hall' WHERE is_current");
+    const { rows } = await pool.query(
+      `INSERT INTO wallet_passes (user_id, purpose, platform, serial_number, authentication_token, status)
+       VALUES ($1, 'ticket', 'apple', 'past', 'token', 'voided') RETURNING *`,
+      [await createUser()],
+    );
+    await makeCurrentEdition("e2027", "Another event");
+    await pool.query("UPDATE editions SET venue_name = 'New hall' WHERE is_current");
+    const { passPayload } = await import("../../src/modules/wallet/wallet-apple-payload.js");
+    const payload = JSON.stringify(await passPayload(rows[0]));
+    expect(payload).toContain("Old hall");
+    expect(payload).not.toContain("New hall");
+  });
+
   it("closes an edition with its effects, notifies nobody and becomes read-only", async () => {
     const app = await getApp();
     await seedCurrentEdition();
