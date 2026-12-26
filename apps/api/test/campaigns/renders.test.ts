@@ -55,7 +55,7 @@ describe("asking for renders (H53, #1420)", () => {
       campaignId: id,
       pieceId: expect.any(Number),
       version: 1,
-      template: { id: "notice", version: 1 },
+      template: { id: "notice", version: 2 },
       ...{ language: "gl", format: "story", output: "mp4" },
       ...{ status: "queued", progress: 0, error: null, assetId: null },
       author: { name: "Noa", surname: "Example" },
