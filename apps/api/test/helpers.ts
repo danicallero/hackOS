@@ -193,20 +193,22 @@ export async function assignRole(
   );
 }
 
-/**
- * H8: assignAttendeeRole and review fixtures look these roles up by seed key and fail if truncateAll
- * left none.
- */
+/** H8: the default role behind an attendee category; truncateAll leaves none. */
+export async function attendeeRoleId(category: "mentor" | "participant"): Promise<number> {
+  const { rows } = await pool.query(
+    `SELECT id FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
+    [category],
+  );
+  return (
+    rows[0]?.id ??
+    (await createRole([], { name: ATTENDEE_ROLE_NAMES[category], seedKey: category }))
+  );
+}
+
+/** H8: assignAttendeeRole and review fixtures fail without both. */
 export async function seedAttendeeRoles(): Promise<void> {
-  for (const category of ["mentor", "participant"] as const) {
-    const { rows } = await pool.query(
-      `SELECT 1 FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
-      [category],
-    );
-    if (rows.length === 0) {
-      await createRole([], { name: ATTENDEE_ROLE_NAMES[category], seedKey: category });
-    }
-  }
+  await attendeeRoleId("mentor");
+  await attendeeRoleId("participant");
 }
 
 export async function grantAttendeeRole(
@@ -215,11 +217,7 @@ export async function grantAttendeeRole(
   assignedBy?: number,
 ): Promise<void> {
   await seedAttendeeRoles();
-  const { rows } = await pool.query(
-    `SELECT id FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
-    [category],
-  );
-  await assignRole(userId, rows[0].id, assignedBy);
+  await assignRole(userId, await attendeeRoleId(category), assignedBy);
 }
 
 export async function createUserWithCapabilities(capabilities: string[]): Promise<number> {

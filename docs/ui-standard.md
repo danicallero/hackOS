@@ -21,7 +21,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | Template | Use for | Anatomy |
 | --- | --- | --- |
 | **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
-| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
+| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters. When people compare records before opening one (roles), `ListPreview`: the list takes half the page, the row under the pointer is summed up beside it, and pressing it opens the record |
 | **T2 Record** | One person, company, project, challenge, role, form | way back + title → its status right after it → the key facts on the line under it → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |

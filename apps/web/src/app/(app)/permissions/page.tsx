@@ -231,7 +231,7 @@ function PermissionsPageContent() {
           }
         />
       ) : (
-        <RoleList roles={roles} onReorder={data.reorder} />
+        <RoleList roles={roles} users={data.users} onReorder={data.reorder} />
       )}
       <SidePanelEditor
         open={createOpen}

@@ -5,6 +5,8 @@
 -- 2. The defaults become one role per area on top of Organizer: a lead holds
 --    everything its team holds, and no role mixes areas. Media / Comms joins
 --    Hacker Experience; Technical Team only repeated Event Director.
+-- 3. A role taken away by hand stays away: automatic grants skip it until
+--    somebody gives it back by hand.
 -- On an installation already in use, each default role whose grants are still
 -- exactly its old defaults moves to the new ones, and a role an admin edited
 -- keeps its grants (its page offers "restore defaults"). Names shown to
@@ -168,3 +170,35 @@ UPDATE public.roles r SET name = n.name
  WHERE r.seed_key = n.seed_key AND r.name = n.old_name
    AND (NOT r.is_visible OR NOT EXISTS (SELECT 1 FROM public.users))
    AND NOT EXISTS (SELECT 1 FROM public.roles taken WHERE taken.name = n.name);
+
+CREATE TABLE public.user_role_removals (
+  user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  role_id integer NOT NULL REFERENCES public.roles(id) ON DELETE CASCADE,
+  event_key text NOT NULL DEFAULT public.current_edition(),
+  removed_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+  removed_at timestamp with time zone NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, role_id, event_key)
+);
+CREATE INDEX user_role_removals_role_id_idx ON public.user_role_removals (role_id);
+CREATE INDEX user_role_removals_removed_by_idx ON public.user_role_removals (removed_by);
+COMMENT ON TABLE public.user_role_removals IS 'H8: roles somebody took away from a person by hand in an edition. Automatic grants skip them; giving the role by hand clears the row.';
+
+-- In the database so that no automatic grant, present or future, can miss it.
+-- Sources a person decides are listed; any other counts as automatic. Runs
+-- after user_roles_edition_scope, which settles the edition.
+CREATE FUNCTION public.user_roles_respect_removal() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.source IN ('manual', 'invite', 'attendee_role_assigned') THEN
+    DELETE FROM public.user_role_removals
+     WHERE user_id = NEW.user_id AND role_id = NEW.role_id AND event_key = NEW.event_key;
+  ELSIF EXISTS (
+    SELECT 1 FROM public.user_role_removals
+     WHERE user_id = NEW.user_id AND role_id = NEW.role_id AND event_key = NEW.event_key
+  ) THEN
+    RETURN NULL;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER user_roles_respect_removal BEFORE INSERT ON public.user_roles
+  FOR EACH ROW EXECUTE FUNCTION public.user_roles_respect_removal();

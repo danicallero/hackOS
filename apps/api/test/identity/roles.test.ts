@@ -2233,6 +2233,183 @@ describe("H8 role-grant-rules CRUD API", () => {
   });
 });
 
+describe("H8 giving a role to everyone who has another", () => {
+  async function setUp() {
+    const actor = await highPositionManager();
+    const source = await createRoleAt(20, "from-role-source");
+    const target = await createRoleAt(10, "from-role-target");
+    const [first, second, outsider] = [await createUser(), await createUser(), await createUser()];
+    for (const userId of [first, second]) await assignRole(userId, source);
+    return { actor, source, target, first, second, outsider };
+  }
+
+  async function give(actor: number, roleId: number, payload: object) {
+    const a = await getApp();
+    return a.inject({
+      method: "POST",
+      url: `/api/roles/${roleId}/members-from-role`,
+      headers: asUser(actor),
+      payload,
+    });
+  }
+
+  async function assignTo(actor: number, roleId: number, userId: number) {
+    const a = await getApp();
+    const res = await a.inject({
+      method: "POST",
+      url: `/api/roles/${roleId}/users/${userId}`,
+      headers: asUser(actor),
+    });
+    expect(res.statusCode).toBe(200);
+  }
+
+  async function holds(userId: number, roleId: number) {
+    const { pool } = await import("../../src/db/pool.js");
+    const { rowCount } = await pool.query(
+      `SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`,
+      [userId, roleId],
+    );
+    return rowCount === 1;
+  }
+
+  it("adds only the members missing, with an audit row each and the roles it implies", async () => {
+    const { actor, source, target, first, second, outsider } = await setUp();
+    const implied = await createRoleAt(5, "from-role-implied");
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [implied, target],
+    );
+    await assignRole(first, target);
+
+    const res = await give(actor, target, { sourceRoleId: source });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().added).toBe(1);
+    expect(res.json().role.memberIds).toEqual([first, second].sort((a, b) => a - b));
+    expect(await holds(outsider, target)).toBe(false);
+    expect(await holds(second, implied)).toBe(true);
+    const { rows } = await pool.query(
+      `SELECT actor_id, after FROM audit_log
+        WHERE entity_type = 'role' AND entity_id = $1 AND action = 'assign_user'`,
+      [String(target)],
+    );
+    expect(rows).toEqual([{ actor_id: actor, after: { userId: second, sourceRoleId: source } }]);
+
+    const again = await give(actor, target, { sourceRoleId: source });
+    expect(again.json().added).toBe(0);
+  });
+
+  it("leaves out whoever gets the other role later", async () => {
+    const { actor, source, target, outsider } = await setUp();
+    await give(actor, target, { sourceRoleId: source });
+    await assignTo(actor, source, outsider);
+    expect(await holds(outsider, target)).toBe(false);
+  });
+
+  it("changes nothing when it is refused", async () => {
+    const { actor, source, target, first } = await setUp();
+    const beyond = await createRoleAt(11, "from-role-beyond", [CAPABILITIES.APPLICATIONS_DECIDE]);
+    expect((await give(actor, beyond, { sourceRoleId: source })).statusCode).toBe(403);
+    expect(await holds(first, beyond)).toBe(false);
+    expect((await give(actor, target, { sourceRoleId: target })).statusCode).toBe(400);
+    expect((await give(actor, target, { sourceRoleId: 999_999 })).statusCode).toBe(404);
+    expect((await give(first, target, { sourceRoleId: source })).statusCode).toBe(403);
+  });
+});
+
+describe("H8 a role taken away by hand", () => {
+  async function setUp() {
+    const { pool, withTransaction } = await import("../../src/db/pool.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
+    const actor = await highPositionManager();
+    const roleId = await createRoleAt(10, "taken-away");
+    const [userId, other] = [await createUser(), await createUser()];
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, $2, 'grant')`,
+      [roleId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED],
+    );
+    const link = (id: number) =>
+      withTransaction((client) =>
+        applyRoleGrantRule(client, id, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED),
+      );
+    const change = async (method: "POST" | "DELETE") => {
+      const a = await getApp();
+      const res = await a.inject({
+        method,
+        url: `/api/roles/${roleId}/users/${userId}`,
+        headers: asUser(actor),
+      });
+      expect(res.statusCode).toBe(200);
+    };
+    const holders = async () => {
+      const { rows } = await pool.query<{ user_id: number }>(
+        `SELECT user_id FROM user_roles WHERE role_id = $1 ORDER BY user_id`,
+        [roleId],
+      );
+      return rows.map((row) => row.user_id);
+    };
+    return { pool, actor, roleId, userId, other, link, change, holders };
+  }
+
+  it("is not given back by a rule, and nobody else is affected", async () => {
+    const { userId, other, link, change, holders } = await setUp();
+    await link(userId);
+    expect(await holders()).toEqual([userId]);
+    await change("DELETE");
+    await link(userId);
+    await link(other);
+    expect(await holders()).toEqual([other]);
+  });
+
+  it("is not given back by another role that implies it", async () => {
+    const { pool, actor, roleId, userId, link, change, holders } = await setUp();
+    await link(userId);
+    await change("DELETE");
+    const source = await createRoleAt(9, "taken-away-source");
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [roleId, source],
+    );
+    const a = await getApp();
+    const res = await a.inject({
+      method: "POST",
+      url: `/api/roles/${source}/users/${userId}`,
+      headers: asUser(actor),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(await holders()).toEqual([]);
+  });
+
+  it("comes back when somebody gives it by hand, and rules work again from then on", async () => {
+    const { pool, userId, link, change, holders } = await setUp();
+    await link(userId);
+    await change("DELETE");
+    await change("POST");
+    expect(await holders()).toEqual([userId]);
+    await pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [userId]);
+    await link(userId);
+    expect(await holders()).toEqual([userId]);
+  });
+
+  it("does not count a role that a rule took away", async () => {
+    const { pool, userId, roleId, link, holders } = await setUp();
+    const { withTransaction } = await import("../../src/db/pool.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
+    await link(userId);
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, $2, 'revoke')`,
+      [roleId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_UNLINKED],
+    );
+    await withTransaction((client) =>
+      applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_UNLINKED),
+    );
+    expect(await holders()).toEqual([]);
+    await link(userId);
+    expect(await holders()).toEqual([userId]);
+  });
+});
+
 describe("H8 role-assignment-triggered grant rules", () => {
   it("fires on assignment: assigning the source role also grants the implied role, audited", async () => {
     const a = await getApp();

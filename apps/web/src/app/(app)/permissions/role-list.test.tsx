@@ -59,7 +59,9 @@ describe("RoleList", () => {
   ];
 
   const show = () =>
-    act(async () => dom.root.render(<RoleList roles={roles} onReorder={() => {}} />));
+    act(async () =>
+      dom.root.render(<RoleList roles={roles} users={new Map()} onReorder={() => {}} />),
+    );
 
   it("says what each role can do and which role comes with it", async () => {
     state.rules = [gives({})];

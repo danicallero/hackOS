@@ -15,6 +15,12 @@ import { FieldRow, FormRowsVariant } from "@/components/common/form-rows";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
 import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
+import {
+  ListPreview,
+  PREVIEW_INLINE,
+  PREVIEWED_ROW,
+  usePreviewRow,
+} from "@/components/common/list-preview";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageHeader } from "@/components/common/page-header";
@@ -50,6 +56,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { matchesSearch } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { BUTTON_ANATOMY } from "./button-anatomy";
 import { useDemoRows } from "./demo-rows";
 import { Field } from "./doc-field";
@@ -1078,6 +1085,71 @@ export const SPLIT_VIEW_DOC: ComponentDoc = {
     },
   ],
   related: ["data-table", "list-toolbar", "record-layout", "empty-state"],
+};
+
+function PreviewPersonRow({ person }: { person: SamplePerson }) {
+  const { t } = useLocale();
+  const preview = usePreviewRow(person.id);
+  return (
+    <li {...preview} className={cn("list-row", PREVIEWED_ROW)}>
+      <Link
+        href={designSystemHref("record")}
+        className="row-target flex min-h-10 flex-col justify-center py-2"
+      >
+        <span className="type-label">{person.name}</span>
+        <span className={cn("type-meta", PREVIEW_INLINE)}>
+          {t(SAMPLE_ROLE_LABELS[person.role])}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function ListPreviewDemo() {
+  const { t } = useLocale();
+  const people = SAMPLE_PEOPLE.slice(0, 4);
+  return (
+    <ListPreview
+      label={t("designSystemSamplePeople")}
+      items={people}
+      getKey={(person) => person.id}
+      header={t("name")}
+      title={(person) => person.name}
+      renderPreview={(person) => (
+        <PropertyList title={person.name} fold={false}>
+          <Property label={t("email")}>{person.email}</Property>
+          <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[person.role])}</Property>
+        </PropertyList>
+      )}
+    >
+      <ul className="divide-border divide-y">
+        {people.map((person) => (
+          <PreviewPersonRow key={person.id} person={person} />
+        ))}
+      </ul>
+    </ListPreview>
+  );
+}
+
+export const LIST_PREVIEW_DOC: ComponentDoc = {
+  purpose: "dsDocListPreviewPurpose",
+  usage: "dsDocListPreviewUsage",
+  accessibility: "dsDocListPreviewA11y",
+  preview: (
+    <Preview className="block">
+      <ListPreviewDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("label", "string", "dsPropListPreviewLabel"),
+    requiredProp("items", "readonly T[]", "dsPropListPreviewItems"),
+    requiredProp("getKey", "(item: T) => string", "dsPropListPreviewKey"),
+    requiredProp("header", "ReactNode", "dsPropListPreviewHeader"),
+    requiredProp("title", "(item: T) => ReactNode", "dsPropListPreviewTitle"),
+    requiredProp("renderPreview", "(item: T) => ReactNode", "dsPropListPreviewRender"),
+    requiredProp("children", "ReactNode", "dsPropListPreviewChildren"),
+  ],
+  related: ["split-view", "page-row", "record-layout", "property-list"],
 };
 
 function LiveConsoleDemo() {

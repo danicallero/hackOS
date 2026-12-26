@@ -1837,6 +1837,20 @@ Table user_role_event_evidence {
   Note: 'Read-only database view.'
 }
 
+Table user_role_removals {
+  event_key text [not null, default: `current_edition()`]
+  removed_at "timestamp with time zone" [not null, default: `now()`]
+  removed_by integer
+  role_id integer [not null]
+  user_id integer [not null]
+
+  indexes {
+  (user_id, role_id, event_key) [pk]
+  }
+
+  Note: 'H8: roles somebody took away from a person by hand in an edition. Automatic grants skip them; giving the role by hand clears the row.'
+}
+
 Table user_roles {
   assigned_at "timestamp with time zone" [not null, default: `now()`]
   assigned_by integer
@@ -2238,6 +2252,9 @@ Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id
+Ref: user_role_removals.removed_by > users.id
+Ref: user_role_removals.role_id > roles.id
+Ref: user_role_removals.user_id > users.id
 Ref: user_roles.assigned_by > users.id
 Ref: user_roles.event_key > editions.event_key
 Ref: user_roles.role_id > roles.id

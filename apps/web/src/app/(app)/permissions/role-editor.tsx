@@ -2,6 +2,7 @@
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
+import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -36,6 +37,7 @@ import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presen
 import { useLocale } from "@/lib/i18n";
 import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
+import { AddFromRoleDialog, rolesWithPeople } from "./add-from-role-dialog";
 import { GrantRulesPanel } from "./grant-rules-panel";
 import { deletingRoleIsReversible, userDisplayName } from "./helpers";
 import type { RoleDetailsPatch } from "./use-roles";
@@ -56,6 +58,7 @@ export function RoleEditor({
   onSaveDetails,
   onSaveCapabilities,
   onAddMember,
+  onAddFromRole,
   onRemoveMember,
   onRemoveMembers,
   onDelete,
@@ -72,6 +75,8 @@ export function RoleEditor({
     capabilities: { capability: string; state: PermissionState }[],
   ) => Promise<void>;
   onAddMember: (userId: number, user?: UserListItem) => Promise<void>;
+  /** Gives this role to everyone who has another one; false when it failed. */
+  onAddFromRole: (sourceRoleId: number) => Promise<boolean>;
   onRemoveMember: (userId: number) => Promise<void>;
   /** H8 */
   onRemoveMembers: (userIds: number[]) => Promise<void>;
@@ -273,6 +278,8 @@ export function RoleEditor({
       users={users}
       disabled={isProtected}
       onAdd={onAddMember}
+      roles={roles}
+      onAddFromRole={onAddFromRole}
       onRemove={onRemoveMember}
       onRemoveMany={onRemoveMembers}
       search={searchUsers}
@@ -470,6 +477,8 @@ function MembersPanel({
   users,
   disabled,
   onAdd,
+  roles,
+  onAddFromRole,
   onRemove,
   onRemoveMany,
   search,
@@ -478,6 +487,8 @@ function MembersPanel({
   users: Map<number, UserListItem>;
   disabled: boolean;
   onAdd: (userId: number, user?: UserListItem) => Promise<void>;
+  roles: RoleSummary[];
+  onAddFromRole: (sourceRoleId: number) => Promise<boolean>;
   onRemove: (userId: number) => Promise<void>;
   onRemoveMany: (userIds: number[]) => Promise<void>;
   search: (query: string) => Promise<UserOption[]>;
@@ -486,6 +497,7 @@ function MembersPanel({
   const [pickedId, setPickedId] = useState("");
   const [pickedUser, setPickedUser] = useState<UserListItem | null>(null);
   const [adding, setAdding] = useState(false);
+  const [addingFromRole, setAddingFromRole] = useState(false);
   const [missing, setMissing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkRemoving, setBulkRemoving] = useState(false);
@@ -550,7 +562,7 @@ function MembersPanel({
         <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
       )}
       {!disabled && (
-        <div className="flex max-w-xl flex-wrap items-start gap-2">
+        <div className="flex max-w-3xl flex-wrap items-start gap-2">
           <div className="min-w-56 flex-1 space-y-1">
             <UserPicker
               value={pickedId}
@@ -569,6 +581,19 @@ function MembersPanel({
           <Button onClick={handleAdd} loading={adding}>
             <UserPlusIcon aria-hidden="true" /> {t("addMemberLabel")}
           </Button>
+          {rolesWithPeople(roles, role).length > 0 && (
+            <Button variant="outline" onClick={() => setAddingFromRole(true)}>
+              <UsersThreeIcon aria-hidden="true" /> {t("addFromRole")}
+            </Button>
+          )}
+          <AddFromRoleDialog
+            role={role}
+            roles={roles}
+            users={users}
+            open={addingFromRole}
+            onOpenChange={setAddingFromRole}
+            onAdd={onAddFromRole}
+          />
         </div>
       )}
       {role.memberIds.length === 0 ? (
