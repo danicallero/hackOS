@@ -550,6 +550,12 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportou os códigos dos stands"
+    },
+    "campaign": {
+      "created": "{actor} creou a campaña {thing}",
+      "updated": "{actor} editou a campaña {thing}",
+      "archived": "{actor} arquivou a campaña {thing}",
+      "restored": "{actor} restaurou a campaña {thing}"
     }
   },
   "self": {
@@ -637,7 +643,8 @@
     "event": "Axustes do evento",
     "libraries": "Listas",
     "privacy": "Datos e privacidade",
-    "exports": "Exportacións"
+    "exports": "Exportacións",
+    "campaigns": "Campañas"
   },
   "nouns": {
     "role": "rol",
@@ -960,7 +967,9 @@
     "updated": "Actividades que cambiaron",
     "steps": "Pasos",
     "mode": "Vista",
-    "languages": "Idiomas"
+    "languages": "Idiomas",
+    "campaignId": "Campaña",
+    "objective": "Obxectivo"
   },
   "values": {
     "draft": "borrador",
@@ -1077,7 +1086,8 @@
     "wifi": "wifi",
     "live": "en directo",
     "github": "actividade en GitHub",
-    "connections": "grafo de conexións"
+    "connections": "grafo de conexións",
+    "archived": "arquivado"
   },
   "plain": {
     "yes": "si",

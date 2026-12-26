@@ -71,6 +71,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Account deletion](./account-deletion.md) | Data inventory, retention boundary and anonymization flows (H54) |
 | Account removal detail | [data lifecycle by table](./account-deletion/data-lifecycle.md), [assumptions ledger](./account-deletion/assumptions.md) |
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
+| [Campaigns](./campaigns.md) | Campaigns per edition, their permissions and the model that pieces, assets and deliveries will follow (#1420) |
 | [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, exclusions and headcounts |
 | [Content reports](./content-reports.md) | Reports of projects and profiles, and the organizer inbox (H18) |
 | [Duplicate applications](./duplicate-applications.md) | Finding one person's two applications, merge proposals and the applicant's choice (H13, H54) |
@@ -85,6 +86,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Native projects](./projects.md) | Drafts, snapshots, phases, gallery, invitations, winners |
 | [Translations](./translations.md) | Review dialog, Translations page, translation memory and provider for every multilingual text (H50) |
 | [Notifications & announcements](./notifications.md) | Announcement model, targeting, and the outbox/dispatch pipeline (H50–H53) |
+| [Social provider](./campaigns/social-provider.md) | Which service publishes campaign pieces on social networks, and the contract our code needs from it (#1420) |
 | [Onboarding](./onboarding.md) | Edition identity, resumable steps, RSVP answers, mentor publication |
 | [Public profile](./directory.md) | The opt-in profile, who sees it, moderation (#934) |
 | [Sponsors](./sponsors.md) | Sponsor records, merchandising and H71 cross-company read boundaries |

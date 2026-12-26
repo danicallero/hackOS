@@ -379,10 +379,12 @@ export async function scrubRelationships(
   // Authorship is part of a NOT NULL key, so these reviews are deleted rather than reassigned.
   await client.query(`DELETE FROM applicant_reviews WHERE author_id = $1`, [userId]);
   if (user.is_test_account) {
-    // Fixture visibility derives from author_id, so delete before detaching it.
+    // Fixture visibility derives from the author, so delete before detaching it.
     await client.query(`DELETE FROM announcements WHERE author_id = $1`, [userId]);
+    await client.query(`DELETE FROM campaigns WHERE created_by = $1`, [userId]);
   } else {
     await client.query(`UPDATE announcements SET author_id = NULL WHERE author_id = $1`, [userId]);
+    await client.query(`UPDATE campaigns SET created_by = NULL WHERE created_by = $1`, [userId]);
   }
   await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,

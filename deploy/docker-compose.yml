@@ -108,6 +108,13 @@ x-github-env: &github-env
   GITHUB_APP_PRIVATE_KEY_PEM: "${GITHUB_APP_PRIVATE_KEY_PEM:-}"
   GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-}"
 
+# Social publishing (#1420). All optional; only the API reads the channels, so the
+# worker gets none until it publishes.
+x-social-env: &social-env
+  ZERNIO_API_KEY: "${ZERNIO_API_KEY:-}"
+  ZERNIO_PROFILE_ID: "${ZERNIO_PROFILE_ID:-}"
+  ZERNIO_WEBHOOK_SECRET: "${ZERNIO_WEBHOOK_SECRET:-}"
+
 # The sender is not a credential: the API shows the admission decision's sender
 # to applicants when they submit, so it receives these four and nothing else.
 x-mail-sender-env: &mail-sender-env
@@ -130,7 +137,7 @@ x-mail-env: &mail-env
   SMTP_REQUIRE_TLS: "${SMTP_REQUIRE_TLS:-true}"
 
 x-api-env: &api-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *social-env, *mail-sender-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   CORS_ORIGINS: "${CORS_ORIGINS}"
