@@ -1,11 +1,13 @@
 import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
-import type { CampaignRender } from "@hackos/shared/campaigns";
+import type { CampaignPieceVariant, CampaignRender } from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
+import { pool } from "../../db/pool.js";
 import { campaignFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
-import { stageObject } from "../../lib/storage.js";
+import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
 import type { FileFacts } from "./asset-files.js";
 import { insertAsset } from "./assets.js";
-import type { MadeFile } from "./render-client.js";
+import { type MadeFile, RenderFailure } from "./render-client.js";
 import { completeRender, type RenderLease } from "./render-state.js";
 import { recordStagedFile } from "./staged-files.js";
 
@@ -83,4 +85,28 @@ export async function storeRender(
     await completeRender(client, lease, { assetId, madeWith: { brand, assets, engine } });
     return { value: undefined, isNew: true };
   });
+}
+
+/** The bytes of a piece's images in base64, as the render worker takes them. */
+export async function readImages(
+  images: CampaignPieceVariant["images"],
+): Promise<Record<string, string>> {
+  const { rows } = await pool.query<{ id: number; storage_key: string }>(
+    "SELECT id, storage_key FROM campaign_assets WHERE id = ANY($1::int[])",
+    [Object.values(images)],
+  );
+  const read: Record<string, string> = {};
+  for (const [name, assetId] of Object.entries(images)) {
+    const key = rows.find(({ id }) => id === assetId)?.storage_key;
+    const object = key ? await getObjectIfPresent(key) : null;
+    if (!object?.Body) {
+      throw new RenderFailure(
+        "give_up",
+        ERROR_REASONS.CAMPAIGN_ASSET_NOT_FOUND,
+        `The image ${name} is not stored`,
+      );
+    }
+    read[name] = await object.Body.transformToString("base64");
+  }
+  return read;
 }

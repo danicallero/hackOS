@@ -86,7 +86,7 @@ export function missingRenderConfig(): string[] {
   return (["RENDER_WORKER_URL", "RENDER_SECRET"] as const).filter((name) => !config[name]);
 }
 
-function assertRenderConfigured(): void {
+export function assertRenderConfigured(): void {
   const missing = missingRenderConfig();
   if (missing.length === 0) return;
   throw new ServiceUnavailableError(

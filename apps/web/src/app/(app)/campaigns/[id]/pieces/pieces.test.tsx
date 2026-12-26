@@ -7,10 +7,17 @@ import type {
   CampaignRender,
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getAllByRole, getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
+import {
+  fireEvent,
+  getAllByRole,
+  getByRole,
+  getByText,
+  queryByRole,
+  queryByText,
+} from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { DISCARD_CONFIRMATION_EVENT } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
@@ -18,16 +25,25 @@ import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
 import { setupReactRoot } from "@/test/react-root";
 import CampaignPage from "../page";
 import CampaignPiecePage from "./[pieceId]/page";
+import { PREVIEW_PAUSE_MS } from "./[pieceId]/use-piece-preview";
 
 const view = vi.hoisted(() => ({
   caps: new Set<string>(),
   push: vi.fn(),
+  post: vi.fn(),
+  draw: vi.fn(),
   live: { scope: "", notify: () => {} },
 }));
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  api: {
+    get: vi.fn(),
+    // The preview asks by itself, so it stays apart from what someone sends.
+    post: (path: string, ...rest: unknown[]) =>
+      (path.endsWith("/preview") ? view.draw : view.post)(path, ...rest),
+    patch: vi.fn(),
+  },
   apiDownload: vi.fn(),
   apiFile: vi.fn(),
   apiUpload: vi.fn(),
@@ -147,7 +163,8 @@ const stored = {
   assets: listOf<CampaignAsset>(),
 };
 const get = vi.mocked(api.get);
-const post = vi.mocked(api.post);
+const post: Mock<typeof api.post> = view.post;
+const draw: Mock<typeof api.post> = view.draw;
 const patch = vi.mocked(api.patch);
 const dom = setupReactRoot();
 let user: ReturnType<typeof userEvent.setup>;
@@ -207,6 +224,7 @@ beforeEach(() => {
   get.mockImplementation((async (path: string, options?: { query?: { status?: string } }) =>
     answer(path, options?.query)) as typeof api.get);
   vi.mocked(apiFile).mockResolvedValue(new Blob(["x"]));
+  draw.mockResolvedValue({ html: "<p>Drawn</p>", stillAtSeconds: 4 });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -650,5 +668,74 @@ describe("files of a piece (#1420)", () => {
     noButton("campaignGenerateFiles");
     noButton(/^campaignCancelFile/);
     expect(button(/^campaignDownloadFile/)).toBeTruthy();
+  });
+});
+
+describe("the preview of a piece (#1420)", () => {
+  const frame = () => document.querySelector("iframe") as HTMLIFrameElement;
+  const asked = () => draw.mock.calls.map(([path, body]) => ({ path, ...(body as object) }));
+  const written = (headline: string) => text({ headline, sponsor: "Example Labs" }, { logo: 21 });
+  beforeEach(() => {
+    stored.piece = piece({ en: written("Hello") });
+    stored.assets = listOf(image(21));
+  });
+  /** Opens the page with the clock held: only what the preview waits for moves it. */
+  async function opened() {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await open(<CampaignPiecePage />);
+    // Its records first, then the drawing they ask for.
+    await wait(1);
+    await wait(1);
+  }
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  const type = (name: string, value: string) =>
+    act(async () => fireEvent.change(input(name), { target: { value } }));
+  afterEach(() => vi.useRealTimers());
+
+  it("draws what is being written once the author rests, and saves nothing", async () => {
+    await opened();
+    expect(asked()).toEqual([
+      {
+        path: "/api/campaigns/7/pieces/3/preview",
+        language: "en",
+        format: "square",
+        variant: written("Hello"),
+      },
+    ]);
+    expect(frame().srcdoc).toBe("<p>Drawn</p>");
+    expect(frame().getAttribute("sandbox")).toBe("allow-same-origin");
+
+    draw.mockResolvedValue({ html: "<p>Again</p>", stillAtSeconds: 4 });
+    await type("campaignField_headline", "Hel");
+    await wait(PREVIEW_PAUSE_MS - 1);
+    await type("campaignField_headline", "Help");
+    await wait(PREVIEW_PAUSE_MS - 1);
+    expect(draw).toHaveBeenCalledTimes(1);
+    shows("campaignPiecePreviewUpdating");
+    await wait(1);
+    expect(asked().slice(1)).toMatchObject([{ variant: written("Help") }]);
+    expect(document.body.innerHTML).toContain("Again");
+    hides("campaignPiecePreviewUpdating");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("keeps the last drawing, without asking for another, while something is missing", async () => {
+    await opened();
+    await type("campaignField_headline", " ");
+    await wait(PREVIEW_PAUSE_MS);
+    shows("campaignPiecePreviewIncomplete");
+    expect(frame().srcdoc).toBe("<p>Drawn</p>");
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why there is none and asks again when told to", async () => {
+    draw.mockRejectedValueOnce(refusal("campaign_render_unavailable", {}, 503));
+    await opened();
+    shows("apiError_campaign_render_unavailable");
+    expect(frame()).toBeNull();
+    await act(async () => fireEvent.click(button("retry")));
+    await wait(1);
+    expect(frame().srcdoc).toBe("<p>Drawn</p>");
+    hides("apiError_campaign_render_unavailable");
   });
 });

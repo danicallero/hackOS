@@ -143,6 +143,15 @@ export type CampaignRenderEvent =
   | { type: "rendered"; result: Omit<CampaignRenderResult, "path"> }
   | { type: "failed"; code: "failed" | "timeout" | "stopping"; message: string };
 
+/**
+ * A piece as a page that needs no other file, to look at while it is written. It runs no script:
+ * whoever shows it holds its animations at `stillAtSeconds`, the moment of the image.
+ */
+export interface CampaignPiecePreview {
+  html: string;
+  stillAtSeconds: number;
+}
+
 /** The JSON of any other answer. A 503 clears by itself and says when to try in `Retry-After`. */
 export interface CampaignRenderRefusal {
   code:

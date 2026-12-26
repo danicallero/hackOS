@@ -1,4 +1,8 @@
-import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import type {
+  CampaignFormatId,
+  CampaignPiecePreview,
+  CampaignRenderOutput,
+} from "@hackos/shared/campaign-render";
 import type {
   CampaignAsset,
   CampaignAssetPage,
@@ -131,6 +135,11 @@ export const piecesApi = {
       `${piecePath(campaignId, pieceId)}/versions/${version}/renders`,
       { ...choice },
     ),
+  preview: (
+    { campaignId, id }: Pick<CampaignPiece, "campaignId" | "id">,
+    body: { language: Language; format: CampaignFormatId; variant: CampaignPieceVariant },
+    signal?: AbortSignal,
+  ) => api.post<CampaignPiecePreview>(`${piecePath(campaignId, id)}/preview`, body, { signal }),
   cancelRender: (campaignId: number, renderId: number) =>
     api.post<CampaignRender>(`${rendersPath(campaignId)}/${renderId}/cancel`),
   /** What a piece can use: the API refuses videos and rendered files as its images. */

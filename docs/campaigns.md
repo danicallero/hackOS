@@ -296,6 +296,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions/:number/renders` | `campaigns:render` | 202 with a render per language, format and output |
+| `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. 90 a minute per person |
 | `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
 | `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |
 | `POST /api/campaigns/:id/renders/:renderId/cancel` | `campaigns:render` | The canceled render |
@@ -353,6 +354,10 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
 `campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
 `campaign-template-copy.ts` until they exist.
 
+- **The preview** draws what is being written, saved or not, in the format chosen, 0.8 s after the
+  last key. It is the moment of the image; the video is only seen in its file. While something
+  required is missing the last one stays, faded. Results that are not public can be previewed,
+  because the page only shows what its author typed, but not made into a file (H60).
 - **Saving is not rendering.** A text over its limit, or a required one that is missing, can
   be saved. When a render is refused, each problem appears in its language, beside its field.
 - **What was written is never lost.** The page only takes a newer version by itself when

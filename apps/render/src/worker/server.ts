@@ -5,14 +5,16 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import {
   CAMPAIGN_RENDER_JOB_MAX_BYTES,
+  type CampaignPiecePreview,
   type CampaignRenderRefusal,
   type CampaignRenderResult,
 } from "@hackos/shared/campaign-render";
 import { checkLibrary } from "../brand/check.js";
 import { EngineStoppedError } from "../engine.js";
 import { HttpError, pathOf, readBody, sendJson } from "../http.js";
-import { type PreparedRender, prepareRender, RenderRequestError } from "../render.js";
+import { composePiece, type PreparedRender, prepareRender, RenderRequestError } from "../render.js";
 import { storeJob } from "./job.js";
+import { previewOf } from "./preview.js";
 import { RenderReply } from "./reply.js";
 import { type SelfCheckOptions, selfCheck } from "./self-check.js";
 import { Slot } from "./slot.js";
@@ -103,9 +105,15 @@ export async function startRenderWorker({
       sendJson(response, found.length === 0 ? 200 : 503, { problems: found });
       return;
     }
-    if (route !== "POST /renders") throw new HttpError(404, "Not found");
+    if (route !== "POST /renders" && route !== "POST /previews") {
+      throw new HttpError(404, "Not found");
+    }
     if (!isAuthorized(request, secret)) {
       throw new Refusal(401, "unauthorized", "Missing or wrong secret");
+    }
+    if (route === "POST /previews") {
+      sendJson(response, 200, await preview(request));
+      return;
     }
     const found = await problems();
     if (stopping) throw new Refusal(503, "stopping", "The worker is stopping", 10);
@@ -123,6 +131,20 @@ export async function startRenderWorker({
     });
     // Ended only now, so a caller that sees the end finds the worker free.
     response.end();
+  }
+
+  /** Only writes HTML, so it neither waits for a render in course nor needs Chrome. */
+  async function preview(request: IncomingMessage): Promise<CampaignPiecePreview> {
+    if (stopping) throw new Refusal(503, "stopping", "The worker is stopping", 10);
+    const dir = await mkdtemp(join(workDir, "preview-"));
+    try {
+      const job = await storeJob(await readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES), dir);
+      return await previewOf(
+        await composePiece(job.request, { brand, brandRoots, images: job.images }),
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true, maxRetries: 10 });
+    }
   }
 
   async function renderTo(

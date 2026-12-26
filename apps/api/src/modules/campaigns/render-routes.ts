@@ -1,10 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
+import { previewPiece } from "./piece-preview.js";
 import { cancelRender, getRender, listRenders, requestRenders } from "./renders.js";
 import { actorOf, canRead, canRender } from "./route-access.js";
 import {
   campaignParams,
+  pieceParams,
   pieceVersionParams,
+  previewPieceBody,
   renderListQuery,
   renderParams,
   requestRendersBody,
@@ -30,6 +34,25 @@ export function registerCampaignRenderRoutes(app: FastifyInstance): void {
       reply.code(202);
       return renders;
     },
+  );
+
+  r.post(
+    "/api/campaigns/:id/pieces/:pieceId/preview",
+    {
+      ...canRead,
+      preHandler: [
+        canRead.preHandler,
+        rateLimitGuard("campaign-piece-preview", { windowSeconds: 60, max: 90 }, keyByUser),
+      ],
+      schema: {
+        params: pieceParams,
+        body: previewPieceBody,
+        summary: "Preview a piece while it is written",
+        description:
+          "Draws `variant`, saved or not, in one language and format with the current template, and answers a page without scripts that needs no other file, with the second a still is taken at in `stillAtSeconds`. Nothing is stored or queued, and it does not wait for renders in course. What cannot be drawn answers 400 `campaign_render_invalid` as a render does, except for results and names that are not public: the page only shows the words of the request. 503 `campaign_render_not_configured` without a render worker and 503 with the reason while it does not answer. Up to 90 a minute per person (#1420).",
+      },
+    },
+    async (req) => previewPiece(actorOf(req), req.params, req.body),
   );
 
   r.get(

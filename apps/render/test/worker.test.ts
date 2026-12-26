@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   CAMPAIGN_RENDER_IMAGE_MAX_BYTES,
   CAMPAIGN_RENDER_JOB_MAX_BYTES,
+  type CampaignPiecePreview,
 } from "@hackos/shared/campaign-render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
@@ -98,8 +99,8 @@ const readiness = async () => {
 
 const untilReady = () => vi.waitFor(async () => expect((await readiness()).status).toBe(200));
 
-const post = (body: unknown, init: RequestInit = {}) =>
-  fetch(at("/renders"), {
+const post = (body: unknown, init: RequestInit = {}, path = "/renders") =>
+  fetch(at(path), {
     method: "POST",
     headers: { Authorization: `Bearer ${SECRET}` },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -441,5 +442,57 @@ describe("readWorkerConfig", () => {
     ["no time at all", { RENDER_SECRET: SECRET, RENDER_TIMEOUT_SECONDS: "-1" }, "RENDER_TIMEOUT"],
   ])("refuses to start with %s", (_, env, message) => {
     expect(() => readWorkerConfig(env)).toThrow(message);
+  });
+});
+
+describe("a preview", () => {
+  const preview = (body: unknown, init?: RequestInit) => post(body, init, "/previews");
+  const real = () => ({
+    brand: HACKUDC_2027,
+    brandRoots: { repo: findWorkspaceRoot(import.meta.dirname), brandDir: join(dir, "art") },
+  });
+
+  it("answers the page a render would play, with every file inside and no script allowed", async () => {
+    await writeStandInArt(join(dir, "art"));
+    await start(real());
+    await untilReady();
+    const response = await preview({
+      request: { ...sponsor, fields: { ...sponsor.fields, lead: 'src="assets/0-logo.png" <b>' } },
+      images: { logo: PNG.toString("base64") },
+    });
+    expect(response.status).toBe(200);
+    const { html, stillAtSeconds } = (await response.json()) as CampaignPiecePreview;
+    expect(stillAtSeconds).toBe(4);
+    expect(html).toContain(`src="data:image/png;base64,${PNG.toString("base64")}"`);
+    expect(html).toContain('url("data:font/woff2;base64,');
+    expect(html).not.toMatch(/(src="|url\(")assets/);
+    expect(html).toContain("default-src 'none'");
+    expect(html).toContain("&lt;b&gt;");
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("does not wait for a render in course", async () => {
+    await start();
+    await untilReady();
+    play = drawForever;
+    const controller = new AbortController();
+    const render = await post({ request }, { signal: controller.signal });
+    await firstEvent(render);
+    expect((await preview({ request })).status).toBe(200);
+    controller.abort();
+    await vi.waitFor(async () => expect(await leftovers()).toEqual([]), 8000);
+  });
+
+  it("refuses a caller without the secret and a piece that cannot be drawn", async () => {
+    await start();
+    await untilReady();
+    expect((await preview({ request }, { headers: {} })).status).toBe(401);
+    const refusal = await readRefusal(await preview({ request: { ...request, fields: {} } }));
+    expect(refusal).toMatchObject({
+      status: 422,
+      code: "invalid_request",
+      parts: { fields: ["title"] },
+    });
+    expect(await leftovers()).toEqual([]);
   });
 });

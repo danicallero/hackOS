@@ -41,6 +41,7 @@ import { PieceFiles } from "./piece-files";
 import { PieceForm } from "./piece-form";
 import { PieceHistory } from "./piece-history";
 import { PieceNotice } from "./piece-notices";
+import { PiecePreview } from "./piece-preview";
 import { pieceInputId, usePieceDraft } from "./use-piece-draft";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
@@ -156,6 +157,7 @@ export function PieceEditor({
     }
   }
 
+  const shownVariant = draft.content[language];
   const savedAt = formatEventDate(latest.createdAt, uiLanguage, "dateTime");
   const savedBy = authorName(latest.author, t);
   const blockedReason = draft.dirty
@@ -300,6 +302,14 @@ export function PieceEditor({
         )}
         {failure !== null && !draft.conflict && !archived && !isOldVersion && (
           <ContextualError message={apiErrorText(failure, t, t("couldNotSaveCampaignPiece"))} />
+        )}
+        {template !== null && shownVariant && (
+          <PiecePreview
+            piece={piece}
+            template={template}
+            language={language}
+            variant={shownVariant}
+          />
         )}
         <PieceForm
           campaignId={campaign.id}

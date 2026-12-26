@@ -122,6 +122,11 @@ export const savePieceVersionBody = z
   .strict();
 export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;
 
+export const previewPieceBody = z
+  .object({ language: z.enum(LANGS), format: z.enum(CAMPAIGN_FORMAT_IDS), variant })
+  .strict();
+export type PreviewPieceInput = z.infer<typeof previewPieceBody>;
+
 const someOf = <Value extends string>(values: readonly Value[]) =>
   z
     .array(z.enum(values))

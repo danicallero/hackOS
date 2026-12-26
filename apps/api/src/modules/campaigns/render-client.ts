@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type {
+  CampaignPiecePreview,
   CampaignRenderEvent,
   CampaignRenderJob,
   CampaignRenderRefusal,
@@ -12,6 +13,8 @@ import { captureError } from "../../runtime/logging.js";
 
 /** The upload of the images and the checks before the first line of the answer. */
 const ACCEPT_TIMEOUT_MS = 90_000;
+/** Someone is looking at the form meanwhile. */
+const PREVIEW_TIMEOUT_MS = 20_000;
 /** The worker writes a line every 10 s at least. */
 const SILENCE_TIMEOUT_MS = 30_000;
 const MAX_LINE_BYTES = 1024 * 1024;
@@ -82,6 +85,30 @@ function connectionFailure(error: unknown): RenderFailure {
     : broken(message);
 }
 
+function post(path: "/renders" | "/previews", job: CampaignRenderJob, signal: AbortSignal) {
+  return fetch(new URL(path, config.RENDER_WORKER_URL), {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${config.RENDER_SECRET}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(job),
+    redirect: "error",
+    signal,
+  });
+}
+
+/** The piece as a page, which the worker writes at once even while it renders another. */
+export async function previewRemotely(job: CampaignRenderJob): Promise<CampaignPiecePreview> {
+  const response = await post("/previews", job, AbortSignal.timeout(PREVIEW_TIMEOUT_MS)).catch(
+    (error: unknown) => {
+      throw connectionFailure(error);
+    },
+  );
+  if (response.status !== 200) throw await refusalOf(response);
+  return (await response.json()) as CampaignPiecePreview;
+}
+
 /** Asks for one render and hands its file over. Aborting `signal` stops it on the other side. */
 export async function renderRemotely<T>(
   job: CampaignRenderJob,
@@ -90,16 +117,7 @@ export async function renderRemotely<T>(
   const hangUp = new AbortController();
   try {
     const response = await within(ACCEPT_TIMEOUT_MS, hangUp, () =>
-      fetch(new URL("/renders", config.RENDER_WORKER_URL), {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${config.RENDER_SECRET}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(job),
-        redirect: "error",
-        signal: AbortSignal.any([signal, hangUp.signal]),
-      }),
+      post("/renders", job, AbortSignal.any([signal, hangUp.signal])),
     ).catch((error: unknown) => {
       throw connectionFailure(error);
     });
