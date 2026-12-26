@@ -1,5 +1,4 @@
-import { ActionSheetIOS, Platform } from "react-native";
-import { alert } from "@/lib/alert";
+import { alert, chooseAction } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import type { MessageKey } from "@/lib/i18n";
@@ -16,11 +15,7 @@ const REASON_LABELS: Record<ReportReason, MessageKey> = {
   other: "reportReasonOther",
 };
 
-/** Android alerts hold three buttons, so "spam" folds into "something else" there. */
-const REASONS_FOR_PLATFORM: ReportReason[] =
-  Platform.OS === "ios"
-    ? ["inappropriate", "harassment", "spam", "other"]
-    : ["inappropriate", "harassment", "other"];
+const REASONS: ReportReason[] = ["inappropriate", "harassment", "spam", "other"];
 
 type Translate = (key: MessageKey) => string;
 
@@ -40,27 +35,12 @@ export function reportContent(target: ReportTarget, t: Translate): void {
       showFailure(cause, t(limited ? "reportTooMany" : "reportFailed"), () => void send(reason));
     }
   };
-  if (Platform.OS === "ios") {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: t("reportTitle"),
-        options: [...REASONS_FOR_PLATFORM.map((reason) => t(REASON_LABELS[reason])), t("cancel")],
-        cancelButtonIndex: REASONS_FOR_PLATFORM.length,
-      },
-      (index) => {
-        const reason = REASONS_FOR_PLATFORM[index];
-        if (reason) void send(reason);
-      },
-    );
-    return;
-  }
-  alert(
+  chooseAction(
     t("reportTitle"),
-    undefined,
-    REASONS_FOR_PLATFORM.map((reason) => ({
+    REASONS.map((reason) => ({
       text: t(REASON_LABELS[reason]),
       onPress: () => void send(reason),
     })),
-    { cancelable: true },
+    t("cancel"),
   );
 }

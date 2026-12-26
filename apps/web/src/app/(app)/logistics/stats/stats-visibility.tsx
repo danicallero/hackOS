@@ -252,7 +252,7 @@ export function StatsVisibility({
           </p>
           <div className={cn(managedRoles.length > 0 && "divide-y border-y")}>
             {managedRoles.length === 0 ? (
-              <EmptyState inline art="shield" title={t("noStatisticsRoles")} />
+              <EmptyState inline art="locked" title={t("noStatisticsRoles")} />
             ) : (
               managedRoles.map((role) => (
                 <Collapsible

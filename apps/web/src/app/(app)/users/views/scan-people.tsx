@@ -122,7 +122,7 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
                 }
               : undefined
           }
-          empty={{ title: t("noUsersYet"), art: "people" }}
+          empty={{ title: t("noUsersYet"), art: "contacts" }}
           filteredEmpty={{ active: query.length > 0, onClear: () => setSearch("") }}
         />
         <RangePager

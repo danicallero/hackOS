@@ -173,6 +173,27 @@ test("short decisions fit and actionable feedback is available without hover", a
   await expect(page.locator("[data-preview-notice]")).toBeVisible();
 });
 
+// H55: the box of a toast is wider than what it draws, and sits over a page's own actions.
+test("a click beside a toast reaches the page under it", async ({ page }) => {
+  await page.goto("/design-system?view=toast");
+  await page.getByRole("button", { name: "Room created.", exact: true }).first().click();
+  const toast = page.locator("[data-sileo-toast]");
+  await expect(toast.locator("[data-sileo-title]")).toBeVisible();
+  const hits = () =>
+    toast.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const drawn = node.querySelector("[data-sileo-header]")!.getBoundingClientRect();
+      const inToast = (x: number) =>
+        node.contains(document.elementFromPoint(x, drawn.top + drawn.height / 2));
+      return {
+        spare: Math.round(box.width - drawn.width) > 40,
+        beside: inToast(box.left + 10) || inToast(drawn.left - 10),
+        drawn: inToast(drawn.left + drawn.width / 2),
+      };
+    });
+  await expect.poll(hits).toEqual({ spare: true, beside: false, drawn: true });
+});
+
 test("outside dismisses both a regular decision and an alert without confirming", async ({
   page,
 }) => {

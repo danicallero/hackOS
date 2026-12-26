@@ -7,12 +7,13 @@ import {
 } from "@hackos/shared/announcement-form";
 import { filledLanguages } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, personEntity } from "@/components/entity-picker";
 import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
-import { Section, ToggleRow } from "@/components/native-ui";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
+import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
@@ -104,7 +105,7 @@ export function AnnouncementFormModal({
   // Lets each language's Title field's "next" key jump straight into its own
   // Message field — a multiline field's own return key inserts a newline
   // instead, so chaining stops there rather than trying to jump languages.
-  const bodyRefs = useRef<Record<AnnouncementLanguage, TextInput | null>>({
+  const bodyRefs = useRef<Record<AnnouncementLanguage, InkTextInputRef | null>>({
     es: null,
     gl: null,
     en: null,
@@ -308,7 +309,7 @@ export function AnnouncementFormModal({
         <Text
           accessibilityLiveRegion="polite"
           style={{
-            color: destinationProblem ? colors.destructive : colors.secondaryLabel,
+            color: destinationProblem ? colors.destructiveText : colors.secondaryLabel,
             fontSize: type.footnote.fontSize,
             paddingHorizontal: 16,
           }}
@@ -316,7 +317,7 @@ export function AnnouncementFormModal({
           {destinationText}
         </Text>
         <Section title={`${t("announcementTitleLabel")}, ${t("spanishTag")}`}>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={t("announcementTitleLabel")}
             onChangeText={(title) => {
               markEdit("title", "es", title);
@@ -334,7 +335,7 @@ export function AnnouncementFormModal({
         </Section>
 
         <Section title={`${t("announcementBodyLabel")}, ${t("spanishTag")}`}>
-          <TextInput
+          <InkTextInput
             ref={(r) => {
               bodyRefs.current.es = r;
             }}
@@ -373,7 +374,7 @@ export function AnnouncementFormModal({
               <Section
                 title={`${t("announcementTitleLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
               >
-                <TextInput
+                <InkTextInput
                   accessibilityLabel={t("announcementTitleLabel")}
                   onChangeText={(title) => {
                     markEdit("title", language, title);
@@ -389,7 +390,6 @@ export function AnnouncementFormModal({
                     }));
                   }}
                   onSubmitEditing={() => bodyRefs.current[language]?.focus()}
-                  placeholderTextColor={colors.tertiaryLabel}
                   returnKeyType="next"
                   style={{
                     color: colors.label,
@@ -402,7 +402,7 @@ export function AnnouncementFormModal({
               <Section
                 title={`${t("announcementBodyLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
               >
-                <TextInput
+                <InkTextInput
                   ref={(r) => {
                     bodyRefs.current[language] = r;
                   }}
@@ -421,7 +421,6 @@ export function AnnouncementFormModal({
                       },
                     }));
                   }}
-                  placeholderTextColor={colors.tertiaryLabel}
                   style={{
                     color: colors.label,
                     fontSize: type.callout.fontSize,
@@ -491,11 +490,7 @@ export function AnnouncementFormModal({
             <Section title={t("announcementChannelsLabel")}>
               {ANNOUNCEMENT_CHANNELS.map((channel, index) => (
                 <View key={channel}>
-                  {index > 0 ? (
-                    <View
-                      style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
-                    />
-                  ) : null}
+                  {index > 0 ? <Separator /> : null}
                   <ToggleRow
                     label={channelLabel(channel, t)}
                     value={values.channels.includes(channel)}
@@ -545,13 +540,16 @@ export function AnnouncementFormModal({
                 </View>
               </MenuView>
               {!canTargetSpecific ? (
-                <View
-                  style={{ borderTopColor: colors.separator, borderTopWidth: 0.5, padding: 16 }}
-                >
-                  <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
-                    {t("announcementScreenTargetingDisabledHint")}
-                  </Text>
-                </View>
+                <>
+                  <Separator inset={0} />
+                  <View style={{ padding: 16 }}>
+                    <Text
+                      style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                    >
+                      {t("announcementScreenTargetingDisabledHint")}
+                    </Text>
+                  </View>
+                </>
               ) : null}
             </Section>
 
@@ -569,11 +567,7 @@ export function AnnouncementFormModal({
                 </Text>
                 {roles.map((role, index) => (
                   <View key={role.id}>
-                    {index > 0 ? (
-                      <View
-                        style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
-                      />
-                    ) : null}
+                    {index > 0 ? <Separator /> : null}
                     <ToggleRow
                       label={role.name}
                       value={values.roleIds.includes(role.id)}
@@ -600,9 +594,7 @@ export function AnnouncementFormModal({
                 </Text>
                 {intolerances.map((intolerance) => (
                   <View key={intolerance.id}>
-                    <View
-                      style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
-                    />
+                    <Separator />
                     <ToggleRow
                       label={intoleranceName(intolerance)}
                       value={values.intoleranceIds.includes(intolerance.id)}
@@ -711,7 +703,7 @@ export function AnnouncementFormModal({
             accessibilityLiveRegion="assertive"
             selectable
             style={{
-              color: colors.destructive,
+              color: colors.destructiveText,
               fontSize: type.compact.fontSize,
               textAlign: "center",
             }}

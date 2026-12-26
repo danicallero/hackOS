@@ -35,7 +35,6 @@ export default function ScannerLayout() {
           headerTitleStyle: { color: "transparent" },
         }}
       />
-      <Stack.Screen name="scan-log" />
     </Stack>
   );
 }

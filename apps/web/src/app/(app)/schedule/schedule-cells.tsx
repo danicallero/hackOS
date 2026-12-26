@@ -42,12 +42,12 @@ import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
+import { parseTypedTime } from "@/lib/typed-date";
 import { cn } from "@/lib/utils";
 import { GRID, handleScheduleGridKeyDown } from "./schedule-grid";
 import {
   ownerDisplayName,
   ownerNames,
-  parseTimeOfDay,
   SCHEDULE_STATUS_TONES,
   type ScheduleStatus,
   scheduleAudienceLabel,
@@ -174,7 +174,7 @@ export function EditableTimeCell(props: {
       {...props}
       grid={GRID}
       required
-      parse={parseTimeOfDay}
+      parse={parseTypedTime}
       invalidMessage={t("timeOfDayInvalid")}
       inputMode="numeric"
       inputPlaceholder="HH:MM"
@@ -395,12 +395,12 @@ export function EditablePublishDateCell({
     editor.change(next);
   }
 
-  /** A half-typed date reads as empty, which would delete the saved one. */
+  /** A half-typed date keeps its last valid value, which is not what the field says. */
   function commit() {
     const inputs = [...(fields.current?.querySelectorAll("input") ?? [])];
     return editor.commit(
       draft.current,
-      inputs.every((input) => !input.validity.badInput),
+      inputs.every((input) => input.validity.valid),
     );
   }
 
@@ -440,6 +440,7 @@ export function EditablePublishDateCell({
     >
       <DateTimeInput
         {...fieldProps}
+        explains={false}
         value={editor.draft}
         onChange={change}
         data-schedule-focusable="true"
@@ -579,7 +580,7 @@ export function EditableOwnersCell({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                if (freeTextName.trim()) add({ freeTextName: freeTextName.trim() });
+                if (freeTextName.trim()) void add({ freeTextName: freeTextName.trim() });
               }
             }}
           />
@@ -601,7 +602,7 @@ export function EditableOwnersCell({
           )}
         </div>
         {owners.length === 0 ? (
-          <EmptyState art="people" inline title={t("noOwnersYet")} />
+          <EmptyState art="contacts" inline title={t("noOwnersYet")} />
         ) : (
           <ul className="space-y-1">
             {owners.map((owner) => (

@@ -9,6 +9,7 @@ import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { INDEXABLE_ROBOTS } from "@/lib/metadata";
 import type { NativeProject } from "@/lib/native-projects";
+import { projectCoverUrl } from "@/lib/project-assets";
 import type { Language } from "@/lib/types";
 import { galleryContext } from "./data";
 import { GalleryClosed } from "./gallery-closed";
@@ -90,6 +91,7 @@ export default async function GalleryPage({
       </PageLayout>
     );
   }
+  const illustrated = result.items.some((project) => projectCoverUrl(project.files));
   const filtered = Boolean(query.search || query.challengeId || query.winnersOnly === "true");
 
   return (
@@ -107,7 +109,7 @@ export default async function GalleryPage({
       />
       <div className={GALLERY_GRID}>
         {result.items.map((project) => (
-          <GalleryProjectCard key={project.id} project={project} />
+          <GalleryProjectCard key={project.id} project={project} illustrated={illustrated} />
         ))}
       </div>
       {result.total > result.pageSize && (

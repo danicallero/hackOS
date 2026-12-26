@@ -249,10 +249,12 @@ describe("ActivityRow cells edited in place (H59)", () => {
     button("notes").focus();
     await press("{ArrowRight}");
     await vi.waitFor(() => expect(document.activeElement).toBe(button(column)));
-    expect(document.querySelector("[role=menu], [role=dialog], input[type=date]")).toBeNull();
+    expect(document.querySelector("[role=menu], [role=dialog], input[data-part=date]")).toBeNull();
     expect(button(column).textContent).toMatch(/^editScheduleFieldAria: ./);
     await press("a");
-    expect(document.querySelector("[role=menu], [role=dialog], input[type=date]")).not.toBeNull();
+    expect(
+      document.querySelector("[role=menu], [role=dialog], input[data-part=date]"),
+    ).not.toBeNull();
     view.unmount();
   });
 });

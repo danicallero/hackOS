@@ -572,7 +572,7 @@ function MembersPanel({
         </div>
       )}
       {role.memberIds.length === 0 ? (
-        <EmptyState art="people" inline title={t("noMembersYetPeriod")} />
+        <EmptyState art="contacts" inline title={t("noMembersYetPeriod")} />
       ) : (
         <ul
           data-rows=""

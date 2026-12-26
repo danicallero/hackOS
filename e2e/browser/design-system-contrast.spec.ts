@@ -25,6 +25,8 @@ for (const theme of ["light", "dark"] as const) {
           if (part > 0) await parts.nth(part).click();
           const { violations } = await new AxeBuilder({ page })
             .include("main")
+            // Disabled values are exempt (WCAG 1.4.3), and axe only knows it of the control itself.
+            .exclude('[data-slot="multi-select-value"]:has(:disabled)')
             .withRules(["color-contrast"])
             .analyze();
           expect(

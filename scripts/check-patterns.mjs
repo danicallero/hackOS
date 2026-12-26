@@ -30,7 +30,6 @@ const retryExempt = new Set([
   "apps/web/src/components/layout/full-page-error.tsx",
   // H25: a queued scan can be accepted later without changing it.
   "apps/mobile/components/sync-queue-screen.tsx",
-  "apps/mobile/components/scanner-transaction-status.tsx",
   // They draw the Retry that `showFailure` and `RequestFeedback` already decided.
   "apps/mobile/components/error-toast.tsx",
   "apps/mobile/components/status-notice.tsx",
@@ -39,10 +38,19 @@ const retryExempt = new Set([
   // The "don't" of the empty state: a failed read dressed as one.
   "apps/web/src/app/(public)/design-system/docs-data.tsx",
 ]);
+// H55, #1935: `DetailPage` is the only page of one thing, so the large title, the bar title that
+// takes over from it and their spacing cannot drift. The others are not detail pages of that kind.
+const barTitleModule = "@/components/floating-title";
+const barTitleOwners = new Set([
+  "apps/mobile/components/detail-page.tsx",
+  "apps/mobile/components/help-desk/primitives.tsx",
+  "apps/mobile/components/help-desk/request-screen.tsx",
+]);
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
 const docSite = "apps/web/src/app/(public)/design-system/";
 const tableGrids = [
+  "apps/web/src/components/common/calendar.tsx",
   docSite,
   "apps/web/src/app/(app)/schedule/",
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
@@ -59,8 +67,6 @@ const cellControl =
 const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
 // The wordmark scales in em with its font size, so its letter gap cannot be a rem token.
 const spacingAllowlist = ["apps/web/src/components/common/brand.tsx"];
-// Its links sit inside a table cell, not in a row.
-const rowLinkAllowlist = ["apps/web/src/app/(app)/challenges/challenge-columns.tsx"];
 const tokenRules = [
   // docs/design-web.md: the row paints its hover over exactly its own box.
   [/^row-link$/, "hover that bleeds past the row's hairline (list-row and row-target)"],
@@ -206,7 +212,7 @@ function moduleOf(file) {
     ts.ScriptTarget.Latest,
     true,
   );
-  const found = { imports: [], switchers: 0, lists: false, named: new Map(), source };
+  const found = { imports: [], switchers: 0, lists: false, rows: false, named: new Map(), source };
   modules.set(file, found);
   const visit = (node) => {
     if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {
@@ -236,6 +242,8 @@ function moduleOf(file) {
       listTag.test(node.tagName.getText(source))
     )
       found.lists = true;
+    if (ts.isJsxOpeningElement(node) && node.tagName.getText(source) === "RowList")
+      found.rows = true;
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -248,6 +256,23 @@ const drawsList = (file, seen = new Set()) => {
   const found = moduleOf(file);
   return found.lists || found.imports.some((next) => drawsList(next, seen));
 };
+/** What a file gives a name that it draws as `{name}`. */
+function valuesOf(name) {
+  const values = [];
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText() === name.text && node.initializer)
+      values.push(node.initializer);
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      node.left.getText() === name.text
+    )
+      values.push(node.right);
+    ts.forEachChild(node, visit);
+  };
+  visit(name.getSourceFile());
+  return values;
+}
 function listWidth(file) {
   if (file.startsWith(docSite)) return;
   const { source, named } = moduleOf(file);
@@ -258,13 +283,26 @@ function listWidth(file) {
     }
     return ts.forEachChild(node, holdsList) ?? false;
   };
-  // A table that is one section of a record reads at the width of the record.
-  const listIsThePage = (node, names = named, seen = new Set()) => {
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "PageSection")
-      return false;
+  // A list that is one section of a record reads at the width of the record. Outside a record, a
+  // page of sections of rows is still a list (#1867).
+  const record = !file.startsWith(appRoot) || file.includes("[");
+  const listIsThePage = (node, names = named, seen = new Set(), inSection = false) => {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "PageSection") {
+      if (record) return false;
+      inSection = true;
+    }
+    if (
+      ts.isIdentifier(node) &&
+      ts.isJsxExpression(node.parent) &&
+      !ts.isJsxAttribute(node.parent.parent) &&
+      !seen.has(node.text)
+    ) {
+      seen.add(node.text);
+      return valuesOf(node).some((value) => listIsThePage(value, names, seen, inSection));
+    }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
-      if (listTag.test(tag)) return true;
+      if (tag === "RowList" || (!inSection && listTag.test(tag))) return true;
       const target = names.get(tag);
       if (target && !seen.has(target)) {
         seen.add(target);
@@ -274,17 +312,18 @@ function listWidth(file) {
           next.source.statements.find(
             (statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === tag,
           ) ?? next.source;
-        if (next.lists && listIsThePage(drawn, next.named, seen)) return true;
+        if ((next.lists || next.rows) && listIsThePage(drawn, next.named, seen, inSection))
+          return true;
       }
     }
-    return ts.forEachChild(node, (child) => listIsThePage(child, names, seen)) ?? false;
+    return ts.forEachChild(node, (child) => listIsThePage(child, names, seen, inSection)) ?? false;
   };
   const visit = (node) => {
     if (
       ts.isJsxElement(node) &&
       node.openingElement.tagName.getText(source) === "PageLayout" &&
       !node.openingElement.attributes.getText(source).includes("width=") &&
-      (holdsList(node) || drawsList(file))
+      (holdsList(node) || drawsList(file) || node.children.some((child) => listIsThePage(child)))
     ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       violations.push(`${file}:${line}: list or table capped at content width (width="workspace")`);
@@ -308,8 +347,12 @@ function listWidth(file) {
 // /design-system, Principles, "Each thing once". Compares the English text, so two keys with the
 // same words count as one.
 const webCopy = JSON.parse(readFileSync("packages/shared/locales/en/web.json", "utf8"));
-const wordsOf = (key) =>
-  typeof webCopy[key] === "string" ? webCopy[key].replace(/[\s:.]+$/, "").toLowerCase() : null;
+const wordsOf = (key) => {
+  const text = webCopy[key];
+  if (typeof text !== "string") return null;
+  const lastWordCharacter = text.split("").findLastIndex((character) => !/[\s:.]/.test(character));
+  return text.slice(0, lastWordCharacter + 1).toLowerCase();
+};
 const titledTag =
   /^(?:PageSection|EditorSection|AnnotatedSection|LimitedSection|LaneSection|PageHeader)$/;
 const drawsViews = /<(?:UnderlineNav|SettingsNav|SettingsLayout)\b/;
@@ -834,6 +877,18 @@ function scan(file) {
         )
           report(node, "inline error text (FieldError)");
       }
+      if (
+        /^(?:input|Input)$/.test(tag) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "type" &&
+            /^["'{]*(?:date|time|datetime-local|month|week)["'}]*$/.test(
+              a.initializer?.getText(source) ?? "",
+            ),
+        )
+      )
+        report(node, "browser date or time field (DateTimeInput)");
       if (/Button$|MenuItem$/.test(tag) && !file.startsWith(docSite)) {
         const children = ts.isJsxOpeningElement(node) ? node.parent.children : [];
         for (const child of children) if (answersOnly(child)) report(child, vagueLabel);
@@ -1027,6 +1082,20 @@ function scan(file) {
     )
       report(node, "hand-picked row hover (hover:bg-row-hover)");
     if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText(source) === "a" &&
+      node.attributes.properties.some(
+        (attribute) =>
+          ts.isJsxAttribute(attribute) &&
+          attribute.name.getText(source) === "target" &&
+          attribute.initializer?.getText(source).includes("_blank"),
+      ) &&
+      !/NewTabNote|opens?InNewTab/.test(
+        (ts.isJsxOpeningElement(node) ? node.parent : node).getText(source),
+      )
+    )
+      report(node, "a link that opens a new tab without saying so (NewTabNote)");
+    if (
       ts.isJsxOpeningElement(node) &&
       node.tagName.getText(source) === "fieldset" &&
       /["'\s]m-0\b/.test(node.getText(source))
@@ -1123,11 +1192,7 @@ function scan(file) {
           .replace(/^(?:[\w-]+|\[[^\]]+\]):+/, "")
           .replace(/^(?:[\w@[\]&>*().:=-]+:)+/, "");
         const rule = tokenRules.find(([pattern]) => pattern.test(utility));
-        if (
-          rule &&
-          !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)) &&
-          !(rule[1].startsWith("hover that bleeds") && rowLinkAllowlist.includes(file))
-        )
+        if (rule && !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)))
           report(node, rule[1]);
       }
     }
@@ -1308,6 +1373,17 @@ function colours(dir) {
 }
 for (const root of roots) walk(root);
 for (const root of retryRoots) walkRetry(root);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || barTitleOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (
+        line.includes(`"${barTitleModule}"`) ||
+        /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)
+      )
+        violations.push(`${file}:${index + 1}: own bar title (use DetailPage)`);
+  }
 colours("apps/web/src");
 colours("packages/shared/src");
 routes(appRoot, []);
@@ -1315,6 +1391,55 @@ routes(appRoot, []);
 for (const name of readdirSync(docSite))
   if (name.endsWith("-specimens.tsx") || name.endsWith("-specimen.tsx"))
     saysOnce([`${docSite}${name}`]);
+// H55, #1935: `TwoPane` is the only list beside a detail, so its split, divider and placeholder
+// cannot drift. The activity route asks for the split only to hand itself over to the Schedule.
+const splitOwners = new Set([
+  "apps/mobile/components/two-pane.tsx",
+  "apps/mobile/components/schedule-detail-screen.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || splitOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/\blistDetailLayout\b/.test(line))
+        violations.push(`${file}:${index + 1}: own list and detail split (use TwoPane)`);
+  }
+// H55, #1935: `HeaderActions` writes a header's buttons once, for the glass bar and for the drawn one.
+// The scanners share their bar with the sync queue's state and its badge.
+const toolbarOwners = new Set([
+  "apps/mobile/components/header-actions.tsx",
+  "apps/mobile/components/activity-scanner-screen.tsx",
+  "apps/mobile/components/general-scanner-screen.tsx",
+  "apps/mobile/components/scanner-queue-button.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || toolbarOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/<Stack\.Toolbar\b/.test(line))
+        violations.push(`${file}:${index + 1}: own header buttons (use HeaderActions)`);
+  }
+// H55, #1935: `usePullRefresh` is the only pull to refresh, and a failure never prints the raw
+// message of an exception. `sync-queue-screen.tsx` still has its own copy.
+const refreshOwners = new Set([
+  "apps/mobile/components/app-refresh-control.tsx",
+  "apps/mobile/components/sync-queue-screen.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!file.endsWith(".tsx")) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries()) {
+      if (/<(?:App)?RefreshControl\b/.test(line) && !refreshOwners.has(file))
+        violations.push(`${file}:${index + 1}: own refresh control (use usePullRefresh)`);
+      if (/\bmessage=\{[^}]*\.message\b/.test(line))
+        violations.push(
+          `${file}:${index + 1}: raw error message (use showFailure or apiErrorText)`,
+        );
+    }
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

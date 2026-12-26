@@ -15,6 +15,7 @@ export function AlertModal({
   cancelLabel,
   confirmLabel,
   pending = false,
+  busy = false,
   destructive = false,
   warning = false,
   onOpenChange,
@@ -23,6 +24,7 @@ export function AlertModal({
   trigger,
   autoClose = false,
   reverseActions = false,
+  secondaryAction,
 }: {
   open?: boolean;
   title: string;
@@ -30,6 +32,8 @@ export function AlertModal({
   cancelLabel: string;
   confirmLabel: string;
   pending?: boolean;
+  /** `secondaryAction` is running: nothing else can be pressed. */
+  busy?: boolean;
   destructive?: boolean;
   /** Affects other people or a live event, and can be undone. */
   warning?: boolean;
@@ -43,7 +47,10 @@ export function AlertModal({
    * the right" muscle memory is a risk.
    */
   reverseActions?: boolean;
+  /** Another way to answer the question, at the start of the footer. */
+  secondaryAction?: React.ReactNode;
 }) {
+  const locked = pending || busy;
   const focusRestore = useFocusRestore({});
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
@@ -53,7 +60,7 @@ export function AlertModal({
     setShown({ title, description });
   }
   function changeOpen(next: boolean) {
-    if (!next && pending) return;
+    if (!next && locked) return;
     setUncontrolledOpen(next);
     onOpenChange?.(next);
   }
@@ -62,9 +69,9 @@ export function AlertModal({
     <AlertDialog.Action asChild>
       <Button
         variant={destructive ? "destructive" : warning ? "warning" : "default"}
-        disabled={pending}
+        disabled={locked}
         onClick={(event) => {
-          if (!autoClose || pending) event.preventDefault();
+          if (!autoClose || locked) event.preventDefault();
           onConfirm();
         }}
         loading={pending}
@@ -108,9 +115,10 @@ export function AlertModal({
             </div>
             {children}
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              {secondaryAction && <div className="grid sm:mr-auto sm:block">{secondaryAction}</div>}
               {reverseActions && confirmButton}
               <AlertDialog.Cancel asChild>
-                <Button variant="outline" disabled={pending}>
+                <Button variant="outline" disabled={locked}>
                   {cancelLabel}
                 </Button>
               </AlertDialog.Cancel>

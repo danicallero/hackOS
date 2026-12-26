@@ -183,7 +183,7 @@ export function CertificateTypesManager({
           roles={catalog.data?.roles ?? []}
           challenges={catalog.data?.challenges ?? []}
           onSaved={() => {
-            catalog.reload();
+            void catalog.reload();
             close();
           }}
         />

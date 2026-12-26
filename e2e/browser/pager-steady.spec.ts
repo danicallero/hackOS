@@ -141,7 +141,8 @@ test("typing a page goes to it, and a number past the end opens the last one", a
   expect(Math.abs((await next.boundingBox())!.x - place.x)).toBeLessThan(1);
 });
 
-test("Next keeps no colour once the pointer leaves it", async ({ page }) => {
+test("Next keeps no colour once the pointer leaves it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A touch screen has no pointer to leave it");
   await open(page, "/audit");
   const next = page.getByRole("button", { name: "Next", exact: true });
   const colour = () => next.evaluate((node) => getComputedStyle(node).backgroundColor);

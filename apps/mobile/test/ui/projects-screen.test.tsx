@@ -1,5 +1,5 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { ActionSheetIOS, Alert, View } from "react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { ActionSheetIOS, Alert, Dimensions, Platform, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
 const mockPush = jest.fn();
@@ -25,6 +25,11 @@ jest.mock("@/lib/image-tint", () => ({
     settled: !uri || mockTint !== null,
     fromCache: true,
   }),
+}));
+const mockBarItemFrame = jest.fn(async () => ({ x: 300, y: 60, width: 44, height: 44 }));
+jest.mock("@/modules/fold-region", () => ({
+  __esModule: true,
+  default: { barItemFrame: () => mockBarItemFrame() },
 }));
 jest.mock("@/components/form-modal-sections", () => ({
   FormModalShell: ({
@@ -75,13 +80,22 @@ jest.mock("@/components/header-back-button", () => ({
 jest.mock("expo-router", () => ({
   useScrollToTop: jest.fn(),
   Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
-  useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace }),
+  useRouter: () => ({
+    push: mockPush,
+    back: mockBack,
+    canGoBack: () => true,
+    replace: mockReplace,
+  }),
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);
   },
   useLocalSearchParams: () => mockParams,
-  useNavigation: () => ({ addListener: jest.fn(() => () => {}), setOptions: mockSetOptions }),
+  useNavigation: () => ({
+    addListener: jest.fn(() => () => {}),
+    getParent: () => undefined,
+    setOptions: mockSetOptions,
+  }),
 }));
 let mockEditions: unknown[] = [];
 jest.mock("@/lib/me-context", () => ({
@@ -101,16 +115,13 @@ jest.mock("@/lib/api", () => ({
     }
   },
 }));
-jest.mock("expo-router/stack", () => {
-  const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
-    Button: () => null,
-    Badge: () => null,
-    Spacer: () => null,
-  });
-  return { __esModule: true, default: { Screen: () => null, Toolbar } };
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
+let mockGlass = false;
+afterEach(() => {
+  mockGlass = false;
 });
 jest.mock("@/components/glass-view", () => ({
-  isRealLiquidGlassAvailable: () => false,
+  isRealLiquidGlassAvailable: () => mockGlass,
   GlassView: ({ children }: { children?: unknown }) => children ?? null,
 }));
 jest.mock("expo-network", () => ({
@@ -165,7 +176,11 @@ import { clearGallerySnapshots, ProjectGalleryScreen } from "@/components/projec
 import { ProjectInvitesScreen } from "@/components/project-invites-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
+import { drawnButtons } from "./header-options";
+import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
+import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
 const mockApi = apiFetch as jest.Mock;
@@ -238,14 +253,17 @@ it("shows the server reason when an invitation cannot be accepted and restores t
   });
   await renderMobile(<ProjectInvitesScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "projectAcceptShort" }));
-  expect(await screen.findByText("requestError")).toBeTruthy();
+  await waitFor(() => expect(currentError()).toEqual({ message: "projectInviteAnswerError" }));
   expect(await screen.findByText("Lander")).toBeTruthy();
 });
 
-it("shows an empty inbox (H19)", async () => {
+it("shows an empty inbox and reads it again on a pull (H19, H55)", async () => {
   mockApi.mockResolvedValue({ invites: [] });
   await renderMobile(<ProjectInvitesScreen />);
   expect(await screen.findByText("projectNoInvites")).toBeTruthy();
+  mockApi.mockResolvedValue({ invites: [{ id: 8, projectId: 8, name: "Lander" }] });
+  await pullToRefresh();
+  expect(await screen.findByText("Lander")).toBeTruthy();
 });
 
 it("invites the user to create a first project and opens the creator (H19)", async () => {
@@ -258,7 +276,8 @@ it("invites the user to create a first project and opens the creator (H19)", asy
   expect(await screen.findByText("projectNoProjects")).toBeTruthy();
   expect(screen.getByText("projectNoProjectsDescription")).toBeTruthy();
   expect(screen.queryByLabelText("projectName")).toBeNull();
-  await fireEvent.press(screen.getByRole("button", { name: "createProject" }));
+  // The header's plus and the empty state's button open the same creator.
+  await fireEvent.press(screen.getAllByRole("button", { name: "createProject" }).at(-1)!);
   expect(screen.getByLabelText("projectName")).toBeTruthy();
 });
 
@@ -274,7 +293,8 @@ describe("an empty list when creating is not offered (H19)", () => {
       return Promise.resolve([]);
     });
     await renderMobile(<MyProjectsScreen />);
-    expect(await screen.findByText(/projectNoProjectsDescription/)).toBeTruthy();
+    expect(await screen.findByText("projectNoProjects")).toBeTruthy();
+    expect(screen.queryByText("projectNoProjectsDescription")).toBeNull();
     expect(screen.queryByRole("button", { name: "createProject" })).toBeNull();
   };
 
@@ -318,6 +338,28 @@ it("creates a project from the creator: Create stays disabled until the name is 
     expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Rover" }) }),
   );
   expect(onCreated).toHaveBeenCalledWith(12);
+});
+
+it.each([
+  ["ios", mockReplace, mockPush],
+  ["android", mockPush, mockReplace],
+] as const)("opens the new project and keeps the tabs under it: %s (H19, #1948)", async (os, used, unused) => {
+  const platform = jest.replaceProperty(Platform, "OS", os);
+  mockPush.mockReset();
+  mockApi.mockImplementation((path: string, init?: { method?: string }) => {
+    if (path === "/api/me/projects")
+      return Promise.resolve(
+        init?.method === "POST" ? { id: 12 } : { projects: [], canCreate: true },
+      );
+    return Promise.resolve({});
+  });
+  await renderMobile(<MyProjectsScreen />);
+  await fireEvent.press((await screen.findAllByText("createProject"))[0]);
+  await fireEvent.changeText(screen.getByLabelText("projectName"), "Rover");
+  await fireEvent.press(screen.getByLabelText("save"));
+  expect(used).toHaveBeenCalledWith("/projects/12");
+  expect(unused).not.toHaveBeenCalled();
+  platform.restore();
 });
 
 it("keeps the creator open and shows the reason when creation fails (H19)", async () => {
@@ -371,6 +413,55 @@ it("shows several projects as compact rows with the state and what needs action 
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
 });
 
+it("points at My queue only once the projects say whether + is there (H38, #1893)", async () => {
+  let answer = (_value: unknown) => {};
+  mockApi.mockImplementation((path: string) => {
+    if (path === "/api/me/projects")
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
+    if (path === "/api/queue/me")
+      return Promise.resolve([
+        { entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 },
+      ]);
+    return Promise.resolve([]);
+  });
+  mockGlass = true;
+  await renderMobile(<MyProjectsScreen />);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(mockApi.mock.calls.map(([path]) => path)).toContain("/api/queue/me");
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
+  await act(async () => answer({ projects: [project], canCreate: true }));
+  expect(await screen.findByTestId("coach-mark")).toBeTruthy();
+});
+
+it("a press while the hint shows does its action once and puts the hint away (H38, H55)", async () => {
+  mockApi.mockImplementation((path: string) => {
+    if (path === "/api/me/projects")
+      return Promise.resolve({ projects: [project], canCreate: true });
+    if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
+    if (path === "/api/queue/me")
+      return Promise.resolve([
+        { entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 },
+      ]);
+    return Promise.resolve([]);
+  });
+  mockGlass = true;
+  await renderMobile(<MyProjectsScreen />);
+  const hint = await screen.findByTestId("coach-mark");
+  expect(hint.parent?.props.pointerEvents).toBe("none");
+  const now = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now + 1000);
+  const row = screen.getByRole("button", { name: /^Rover/ });
+  await fireEvent(row, "touchStart");
+  await fireEvent.press(row);
+  clock.mockRestore();
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  expect(mockPush).toHaveBeenCalledWith("/projects/5");
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
+});
+
 it("shows winners only from the approved projection and infers no member photos (H18/H60)", async () => {
   await renderMobile(<ProjectReadView project={project} />);
   expect(screen.getByText("Ana")).toBeTruthy();
@@ -397,6 +488,73 @@ it("washes the project hero in its first image, a toned mesh without one (H48)",
   );
   await renderMobile(<ProjectReadView project={project} />);
   expect(screen.queryByTestId("project-hero-image")).toBeNull();
+});
+
+describe("project hero (H55, #1894)", () => {
+  const phone = Dimensions.get("window");
+  const resize = (width: number, height: number) => {
+    const metrics = { ...phone, width, height };
+    Dimensions.set({ window: metrics, screen: metrics });
+  };
+  beforeEach(() => mockApi.mockResolvedValue(project));
+  afterEach(() => Dimensions.set({ window: phone, screen: phone }));
+  const photo = { objectKey: "k1", url: "/api/files/k1", fileName: "a.png", mimeType: "image/png" };
+  const winners = [{ challengeId: 9, rank: 1, challengeTitle: "Space" }];
+  const screens = {
+    editor: (files: (typeof photo)[]) => (
+      <ProjectEditor project={{ ...project, files, winners }} reload={jest.fn()} />
+    ),
+    gallery: (files: (typeof photo)[]) => (
+      <ProjectReadView project={{ ...project, files, winners }} />
+    ),
+  };
+
+  it.each([
+    ["editor", "photo", [photo]],
+    ["editor", "mesh", []],
+    ["gallery", "photo", [photo]],
+    ["gallery", "mesh", []],
+  ] as const)("reaches the display's edges beside the Duo's side column: %s, %s", async (name, _hero, files) => {
+    resize(951, 669);
+    const page = { left: 0, right: 84 };
+    await renderMobile(screens[name]([...files]), { insets: page });
+    expect(paintedSpan("project-hero", 951, page)).toEqual({ left: 0, right: 951 });
+  });
+
+  it("runs a challenge's hero under the side column and pads its content once (H45)", async () => {
+    resize(951, 669);
+    mockParams = { challengeId: "4" };
+    mockApi.mockImplementation((path: string) =>
+      path === "/api/public/challenges"
+        ? Promise.resolve({
+            items: [
+              {
+                id: 4,
+                title: { en: "Open data" },
+                description: { en: "Build with open data." },
+                criteria: null,
+                prizes: [],
+                enterprise: { id: 1, name: "Gradiant", logoUrl: null, website: null },
+              },
+            ],
+          })
+        : Promise.reject(new ApiError("closed", 403)),
+    );
+    const page = { left: 0, right: 84 };
+    await renderMobile(<ChallengeDetailScreen />, { insets: page });
+    await screen.findByText("Build with open data.");
+    expect(paintedSpan("challenge-hero", 951, page)).toEqual({ left: 0, right: 951 });
+    expect(paintedSpan("challenge-detail-content", 951, page)).toEqual({ left: 0, right: 867 });
+  });
+
+  it.each([
+    "editor",
+    "gallery",
+  ] as const)("is wider than the reading column on iPad: %s", async (name) => {
+    resize(1376, 1032);
+    await renderMobile(screens[name]([]));
+    expect(paintedSpan("project-hero", 1376)).toEqual({ left: 0, right: 1376 });
+  });
 });
 
 it("reports a gallery project from a native sheet, never the team's own (H18)", async () => {
@@ -447,6 +605,20 @@ it("opens a teammate's profile only when they are a contact (H18, #935)", async 
   await fireEvent.press(await screen.findByRole("button", { name: /Contact/ }));
   expect(mockPush).toHaveBeenCalledWith("/people/2");
   expect(screen.queryByRole("button", { name: /Stranger/ })).toBeNull();
+});
+it("names four teammates in full and counts the rest (H18, #1882)", async () => {
+  const names = ["Iria", "Xoel", "Julia", "Leo", "Breo", "Uxía"];
+  await renderMobile(
+    <ProjectReadView
+      project={{
+        ...project,
+        members: names.map((name, index) => ({ userId: index + 1, name, status: "active" })),
+      }}
+    />,
+  );
+  const team = screen.getByText("Iria, Xoel, Julia, Leo +2");
+  expect(team.props.numberOfLines).toBeUndefined();
+  expect(screen.getByLabelText(names.join(", "))).toBeTruthy();
 });
 it("offers no report on the team's own project (H18)", async () => {
   await renderMobile(<ProjectReadView project={{ ...project, isMember: true }} />);
@@ -550,6 +722,22 @@ it("offers to withdraw a frozen submitted project instead of resubmitting (H20)"
   expect(screen.queryByRole("button", { name: "projectResubmit" })).toBeNull();
 });
 
+it.each([
+  ["is waiting for its turn", undefined],
+  ["has won", [{ challengeId: 9, rank: 1 }]],
+])("never makes withdrawing the main action of a project that %s (H20, H60)", async (_name, winners) => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor
+      reload={async () => {}}
+      project={{ ...project, canWithdraw: true, submissionStatus: "submitted", winners }}
+    />,
+  );
+  const withdraw = await screen.findByRole("button", { name: "projectWithdraw" });
+  const surface = within(withdraw).getByTestId("tile-surface");
+  expect(surface).not.toHaveStyle({ backgroundColor: "#171717" });
+});
+
 const settle = (overrides: Record<string, unknown>) =>
   mockApi.mockImplementation((path: string) => {
     if (path in overrides) {
@@ -606,7 +794,7 @@ it("uploads an Expo File part and explains a server size rejection (H16)", async
     />,
   );
   await fireEvent.press(await screen.findByRole("button", { name: "projectUpload" }));
-  expect(await screen.findByText("projectTooLarge")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("projectTooLarge"));
   expect(append).toHaveBeenCalledWith(
     "file",
     expect.objectContaining({ uri: "file:///a.png", bytes: mockFileBytes }),
@@ -686,7 +874,7 @@ it("selects a challenge optimistically and restores it when the server refuses (
     return Promise.resolve({ ...project, canEdit: true, challenges: [] });
   });
   await fireEvent.press(screen.getByRole("button", { name: "Challenge 08" }));
-  expect(await screen.findByText("requestError")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
   await waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Challenge 08" }).props.accessibilityState.selected,
@@ -701,7 +889,7 @@ it("locks the picker when the server closes editing (H17/H21)", async () => {
   expect(row.props.accessibilityState.disabled).toBe(true);
 });
 
-it("keeps an empty gallery still (H18)", async () => {
+it("pulls an empty gallery to read it again (H18, H55)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [],
@@ -711,8 +899,14 @@ it("keeps an empty gallery still (H18)", async () => {
     },
   });
   await renderMobile(<ProjectGalleryScreen />);
-  expect(await screen.findByText("projectNoGallery")).toBeTruthy();
-  expect(screen.getByTestId("gallery-list").props.scrollEnabled).toBe(false);
+  expect(await screen.findByText("projectNoProjects")).toBeTruthy();
+  const list = screen.getByTestId("gallery-list");
+  expect(list.props.scrollEnabled).not.toBe(false);
+  const reads = () =>
+    mockApi.mock.calls.filter(([path]) => String(path).startsWith("/api/public/projects?")).length;
+  const before = reads();
+  await pullToRefresh();
+  expect(reads()).toBe(before + 1);
 });
 
 it("gives the iOS project scroll marker one child (H18)", async () => {
@@ -736,17 +930,28 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [
-        { ...project, winners: [{ challengeId: 9, rank: 1, challengeTitle: "Space" }] },
+        { ...project, winners: [{ challengeId: 9, rank: 2, challengeTitle: "Space" }] },
         { ...project, id: 6, name: "Lander" },
+        { ...project, id: 7, name: "Pathfinder", winners: [{ challengeId: 8, rank: 1 }] },
       ],
-      total: 2,
+      total: 3,
       page: 1,
       pageSize: 20,
     },
   });
   await renderMobile(<ProjectGalleryScreen />);
-  expect(await screen.findByText("projectShortWon")).toBeTruthy();
-  expect(screen.getAllByText(/projectShortWon/)).toHaveLength(1);
+  // A card on the shelf and a row in the list for each winner, in the order of the gallery and without the place.
+  const names = (await screen.findAllByRole("button", { name: /projectWinner/ })).map(
+    (node) => node.props.accessibilityLabel,
+  );
+  expect(names).toHaveLength(4);
+  expect(names[0]).toBe("Rover, projectWinner, Space");
+  expect(names[1]).toBe("Pathfinder, projectWinner");
+  expect(screen.queryByText(/^[12]$/)).toBeNull();
+  expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(4);
+  expect(screen.getByRole("button", { name: /^Lander/ }).props.accessibilityLabel).not.toMatch(
+    /projectWinner/,
+  );
 });
 
 it("lists projects without grouping them under their first challenge (H18)", async () => {
@@ -775,6 +980,15 @@ it("lists projects without grouping them under their first challenge (H18)", asy
   expect(screen.queryByRole("button", { name: "Root 2" })).toBeNull();
 });
 
+it("gives the winners the display up to its edge beside the Duo's side column (H18, H55, #1916)", async () => {
+  mockApi.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  const { page, width } = FOLDED_DUO;
+  const restore = windowWidth(width);
+  await renderMobile(<ProjectGalleryScreen />, { insets: page });
+  expect(paintedSpan("gallery-list", width, page)).toEqual({ left: 0, right: width });
+  await act(async () => restore());
+});
+
 it("gives the gallery the common large title with a soft scroll edge, not a hard cut (H18)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
@@ -784,10 +998,12 @@ it("gives the gallery the common large title with a soft scroll edge, not a hard
       pageSize: 20,
     },
   });
+  mockGlass = true;
   await renderMobile(<ProjectGalleryScreen />);
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
   expect(options.headerLargeTitle).toBe(true);
   expect(options.scrollEdgeEffects).toEqual({ top: "soft" });
+  expect(screen.getByLabelText("projectChallenges")).toBeTruthy();
 });
 
 it("hides gallery retry when the audience is denied (H18)", async () => {
@@ -795,7 +1011,7 @@ it("hides gallery retry when the audience is denied (H18)", async () => {
   await renderMobile(<ProjectGalleryScreen />);
   expect(await screen.findByText("apiErrorForbidden")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "retry" })).toBeNull();
-  expect(screen.queryByText("projectNoGallery")).toBeNull();
+  expect(screen.queryByText("projectNoProjects")).toBeNull();
 });
 
 it("shows when the gallery opens instead of a permission error (H18)", async () => {
@@ -929,11 +1145,14 @@ it("opens the invite sheet from the Team section (H19)", async () => {
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/projects/invite", params: { id: "5" } });
 });
 
+function sendInvites() {
+  return drawnButtons(mockSetOptions.mock.calls.at(-1)?.[0].headerRight)[0]!;
+}
+
 it("invites several teammates: each valid email becomes a row, confirm sends them all (H19)", async () => {
   mockApi.mockResolvedValue({});
   await renderMobile(<InviteTeammatesScreen />);
-  const confirm = () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight();
-  expect(confirm().props.disabled).toBe(true);
+  expect(sendInvites().disabled).toBe(true);
   expect(screen.getByLabelText("projectEmail").props.autoFocus).not.toBe(true);
   await fireEvent.changeText(screen.getByLabelText("projectEmail"), "nope");
   expect(screen.getByRole("button", { name: "add" }).props.accessibilityState.disabled).toBe(true);
@@ -942,7 +1161,7 @@ it("invites several teammates: each valid email becomes a row, confirm sends the
   expect(screen.getByText("leo@example.com")).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("projectEmail"), "ana@example.com");
   await act(async () => {
-    confirm().props.onPress();
+    sendInvites().onPress();
   });
   for (const email of ["leo@example.com", "ana@example.com"])
     expect(mockApi).toHaveBeenCalledWith(
@@ -964,7 +1183,7 @@ it("keeps only the refused recipient and shows why (H19)", async () => {
     await fireEvent.press(screen.getByRole("button", { name: "add" }));
   }
   await act(async () => {
-    mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
+    sendInvites().onPress();
   });
   expect(await screen.findByText("full@example.com")).toBeTruthy();
   expect(screen.queryByText("ok@example.com")).toBeNull();
@@ -1039,7 +1258,7 @@ it("suggests diary contacts and invites them by account (H19)", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Leo" }));
   expect(await screen.findByRole("button", { name: "remove Leo" })).toBeTruthy();
   await act(async () => {
-    mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
+    sendInvites().onPress();
   });
   expect(mockApi).toHaveBeenCalledWith(
     "/api/me/projects/5/invites",
@@ -1285,7 +1504,7 @@ it("shows retry instead of endless loading when challenge selection cannot load"
   await renderMobile(<ProjectChallengesScreen />);
   expect(await screen.findByRole("button", { name: "retry" })).toBeTruthy();
   expect(screen.queryByRole("progressbar")).toBeNull();
-  expect(screen.queryByText("projectNoGallery")).toBeNull();
+  expect(screen.queryByText("projectNoProjects")).toBeNull();
 });
 
 it("distinguishes challenge fetch failure from a missing challenge", async () => {
@@ -1317,8 +1536,7 @@ it.each([
   );
   expect(await screen.findByText(challenges[0].title)).toBeTruthy();
   expect(screen.getByText(/queueStatusCalled/)).toBeTruthy();
-  // The compact bar title is always mounted and shows by scroll position, so it adds one.
-  expect(screen.getAllByText("projectDraft")).toHaveLength(count + 1);
+  expect(screen.getAllByText("projectDraft")).toHaveLength(count);
   expect(screen.getAllByText(/A rather long challenge name/)).toHaveLength(count);
   expect(screen.getAllByLabelText("projectName")).toHaveLength(1);
 });
@@ -1371,28 +1589,55 @@ it("hangs the state capsule from a wrapper that does not clip, outside the clipp
   expect(wrapper?.children.some((child) => styleOf(child).overflow === "hidden")).toBe(true);
 });
 
-it("lists every challenge and every queue state on one ellipsized line each, top-aligned", async () => {
+it("puts each place beside the challenge it is for, with the time left (H38)", async () => {
   const { ProjectRow } = require("@/components/project-ui");
-  const { StyleSheet } = require("react-native");
+  const { queuePlaceOf } = require("@/lib/projects");
+  const t = (key: string, vars?: Record<string, string>) => vars?.room ?? key;
   const view = await renderMobile(
     <ProjectRow
       name="Atlas"
       leading={<View />}
-      subtitle="FOSS, Next, Next"
-      status={[
-        { icon: "door.left.hand.closed", text: "2.4" },
-        { icon: "list.number", text: "Position 2, ~20 min" },
+      subtitle="Next"
+      queues={[
+        {
+          id: 1,
+          title: "FOSS",
+          label: "Door 2.4",
+          place: queuePlaceOf({ status: "called", room: { name: "2.4" } }, t),
+        },
+        {
+          id: 2,
+          title: "Space",
+          label: "Position 2, ~20 min",
+          place: queuePlaceOf({ status: "waiting", position: 2, etaMinutes: 20 }, t),
+        },
       ]}
       onPress={() => {}}
     />,
   );
-  for (const text of ["FOSS, Next, Next", "2.4,", "Position 2, ~20 min"]) {
-    const node = view.getByText(text);
-    expect(node.props.numberOfLines).toBe(1);
-  }
-  expect(StyleSheet.flatten(view.getByRole("button").props.style)).toEqual(
-    expect.objectContaining({ alignItems: "flex-start" }),
+  for (const text of ["FOSS", "2.4", "Space", "2", "queueEtaMinutes"])
+    expect(view.getByText(text).props.numberOfLines).toBe(1);
+  expect(view.getByRole("button").props.accessibilityLabel).toBe(
+    "Atlas, Next, FOSS, Door 2.4, Space, Position 2, ~20 min",
   );
+});
+
+it("cuts the challenges under a project to one line, but not with large text (H18, H55)", async () => {
+  const { ProjectRow } = require("@/components/project-ui");
+  const before = Dimensions.get("window");
+  const linesAt = async (fontScale: number) => {
+    const metrics = { ...before, fontScale };
+    Dimensions.set({ window: metrics, screen: metrics });
+    const view = await renderMobile(
+      <ProjectRow name="Atlas" leading={<View />} subtitle="Space" onPress={() => {}} />,
+    );
+    const lines = view.getByText("Space").props.numberOfLines;
+    await view.unmount();
+    return lines;
+  };
+  expect(await linesAt(1)).toBe(1);
+  expect(await linesAt(2)).toBeUndefined();
+  Dimensions.set({ window: before, screen: before });
 });
 
 it("times the compact bar title by the large name's screen position (H19)", () => {

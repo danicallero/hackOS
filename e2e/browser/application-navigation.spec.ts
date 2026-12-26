@@ -107,8 +107,8 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (!isMobile)
       return page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
     if (reorder) return page.getByRole("button", { name: /^(Ascending|Descending)$/ }).click();
-    await page.getByRole("combobox", { name: "Sort" }).click();
-    await page.getByRole("option", { name: "Applicant", exact: true }).click();
+    await page.getByRole("button", { name: "Sort", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Applicant", exact: true }).click();
   };
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.goto("/applications/1?tab=review");
@@ -123,7 +123,9 @@ test("sorted review tables can navigate and use the shared statistics query", as
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
   for (const figure of ["Submitted", "In review", "Accepted", "Confirmed", "Places"])
-    await expect(page.locator("dt").getByText(figure, { exact: true })).toBeVisible();
+    await expect(
+      page.getByLabel("Overview").locator("dt").getByText(figure, { exact: true }),
+    ).toBeVisible();
   const swatchesOf = (text: string) =>
     page
       .locator("span", { hasText: text })
@@ -224,14 +226,11 @@ for (const asked of [false, true]) {
             createdAt: "2026-11-01T12:00:00Z",
           },
         });
-      if (path === "/api/users/20/meal-plan")
-        return asked
-          ? route.fulfill({
-              json: {
-                meals: [],
-                cutoffHours: 24,
-                confirmedAt: null,
-                rsvps: [
+      if (path === "/api/users/20/rsvps")
+        return route.fulfill({
+          json: {
+            items: asked
+              ? [
                   {
                     activityId: 1,
                     name: "Sponsor lunch",
@@ -242,20 +241,12 @@ for (const asked of [false, true]) {
                     answer: "yes",
                     locked: false,
                     isMeal: true,
+                    passDue: false,
                   },
-                ],
-              },
-            })
-          : route.fulfill({
-              status: 403,
-              json: {
-                error: {
-                  code: "forbidden",
-                  message: "Meal plans are not offered to this person",
-                  details: { code: "meal_plan_not_eligible" },
-                },
-              },
-            });
+                ]
+              : [],
+          },
+        });
       return route.fulfill({ json: PERSON_JSON[path] ?? {} });
     });
     await page.goto("/users/20?tab=attendance");
