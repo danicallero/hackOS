@@ -458,7 +458,12 @@
     "event_config": {
       "onboarding.config_updated": "{actor} changed the steps of the first sign-in",
       "update": "{actor} changed the language of the screens",
-      "updated": "{actor} changed the event settings"
+      "updated": "{actor} changed the event settings",
+      "tv_mode_changed": "{actor} changed what the screens show",
+      "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
+    },
+    "translation": {
+      "reviewed": "{actor} approved some translations"
     },
     "tv_slot": {
       "any": "{actor} changed what the screens show"
@@ -539,6 +544,9 @@
     },
     "project_export": {
       "export": "{actor} exported the projects"
+    },
+    "audit_export": {
+      "export": "{actor} exported the audit log"
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exported the codes of the stands"
@@ -683,6 +691,11 @@
     "unknown": "Someone not identified"
   },
   "join": {
+    "given": "gave {names}",
+    "taken": "took away {names}",
+    "denied": "denied {names}",
+    "freed": "stopped denying {names}",
+    "same": "without changing anything",
     "changes": "{sentence}: {fields}",
     "change": "{field}, from {before} to {after}",
     "set": "{field}, {after}",
@@ -960,6 +973,8 @@
     "enterpriseCount": "Companies",
     "updated": "Activities changed",
     "steps": "Steps",
+    "mode": "View",
+    "languages": "Languages",
     "campaignId": "Campaign",
     "objective": "Objective",
     "pieceId": "Piece",
@@ -1074,6 +1089,13 @@
     "reduced": "summary",
     "full": "full",
     "negative": "for dark backgrounds",
+    "rooms": "rooms",
+    "schedule": "schedule",
+    "sponsors": "sponsors",
+    "wifi": "Wi-Fi",
+    "live": "live",
+    "github": "GitHub activity",
+    "connections": "connections graph",
     "archived": "archived"
   },
   "plain": {
