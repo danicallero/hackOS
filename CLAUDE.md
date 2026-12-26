@@ -13,6 +13,7 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 - `apps/web` — Next.js 16; conventions in `apps/web/README.md`
   (index of `docs/web/`).
 - `apps/mobile` — Expo Router; `docs/mobile.md`, `docs/mobile-release.md`.
+- `apps/render` — campaign render command line (HyperFrames) and local template lab; `docs/campaign-render.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
 - `plan/` — normative docs. Read-only.

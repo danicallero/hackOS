@@ -1,0 +1,12 @@
+{
+  "extends": "@hackos/typescript-config/base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "declaration": false,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["*.js", "../../../test/lab-page.test.js"]
+}
