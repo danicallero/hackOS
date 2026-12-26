@@ -70,20 +70,21 @@ describe("campaignRenderJobSchema", () => {
   };
   const image = "A".repeat((CAMPAIGN_RENDER_IMAGE_MAX_BYTES / 3) * 4);
   const named = (names: string[]) => Object.fromEntries(names.map((name) => [name, image]));
+  const letters = (last: string) => [..."abcdefghijklm"].filter((letter) => letter <= last);
   const accepts = (job: unknown) => campaignRenderJobSchema.safeParse(job).success;
 
   it("needs no images", () => {
     expect(campaignRenderJobSchema.parse({ request }).images).toEqual({});
   });
 
-  it("fits its largest valid job in the body the worker reads", () => {
-    const images = named(["a", "b", "c", "d"]);
+  it("fits its largest valid job, twelve images, in the body the worker reads", () => {
+    const images = named(letters("l"));
     expect(accepts({ request, images })).toBe(true);
     expect(JSON.stringify({ request, images }).length).toBeLessThan(CAMPAIGN_RENDER_JOB_MAX_BYTES);
   });
 
-  it("refuses a fifth image, a larger one, a name that is a path and unknown keys", () => {
-    expect(accepts({ request, images: named(["a", "b", "c", "d", "e"]) })).toBe(false);
+  it("refuses one image too many, a larger one, a name that is a path and unknown keys", () => {
+    expect(accepts({ request, images: named(letters("m")) })).toBe(false);
     expect(accepts({ request, images: { logo: `${image}AAAA` } })).toBe(false);
     expect(accepts({ request, images: { "../logo": "AAAA" } })).toBe(false);
     expect(accepts({ request, outPath: "/tmp/x.png" })).toBe(false);

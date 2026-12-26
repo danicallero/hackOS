@@ -14,7 +14,7 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -143,6 +143,30 @@ galleries behind. It takes one image, `logo` (required).
 - **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
+
+### `sponsors`
+
+Thanks to every sponsor at once (H50): the logos fill the piece, one white card each and all the
+same size, in the look of the 2027 poster. The octopus looks over the last card of the first row
+and Emilia stands by the address. It takes from two to twelve images, `logo1` to `logo12`: the
+first two are required and they are drawn by their number, so the order of the sponsors is the
+one of the form.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The thanks in the speech bubble, as in `announcement` |
+| `lead` | 100 | A short paragraph, shrunk to its box |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+| `logoSurface` | | `light` (white, the default) or `dark` (navy): every card at once |
+
+- **The grid.** As many columns as make the logos largest for their number and the format; a
+  last row that is not full goes centered.
+- **The logos.** Whole and in their proportions, with about the same surface whatever their
+  shape, so a square one does not look bigger than a long one. Give them cropped to the
+  drawing, as in `sponsor`.
+- **8 seconds.** The logos come in one after another by 2.6 s; the still is taken at 4 s and
+  everything has left by 7.4 s, so the last frame is the first.
 
 ### `notice`
 
