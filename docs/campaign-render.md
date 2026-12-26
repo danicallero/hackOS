@@ -614,7 +614,7 @@ The contract is in `packages/shared/src/campaign-render.ts`; its caller is
 }
 ```
 
-Images travel as bytes, never as a path or an address: up to 4, of 5 MB and 50 million pixels
+Images travel as bytes, never as a path or an address: up to 12, of 5 MB and 50 million pixels
 each. The whole body has 60 s to arrive.
 
 **An accepted render answers 200** at once, and its body is written as the render goes: one
