@@ -1,7 +1,10 @@
+import { type HiddenPlaces, hiddenPlacesText } from "@hackos/shared/queue-ladder";
 import { type ColorValue, Text, useWindowDimensions, View } from "react-native";
 import { type Ink, useInk } from "@/components/form-ink";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { eventMoment } from "@/lib/event-time";
+import { useLocale } from "@/lib/i18n";
 import type { QueuePlace } from "@/lib/projects";
 import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -74,6 +77,20 @@ export function QueuePlaceLine({ place, title }: { place: QueuePlace; title: str
         </Text>
       </View>
     </TitleLine>
+  );
+}
+
+/** H38: what a team reads until the judging starts, instead of its place. */
+export function HiddenPlacesNote({ hidden }: { hidden: HiddenPlaces }) {
+  const page = useInk();
+  const { t, language } = useLocale();
+  return (
+    <Text
+      testID="queue-hidden"
+      style={[type.subhead, { color: page.secondaryLabel, textAlign: "center" }]}
+    >
+      {hiddenPlacesText(hidden, t, eventMoment(language))}
+    </Text>
   );
 }
 

@@ -93,6 +93,8 @@ export async function enqueueQueueRepos(
       `INSERT INTO queue_entries (challenge_id, repo_id, status, position)
        SELECT challenge_id, repo_id, 'waiting', position
          FROM unnest($1::int[], $2::int[], $3::int[]) AS wanted(challenge_id, repo_id, position)
+        -- H38: teams get their entry's id before they may know their place, so ids never follow it.
+        ORDER BY repo_id, challenge_id
        RETURNING *`,
       [
         toInsert.map((pair) => pair.challengeId),

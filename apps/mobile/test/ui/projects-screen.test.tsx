@@ -1564,9 +1564,53 @@ it("distinguishes challenge fetch failure from a missing challenge", async () =>
   expect(screen.queryByText("challengeNotFound")).toBeNull();
 });
 
+it("lists only the challenges until the judging starts, with one note under them (H38)", async () => {
+  const challenges = ["Space", "Health"].map((title, index) => ({ id: index + 1, title }));
+  const open = async (place: object) => {
+    mockApi.mockImplementation(async (path: string) =>
+      path === "/api/queue/me"
+        ? challenges.map(({ id, title }) => ({
+            entryId: id,
+            repoId: project.id,
+            challengeId: id,
+            challengeTitle: title,
+            status: "waiting",
+            position: null,
+            etaMinutes: null,
+            ...place,
+          }))
+        : [],
+    );
+    return renderMobile(
+      <ProjectEditor
+        reload={async () => {}}
+        project={{
+          ...project,
+          isMember: true,
+          submissionStatus: "submitted",
+          challenges,
+          presentations: challenges.map((item) => ({
+            ...item,
+            status: "waiting",
+            position: null,
+          })),
+        }}
+      />,
+    );
+  };
+  const before = await open({ hidden: { startsAt: null } });
+  expect(await screen.findAllByTestId("queue-hidden")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Space" })).toBeTruthy();
+  expect(screen.queryByText("queueStatusWaiting")).toBeNull();
+  await before.unmount();
+  await open({ hidden: null, position: 4 });
+  expect(await screen.findAllByText("4")).toHaveLength(2);
+  expect(screen.queryByTestId("queue-hidden")).toBeNull();
+});
+
 it.each([
   1, 2, 5,
-])("gives each of %i challenges its own row and state in the editor (H19-H21)", async (count) => {
+])("gives each of %i challenges its own row, and a state only once it has one (H19-H21, H38)", async (count) => {
   mockApi.mockResolvedValue([]);
   const challenges = Array.from({ length: count }, (_, index) => ({
     id: index + 1,
@@ -1585,7 +1629,8 @@ it.each([
   );
   expect(await screen.findByText(challenges[0].title)).toBeTruthy();
   expect(screen.getByText(/queueStatusCalled/)).toBeTruthy();
-  expect(screen.getAllByText("projectDraft")).toHaveLength(count);
+  // Once, at the top of the page: repeated on each row it says nothing.
+  expect(screen.getAllByText("projectDraft")).toHaveLength(1);
   expect(screen.getAllByText(/A rather long challenge name/)).toHaveLength(count);
   expect(screen.getAllByLabelText("projectName")).toHaveLength(1);
 });

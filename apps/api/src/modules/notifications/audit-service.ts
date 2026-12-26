@@ -1,42 +1,51 @@
+import type { AuditArea } from "@hackos/shared/audit-events";
+import { type AuditNames, auditEntityTypesIn } from "@hackos/shared/audit-sentence";
 import type { Queryable } from "../../db/pool.js";
 import { presentAuditRow } from "../../lib/audit-payload.js";
-import { likeContains } from "../../lib/like.js";
+import { likeTokens } from "../../lib/like.js";
+import {
+  type AuditDbRow,
+  type AuditViewer,
+  addAuditContext,
+  findAuditMatches,
+  resolveAuditNames,
+} from "./audit-names.js";
 
 /** H53: admin read view over audit_log (AUDIT_READ). */
-
-/** H53: names resolve at read time because most payloads never record one. */
-const ENTITY_LABEL_SQL = `CASE al.entity_type
-    WHEN 'university' THEN (SELECT name FROM universities WHERE id::text = al.entity_id)
-    WHEN 'university_degree' THEN (SELECT name FROM university_degrees WHERE id::text = al.entity_id)
-    WHEN 'enterprise' THEN (SELECT name FROM enterprises WHERE id::text = al.entity_id)
-    WHEN 'challenge' THEN (SELECT title FROM challenges WHERE id::text = al.entity_id)
-    WHEN 'role' THEN (SELECT name FROM roles WHERE id::text = al.entity_id)
-    WHEN 'room' THEN (SELECT name FROM rooms WHERE id::text = al.entity_id)
-    WHEN 'application' THEN (SELECT name FROM applications WHERE id::text = al.entity_id)
-    WHEN 'activity' THEN (SELECT name FROM activities WHERE id::text = al.entity_id)
-    WHEN 'presence_activity' THEN (SELECT name FROM activities WHERE id::text = al.entity_id)
-    WHEN 'user' THEN (SELECT NULLIF(concat_ws(' ', name, surname), '') FROM users
-      WHERE id::text = al.entity_id AND account_state = 'active')
-  END AS entity_label`;
 
 export interface AuditFilters {
   requestId?: string;
   entityType?: string;
   entityId?: string;
+  area?: AuditArea;
   actorId?: number;
   subjectUserId?: number;
   userId?: number;
   actorQuery?: string;
+  search?: string;
   action?: string;
+  events?: { entityType: string; action: string }[];
   dateFrom?: string;
   dateTo?: string;
   limit: number;
   offset: number;
 }
 
-export interface AuditQueryResult {
-  items: unknown[];
+export interface AuditPage {
+  items: Record<string, unknown>[];
+  names: AuditNames;
+}
+
+export interface AuditQueryResult extends AuditPage {
   total: number;
+}
+
+export interface AuditEntryResult extends Record<string, unknown> {
+  names: AuditNames;
+  /** Written by the same request. */
+  related: Record<string, unknown>[];
+  /** The entries about the same thing right before and after this one. */
+  nearby: Record<string, unknown>[];
 }
 
 export interface AuditVocabularyEntry {
@@ -44,72 +53,124 @@ export interface AuditVocabularyEntry {
   entity_type: string;
 }
 
+const SELECT_ROWS = `SELECT al.*, u.name AS actor_name, u.surname AS actor_surname, u.email AS actor_email,
+    NULLIF(concat_ws(' ', i.name, i.surname), '') AS initiator_name
+  FROM audit_log al
+  LEFT JOIN users u ON u.id = al.actor_id AND u.account_state = 'active'
+  LEFT JOIN users i ON i.id = al.initiated_by AND i.account_state = 'active'`;
+
+async function presentRows(
+  db: Queryable,
+  rows: AuditDbRow[],
+  viewer: AuditViewer,
+): Promise<AuditPage> {
+  const items = (await restoreWalletBroadcasts(db, rows)).map(presentAuditRow) as AuditDbRow[];
+  await addAuditContext(db, items);
+  return { items, names: await resolveAuditNames(db, items, viewer) };
+}
+
+/** `$n` for each value, in order. */
+class Conditions {
+  readonly params: unknown[] = [];
+  readonly sql: string[] = [];
+
+  add(build: (ref: (value: unknown) => string) => string): void {
+    this.sql.push(
+      build((value) => {
+        this.params.push(value);
+        return `$${this.params.length}`;
+      }),
+    );
+  }
+
+  get where(): string {
+    return this.sql.length > 0 ? `WHERE ${this.sql.join(" AND ")}` : "";
+  }
+}
+
+/** Names are looked up first, so the log itself is only ever filtered by id. */
+async function addSearch(
+  db: Queryable,
+  conditions: Conditions,
+  filters: AuditFilters,
+  viewer: AuditViewer,
+): Promise<void> {
+  if (filters.actorQuery) {
+    const { people } = await findAuditMatches(db, likeTokens(filters.actorQuery), viewer);
+    conditions.add((ref) => {
+      const ids = ref(people);
+      return `(al.actor_id = ANY(${ids}::int[]) OR al.initiated_by = ANY(${ids}::int[]))`;
+    });
+  }
+  if (filters.search) {
+    const found = await findAuditMatches(db, likeTokens(filters.search), viewer);
+    conditions.add((ref) => {
+      const ids = ref(found.people);
+      return `(al.actor_id = ANY(${ids}::int[]) OR al.initiated_by = ANY(${ids}::int[])
+        OR al.subject_user_id = ANY(${ids}::int[])
+        OR (al.entity_type, al.entity_id) IN (SELECT * FROM unnest(${ref(found.entityTypes)}::text[], ${ref(found.entityIds)}::text[])))`;
+    });
+  }
+}
+
+function addFilters(conditions: Conditions, filters: AuditFilters): void {
+  const { requestId, entityType, entityId, actorId, subjectUserId, userId } = filters;
+  if (requestId) conditions.add((ref) => `al.request_id = ${ref(requestId)}::uuid`);
+  // Every code is lower case, so only what was asked for needs folding.
+  if (entityType) conditions.add((ref) => `al.entity_type = ${ref(entityType.toLowerCase())}`);
+  if (entityId) conditions.add((ref) => `al.entity_id = ${ref(entityId)}`);
+  if (filters.area) {
+    const types = auditEntityTypesIn(filters.area);
+    conditions.add((ref) => `al.entity_type = ANY(${ref(types)}::text[])`);
+  }
+  if (actorId !== undefined) {
+    conditions.add((ref) => {
+      const id = ref(actorId);
+      return `(al.actor_id = ${id} OR al.initiated_by = ${id})`;
+    });
+  }
+  if (subjectUserId !== undefined)
+    conditions.add((ref) => `al.subject_user_id = ${ref(subjectUserId)}`);
+  if (userId !== undefined) {
+    conditions.add((ref) => {
+      const id = ref(userId);
+      return `(al.subject_user_id = ${id} OR al.actor_id = ${id} OR al.initiated_by = ${id})`;
+    });
+  }
+  const { action, events } = filters;
+  if (action) conditions.add((ref) => `al.action = ${ref(action.toLowerCase())}`);
+  if (events?.length) {
+    conditions.add(
+      (ref) =>
+        `(al.entity_type, al.action) IN (SELECT * FROM unnest(${ref(events.map((event) => event.entityType))}::text[], ${ref(events.map((event) => event.action))}::text[]))`,
+    );
+  }
+  if (filters.dateFrom) conditions.add((ref) => `al.created_at >= ${ref(filters.dateFrom)}`);
+  if (filters.dateTo) conditions.add((ref) => `al.created_at <= ${ref(filters.dateTo)}`);
+}
+
 export async function queryAuditLog(
   db: Queryable,
   filters: AuditFilters,
+  viewer: AuditViewer,
 ): Promise<AuditQueryResult> {
-  const conditions: string[] = [];
-  const params: unknown[] = [];
-
-  function addCondition(sqlFragment: string, value: unknown): void {
-    params.push(value);
-    conditions.push(sqlFragment.replace("?", `$${params.length}`));
-  }
-
-  if (filters.requestId) addCondition("al.request_id = ?::uuid", filters.requestId);
-  if (filters.entityType) addCondition("LOWER(al.entity_type) = LOWER(?)", filters.entityType);
-  if (filters.entityId) addCondition("al.entity_id = ?", filters.entityId);
-  if (filters.actorId !== undefined) {
-    params.push(filters.actorId);
-    conditions.push(`(al.actor_id = $${params.length} OR al.initiated_by = $${params.length})`);
-  }
-  if (filters.subjectUserId !== undefined) {
-    addCondition("al.subject_user_id = ?", filters.subjectUserId);
-  }
-  if (filters.userId !== undefined) {
-    params.push(filters.userId);
-    const ref = `$${params.length}`;
-    conditions.push(
-      `(al.subject_user_id = ${ref} OR al.actor_id = ${ref} OR al.initiated_by = ${ref})`,
-    );
-  }
-  if (filters.actorQuery) {
-    const needle = likeContains(filters.actorQuery);
-    params.push(needle, needle);
-    conditions.push(
-      `(unaccent(concat_ws(' ', u.name, u.surname)) ILIKE unaccent($${params.length - 1}) OR unaccent(u.email) ILIKE unaccent($${params.length}) OR unaccent(concat_ws(' ', i.name, i.surname)) ILIKE unaccent($${params.length - 1}) OR unaccent(i.email) ILIKE unaccent($${params.length}))`,
-    );
-  }
-  if (filters.action) addCondition("LOWER(al.action) = LOWER(?)", filters.action);
-  if (filters.dateFrom) addCondition("al.created_at >= ?", filters.dateFrom);
-  if (filters.dateTo) addCondition("al.created_at <= ?", filters.dateTo);
-
-  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  const from =
-    "FROM audit_log al LEFT JOIN users u ON u.id = al.actor_id AND u.account_state = 'active' LEFT JOIN users i ON i.id = al.initiated_by AND i.account_state = 'active'";
-
-  const limitParamIdx = params.length + 1;
-  const offsetParamIdx = params.length + 2;
-  const { rows } = await db.query(
-    `SELECT al.*, u.name AS actor_name, u.surname AS actor_surname, u.email AS actor_email, NULLIF(concat_ws(' ', i.name, i.surname), '') AS initiator_name, ${ENTITY_LABEL_SQL}
-     ${from}
-     ${where}
-     ORDER BY al.id DESC
-     LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}`,
-    [...params, filters.limit, filters.offset],
-  );
-  const { rows: countRows } = await db.query(
-    `SELECT count(*)::int AS count ${from} ${where}`,
-    params,
-  );
-  return {
-    items: (await restoreWalletBroadcasts(db, rows)).map(presentAuditRow),
-    total: countRows[0].count,
-  };
+  const conditions = new Conditions();
+  addFilters(conditions, filters);
+  await addSearch(db, conditions, filters, viewer);
+  const { where, params } = conditions;
+  const [{ rows }, { rows: counted }] = await Promise.all([
+    db.query<AuditDbRow>(
+      `${SELECT_ROWS} ${where} ORDER BY al.id DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, filters.limit, filters.offset],
+    ),
+    db.query<{ count: number }>(`SELECT count(*)::int AS count FROM audit_log al ${where}`, params),
+  ]);
+  return { ...(await presentRows(db, rows, viewer)), total: counted[0]?.count ?? 0 };
 }
 
 /** H53: Wallet broadcast payloads are immutable and can recover a previously minimized copy. */
-async function restoreWalletBroadcasts(db: Queryable, rows: Record<string, unknown>[]) {
+async function restoreWalletBroadcasts(db: Queryable, rows: AuditDbRow[]) {
   const ids = rows
     .filter(
       (row) =>
@@ -141,19 +202,47 @@ async function restoreWalletBroadcasts(db: Queryable, rows: Record<string, unkno
   );
 }
 
-export async function queryAuditLogById(db: Queryable, id: number): Promise<unknown | null> {
-  const { rows } = await db.query(
-    `SELECT al.*, u.name AS actor_name, u.surname AS actor_surname, u.email AS actor_email, NULLIF(concat_ws(' ', i.name, i.surname), '') AS initiator_name, ${ENTITY_LABEL_SQL}
-     FROM audit_log al
-     LEFT JOIN users u ON u.id = al.actor_id
-       AND u.account_state = 'active'
-     LEFT JOIN users i ON i.id = al.initiated_by
-       AND i.account_state = 'active'
-     WHERE al.id = $1`,
-    [id],
-  );
-  const [row] = await restoreWalletBroadcasts(db, rows);
-  return row ? presentAuditRow(row) : null;
+const RELATED_LIMIT = 50;
+const NEARBY_EACH_SIDE = 3;
+
+export async function queryAuditEntry(
+  db: Queryable,
+  id: number,
+  viewer: AuditViewer,
+): Promise<AuditEntryResult | null> {
+  const { rows: found } = await db.query<AuditDbRow>(`${SELECT_ROWS} WHERE al.id = $1`, [id]);
+  const [row] = found;
+  if (!row) return null;
+  const same = [row.entity_type, row.entity_id, id, NEARBY_EACH_SIDE];
+  const [related, older, newer] = await Promise.all([
+    row.request_id
+      ? db.query<AuditDbRow>(
+          `${SELECT_ROWS} WHERE al.request_id = $1 AND al.id <> $2 ORDER BY al.id LIMIT $3`,
+          [row.request_id, id, RELATED_LIMIT],
+        )
+      : { rows: [] },
+    db.query<AuditDbRow>(
+      `${SELECT_ROWS} WHERE al.entity_type = $1 AND al.entity_id = $2 AND al.id < $3
+       ORDER BY al.id DESC LIMIT $4`,
+      same,
+    ),
+    db.query<AuditDbRow>(
+      `${SELECT_ROWS} WHERE al.entity_type = $1 AND al.entity_id = $2 AND al.id > $3
+       ORDER BY al.id LIMIT $4`,
+      same,
+    ),
+  ]);
+  const inRequest = new Set(related.rows.map((item) => item.id));
+  const around = [...newer.rows.reverse(), ...older.rows].filter((item) => !inRequest.has(item.id));
+  const { items, names } = await presentRows(db, [row, ...related.rows, ...around], viewer);
+  const [entry, ...others] = items;
+  if (!entry) return null;
+  return {
+    ...entry,
+    names,
+    related: others.slice(0, related.rows.length),
+    nearby: others.slice(related.rows.length),
+  };
 }
 
 /** Read from the table itself, so there is no registry to maintain. */

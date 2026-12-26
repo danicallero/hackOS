@@ -244,10 +244,22 @@ describe("Live Activity layouts (#966)", () => {
     expect(texts(layout.banner)).not.toContain("–");
   });
 
+  it("says that a team is next in words, and in minutes with an older server", () => {
+    const next = QueueActivityLayout(queue({ position: 1, etaMinutes: 0 }), environment);
+    for (const slot of ["banner", "expandedTrailing"]) {
+      expect(texts(next[slot])).toContain("Very soon");
+      expect(texts(next[slot])).not.toContain("~1 min");
+    }
+    const { soon: _soon, ...older } = queueLiveLabels("en", 0);
+    const before = QueueActivityLayout(queue({ etaMinutes: 0, labels: older }), environment);
+    expect(texts(before.banner)).toContain("~1 min");
+  });
+
   it("omits post-v1 elements instead of inventing copy when an older server sends v1 labels", () => {
     const {
       called: _called,
       estimating: _estimating,
+      soon: _soon,
       stageInLine: _inLine,
       stageCalled: _stageCalled,
       stageInRoom: _inRoom,
