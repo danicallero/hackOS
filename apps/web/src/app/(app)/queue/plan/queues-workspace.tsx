@@ -8,15 +8,12 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
-import { LoadFailure } from "@/components/common/load-failure";
-import type { RowAction } from "@/components/common/row-actions";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
@@ -35,12 +32,13 @@ import {
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { QueueDrawResult } from "../queue-draw-result";
-import { QueuePlacesHint } from "../queue-places-hint";
-import { QueuesPanel } from "../queues-panel";
+import { QueuesPanel, useQueueMenu } from "../queues-panel";
+import { QueuesTable } from "../queues-table";
 import { useQueueActions } from "../use-queue-actions";
+import { EventSummary } from "./event-summary";
+import { planScale } from "./plan-bar";
 import { type PlanEditing, QueueDetail } from "./plan-detail";
 import { PlanFields } from "./plan-fields";
-import { PlanList } from "./plan-list";
 import {
   addTrialQueue,
   addTrialRoom,
@@ -50,6 +48,7 @@ import {
   editQueue,
   eventChanges,
   expectedProjects,
+  fewestPossible,
   hasPlan,
   isNameTaken,
   lacksRooms,
@@ -59,23 +58,24 @@ import {
   newQueueName,
   newRoomName,
   type PlanDraft,
-  type PlanView,
+  type PlanQueueView,
   planView,
   removeTrial,
   rename,
+  servingRooms,
   setRoomCount,
   suggestRooms,
   withDoorPlaces,
   withoutApplied,
 } from "./plan-model";
 import { PlanReview } from "./plan-review";
-import { planAnswer, usePlanTime } from "./plan-text";
+import { usePlanTime } from "./plan-text";
 import { TrialMark } from "./trial-mark";
-import { type PlanOutlook, useOutlook } from "./use-outlook";
+import { useOutlook } from "./use-outlook";
 
 /**
- * H29, H39, H46: the queues of the event for whoever runs the judging. A change starts a plan, which
- * stays in the browser until it is applied.
+ * H29, H39, H46: the queues of the event for whoever runs the judging. It is read as it is until
+ * they start to plan. A plan stays in the browser until it is applied.
  */
 
 const EVENTS_THAT_CHANGE_IT = [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED];
@@ -135,7 +135,7 @@ export function QueuesWorkspace({
   if (error)
     return (
       <>
-        <LoadFailure title={t("judgingPlanCouldNotLoad")} error={error} onRetry={load} />
+        <ContextualError message={t("judgingPlanSimulationFailed")} error={error} onRetry={load} />
         <QueuesPanel />
       </>
     );
@@ -143,40 +143,6 @@ export function QueuesWorkspace({
     <SkeletonRegion>
       <SkeletonRows rows={8} meta />
     </SkeletonRegion>
-  );
-}
-
-/** How much of the judging is done, over every queue. */
-function JudgingProgress({ groups }: { groups: QueueGroup[] }) {
-  const { t } = useLocale();
-  const sum = (of: (queue: QueueGroup) => number) =>
-    groups.reduce((total, queue) => total + of(queue), 0);
-  const done = sum((queue) => queue.evaluatedTeams);
-  const total = sum((queue) => queue.totalTeams);
-  if (total === 0) return null;
-  const label = t("judgingEvaluatedOf", { done, total });
-  return (
-    <div className="max-w-md space-y-2" data-judging-progress="">
-      <p className="text-sm tabular-nums">{label}</p>
-      <Progress value={done} max={total} aria-label={label} />
-    </div>
-  );
-}
-
-function PlanAnswer({ view, outlook }: { view: PlanView; outlook: PlanOutlook }) {
-  const { t } = useLocale();
-  const time = usePlanTime(view.origin);
-  const { tone, text } = planAnswer(view, outlook, t, time);
-  return (
-    <p role="status" data-plan-answer={outlook.status} className="type-section-title text-balance">
-      {tone === "neutral" ? (
-        text
-      ) : (
-        <StatusBadge tone={tone} className="items-start text-inherit [&>span:first-child]:mt-1.5">
-          <span>{text}</span>
-        </StatusBadge>
-      )}
-    </p>
   );
 }
 
@@ -198,6 +164,7 @@ function Workspace({
   );
   const [selection, setSelection] = useState<number | null>(null);
   const detail = useOverlayPresence(selection);
+  const [opened, setOpened] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -265,10 +232,13 @@ function Workspace({
     setApplyError(null);
     try {
       await applyJudgingPlan(changesToApply(data, draft, trialRoomIds));
-      setDraft((own) => withoutApplied(own, trialRoomIds));
+      const left = withoutApplied(draft, trialRoomIds);
+      setDraft(left);
       toast.success(t("judgingPlanApplied"), { compactTitle: t("judgingPlanApply") });
       setReviewing(false);
       await reload();
+      // What cannot be applied, like a trial queue, keeps the plan on.
+      setOpened(false);
     } catch (err) {
       const reason = apiErrorReason(err);
       setApplyError(
@@ -284,127 +254,168 @@ function Workspace({
     }
   }
 
-  const planning = hasPlan(draft, data);
+  const changed = hasPlan(draft, data);
+  // Undoing the only change does not close the plan.
+  useEffect(() => {
+    if (changed) setOpened(true);
+  }, [changed]);
+  const planning = opened || changed;
   useEffect(() => {
     onPlanning(planning);
     return () => onPlanning(false);
   }, [planning, onPlanning]);
+  const leave = () => {
+    setDraft(EMPTY_PLAN);
+    setSelection(null);
+    setResetting(false);
+    setOpened(false);
+  };
 
   const actions = useQueueActions(groups, reload);
+  const menu = useQueueMenu(actions);
   const byId = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups]);
-  const actionsFor = (group: QueueGroup): RowAction[] => [
-    ...(actions.canShare(group.enterpriseId)
-      ? [
-          {
-            id: "share",
-            label: t("addSharedQueue"),
-            icon: <StackIcon aria-hidden="true" />,
-            disabled: actions.busy,
-            onSelect: () => actions.share(group),
-          },
-        ]
-      : []),
-    ...actions.actionsFor(group),
-  ];
+  // Until it is renamed, a trial room says so in its own name.
+  const trialPrefix = t("judgingPlanRoomName", { number: "" }).trim();
+  const rowOf = (own: PlanQueueView) => {
+    const { finishesIn: finish = null, roomsNeeded } = view.plan.queues.get(own.id) ?? {};
+    const rooms = servingRooms(own).length;
+    const missing =
+      finish === null || late.has(own.id) ? Math.max(0, (roomsNeeded ?? 0) - rooms) : 0;
+    const tight = finish !== null && length !== null && finish <= length;
+    const group = byId.get(own.id);
+    return {
+      id: own.id,
+      name: own.name,
+      group,
+      teams: data.started && group ? undefined : own.teams,
+      rooms,
+      roomNames:
+        own.rooms
+          .map(({ name, trial }) =>
+            trial && !name.startsWith(trialPrefix)
+              ? t("judgingPlanTrialRoom", { room: name })
+              : name,
+          )
+          .join(", ") || t("judgingPlanNoRoomYet"),
+      lack:
+        missing === 0
+          ? undefined
+          : {
+              late: !tight,
+              text: tight
+                ? t("judgingPlanTightQueue", { count: roomsNeeded ?? 0 })
+                : t("judgingPlanMissingRooms", { count: missing }),
+            },
+      // Without teams there is nothing to end.
+      finish: own.teams === 0 ? null : finish,
+    };
+  };
 
   const expected = expectedProjects(data);
   const queue = view.queues.find((own) => own.id === detail.value);
   const canApply = draft.trialRooms.length > 0 || eventChanges(data, draft).length > 0;
+  const project = expected !== null && draft.projects === null;
+  const simulate = (view.simulated || project) && (
+    <Button
+      variant="outline"
+      onClick={() =>
+        setDraft((own) =>
+          view.simulated ? { ...own, seed: own.seed + 1 } : { ...own, projects: expected },
+        )
+      }
+    >
+      {view.simulated
+        ? t("judgingPlanSpreadAgain")
+        : t("judgingPlanSimulate", { count: expected ?? 0 })}
+    </Button>
+  );
+  const giveRooms = planning && missingRooms;
+  const empty = view.queues.length === 0;
   const addQueueButton = (
-    <Button variant={view.queues.length === 0 ? "default" : "outline"} onClick={addQueue}>
+    <Button variant="outline" onClick={addQueue}>
       <PlusIcon aria-hidden="true" />
       {t("judgingPlanAddQueue")}
     </Button>
   );
 
-  const fields = (
-    <PlanFields
-      data={data}
-      draft={draft}
-      view={view}
-      eventTime={(iso) => formatEventDate(iso, language, "dayMonthTime")}
-      onDraft={(fields) => setDraft((own) => ({ ...own, ...fields }))}
-    />
-  );
-
   return (
     <>
-      {view.queues.length > 0 && (
-        <div className="space-y-3">
-          {data.started && <JudgingProgress groups={groups} />}
-          <PlanAnswer view={view} outlook={outlook} />
-          {missingRooms && (
-            <Button
-              variant="outline"
-              onClick={() =>
-                setDraft(withDoorPlaces(suggested.draft, data, suggested.view, better))
-              }
-            >
-              {suggested.view.plan.rooms > view.plan.rooms
-                ? t("judgingPlanSuggest", { count: suggested.view.plan.rooms })
-                : t("judgingPlanShareRooms")}
-            </Button>
-          )}
-        </div>
-      )}
-      {!data.started && fields}
-      {view.queues.length === 0 ? (
-        <EmptyState
-          art="list"
-          title={t("judgingPlanEmpty")}
-          description={t("judgingPlanEmptyHelp")}
-          action={addQueueButton}
-        />
-      ) : (
-        <div className="space-y-4">
-          {view.simulated && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-plan-spread="">
-              <p className="text-sm">
-                {data.past
-                  ? t("judgingPlanSpreadLike", { edition: data.past.edition })
-                  : t("judgingPlanSpread")}
-              </p>
+      {!empty && (
+        <EventSummary
+          data={data}
+          groups={groups}
+          view={view}
+          outlook={outlook}
+          planning={planning}
+          offersRooms={giveRooms}
+          action={
+            giveRooms ? (
               <Button
                 variant="outline"
-                size="xs"
-                onClick={() => setDraft((own) => ({ ...own, seed: own.seed + 1 }))}
+                onClick={() =>
+                  setDraft(withDoorPlaces(suggested.draft, data, suggested.view, better))
+                }
               >
-                {t("judgingPlanSpreadAgain")}
+                {suggested.view.plan.rooms > view.plan.rooms
+                  ? t("judgingPlanSuggest", { count: suggested.view.plan.rooms })
+                  : t("judgingPlanShareRooms")}
               </Button>
-            </div>
-          )}
-          {!view.simulated && draft.projects === null && expected !== null && (
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => setDraft((own) => ({ ...own, projects: expected }))}
-            >
-              {t("judgingPlanSimulate", { count: expected })}
-            </Button>
-          )}
-          <PlanList
-            view={view}
-            late={late}
-            teamsFixed={data.started}
-            time={time}
-            groups={byId}
-            actionsFor={actionsFor}
-            onOpen={setSelection}
-            onTeams={(id, teams) => editing.editQueue(id, "teams", teams)}
-            onRooms={editing.setRooms}
+            ) : (
+              !planning && (
+                <Button variant="outline" onClick={() => setOpened(true)}>
+                  {t("judgingPlanStartPlanning")}
+                </Button>
+              )
+            )
+          }
+        />
+      )}
+      {planning && (
+        <PlanFields
+          data={data}
+          draft={draft}
+          view={view}
+          eventTime={(iso) => formatEventDate(iso, language, "dayMonthTime")}
+          action={simulate}
+          onDraft={(fields) => setDraft((own) => ({ ...own, ...fields }))}
+        />
+      )}
+      {empty ? (
+        <EmptyState art="list" title={t("judgingPlanEmpty")} action={addQueueButton} />
+      ) : (
+        <div className="space-y-4">
+          <QueuesTable
+            rows={view.queues.map(rowOf)}
+            actionsFor={menu}
+            timeline={{
+              origin: view.origin,
+              time,
+              scale: planScale(
+                length,
+                view.queues.map((own) => view.plan.queues.get(own.id)?.finishesIn ?? 0),
+              ),
+            }}
+            editing={
+              planning
+                ? {
+                    teamsFixed: data.started,
+                    fewestRooms: (id) => {
+                      const own = view.queues.find((other) => other.id === id);
+                      return own ? fewestPossible(own) : 0;
+                    },
+                    onOpen: setSelection,
+                    onTeams: (id, teams) => editing.editQueue(id, "teams", teams),
+                    onRooms: (id, count) => {
+                      const own = view.queues.find((other) => other.id === id);
+                      if (own) editing.setRooms(own, count);
+                    },
+                  }
+                : undefined
+            }
           />
-          {view.spareRooms.length > 0 && (
-            <p className="type-meta">
-              {t("judgingPlanSpareRooms", {
-                rooms: view.spareRooms.map((room) => room.name).join(", "),
-              })}
-            </p>
-          )}
-          {addQueueButton}
+          {planning && addQueueButton}
         </div>
       )}
-      {data.started && fields}
-      <QueuePlacesHint judged={groups.some((group) => group.evaluationStarted)} />
       {draw && <QueueDrawResult draw={draw} onChanged={reload} />}
       {actions.dialogs}
       <ContextualSaveBar
@@ -420,7 +431,8 @@ function Workspace({
               }
             : undefined
         }
-        onDiscard={() => setResetting(true)}
+        discardLabel={changed ? undefined : t("judgingPlanLeave")}
+        onDiscard={() => (changed ? setResetting(true) : leave())}
       />
 
       {queue && (
@@ -465,10 +477,7 @@ function Workspace({
         description={t("judgingPlanResetHelp")}
         cancelLabel={t("cancel")}
         confirmLabel={t("discardAction")}
-        onConfirm={() => {
-          setDraft(EMPTY_PLAN);
-          setResetting(false);
-        }}
+        onConfirm={leave}
       />
     </>
   );

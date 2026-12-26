@@ -51,6 +51,7 @@ export function ContextualSaveBar({
   form,
   label,
   saveLabel,
+  discardLabel,
   onSave,
   onDiscard,
 }: {
@@ -63,6 +64,8 @@ export function ContextualSaveBar({
   /** What is pending, when it is not a form with unsaved changes. A phone shows it too. */
   label?: string;
   saveLabel?: string;
+  /** While there is nothing to throw away. */
+  discardLabel?: string;
   /** Without a form to submit. With a `label` and no `onSave` there is nothing to save. */
   onSave?: () => void;
   onDiscard: () => void;
@@ -120,7 +123,7 @@ export function ContextualSaveBar({
               </p>
               <ActionGroup>
                 <Button type="button" variant="outline" disabled={pending} onClick={onDiscard}>
-                  {t("discardAction")}
+                  {discardLabel ?? t("discardAction")}
                 </Button>
                 {(!label || onSave) && (
                   <ShortcutTooltip shortcut="save">

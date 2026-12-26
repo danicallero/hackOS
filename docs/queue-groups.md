@@ -307,10 +307,10 @@ and few teams to the others. Run it when you change a weight.
 ### The plan
 
 The **Judging queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
-`GET /api/queue/planner` (`queue/planner.ts`). `hasPlan` says when what is on screen differs
-from the event, which is what shows the bar to apply or discard. The menu of each queue sends
-only ids, so it never writes a planned value. Without `queue:admin` the tab is
-`queues-panel.tsx` and does not ask for the planner. What it assumes is in
+`GET /api/queue/planner` (`queue/planner.ts`). It opens on the event; **Plan** turns the
+fields on, and `hasPlan` says when what is on screen differs from the event. The menu of each
+queue sends only ids, so it never writes a planned value. Without `queue:admin` the tab is
+`queues-panel.tsx`, with the same table (`queues-table.tsx`), and does not ask for the planner. What it assumes is in
 [queue-operator.md](queue-operator.md#how-it-is-worked-out).
 
 | File in `packages/shared/src` | What it gives |

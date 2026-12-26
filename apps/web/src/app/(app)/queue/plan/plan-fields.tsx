@@ -42,6 +42,7 @@ export function PlanFields({
   draft,
   view,
   eventTime,
+  action,
   onDraft,
 }: {
   data: JudgingPlannerData;
@@ -49,6 +50,8 @@ export function PlanFields({
   view: PlanView;
   /** A date of the event, in words. */
   eventTime: (iso: string) => string;
+  /** Beside the projects, level with their field. */
+  action?: React.ReactNode;
   onDraft: (change: Partial<PlanDraft>) => void;
 }) {
   const { t } = useLocale();
@@ -60,22 +63,28 @@ export function PlanFields({
   return (
     <div
       className={
-        data.started ? "sm:w-64" : "grid items-start gap-4 sm:grid-cols-[12rem_16rem_16rem]"
+        data.started
+          ? "sm:w-64"
+          : "grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-[auto_16rem_16rem] xl:justify-start"
       }
     >
       {!data.started && (
         <>
-          <PlanNumber
-            label={t("judgingPlanProjects")}
-            hint={
-              view.projects === data.projects
-                ? undefined
-                : t("judgingPlanInTheEvent", { value: String(data.projects) })
-            }
-            value={view.projects}
-            max={2000}
-            onChange={(projects) => onDraft({ projects })}
-          />
+          <div className="flex items-start gap-3 sm:max-xl:col-span-2">
+            <PlanNumber
+              className="w-32 shrink-0"
+              label={t("judgingPlanProjects")}
+              hint={
+                view.projects === data.projects
+                  ? undefined
+                  : t("judgingPlanInTheEvent", { value: String(data.projects) })
+              }
+              value={view.projects}
+              max={2000}
+              onChange={(projects) => onDraft({ projects })}
+            />
+            {action && <div className="pt-7">{action}</div>}
+          </div>
           <TimeField
             label={t("judgingPlanStart")}
             value={draft.startsAt ?? data.startsAt}

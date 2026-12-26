@@ -34,7 +34,7 @@ describe("how far each queue has got (H40, H46)", () => {
           .filter((term) => term.textContent === text("queueTeams"))
           .map((term) => term.nextElementSibling as HTMLElement)
       : [...document.querySelectorAll("tbody tr")].map(
-          (row) => row.querySelectorAll("th, td")[2] as HTMLElement,
+          (row) => row.querySelectorAll("th, td")[1] as HTMLElement,
         );
   const seen = (cell: HTMLElement) =>
     (cell.querySelector("[aria-hidden]") ?? cell).textContent?.trim();

@@ -137,9 +137,27 @@ describe("the result of the draw (H29)", () => {
 });
 
 describe("the queues and the plan in one tab (H29, H46)", () => {
-  const fewer = () => screen.type(text("judgingPlanTeamsOf", { queue: "Accesibilidad" }), "20");
+  const plan = () => screen.click("button", text("judgingPlanStartPlanning"));
+  const fewer = async () => {
+    await plan();
+    await screen.type(text("judgingPlanTeamsOf", { queue: "Accesibilidad" }), "20");
+  };
 
-  it("opens on the event, and a change starts a plan that can be thrown away", async () => {
+  it("is read without a field until somebody plans, and leaving changes nothing", async () => {
+    await open();
+    expect(document.querySelectorAll("input")).toHaveLength(0);
+    expect(screen.has("button", text("judgingPlanAddQueue"))).toBe(false);
+    await plan();
+    await screen.shows(text("judgingPlanTrying"));
+    expect(screen.has("button", text("judgingPlanStartPlanning"))).toBe(false);
+    expect(document.querySelectorAll("input").length).toBeGreaterThan(0);
+    await screen.click("button", text("judgingPlanLeave"));
+    await screen.until(() => expect(document.querySelectorAll("input")).toHaveLength(0));
+    expect(onPlanning).toHaveBeenLastCalledWith(false);
+    expect(screen.net.writes()).toEqual([]);
+  });
+
+  it("starts a plan that can be thrown away", async () => {
     await open();
     expect(pageText()).not.toContain(text("judgingPlanTrying"));
     await fewer();
@@ -170,7 +188,7 @@ describe("the queues and the plan in one tab (H29, H46)", () => {
     screen.net.reply("GET /api/queue/draw", { canRedraw: false, draw: null });
     screen.net.reply("GET /api/queue/planner", () => apiFailure(500, "internal"));
     await screen.open(<QueuesWorkspace revision={0} onPlanning={onPlanning} />);
-    await screen.shows(text("judgingPlanCouldNotLoad"));
+    await screen.shows(text("judgingPlanSimulationFailed"));
     await screen.shows("Accesibilidad");
     expect(pageText()).not.toContain(text("judgingPlanTrying"));
   });
@@ -186,18 +204,17 @@ describe("the queues and the plan in one tab (H29, H46)", () => {
 
 describe("when the teams will see their places (H38)", () => {
   const day = 24 * 60 * 60_000;
-  const early = text("queuePlacesShownAt").split("{")[0]!;
 
   it("gives the hour before the judging starts", async () => {
     await open({ startsAt: new Date(Date.now() + day).toISOString() });
-    await screen.shows(early);
+    await screen.shows(text("queuePlacesShown"));
     expect(pageText()).not.toContain(text("queuePlacesShownAtFirstCall"));
   });
 
   it("says that the first call shows them when there is no hour", async () => {
     await open({ startsAt: null });
     await screen.shows(text("queuePlacesShownAtFirstCall"));
-    expect(pageText()).not.toContain(early);
+    expect(pageText()).toContain(text("queuePlacesShown"));
   });
 
   it("says nothing once they are shown", async () => {
@@ -205,7 +222,6 @@ describe("when the teams will see their places (H38)", () => {
     await screen.until(() =>
       expect(screen.net.requests("GET /api/queue/settings")).toHaveLength(1),
     );
-    expect(pageText()).not.toContain(early);
-    expect(pageText()).not.toContain(text("queuePlacesShownAtFirstCall"));
+    expect(pageText()).not.toContain(text("queuePlacesShown"));
   });
 });
