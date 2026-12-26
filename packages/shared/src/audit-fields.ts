@@ -311,6 +311,8 @@ export const AUDIT_FIELDS = {
   enterpriseCount: "number",
   updated: "number",
   steps: "steps",
+  mode: "enum",
+  languages: "list",
   campaignId: "campaign",
   objective: "long",
   pieceId: "campaignPiece",

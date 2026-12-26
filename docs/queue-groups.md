@@ -12,8 +12,8 @@ from which queue it serves.
 > exactly as one-queue-per-challenge did until an explicit merge.
 >
 > **Room ownership is a separate decision from room serving.** A room's
-> enterprise (`room_enterprises`) and a room's serving queue
-> (`room_queue_groups`) used to be the same fact, read one way. They no longer
+> enterprise (`rooms.enterprise_id`) and a room's serving queue
+> (`rooms.queue_group_id`) used to be the same fact, read one way. They no longer
 > are: an admin assigns a room to an enterprise once (Rooms admin page,
 > `/queue/rooms`), and — only when that enterprise runs exactly one queue —
 > the server wires the room to serve it automatically. An enterprise running
@@ -62,11 +62,10 @@ entry *is*.
 ## Tables
 
 ```
-room_enterprises >── rooms ──< room_queue_groups >── queue_groups
-(UNIQUE room_id)                (UNIQUE room_id)      │
-      │                                                │
-      └──────────────────< enterprises >───────────────┘
-                                │
+rooms >── (queue_group_id, enterprise_id) ──< queue_groups
+  │                                                │
+  └────────────────< enterprises >─────────────────┘
+                                                   │
                     queue_group_challenges >── challenges
                        (challenge_id UNIQUE)
 ```
@@ -84,19 +83,19 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
   orphan membership. `queue_group_challenges_drop_empty_group` then deletes
   the group once its last membership is gone, so deleting a challenge also
   removes the queue only it fed.
-- **`room_enterprises`** — `room_id` (PK), `enterprise_id`,
-  `assigned_at`, `assigned_by`. A room belongs to at most one enterprise at a
+- **`rooms.enterprise_id`** — with `enterprise_assigned_at` and
+  `enterprise_assigned_by`. A room belongs to at most one enterprise at a
   time. This is the room-pool/ownership fact, set from the Rooms admin page
   (admin-only) and independent of whether the room is currently serving any
   of that enterprise's queues.
-- **`room_queue_groups`** — `(room_id, queue_group_id)`, `assigned_at`,
-  `assigned_by`, optional `max_in_waiting_area`, and `UNIQUE` on `room_id`.
+- **`rooms.queue_group_id`** — with `queue_assigned_at`, `queue_assigned_by`
+  and an optional `max_in_waiting_area`.
   `max_in_waiting_area` is this room's own waiting room capacity; `NULL` uses
   the queue's. A room serves at most one group at
   a time. It must belong to the enterprise the room is pooled into
-  (`room_enterprises`) — enforced by the `room_queue_groups_enterprise_guard`
-  constraint trigger. A room
-  with no row here is pooled but not currently serving anything, or not
+  — the foreign key `rooms_queue_group_fkey` takes the queue and the company
+  together, and `rooms_queue_needs_enterprise` refuses a queue without one. A
+  room without a queue is pooled but not currently serving anything, or not
   pooled at all.
 
 ### Waiting room capacity
@@ -122,12 +121,11 @@ all read it from there.
 - Merging keeps the highest value of the merged queues; splitting gives every
   queue the shared one.
 - A room loses its own value when it moves to another queue. The trigger
-  `room_queue_groups_clear_waiting_capacity` does it, whoever moves the room.
+  function `room_change_queue()` does it, whoever moves the room.
 - Restoring a challenge version skips the capacity while its queue is shared.
 
-`challenges.max_in_waiting_area` and `room_queue_state.max_in_waiting_area` are
-no longer read. They stay for the release that may have to be rolled back to:
-two triggers copy to the queue what that release saves in them (#2045).
+`challenges.max_in_waiting_area` is no longer read. It stays for the release
+that may have to be rolled back to (#2045).
 
 ## Invariants enforced in the database
 
@@ -257,7 +255,7 @@ of day.
 
 ### The draw
 
-Generating queues draws the places (H29). `queue/draw-engine.ts` is the
+Generating queues draws the places (H29). `packages/shared/src/queue-draw.ts` is the
 calculation, without a database; `queue/draw.ts` reads, draws and writes.
 
 | Question | Answer |
@@ -291,7 +289,8 @@ first call on the figures are those of the draw, because the places can no longe
 
 The same answer has `plan`, before and after the draw and until the first call
 (`queue/queue-plan.ts`). It uses the estimate of the judging desk (H39), so it follows
-every change of rooms or times. It only warns: queues can always be generated.
+every change of rooms or times. It only warns: queues can always be generated. The web
+does not read it: the **Judging queues** tab works out the same from [the plan](#the-plan).
 
 | Question | Answer |
 |---|---|
@@ -304,6 +303,30 @@ every change of rooms or times. It only warns: queues can always be generated.
 draw with a plain shuffle and with the order used before it, and checks that the
 chances are even. It includes events where everybody presents to one mandatory challenge
 and few teams to the others. Run it when you change a weight.
+
+### The plan
+
+The **Judging queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+`GET /api/queue/planner` (`queue/planner.ts`). It opens on the event; **Plan** turns the
+fields on, and `hasPlan` says when what is on screen differs from the event. The menu of each
+queue sends only ids, so it never writes a planned value. Without `queue:admin` the tab is
+`queues-panel.tsx`, with the same table (`queues-table.tsx`), and does not ask for the planner. What it assumes is in
+[queue-operator.md](queue-operator.md#how-it-is-worked-out).
+
+| File in `packages/shared/src` | What it gives |
+|---|---|
+| `judging-plan.ts` | Rooms each queue needs, with the estimate of the judging desk |
+| `judging-spread.ts` | Teams of each queue in one possible spread of the projects |
+| `judging-day.ts` | End of each queue and of the whole, bad day and teams at the doors, played in a web worker so that it never loads the API |
+
+The invented days call teams in any order instead of running the draw: the draw spares
+teams long waits, but the queues end at the same time.
+
+`POST /api/queue/planner/apply` (`queue/planner-apply.ts`) writes a plan in one
+transaction, through the same functions as the single changes: rooms and their company,
+places at the door, times and new rooms. Each change says what the organiser saw. If the
+event has another value it answers 409 `judging_plan_changed`, or
+`judging_plan_room_busy` when a room has a team, and writes nothing.
 
 ### When teams see their places
 
@@ -387,12 +410,12 @@ Two separate route pairs now cover what one used to:
 
 - **`POST`/`DELETE /api/queue/rooms/:roomId/enterprise`** (or `enterpriseId`
   when creating or editing the room, with the same rules) — pools a room into
-  an enterprise (`room_enterprises`), or takes it out. Global-admin only
+  an enterprise (`rooms.enterprise_id`), or takes it out. Global-admin only
   (`queue:admin`); a sponsor rep manages their queue's challenges and judges
   but never which physical rooms belong to their company. Assigning also
   resolves the room's serving queue automatically: if the enterprise runs
   exactly one `queue_groups` row, the room is wired to serve it
-  (`room_queue_groups`) in the same request; if it runs zero or several, no
+  (`rooms.queue_group_id`) in the same request; if it runs zero or several, no
   serving link is created (an existing one is cleared instead of left
   pointing at a queue outside the new enterprise). Unassigning clears both
   the pool membership and the serving link.
@@ -458,8 +481,8 @@ The merge itself, in one transaction:
 4. **Moves the memberships** onto the group of the lowest challenge id
    (arbitrary but stable, so a retry lands on the same group).
 5. **Hands the absorbed groups' rooms over** before deleting them. The
-   `room_queue_groups` FK is `ON DELETE CASCADE`, so skipping this would
-   silently unassign those rooms.
+   foreign key of `rooms` is `ON DELETE SET NULL`, so skipping this would
+   silently leave those rooms without a queue.
 6. **Compacts positions across the merged group** — each challenge numbered
    its own queue from 1, so merged rows collide until they are renumbered into
    the group's single key space.
@@ -507,7 +530,7 @@ rooms working one shared queue are a single card.
 Per `docs/DESIGN.md` §7 (additive capability-gated workspaces, no new
 top-level areas) and §5 (sub-views are `UnderlineNav` views, not another nav item),
 queue management is **not** a new destination. Queue operations (`/queue`,
-During the event workspace) carries a two-view `UnderlineNav` — two projections of one
+During the event workspace) carries these `UnderlineNav` views, projections of one
 thing:
 
 - **Rooms** — the room-keyed cards that were already there: live queue,
@@ -521,6 +544,8 @@ thing:
   counts each team of the queue once, at its furthest status. Withdrawn and
   disqualified teams stay in the total, a no-show is waiting again, and teams
   taken out by clearing the queue are not counted.
+- **Plan** — `queue:admin` only: rooms, teams and times to try before
+  [applying them](#the-plan).
 
 The page keeps one `PageHeader` and one primary action ("Generate queues")
 across both tabs (§4).

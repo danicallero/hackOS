@@ -14,6 +14,7 @@ import { readPlaces } from "./places.js";
 import { announcePlaces } from "./places-reveal.js";
 import { queuePositionsSql } from "./positions.js";
 import { notRestingSql } from "./rest.js";
+import { lockRoomsServing } from "./room-lock.js";
 import { callNextForRoom } from "./service.js";
 import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
@@ -30,11 +31,10 @@ const QUEUE_PUMP_QUEUE_NAME = "queue-pump";
 export async function topUpRoom(roomId: number): Promise<void> {
   const { rows } = await pool.query(
     `SELECT 1
-       FROM room_queue_state rqs
-       JOIN rooms r ON r.id = rqs.room_id
+       FROM rooms rm
        JOIN queue_settings qs ON qs.id = 1
-      WHERE rqs.room_id = $1
-        AND rqs.is_paused = false
+      WHERE rm.id = $1
+        AND rm.is_paused = false
         AND (qs.schedule_start_at IS NULL OR qs.schedule_start_at <= now())
         AND (qs.schedule_end_at IS NULL OR qs.schedule_end_at > now())`,
     [roomId],
@@ -84,29 +84,26 @@ async function callWaitingTeams(): Promise<void> {
   // lock. A room whose waiting teams all rest is asked again every tick, so the first rest to
   // end is called without another event.
   const { rows: rooms } = await pool.query(
-    `SELECT rqs.room_id AS id
-       FROM room_queue_state rqs
-       JOIN rooms r ON r.id = rqs.room_id
+    `SELECT rm.id
+       FROM rooms rm
        JOIN queue_settings qs ON qs.id = 1
-       LEFT JOIN room_queue_groups rqg ON rqg.room_id = rqs.room_id
-       LEFT JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-      WHERE rqs.is_paused = false
-        AND r.event_key = current_edition()
+       LEFT JOIN queue_groups qg ON qg.id = rm.queue_group_id
+      WHERE rm.is_paused = false
+        AND rm.event_key = current_edition()
         AND (qs.schedule_start_at IS NULL OR qs.schedule_start_at <= now())
         AND (qs.schedule_end_at IS NULL OR qs.schedule_end_at > now())
         AND (SELECT count(*) FROM queue_entries called
-              WHERE called.assigned_room_id = rqs.room_id AND called.status = 'called'
+              WHERE called.assigned_room_id = rm.id AND called.status = 'called'
             ) < ${ROOM_WAITING_CAPACITY_SQL}
         AND EXISTS (
           SELECT 1
-            FROM room_queue_groups rqg
-            JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+            FROM queue_group_challenges qgc
             JOIN queue_entries waiting ON waiting.challenge_id = qgc.challenge_id
                                       AND waiting.status = 'waiting'
-           WHERE rqg.room_id = rqs.room_id
+           WHERE qgc.queue_group_id = rm.queue_group_id
              AND ${notRestingSql("waiting.repo_id")}
         )
-      ORDER BY rqs.room_id`,
+      ORDER BY rm.id`,
   );
 
   for (const room of rooms as { id: number }[]) {
@@ -147,24 +144,6 @@ async function openWindowPreCallThreshold(client: PoolClient): Promise<number | 
   return Number(settings.pre_call_notification_eta_minutes ?? 10);
 }
 
-// Lock serving room states before the gate check so pauseRoom cannot commit between it
-// and the claim.
-async function lockServingRoomsAnyRunning(
-  client: PoolClient,
-  queueGroupId: number,
-): Promise<boolean> {
-  const { rows: servingRooms } = await client.query<{ room_id: number; is_paused: boolean }>(
-    `SELECT rqs.room_id, rqs.is_paused
-       FROM room_queue_groups rqg
-       JOIN room_queue_state rqs ON rqs.room_id = rqg.room_id
-      WHERE rqg.queue_group_id = $1
-      ORDER BY rqs.room_id
-      FOR UPDATE OF rqs`,
-    [queueGroupId],
-  );
-  return servingRooms.some((room) => room.is_paused === false);
-}
-
 /**
  * H38: one transaction per queue group. The group row serializes pump workers, so of two
  * overlapping ticks the loser finds the teams already warned. The SSE push runs after
@@ -186,7 +165,9 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     const groupMarker = await queueFixtureMarker(client, "queueGroup", queueGroupId);
     if (groupMarker === null) return [];
 
-    if (!(await lockServingRoomsAnyRunning(client, queueGroupId))) return [];
+    // Locked before the check so pauseRoom cannot commit between it and the claim.
+    const rooms = await lockRoomsServing(client, [queueGroupId]);
+    if (rooms.every((room) => room.is_paused)) return [];
 
     // Id order, matching queue ordering and call_next.
     await lockEvaluationEntriesForGroup(client, queueGroupId);
@@ -304,8 +285,7 @@ async function emitPreCallWarnings(): Promise<void> {
   const { rows: groups } = await pool.query<{ queue_group_id: number }>(
     `SELECT DISTINCT qgc.queue_group_id
        FROM queue_group_challenges qgc
-       JOIN room_queue_groups rqg ON rqg.queue_group_id = qgc.queue_group_id
-       JOIN room_queue_state rqs ON rqs.room_id = rqg.room_id AND rqs.is_paused = false
+       JOIN rooms rm ON rm.queue_group_id = qgc.queue_group_id AND rm.is_paused = false
        JOIN queue_groups qg ON qg.id = qgc.queue_group_id AND qg.event_key = current_edition()
       WHERE EXISTS (
         SELECT 1 FROM queue_entries qe
