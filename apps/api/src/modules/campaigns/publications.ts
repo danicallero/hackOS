@@ -1,3 +1,4 @@
+import type { AuditActionOf } from "@hackos/shared/audit-events";
 import type { CampaignPublication, CampaignPublicationPage } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
@@ -93,7 +94,10 @@ async function changePublication(
   change: (
     client: PoolClient,
     before: CampaignPublication,
-  ) => Promise<{ action: string; after?: Record<string, unknown> } | null>,
+  ) => Promise<{
+    action: AuditActionOf<"campaign_delivery">;
+    after?: Record<string, unknown>;
+  } | null>,
 ): Promise<CampaignPublication> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);

@@ -21,6 +21,7 @@ import { assertFixtureSubjectScope } from "../../../lib/fixture-subject-scope.js
 import { idempotencyGuard, replayCompletedIdempotency } from "../../../lib/idempotency.js";
 import { languageSchema } from "../../../lib/language-schema.js";
 import { likeTokens, matchesAllTokens } from "../../../lib/like.js";
+import { personNameSchema } from "../../../lib/person-name.js";
 import { photoUrl } from "../../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../../runtime/errors.js";
@@ -96,8 +97,8 @@ const assignedRoleSchema = z.object({
 
 const selfPatchSchema = z
   .object({
-    name: z.string().min(1).max(200).optional(),
-    surname: z.string().min(1).max(200).optional(),
+    name: personNameSchema.optional(),
+    surname: personNameSchema.optional(),
     language: languageSchema.optional(),
     foodIntolerances: z.array(z.number().int()).optional(),
     foodIntoleranceNotes: z.string().max(2000).nullable().optional(),
@@ -302,8 +303,7 @@ async function fetchUser(db: Queryable, userId: number, allowPending = false): P
   const { rows } = await db.query(
     `SELECT ${USER_COLUMNS} FROM users
       WHERE id = $1
-        AND ${allowPending ? "account_state IN ('active', 'removal_pending')" : "account_state = 'active'"}
-        AND anonymized_at IS NULL`,
+        AND ${allowPending ? "account_state IN ('active', 'removal_pending')" : "account_state = 'active'"}`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found", { userId });
@@ -423,7 +423,7 @@ async function applyUserPatch(
   return withTransaction(async (client) => {
     const { rows: beforeRows } = await client.query(
       `SELECT * FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [targetId],
     );
@@ -917,11 +917,11 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const needle = q?.trim().replace(/\s+/g, " ") || null;
       const filter = needle ? likeTokens(needle) : null;
       const where = filter
-        ? `WHERE account_state = 'active' AND anonymized_at IS NULL
+        ? `WHERE account_state = 'active'
              AND is_test_account = false
              AND (${matchesAllTokens("concat_ws(' ', name, surname, email, CASE WHEN badge_event_key = current_edition() THEN badge_id END, dni)", "$1")}
               OR ${matchesAllTokens("concat_ws(' ', surname, name)", "$1")})`
-        : `WHERE account_state = 'active' AND anonymized_at IS NULL
+        : `WHERE account_state = 'active'
              AND is_test_account = false`;
       const args = filter ? [filter, limit, offset] : [limit, offset];
       const p = filter ? 2 : 1;
@@ -1181,7 +1181,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         await lockRoleGraph(client);
         const { rows } = await client.query(
           `SELECT id FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [req.params.id],
         );
@@ -1293,7 +1293,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         }
         const { rows: beforeRows } = await client.query(
           `SELECT * FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [targetId],
         );

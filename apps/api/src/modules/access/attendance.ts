@@ -20,9 +20,9 @@ export async function hasAcceptedApplication(db: Queryable, userId: number): Pro
   const { rows } = await db.query(
     `SELECT 1 FROM application_responses r
        JOIN applications a ON a.id = r.application_id
+       JOIN editions e ON e.event_key = a.event_key AND e.is_current
        WHERE r.user_id = $1
          AND r.status IN ('accepted_internal', 'accepted', 'confirmed')
-         AND a.event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default')
        LIMIT 1`,
     [userId],
   );

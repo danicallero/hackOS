@@ -13,8 +13,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
 import { Meter } from "@/components/common/meter";
 import { MoreMenu } from "@/components/common/more-menu";
-import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
+import { useMinutes } from "@/components/queue/queue-times";
 import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useNow } from "@/hooks/use-now";
 import { formatEventClock } from "@/lib/datetime";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -246,9 +245,12 @@ export function JudgingLiveBar({
   onTimingSaved: () => void;
 }) {
   const { t } = useLocale();
+  const minutes = useMinutes();
+  const configured = minutes((pace?.configuredPresentationSeconds ?? 0) / 60);
+  const advised = minutes(pace?.effectiveMinutesPerTeam ?? 0);
+  // Teams that overrun can leave too little time while the configured one still fits.
+  const shortened = pace?.autoAdjusted && advised !== configured;
   const { api } = useJudgingSource();
-  // H29: only the ETA fallback; authoritative projections come from pace.
-  const now = useNow(30_000);
   const total = progress
     ? progress.waiting +
       progress.called +
@@ -258,16 +260,7 @@ export function JudgingLiveBar({
       progress.other
     : 0;
   const remaining = progress ? progress.waiting + progress.called + progress.inProgress : null;
-  const estimatedFinish = pace?.estimatedFinishAt
-    ? formatEventClock(pace.estimatedFinishAt)
-    : pace && pace.pendingCount > 0
-      ? formatEventClock(
-          now +
-            (pace.pendingCount / pace.roomCount) *
-              (pace.estimatedCycleMinutes ?? pace.desiredMinutesPerTeam) *
-              60_000,
-        )
-      : null;
+  const estimatedFinish = pace?.estimatedFinishAt ? formatEventClock(pace.estimatedFinishAt) : null;
   const shortfall =
     pace?.insufficientTime && pace.remainingMinutes != null
       ? Math.max(0, Math.round(pace.requiredMinutes - pace.remainingMinutes))
@@ -296,21 +289,29 @@ export function JudgingLiveBar({
           </Figure>
         )}
         {pace && (
-          <span
-            className={cn(
-              "text-muted-foreground inline-flex items-center gap-1",
-              pace.autoAdjusted && "text-warning",
-            )}
-            title={pace.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
-          >
-            {t("judgingPace")}{" "}
-            <span className="text-foreground font-medium tabular-nums">
-              {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
+          <>
+            <Figure
+              label={t("presentationTime")}
+              className={shortened ? "text-warning" : undefined}
+              title={shortened ? t("queueStatsAdjustedHint") : undefined}
+            >
+              {shortened
+                ? t("presentationTimeShortened", { time: advised, configured })
+                : configured}
+            </Figure>
+            <span className="inline-flex items-center gap-1">
+              <Figure label={t("preparationTime")}>
+                {minutes(pace.configuredPreparationSeconds / 60)}
+              </Figure>
+              {challengeId && (
+                <TrackTiming
+                  challengeId={challengeId}
+                  onSaved={onTimingSaved}
+                  source={api.timing}
+                />
+              )}
             </span>
-            {challengeId && (
-              <TrackTiming challengeId={challengeId} onSaved={onTimingSaved} source={api.timing} />
-            )}
-          </span>
+          </>
         )}
         {shortfall > 0 && (
           <span className="text-warning inline-flex items-center gap-(--space-related) font-medium">

@@ -22,7 +22,6 @@ type RemovalPinUser = {
   name: string | null;
   language: string;
   account_state: "active" | "removal_pending";
-  anonymized_at: Date | null;
 };
 
 function digestPin(userId: number, email: string, nonce: string, pin: string): string {
@@ -60,14 +59,14 @@ export async function issueRemovalPin(
   userId: number,
 ): Promise<RemovalPinIssueResult> {
   const { rows } = await client.query<RemovalPinUser>(
-    `SELECT id, email, email_verified, is_test_account, name, language, account_state, anonymized_at
+    `SELECT id, email, email_verified, is_test_account, name, language, account_state
        FROM users
       WHERE id = $1
       FOR UPDATE`,
     [userId],
   );
   const user = rows[0];
-  if (user?.account_state !== "active" || user?.anonymized_at != null) {
+  if (user?.account_state !== "active") {
     throw new NotFoundError("User not found");
   }
   if (!user.email_verified) return { status: "not_required" };

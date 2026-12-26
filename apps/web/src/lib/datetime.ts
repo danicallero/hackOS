@@ -1,10 +1,10 @@
 import {
-  dateLocales,
   formatInZone,
   instantToWallClock,
   wallClockToInstant,
   zoneOffsetMinutes,
 } from "@hackos/shared/event-time";
+import { type DateFormat, dateFormat } from "@hackos/shared/intl";
 import { getEventTimeZone } from "./event-time";
 import type { Translate } from "./i18n";
 import { LOCALE_CODES } from "./locale";
@@ -64,6 +64,7 @@ const DATE_PRESETS = {
   weekdayDayMonthText: { weekday: "short", day: "numeric", month: "short" },
   weekdayDayMonthLong: { weekday: "long", day: "numeric", month: "long" },
   weekdayLong: { weekday: "long" },
+  weekdayDay: { weekday: "long", day: "numeric" },
   monthLong: { month: "long" },
   monthYearLong: { month: "long", year: "numeric" },
   dateLong: { day: "numeric", month: "long", year: "numeric" },
@@ -90,8 +91,8 @@ export function eventDateFormat(
   language: Language,
   preset: DatePreset,
   timeZone: string = getEventTimeZone(),
-): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(dateLocales(LOCALE_CODES[language]), {
+): DateFormat {
+  return dateFormat(LOCALE_CODES[language], {
     ...DATE_PRESETS[preset],
     timeZone,
   });
@@ -106,6 +107,12 @@ export function formatEventDate(
 ): string {
   return formatInZone(value, timeZone, LOCALE_CODES[language], DATE_PRESETS[preset]);
 }
+
+/** The two halves of "on Sunday 9 at 10:00", in the event's time. */
+export const eventMoment = (language: Language) => ({
+  clock: (instant: string) => formatEventDate(instant, language, "clock"),
+  day: (instant: string) => formatEventDate(instant, language, "weekdayDay"),
+});
 
 /** "" for a non-positive or invalid span. */
 export function formatHoursMinutes(totalMinutes: number): string {

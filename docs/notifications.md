@@ -77,6 +77,12 @@ Delivery reaches one of three mutually exclusive targets, resolved by
   the TV wall is anonymous, so "screen-placed and only visible to some
   accounts" isn't a real state.
 
+`PUT /api/announcements/:id` keeps the stored value of every field the request
+leaves out; only creation fills in defaults. A value sent explicitly replaces
+the stored one: `null` clears `publishAt` or `expiresAt`, and an empty list
+clears an audience. The rules above are checked on the result, not only on the
+fields sent.
+
 `GET /api/announcements` (the admin list, newest first) returns every
 announcement of the viewed edition; with `limit` (1..200) and `offset` it returns
 one page plus `total`. The web reads it whole in pages of 200; published mobile
@@ -254,22 +260,17 @@ language, not a fixed "primary" — editing an item authored in another
 language shows/edits that viewer's translation (blank if none exists yet),
 never a foreign-language value under a mismatched label
 (`scheduleItemToForm`/`scheduleItemToTranslations` on both frontends).
-Saving from the full edit form re-anchors `primary_language` to the editor's
-own account language server-side (`reanchorPrimaryLanguage` in
-`updateScheduleItem`): the *previous* primary language's canonical text is
-preserved as a normal translation entry rather than lost, and the new
-canonical text (in the editor's own language) is dropped from the i18n map so
-it isn't duplicated in both places — mirrored onto the linked `activities`
-row the same way. This only fires when the request actually includes `title`
-(the full edit form always does; a partial patch — reschedule, recipient
-toggle, drag-to-a-new-day — never touches language anchoring). Both
-`POST /api/schedule` and `PATCH /api/schedule/:id` accept an optional
-`titleLanguage`: a single-language entry written in a language other than the
-editor's own (the editor filled in only that one) anchors to it instead, so one
-language is enough to save. `createScheduleItem`
-sets `primary_language` the same way, from the author's own account language
-at creation (`getUserLanguage`). That language is an assumption, so schedule
-texts ask the provider to detect what was really typed (`detectSource`).
+
+Both forms and every other client screen send `titleLanguage` with a title: the
+language it was written in, which the API stores as it comes
+([translations.md § The language of a text](./translations.md#the-language-of-a-text)).
+`editScheduleTexts` (`apps/api/src/modules/logistics/schedule-language.ts`) makes
+that language the item's `primary_language` when the title is new and keeps the
+previous text as a translation, mirrored onto the linked `activities` row. A title
+that was already stored moves nothing, and neither does a partial patch without
+one (reschedule, recipient toggle, drag to another day). Released apps send no
+language, so their account's is assumed (`getUserLanguage`); for that reason
+schedule texts ask the provider to detect what was really typed (`detectSource`).
 
 Nothing is translated when an item is created: a new entry waits on the
 Translations page, or in its form, until someone approves its translations.
@@ -290,8 +291,8 @@ screen) resolves through it before handing items to their renderers, so those
 renderers keep reading plain `item.title`/`item.description` unchanged.
 Both schedule forms open on the viewer's account language and switch with the
 writing-language menu, whose translate action opens the review dialog. Texts are
-staged in the form and saved right after the item, previous primary-language
-text included as one more locale.
+staged in the form. An edit saves every language in one `PATCH`; a new item saves
+its translations right after it is created.
 
 The mobile activity scanner (`components/activity-scanner-screen.tsx`)
 doesn't read `scannableActivities()` — it reads
@@ -609,7 +610,7 @@ fallback remains a product question; #1001 does not change it.
 `@hackos/shared/schedule-form` owns edit hydration, translations and submission
 preparation. Canonical and translated titles are trimmed; if the canonical title
 is blank, the first filled translation in `es`, `gl`, `en` order becomes canonical
-and carries `titleLanguage`. Missing translated descriptions are `null` in the
+and `titleLanguage` follows it. Missing translated descriptions are `null` in the
 shared model; web converts nullable values to empty strings for controlled inputs
 and converts timestamps to event-zone datetime-local values.
 

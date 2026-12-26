@@ -32,6 +32,7 @@ function form(overrides: Partial<ScheduleInput> = {}): ScheduleInput {
     audiences: [],
     contactNote: null,
     notes: null,
+    titleLanguage: "es",
     ...overrides,
   };
 }
@@ -40,11 +41,11 @@ describe("prepareScheduleSubmission", () => {
   it("accepts the editor's own language alone", () => {
     const result = prepareScheduleSubmission(form({ title: " Apertura " }), {});
     expect(result?.values.title).toBe("Apertura");
-    expect(result?.values.titleLanguage).toBeUndefined();
+    expect(result?.values.titleLanguage).toBe("es");
   });
 
   it("promotes a single filled translation when the editor's language is blank", () => {
-    const result = prepareScheduleSubmission(form(), {
+    const result = prepareScheduleSubmission(form({ titleLanguage: "gl" }), {
       es: { title: "Apertura", description: "Bienvenida" },
       en: { title: "" },
     });

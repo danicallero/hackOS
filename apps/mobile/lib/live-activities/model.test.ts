@@ -240,6 +240,17 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
     expect(result.card?.lead).toMatchObject({ value: "Estimating…", quiet: true });
   });
 
+  it("says that a team is next in words, and in minutes with an older server", () => {
+    const next = queueProps({ position: 1, etaMinutes: 0 });
+    expect(spec(next)).toMatchObject({
+      title: "Very soon, #1",
+      shortCriticalText: "#1 1m",
+      card: { lead: { value: "Very soon", quiet: false } },
+    });
+    const { soon: _soon, ...labels } = next.labels;
+    expect(spec({ ...next, labels }).title).toBe("~1 min, #1");
+  });
+
   it("omits a missing label instead of falling back to English (older server)", () => {
     const { estimating: _estimating, stageInLine: _stage, ...labels } = queueLiveLabels("en", 0);
     const result = spec(queueProps({ etaMinutes: null, labels }));

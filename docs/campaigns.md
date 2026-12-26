@@ -33,7 +33,7 @@ The rest of this page describes what exists today.
 
 ## Campaign
 
-Table `campaigns` (migration `1030_campaigns.sql`).
+Table `campaigns` (migration `1050_campaigns.sql`).
 
 | Field | Rule |
 |---|---|
@@ -55,7 +55,7 @@ restores it. There is no delete.
 ## Piece
 
 Tables `campaign_pieces` and `campaign_piece_versions` (migration
-`1031_campaign_pieces.sql`). A piece has a name, a template, a status and the
+`1051_campaign_pieces.sql`). A piece has a name, a template, a status and the
 number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
@@ -116,7 +116,7 @@ the API and the web.
 
 ## Asset
 
-Table `campaign_assets` (migration `1032_campaign_assets.sql`). An image or video
+Table `campaign_assets` (migration `1052_campaign_assets.sql`). An image or video
 that belongs to one campaign. `origin` is `uploaded` for a file made outside
 hackOS and `generated` for a [rendered piece](#render).
 
@@ -182,7 +182,7 @@ file can be taken back. If storage fails, the row stays and deleting can be retr
 
 ## Render
 
-Table `campaign_renders` (migration `1033_campaign_renders.sql`). A row is one file asked
+Table `campaign_renders` (migration `1053_campaign_renders.sql`). A row is one file asked
 for from one version of a piece, in one language, format and output, and also the job that
 makes it. `POST …/versions/:number/renders` writes the rows and answers 202; the `worker`
 process makes them in the background (`render-worker.ts`) by calling the
@@ -292,7 +292,7 @@ video without its location. Another way of hiding a place in a video is not dete
 ## Delivery
 
 Tables `campaign_deliveries` and `campaign_delivery_items` (migration
-`1034_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
+`1054_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
 post on two channels is two deliveries.
 
 | Field | Rule |
@@ -375,7 +375,7 @@ who approves looks at.
 
 ### Social post
 
-Table `campaign_delivery_posts` (migration `1040_campaign_delivery_posts.sql`), one row per
+Table `campaign_delivery_posts` (migration `1060_campaign_delivery_posts.sql`), one row per
 delivery. A delivery goes to one channel, so a post on two networks is two deliveries: one can be
 out while the other failed, and each one is approved, scheduled and retried alone.
 
@@ -438,7 +438,7 @@ it got there, has `channel_missing` and never goes out (H54).
 
 ### Publication
 
-Table `campaign_publications` (migration `1041_campaign_publications.sql`), one row per attempt. The
+Table `campaign_publications` (migration `1061_campaign_publications.sql`), one row per attempt. The
 states, the errors and the rules against duplicates are the
 [contract of the social provider](./campaigns/social-provider.md#contract); this is how hackOS
 applies them. Whoever has `campaigns:send` publishes an approved social delivery at once or at a
