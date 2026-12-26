@@ -161,7 +161,7 @@ export default function QueueDetailPage() {
         art={failed ? "unplugged" : "lost"}
         title={t(failed ? "couldNotLoadQueueSetup" : "queueNotFound")}
         description={failed ? apiErrorText(loadError, t, t("couldNotLoadQueueSetup")) : undefined}
-        back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
+        back={{ href: "/queue?tab=queues", label: t("queueTeamQueues") }}
         error={loadError}
         onRetry={failed ? () => load() : undefined}
       />
@@ -269,7 +269,7 @@ export default function QueueDetailPage() {
   return (
     <PageLayout width="workspace">
       <PageHeader
-        context={<BackLink href="/queue?tab=queues" label={t("judgingQueues")} />}
+        context={<BackLink href="/queue?tab=queues" label={t("queueTeamQueues")} />}
         title={queue.group.display_name}
         meta={queue.group.enterprise_name}
       />

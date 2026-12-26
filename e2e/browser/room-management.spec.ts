@@ -38,6 +38,7 @@ test.beforeEach(async ({ page }) => {
             status: "active",
             enterprise_id: 10,
             enterprise_name: "Open Innovation Lab",
+            queue_name: "Smart harbour",
           },
         ],
       });
@@ -45,7 +46,7 @@ test.beforeEach(async ({ page }) => {
     if (path === "/api/enterprises") {
       return route.fulfill({ json: { enterprises: [{ id: 10, name: "Open Innovation Lab" }] } });
     }
-    if (path === "/api/tv/rooms") return route.fulfill({ json: [] });
+    if (path === "/api/queue/rooms/views") return route.fulfill({ json: [] });
     return route.fulfill({ json: {} });
   });
 });
@@ -77,6 +78,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
         "South workshop room",
         "Ground floor, east entrance",
         "Open Innovation Lab",
+        "Smart harbour",
       ]) {
         const field = page.getByText(text, { exact: true }).filter({ visible: true });
         await expect(field).toBeVisible();
@@ -199,7 +201,7 @@ test("one room is paused or resumed from its row and from the overview (H35)", a
   const row = (id: number, name: string, status: string) => ({ id, name, status, location: null });
   const rooms = [row(7, "North room", "paused"), row(8, "South room", "active")];
   await page.route("**/api/queue/rooms", (route) => route.fulfill({ json: rooms }));
-  await page.route("**/api/tv/rooms", (route) =>
+  await page.route("**/api/queue/rooms/views", (route) =>
     route.fulfill({
       json: rooms.map((room) => ({
         room,
@@ -208,6 +210,7 @@ test("one room is paused or resumed from its row and from the overview (H35)", a
         active: null,
         called: [],
         next: [],
+        has_called: false,
       })),
     }),
   );
