@@ -1280,6 +1280,8 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
     },
     prop("action", "ReactNode", "dsPropMarkdownFieldAction"),
     booleanProp("bare", "dsPropMarkdownFieldBare"),
+    booleanProp("writeOnly", "dsPropMarkdownFieldWriteOnly"),
+    { name: "textBox", type: "Pick<TextareaProps>", description: "dsPropMarkdownFieldTextBox" },
   ],
   guidelines: [
     {

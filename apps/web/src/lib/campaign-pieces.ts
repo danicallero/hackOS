@@ -1,0 +1,205 @@
+import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import type {
+  CampaignAsset,
+  CampaignAssetPage,
+  CampaignAuthor,
+  CampaignPiece,
+  CampaignPieceContent,
+  CampaignPieceDetail,
+  CampaignPiecePage,
+  CampaignPieceVariant,
+  CampaignPieceVersion,
+  CampaignPieceVersionPage,
+  CampaignRender,
+  CampaignRenderPage,
+  CampaignRenderProblem,
+  CampaignStatus,
+} from "@hackos/shared/campaigns";
+import { apiErrorCopyKey, ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { Language } from "@hackos/shared/locale";
+import commonEn from "@hackos/shared/locales/en/common.json";
+import { type ApiError, api, apiDownload, apiUpload } from "@/lib/api";
+import { apiErrorReason } from "@/lib/api-error-reason";
+import { LANGS, languageName, type Translate } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
+import {
+  expireServerState,
+  expireServerStatePrefix,
+  peekServerState,
+  type ServerStateKey,
+  writeServerState,
+} from "@/lib/server-state";
+
+export const PIECE_PAGE_SIZE = 50;
+export const VERSION_PAGE_SIZE = 20;
+export const RENDER_PAGE_SIZE = 50;
+
+const listPrefix = (campaignId: number) => ["campaigns", "pieces", campaignId, "list"] as const;
+const versionsPrefix = (pieceId: number) => ["campaigns", "piece", pieceId, "versions"] as const;
+export const pieceListKey = (
+  campaignId: number,
+  status: CampaignStatus,
+  offset: number,
+): ServerStateKey => [...listPrefix(campaignId), status, offset];
+export const pieceKey = (campaignId: number, pieceId: number): ServerStateKey => [
+  "campaigns",
+  "pieces",
+  campaignId,
+  "record",
+  pieceId,
+];
+export const pieceVersionsKey = (pieceId: number, offset: number): ServerStateKey => [
+  ...versionsPrefix(pieceId),
+  offset,
+];
+export const pieceVersionKey = (pieceId: number, number: number): ServerStateKey => [
+  "campaigns",
+  "piece",
+  pieceId,
+  "version",
+  number,
+];
+export const pieceRendersKey = (pieceId: number, offset: number): ServerStateKey => [
+  "campaigns",
+  "piece",
+  pieceId,
+  "renders",
+  offset,
+];
+export const campaignImagesKey = (campaignId: number): ServerStateKey => [
+  "campaigns",
+  "images",
+  campaignId,
+];
+
+export interface RenderChoice {
+  languages: Language[];
+  formats: CampaignFormatId[];
+  outputs: CampaignRenderOutput[];
+}
+
+const piecesPath = (campaignId: number) => `/api/campaigns/${campaignId}/pieces`;
+const piecePath = (campaignId: number, pieceId: number) => `${piecesPath(campaignId)}/${pieceId}`;
+const rendersPath = (campaignId: number) => `/api/campaigns/${campaignId}/renders`;
+const assetsPath = (campaignId: number) => `/api/campaigns/${campaignId}/assets`;
+export const campaignFilePath = (campaignId: number, assetId: number) =>
+  `${assetsPath(campaignId)}/${assetId}/file`;
+
+export const piecesApi = {
+  list: (campaignId: number, status: CampaignStatus, offset: number, signal?: AbortSignal) =>
+    api.get<CampaignPiecePage>(piecesPath(campaignId), {
+      signal,
+      query: { status, limit: PIECE_PAGE_SIZE, offset },
+    }),
+  get: (campaignId: number, pieceId: number, signal?: AbortSignal) =>
+    api.get<CampaignPieceDetail>(piecePath(campaignId, pieceId), { signal }),
+  create: (
+    campaignId: number,
+    body: {
+      name: string;
+      template: { id: string; version: number };
+      content: CampaignPieceContent;
+    },
+  ) => api.post<CampaignPieceDetail>(piecesPath(campaignId), body),
+  rename: (campaignId: number, pieceId: number, name: string) =>
+    api.patch<CampaignPiece>(piecePath(campaignId, pieceId), { name }),
+  setStatus: (campaignId: number, pieceId: number, status: CampaignStatus) =>
+    api.post<CampaignPiece>(
+      `${piecePath(campaignId, pieceId)}/${status === "archived" ? "archive" : "restore"}`,
+    ),
+  save: (
+    campaignId: number,
+    pieceId: number,
+    body: { basedOn: number; templateVersion: number; content: CampaignPieceContent },
+  ) => api.post<CampaignPieceDetail>(`${piecePath(campaignId, pieceId)}/versions`, body),
+  versions: (campaignId: number, pieceId: number, offset: number, signal?: AbortSignal) =>
+    api.get<CampaignPieceVersionPage>(`${piecePath(campaignId, pieceId)}/versions`, {
+      signal,
+      query: { limit: VERSION_PAGE_SIZE, offset },
+    }),
+  version: (campaignId: number, pieceId: number, number: number, signal?: AbortSignal) =>
+    api.get<CampaignPieceVersion>(`${piecePath(campaignId, pieceId)}/versions/${number}`, {
+      signal,
+    }),
+  renders: (campaignId: number, pieceId: number, offset: number, signal?: AbortSignal) =>
+    api.get<CampaignRenderPage>(rendersPath(campaignId), {
+      signal,
+      query: { pieceId, limit: RENDER_PAGE_SIZE, offset },
+    }),
+  render: (campaignId: number, pieceId: number, version: number, choice: RenderChoice) =>
+    api.post<{ items: CampaignRender[] }>(
+      `${piecePath(campaignId, pieceId)}/versions/${version}/renders`,
+      { ...choice },
+    ),
+  cancelRender: (campaignId: number, renderId: number) =>
+    api.post<CampaignRender>(`${rendersPath(campaignId)}/${renderId}/cancel`),
+  /** The active ones, uploaded and generated: each use leaves out what it cannot take. */
+  images: (campaignId: number, signal?: AbortSignal): Promise<CampaignAsset[]> =>
+    loadAllPages<CampaignAsset>((page) =>
+      api.get<CampaignAssetPage>(assetsPath(campaignId), {
+        signal,
+        query: { status: "active", kind: "image", ...page },
+      }),
+    ),
+  uploadImage: (campaignId: number, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiUpload<CampaignAsset>(assetsPath(campaignId), body);
+  },
+  downloadFile: (campaignId: number, assetId: number, fallbackName: string) =>
+    apiDownload(campaignFilePath(campaignId, assetId), fallbackName),
+};
+
+/**
+ * After a change: the open editor repaints and the lists are read again on the next visit. A
+ * rename and an archive answer without the content, which the page already has.
+ */
+export function storePiece(piece: CampaignPiece & { version?: CampaignPieceVersion }): void {
+  const key = pieceKey(piece.campaignId, piece.id);
+  const version = piece.version ?? peekServerState<CampaignPieceDetail>(key)?.version;
+  if (version?.number === piece.latestVersion) writeServerState(key, { ...piece, version });
+  else expireServerState(key);
+  expireServerStatePrefix(listPrefix(piece.campaignId));
+  expireServerStatePrefix(versionsPrefix(piece.id));
+}
+
+const byName = ([left]: [string, unknown], [right]: [string, unknown]) => left.localeCompare(right);
+
+function comparable(variant: CampaignPieceVariant | undefined) {
+  return (
+    variant && [
+      Object.entries(variant.fields)
+        .filter(([, text]) => text.trim() !== "")
+        .sort(byName),
+      Object.entries(variant.images).sort(byName),
+    ]
+  );
+}
+
+/** As the API compares them: blank texts and the order of the names are not a change. */
+export const sameVariant = (left?: CampaignPieceVariant, right?: CampaignPieceVariant): boolean =>
+  JSON.stringify(comparable(left)) === JSON.stringify(comparable(right));
+
+export const sameContent = (left: CampaignPieceContent, right: CampaignPieceContent): boolean =>
+  LANGS.every((language) => sameVariant(left[language], right[language]));
+
+/** Empty unless the API refused to render a version because of its content. */
+export function renderProblems(error: unknown): CampaignRenderProblem[] {
+  if (apiErrorReason(error) !== ERROR_REASONS.CAMPAIGN_RENDER_INVALID) return [];
+  return ((error as ApiError).details as { problems?: CampaignRenderProblem[] }).problems ?? [];
+}
+
+/** Why a render failed, was canceled or is still waiting. */
+export function renderReason({ error }: CampaignRender, t: Translate): string | null {
+  const key = error && apiErrorCopyKey(500, error, commonEn);
+  return key ? t(key) : null;
+}
+
+/** Always in the same order, whatever the order they were written in. */
+export const languageNames = (languages: readonly Language[]): string =>
+  LANGS.filter((language) => languages.includes(language))
+    .map(languageName)
+    .join(", ");
+
+export const authorName = (author: CampaignAuthor | null, t: Translate): string =>
+  [author?.name, author?.surname].filter(Boolean).join(" ") || t("unknownPerson");

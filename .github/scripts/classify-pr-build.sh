@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Decide whether a pull request can affect the production web build or the
-# API/web Docker images (see .github/workflows/ci.yml, job "build").
+# API/web/render Docker images (see .github/workflows/ci.yml, job "build").
 # Usage: classify-pr-build.sh <base-ref>; prints `build=true|false`.
 set -Eeuo pipefail
 
@@ -15,7 +15,7 @@ while IFS= read -r path; do
     # filter, dependency resolution (`pnpm install`/`pnpm deploy --prod` in the
     # image), the build tool configuration the Dockerfiles copy file by file, and
     # the memory collector's Go source.
-    apps/api/Dockerfile|apps/web/Dockerfile|.dockerignore|pnpm-lock.yaml|pnpm-workspace.yaml|package.json|patches/*|packages/*|.github/workflows/ci.yml|.github/scripts/classify-pr-build.sh)
+    apps/api/Dockerfile|apps/web/Dockerfile|apps/render/Dockerfile|.dockerignore|pnpm-lock.yaml|pnpm-workspace.yaml|package.json|patches/*|packages/*|.github/workflows/ci.yml|.github/scripts/classify-pr-build.sh)
       build=true
       ;;
     apps/api/package.json|apps/api/tsconfig*.json|apps/api/tsup.config.ts|deploy/metrics/main.go)
@@ -26,12 +26,12 @@ while IFS= read -r path; do
       ;;
     # Source under the directories the Dockerfiles COPY wholesale is compiled by
     # the CI jobs themselves (`tsup` in the migration upgrade check, `next build`
-    # in every browser shard) and again by the post-merge image build.
-    apps/api/src/*|apps/api/db/*|apps/api/scripts/*|apps/api/assets/*|apps/web/src/*|apps/web/test/*|apps/web/docs/*)
+    # in every browser shard, the render typecheck and tests) and again by the post-merge image build.
+    apps/api/src/*|apps/api/db/*|apps/api/scripts/*|apps/api/assets/*|apps/web/src/*|apps/web/test/*|apps/web/docs/*|apps/render/src/*|apps/render/test/*)
       ;;
     # Any other file inside an app (a new top-level file the Dockerfile may not
     # copy, for example) is checked by the image build.
-    apps/api/*|apps/web/*)
+    apps/api/*|apps/web/*|apps/render/*)
       build=true
       ;;
   esac

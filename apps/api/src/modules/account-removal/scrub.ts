@@ -16,6 +16,8 @@ import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
 
 import type { DeletedQueueEntryNotification } from "../queue/notify.js";
 
+import { deleteAuthoredCampaigns } from "./artifacts.js";
+
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
 
 export async function guaranteedMinutesAtRemoval(
@@ -388,11 +390,42 @@ export async function scrubRelationships(
   // Authorship is part of a NOT NULL key, so these reviews are deleted rather than reassigned.
   await client.query(`DELETE FROM applicant_reviews WHERE author_id = $1`, [userId]);
   if (user.is_test_account) {
-    // Fixture visibility derives from author_id, so delete before detaching it.
+    // Fixture visibility derives from the author, so delete before detaching it.
     await client.query(`DELETE FROM announcements WHERE author_id = $1`, [userId]);
+    await deleteAuthoredCampaigns(client, userId);
   } else {
     await client.query(`UPDATE announcements SET author_id = NULL WHERE author_id = $1`, [userId]);
+    await client.query(`UPDATE campaigns SET created_by = NULL WHERE created_by = $1`, [userId]);
   }
+  await client.query(`UPDATE campaign_piece_versions SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
+  await client.query(`UPDATE campaign_assets SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
+  await client.query(`UPDATE campaign_renders SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
+  await client.query(
+    `UPDATE campaign_deliveries SET created_by = NULLIF(created_by, $1),
+            approved_by = NULLIF(approved_by, $1) WHERE created_by = $1 OR approved_by = $1`,
+    [userId],
+  );
+  // Nobody answers for what they scheduled any more, so the worker ends it (#1420).
+  await client.query(
+    `UPDATE campaign_scheduled_sends SET scheduled_by = NULL WHERE scheduled_by = $1`,
+    [userId],
+  );
+  // Sends before recipients: whoever stops a send locks them in that order.
+  await client.query(`UPDATE campaign_sends SET created_by = NULL WHERE created_by = $1`, [userId]);
+  await client.query(
+    `UPDATE campaign_send_recipients SET user_id = NULL, message_key = NULL,
+            provider_message_id = NULL,
+            reason = CASE WHEN status = 'waiting' THEN 'account_closed' ELSE reason END,
+            status = CASE WHEN status = 'waiting' THEN 'left_out' ELSE status END
+      WHERE user_id = $1`,
+    [userId],
+  );
   await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);

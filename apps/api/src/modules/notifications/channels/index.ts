@@ -1,10 +1,14 @@
 import type { Queryable } from "../../../db/pool.js";
+import { emailSenderFor } from "../email-senders.js";
 import { PermanentDispatchError, SupersededDispatchError } from "../errors.js";
 import { QUEUE_CATEGORY } from "../service.js";
 import { type EmailPayload, hasRenderableContent } from "../templates.js";
 import { prepareEmail } from "./email.js";
 import { dispatchInApp } from "./in-app.js";
 import { preparePush } from "./push.js";
+
+/** After this many failures a row is parked as `failed`. */
+export const MAX_ATTEMPTS = 8;
 
 export interface OutboxRow {
   id: number;
@@ -62,6 +66,9 @@ export type Delivery = () => Promise<void>;
 
 export async function prepareDelivery(db: Queryable, row: OutboxRow): Promise<Delivery> {
   const payload = row.payload ?? {};
+  const send = row.channel === "email" && emailSenderFor(payload.template);
+  const isLast = row.attempts + 1 >= MAX_ATTEMPTS;
+  if (send) return () => send(row.user_id, payload, { isLast });
   await assertDeliverable(db, row, payload);
   switch (row.channel) {
     case "in_app":

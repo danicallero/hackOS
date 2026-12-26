@@ -94,10 +94,20 @@ interface RequestedEditionAccess {
   global_admin: boolean;
 }
 
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /** For files a page shows in `<img>` or `<video>`, which cannot send the header (#1420). */
+    takesEditionInQuery?: true;
+  }
+}
+
 function requestedEditionKey(req: FastifyRequest): string | null {
-  const raw = req.headers[EDITION_HEADER];
+  const { takesEditionInQuery } = req.routeOptions.config;
+  const raw =
+    req.headers[EDITION_HEADER] ??
+    (takesEditionInQuery && (req.query as Record<string, string | string[]>).edition);
   const requested = Array.isArray(raw) ? raw[0] : raw;
-  if (requested === undefined || requested === "") return null;
+  if (!requested) return null;
   if (!EDITION_KEY_PATTERN.test(requested)) {
     throw new BadRequestError("Invalid edition", { edition: requested });
   }

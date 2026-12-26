@@ -13,6 +13,11 @@ dispatcher's retry/backoff and dead-letter model. The notification outbox has
 no BullMQ-native retry queue: its durable row state owns retry and parking;
 other event-driven workers are listed separately in `background-workers.md`.
 
+Promotional email is a preference that needs consent. `POST /api/unsubscribe`,
+`POST /api/unsubscribe/undo` and the RFC 8058 `/api/unsubscribe/:token` take the
+signed token of an email link instead of a session. See
+[Promotional email needs consent](../notifications.md#promotional-email-needs-consent-h51-1420).
+
 ## live-activities (#966 · H38, H25, H26, H59, H19, H22)
 
 The device/session registry (`PUT /api/me/live-activities/device`,
