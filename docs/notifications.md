@@ -177,6 +177,47 @@ Signing out of the mobile app removes its token
 `DeviceNotRegistered` receipt does the same for uninstalled apps (see the
 delayed receipt check below).
 
+### Promotional email needs consent (H51, #1420)
+
+`promotional` (`PROMOTIONAL_CATEGORY`) is email from the organizers about news and
+other activities. It is **off until the person turns it on**, at sign-up or in their
+settings: the privacy policy says permission for optional communications is
+requested separately and that accepting the terms is not blanket consent. The
+box of the sign-up form starts empty and is not required, and leaving it empty
+records nothing. A missing row therefore means no. It has no other channel, `notify()`
+sends nothing else for it, and it never touches operational email, whose content
+stays the same and carries no unsubscribe control.
+
+The choice is a `notification_preferences` row like any other, plus the evidence a
+check constraint requires for this category: `decided_at`, `decided_via`
+(`settings`, `sign_up`, `email_link`, `one_click`) and `consented_at`, the last
+time the person gave consent. Each change is audited as
+`promotional_mail.allowed` or `promotional_mail.stopped` on the person's account
+([audit trail](./audit-trail.md)); repeating a choice records nothing. The
+first-run prompt refuses the category. Signing up again with an address that
+already has an account changes nothing.
+Like other preferences, it belongs to the account and not to an edition.
+
+- **Who can get it now:** `promotionalMailRecipients(db, userIds)` in
+  `promotional-consent.ts`: active account, verified address, consent on record.
+  A sender calls it when it freezes its recipients and again before each send.
+- **Unsubscribe link:** `signUnsubscribeToken(userId)` and
+  `unsubscribePageUrl(token)` in `unsubscribe-link.ts`. The token is the account
+  id signed with a key derived for this purpose, so it holds no address and works
+  for nothing else. It does not expire; changing `BETTER_AUTH_SECRET` breaks the
+  links already sent. `/unsubscribe` works signed out and asks for confirmation,
+  because link scanners open every URL in an email.
+- **One click (RFC 8058):** `promotionalMailHeaders(userId)` returns
+  `List-Unsubscribe` and `List-Unsubscribe-Post`. Mail apps send that `POST` to
+  `/api/unsubscribe/:token`; a `GET` only redirects to the page. Mail apps honor
+  the headers only when the DKIM signature covers them.
+- **Undo:** for an hour, the link restores consent that a link withdrew. It never
+  grants consent the person had not given, because an email can
+  be forwarded.
+
+The answers never tell whether an account exists. Limits:
+[rate limiting](./rate-limiting.md).
+
 ### First-run onboarding (H51)
 
 People with event access are asked once which of those three categories they
@@ -327,7 +368,8 @@ details and a delete action with confirmation. Preferences live on
 a checkbox menu for the existing in-app, email and push channels. Queue calls
 remain read-only and always enabled (H51): their row shows "always on" beside
 the label and a lock in the same trailing gutter the menu rows use for their
-caret, so values align down the column. Activity and kind reminders share a
+caret, so values align down the column. Promotional email is a separate section
+with one switch. Activity and kind reminders share a
 separate open section. Its Add reminder action discloses searchable
 activity and activity-kind comboboxes in the section; selecting an option
 subscribes immediately on the existing default channels and leaves them open for

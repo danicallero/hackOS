@@ -15,6 +15,8 @@ export const authClient = createAuthClient({
       user: {
         surname: { type: "string", required: true },
         language: { type: "string", required: false },
+        // H51: read when the account is created; it is not a column of the user.
+        promotionalMail: { type: "boolean", required: false },
       },
     }),
   ],

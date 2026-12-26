@@ -521,7 +521,7 @@ erDiagram
 | Table | One row is | Written by |
 |---|---|---|
 | `notification_outbox` | One message to one person by one channel. The `in_app` rows **are** the inbox | notifications and every module that sends |
-| `notification_preferences` | A channel turned on or off for a category. No row means the default | notifications |
+| `notification_preferences` | A channel turned on or off for a category. No row means the default. For promotional email it is also the proof of consent: when and where the person decided | notifications |
 | `push_tokens` | An app installation that can receive push | notifications |
 | `announcements` | A notice by staff, for screens, people or both | notifications |
 | `announcement_recipients` | A person chosen by hand. No rows, roles or diets means everyone | notifications |

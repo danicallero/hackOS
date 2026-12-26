@@ -1239,6 +1239,9 @@ Table notification_outbox {
 Table notification_preferences {
   category text [not null]
   channel notification_channel [not null]
+  consented_at "timestamp with time zone" [note: 'H51: when the person last gave consent, at sign-up or in their settings; kept after a withdrawal, and an undo restores it.']
+  decided_at "timestamp with time zone" [note: 'H51: last change of a promotional choice; absent for other categories.']
+  decided_via text [note: 'H51: where that change was made: account settings, the sign-up form, the link in an email, the mail app\'s one-click unsubscribe, or a spam complaint.']
   enabled boolean [not null, default: `true`]
   user_id integer [not null]
 

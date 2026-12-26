@@ -20,7 +20,9 @@
       "secondary_email_admin_set": "{actor} puso un segundo correo a {person}",
       "secondary_email_link_requested": "{actor} pidió vincular otro correo",
       "secondary_email_verification_requested": "{actor} pidió verificar otro correo",
-      "secondary_email_verified": "{actor} verificó otro correo"
+      "secondary_email_verified": "{actor} verificó otro correo",
+      "promotional_mail.allowed": "{actor} permitió el correo promocional de {person}",
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -561,7 +563,9 @@
       "user.photo_removed": "{actor} quitó su foto",
       "user.photo_updated": "{actor} cambió su foto",
       "account_removal_cancelled": "{actor} canceló la eliminación de su cuenta",
-      "removal_pin_requested": "{actor} pidió un código para eliminar su cuenta"
+      "removal_pin_requested": "{actor} pidió un código para eliminar su cuenta",
+      "promotional_mail.allowed": "{actor} permitió el correo promocional",
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} cambió la visibilidad de su perfil público"
@@ -960,7 +964,8 @@
     "updated": "Actividades que cambiaron",
     "steps": "Pasos",
     "mode": "Vista",
-    "languages": "Idiomas"
+    "languages": "Idiomas",
+    "promotionalMail": "Correo promocional"
   },
   "values": {
     "draft": "borrador",
