@@ -30,6 +30,7 @@ const settings = (over: Record<string, unknown> = {}) => ({
 const queueSettings = {
   id: 1,
   handoff_buffer_minutes: 5,
+  wish_opens_at: null,
   schedule_start_at: null,
   schedule_end_at: null,
   pre_call_notification_eta_minutes: 10,

@@ -1,4 +1,10 @@
-export { clearQueueGroup, enqueueChallenge, enqueueQueueGroup } from "./generation.js";
+export {
+  clearQueueGroup,
+  enqueueChallenge,
+  enqueueQueueGroup,
+  generateAllQueues,
+  redrawAllQueues,
+} from "./generation.js";
 export {
   cancelEntry,
   disqualify,

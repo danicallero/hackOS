@@ -162,6 +162,16 @@ export const ERROR_REASONS = {
   VERSION_MATCHES_CURRENT: "version_matches_current",
   /** 409: a shared queue has one waiting room capacity, edited on the queue (H46). */
   QUEUE_CAPACITY_SHARED: "queue_capacity_shared",
+  /** 409: the queues changed each time the places were drawn (H29). */
+  QUEUE_DRAW_CHANGED: "queue_draw_changed",
+  /** 409: another operator drew the places again first (H29). */
+  QUEUE_DRAW_REPLACED: "queue_draw_replaced",
+  /** 409: the places are fixed once a team has been called (H29). */
+  QUEUE_DRAW_STARTED: "queue_draw_started",
+  /** 409: the judging places were drawn, so the wish no longer counts (H20). */
+  JUDGING_WISH_CLOSED: "judging_wish_closed",
+  JUDGING_WISH_NOT_OPEN: "judging_wish_not_open",
+  JUDGING_WISH_OPENS_TOO_LATE: "judging_wish_opens_too_late",
   /** 409: the room has no queue to hold teams for (H46). */
   ROOM_WITHOUT_QUEUE: "room_without_queue",
   /** 403: a company cannot change the public content of a visible challenge (H44). */

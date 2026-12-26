@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
@@ -897,9 +898,7 @@ function RecordFieldsGuideline({ complete }: { complete: boolean }) {
           />
         )}
         <Property label={t("designSystemSampleJoined")}>
-          {new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
-            new Date(person.joined),
-          )}
+          {dateFormat(language, { dateStyle: "medium" }).format(new Date(person.joined))}
         </Property>
       </PropertyList>
     </div>
@@ -2276,7 +2275,7 @@ type Talk = (typeof TALKS)[number];
 
 function useTalkDays() {
   const { language } = useLocale();
-  const day = new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric" });
+  const day = dateFormat(language, { weekday: "short", day: "numeric" });
   return DAYS.map(({ key, date }) => ({ key, label: day.format(new Date(date)) }));
 }
 

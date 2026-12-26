@@ -145,10 +145,6 @@ function DatesForm({
   const { t, language } = useLocale();
   const { retry: reloadEventConfig } = useEventConfig();
   const [editing, setEditing] = useState<Editing>(UNEDITED);
-  const rest = useJudgingRest(access.judging);
-  const { saveError, failSave, clearSaveError } = useSaveError(
-    JSON.stringify([editing.edits, rest.draft]),
-  );
   const [pending, setPending] = useState(false);
   const countdownId = useId();
   const anchor = useRef<{ key: MomentKey; top: number } | null>(null);
@@ -156,6 +152,14 @@ function DatesForm({
   const moments = editableMoments(saved, access);
   const stored = savedValues(saved, access);
   const values = withEdits(stored, editing.edits);
+  const rest = useJudgingRest({
+    enabled: access.judging,
+    timezone: saved.timezone,
+    judgingStartsAt: values.judgingStartsAt,
+  });
+  const { saveError, failSave, clearSaveError } = useSaveError(
+    JSON.stringify([editing.edits, rest.draft]),
+  );
   const placed = editing.open === null ? values : withEdits(stored, editing.placed);
   const settled = withEdits(stored, editing.settled);
   const issues = dateIssues(moments, settled, saved, Date.now());
@@ -272,10 +276,18 @@ function DatesForm({
       { dirty: datesDirty, save: saveDates, error: t("couldNotSaveDates") },
       { ...rest.part, error: t(rest.part.saveErrorKey) },
     ].filter((part) => part.dirty);
-    const results = await Promise.allSettled(saves.map((part) => part.save()));
-    const failures = results.flatMap((result, index) =>
-      result.status === "rejected" ? [apiErrorText(result.reason, t, saves[index].error)] : [],
-    );
+    // H20: teams must be able to choose before the judging starts, also between the two saves.
+    const startsEarlier =
+      values.judgingStartsAt !== "" && values.judgingStartsAt < stored.judgingStartsAt;
+    if (startsEarlier) saves.reverse();
+    const failures: string[] = [];
+    for (const part of saves) {
+      try {
+        await part.save();
+      } catch (cause) {
+        failures.push(apiErrorText(cause, t, part.error));
+      }
+    }
     if (failures.length === 0) {
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("datesSettingsTitle") });

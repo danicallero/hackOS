@@ -7,6 +7,8 @@
  * `<input type="datetime-local">` uses.
  */
 
+import { dateFormat, intlLocales } from "@hackos/shared/intl";
+
 const WALL_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
 
 export interface ZonedParts {
@@ -128,7 +130,7 @@ export function formatDateRangeInZone(
 ): string {
   const from = start ? new Date(start) : null;
   if (!from || Number.isNaN(from.getTime())) return "";
-  const format = new Intl.DateTimeFormat(dateLocales(locale), {
+  const format = dateFormat(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -136,12 +138,6 @@ export function formatDateRangeInZone(
   });
   const to = end ? new Date(end) : null;
   return to && to > from ? format.formatRange(from, to) : format.format(from);
-}
-
-/** Chromium ships no Galician date data and would fall back to the browser's own language. */
-export function dateLocales(locale: string | undefined): string[] | undefined {
-  if (!locale) return undefined;
-  return locale.startsWith("gl") ? [locale, "es-ES"] : [locale];
 }
 
 export function formatInZone(
@@ -153,7 +149,7 @@ export function formatInZone(
   if (value === null || value === undefined || value === "") return "";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(dateLocales(locale), { ...options, timeZone }).format(date);
+  return dateFormat(locale, { ...options, timeZone }).format(date);
 }
 
 export function zoneAbbreviation(
@@ -162,7 +158,7 @@ export function zoneAbbreviation(
   at: number = Date.now(),
 ): string {
   try {
-    const part = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" })
+    const part = new Intl.DateTimeFormat(intlLocales(locale), { timeZone, timeZoneName: "short" })
       .formatToParts(new Date(at))
       .find((p) => p.type === "timeZoneName");
     return part?.value ?? "";
