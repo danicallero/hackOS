@@ -25,6 +25,7 @@ jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) 
 jest.mock("@/components/navigation", () => ({
   helpSheetOptions: {},
   useTabStackScreenOptions: () => ({}),
+  titledPageOptions: () => ({}),
   transparentDetailHeaderOptions: {},
 }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => false }));

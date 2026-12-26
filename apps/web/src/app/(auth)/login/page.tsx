@@ -162,7 +162,7 @@ function LoginInner() {
           <Alert onDismiss={dismissRemovalProgress}>
             <p>
               {removalProgress.status === "pending_exit"
-                ? t("accountRemovalPendingExit")
+                ? t("accountRemovalPending")
                 : removalProgress.status === "device_cleanup_pending"
                   ? t("accountRemovalDeviceCleanupPending")
                   : t("accountRemovalPending")}

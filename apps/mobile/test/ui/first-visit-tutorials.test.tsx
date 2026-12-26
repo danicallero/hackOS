@@ -3,7 +3,7 @@ import { act, renderHook, screen, userEvent } from "@testing-library/react-nativ
 jest.mock("expo-router", () => ({ Link: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), getCurrentSessionCookie: () => "" }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => true }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 const mockSeenFlags = new Map<string, string>();

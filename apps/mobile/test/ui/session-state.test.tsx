@@ -97,6 +97,15 @@ describe("session recovery sign-out fallback", () => {
     expect(mockReplace).toHaveBeenCalledWith("/(auth)/sign-in");
   });
 
+  it("tries the session again from Retry (H4)", async () => {
+    const onRetry = jest.fn();
+    await renderMobile(
+      <SessionState loading={false} error={new TypeError("offline")} onRetry={onRetry} />,
+    );
+    fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the way back to sign in when a refusal hides Retry (H4)", async () => {
     await renderMobile(
       <SessionState loading={false} error={new ApiError("", 403)} onRetry={jest.fn()} />,

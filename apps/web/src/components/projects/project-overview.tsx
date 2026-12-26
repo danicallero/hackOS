@@ -93,6 +93,7 @@ export function ProjectRecord({
   if (gallery) omitted.push(gallery.fieldKey);
   return (
     <RecordLayout
+      startsWithText
       wide
       backdrop={{ ambient }}
       header={header}

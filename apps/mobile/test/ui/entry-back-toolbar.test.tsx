@@ -14,7 +14,7 @@ jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => 
 jest.mock("@/theme/colors", () => ({ colors: { label: "#000000" } }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: () => "Back" }) }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 
 import { EntryBackToolbar } from "@/components/header-back-button";
 
