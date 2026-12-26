@@ -1993,6 +1993,7 @@
   "auditEventProfileUpdate": "Profile edited",
   "auditEventPromotionalMailAllowed": "Promotional email allowed",
   "auditEventPromotionalMailStopped": "Promotional email stopped",
+  "auditEventPromotionalMailAddressFailed": "Promotional email stopped: the address does not work",
   "auditEventPropose": "Library entry proposed",
   "auditEventPublicProfileModerated": "Public profile moderated",
   "auditEventPublicProfileUpdated": "Public profile edited",

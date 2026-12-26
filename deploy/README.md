@@ -217,6 +217,10 @@ requiere autenticación. Las
 claves de firma de Apple/Google son opcionales, pero cada bloque configurado
 debe estar completo. `check-env.sh` no imprime valores secretos.
 
+`MAIL_SES_EVENTS_TOPIC_ARN` es opcional y necesita `MAIL_SES_CONFIGURATION_SET`: con él, hackOS
+recibe de Amazon SES las entregas, los rebotes y las quejas. Ver
+[email-ses](../docs/email-ses.md#9-resultados-de-las-campañas).
+
 La integración con GitHub es opcional: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`,
 `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY_PEM`
 (PEM o su base64) y `GITHUB_WEBHOOK_SECRET` se configuran juntas (los tres
@@ -301,14 +305,14 @@ contenedor.
 | `minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BROWSER=off` |
 | `minio-init` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` |
 | `migrate` | `NODE_ENV`, `DATABASE_URL`, `BETTER_AUTH_SECRET` |
-| `api` | base de datos, Valkey, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities (APNs), traducción, SSE, drenaje al desplegar, admisión (`REQUEST_ADMISSION_MAX_HOLD_MS`, `REQUEST_ADMISSION_MAX_WAIT_MS`, `REQUEST_ADMISSION_MAX_CONCURRENT`), rate limits, fixtures API-only y `RENDER_WORKER_URL`/`RENDER_SECRET` |
+| `api` | base de datos, Valkey, auth, URLs públicas, remitente del correo, `MAIL_SES_EVENTS_TOPIC_ARN`, almacenamiento, Wallet, Live Activities (APNs), traducción, SSE, drenaje al desplegar, admisión (`REQUEST_ADMISSION_MAX_HOLD_MS`, `REQUEST_ADMISSION_MAX_WAIT_MS`, `REQUEST_ADMISSION_MAX_CONCURRENT`), rate limits, fixtures API-only y `RENDER_WORKER_URL`/`RENDER_SECRET` |
 | `worker` | base de datos, Valkey, `SSE_NAMESPACE`, auth/URLs necesarias para enlaces, almacenamiento, correo, Wallet, Live Activities (APNs), `RENDER_WORKER_URL`/`RENDER_SECRET` y tuning del worker |
 | `web` | sólo `API_DOMAIN`, `WEB_DOMAIN` y la configuración pública `ANDROID_APP_CERT_SHA256` |
 | `proxy` | sólo su configuración de Caddy, con `PROXY_TRUSTED_PROXIES` |
 | `render` | only `RENDER_SECRET` and `RENDER_TIMEOUT_SECONDS` |
 
 En particular, `web` nunca recibe secretos; `api` sólo recibe el remitente del
-correo (`MAIL_FROM_*`, `MAIL_AUTH_FROM_*`), nunca las credenciales SMTP; y `migrate` no recibe Valkey, S3, correo ni Wallet.
+correo (`MAIL_FROM_*`, `MAIL_AUTH_FROM_*`) y el tema de SNS que le cuenta qué pasó con él (`MAIL_SES_EVENTS_TOPIC_ARN`, no es secreto), nunca las credenciales SMTP; y `migrate` no recibe Valkey, S3, correo ni Wallet.
 
 ## Imágenes y límites
 

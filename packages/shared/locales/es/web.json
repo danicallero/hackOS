@@ -1993,6 +1993,7 @@
   "auditEventProfileUpdate": "Perfil editado",
   "auditEventPromotionalMailAllowed": "Correo promocional permitido",
   "auditEventPromotionalMailStopped": "Correo promocional desactivado",
+  "auditEventPromotionalMailAddressFailed": "Correo promocional parado: la dirección no funciona",
   "auditEventPropose": "Entrada de biblioteca propuesta",
   "auditEventPublicProfileModerated": "Perfil público moderado",
   "auditEventPublicProfileUpdated": "Perfil público editado",

@@ -7,6 +7,9 @@ import type { MailMessage } from "../../src/modules/notifications/channels/email
 type SentMail = Omit<MailMessage, "from"> & { from: string; headers: Record<string, string> };
 type Outgoing = SentMail & { onHandover?: () => void };
 
+/** What the relay answers to the message in that position of `sent`, in the form of Amazon SES. */
+export const sesIdOf = (position: number) => `0107019b-${position}-000000`;
+
 /**
  * Takes the place of the relay: nothing leaves the process. `fail` breaks the next send, `drop`
  * makes the relay take the message and never answer, and `hold` runs while it has it.
@@ -23,6 +26,7 @@ export function fakeRelay() {
     if (!failure || failure.isTaken) onHandover?.();
     if (failure) throw failure.error;
     sent.push(message);
+    return { response: `250 Ok ${sesIdOf(sent.length - 1)}` };
   };
   beforeEach(() => {
     sent.length = 0;

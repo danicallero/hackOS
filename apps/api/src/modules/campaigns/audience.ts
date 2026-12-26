@@ -18,7 +18,10 @@ import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { maskStatus } from "../applications/application-reads.js";
 import { RESPONSE_STATUSES } from "../applications/response-list-query.js";
 import { listAudienceRoles } from "../logistics/schedule.js";
-import { promotionalConsentSql } from "../notifications/promotional-consent.js";
+import {
+  promotionalAddressFailedSql,
+  promotionalConsentSql,
+} from "../notifications/promotional-consent.js";
 import { getCampaign } from "./service.js";
 
 export interface CampaignAudienceRecipient {
@@ -66,6 +69,7 @@ const leftOutSql = (synthetic: "$2" | "$3") => `CASE
     WHEN u.is_test_account <> ${synthetic} THEN 'review_account'
     WHEN NOT (${liveUserSql()}) THEN 'account_closed'
     WHEN NOT u.email_verified THEN 'no_verified_address'
+    WHEN ${promotionalAddressFailedSql()} THEN 'address_bounced'
     WHEN NOT ${promotionalConsentSql()} THEN 'no_consent'
   END`;
 
@@ -308,6 +312,7 @@ export async function countCampaignAudience(
       review_account: range(counts.review_account),
       account_closed: range(counts.account_closed),
       no_verified_address: range(counts.no_verified_address),
+      address_bounced: range(counts.address_bounced),
       no_consent: range(counts.no_consent),
       duplicate_address: range(counts.duplicate_address),
     },

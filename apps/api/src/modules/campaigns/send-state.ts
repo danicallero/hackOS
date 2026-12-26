@@ -8,6 +8,7 @@ import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinPerson, presentAuthor } from "./author.js";
+import { readSendResults } from "./delivery-results.js";
 
 /**
  * #1420: where the send of a delivery is. Locks are always taken in the order account, send,
@@ -81,6 +82,7 @@ export async function readSend(db: Queryable, deliveryId: number): Promise<Campa
     accepted: inStatus("accepted"),
     unconfirmed: inStatus("unconfirmed"),
     failed: inStatus("failed"),
+    results: await readSendResults(db, send.id),
     leftOut,
   };
 }

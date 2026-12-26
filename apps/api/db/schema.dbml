@@ -606,7 +606,10 @@ Table campaign_scheduled_sends {
 Table campaign_send_recipients {
   event_key text [not null, default: `current_edition()`]
   id bigint [pk, increment, not null]
+  message_key uuid [default: `gen_random_uuid()`]
+  provider_message_id text
   reason text
+  result text
   send_id integer [not null]
   status text [not null, default: `'waiting'::text`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1359,11 +1362,12 @@ Table notification_outbox {
 }
 
 Table notification_preferences {
+  address_failed_at "timestamp with time zone" [note: 'H51: when the current address of the account bounced for good; no promotional email goes to it. Cleared when the address changes.']
   category text [not null]
   channel notification_channel [not null]
   consented_at "timestamp with time zone" [note: 'H51: when the person last gave consent in their settings; kept after a withdrawal, and an undo restores it.']
   decided_at "timestamp with time zone" [note: 'H51: last change of a promotional choice; absent for other categories.']
-  decided_via text [note: 'H51: where that change was made: account settings, the link in an email, or the mail app\'s one-click unsubscribe.']
+  decided_via text [note: 'H51: where that change was made: account settings, the link in an email, the mail app\'s one-click unsubscribe, or a spam complaint.']
   enabled boolean [not null, default: `true`]
   user_id integer [not null]
 
