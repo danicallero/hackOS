@@ -37,10 +37,12 @@ import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
-import { formatDeviceClock } from "@/lib/clock-options";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -108,6 +110,15 @@ interface HistoryRow {
   actor_surname: string | null;
 }
 
+const DATE_TIME: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  month: "numeric",
+  second: "2-digit",
+  year: "numeric",
+};
+
 const QUEUE_STAGE_RANK: Record<string, number> = {
   presenting: 0,
   in_room: 1,
@@ -152,7 +163,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
 /** H21 */
-function useMemberCandidateSearch(enabled = true) {
+function useMemberCandidateSearch() {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -176,7 +187,7 @@ function useMemberCandidateSearch(enabled = true) {
         setCandidates(result.users);
         setSearched(true);
       } catch (cause) {
-        setError(cause instanceof Error ? cause : new Error(String(cause)));
+        setError(toError(cause));
       } finally {
         setLoading(false);
       }
@@ -185,7 +196,6 @@ function useMemberCandidateSearch(enabled = true) {
   );
 
   useEffect(() => {
-    if (!enabled) return;
     const q = query.trim();
     if (q.length < 2) {
       setCandidates([]);
@@ -196,7 +206,7 @@ function useMemberCandidateSearch(enabled = true) {
       void search(q);
     }, 250);
     return () => clearTimeout(handle);
-  }, [search, query, enabled]);
+  }, [search, query]);
 
   return {
     query,
@@ -274,10 +284,10 @@ export function TeamOperationsScreen() {
         const idx = shared.findIndex((qc) => Number(qc.id) === targetChallengeId);
         setSelectedQueueIndex(idx >= 0 ? idx : 0);
       } catch (cause) {
-        setError(cause instanceof Error ? cause : new Error(String(cause)));
+        setError(toError(cause));
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
       setLoadState((current) => (current === "ready" ? current : "error"));
     }
   }, [entryId, roomId]);
@@ -296,10 +306,7 @@ export function TeamOperationsScreen() {
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/members`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ userId }),
+          ...jsonBody({ userId }),
         });
         memberSearch.setQuery("");
         memberSearch.setCandidates([]);
@@ -367,8 +374,7 @@ export function TeamOperationsScreen() {
       const rows = await apiFetch<HistoryRow[]>(`/api/queue/entries/${qc.entry_id}/history`);
       if (request === historyRequest.current) setSelectedEntryHistory(rows);
     } catch (cause) {
-      if (request === historyRequest.current)
-        setHistoryError(cause instanceof Error ? cause : new Error(String(cause)));
+      if (request === historyRequest.current) setHistoryError(toError(cause));
     } finally {
       if (request === historyRequest.current) setTabLoading(false);
     }
@@ -399,7 +405,7 @@ export function TeamOperationsScreen() {
           })),
       );
     } catch (cause) {
-      setChallengeError(cause instanceof Error ? cause : new Error(String(cause)));
+      setChallengeError(toError(cause));
     } finally {
       setAvailableChallengesLoading(false);
     }
@@ -417,10 +423,7 @@ export function TeamOperationsScreen() {
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/challenges`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ challengeId }),
+          ...jsonBody({ challengeId }),
         });
         await load();
         closeAddChallenge();
@@ -591,9 +594,6 @@ export function TeamOperationsScreen() {
             <View style={{ gap: 8, padding: 16 }}>
               <Text style={{ ...type.subhead, color: colors.label, fontWeight: "600" }}>
                 {t("teamDetailAddMember")}
-              </Text>
-              <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
-                {t("teamDetailAddMemberHint")}
               </Text>
               <SearchField
                 disabled={memberMutation !== null || memberSearch.loading}
@@ -989,6 +989,7 @@ function QueueDetailView({
   t: ReturnType<typeof useLocale>["t"];
 }) {
   const { language } = useLocale();
+  const eventZone = useEventTimeZone();
   return (
     <>
       <Section>
@@ -1093,7 +1094,7 @@ function QueueDetailView({
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
                     {[
                       [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
-                      formatDeviceClock(row.created_at, language),
+                      formatEventTime(row.created_at, language, DATE_TIME, eventZone),
                     ]
                       .filter(Boolean)
                       .join(", ")}

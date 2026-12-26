@@ -31,6 +31,7 @@ import { advanceQrScanCandidate, type QrScanCandidate } from "@/lib/qr-scan-stab
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { scannerCameraControls } from "@/lib/scanner-camera-controls";
 import { useSideRegion } from "@/lib/side-region";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
@@ -223,7 +224,7 @@ function CameraPreview({
     setPermissionError(null);
     void Promise.resolve(requestPermission()).catch((cause) => {
       permissionRequestStarted.current = false;
-      setPermissionError(cause instanceof Error ? cause : new Error(String(cause)));
+      setPermissionError(toError(cause));
     });
   }, [requestPermission]);
   const frameSize = scanFrameSize(width, height);
@@ -401,9 +402,7 @@ function CameraPreview({
             variant={canAskAgain ? "plain" : "filled"}
             label={t("mobileSurfaceOpenSettings")}
             onPress={() =>
-              void Linking.openSettings().catch((cause) =>
-                setPermissionError(cause instanceof Error ? cause : new Error(String(cause))),
-              )
+              void Linking.openSettings().catch((cause) => setPermissionError(toError(cause)))
             }
             style={PERMISSION_ACTION}
           />

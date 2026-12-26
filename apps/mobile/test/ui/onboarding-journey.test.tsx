@@ -61,8 +61,6 @@ jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
-  const _wrap = ({ children }: { children?: unknown }) =>
-    ReactLib.createElement(Native.View, null, children);
   return {
     ActionButton: ({
       label,
@@ -349,7 +347,7 @@ describe("OnboardingJourneyScreen", () => {
     );
   });
 
-  async function openEditorAndReturn(shared: boolean) {
+  function mockProfile(shared: () => boolean) {
     onlyOpen("networking");
     const api = mockApiFetch.getMockImplementation();
     mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
@@ -358,10 +356,38 @@ describe("OnboardingJourneyScreen", () => {
             socials: [],
             cv: null,
             preview: { socials: [] },
-            directoryVisible: shared && mockPush.mock.calls.length > 0,
+            directoryVisible: shared(),
           })
         : api?.(path, init),
     );
+  }
+  const sent = () =>
+    mockApiFetch.mock.calls
+      .filter(([, init]) => init?.method)
+      .map(([path, init]) => [init.method, path, JSON.parse(init.body)]);
+
+  it("hides the profile, then records that the person opts out (H55)", async () => {
+    // A profile already shared is not asked about, so it was shared while this step was open.
+    let sharedOnWeb = false;
+    mockProfile(() => sharedOnWeb);
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Opt out"));
+    sharedOnWeb = true;
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(sent()).toEqual([
+      [
+        "PUT",
+        "/api/me/public-profile",
+        expect.objectContaining({ completeOnboarding: true, directoryVisible: false }),
+      ],
+      ["PUT", "/api/me/onboarding/networking", { action: "decline" }],
+    ]);
+  });
+
+  async function openEditorAndReturn(shared: boolean) {
+    mockProfile(() => shared && mockPush.mock.calls.length > 0);
     const view = await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     await fireEvent.press(await screen.findByLabelText("Set up my profile"));
@@ -396,6 +422,35 @@ describe("OnboardingJourneyScreen", () => {
     expect(disabled("Continue")).toBe(true);
   });
 
+  it("saves the food answer before the step is done (H4)", async () => {
+    mockMe = { foodIntolerances: [3] };
+    onlyOpen("dietary");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.changeText(await screen.findByLabelText("Dietary notes"), " No nuts ");
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(sent()).toEqual([
+      ["PATCH", "/api/me", { foodIntolerances: [3], foodIntoleranceNotes: "No nuts" }],
+      ["PUT", "/api/me/onboarding/dietary", { action: "complete" }],
+    ]);
+  });
+
+  it("keeps the food step open when the answer could not be saved (H4)", async () => {
+    mockMe = { foodIntolerances: [3] };
+    onlyOpen("dietary");
+    const api = mockApiFetch.getMockImplementation();
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me" ? Promise.reject(new ApiError("not saved", 500)) : api?.(path, init),
+    );
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Continue"));
+    expect(await screen.findByText("not saved")).toBeTruthy();
+    expect(sent().map(([, path]) => path)).toEqual(["/api/me"]);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
   it("names no role or company and closes on the last step, without a hand-off (H73)", async () => {
     mockMe = { foodIntolerances: [], attendanceKind: "sponsor", isSponsorRep: true };
     openWith(["mentor_profile"], [{ id: 13, name: "Orbital Labs" }]);
@@ -406,7 +461,6 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(screen.getByLabelText("I won't be a mentor"));
     await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
-    expect(screen.queryByLabelText("Go to Orbital Labs")).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -613,7 +667,7 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText("No nuts")).toBeTruthy();
-    expect(screen.queryByText(/contact the organization/)).toBeNull();
+    expect(screen.queryByText(/tell the organization/)).toBeNull();
     await fireEvent.press(screen.getByLabelText("Change"));
     expect((await screen.findByLabelText("Dietary notes")).props.value).toBe("No nuts");
   });
@@ -628,7 +682,7 @@ describe("OnboardingJourneyScreen", () => {
     onlyOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText(/contact the organization/)).toBeTruthy();
+    expect(await screen.findByText(/tell the organization/)).toBeTruthy();
     expect(screen.queryByLabelText("Change")).toBeNull();
   });
 

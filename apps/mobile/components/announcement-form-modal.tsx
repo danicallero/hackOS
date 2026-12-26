@@ -30,6 +30,7 @@ import {
   fetchFoodIntolerances,
 } from "@/lib/announcements-admin";
 import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 import { fetchTranslationAvailability, type ReviewedText, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
@@ -172,8 +173,7 @@ export function AnnouncementFormModal({
         setTargetingError(null);
       })
       .catch((cause) => {
-        if (!cancelled)
-          setTargetingError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (!cancelled) setTargetingError(toError(cause));
       })
       .finally(() => {
         if (!cancelled) setTargetingLoading(false);
@@ -436,9 +436,9 @@ export function AnnouncementFormModal({
           ))}
         </FormModalTranslationsDisclosure>
 
-        <Section title={t("announcementScreenPlacementLabel")}>
+        <Section title={t("announcementScreenPlacement")}>
           <MenuView
-            accessibilityLabel={`${t("announcementScreenPlacementLabel")}, ${placementLabel(values.screenPlacement, t)}`}
+            accessibilityLabel={`${t("announcementScreenPlacement")}, ${placementLabel(values.screenPlacement, t)}`}
             actions={ANNOUNCEMENT_SCREEN_PLACEMENTS.map((placement) => ({
               id: placement,
               title: placementLabel(placement, t),
@@ -631,11 +631,7 @@ export function AnnouncementFormModal({
 
         <Section title={t("announcementSendAtLabel")}>
           <ToggleRow
-            label={
-              values.screenPlacement === "none"
-                ? t("announcementScheduleSendLabel")
-                : t("announcementScheduleVisibleFromLabel")
-            }
+            label={t("announcementScheduleSendLabel")}
             value={scheduledSend}
             onChange={(next) => {
               setScheduledSend(next);
@@ -687,17 +683,7 @@ export function AnnouncementFormModal({
               </View>
             ) : null}
           </Section>
-        ) : (
-          <Text
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.footnote.fontSize,
-              paddingHorizontal: 16,
-            }}
-          >
-            {t("announcementNotifyOnlyHint")}
-          </Text>
-        )}
+        ) : null}
 
         {error ? (
           <Text

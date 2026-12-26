@@ -4,7 +4,6 @@ import { NativeHeaderHeightMeasuredContext } from "expo-router/build/react-navig
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import {
   createContext,
-  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -21,11 +20,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import {
-  GestureDetector,
-  type NativeGesture,
-  useNativeGesture,
-} from "react-native-gesture-handler";
+import { useNativeGesture } from "react-native-gesture-handler";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import type { HeaderAction } from "@/components/header-actions";
@@ -51,6 +46,7 @@ import {
   TimelineRail,
 } from "@/components/schedule-timeline";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
+import { ScrollGestureBoundary } from "@/components/scroll-gesture-boundary";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { useSwipeRowActions } from "@/components/swipe-action-row";
@@ -85,6 +81,7 @@ import { showFailure } from "@/lib/show-failure";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
 import { canManageSchedule, canScanActivities } from "@/lib/tabs";
 import { timeColumnWidth } from "@/lib/time-column";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
@@ -127,19 +124,6 @@ function PaneBarHeight({ onChange }: { onChange: (height: number) => void }) {
     if (measured) onChange(height);
   }, [height, measured, onChange]);
   return null;
-}
-
-function ScheduleScrollGestureBoundary({
-  enabled,
-  gesture,
-  children,
-}: {
-  enabled: boolean;
-  gesture: NativeGesture;
-  children: ReactNode;
-}) {
-  if (!enabled) return <>{children}</>;
-  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
 /** `query` is already trimmed and lowercased by the caller. */
@@ -464,7 +448,7 @@ export default function ScheduleScreen() {
   }, [router]);
 
   function confirmDelete(item: ScheduleItem) {
-    alert(t("scheduleDeleteConfirmTitle"), t("scheduleDeleteConfirmMessage"), [
+    alert(t("scheduleDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("scheduleDelete"),
@@ -680,7 +664,7 @@ export default function ScheduleScreen() {
             >
               {(page) =>
                 listReady ? (
-                  <ScheduleScrollGestureBoundary
+                  <ScrollGestureBoundary
                     enabled={scheduleScrollGuardEnabled}
                     gesture={scheduleScrollGesture}
                   >
@@ -866,7 +850,7 @@ export default function ScheduleScreen() {
                         )
                       }
                     />
-                  </ScheduleScrollGestureBoundary>
+                  </ScrollGestureBoundary>
                 ) : null
               }
             </TitledPage>
@@ -931,7 +915,7 @@ function AdminScheduleFormLoader({
         if (!cancelled) setItem(match);
       })
       .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (!cancelled) setError(toError(cause));
       });
     return () => {
       cancelled = true;

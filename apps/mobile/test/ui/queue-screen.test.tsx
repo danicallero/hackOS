@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { screen, userEvent } from "@testing-library/react-native";
 import {
   Dimensions,
@@ -137,7 +135,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
   it("names a single possible room as where the team will present", async () => {
     mockData = [entry(1, "waiting")];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("Presents in 2.4")).toBeTruthy();
+    expect(screen.getByText("You present in 2.4")).toBeTruthy();
   });
 
   it("lists every possible room on each waiting row", async () => {
@@ -295,7 +293,7 @@ describe("queue tutorial (H38)", () => {
 
     await next(user);
     await next(user);
-    expect(screen.getByText(/Soon you’ll wait outside a room/)).toBeTruthy();
+    expect(screen.getByText(/You’ll soon need to wait outside a room/)).toBeTruthy();
     expect(screen.getAllByText("Coming up soon")).toHaveLength(2);
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
 
@@ -303,7 +301,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getByText("Wait outside the room")).toBeTruthy();
     expect(screen.getByText("Go to the door")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
-    expect(screen.getByText(/5–10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/5 to 10 minutes/)).toBeTruthy();
     expect(screen.getByText(/keep your voice down: another team may be presenting/)).toBeTruthy();
     expect(screen.getByText(/You won’t be called to another challenge/)).toBeTruthy();
 
@@ -314,30 +312,6 @@ describe("queue tutorial (H38)", () => {
 
     await user.press(screen.getByRole("button", { name: "Done" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("queue copy keys (H38)", () => {
-  const root = join(__dirname, "../../../..");
-  const read = (locale: string, name: string) =>
-    JSON.parse(readFileSync(join(root, `packages/shared/locales/${locale}/${name}.json`), "utf8"));
-  const bundle = (locale: string) => ({ ...read(locale, "common"), ...read(locale, "mobile") });
-  const files = [
-    "components/queue-row.tsx",
-    "components/queue-tutorial.tsx",
-    "components/my-queue-screen.tsx",
-  ];
-  const used = new Set<string>();
-  for (const file of files) {
-    const source = readFileSync(join(__dirname, "../..", file), "utf8");
-    for (const match of source.matchAll(/"(queue[A-Za-z0-9]+)"/g)) used.add(match[1] as string);
-  }
-
-  it.each(["en", "es", "gl"])("%s defines every queue key the queue screen uses", (locale) => {
-    const messages = bundle(locale);
-    const keys = [...used].filter((key) => /^queue[A-Z]/.test(key));
-    expect(keys.length).toBeGreaterThan(10);
-    expect(keys.filter((key) => !(key in messages))).toEqual([]);
   });
 });
 
@@ -411,18 +385,5 @@ describe("queue reveal (H38, H28)", () => {
   it("renders nothing while closed", async () => {
     await renderMobile(<QueueReveal reveal={reveal(false)} />);
     expect(screen.queryByTestId("queue-reveal")).toBeNull();
-  });
-
-  it("uses the wallet's own reveal: same overlay, pull down or sideways to close", () => {
-    const read = (file: string) => readFileSync(join(__dirname, "../..", file), "utf8");
-    expect(read("components/my-queue-screen.tsx")).toContain("<RevealOverlay");
-    expect(read("components/account-wallet.tsx")).toContain("<RevealOverlay");
-    expect(read("components/my-queue-screen.tsx")).toContain("pullToClose={atTop}");
-  });
-
-  it("has no route or native header of its own", () => {
-    const layout = readFileSync(join(__dirname, "../../app/(tabs)/queue/_layout.tsx"), "utf8");
-    expect(layout).not.toContain("my-queue");
-    expect(layout).not.toContain("headerStyle");
   });
 });

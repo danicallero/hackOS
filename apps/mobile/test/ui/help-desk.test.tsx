@@ -1,3 +1,4 @@
+import mockCommonEn from "@hackos/shared/locales/en/common.json";
 import mockhelpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
@@ -71,14 +72,14 @@ jest.mock("@/lib/me-context", () => ({
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string, params: Record<string, string> = {}) =>
-      (
-        ({ ...mockhelpDeskEn, cancel: "Cancel" })[key as keyof typeof mockhelpDeskEn] ?? key
-      ).replace(/\{(\w+)\}/g, (_: string, name: string) => params[name] ?? ""),
+      ((({ ...mockCommonEn, ...mockhelpDeskEn }) as Record<string, string>)[key] ?? key).replace(
+        /\{(\w+)\}/g,
+        (_: string, name: string) => params[name] ?? "",
+      ),
   }),
 }));
-jest.mock("@/lib/help-desk", () => ({
-  ...jest.requireActual("@/lib/help-desk"),
-  helpMutation: (...args: unknown[]) => mockMutate(...args),
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockMutate(...args),
 }));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -466,7 +467,7 @@ it("uses server-provided action permissions and displays team meeting instructio
   await render(<HelpRequestScreen />);
   expect(screen.queryByLabelText(mockhelpDeskEn.helpOnWay)).toBeNull();
   expect(screen.getByText(/Meet at Mentor corner/)).toBeTruthy();
-  expect(screen.getByLabelText(mockhelpDeskEn.confirm)).toBeTruthy();
+  expect(screen.getByLabelText(mockCommonEn.confirm)).toBeTruthy();
 });
 it("only resolves a help request after confirmation (H66)", async () => {
   mockRequest = {
@@ -478,7 +479,7 @@ it("only resolves a help request after confirmation (H66)", async () => {
   await render(<HelpRequestScreen />);
 
   expect(mockMutate).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.confirm));
+  await fireEvent.press(screen.getByLabelText(mockCommonEn.confirm));
   expect(mockMutate).toHaveBeenCalledWith("/api/helpdesk/requests/41/resolve", undefined);
 });
 it("collapses equal claimed and resolved moments and gives the meeting its own section (H64)", async () => {
@@ -528,7 +529,7 @@ it("blocks sending while the help desk is closed and says so (H64)", async () =>
     data: { open: false, nextChangeAt: null, windows: [], configured: true },
   };
   await render(<NewHelpRequestScreen />);
-  expect(screen.getByText(mockhelpDeskEn.helpClosed)).toBeTruthy();
+  expect(screen.getByText(mockCommonEn.helpDeskClosed)).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("What do you need?"), "Need help");
   await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 5");
   await fireEvent.press(screen.getByLabelText("Send request"));

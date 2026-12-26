@@ -241,7 +241,7 @@ function TableStates() {
           skeletonMeta
           error={
             failed
-              ? { title: t("couldNotLoadPeople"), cause: UNAVAILABLE, onRetry: retry }
+              ? { title: t("couldNotLoadDirectory"), cause: UNAVAILABLE, onRetry: retry }
               : undefined
           }
         />

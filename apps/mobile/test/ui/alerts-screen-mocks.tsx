@@ -123,7 +123,6 @@ jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => {
   const copy: Record<string, string> = {
     close: "Close",
-    notificationsEmptyHint: "Nothing here",
     notificationsMessages: "Messages",
     notificationsNoUnread: "No unread notifications",
     notificationsPreferences: "Preferences",

@@ -18,10 +18,12 @@ import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -60,7 +62,7 @@ export function StandDetailScreen() {
       setMissing(found === null);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(toError(err));
     }
   }, [allowed, enterpriseId]);
 
@@ -80,16 +82,13 @@ export function StandDetailScreen() {
     try {
       await apiFetch(`/api/enterprises/${stand.enterpriseId}/stand-scannable`, {
         method: "PUT",
-        headers: {
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ scannable }),
+        ...jsonBody({ scannable }),
       });
       void haptic("light");
     } catch (err) {
       setStand((current) => (current ? { ...current, scannable: previous } : current));
       void haptic("error");
-      showFailure(err, apiErrorText(err, t, t("standsScannableFailed")));
+      showFailure(err, apiErrorText(err, t, t("standCouldNotUpdateScannable")));
     } finally {
       setScanBusy(false);
     }
@@ -115,7 +114,7 @@ export function StandDetailScreen() {
       );
     } catch (err) {
       void haptic("error");
-      showFailure(err, apiErrorText(err, t, t("standsRemoveTagFailed")), () => void remove(tag));
+      showFailure(err, apiErrorText(err, t, t("standTagCouldNotRemove")), () => void remove(tag));
     } finally {
       setRemoving((current) => {
         const next = new Set(current);
@@ -129,7 +128,7 @@ export function StandDetailScreen() {
     alert(
       t("standsRemoveTagConfirm"),
       // Only a QR has a consequence beyond this screen: its printed copies.
-      tag.kind === "qr" ? t("standsRemoveQrDetail") : undefined,
+      tag.kind === "qr" ? t("standTagRemoveQrDesc") : undefined,
       [
         { text: t("cancel"), style: "cancel" },
         { text: t("remove"), style: "destructive", onPress: () => void remove(tag) },

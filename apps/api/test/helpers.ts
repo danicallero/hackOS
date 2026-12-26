@@ -49,9 +49,8 @@ export async function expectIdempotentReplay(
 
 /** Keeps the schema and the queue_settings singleton. */
 export async function truncateAll(): Promise<void> {
-  const tables = await testTableList();
-  if (tables === "") return;
-  await pool.query(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);
+  resetStatement ??= await buildResetStatement();
+  await pool.query(resetStatement);
   // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
   // written (docs/multi-edition-plan.md).
   await pool.query(
@@ -66,18 +65,45 @@ export async function truncateAll(): Promise<void> {
   );
 }
 
-let tablesForTruncation: string | undefined;
+let resetStatement: string | undefined;
 
-/** The schema is immutable during a test process, so its tables are discovered once. */
-async function testTableList(): Promise<string> {
-  if (tablesForTruncation !== undefined) return tablesForTruncation;
-
-  const { rows } = await pool.query(
-    `SELECT tablename FROM pg_tables
-     WHERE schemaname = 'public' AND tablename NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')`,
+/**
+ * Empties only the tables a test wrote to: TRUNCATE rewrites the files of all of them, which took
+ * longer than most tests. The lock waits for writes still in flight, as TRUNCATE did. The schema is
+ * immutable during a test process, so the statement is built once.
+ */
+async function buildResetStatement(): Promise<string> {
+  const { rows } = await pool.query<{ name: string; sequences: string[] }>(
+    `WITH RECURSIVE emptied AS (
+       SELECT c.oid FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+          AND c.relname NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')
+       UNION
+       -- A row that points at an emptied table goes with it.
+       SELECT fk.conrelid FROM pg_constraint fk JOIN emptied ON fk.confrelid = emptied.oid
+        WHERE fk.contype = 'f'
+     )
+     SELECT emptied.oid::regclass::text AS name,
+            ARRAY(SELECT s.oid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid
+                   WHERE d.refobjid = emptied.oid AND d.classid = 'pg_class'::regclass
+                     AND d.deptype IN ('a', 'i') AND s.relkind = 'S') AS sequences
+       FROM emptied ORDER BY 1`,
   );
-  tablesForTruncation = rows.map((r: { tablename: string }) => `"${r.tablename}"`).join(", ");
-  return tablesForTruncation;
+  const names = rows.map((row) => row.name);
+  const sequences = rows.flatMap((row) => row.sequences);
+  return `DO $reset$
+    DECLARE target text;
+    BEGIN
+      LOCK TABLE ${names.join(", ")} IN ACCESS EXCLUSIVE MODE;
+      SET LOCAL session_replication_role = replica;
+      FOR target IN ${names
+        .map((name) => `SELECT '${name}' WHERE EXISTS (SELECT 1 FROM ${name})`)
+        .join(" UNION ALL ")}
+      LOOP EXECUTE 'DELETE FROM ' || target; END LOOP;
+      PERFORM setval(s.seqrelid, s.seqstart, false) FROM pg_sequence s
+        WHERE s.seqrelid = ANY ('{${sequences.join(",")}}'::regclass[])
+          AND pg_sequence_last_value(s.seqrelid) IS NOT NULL;
+    END $reset$`;
 }
 
 export async function createUser(

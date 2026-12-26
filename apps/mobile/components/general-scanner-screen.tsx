@@ -48,6 +48,7 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
+import { toError } from "@/lib/to-error";
 import { useScannerSync } from "@/lib/use-scanner";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -163,7 +164,7 @@ export function GeneralScannerScreen() {
           return true;
         })
         .catch((cause) => {
-          setStatsError(cause instanceof Error ? cause : new Error(String(cause)));
+          setStatsError(toError(cause));
           return false;
           // The last server counts are kept; the local-roster fallback in `stats` covers only when
           // there are none.
@@ -431,7 +432,7 @@ function ScannerGroupStatistics({
       primary={{ label: t("scannerAccredited"), value: stats.accredited }}
       secondary={[
         { label: t("scannerStatConfirmed"), value: stats.confirmed },
-        { label: t("scannerInside"), value: stats.inside },
+        { label: t("insideVenue"), value: stats.inside },
       ]}
     />
   );

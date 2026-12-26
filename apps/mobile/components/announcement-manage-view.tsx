@@ -19,10 +19,12 @@ import {
   fetchAnnouncement,
   updateAnnouncement,
 } from "@/lib/announcements-admin";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { colors, type } from "@/theme";
@@ -66,6 +68,7 @@ export function ManageAnnouncementsView() {
   const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t, language } = useLocale();
+  const eventZone = useEventTimeZone();
   const { me } = useMeContext();
   const [editTarget, setEditTarget] = useState<AdminAnnouncement | null>(null);
   const [editError, setEditError] = useState<Error | null>(null);
@@ -98,7 +101,7 @@ export function ManageAnnouncementsView() {
         if (!cancelled) setEditTarget(full);
       })
       .catch((cause) => {
-        if (!cancelled) setEditError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (!cancelled) setEditError(toError(cause));
       });
     return () => {
       cancelled = true;
@@ -126,7 +129,7 @@ export function ManageAnnouncementsView() {
 
   function confirmDelete(item: AdminAnnouncement) {
     void haptic("warning");
-    alert(t("announcementDeleteConfirmTitle"), t("announcementDeleteConfirmMessage"), [
+    alert(t("announcementDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("announcementDelete"),
@@ -226,10 +229,12 @@ export function ManageAnnouncementsView() {
                       <Text
                         style={{ color: colors.secondaryLabel, fontSize: type.caption.fontSize }}
                       >
-                        {new Date(item.created_at).toLocaleDateString(language, {
-                          day: "numeric",
-                          month: "short",
-                        })}
+                        {formatEventTime(
+                          item.created_at,
+                          language,
+                          { day: "numeric", month: "short" },
+                          eventZone,
+                        )}
                       </Text>
                     </View>
                   </ScheduleSwipeRow>

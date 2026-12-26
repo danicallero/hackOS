@@ -235,6 +235,6 @@ describe("StandTagsCard (#935)", () => {
     const user = userEvent.setup();
     await act(async () => user.type(uidInput(), "04A1B2C3D4E5F6"));
     await act(async () => user.click(submit()));
-    expect(document.body.textContent).toContain("standTagInUseBadge");
+    expect(document.body.textContent).toContain("standTagIsBadge");
   });
 });

@@ -14,13 +14,11 @@ import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { rubberBand, shouldDismissCard } from "@/lib/card-dismiss";
-import { colors, motion, radius } from "@/theme";
+import { colors, radius } from "@/theme";
 
 const SETTLE = { dampingRatio: 0.88, duration: 420 };
 const STRETCH_LIMIT = 80;
@@ -37,25 +35,19 @@ export function CardDragArea({ children }: { children: ReactElement }) {
 export function RisingCard({
   children,
   closing,
-  frameInsets = { left: 0, right: 0 },
   onClosed,
   onDismiss,
 }: {
   children: ReactNode;
   closing: boolean;
-  /** Keeps the card on one page of a vertical book crease. */
-  frameInsets?: { left: number; right: number };
   onClosed: () => void;
   onDismiss: () => void;
 }) {
   const { height } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
   const offset = useSharedValue(height);
   const grabbedAt = useSharedValue(0);
   const releaseVelocity = useSharedValue(0);
   const leaving = useSharedValue(false);
-  const frameLeft = useSharedValue(frameInsets.left);
-  const frameRight = useSharedValue(frameInsets.right);
 
   // Callers pass inline callbacks: a render must not restart the spring, nor pop two routes.
   const latestOnClosed = useRef(onClosed);
@@ -82,13 +74,6 @@ export function RisingCard({
       },
     );
   }, [closing, height, leaving, offset, releaseVelocity, reportClosed]);
-
-  useEffect(() => {
-    const transition = (value: number) =>
-      reduceMotion ? value : withTiming(value, { duration: motion.duration.base });
-    frameLeft.value = transition(frameInsets.left);
-    frameRight.value = transition(frameInsets.right);
-  }, [frameInsets.left, frameInsets.right, frameLeft, frameRight, reduceMotion]);
 
   const drag = Gesture.Pan()
     .activeOffsetY([-8, 8])
@@ -123,10 +108,6 @@ export function RisingCard({
     const rounded = interpolate(offset.value, [0, CORNER_RISE], [0, radius.screen], "clamp");
     return { borderTopLeftRadius: rounded, borderTopRightRadius: rounded };
   });
-  const frame = useAnimatedStyle(() => ({
-    marginLeft: frameLeft.value,
-    marginRight: frameRight.value,
-  }));
   const scrim = useAnimatedStyle(() => ({
     opacity: interpolate(offset.value, [0, height], [0.25, 0], "clamp"),
   }));
@@ -148,7 +129,6 @@ export function RisingCard({
             },
             corners,
             card,
-            frame,
           ]}
         >
           {children}

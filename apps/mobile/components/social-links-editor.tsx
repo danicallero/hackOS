@@ -194,7 +194,7 @@ function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object
           },
           {
             id: RELINK,
-            title: t("networkingGithubRelink"),
+            title: t("githubLinkAnother"),
             image: "arrow.triangle.2.circlepath",
             attributes: { disabled: github.linking },
           },

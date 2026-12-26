@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
 import { discardProjectDraft, type NativeProject, projectDraftWriter } from "./projects";
+import { toError } from "./to-error";
 
 type DraftState = "saved" | "dirty" | "saving" | "error" | "conflict";
 
@@ -35,7 +36,7 @@ export function useProjectDraft(project: NativeProject) {
         setError(null);
       }
     } catch (cause) {
-      const failure = cause instanceof Error ? cause : new Error(String(cause));
+      const failure = toError(cause);
       const conflict = cause instanceof ApiError && cause.status === 409;
       if (conflict) discardProjectDraft(project.id);
       if (active.current) {

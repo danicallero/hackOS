@@ -13,7 +13,8 @@ export async function readDeviceSteps(userId: number): Promise<DeviceStep[]> {
   try {
     const raw = await Storage.getItem(key(userId));
     return raw ? (JSON.parse(raw) as DeviceStep[]) : [];
-  } catch {
+  } catch (error) {
+    console.warn("Could not read the finished onboarding steps", error);
     return [];
   }
 }

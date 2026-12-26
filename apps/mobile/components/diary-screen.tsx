@@ -41,12 +41,15 @@ import {
 } from "@/lib/diary-pending";
 import { filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
 import { filterDiaryEntries } from "@/lib/directory";
+import { formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
 import { scannerFetch } from "@/lib/scanner-request";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
@@ -61,16 +64,12 @@ const personHref = (userId: number) => `/people/${userId}` as const;
 
 type NoteTarget = { kind: "person"; entry: DiaryEntry };
 
-const JSON_HEADERS = () => ({
-  "content-type": "application/json",
-});
-
 /**
  * #935, R008. A person gets in only by a badge scan. Cards are never cached on the device, so a
  * profile hidden later disappears here.
  */
 export function DiaryScreen() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const router = useRouter();
   const glassAvailable = isRealLiquidGlassAvailable();
   const wallet = useAccountWallet(t("tabWallet"));
@@ -126,7 +125,7 @@ export function DiaryScreen() {
       setLoadError(null);
     } catch (error) {
       if (request !== requestId.current) return;
-      setLoadError(error instanceof Error ? error : new Error(String(error)));
+      setLoadError(toError(error));
     } finally {
       if (request === requestId.current) setLoading(false);
     }
@@ -141,7 +140,7 @@ export function DiaryScreen() {
       setCollectionError(null);
     } catch (error) {
       if (request !== collectionRequestId.current) return;
-      setCollectionError(error instanceof Error ? error : new Error(String(error)));
+      setCollectionError(toError(error));
     }
   }, []);
 
@@ -151,11 +150,10 @@ export function DiaryScreen() {
     if (userId === null || flushing.current) return;
     flushing.current = true;
     try {
-      const { sent, remaining } = await flushPendingScans(userId, (code) =>
+      const { sent, refused, remaining } = await flushPendingScans(userId, (code) =>
         scannerFetch<DiaryEntry>("/api/me/diary/scan", {
           method: "POST",
-          headers: JSON_HEADERS(),
-          body: JSON.stringify({ code }),
+          ...jsonBody({ code }),
         }),
       );
       setPendingCount(remaining.length);
@@ -163,18 +161,25 @@ export function DiaryScreen() {
         void haptic("success");
         await Promise.all([load(), loadCollection()]);
       }
+      if (refused.length > 0) {
+        // The code names nobody, so the time of the scan is what tells which badge it was.
+        const lines = refused.map(({ scannedAt, error }) => {
+          const time = formatEventTime(scannedAt, language, { timeStyle: "short" });
+          return `${time}: ${t(diaryScanErrorKey(error))}`;
+        });
+        alert(t("diaryPendingRefused"), lines.join("\n"));
+      }
     } finally {
       flushing.current = false;
     }
-  }, [userId, load, loadCollection]);
+  }, [userId, load, loadCollection, language, t]);
 
   useEffect(() => {
     if (userId === null) return;
     void readPendingScans(userId).then((queue) => {
       setPendingCount(queue.length);
-      if (queue.length > 0) void flushPending();
     });
-  }, [userId, flushPending]);
+  }, [userId]);
   useRetryOnReconnect(pendingCount > 0, () => void flushPending());
 
   // Also refreshes after returning from a profile, where the entry may change.
@@ -182,7 +187,8 @@ export function DiaryScreen() {
     useCallback(() => {
       void load();
       void loadCollection();
-    }, [load, loadCollection]),
+      void flushPending();
+    }, [load, loadCollection, flushPending]),
   );
 
   useEffect(() => {
@@ -190,9 +196,10 @@ export function DiaryScreen() {
       if (state !== "active") return;
       void load();
       void loadCollection();
+      void flushPending();
     });
     return () => subscription.remove();
-  }, [load, loadCollection]);
+  }, [load, loadCollection, flushPending]);
 
   /** A mutation's response wins over any list read that started before it. */
   const applyEntry = useCallback((entry: DiaryEntry) => {
@@ -232,8 +239,7 @@ export function DiaryScreen() {
     try {
       const entry = await scannerFetch<DiaryScanResult>("/api/me/diary/scan", {
         method: "POST",
-        headers: JSON_HEADERS(),
-        body: JSON.stringify({ code: value }),
+        ...jsonBody({ code: value }),
       });
       // #935: a combined tag saves the company without a second animation or
       // switching away from the person. Refresh even while their reveal runs.
@@ -349,8 +355,7 @@ export function DiaryScreen() {
   function patchEntry(entryId: number, patch: { starred?: boolean; note?: string }) {
     return apiFetch<DiaryEntry>(`/api/me/diary/${entryId}`, {
       method: "PATCH",
-      headers: JSON_HEADERS(),
-      body: JSON.stringify(patch),
+      ...jsonBody(patch),
     });
   }
 

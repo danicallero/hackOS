@@ -816,7 +816,6 @@ export function AndroidFilterMenu({
   items,
   onSelect,
   children,
-  align = "right",
   closeOnSelect = true,
 }: {
   accessibilityLabel: string;
@@ -825,7 +824,6 @@ export function AndroidFilterMenu({
   items: MenuPopoverItem[];
   onSelect: (id: string) => void;
   children: ReactNode;
-  align?: "left" | "right";
   closeOnSelect?: boolean;
 }) {
   const { trigger, visible, anchor, open, close } = useMenuPopover();
@@ -844,7 +842,7 @@ export function AndroidFilterMenu({
         </PressableFeedback>
       </View>
       <MenuPopover
-        align={align}
+        align="right"
         anchor={anchor}
         visible={visible}
         items={items}
