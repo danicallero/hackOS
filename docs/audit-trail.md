@@ -214,6 +214,13 @@ Filters of the list: `search` matches the name of whoever did it and of any pers
 entry is about, ignoring case and accents; `area` and `events` (`entityType:action` pairs) narrow
 it to a part of hackOS or to an action; the others are `requestId`, `entityType` with `entityId`,
 `actorId`, `subjectUserId`, `userId` (about, by or initiated by a person) and the dates.
+`sensitive` keeps what is worth a second look: permissions and roles, exports, deletions, privacy
+requests and edition changes (`sensitiveAuditEvents()`).
+
+`POST /api/audit/export` answers the newest 5,000 entries that match the same filters and leaves an
+`audit_export` entry with how many went out, not what was searched. The page writes the CSV with the
+sentences it shows, the date, the section, the reason and who started it; IP, device, codes, ids and
+snapshots stay out. When there were more entries, the page says so and so does the file's last row.
 
 The list shows when, the sentence and the area. Consecutive entries that differ only in the person
 they are about are one row ("añadió a Pau, Marta y 3 más"); two different changes are never joined.

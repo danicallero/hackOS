@@ -377,6 +377,7 @@ export const AUDIT_EVENTS = {
   meal_plan_export: { area: "exports", actions: ["export"] },
   presence_export: { area: "exports", actions: ["export"] },
   project_export: { area: "exports", actions: ["export"] },
+  audit_export: { area: "exports", actions: ["export"] },
   stand_codes: { area: "exports", actions: ["stand_codes.exported"] },
 } as const satisfies Record<string, AuditEvents>;
 

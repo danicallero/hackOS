@@ -1,8 +1,15 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { audit, auditMany } from "../../src/lib/audit.js";
 import { runWithRequestContext } from "../../src/runtime/request-context.js";
-import { ageAuditEntry, createUser, useTestApp } from "../helpers.js";
+import {
+  ageAuditEntry,
+  asUser,
+  createUser,
+  createUserWithCapabilities,
+  useTestApp,
+} from "../helpers.js";
 
 const getApp = useTestApp();
 
@@ -103,5 +110,58 @@ describe("what gets an entry (H53)", () => {
     await from("Mozilla/5.0 (Macintosh) Safari/605");
     await from("okhttp/4.12", "email_link");
     expect((await read()).map((row) => row.source)).toEqual(["app", "admin", "web", "email_link"]);
+  });
+});
+
+describe("finding and taking the log (H53)", () => {
+  it("narrows to sensitive changes", async () => {
+    const app = await getApp();
+    const reader = await createUserWithCapabilities([CAPABILITIES.AUDIT_READ]);
+    const entry = { actorId: reader, entityId: 1 } as const;
+    await auditMany(pool, [
+      { ...entry, entityType: "role", action: "set_capabilities" },
+      { ...entry, entityType: "room", action: "pause" },
+      { ...entry, entityType: "user", action: "profile_update" },
+      { ...entry, entityType: "user", action: "grant_superadmin" },
+      { ...entry, entityType: "project", action: "delete" },
+      { ...entry, entityType: "edition", action: "closed" },
+      { ...entry, entityType: "presence_export", action: "export" },
+    ]);
+    const { json } = await app.inject({
+      method: "GET",
+      url: "/api/audit?sensitive=true",
+      headers: asUser(reader),
+    });
+    expect(json().items.map((item: { entity_type: string }) => item.entity_type)).toEqual([
+      "presence_export",
+      "edition",
+      "project",
+      "user",
+      "role",
+    ]);
+  });
+
+  it("exports the filtered log and says who took it", async () => {
+    const app = await getApp();
+    const reader = await createUserWithCapabilities([CAPABILITIES.AUDIT_READ]);
+    await writeEntry(reader);
+    const post = (userId: number) =>
+      app.inject({
+        method: "POST",
+        url: "/api/audit/export",
+        headers: asUser(userId),
+        payload: { entityType: "role", search: "nobody" },
+      });
+    expect((await post(await createUser())).statusCode).toBe(403);
+    const res = await post(reader);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ total: 0, items: [] });
+    const [, exported] = await read();
+    expect(exported).toMatchObject({
+      actor_id: reader,
+      entity_type: "audit_export",
+      after: { count: 0 },
+    });
+    expect(JSON.stringify(exported)).not.toContain("nobody");
   });
 });
