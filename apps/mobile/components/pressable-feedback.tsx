@@ -1,6 +1,7 @@
 import { type ReactNode, type Ref, useState } from "react";
 import {
   type ColorValue,
+  type GestureResponderEvent,
   Pressable,
   type PressableProps,
   type StyleProp,
@@ -17,7 +18,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useInk } from "@/components/form-ink";
-import { type HapticIntent, haptic } from "@/lib/haptics";
+import { type HapticIntent, pressWithHaptic } from "@/lib/haptics";
 import {
   colors,
   motion,
@@ -167,6 +168,11 @@ export function PressableFeedback({
       : withSpring(to, motion.spring);
   };
 
+  const press = (event: GestureResponderEvent) => {
+    if (hapticIntent) pressWithHaptic(hapticIntent, () => onPress?.(event));
+    else onPress?.(event);
+  };
+
   const accessibilityState = { disabled: !!disabled, ...rest.accessibilityState };
   // A control at work keeps its full color: faded, it would read as unavailable.
   // Glass disappears under a faded parent, so a circle fades its symbol instead.
@@ -180,10 +186,7 @@ export function PressableFeedback({
         focusable={focusable}
         accessibilityState={accessibilityState}
         disabled={disabled}
-        onPress={(event) => {
-          if (hapticIntent) void haptic(hapticIntent);
-          onPress?.(event);
-        }}
+        onPress={press}
         onPressIn={(event) => {
           pointerState.clearFocus();
           onPressIn?.(event);
@@ -216,10 +219,7 @@ export function PressableFeedback({
       focusable={focusable}
       accessibilityState={accessibilityState}
       disabled={disabled}
-      onPress={(event) => {
-        if (hapticIntent) void haptic(hapticIntent);
-        onPress?.(event);
-      }}
+      onPress={press}
       onPressIn={(event) => {
         pointerState.clearFocus();
         animate(1);

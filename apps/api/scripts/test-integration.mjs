@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { spawn } from "node:child_process";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CreateBucketCommand, HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -8,30 +8,16 @@ const baseDatabaseUrl = new URL(
   process.env.TEST_DATABASE_URL ?? "postgres://hackos:hackos@localhost:5433/hackos_test",
 );
 
-// H53: balance measured CI suite time while keeping each domain together.
-const shardDirectories = [
-  ["queue", "diary", "event", "campaigns"],
-  ["logistics", "sponsors"],
-  ["applications", "certificates", "observability"],
-  [
-    "projects",
-    "notifications",
-    "directory",
-    "exports",
-    "challenges",
-    "editions",
-    "github",
-    "statistics",
-    "reports",
-    "translations",
-  ],
-  ["identity"],
-  ["helpdesk", "live-activities"],
-];
+// H53: every shard is one database and one serial Vitest run. A CI runner has four CPUs, enough for
+// two of them at once.
+const SHARDS = 8;
+const JOBS = 4;
+// Starting the app for a file takes about as long as this many tests.
+const FILE_COST = 4;
 
 const bucketFor = (shardNumber) => `${process.env.S3_BUCKET ?? "hackos"}-shard-${shardNumber}`;
 
-// #992: assign by directory ownership, never by Vitest substring filters.
+// #992: exact paths, never Vitest substring filters.
 async function discoverTests(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = await Promise.all(
@@ -44,36 +30,38 @@ async function discoverTests(directory) {
   return files.flat().sort();
 }
 
-const files = await discoverTests("test");
-const shards = shardDirectories.map((directories, index) =>
-  files.filter((file) => {
-    const parts = file.split("/");
-    return parts.length === 2
-      ? index === shardDirectories.length - 1
-      : directories.includes(parts[1]);
-  }),
-);
-const assignments = shards.flat();
-const invalid = files.filter(
-  (file) => assignments.filter((assigned) => assigned === file).length !== 1,
-);
-if (invalid.length > 0) {
-  throw new Error(
-    `API tests must belong to exactly one shard (unassigned or duplicated): ${invalid.join(", ")}`,
-  );
+/**
+ * Longest first, each to the shard with the least work so far. The suites that read Mailpit clear one
+ * shared inbox, so they stay together.
+ */
+async function balance(files) {
+  const units = new Map();
+  for (const file of files) {
+    const source = await readFile(file, "utf8");
+    const unit = /mailpit/i.test(source) ? "mailpit" : file;
+    const { paths, cost } = units.get(unit) ?? { paths: [], cost: 0 };
+    const tests = source.match(/\b(?:it|test)(?:\.\w+)*\(/g)?.length ?? 0;
+    units.set(unit, { paths: [...paths, file], cost: cost + tests + FILE_COST });
+  }
+  const shards = Array.from({ length: SHARDS }, () => ({ paths: [], cost: 0 }));
+  for (const unit of [...units.values()].sort((a, b) => b.cost - a.cost)) {
+    const [lightest] = [...shards].sort((a, b) => a.cost - b.cost);
+    lightest.paths.push(...unit.paths);
+    lightest.cost += unit.cost;
+  }
+  return shards.map((shard) => shard.paths);
 }
 
-const requestedShard = process.env.API_TEST_SHARD;
-const shardNumber = requestedShard === undefined ? null : Number(requestedShard);
-if (
-  shardNumber !== null &&
-  (!Number.isInteger(shardNumber) || shardNumber < 1 || shardNumber > shards.length)
-) {
-  throw new Error(`API_TEST_SHARD must be an integer from 1 to ${shards.length}`);
+const shards = await balance(await discoverTests("test"));
+
+const requestedJob = process.env.API_TEST_JOB;
+const job = requestedJob === undefined ? null : Number(requestedJob);
+if (job !== null && (!Number.isInteger(job) || job < 1 || job > JOBS)) {
+  throw new Error(`API_TEST_JOB must be an integer from 1 to ${JOBS}`);
 }
 const selectedShards = shards
   .map((paths, index) => ({ paths, index }))
-  .filter(({ index }) => shardNumber === null || index === shardNumber - 1);
+  .filter(({ index }) => job === null || index % JOBS === job - 1);
 
 // H54: local shards need the same storage isolation as CI. User/project IDs
 // restart in each database, so a removal must never delete a sibling's files.

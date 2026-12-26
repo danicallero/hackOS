@@ -22,15 +22,15 @@ const GROUPS = [
   {
     titleKey: "invitesSponsorsGroup",
     fields: [
-      { name: "requireSponsorShirtSize", labelKey: "requireSponsorShirtSizeLabel" },
-      { name: "requireSponsorDietary", labelKey: "requireSponsorDietaryLabel" },
+      { name: "requireSponsorShirtSize", labelKey: "requireShirtSizeLabel" },
+      { name: "requireSponsorDietary", labelKey: "requireDietaryLabel" },
     ],
   },
   {
     titleKey: "invitesStaffGroup",
     fields: [
-      { name: "requireStaffShirtSize", labelKey: "requireStaffShirtSizeLabel" },
-      { name: "requireStaffDietary", labelKey: "requireStaffDietaryLabel" },
+      { name: "requireStaffShirtSize", labelKey: "requireShirtSizeLabel" },
+      { name: "requireStaffDietary", labelKey: "requireDietaryLabel" },
     ],
   },
 ] as const;

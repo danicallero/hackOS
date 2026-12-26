@@ -66,6 +66,7 @@ import { useRsvps } from "@/lib/rsvps";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
@@ -404,7 +405,7 @@ export default function AccountScreen() {
               <>
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
-                  label={t("profileRsvpTitle")}
+                  label={t("onboardingStepRsvp")}
                   icon="calendar.badge.checkmark"
                   iconColor={colors.success}
                   onPress={() => router.push("/others/rsvps")}
@@ -491,7 +492,7 @@ export default function AccountScreen() {
           </Section>
 
           {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
-          <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
+          <Section title={t("sessionTitle")}>
             <ActionButton
               label={t("signOut")}
               icon="rectangle.portrait.and.arrow.right"
@@ -664,9 +665,7 @@ function EditionRow() {
           setFailed(null);
           // The current edition is the absence of a selection (no header).
           switchEdition(target.isCurrent ? null : target.eventKey)
-            .catch((error: unknown) =>
-              setFailed(error instanceof Error ? error : new Error(String(error))),
-            )
+            .catch((error: unknown) => setFailed(toError(error)))
             .finally(() => setSwitching(false));
         }}
       />
@@ -699,6 +698,7 @@ function PickRow({
       busy={saving}
       menu={(trigger) => (
         <MenuView
+          accessibilityLabel={`${label}, ${value}`}
           actions={options.map(
             (option): MenuAction => ({
               id: option.id,

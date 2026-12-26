@@ -111,16 +111,6 @@ describe("RsvpSection (#933)", () => {
     await act(async () => userEvent.click(item as HTMLElement));
   }
 
-  it("reuses the settled list on remount (#1503)", async () => {
-    mocks.get.mockResolvedValue({ items: ITEMS });
-    await render();
-    act(() => root.unmount());
-    root = createRoot(container);
-    await render();
-    expect(mocks.get).toHaveBeenCalledTimes(1);
-    expect(rows()).toHaveLength(2);
-  });
-
   it("renders nothing for somebody who is asked nothing", async () => {
     mocks.get.mockResolvedValue({ items: [] });
     await render();

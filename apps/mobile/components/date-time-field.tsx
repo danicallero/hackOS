@@ -14,7 +14,7 @@ import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
-import { deviceUses24Hour, pickerLocale } from "@/lib/clock-options";
+import { deviceUses24Hour, pad, pickerLocale } from "@/lib/clock-options";
 import {
   eventZoneHint,
   formatEventTime,
@@ -275,7 +275,6 @@ function WheelSheet({
       ),
     [language],
   );
-  const pad = (n: number) => String(n).padStart(2, "0");
   const set = (patch: { y?: number; m?: number; d?: number; h?: number; min?: number }) => {
     const next = new Date(date);
     const year = patch.y ?? date.getFullYear();

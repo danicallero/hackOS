@@ -26,7 +26,7 @@ export function HelpCoverageScreen() {
   const peak = report ? Math.max(0, ...report.slots.map((slot) => slot.scheduled)) : 0;
   const days = report ? coverageDays(report.slots, (iso) => eventDayKey(iso)) : [];
   return (
-    <HelpPage title={t("helpCoverage")} fixedTitle refresh={() => result.load()}>
+    <HelpPage title={t("helpCoverage")} refresh={() => result.load()}>
       {allowed ? null : <EmptyState icon="lock.fill" art="locked" title={t("noAccessTitle")} />}
       <RequestFeedback
         loading={result.loading && !report}
@@ -45,7 +45,7 @@ export function HelpCoverageScreen() {
               />
               <CoverageStat
                 icon="person.crop.circle.badge.checkmark"
-                label={t("helpInside")}
+                label={t("insideVenue")}
                 value={report.now.available}
               />
             </View>
