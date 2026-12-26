@@ -297,7 +297,7 @@ export function QueuesTable({
 
   return (
     <DataTable
-      label={t("judgingQueues")}
+      label={t("queueTeamQueues")}
       columns={columns}
       data={rows}
       getRowId={(row) => String(row.id)}
