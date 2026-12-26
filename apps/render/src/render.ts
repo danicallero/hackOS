@@ -1,0 +1,161 @@
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, extname, join, resolve } from "node:path";
+import {
+  CAMPAIGN_FORMATS,
+  type CampaignRenderResult,
+  campaignRenderRequestSchema,
+} from "@hackos/shared/campaign-render";
+import {
+  type BrandAsset,
+  type BrandLibrary,
+  type BrandRoots,
+  BrandStage,
+} from "./brand/library.js";
+import type { RenderEngine } from "./engine.js";
+import { inputImage } from "./input-image.js";
+import { TEMPLATES } from "./templates/index.js";
+import type { CampaignTemplate } from "./templates/template.js";
+
+/** A request that can never render as given; retrying it is pointless. */
+export class RenderRequestError extends Error {}
+
+export interface RenderOptions {
+  engine: RenderEngine;
+  brand: BrandLibrary;
+  brandRoots: BrandRoots;
+  /** Absolute paths of the images the template takes, by name. */
+  images?: Readonly<Record<string, string>>;
+  outPath: string;
+  timeoutMs: number;
+}
+
+export async function renderCampaign(
+  input: unknown,
+  { engine, brand, brandRoots, images: imagePaths, outPath, timeoutMs }: RenderOptions,
+): Promise<CampaignRenderResult> {
+  const parsed = campaignRenderRequestSchema.safeParse(input);
+  if (!parsed.success) throw new RenderRequestError(parsed.error.message);
+  const request = parsed.data;
+  const template = TEMPLATES.get(request.template);
+  if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
+  checkFields(template, request.fields);
+  const target = resolve(outPath);
+  if (extname(target) !== `.${request.output}`) {
+    throw new RenderRequestError(`The output path must end in .${request.output}`);
+  }
+
+  const images = await readImages(template, imagePaths ?? {});
+
+  const format = CAMPAIGN_FORMATS[request.format];
+  const stage = new BrandStage(brand, brandRoots);
+  const html = template.compose({
+    formatId: request.format,
+    format,
+    locale: request.locale,
+    fields: request.fields,
+    images,
+    brand: stage,
+  });
+  await mkdir(dirname(target), { recursive: true });
+  // Next to the output, not in the system temp folder: renders write hundreds of MB of
+  // frames and the hosts keep /tmp small.
+  const projectDir = await mkdtemp(join(dirname(target), ".render-"));
+  let assets: CampaignRenderResult["assets"];
+  try {
+    await writeFile(join(projectDir, "index.html"), html);
+    assets = await stage.copyTo(projectDir);
+    await engine.render(
+      {
+        projectDir,
+        output: request.output,
+        outPath: target,
+        stillAtSeconds: template.stillAtSeconds,
+      },
+      AbortSignal.timeout(timeoutMs),
+    );
+  } finally {
+    await rm(projectDir, { recursive: true, force: true });
+  }
+
+  return {
+    request,
+    template: { id: template.id, version: template.version },
+    brand: brand.id,
+    assets,
+    engine: { name: engine.name, version: engine.version },
+    width: format.width,
+    height: format.height,
+    durationSeconds: request.output === "mp4" ? template.durationSeconds : null,
+    bytes: (await stat(target)).size,
+    sha256: await sha256Of(target),
+    path: target,
+  };
+}
+
+function checkFields(template: CampaignTemplate, fields: Record<string, string>) {
+  const known = new Set([...template.requiredFields, ...template.optionalFields]);
+  const unknown = Object.keys(fields).filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" has no field ${unknown.join(", ")}`);
+  }
+  const missing = template.requiredFields.filter((name) => !fields[name]?.trim());
+  if (missing.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
+  }
+  checkLengths(template, fields);
+  checkValues(template, fields);
+}
+
+async function readImages(
+  template: CampaignTemplate,
+  paths: Readonly<Record<string, string>>,
+): Promise<Record<string, BrandAsset>> {
+  const required = template.requiredImages ?? [];
+  const known = new Set([...required, ...(template.optionalImages ?? [])]);
+  const unknown = Object.keys(paths).filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" has no image ${unknown.join(", ")}`);
+  }
+  const missing = required.filter((name) => !paths[name]);
+  if (missing.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" needs image ${missing.join(", ")}`);
+  }
+  try {
+    const entries = Object.entries(paths).map(
+      async ([name, path]) => [name, await inputImage(name, path)] as const,
+    );
+    return Object.fromEntries(await Promise.all(entries));
+  } catch (error) {
+    throw new RenderRequestError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function checkLengths(template: CampaignTemplate, fields: Record<string, string>) {
+  const limits = template.fieldMaxLength ?? {};
+  const tooLong = Object.entries(fields)
+    .filter(([name, value]) => value.length > (limits[name] ?? Number.POSITIVE_INFINITY))
+    .map(([name]) => name);
+  if (tooLong.length > 0) {
+    const detail = tooLong.map((name) => `${name} (${limits[name]})`).join(", ");
+    throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`);
+  }
+}
+
+function checkValues(template: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, allowed] of Object.entries(template.fieldValues ?? {})) {
+    const value = fields[name];
+    if (value !== undefined && !allowed.includes(value)) {
+      throw new RenderRequestError(
+        `Template "${template.id}" takes ${allowed.join(" or ")} in ${name}`,
+      );
+    }
+  }
+}
+
+async function sha256Of(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex");
+}
