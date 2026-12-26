@@ -44,7 +44,7 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
   if (!state) return null;
   const clock = (instant: string) =>
     formatEventTime(instant, language, { hour: "2-digit", minute: "2-digit" });
-  const { label, hint } = judgingWishText(state, t, {
+  const { label, hint, firstOnly } = judgingWishText(state, t, {
     clock,
     // Together, some languages put the number first: "9 Sunday".
     day: (instant) =>
@@ -71,7 +71,7 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
   }
 
   return (
-    <Section footer={hint}>
+    <Section footer={firstOnly ? `${firstOnly} ${hint}` : hint}>
       {state.canEdit ? (
         <PickRow
           icon="clock"

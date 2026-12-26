@@ -33,6 +33,7 @@ export interface DrawState {
   startsAt: Date;
   /** False when the event has no judging hours, so the minutes are not real times. */
   scheduled: boolean;
+  endsAt: Date | null;
   judgingStarted: boolean;
   lastDrawId: number | null;
   auditId: string;
@@ -65,11 +66,13 @@ async function readSettings(client: Queryable, fixtureMarker: boolean) {
   const { rows } = await client.query<{
     handoff_buffer_minutes: number;
     schedule_start_at: Date | null;
+    schedule_end_at: Date | null;
     now: Date;
     audit_id: string;
     last_draw_id: number | null;
   }>(
-    `SELECT qs.handoff_buffer_minutes, qs.schedule_start_at, now() AS now,
+    `SELECT qs.handoff_buffer_minutes, qs.schedule_start_at, qs.schedule_end_at,
+            now() AS now,
             scope.audit_id,
             (SELECT max(id)::int FROM audit_log
               WHERE entity_type = 'queue_draw' AND entity_id = scope.audit_id) AS last_draw_id
@@ -282,6 +285,7 @@ export async function loadDrawState(
     now: readAt,
     startsAt,
     scheduled: opens !== null,
+    endsAt: settings.schedule_end_at,
     judgingStarted: entries.some(
       (entry) => entry.was_called || [...INSIDE, "called", "completed"].includes(entry.status),
     ),

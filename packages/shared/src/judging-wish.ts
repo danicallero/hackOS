@@ -32,6 +32,7 @@ type WishKey =
   | "judgingWishAsked"
   | "judgingWishAskedFirst"
   | "judgingWishHint"
+  | "judgingWishFirstOnly"
   | "judgingWishFewTeams"
   | "judgingWishOpens"
   | "judgingWishDrawn";
@@ -54,12 +55,15 @@ export function judgingWishOptions(
   });
 }
 
-/** The name of the row and the note under it, the same on web and mobile. */
+/**
+ * The name of the row and the note under it, the same on web and mobile. `firstOnly` says which
+ * presentation the hours are for, when the team has others.
+ */
 export function judgingWishText(
-  { drawn, several, opensAt, allBefore }: JudgingWishState,
+  { drawn, several, opensAt, times, allBefore }: JudgingWishState,
   t: Translate,
   format: { clock: (instant: string) => string; day: (instant: string) => string },
-): { label: string; hint: string } {
+): { label: string; hint: string; firstOnly?: string } {
   if (drawn)
     return {
       label: t(several ? "judgingWishAskedFirst" : "judgingWishAsked"),
@@ -73,7 +77,11 @@ export function judgingWishText(
     };
   if (allBefore)
     return { label, hint: t("judgingWishFewTeams", { time: format.clock(allBefore) }) };
-  return { label, hint: t("judgingWishHint") };
+  return {
+    label,
+    hint: t("judgingWishHint"),
+    ...(several && times && { firstOnly: t("judgingWishFirstOnly") }),
+  };
 }
 
 const LONGEST_TIMER = 2_147_483_647;

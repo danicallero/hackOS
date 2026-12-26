@@ -14,6 +14,8 @@ import {
   gapsBetweenPresentations,
   inventEvent,
   inventedRandom,
+  inventMandatoryEvent,
+  MANDATORY_SCENARIOS,
   orderBeforeTheDraw,
   plainShuffle,
   SCENARIOS,
@@ -69,10 +71,21 @@ function atPace(input: DrawInput, pace: (queueId: number) => number): DrawInput 
   };
 }
 
-for (const [name, shape] of Object.entries(SCENARIOS)) {
-  const events = Array.from({ length: EVENTS }, (_, index) =>
-    inventEvent(shape, FIRST_EVENT + index),
-  );
+const CASES: [string, (seed: number) => DrawInput][] = [
+  ...Object.entries(SCENARIOS).map(([name, shape]): [string, (seed: number) => DrawInput] => [
+    name,
+    (seed) => inventEvent(shape, seed),
+  ]),
+  ...Object.entries(MANDATORY_SCENARIOS).map(
+    ([name, shape]): [string, (seed: number) => DrawInput] => [
+      name,
+      (seed) => inventMandatoryEvent(shape, seed),
+    ],
+  ),
+];
+
+for (const [name, invent] of CASES) {
+  const events = Array.from({ length: EVENTS }, (_, index) => invent(FIRST_EVENT + index));
   const started = performance.now();
   const drawn: DrawResult[] = events.map((event, index) => draw(event, `event ${index}`));
   const took = (performance.now() - started) / EVENTS;

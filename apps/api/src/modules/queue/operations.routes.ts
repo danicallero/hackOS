@@ -39,7 +39,7 @@ export function registerOperationsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read how the last draw went",
         description:
-          "Wishes met, teams left with a tight gap or a wait of over 90 minutes between presentations, and when each queue should finish, as they were when the places were drawn (H29). `finishesAt` is null when the event has no judging hours. `draw` is null with empty queues or when they were filled before draws existed; `canRedraw` is false once a team has been called.",
+          "`plan` is when each queue ends with the rooms it has, before and after the draw (H39): its teams, also those not placed yet and the drafts that can still be submitted, `rooms` (0 counts as one for the time), `freeRooms` of the company that serve no queue, whether it `endsLate`, after the judging ends, and the `roomsNeeded` to avoid it, null when more rooms would not. `plan.last` is the queue that ends over 30 minutes after all the others, with the rooms to end with the next one. `plan` is null once a team has been called. `finishesAt` is null when the event has no judging hours. `draw` has the wishes met and the teams left with a tight gap or a wait of over 90 minutes between presentations (H29). They are the figures of the draw, worked out again with the same places when `outdated`: the rooms or the times have changed since. `draw` is null with empty queues or when they were filled before draws existed; `canRedraw` is false once a team has been called.",
       },
     },
     (req) => lastDrawReport(actor(req.userId)),

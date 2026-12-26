@@ -407,6 +407,7 @@
   "judgingWishFewTeams": "Hai poucos equipos, así que empezaredes a presentar antes das {time}, máis ou menos. Se se apuntan máis, aquí veredes as horas.",
   "judgingWishAskedFirst": "Hora que pedistes para a primeira",
   "judgingWishFirst": "A vosa primeira presentación",
+  "judgingWishFirstOnly": "Estas horas son só para a primeira. As demais poden tocarvos despois.",
   "judgingWishNone": "Cando sexa",
   "judgingWishEarly": "Ao principio",
   "judgingWishMiddle": "Cara á metade",

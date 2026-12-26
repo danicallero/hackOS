@@ -10,6 +10,7 @@ import {
   createEnterpriseChallenges,
   createRoom,
   mergeChallengesIntoOneGroup,
+  queueGroupOf,
 } from "../queue/fixtures.js";
 import { createChallenge, setHackingWindow } from "./fixtures.js";
 
@@ -100,6 +101,31 @@ describe("the hours a team can choose", () => {
     for (const _ of [1, 2])
       await assignChallengeToRoom(await createRoom({ isPaused: true }), challengeId);
     expect((await wishView()).times).toEqual(hours("08:00", "08:40", "09:20", "10:00"));
+  });
+
+  it("follow the rooms of each queue of a company, added or taken away", async () => {
+    const { challengeIds } = await createEnterpriseChallenges(2);
+    const [short, long] = challengeIds as [number, number];
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const setRooms = async (challengeId: number, roomIds: number[]) => {
+      const answer = await app.inject({
+        method: "PUT",
+        url: `/api/queue/groups/${await queueGroupOf(challengeId)}/rooms`,
+        headers: asUser(admin),
+        payload: { roomIds },
+      });
+      expect(answer.statusCode).toBe(200);
+    };
+    await challengeWith(24, "submitted", long);
+    const oneRoom = hours("08:00", "09:20", "10:40", "12:00");
+    const rooms = [await createRoom(), await createRoom()];
+    for (const room of rooms) await assignChallengeToRoom(room, short);
+    expect((await wishView()).times).toEqual(oneRoom);
+    await setRooms(long, rooms);
+    expect((await wishView()).times).toEqual(hours("08:00", "08:40", "09:20", "10:00"));
+    // One goes back to the other queue of the company, which our project did not enter.
+    await setRooms(short, [rooms[0]!]);
+    expect((await wishView()).times).toEqual(oneRoom);
   });
 
   it("are rounded to five minutes and go past the end when the teams do not fit", async () => {
