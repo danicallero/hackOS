@@ -37,6 +37,22 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
+Queue administrators can also pause or resume every room of the edition at once,
+from **More actions** on the All rooms overview tab. The confirmation says how many
+rooms change; rooms already in that state are left alone and get no audit record.
+Each room behaves as when it is paused or resumed alone: a team inside finishes,
+called teams go back to the top of their queue in the order they were called, also
+when several rooms share the queue, and resuming refills the waiting areas. All
+the rooms change in one transaction or none does.
+
+**Export** has **All queues**, one CSV to print in case the system goes down (H40).
+It has one row per team and queue, with the room, position, project, status and
+estimated call time in the event's time zone. A waiting team shows every room that
+may call it; a team in two queues has two rows, and a shared queue (H46) lists it
+once. Only waiting teams have a call time. It needs `judging:export` plus `queue:admin` or `projects:read`; a judge
+without those only exports their own challenges. It has no team members, like the
+export of one challenge.
+
 Each room lane contains the room name, its queue name, the **At the door**
 waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
