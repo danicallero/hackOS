@@ -7,18 +7,22 @@ import {
   type DrawInput,
   type DrawResult,
   draw,
+  type JudgingWish,
   playOrder,
 } from "../src/modules/queue/draw-engine.js";
 import {
   gapsBetweenPresentations,
   inventEvent,
+  inventedRandom,
   orderBeforeTheDraw,
   plainShuffle,
   SCENARIOS,
   timetableWithoutSkips,
 } from "./queue-draw-scenarios.js";
 
-const EVENTS = 5;
+const EVENTS = 20;
+/** The weights were tuned on events 1 to 5, so they are judged on others. */
+const FIRST_EVENT = 101;
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 
@@ -45,15 +49,29 @@ function row(name: string, results: ReturnType<typeof measure>[], extra = "") {
   return `| ${name} | ${average("wishes")}% | ${average("clashes")} | ${average("tight")} | ${average("long")} | ${average("shortest")} | ${average("longest")} | ${average("finish")} |${extra}`;
 }
 
-function slower(input: DrawInput): DrawInput {
+/** The queues go faster or slower than planned; the judging hours stay. */
+const PACES: Record<string, (queueId: number) => number> = {
+  "15% faster": () => 0.85,
+  "as planned": () => 1,
+  "15% slower": () => 1.15,
+  "30% slower": () => 1.3,
+  "each queue at its own pace": (queueId) => [0.85, 1.3, 1, 1.15][queueId % 4]!,
+};
+
+function atPace(input: DrawInput, pace: (queueId: number) => number): DrawInput {
   return {
     ...input,
-    queues: input.queues.map((queue) => ({ ...queue, cycleMinutes: queue.cycleMinutes * 1.3 })),
+    queues: input.queues.map((queue) => ({
+      ...queue,
+      cycleMinutes: queue.cycleMinutes * pace(queue.id),
+    })),
   };
 }
 
 for (const [name, shape] of Object.entries(SCENARIOS)) {
-  const events = Array.from({ length: EVENTS }, (_, index) => inventEvent(shape, index + 1));
+  const events = Array.from({ length: EVENTS }, (_, index) =>
+    inventEvent(shape, FIRST_EVENT + index),
+  );
   const started = performance.now();
   const drawn: DrawResult[] = events.map((event, index) => draw(event, `event ${index}`));
   const took = (performance.now() - started) / EVENTS;
@@ -67,73 +85,73 @@ for (const [name, shape] of Object.entries(SCENARIOS)) {
     ["Plain shuffle", (event, index) => plainShuffle(event, index + 1)],
     ["Draw", (_event, index) => drawn[index]!.order],
   ];
-  for (const [label, order] of orders)
-    console.log(
-      row(
-        label,
-        events.map((event, index) => measure(event, order(event, index))),
-      ),
-    );
-  for (const [label, order] of orders)
-    console.log(
-      row(
-        `${label}, 30% slower`,
-        events.map((event, index) => measure(slower(event), order(event, index))),
-      ),
-    );
+  for (const [pace, factor] of Object.entries(PACES))
+    for (const [label, order] of orders)
+      console.log(
+        row(
+          `${label}, ${pace}`,
+          events.map((event, index) => measure(atPace(event, factor), order(event, index))),
+        ),
+      );
 }
 
 const seeds = Number(process.argv[2] ?? 0);
-if (seeds > 0) {
-  /** Every team wants the same and has one challenge, so all of them deserve the same chance. */
+
+/** One queue, one challenge per team: the teams with the same wish deserve the same chance. */
+function checkChance(name: string, wishOfTeam: (id: number) => JudgingWish) {
   const teams = Array.from({ length: 60 }, (_, index) => ({
     id: index + 1,
-    wish: "early" as const,
+    wish: wishOfTeam(index + 1),
   }));
+  // The draw never receives the submission date, so any fixed order that is not the id will do.
+  const random = inventedRandom(7);
+  const submitted = new Map(teams.map((team) => [team.id, random()]));
+  const toPlace = teams.map((team) => team.id);
+  const turn = { rooms: 1, cycleMinutes: 5, preparationMinutes: 2, placed: [] };
   const event: DrawInput = {
-    queues: [
-      {
-        id: 1,
-        rooms: 1,
-        cycleMinutes: 5,
-        preparationMinutes: 2,
-        placed: [],
-        toPlace: teams.map((team) => team.id),
-      },
-    ],
+    queues: [{ id: 1, ...turn, toPlace }],
     teams,
     sharedPeople: [],
     handoffMinutes: 5,
     window: null,
   };
-  const wins = teams.map(() => 0);
-  const places = teams.map(() => 0);
+  const met = new Map(toPlace.map((id) => [id, 0]));
+  const places = new Map(toPlace.map((id) => [id, 0]));
+  const third: Record<JudgingWish, number> = { early: 0, no_preference: 0, middle: 1, late: 2 };
   for (let seed = 0; seed < seeds; seed += 1) {
-    const { order, timetable } = draw(event, `fairness ${seed}`);
-    for (const [place, id] of order.get(1)!.entries()) places[id - 1]! += place + 1;
-    for (const turn of timetable.get(1)!) if (turn.end <= 100) wins[turn.teamId - 1]! += 1;
+    for (const [place, id] of draw(event, `${name} ${seed}`).order.get(1)!.entries()) {
+      places.set(id, places.get(id)! + (place + 1) / seeds);
+      if (Math.floor(place / 20) === third[teams[id - 1]!.wish]) met.set(id, met.get(id)! + 1);
+    }
   }
-  const share = wins.map((won) => (100 * won) / seeds);
-  const deviation = Math.sqrt(mean(share.map((value) => (value - mean(share)) ** 2)));
-  const expected = 100 * Math.sqrt((mean(share) / 100) * (1 - mean(share) / 100) * (1 / seeds));
-  const meanPlace = places.map((sum) => sum / seeds);
-  const middle = mean(meanPlace);
-  const ids = teams.map((team) => team.id);
-  const correlation =
-    mean(ids.map((id, index) => (id - mean(ids)) * (meanPlace[index]! - middle))) /
-    Math.sqrt(
-      mean(ids.map((id) => (id - mean(ids)) ** 2)) *
-        mean(meanPlace.map((place) => (place - middle) ** 2)),
+  console.log(`\n**${name}, ${seeds} seeds**\n`);
+  console.log(
+    "| Teams that ask for | Teams | Chance of the time they asked for | Spread between teams | Spread by pure chance | Mean place, first half by id | Second half by id | First half by submission | Second half by submission |",
+  );
+  console.log("|---|---|---|---|---|---|---|---|---|");
+  for (const wish of ["early", "middle", "late", "no_preference"] as const) {
+    const ids = toPlace.filter((id) => teams[id - 1]!.wish === wish);
+    if (ids.length === 0) continue;
+    const share = ids.map((id) => (100 * met.get(id)!) / seeds);
+    const average = mean(share);
+    const spread = Math.sqrt(mean(share.map((value) => (value - average) ** 2)));
+    const pure = Math.sqrt((average * (100 - average)) / seeds);
+    const half = (sorted: number[], part: 0 | 1) => {
+      const middle = Math.ceil(sorted.length / 2);
+      const members = part === 0 ? sorted.slice(0, middle) : sorted.slice(middle);
+      return oneDecimal(mean(members.map((id) => places.get(id)!)));
+    };
+    const byDate = [...ids].sort((a, b) => submitted.get(a)! - submitted.get(b)!);
+    const label = wish === "no_preference" ? "nothing (chance of the first third)" : wish;
+    console.log(
+      `| ${label} | ${ids.length} | ${oneDecimal(Math.min(...share))}% to ${oneDecimal(Math.max(...share))}%, mean ${oneDecimal(average)}% | ${oneDecimal(spread)} | ${oneDecimal(pure)} | ${half(ids, 0)} | ${half(ids, 1)} | ${half(byDate, 0)} | ${half(byDate, 1)} |`,
     );
-  console.log(`\n**60 teams want the first third, ${seeds} seeds**\n`);
-  console.log(
-    `Chance of getting it: ${oneDecimal(Math.min(...share))}% to ${oneDecimal(Math.max(...share))}%, mean ${oneDecimal(mean(share))}%.`,
+  }
+}
+
+if (seeds > 0) {
+  checkChance("60 teams, all ask for early", () => "early");
+  checkChance("60 teams, half early, a quarter late, a quarter nothing", (id) =>
+    id % 4 === 0 ? "late" : id % 4 === 1 ? "no_preference" : "early",
   );
-  console.log(
-    `Spread between teams: ${oneDecimal(deviation)} points; pure chance gives ${oneDecimal(expected)}.`,
-  );
-  console.log(
-    `First half by id: ${oneDecimal(mean(share.slice(0, 30)))}%, second half: ${oneDecimal(mean(share.slice(30)))}%.`,
-  );
-  console.log(`Correlation between id and mean place: ${oneDecimal(correlation * 100) / 100}.`);
 }

@@ -127,6 +127,18 @@ describe("the wish", () => {
     expect(order.get(1)?.at(-1)).toBe(2);
   });
 
+  it("still meets most wishes when the rooms run 30% late", () => {
+    const shape = SCENARIOS["60 teams, 6 challenges, 1 room"]!;
+    const rates = range(101, 5).map((number) => {
+      const input = inventEvent(shape, number);
+      const { order } = draw(input, "late rooms");
+      const late = input.queues.map((q) => ({ ...q, cycleMinutes: q.cycleMinutes * 1.3 }));
+      const { wishes } = playOrder({ ...input, queues: late }, order).summary;
+      return wishes.met / wishes.asked;
+    });
+    expect(rates.reduce((a, b) => a + b, 0) / rates.length).toBeGreaterThan(0.78);
+  }, 30_000);
+
   it("counts a team in several challenges once, by the middle of its presentations", () => {
     const input = event([queue(1, range(1, 12)), queue(2, [1, ...range(20, 11)])], {
       teams: wishing([...range(1, 12), ...range(20, 11)], { 1: "late" }),

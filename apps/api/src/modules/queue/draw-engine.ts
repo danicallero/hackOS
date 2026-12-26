@@ -60,6 +60,9 @@ export const DRAW_VERSION = 1;
 export const LONG_WAIT_MINUTES = 90;
 
 const LONG_WAIT_STARTS = 60;
+/** How much slower or faster than planned the rooms may go before a wish that was met is missed. */
+const RUNS_LATE = 1.3;
+const RUNS_EARLY = 0.85;
 const RESTARTS = 2;
 const SWAPS_PER_TURN = 400;
 const MAX_SWAPS = 100_000;
@@ -76,6 +79,7 @@ const WEIGHTS = {
   growingWait: 40,
   wish: 20,
   farFromWish: 40,
+  nearTheEdge: 10,
   evenWait: 4,
 };
 
@@ -274,26 +278,44 @@ function agendaCost(problem: Problem, index: number): number {
 }
 
 /** A team in several challenges asks for its presentations as a whole, so their middle counts. */
-function minutesFromWish(problem: Problem, team: number): number {
-  const wanted = problem.wanted[team]!;
-  const turns = problem.turnsOfTeam[team]!;
-  if (!wanted || turns.length === 0) return 0;
+function middleOf(problem: Problem, team: number): number {
   let first = Number.POSITIVE_INFINITY;
   let last = Number.NEGATIVE_INFINITY;
-  for (const index of turns) {
+  for (const index of problem.turnsOfTeam[team]!) {
     const turn = problem.turns[index]!;
     first = Math.min(first, turn.start);
     last = Math.max(last, turn.start + problem.queues[turn.queue]!.cycle);
   }
-  const middle = (first + last) / 2;
+  return (first + last) / 2;
+}
+
+function minutesFromWish(problem: Problem, team: number): number {
+  const wanted = problem.wanted[team]!;
+  if (!wanted || problem.turnsOfTeam[team]!.length === 0) return 0;
+  const middle = middleOf(problem, team);
   return Math.max(0, wanted.from - middle, middle - wanted.to);
+}
+
+/** From 0, safe if the rooms run early or late by the allowance, to 1, on the edge of the third. */
+function edgeRisk(problem: Problem, team: number): number {
+  const wanted = problem.wanted[team]!;
+  if (!wanted || problem.turnsOfTeam[team]!.length === 0) return 0;
+  const middle = middleOf(problem, team);
+  const latest = wanted.to / RUNS_LATE;
+  const earliest = wanted.from / RUNS_EARLY;
+  if (wanted.to > 0 && middle > latest) return (middle - latest) / (wanted.to - latest);
+  if (wanted.from > 0 && middle < earliest) return (earliest - middle) / (earliest - wanted.from);
+  return 0;
 }
 
 /** Grows with the distance but never past a fixed amount, so no wish can outweigh a rest. */
 function wishCost(problem: Problem, team: number): number {
   const away = minutesFromWish(problem, team);
-  if (away === 0) return 0;
-  return problem.luck[team]! * (WEIGHTS.wish + (WEIGHTS.farFromWish * away) / (away + 120));
+  const cost =
+    away === 0
+      ? WEIGHTS.nearTheEdge * edgeRisk(problem, team)
+      : WEIGHTS.wish + (WEIGHTS.farFromWish * away) / (away + 120);
+  return problem.luck[team]! * cost;
 }
 
 function totalCost(problem: Problem): number {

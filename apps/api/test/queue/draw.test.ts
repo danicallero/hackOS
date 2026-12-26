@@ -205,6 +205,18 @@ describe("drawing one queue", () => {
 });
 
 describe("drawing again", () => {
+  async function callNext(roomId: number): Promise<number> {
+    const operator = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
+    const answer = await post(`/api/queue/rooms/${roomId}/call-next`, {}, operator);
+    expect(answer.statusCode).toBe(200);
+    const { rows } = await (await db()).query(
+      `SELECT id FROM queue_entries WHERE assigned_room_id = $1 AND status = 'called'`,
+      [roomId],
+    );
+    expect(rows).toHaveLength(1);
+    return rows[0].id;
+  }
+
   async function drawn(count = 12) {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 1 });
@@ -237,8 +249,7 @@ describe("drawing again", () => {
 
   it("is refused once a team has been called, even after it goes back to waiting", async () => {
     const { challengeId, roomId, drawId } = await drawn(3);
-    const called = await post(`/api/queue/rooms/${roomId}/call-next`);
-    const entryId = called.json().entry?.id ?? called.json().called?.id;
+    const entryId = await callNext(roomId);
     const refused = await redraw(drawId);
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.details.code).toBe(ERROR_REASONS.QUEUE_DRAW_STARTED);
@@ -255,7 +266,7 @@ describe("drawing again", () => {
 
   it("is possible after a rehearsal once the queue is cleared", async () => {
     const { challengeId, roomId } = await drawn(3);
-    await post(`/api/queue/rooms/${roomId}/call-next`);
+    await callNext(roomId);
     await app.inject({
       method: "DELETE",
       url: `/api/queue/groups/${await queueGroupOf(challengeId)}/entries`,
