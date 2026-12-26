@@ -1,6 +1,7 @@
 import { EVENTS } from "@hackos/shared/events";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { Question } from "@hackos/shared/questions";
+import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
@@ -16,6 +17,7 @@ import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { compactQueueGroupPositions } from "./ordering.js";
 import { queueTeamStatusesSql } from "./progress.js";
+import { lockRooms, lockRoomsServing } from "./room-lock.js";
 import { QUEUE_WAITING_CAPACITY_SQL, setQueueWaitingCapacity } from "./waiting-capacity.js";
 
 /**
@@ -25,8 +27,8 @@ import { QUEUE_WAITING_CAPACITY_SQL, setQueueWaitingCapacity } from "./waiting-c
  * - Merging is refused once any team involved has been evaluated, not merely once a queue
  *   exists: positions are renumbered and the judging form replaced, both of which
  *   organizers legitimately do minutes before the first team walks in.
- * - Rooms follow only when a source group is emptied, and are repointed rather than lost
- *   to the FK's `ON DELETE CASCADE`.
+ * - Rooms follow only when a source group is emptied, and are repointed rather than left
+ *   without a queue by the FK's `ON DELETE SET NULL`.
  */
 
 interface QueueGroupChallenge {
@@ -81,10 +83,9 @@ const GROUP_SUMMARY_SQL = `
                      JOIN challenges c ON c.id = qgc.challenge_id
                     WHERE qgc.queue_group_id = qg.id), '[]'::jsonb) AS challenges,
          COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n,
-                                                        'maxInWaitingArea', rqg.max_in_waiting_area) ORDER BY rm.name)
-                     FROM room_queue_groups rqg
-                     JOIN rooms rm ON rm.id = rqg.room_id
-                    WHERE rqg.queue_group_id = qg.id), '[]'::jsonb) AS rooms,
+                                                        'maxInWaitingArea', rm.max_in_waiting_area) ORDER BY rm.name)
+                     FROM rooms rm
+                    WHERE rm.queue_group_id = qg.id), '[]'::jsonb) AS rooms,
          (SELECT count(DISTINCT qe.repo_id)::int
             FROM queue_group_challenges qgc
             JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
@@ -119,7 +120,7 @@ type QueueTopologySnapshot = {
   queueGroupIds: number[];
   challengeIds: number[];
 };
-type QueueTopologyPair = [QueueTopologySnapshot, QueueTopologySnapshot];
+export type QueueTopologyPair = [QueueTopologySnapshot, QueueTopologySnapshot];
 
 async function captureQueueTopology(
   client: Queryable,
@@ -161,6 +162,19 @@ async function broadcastQueueTopology(topology: QueueTopologySnapshot[]): Promis
       }),
     ),
   );
+}
+
+/** After the commit: the screens of every queue touched and the teams in them. */
+export async function announceQueueTopologies(changes: QueueTopologyPair[]): Promise<void> {
+  const before = changes.map(([old]) => old);
+  const after = changes.map(([, now]) => now);
+  await broadcastQueueTopology([...before, ...after]);
+  await notifyQueueTopologyChanged(pool, {
+    oldQueueGroupIds: before.flatMap((snapshot) => snapshot.queueGroupIds),
+    newQueueGroupIds: after.flatMap((snapshot) => snapshot.queueGroupIds),
+    oldChallengeIds: before.flatMap((snapshot) => snapshot.challengeIds),
+    newChallengeIds: after.flatMap((snapshot) => snapshot.challengeIds),
+  });
 }
 
 function toSummary(row: {
@@ -306,6 +320,11 @@ export async function mergeQueueGroups(
   const result = await withTransaction(async (client) => {
     await lockEnterpriseGroups(client, enterpriseId);
     const challenges = await assertEnterpriseChallenges(client, enterpriseId, unique);
+    // A pause locks its room and then the entries, so the rooms that move are locked first.
+    await lockRoomsServing(
+      client,
+      challenges.map((row) => Number(row.queue_group_id)),
+    );
     await lockEvaluationEntriesForChallenges(client, unique);
     if (await anyEvaluationStarted(client, unique)) {
       throw new ConflictError("Cannot merge queues once a team has been evaluated", {
@@ -360,15 +379,10 @@ export async function mergeQueueGroups(
       const emptiedSourceGroupIds = emptiedSourceRows.map((row) => Number(row.id));
       if (emptiedSourceGroupIds.length) {
         await client.query(
-          `UPDATE room_queue_groups SET queue_group_id = $1, assigned_at = now()
-          WHERE queue_group_id = ANY($2::int[])
-            AND room_id NOT IN (SELECT room_id FROM room_queue_groups WHERE queue_group_id = $1)`,
+          `UPDATE rooms SET queue_group_id = $1, queue_assigned_at = now()
+            WHERE queue_group_id = ANY($2::int[])`,
           [targetGroupId, emptiedSourceGroupIds],
         );
-        // Drop duplicate links before removing the emptied source group.
-        await client.query(`DELETE FROM room_queue_groups WHERE queue_group_id = ANY($1::int[])`, [
-          emptiedSourceGroupIds,
-        ]);
       }
       await client.query(
         `DELETE FROM queue_groups qg
@@ -413,13 +427,7 @@ export async function mergeQueueGroups(
     };
   });
 
-  await broadcastQueueTopology(result.topology);
-  await notifyQueueTopologyChanged(pool, {
-    oldQueueGroupIds: result.topology[0].queueGroupIds,
-    newQueueGroupIds: result.topology[1].queueGroupIds,
-    oldChallengeIds: result.topology[0].challengeIds,
-    newChallengeIds: result.topology[1].challengeIds,
-  });
+  await announceQueueTopologies([result.topology]);
   return { ...result.summary, mergedPanel: { duplicatesDropped: result.duplicatesDropped } };
 }
 
@@ -540,13 +548,7 @@ export async function splitQueueGroup(input: {
     };
   });
 
-  await broadcastQueueTopology(result.topology);
-  await notifyQueueTopologyChanged(pool, {
-    oldQueueGroupIds: result.topology[0].queueGroupIds,
-    newQueueGroupIds: result.topology[1].queueGroupIds,
-    oldChallengeIds: result.topology[0].challengeIds,
-    newChallengeIds: result.topology[1].challengeIds,
-  });
+  await announceQueueTopologies([result.topology]);
   return result.groups;
 }
 
@@ -568,246 +570,168 @@ function assertGroupFormEditable(
   }
 }
 
-/** Only a shared group has a form of its own; a 1:1 group's form is its challenge's. */
-export async function updateQueueGroup(input: {
+interface QueueGroupChange {
   queueGroupId: number;
   displayName?: string;
   criteria?: Question[];
   maxInWaitingArea?: number;
   actorId: number;
   request?: { ip?: string; userAgent?: string };
-}): Promise<QueueGroupSummary> {
+}
+
+/** The caller announces the topology after its commit. */
+export async function changeQueueGroup(client: PoolClient, input: QueueGroupChange) {
   const { queueGroupId, displayName, criteria, maxInWaitingArea, actorId } = input;
 
-  const result = await withTransaction(async (client) => {
-    const locked = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
-      queueGroupId,
-    ]);
-    if (!locked.rowCount) throw new NotFoundError("Queue group not found", { queueGroupId });
-    if (criteria !== undefined) await lockEvaluationEntriesForGroup(client, queueGroupId);
+  const locked = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
+    queueGroupId,
+  ]);
+  if (!locked.rowCount) throw new NotFoundError("Queue group not found", { queueGroupId });
+  if (maxInWaitingArea !== undefined) await lockRoomsServing(client, [queueGroupId]);
+  if (criteria !== undefined) await lockEvaluationEntriesForGroup(client, queueGroupId);
 
-    const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
-      .rows[0];
-    if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
-    assertGroupFormEditable(before, criteria, queueGroupId);
-    const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
+  const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
+    .rows[0];
+  if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
+  assertGroupFormEditable(before, criteria, queueGroupId);
+  const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
 
-    await client.query(
-      `UPDATE queue_groups
+  await client.query(
+    `UPDATE queue_groups
           SET display_name = COALESCE($1, display_name),
               judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria)
         WHERE id = $3`,
-      [displayName ?? null, criteria ? JSON.stringify(criteria) : null, queueGroupId],
-    );
-    if (maxInWaitingArea !== undefined) {
-      await setQueueWaitingCapacity(client, queueGroupId, maxInWaitingArea);
-    }
+    [displayName ?? null, criteria ? JSON.stringify(criteria) : null, queueGroupId],
+  );
+  if (maxInWaitingArea !== undefined) {
+    await setQueueWaitingCapacity(client, queueGroupId, maxInWaitingArea);
+  }
 
-    const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
-      .rows[0];
-    await audit(client, {
-      actorId,
-      entityType: "queue_group",
-      entityId: queueGroupId,
-      action: "queue_group.update",
-      before,
-      after,
-      ip: input.request?.ip,
-      userAgent: input.request?.userAgent,
-    });
-    const afterTopology = await captureQueueTopology(client, [queueGroupId]);
-    return {
-      summary: toSummary(after),
-      topology: [beforeTopology, afterTopology] as QueueTopologyPair,
-    };
+  const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId])).rows[0];
+  await audit(client, {
+    actorId,
+    entityType: "queue_group",
+    entityId: queueGroupId,
+    action: "queue_group.update",
+    before,
+    after,
+    ip: input.request?.ip,
+    userAgent: input.request?.userAgent,
   });
+  const afterTopology = await captureQueueTopology(client, [queueGroupId]);
+  return {
+    summary: toSummary(after),
+    topology: [beforeTopology, afterTopology] as QueueTopologyPair,
+  };
+}
 
-  await broadcastQueueTopology(result.topology);
-  await notifyQueueTopologyChanged(pool, {
-    oldQueueGroupIds: result.topology[0].queueGroupIds,
-    newQueueGroupIds: result.topology[1].queueGroupIds,
-    oldChallengeIds: result.topology[0].challengeIds,
-    newChallengeIds: result.topology[1].challengeIds,
-  });
+/** Only a shared group has a form of its own; a 1:1 group's form is its challenge's. */
+export async function updateQueueGroup(input: QueueGroupChange): Promise<QueueGroupSummary> {
+  const result = await withTransaction((client) => changeQueueGroup(client, input));
+  await announceQueueTopologies([result.topology]);
   return result.summary;
 }
 
-/**
- * The room to queue link is `UNIQUE(room_id)`, so this takes the named rooms from other
- * queues of the SAME enterprise. Moving a room between enterprises is a venue decision and
- * stays an admin action.
- */
-export async function setQueueGroupRooms(input: {
+interface QueueGroupRooms {
   queueGroupId: number;
   roomIds: number[];
   actorId: number;
   request?: { ip?: string; userAgent?: string };
-}): Promise<QueueGroupSummary> {
+}
+
+/** The caller announces the topology after its commit. */
+export async function replaceQueueGroupRooms(client: PoolClient, input: QueueGroupRooms) {
   const { queueGroupId, actorId } = input;
   const roomIds = [...new Set(input.roomIds)];
 
-  const result = await withTransaction(async (client) => {
-    const initial = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
-      .rows[0];
-    if (!initial) throw new NotFoundError("Queue group not found", { queueGroupId });
+  const initial = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
+    .rows[0];
+  if (!initial) throw new NotFoundError("Queue group not found", { queueGroupId });
 
-    // Same group-before-room lock order as merge/split.
-    const { rows: servingBefore } = await client.query<{
-      room_id: number;
-      queue_group_id: number;
-    }>(
-      `SELECT rqg.room_id, rqg.queue_group_id
-         FROM room_queue_groups rqg
-        WHERE rqg.room_id = ANY($1::int[])
-        ORDER BY rqg.queue_group_id, rqg.room_id`,
-      [roomIds],
-    );
-    const affectedGroupIds = [
-      ...new Set([queueGroupId, ...servingBefore.map((row) => Number(row.queue_group_id))]),
-    ]
-      .filter(Number.isFinite)
-      .sort((a, b) => a - b);
-    await client.query(
-      `SELECT id
-         FROM queue_groups
-        WHERE id = ANY($1::int[])
-        ORDER BY id
-        FOR UPDATE`,
-      [affectedGroupIds],
-    );
-    const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
-      .rows[0];
-    if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
-    const enterpriseId = Number(before.enterprise_id);
+  // Same group-before-room lock order as merge/split.
+  const { rows: affectedGroups } = await client.query<{ id: number }>(
+    `SELECT id
+       FROM queue_groups
+      WHERE id = $1 OR id IN (SELECT queue_group_id FROM rooms WHERE id = ANY($2::int[]))
+      ORDER BY id
+      FOR UPDATE`,
+    [queueGroupId, roomIds],
+  );
+  const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
+    .rows[0];
+  if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
+  const enterpriseId = Number(before.enterprise_id);
 
-    // H38, H46: rooms already serving the target must be locked too (an empty `roomIds`
-    // clears them), or a concurrent replacement could commit unseen and its old group would
-    // miss invalidation.
-    const { rows: targetServingBefore } = await client.query<{ room_id: number }>(
-      `SELECT room_id
-         FROM room_queue_groups
-        WHERE queue_group_id = $1
-        ORDER BY room_id`,
-      [queueGroupId],
-    );
+  // H38, H46: rooms already serving the target must be locked too (an empty `roomIds`
+  // clears them), or a concurrent replacement could commit unseen and its old group would
+  // miss invalidation.
+  const { rows: servingNow } = await client.query<{ id: number }>(
+    `SELECT id FROM rooms WHERE queue_group_id = $1`,
+    [queueGroupId],
+  );
+  const locked = await lockRooms(client, [...roomIds, ...servingNow.map((room) => room.id)]);
+  const beforeTopology = await captureQueueTopology(client, [
+    ...affectedGroups.map((group) => group.id),
+    ...locked.flatMap((room) => room.queue_group_id ?? []),
+  ]);
 
-    // Id order avoids deadlocks between enterprises claiming the same room.
-    const roomIdsToLock = [
-      ...new Set([
-        ...roomIds,
-        ...servingBefore
-          .filter((row) => Number(row.queue_group_id) === queueGroupId)
-          .map((row) => Number(row.room_id)),
-        ...targetServingBefore.map((row) => Number(row.room_id)),
-      ]),
-    ].sort((a, b) => a - b);
-    if (roomIdsToLock.length) {
-      await client.query(`SELECT id FROM rooms WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`, [
-        roomIdsToLock,
-      ]);
-    }
-    // Serving links are stable only once rooms are locked, so re-read them.
-    const { rows: servingAtLock } = await client.query<{
-      room_id: number;
-      queue_group_id: number;
-    }>(
-      `SELECT rqg.room_id, rqg.queue_group_id
-         FROM room_queue_groups rqg
-        WHERE rqg.room_id = ANY($1::int[])
-        ORDER BY rqg.queue_group_id, rqg.room_id`,
-      [roomIdsToLock],
-    );
-    const topologyGroupIds = [
-      ...new Set([...affectedGroupIds, ...servingAtLock.map((row) => Number(row.queue_group_id))]),
-    ]
-      .filter(Number.isFinite)
-      .sort((a, b) => a - b);
-    const beforeTopology = await captureQueueTopology(client, topologyGroupIds);
+  const lockedById = new Map(locked.map((room) => [room.id, room]));
+  const missing = roomIds.filter((id) => !lockedById.has(id));
+  if (missing.length) throw new NotFoundError("Room not found", { roomIds: missing });
+  // Only rooms in this enterprise's pool; pooling a room is an admin action.
+  const outsidePool = roomIds.filter((id) => lockedById.get(id)?.enterprise_id !== enterpriseId);
+  if (outsidePool.length) {
+    throw new ConflictError("Room is not in this company's room pool", { roomIds: outsidePool });
+  }
 
-    if (roomIds.length) {
-      const { rows: found } = await client.query(`SELECT id FROM rooms WHERE id = ANY($1::int[])`, [
-        roomIds,
-      ]);
-      if (found.length !== roomIds.length) {
-        const known = new Set(found.map((row: { id: number }) => Number(row.id)));
-        throw new NotFoundError("Room not found", {
-          roomIds: roomIds.filter((id) => !known.has(id)),
-        });
-      }
-      // Only rooms in this enterprise's pool; pooling a room is an admin action.
-      const { rows: outsidePool } = await client.query(
-        `SELECT r.id AS room_id
-           FROM rooms r
-           LEFT JOIN room_enterprises re ON re.room_id = r.id
-          WHERE r.id = ANY($1::int[])
-            AND re.enterprise_id IS DISTINCT FROM $2`,
-        [roomIds, enterpriseId],
-      );
-      if (outsidePool.length) {
-        throw new ConflictError("Room is not in this company's room pool", {
-          roomIds: outsidePool.map((row: { room_id: number }) => Number(row.room_id)),
-        });
-      }
-    }
+  await client.query(
+    `UPDATE rooms SET queue_group_id = NULL
+      WHERE queue_group_id = $1 AND NOT (id = ANY($2::int[]))`,
+    [queueGroupId, roomIds],
+  );
+  await client.query(
+    `UPDATE rooms SET queue_group_id = $1, queue_assigned_at = now(), queue_assigned_by = $3
+      WHERE id = ANY($2::int[])`,
+    [queueGroupId, roomIds, actorId],
+  );
 
-    await client.query(
-      `DELETE FROM room_queue_groups
-        WHERE queue_group_id = $1 AND NOT (room_id = ANY($2::int[]))`,
-      [queueGroupId, roomIds],
-    );
-    if (roomIds.length) {
-      await client.query(
-        `INSERT INTO room_queue_groups (room_id, queue_group_id, assigned_by)
-         SELECT unnest($2::int[]), $1, $3
-         ON CONFLICT (room_id) DO UPDATE
-           SET queue_group_id = EXCLUDED.queue_group_id,
-               assigned_by = EXCLUDED.assigned_by,
-               assigned_at = now()`,
-        [queueGroupId, roomIds, actorId],
-      );
-    }
-
-    const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
-      .rows[0];
-    await audit(client, {
-      actorId,
-      entityType: "queue_group",
-      entityId: queueGroupId,
-      action: "queue_group.set_rooms",
-      before: { rooms: before.rooms },
-      after: { rooms: after.rooms },
-      ip: input.request?.ip,
-      userAgent: input.request?.userAgent,
-    });
-    const afterTopology = await captureQueueTopology(client, topologyGroupIds);
-    return {
-      summary: toSummary(after),
-      topology: [beforeTopology, afterTopology] as QueueTopologyPair,
-    };
+  const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId])).rows[0];
+  await audit(client, {
+    actorId,
+    entityType: "queue_group",
+    entityId: queueGroupId,
+    action: "queue_group.set_rooms",
+    before: { rooms: before.rooms },
+    after: { rooms: after.rooms },
+    ip: input.request?.ip,
+    userAgent: input.request?.userAgent,
   });
+  const afterTopology = await captureQueueTopology(client, beforeTopology.queueGroupIds);
+  return {
+    summary: toSummary(after),
+    topology: [beforeTopology, afterTopology] as QueueTopologyPair,
+  };
+}
 
-  await broadcastQueueTopology(result.topology);
-  await notifyQueueTopologyChanged(pool, {
-    oldQueueGroupIds: result.topology[0].queueGroupIds,
-    newQueueGroupIds: result.topology[1].queueGroupIds,
-    oldChallengeIds: result.topology[0].challengeIds,
-    newChallengeIds: result.topology[1].challengeIds,
-  });
+/**
+ * A room serves one queue, so this takes the named rooms from other
+ * queues of the SAME enterprise. Moving a room between enterprises is a venue decision and
+ * stays an admin action.
+ */
+export async function setQueueGroupRooms(input: QueueGroupRooms): Promise<QueueGroupSummary> {
+  const result = await withTransaction((client) => replaceQueueGroupRooms(client, input));
+  await announceQueueTopologies([result.topology]);
   return result.summary;
 }
 
-/** Only the enterprise's room pool (room_enterprises), not every unassigned room. */
+/** Only the enterprise's room pool, not every unassigned room. */
 export async function assignableRooms(
   enterpriseId: number,
 ): Promise<
   Array<Pick<LocalizedRoom, "name" | "name_i18n"> & { id: number; queueGroupId: number | null }>
 > {
   const { rows } = await pool.query(
-    `SELECT r.id, r.name, r.name_i18n, rqg.queue_group_id
-       FROM rooms r
-       JOIN room_enterprises re ON re.room_id = r.id AND re.enterprise_id = $1
-       LEFT JOIN room_queue_groups rqg ON rqg.room_id = r.id
-      ORDER BY r.name ASC`,
+    `SELECT id, name, name_i18n, queue_group_id FROM rooms WHERE enterprise_id = $1 ORDER BY name ASC`,
     [enterpriseId],
   );
   return rows.map((row: LocalizedRoom & { id: number; queue_group_id: number | null }) => ({

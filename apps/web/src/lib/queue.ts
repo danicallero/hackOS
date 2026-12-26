@@ -1,4 +1,5 @@
 // H29-H40: shapes mirror apps/api/src/modules/queue/{reads,types}.ts.
+import type { JudgingPlannerData, PlanChanges } from "@hackos/shared/judging-plan";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { ReviewDetail as SharedReviewDetail } from "@hackos/shared/review-detail";
@@ -448,29 +449,19 @@ export interface QueueDraw {
   outdated: boolean;
 }
 
-/** H29, H39: when each queue ends with the rooms it has, until the first team is called. */
-export interface QueuePlan {
-  queues: {
-    queueGroupId: number;
-    teams: number;
-    rooms: number;
-    freeRooms: number;
-    minutes: number;
-    finishesAt: string | null;
-    endsLate: boolean;
-    roomsNeeded: number | null;
-  }[];
-  last: { queueGroupId: number; roomsToCatchUp: number } | null;
-}
-
 export const getQueueDraw = () =>
-  api.get<{ canRedraw: boolean; plan: QueuePlan | null; draw: QueueDraw | null }>(
-    "/api/queue/draw",
-  );
+  api.get<{ canRedraw: boolean; draw: QueueDraw | null }>("/api/queue/draw");
 
 /** `drawId` is the draw on screen, so a newer one is never thrown away unseen. */
 export const redrawQueues = (drawId: number) =>
   api.post<QueueGenerationResult>("/api/queue/draw/redo", { drawId });
+
+/** H29, H39: what a judging plan starts from. */
+export const getJudgingPlanner = () => api.get<JudgingPlannerData>("/api/queue/planner");
+export const applyJudgingPlan = (changes: PlanChanges) =>
+  api.post<{ createdRooms: { id: number; name: string }[] }>("/api/queue/planner/apply", {
+    ...changes,
+  });
 
 export const generateQueue = (queueGroupId: number) =>
   api.post<QueueGenerationResult>(`/api/queue/groups/${queueGroupId}/generate`, {});

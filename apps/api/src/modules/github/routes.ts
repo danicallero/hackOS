@@ -281,7 +281,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Unlink my GitHub account",
         description:
-          "Removes the linked GitHub login and the installations verified with it; audited.",
+          "Removes the linked GitHub login and the installations verified with it. Not audited: it is their own account (H53).",
       },
     },
     async (q) => {
