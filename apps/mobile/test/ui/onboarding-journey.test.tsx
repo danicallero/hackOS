@@ -454,6 +454,7 @@ describe("OnboardingJourneyScreen", () => {
   });
 
   it("goes on with the emails when the phone never finishes registering (#1965)", async () => {
+    jest.useFakeTimers();
     mockHasPushDevice = false;
     mockRegister.mockReturnValue(new Promise(() => undefined));
     onlyNotificationsOpen();
@@ -461,11 +462,13 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText("loading")).toBeTruthy();
     expect(screen.queryByLabelText("Continue")).toBeNull();
-    expect(await screen.findByLabelText("Continue", {}, { timeout: 6500 })).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(5000));
+    expect(await screen.findByLabelText("Continue")).toBeTruthy();
     expect(disabled("Retry")).toBe(false);
     await fireEvent.press(screen.getByLabelText("Retry"));
     expect(disabled("Retry")).toBe(true);
-  }, 10_000);
+    jest.useRealTimers();
+  });
 
   it("goes on when the phone cannot say whether notifications are allowed (#1965)", async () => {
     mockAskPermission.mockRejectedValue(new Error("no answer"));
