@@ -154,6 +154,12 @@ describe("audit sentences (H53)", () => {
     );
   });
 
+  it("still says something about an action that no longer exists", () => {
+    expect(say({ entity_type: "old_thing", entity_id: "44", action: "old_action" })).toBe(
+      "Ana López hizo un cambio que hackOS ya no registra",
+    );
+  });
+
   it("speaks of the person's own actions as theirs", () => {
     const names = { "application:3": { name: "Hackers" } };
     const row = {

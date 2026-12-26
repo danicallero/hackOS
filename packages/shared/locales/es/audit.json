@@ -1059,6 +1059,7 @@
     "yes": "sí",
     "no": "no",
     "empty": "vacío",
-    "private": "contenido privado"
+    "private": "contenido privado",
+    "other": "{actor} hizo un cambio que hackOS ya no registra"
   }
 }

@@ -46,7 +46,13 @@ export interface AuditWords {
   join: { changes: string; change: string; more: string };
   fields: Record<AuditField, string>;
   values: Record<string, string>;
-  plain: { yes: string; no: string; empty: string; private: string };
+  plain: {
+    yes: string;
+    no: string;
+    empty: string;
+    private: string /** For entries whose action no longer exists. */;
+    other: string;
+  };
 }
 
 /** `gone`: it was deleted, or the person left. `hidden`: the reader may not see its name. */
@@ -210,8 +216,7 @@ export function auditSentence(
   const { words } = reader;
   const about = sideOf(row);
   const value = quotedValue(row, words);
-  const template = chooseTemplate(row, words, about, value);
-  if (!template) return [auditActorPart(row, words)];
+  const template = chooseTemplate(row, words, about, value) ?? words.plain.other;
   return fill(template, (slot, before) => {
     if (slot === "actor") return auditActorPart(row, words);
     if (slot === "value") return { text: value ?? "" };
