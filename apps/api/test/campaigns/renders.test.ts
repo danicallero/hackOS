@@ -55,7 +55,7 @@ describe("asking for renders (H53, #1420)", () => {
       campaignId: id,
       pieceId: expect.any(Number),
       version: 1,
-      template: { id: "notice", version: 1 },
+      template: { id: "notice", version: 2 },
       ...{ language: "gl", format: "story", output: "mp4" },
       ...{ status: "queued", progress: 0, error: null, assetId: null },
       author: { name: "Noa", surname: "Example" },
@@ -121,7 +121,7 @@ describe("asking for renders (H53, #1420)", () => {
   it("makes another file for another version of the piece", async () => {
     const { headers, piece, renderId } = await producerWithRender();
     const saved = await call(headers, "POST", `${piece}/versions`, {
-      ...{ basedOn: 1, templateVersion: 1 },
+      ...{ basedOn: 1, templateVersion: 2 },
       content: { es: notice("Otra aula") },
     });
     expect(saved.statusCode).toBe(201);
@@ -205,7 +205,7 @@ describe("asking for renders (H53, #1420)", () => {
     const changed = await ask(headers, older);
     expect(changed.statusCode).toBe(409);
     expect(changed.json().error.details).toMatchObject({
-      ...{ code: "campaign_template_changed", currentVersion: 2 },
+      ...{ code: "campaign_template_changed", currentVersion: 3 },
     });
     const unknown = await ask(headers, await createPiece(headers, id, { template: "to-string" }));
     expect(unknown.statusCode).toBe(400);

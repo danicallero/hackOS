@@ -47,14 +47,15 @@ export async function expectIdempotentReplay(
   return first;
 }
 
-/** Keeps the schema and the queue_settings singleton. */
+/** Keeps the schema; the queue_settings singleton goes back to its defaults. */
 export async function truncateAll(): Promise<void> {
   resetStatement ??= await buildResetStatement();
   await pool.query(resetStatement);
-  // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
-  // written (docs/multi-edition-plan.md).
+  await pool.query(`DELETE FROM queue_settings; INSERT INTO queue_settings (id) VALUES (1)`);
+  // As after a fresh install: one current edition that nobody has named.
   await pool.query(
-    `INSERT INTO editions (event_key, name, status) VALUES ('default', 'default', 'active')`,
+    `INSERT INTO editions (event_key, name, name_is_placeholder, status, is_current)
+     VALUES ('default', 'default', true, 'active', true)`,
   );
   // Direct SQL seeding emits no event, so shared read caches must not outlive the data.
   const { invalidateSharedCache } = await import("../src/lib/shared-cache.js");
@@ -62,6 +63,16 @@ export async function truncateAll(): Promise<void> {
     ["gallery", "content", "public-content", "tv"].map((namespace) =>
       invalidateSharedCache(namespace),
     ),
+  );
+}
+
+/** Makes another edition the current one, creating it if needed. */
+export async function makeCurrentEdition(eventKey: string, name = eventKey): Promise<void> {
+  await pool.query("UPDATE editions SET is_current = false WHERE is_current");
+  await pool.query(
+    `INSERT INTO editions (event_key, name, status, is_current) VALUES ($1, $2, 'active', true)
+     ON CONFLICT (event_key) DO UPDATE SET is_current = true`,
+    [eventKey, name],
   );
 }
 
@@ -74,14 +85,10 @@ let resetStatement: string | undefined;
  */
 async function buildResetStatement(): Promise<string> {
   const { rows } = await pool.query<{ name: string; sequences: string[] }>(
-    `WITH RECURSIVE emptied AS (
+    `WITH emptied AS (
        SELECT c.oid FROM pg_class c
         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
           AND c.relname NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')
-       UNION
-       -- A row that points at an emptied table goes with it.
-       SELECT fk.conrelid FROM pg_constraint fk JOIN emptied ON fk.confrelid = emptied.oid
-        WHERE fk.contype = 'f'
      )
      SELECT emptied.oid::regclass::text AS name,
             ARRAY(SELECT s.oid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid
@@ -96,6 +103,7 @@ async function buildResetStatement(): Promise<string> {
     BEGIN
       LOCK TABLE ${names.join(", ")} IN ACCESS EXCLUSIVE MODE;
       SET LOCAL session_replication_role = replica;
+      UPDATE certificate_types SET demo_challenge_id = NULL WHERE demo_challenge_id IS NOT NULL;
       FOR target IN ${names
         .map((name) => `SELECT '${name}' WHERE EXISTS (SELECT 1 FROM ${name})`)
         .join(" UNION ALL ")}

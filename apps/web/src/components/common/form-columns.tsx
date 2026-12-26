@@ -4,6 +4,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import type { ReactNode } from "react";
 import { PageSection } from "@/components/common/page-section";
+import { PartOfTotal } from "@/components/common/part-of-total";
 import { PlainButton } from "@/components/common/plain-button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -71,11 +72,10 @@ export function SectionProgress({
   invalid: boolean;
 }) {
   const { t } = useLocale();
+  const label = t("requiredAnswersProgress", { done, total });
   return (
     <>
-      {total > 0 && (
-        <span className="sr-only">{t("requiredAnswersProgress", { done, total })}</span>
-      )}
+      {total > 0 && (invalid || done === total) && <span className="sr-only">{label}</span>}
       {invalid ? (
         <>
           <span className="sr-only">{t("hasFieldErrors")}</span>
@@ -85,9 +85,7 @@ export function SectionProgress({
         <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-primary" weight="bold" />
       ) : (
         total > 0 && (
-          <span aria-hidden="true" className="type-meta shrink-0 tabular-nums">
-            {done}/{total}
-          </span>
+          <PartOfTotal part={done} total={total} label={label} className="type-meta shrink-0" />
         )
       )}
     </>

@@ -1,5 +1,6 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { nextToCall } from "@hackos/shared/queue-ladder";
 import { useFocusEffect, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
@@ -594,7 +595,7 @@ const RoomCard = memo(function RoomCard({
   useColorScheme();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const next = room.next[0] ?? null;
+  const next = nextToCall(room.next, Date.now());
   const paused = room.state?.is_paused ?? true;
   const roomJustCalled = [room.active, ...room.called, ...room.next].some(
     (entry) => entry != null && justCalledEntryIds.has(entry.id),

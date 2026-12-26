@@ -15,6 +15,8 @@ import {
 import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { compactQueueGroupPositions } from "./ordering.js";
+import { queueTeamStatusesSql } from "./progress.js";
+import { QUEUE_WAITING_CAPACITY_SQL, setQueueWaitingCapacity } from "./waiting-capacity.js";
 
 /**
  * H46: merging an enterprise's challenges into one judging queue and splitting them.
@@ -27,6 +29,13 @@ import { compactQueueGroupPositions } from "./ordering.js";
  *   to the FK's `ON DELETE CASCADE`.
  */
 
+interface QueueGroupChallenge {
+  id: number;
+  title: string;
+  presentationSeconds: number;
+  preparationSeconds: number;
+}
+
 export interface QueueGroupSummary {
   id: number;
   enterpriseId: number;
@@ -34,27 +43,45 @@ export interface QueueGroupSummary {
   enterpriseLogoUrl: string | null;
   enterpriseLogoNegativeUrl: string | null;
   displayName: string;
-  maxInWaitingArea: number | null;
-  challenges: Array<{ id: number; title: string }>;
-  rooms: Array<{ id: number; name: string }>;
+  /** Of each room without a value of its own. */
+  maxInWaitingArea: number;
+  /** H39: the configured times the queue applies, from `queue_group_timing()`. */
+  presentationSeconds: number;
+  preparationSeconds: number;
+  /** Each with its own times; without a target of its own a challenge takes the queue's. */
+  challenges: QueueGroupChallenge[];
+  /** `maxInWaitingArea` is null while the room uses the queue's. */
+  rooms: Array<{ id: number; name: string; maxInWaitingArea: number | null }>;
   criteria: Question[] | null;
   /** A team that applied to two challenges of a shared queue counts once. */
   teams: number;
+  /** H40: the judging desk's figures; the total keeps withdrawn and disqualified teams. */
+  evaluatedTeams: number;
+  totalTeams: number;
   shared: boolean;
   /** Merging, splitting and editing the merged form are refused once true. */
   evaluationStarted: boolean;
 }
 
+const TIMING_PRESENTATION_SECONDS = "round(timing.target_minutes * 60)::int";
+
 const GROUP_SUMMARY_SQL = `
   SELECT qg.id, qg.enterprise_id, e.name AS enterprise_name,
          e.logo_url AS enterprise_logo_url,
          COALESCE(e.logo_negative_url, e.logo_url) AS enterprise_logo_negative_url,
-         qg.display_name, qg.judging_panel_criteria, qg.max_in_waiting_area,
-         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title) ORDER BY c.id)
+         qg.display_name, qg.judging_panel_criteria,
+         ${QUEUE_WAITING_CAPACITY_SQL} AS max_in_waiting_area,
+         ${TIMING_PRESENTATION_SECONDS} AS presentation_seconds,
+         round(timing.preparation_minutes * 60)::int AS preparation_seconds,
+         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title,
+                            'presentationSeconds',
+                            COALESCE(c.target_seconds_per_team, ${TIMING_PRESENTATION_SECONDS}),
+                            'preparationSeconds', c.preparation_seconds) ORDER BY c.id)
                      FROM queue_group_challenges qgc
                      JOIN challenges c ON c.id = qgc.challenge_id
                     WHERE qgc.queue_group_id = qg.id), '[]'::jsonb) AS challenges,
-         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n) ORDER BY rm.name)
+         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n,
+                                                        'maxInWaitingArea', rqg.max_in_waiting_area) ORDER BY rm.name)
                      FROM room_queue_groups rqg
                      JOIN rooms rm ON rm.id = rqg.room_id
                     WHERE rqg.queue_group_id = qg.id), '[]'::jsonb) AS rooms,
@@ -64,6 +91,7 @@ const GROUP_SUMMARY_SQL = `
             JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
            WHERE qgc.queue_group_id = qg.id
              AND qe.status NOT IN ('cancelled', 'disqualified')) AS teams,
+         progress.evaluated AS evaluated_teams, progress.total AS total_teams,
          EXISTS (SELECT 1
                    FROM queue_group_challenges qgc
                    JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
@@ -73,6 +101,12 @@ const GROUP_SUMMARY_SQL = `
                     AND (qe.status = 'completed' OR ar.status = 'submitted')) AS evaluation_started
     FROM queue_groups qg
     JOIN enterprises e ON e.id = qg.enterprise_id
+   CROSS JOIN LATERAL queue_group_timing(qg.id) timing
+   CROSS JOIN LATERAL (
+     SELECT count(*)::int AS total,
+            count(*) FILTER (WHERE team.status = 'completed')::int AS evaluated
+       FROM (${queueTeamStatusesSql("qg.id", "false")}) team
+   ) progress
    WHERE NOT EXISTS (
      SELECT 1
        FROM queue_group_challenges hidden_qgc
@@ -137,10 +171,14 @@ function toSummary(row: {
   enterprise_logo_negative_url: string | null;
   display_name: string;
   judging_panel_criteria: unknown;
-  max_in_waiting_area: number | null;
-  challenges: Array<{ id: number; title: string }>;
-  rooms: Array<{ id: number; name: string }>;
+  max_in_waiting_area: number;
+  presentation_seconds: number;
+  preparation_seconds: number;
+  challenges: QueueGroupChallenge[];
+  rooms: QueueGroupSummary["rooms"];
   teams: number;
+  evaluated_teams: number;
+  total_teams: number;
   evaluation_started: boolean;
 }): QueueGroupSummary {
   return {
@@ -150,13 +188,17 @@ function toSummary(row: {
     enterpriseLogoUrl: row.enterprise_logo_url,
     enterpriseLogoNegativeUrl: row.enterprise_logo_negative_url,
     displayName: row.display_name,
-    maxInWaitingArea: row.max_in_waiting_area == null ? null : Number(row.max_in_waiting_area),
+    maxInWaitingArea: row.max_in_waiting_area,
+    presentationSeconds: row.presentation_seconds,
+    preparationSeconds: row.preparation_seconds,
     challenges: row.challenges ?? [],
     rooms: row.rooms ?? [],
     criteria: Array.isArray(row.judging_panel_criteria)
       ? (row.judging_panel_criteria as Question[])
       : null,
     teams: Number(row.teams ?? 0),
+    evaluatedTeams: row.evaluated_teams,
+    totalTeams: row.total_teams,
     shared: (row.challenges ?? []).length > 1,
     evaluationStarted: Boolean(row.evaluation_started),
   };
@@ -291,6 +333,11 @@ export async function mergeQueueGroups(
     const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [targetGroupId]))
       .rows[0];
 
+    const { rows: capacityRows } = await client.query<{ highest: number }>(
+      `SELECT max(${QUEUE_WAITING_CAPACITY_SQL}) AS highest FROM queue_groups qg WHERE id = ANY($1::int[])`,
+      [[targetGroupId, ...sourceGroupIds]],
+    );
+
     await client.query(
       `UPDATE queue_group_challenges SET queue_group_id = $1 WHERE challenge_id = ANY($2::int[])`,
       [targetGroupId, unique],
@@ -338,9 +385,9 @@ export async function mergeQueueGroups(
     const merged = mergeJudgingPanels(await challengePanels(client, unique));
     await client.query(
       `UPDATE queue_groups
-          SET display_name = $1, judging_panel_criteria = $2::jsonb
+          SET display_name = $1, judging_panel_criteria = $2::jsonb, max_in_waiting_area = $4
         WHERE id = $3`,
-      [displayName, JSON.stringify(merged.questions), targetGroupId],
+      [displayName, JSON.stringify(merged.questions), targetGroupId, capacityRows[0]?.highest],
     );
 
     const afterTopology = await captureQueueTopology(client, [targetGroupId, ...sourceGroupIds]);
@@ -526,7 +573,7 @@ export async function updateQueueGroup(input: {
   queueGroupId: number;
   displayName?: string;
   criteria?: Question[];
-  maxInWaitingArea?: number | null;
+  maxInWaitingArea?: number;
   actorId: number;
   request?: { ip?: string; userAgent?: string };
 }): Promise<QueueGroupSummary> {
@@ -543,46 +590,17 @@ export async function updateQueueGroup(input: {
       .rows[0];
     if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
     assertGroupFormEditable(before, criteria, queueGroupId);
-    if (maxInWaitingArea !== undefined) {
-      const { rows } = await client.query(
-        `SELECT count(*)::int AS challenge_count
-           FROM queue_group_challenges
-          WHERE queue_group_id = $1`,
-        [queueGroupId],
-      );
-      if (Number(rows[0]?.challenge_count) < 2) {
-        throw new BadRequestError("Waiting-room limit requires a shared queue", {
-          queueGroupId,
-        });
-      }
-    }
     const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
 
     await client.query(
       `UPDATE queue_groups
           SET display_name = COALESCE($1, display_name),
-              judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria),
-              max_in_waiting_area = CASE WHEN $3::boolean
-                                         THEN $4::int
-                                         ELSE max_in_waiting_area
-                                    END
-        WHERE id = $5`,
-      [
-        displayName ?? null,
-        criteria ? JSON.stringify(criteria) : null,
-        maxInWaitingArea !== undefined,
-        maxInWaitingArea ?? null,
-        queueGroupId,
-      ],
+              judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria)
+        WHERE id = $3`,
+      [displayName ?? null, criteria ? JSON.stringify(criteria) : null, queueGroupId],
     );
-    // H46: every challenge takes the value, so a later split keeps it.
-    if (maxInWaitingArea != null) {
-      await client.query(
-        `UPDATE challenges
-            SET max_in_waiting_area = $1
-          WHERE id IN (SELECT challenge_id FROM queue_group_challenges WHERE queue_group_id = $2)`,
-        [maxInWaitingArea, queueGroupId],
-      );
+    if (maxInWaitingArea !== undefined) {
+      await setQueueWaitingCapacity(client, queueGroupId, maxInWaitingArea);
     }
 
     const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))

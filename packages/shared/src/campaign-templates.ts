@@ -30,7 +30,7 @@ export interface CampaignTemplateSpec {
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 2,
+    version: 3,
     requiredFields: ["headline"],
     optionalFields: [
       "edition",
@@ -71,7 +71,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   notice: {
     id: "notice",
-    version: 1,
+    version: 2,
     requiredFields: ["headline", "level"],
     optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
     fieldMaxLength: {
@@ -94,9 +94,9 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsor: {
     id: "sponsor",
-    version: 1,
+    version: 2,
     requiredFields: ["headline", "sponsor"],
-    optionalFields: ["package", "lead", "edition", "infoLabel", "cta", "qr", "logoSurface"],
+    optionalFields: ["package", "lead", "edition", "logoSurface"],
     requiredImages: ["logo"],
     fieldMaxLength: {
       headline: 40,
@@ -104,15 +104,12 @@ export const CAMPAIGN_TEMPLATES = {
       package: 12,
       lead: 140,
       edition: 14,
-      infoLabel: 24,
-      cta: 24,
-      qr: 120,
     },
     fieldValues: { logoSurface: ["light", "dark"] },
   },
   winners: {
     id: "winners",
-    version: 1,
+    version: 2,
     requiredFields: ["prize", "project"],
     optionalFields: ["position", "team", "members", "sponsorLabel", "sponsor", "edition"],
     optionalImages: ["project"],

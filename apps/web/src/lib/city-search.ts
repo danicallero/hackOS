@@ -1,3 +1,4 @@
+import { intlLocales } from "@hackos/shared/intl";
 import { canonicalCityAnswer } from "@hackos/shared/places";
 import { normalizeSearchText } from "@/lib/search-text";
 
@@ -70,7 +71,7 @@ const regionNames = new Map<string, Intl.DisplayNames>();
 function countryName(code: string, language: string) {
   let names = regionNames.get(language);
   if (!names) {
-    names = new Intl.DisplayNames([language], { type: "region" });
+    names = new Intl.DisplayNames(intlLocales(language), { type: "region" });
     regionNames.set(language, names);
   }
   try {

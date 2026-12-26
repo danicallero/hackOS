@@ -141,7 +141,7 @@ are facades over this module. Full detail:
 
 ## event (H45, H47)
 
-The `event_config` singleton: event identity/tagline, the public countdown
+The current edition's settings: event identity/tagline, the public countdown
 windows (doors-open vs. hacking window vs. the read-only judging window
 mirrored from `queue_settings`), venue name/GPS, Wi-Fi credentials
 (staff-only — never on the public feed), and the Apple/Google Wallet pass's

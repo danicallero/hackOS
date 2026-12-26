@@ -142,6 +142,20 @@ describe("My profile dietary answer (#933)", () => {
     expect(notes().disabled).toBe(true);
   });
 
+  it("sends the language only when it was changed here, not the one from before the menu (H50)", async () => {
+    const user = userEvent.setup();
+    await render();
+    session.me = { ...baseMe, language: "gl" };
+    await render();
+    const name = container.querySelector<HTMLInputElement>('input[autocomplete="given-name"]');
+    await act(async () => user.type(name as HTMLInputElement, " María"));
+    await act(async () => user.click(save()));
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    const [, sent] = vi.mocked(api.patch).mock.calls[0] ?? [];
+    expect(sent).toMatchObject({ name: "Ana María" });
+    expect(sent).not.toHaveProperty("language");
+  });
+
   it("keeps the details while the box is unticked", async () => {
     const user = userEvent.setup();
     await render();

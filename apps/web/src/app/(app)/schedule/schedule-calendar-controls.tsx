@@ -15,7 +15,7 @@ import { calendarDays, eventDays } from "./calendar-model";
 import { usePublicEvent } from "./schedule-calendar";
 import {
   cleanScheduleForm,
-  EMPTY_SCHEDULE_FORM,
+  emptyScheduleForm,
   pendingOwnerToInput,
   ScheduleFormModal,
 } from "./schedule-form-modal";
@@ -125,7 +125,7 @@ export function ScheduleCreateModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   return (
     <ScheduleFormModal
       open={open}
@@ -137,11 +137,11 @@ export function ScheduleCreateModal({
       initial={
         range
           ? {
-              ...EMPTY_SCHEDULE_FORM,
+              ...emptyScheduleForm(language),
               startsAt: toDatetimeLocal(range.startsAt),
               endsAt: toDatetimeLocal(range.endsAt),
             }
-          : EMPTY_SCHEDULE_FORM
+          : emptyScheduleForm(language)
       }
       onSubmit={async (values, owners, rsvp) => {
         const created = await logisticsApi.createSchedule({

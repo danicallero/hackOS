@@ -40,7 +40,7 @@ export function registerPushTokenRoutes(app: FastifyInstance): void {
       await withTransaction(async (client) => {
         const { rows: userRows } = await client.query(
           `SELECT id FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [userId],
         );

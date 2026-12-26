@@ -10,6 +10,7 @@ import {
   createUserWithCapabilities,
   truncateAll,
 } from "../helpers.js";
+import { createChallenge } from "../queue/fixtures.js";
 
 /** H27 */
 
@@ -79,6 +80,22 @@ const message = (res: { json: () => { error?: { message?: string }; message?: st
 };
 
 describe("saving a certificate type", () => {
+  it("refuses a review fixture as the required challenge and never offers it", async () => {
+    const challengeId = await createChallenge();
+    await pool.query(`UPDATE challenges SET is_test_account = true WHERE id = $1`, [challengeId]);
+    const refused = await create({
+      demoRequirement: "challenge",
+      demoChallengeId: challengeId,
+    });
+    expect(refused.statusCode).toBe(400);
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/certificates/types",
+      headers: asUser(staff),
+    });
+    expect(list.json().challenges).toEqual([]);
+  });
+
   it("creates a custom type with revision 1 and bumps it on every update", async () => {
     const created = (await create()).json();
     expect(created.revision).toBe(1);

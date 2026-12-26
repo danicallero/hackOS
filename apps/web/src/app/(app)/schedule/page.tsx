@@ -10,7 +10,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
 import { redirect, useSearchParams } from "next/navigation";
-import { Fragment, useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
@@ -52,7 +52,7 @@ import {
   useScheduleView,
 } from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
-import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
+import { cleanScheduleForm, emptyScheduleForm } from "./schedule-form-modal";
 import { ScheduleHeader } from "./schedule-header";
 import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
@@ -146,6 +146,16 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     },
     [tableConfig, setTableConfig],
   );
+
+  // The Translations page links to the editor of one activity (H50).
+  const linked = Number(useSearchParams().get("edit"));
+  useEffect(() => {
+    if (!linked || !items || !canEdit) return;
+    setEditingItem(items.find((item) => item.id === linked) ?? null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("edit");
+    window.history.replaceState(null, "", url);
+  }, [linked, items, canEdit]);
 
   const load = useScheduleLoader({
     canRead: true,
@@ -257,7 +267,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
       try {
         await logisticsApi.createSchedule(
           cleanScheduleForm({
-            ...EMPTY_SCHEDULE_FORM,
+            ...emptyScheduleForm(language),
             title,
             startsAt: draft.startsAt,
             endsAt: draft.endsAt,
@@ -272,7 +282,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         setBusy(false);
       }
     },
-    [draft, load, t],
+    [draft, language, load, t],
   );
 
   function renderInsertSlot(group: DayGroup, index: number) {

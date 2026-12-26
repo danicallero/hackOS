@@ -152,7 +152,7 @@ application response; consolidation is required instead (H12/H54).
 ## 2. Where identity hides
 
 Important indirect paths are `application_responses.responses` (including
-file keys and demographic answers), `project_files` originals/thumbnails and gallery consent, invite
+file keys and demographic answers), `project_files` originals/thumbnails, invite
 redemption snapshots, `audit_log.before/after/reason/entity_id`, notification
 payloads, DSR `storage_key`, meal inbox `badge_id/result/error`, object-store
 keys, wallet device identifiers, and offline scanner queues.  A foreign key
@@ -272,7 +272,7 @@ offline copies (§3).
   the existing H24 policy.
 
 It uses the PostgreSQL clock as cutoff and
-`event_config.presence_certainty_window_minutes` (default 720 minutes). An
+`editions.presence_certainty_window_minutes` (default 720 minutes). An
 interval receives permanent credit only when an exit or an in-window activity
 secures it. Expired provisional intervals and conflicts receive zero credit;
 invalid `time_logs.kind` values cannot survive the validated database
@@ -290,11 +290,11 @@ Edge behavior:
 | Accreditation before first door scan | Check-in crosses the removal boundary, but it contributes no presence minutes until an interval is secured. |
 | Participant still inside | The request returns `pending_exit`; no anonymous row is created yet. Only a valid exit path is allowed, and its completion triggers finalization. |
 | Event still running | Client warning includes participation termination, access/service/proof loss; server accepts the request and waits for exit. |
-| Event-end closer | It writes the exact system-generated `out` at `event_config.event_ends_at`; that automatic event-closing exit is a valid pending-removal completion path. An already-expired H24 certainty window is also valid without fabricating an `out`. |
+| Event-end closer | It writes the exact system-generated `out` at `editions.ends_at`; that automatic event-closing exit is a valid pending-removal completion path. An already-expired H24 certainty window is also valid without fabricating an `out`. |
 
 For a pending request, a normal current staff `out`, the exact event-end
 system-generated `out`, or expiry of the latest H24 certainty window makes the
-transition safe. The event-end path is matched to `event_config.event_ends_at`;
+transition safe. The event-end path is matched to `editions.ends_at`;
 missing event dates suppress only the live-event warning and never bypass the
 accreditation boundary.
 

@@ -64,7 +64,7 @@ export function registerLateGrantRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Let an account submit outside the window",
         description:
-          "Creates or replaces the permit for one account and one form (H10, H12). The account submits once, skipping the window and the waitlist; the response goes to review, or with auto_accept receives the acceptance and confirmation link. 409 if it already submitted.",
+          "Creates or updates the permit for one account and one form (H10, H12). An update keeps the `auto_accept` or `expires_at` it leaves out; a new permit starts without either. The account submits once, skipping the window and the waitlist; the response goes to review, or with auto_accept receives the acceptance and confirmation link. 409 if it already submitted.",
         params: lateGrantParamsSchema,
         body: lateGrantSchema,
       },

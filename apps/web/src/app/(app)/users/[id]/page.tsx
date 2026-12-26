@@ -492,7 +492,7 @@ function DeskRecord({
               name={name}
               userId={userId}
               image={desk.data?.image ?? null}
-              className="size-10"
+              className="size-header-mark"
               decorative
               enlarge="control"
             />

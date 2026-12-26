@@ -33,12 +33,13 @@ function optionText(field: TemplateField, value: unknown, language: Language) {
 export function ProjectAnswers({
   project,
   language,
-  descriptionLabel,
+  headings,
   omitFieldKeys = [],
 }: {
   project: NativeProject;
   language: Language;
-  descriptionLabel?: string;
+  /** Titles for the answers that belong to no section, on a page where they stand on their own. */
+  headings?: { description: string; details: string };
   /** Answers the surrounding view already shows, so they are not repeated. */
   omitFieldKeys?: string[];
 }) {
@@ -55,15 +56,19 @@ export function ProjectAnswers({
     );
   });
   if (!visible.length && (description || !project.description)) return null;
+  const intro = !description && project.description && (
+    <div className="min-w-0 text-sm wrap-anywhere text-pretty">
+      <ProjectText text={project.description} projectName={project.name} />
+    </div>
+  );
   return (
     <div className="min-w-0 space-y-(--page-section-gap)">
-      {!description && project.description && (
-        <div className="min-w-0 space-y-2">
-          {descriptionLabel && <h2 className="type-subheading">{descriptionLabel}</h2>}
-          <div className="text-sm wrap-anywhere text-pretty">
-            <ProjectText text={project.description} projectName={project.name} />
-          </div>
-        </div>
+      {intro && headings ? (
+        <PageSection prominent title={headings.description}>
+          {intro}
+        </PageSection>
+      ) : (
+        intro
       )}
       {groupApplicationFields(visible, project.sections).map((group) => {
         const key = group.section?.key ?? group.fields[0]?.key;
@@ -138,7 +143,8 @@ export function ProjectAnswers({
             </dl>
           </div>
         );
-        const title = group.section && textForDisplay(group.section.title, language);
+        const title =
+          (group.section && textForDisplay(group.section.title, language)) || headings?.details;
         return title ? (
           <PageSection key={key} prominent title={title}>
             {answers}

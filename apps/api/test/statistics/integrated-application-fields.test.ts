@@ -64,11 +64,7 @@ describe("application fields integrated into Logistics", () => {
   it("derives age from a birth year using the event year", async () => {
     const viewer = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
     const applicant = await createUser();
-    await pool.query(
-      `INSERT INTO event_config (id, event_starts_at)
-       VALUES (1, '2030-06-01T09:00:00Z')
-       ON CONFLICT (id) DO UPDATE SET event_starts_at = EXCLUDED.event_starts_at`,
-    );
+    await pool.query(`UPDATE editions SET starts_at = '2030-06-01T09:00:00Z' WHERE is_current`);
     const template = [
       {
         key: "birth_year",
@@ -93,9 +89,7 @@ describe("application fields integrated into Logistics", () => {
 
   it("loads all reportable fields in one query with their original aggregations", async () => {
     const applicant = await createUser();
-    await pool.query(`INSERT INTO event_config (id, event_starts_at)
-      VALUES (1, '2030-06-01T09:00:00Z')
-      ON CONFLICT (id) DO UPDATE SET event_starts_at = EXCLUDED.event_starts_at`);
+    await pool.query(`UPDATE editions SET starts_at = '2030-06-01T09:00:00Z' WHERE is_current`);
     const label = { en: "Field", es: "Campo", gl: "Campo" };
     const template = [
       {
@@ -175,9 +169,7 @@ describe("application fields integrated into Logistics", () => {
       await createUser(),
       await createUser(),
     ];
-    await pool.query(`INSERT INTO event_config (id, event_starts_at)
-      VALUES (1, '2030-06-01T09:00:00Z')
-      ON CONFLICT (id) DO UPDATE SET event_starts_at = EXCLUDED.event_starts_at`);
+    await pool.query(`UPDATE editions SET starts_at = '2030-06-01T09:00:00Z' WHERE is_current`);
     const uni = await pool.query<{ id: number }>(
       `INSERT INTO universities (name) VALUES ('UDC') RETURNING id`,
     );

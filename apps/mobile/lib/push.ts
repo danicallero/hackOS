@@ -6,6 +6,8 @@ import { jsonBody } from "./json-body";
 import { setNotificationQuestionSettled } from "./notification-permission-gate";
 import { registerSignOutListener } from "./sign-out-events";
 
+type Prompt = boolean | "again";
+
 let registeredToken: { token: string; userId: number; sessionCookie: string } | null = null;
 
 export function getRegisteredPushToken(userId: number): string | null {
@@ -15,25 +17,28 @@ let registration: Promise<void> = Promise.resolve();
 
 /**
  * Queue calls are non-optional (H51). Callers must not block sign-in on this. Permission is asked
- * only with `prompt`.
+ * only with `prompt`, and `"again"` is for a button: Android may allow a second question.
  */
 export async function registerForPushNotifications(
   userId: number,
-  { prompt = false }: { prompt?: boolean } = {},
+  { prompt = false }: { prompt?: Prompt } = {},
 ): Promise<void> {
-  if ((await notificationPermission({ prompt })) !== "granted") return;
+  if ((await notificationPermission({ prompt })).status !== "granted") return;
   // The turn passes on however the one before it ended.
   const turn = registration.catch(() => undefined).then(() => registerToken(userId));
   registration = turn;
   return turn;
 }
 
-export async function notificationPermission({ prompt }: { prompt: boolean }) {
+export async function notificationPermission({ prompt }: { prompt: Prompt }) {
   try {
-    const { status } = await Notifications.getPermissionsAsync();
-    // Only the caller that has explained the prompt may raise it, and never again once refused.
-    if (status !== "undetermined" || !prompt) return status;
-    return (await Notifications.requestPermissionsAsync()).status;
+    const current = await Notifications.getPermissionsAsync();
+    // Only the caller that has explained the prompt may raise it. Once refused, only a button may.
+    const ask =
+      prompt === "again"
+        ? current.status !== "granted" && current.canAskAgain
+        : prompt && current.status === "undetermined";
+    return ask ? await Notifications.requestPermissionsAsync() : current;
   } finally {
     if (prompt) setNotificationQuestionSettled(true);
   }

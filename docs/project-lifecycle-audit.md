@@ -52,7 +52,7 @@ project detail's `attachMembersAndPrizes`, and the queue pump's notification ETA
 They predominantly average room targets and divide by active room count.
 These paths need one shared cycle-estimate formula so participant project,
 queue, notification and operator views do not disagree. Resolved in #997: all
-of them read `queue_group_pace()`.
+of them now use `packages/shared/src/queue-estimate.ts`.
 
 The state machine explicitly separates called → in_room → presenting. This is
 useful existing structure. Use bring-in time for preparation where available,

@@ -362,7 +362,6 @@ async function pendingAccountForRequest(
        FROM users
       WHERE id = ANY($1::int[])
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
       ORDER BY id
       LIMIT 1`,
     [[...userIds]],
@@ -377,7 +376,6 @@ async function pendingAccountByEmail(email: string | null): Promise<PendingIdent
        FROM users
       WHERE lower(email) = $1
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
       LIMIT 1`,
     [email.toLowerCase()],
   );
@@ -393,7 +391,6 @@ async function pendingAccountByResetToken(token: string | null): Promise<Pending
       WHERE v.identifier = $1
         AND v.expires_at > clock_timestamp()
         AND u.account_state = 'removal_pending'
-        AND u.anonymized_at IS NULL
       LIMIT 1`,
     [`reset-password:${token}`],
   );

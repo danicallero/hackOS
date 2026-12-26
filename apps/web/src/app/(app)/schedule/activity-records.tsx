@@ -14,11 +14,7 @@ import { logisticsApi, type ScannableActivity } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import { percent } from "../logistics/stats/attendance";
 
-const SCAN_EVENTS = [
-  EVENTS.LOGISTICS_ACTIVITY_SCAN,
-  EVENTS.LOGISTICS_MEAL_SCAN_BATCH,
-  EVENTS.LOGISTICS_ACCREDITED,
-];
+const SCAN_EVENTS = [EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.LOGISTICS_ACCREDITED];
 
 /** H25, H26 */
 export function ActivityRecords() {

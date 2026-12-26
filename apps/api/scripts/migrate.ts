@@ -135,6 +135,8 @@ export async function migrate(databaseUrl?: string): Promise<string[]> {
   try {
     await client.query("SELECT pg_advisory_lock($1)", [ADVISORY_LOCK_KEY]);
     const done = await prepareMigrationLedger(client, files);
+    // What a migration wants whoever deploys to read.
+    client.on("notice", ({ severity, message }) => console.log(`${severity}: ${message}`));
     for (const migration of migrations) {
       if (done.has(migration.name)) continue;
       await client.query("BEGIN");

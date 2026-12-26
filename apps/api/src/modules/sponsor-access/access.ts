@@ -47,7 +47,7 @@ export async function assertCanEditEnterprise(
   const userId = context.userId;
   if (userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
@@ -89,7 +89,7 @@ export async function assertCanManageEnterpriseJudging(
   if (request.userId == null) throw new UnauthorizedError();
   await assertFixtureEnterpriseScope(pool, request.userId, enterpriseId);
   const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [request.userId],
   );
   if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
@@ -138,7 +138,7 @@ export function enterpriseAccessFor(request: FastifyRequest): EnterpriseAccess {
 export async function requireSponsorPortalAccess(request: FastifyRequest): Promise<void> {
   if (request.userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [request.userId],
   );
   if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");

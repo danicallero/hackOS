@@ -40,13 +40,19 @@ for (const mode of ["reviewer", "decider", "manager-decider"] as const) {
           entity_type: "application_response",
           entity_id: "10",
           action: "review_scored",
+          subject_user_id: 9,
+          about: { application: { kind: "application", id: "1" } },
+          names: {
+            "user:9": { name: "Avery Applicant" },
+            "application:1": { name: "Hackers" },
+          },
+          related: [],
+          nearby: [],
           source: "web",
           before: { score: 2 },
-          after: {
-            score: 4,
-            changed_fields: ["score", "notes"],
-            last_edited_at: "2026-11-09T12:01:00Z",
-          },
+          after: { score: 4, notes: "[private]" },
+          changed_fields: ["score", "notes"],
+          last_edited_at: "2026-11-09T12:01:00Z",
           reason: null,
           ip: "127.0.0.1",
           user_agent: null,
@@ -55,13 +61,11 @@ for (const mode of ["reviewer", "decider", "manager-decider"] as const) {
       }),
     );
     await page.goto("/audit/1");
-    await expect(
-      page.getByText("Private text and answers are not stored in the audit log."),
-    ).toBeVisible();
+    await expect(page.getByText("private content").filter({ visible: true })).toBeVisible();
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").first().click();
     await page.screenshot({ path: info.outputPath(`audit-detail-${mode}.png`), fullPage: true });
-    await page.getByRole("link", { name: "Application response #10" }).click();
+    await page.getByRole("link", { name: "Hackers" }).click();
     await expect(page).toHaveURL(
       new RegExp(`applications/1\\?tab=${mode === "reviewer" ? "review" : "outbox"}&response=10`),
       { timeout: 15_000 },

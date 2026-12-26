@@ -2,6 +2,12 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import {
+  type EventSettings,
+  lockEventSettings,
+  readEventSettings,
+  saveEventSettings,
+} from "../../lib/event-info.js";
 import { broadcast } from "../../lib/sse.js";
 import { valkey } from "../../lib/valkey.js";
 
@@ -87,14 +93,13 @@ function toTvLanguage(value: unknown): TvLanguage | null {
 
 /** H42: kept off /api/public/event, which backs the public website. */
 export async function tvVenueConfig(): Promise<TvVenueConfig> {
-  const { rows } = await pool.query(
-    `SELECT wifi_ssid, wifi_password, tv_language FROM event_config WHERE id = 1`,
-  );
-  const row = rows[0];
-  const ssid = (row?.wifi_ssid as string | null) ?? null;
+  return toTvVenueConfig(await readEventSettings(pool, "current"));
+}
+
+function toTvVenueConfig(event: EventSettings): TvVenueConfig {
   return {
-    wifi: ssid ? { ssid, password: (row.wifi_password as string | null) || null } : null,
-    language: toTvLanguage(row?.tv_language),
+    wifi: event.wifi_ssid ? { ssid: event.wifi_ssid, password: event.wifi_password || null } : null,
+    language: toTvLanguage(event.tv_language),
   };
 }
 
@@ -107,17 +112,9 @@ export async function setTvLanguage(
   actorId: number | null,
 ): Promise<TvVenueConfig> {
   const config = await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      `INSERT INTO event_config (id, tv_language) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET tv_language = EXCLUDED.tv_language
-       RETURNING wifi_ssid, wifi_password, tv_language`,
-      [language],
-    );
-    const row = rows[0];
-    const next: TvVenueConfig = {
-      wifi: row?.wifi_ssid ? { ssid: row.wifi_ssid, password: row.wifi_password || null } : null,
-      language: toTvLanguage(row?.tv_language),
-    };
+    await lockEventSettings(client);
+    await saveEventSettings(client, { tv_language: language });
+    const next = toTvVenueConfig(await readEventSettings(client, "current"));
     await audit(client, {
       actorId,
       entityType: "event_config",
