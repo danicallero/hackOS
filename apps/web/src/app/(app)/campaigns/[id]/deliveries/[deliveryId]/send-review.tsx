@@ -120,7 +120,7 @@ export function SendReview({
         {page.data && (
           <PageSection title={t("campaignSendPeople")} count={page.data.total}>
             {page.data.total === 0 ? (
-              <EmptyState art="people" title={t("campaignSendNobody")} />
+              <EmptyState art="contacts" title={t("campaignSendNobody")} />
             ) : (
               <>
                 <RowList>
