@@ -808,7 +808,7 @@ describe("First-visit tutorial (#935)", () => {
   it("opens on the first visit, and the scan menu reopens it after a skip", async () => {
     await renderMobile(<DiaryScreen />);
     expect(await screen.findByText(FIRST_STEP)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "queueHowItWorksSkip" }));
+    await fireEvent.press(screen.getByRole("button", { name: "skip" }));
     expect(screen.queryByText(FIRST_STEP)).toBeNull();
     expect(mockSeenFlags.size).toBe(1);
 

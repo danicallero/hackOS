@@ -105,7 +105,6 @@ export default function PublicChallengePage() {
   const prizes = asPrizes(challenge.prizes);
   return (
     <RecordLayout
-      startsWithText
       header={
         <ChallengeRecordHeader
           context={context}

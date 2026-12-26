@@ -138,7 +138,6 @@ export async function resetReviewFixtureAccount(
             removal_requires_exit = false,
             removal_idempotency_key = NULL,
             removal_expires_at = NULL,
-            anonymized_at = NULL,
             is_test_account = true
       WHERE id = $1`,
     [user.id, fixture.email, fixture.name, fixture.surname],

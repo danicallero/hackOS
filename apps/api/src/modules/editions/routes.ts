@@ -98,7 +98,7 @@ export function registerEditionRoutes(app: FastifyInstance): void {
         body: patchBody,
         summary: "Rename or re-date an edition",
         description:
-          "Changes an edition's name or dates. For the current edition this edits the event settings' name and event window, refreshes Wallet passes and Live Activities, and is also audited on event_config. An end that is not after the start is rejected (400). A closed edition answers edition_closed (409). Audited (H53). Requires event:manage.",
+          "Changes an edition's name or dates. For the current edition this edits the event settings' name and event window, refreshes Wallet passes and Live Activities, and is also audited as an event settings change. An end that is not after the start is rejected (400). A closed edition answers edition_closed (409). Audited (H53). Requires event:manage.",
       },
     },
     async (req) => updateEdition(req.userId as number, req.params.eventKey, req.body),

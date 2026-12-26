@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import type { AuditActionOf } from "@hackos/shared/audit-events";
 import type {
   CampaignAuthor,
   CampaignDelivery,
@@ -220,7 +221,7 @@ async function changeDelivery(
   change: (
     client: PoolClient,
     before: CampaignDeliveryDetail,
-  ) => Promise<{ action: string; changedFields?: string[] } | null>,
+  ) => Promise<{ action: AuditActionOf<"campaign_delivery">; changedFields?: string[] } | null>,
 ): Promise<CampaignDeliveryDetail> {
   const channels = await channelsFor(params);
   return withTransaction(async (client) => {
