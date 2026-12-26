@@ -1,7 +1,10 @@
-import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
+import type { BrandStage } from "../brand/library.js";
 import { escapeHtml } from "../templates/template.js";
+import { at, type Box, img, need, px } from "./box.js";
 import { qrSvg } from "./qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "./text-fit.js";
+
+export { at, type Box, img, need, px } from "./box.js";
 
 /**
  * #1420: the parts of the 2027 registration poster (`cartel-registro-16x9`) that every
@@ -18,32 +21,6 @@ export const POSTER = {
   skyTop: "#d9edfb",
   red: "#bf2100",
 } as const;
-
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-export const px = (value: number) => `${Math.round(value)}px`;
-export const at = (box: Box) =>
-  `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
-
-export function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
-  const placed = brand.use(asset);
-  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
-}
-
-export function need(
-  assets: Readonly<Record<string, BrandAsset>>,
-  name: string,
-  library: BrandLibrary,
-) {
-  const asset = assets[name];
-  if (!asset) throw new Error(`${library.id} has no ${name}`);
-  return asset;
-}
 
 /** Sizes of the poster's blocks, in the units of its 1920 × 1080 artboard. */
 export const LOCKUP = { width: 618, height: 132 };
