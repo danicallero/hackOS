@@ -180,6 +180,9 @@ export interface QueueGroup {
   criteria: Question[] | null;
   /** A team in two of its challenges counts once. */
   teams: number;
+  /** H40: the judging desk's figures; the total keeps withdrawn and disqualified teams. */
+  evaluatedTeams: number;
+  totalTeams: number;
   shared: boolean;
   /** From the first evaluation on, merging, splitting and editing the merged form are refused. */
   evaluationStarted: boolean;

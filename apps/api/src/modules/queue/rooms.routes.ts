@@ -612,7 +612,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List manageable judging queues",
         description:
-          "Every judging queue the caller may manage, with the owning enterprise's name and branding, the challenges feeding it, the rooms serving it, its merged judging form, and whether judging has already started for it. The list is the caller's own scope: global queue/sponsor administrators see every queue on the platform, a sponsor representative sees only their own enterprises', and anyone else sees none. Backs both the room-assignment picker and the all-queues management view.",
+          "Every judging queue the caller may manage, with the owning enterprise's name and branding, the challenges feeding it, the rooms serving it, its merged judging form, and whether judging has already started for it. `teams` is the teams still in the queue or evaluated; `evaluatedTeams` out of `totalTeams` is the progress the judging desk shows, where withdrawn and disqualified teams stay in the total. The list is the caller's own scope: global queue/sponsor administrators see every queue on the platform, a sponsor representative sees only their own enterprises', and anyone else sees none. Backs both the room-assignment picker and the all-queues management view.",
       },
     },
     async (req) => {

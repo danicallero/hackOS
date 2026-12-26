@@ -9,6 +9,7 @@ import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { queuePositionsSql } from "./positions.js";
+import { FURTHEST_ENTRY_SQL, queueTeamStatusesSql } from "./progress.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf } from "./room-texts.js";
 import type { QueueEntryRow } from "./types.js";
@@ -159,8 +160,6 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
     return { group, challenges, firstWaitingPosition: 1, entries: [] };
   }
 
-  // One line per team, taking the entry furthest along so a team in a room never shows as
-  // waiting.
   const { rows: entries } = await pool.query(
     `WITH positions AS MATERIALIZED (${queuePositionsSql("ARRAY[$3::int]")})
      SELECT * FROM (
@@ -187,10 +186,7 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
          LEFT JOIN positions p ON p.entry_id = qe.id
         WHERE qe.challenge_id = ANY($1)
           AND qe.status NOT IN ('cancelled', 'disqualified')
-        ORDER BY qe.repo_id,
-                 CASE qe.status
-                   WHEN 'presenting' THEN 0 WHEN 'in_room' THEN 1 WHEN 'called' THEN 2
-                   WHEN 'completed' THEN 3 ELSE 4 END,
+        ORDER BY qe.repo_id, ${FURTHEST_ENTRY_SQL},
                  qe.position ASC NULLS LAST, qe.id ASC
      ) merged
       ORDER BY CASE merged.status
@@ -203,16 +199,16 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
   return { group, challenges, firstWaitingPosition: firstWaitingPosition(entries), entries };
 }
 
-/** H40 */
+/** H40, H46: of the whole queue the challenge is judged in, each team once. */
 export async function challengeProgress(challengeId: number, fixtureMarker: boolean) {
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
   const { rows } = await pool.query(
-    `SELECT qe.status, COUNT(*)::int AS count
-       FROM queue_entries qe
-       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
-       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
-      WHERE qe.challenge_id = $1
-      GROUP BY qe.status`,
+    `SELECT team.status, COUNT(*)::int AS count
+       FROM (${queueTeamStatusesSql(
+         "(SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1)",
+         "$2",
+       )}) team
+      GROUP BY team.status`,
     [challengeId, fixtureMarker],
   );
   const counts: Record<string, number> = {};

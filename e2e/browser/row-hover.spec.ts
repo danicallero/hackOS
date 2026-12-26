@@ -121,6 +121,8 @@ const QUEUE = {
   rooms: [],
   criteria: null,
   teams: 3,
+  evaluatedTeams: 0,
+  totalTeams: 3,
   shared: false,
   evaluationStarted: false,
 };
