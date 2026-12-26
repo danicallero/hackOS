@@ -155,6 +155,19 @@ export function useMenuPopover() {
   return { trigger, visible, anchor, open, close };
 }
 
+/** What parts two blocks of the menu: a line, or a band where a group starts. */
+function MenuLine({ band = false, inset = 0 }: { band?: boolean; inset?: number }) {
+  return (
+    <View
+      style={{
+        backgroundColor: band ? colors.hover : colors.separator,
+        height: band ? space.sm : StyleSheet.hairlineWidth,
+        marginLeft: band ? 0 : inset,
+      }}
+    />
+  );
+}
+
 /** H55, H59: UIKit's context menu, drawn for Android in place of Material's DropdownMenu. */
 export function MenuPopover({
   visible,
@@ -264,21 +277,13 @@ export function MenuPopover({
                 {first.section}
               </Text>
             ) : index > 0 && !afterChoice ? (
-              <View
-                style={{
-                  backgroundColor: first.groupStart ? colors.hover : colors.separator,
-                  height: first.groupStart ? space.sm : StyleSheet.hairlineWidth,
-                  marginLeft: first.groupStart ? 0 : structured ? labelInset : space.lg,
-                }}
-              />
+              <MenuLine band={first.groupStart} inset={structured ? labelInset : space.lg} />
             ) : null;
             if (block.choice) {
               return (
                 <Fragment key={first.id}>
                   <View
                     style={{
-                      borderBottomColor: colors.separator,
-                      borderBottomWidth: index < blocks.length - 1 ? StyleSheet.hairlineWidth : 0,
                       flexDirection: "row",
                       gap: space.sm,
                       padding: space.sm,
@@ -317,6 +322,7 @@ export function MenuPopover({
                       </PressableFeedback>
                     ))}
                   </View>
+                  {index < blocks.length - 1 ? <MenuLine /> : null}
                 </Fragment>
               );
             }
