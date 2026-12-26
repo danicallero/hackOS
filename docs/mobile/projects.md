@@ -201,7 +201,7 @@ Only the capsule's symbol breathes on the two door steps (static under Reduce Mo
 (`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
 figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
 caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
-secondary) with the state capsule at the row's top right, the "Est. wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
+secondary) with the state capsule at the row's top right, the "Wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
 Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
 "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
 rows with the row's geometry; a successful empty read shows the empty state.

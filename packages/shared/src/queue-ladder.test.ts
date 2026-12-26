@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import en from "../locales/en/common.json" with { type: "json" };
+import es from "../locales/es/common.json" with { type: "json" };
+import gl from "../locales/gl/common.json" with { type: "json" };
 import { formatInZone } from "./event-time.js";
 import {
   compareQueueEntries,
@@ -93,7 +95,7 @@ describe("the wait of a queue (H29, H38)", () => {
   });
   const wait = (etaMinutes: number | null, readAt = read) => ({ etaMinutes, readAt });
 
-  it("reads minutes under an hour, hours and minutes up to three hours, then +3 h", () => {
+  it("reads minutes under an hour, hours and minutes up to three hours, then more than 3 h", () => {
     const short = (minutes: number | null) => formatEtaMinutes(wait(minutes), at(), t);
     expect([null, 0, 10, 60, 80, 180, 181].map(short)).toEqual([
       null,
@@ -102,7 +104,7 @@ describe("the wait of a queue (H29, H38)", () => {
       "~1 h",
       "~1 h 20 min",
       "~3 h",
-      "~+3 h",
+      "More than 3 h",
     ]);
   });
 
@@ -123,10 +125,32 @@ describe("the wait of a queue (H29, H38)", () => {
     );
   });
 
-  it("gives no time of day when the call is close, too far to tell or unknown", () => {
+  it("gives no time of day when the call is close, a day away or unknown", () => {
     const full = (minutes: number | null) => formatEta(wait(minutes), at(), t);
-    expect([null, 0, 4, 181].map(full)).toEqual([null, "Any moment", "~4 min", "~+3 h"]);
+    expect([null, 0, 4, 1440].map(full)).toEqual([null, "Any moment", "~4 min", "More than 3 h"]);
     expect(full(5)).toBe("~5 min, around 17:20");
+  });
+
+  it("tells three waits over three hours apart by their time", () => {
+    const line = (minutes: number) => formatEtaLine(wait(minutes), at(), t);
+    expect([190, 215, 240].map(line)).toEqual([
+      "More than 3 h, around 20:25",
+      "More than 3 h, around 20:50",
+      "More than 3 h, around 21:15",
+    ]);
+    expect(formatEtaLine(wait(190), at(20), t)).toBe("Wait ~2 h 50 min, around 20:25");
+  });
+
+  it.each([
+    ["en", en, "More than 3 h, around 20:25", "Wait ~24 min, around 17:40"],
+    ["es", es, "Más de 3 h, sobre las 20:25", "Espera ~24 min, sobre las 17:40"],
+    ["gl", gl, "Máis de 3 h, sobre as 20:25", "Espera ~24 min, sobre as 17:40"],
+  ])("says it is approximate only once (%s)", (_language, texts, long, short) => {
+    // biome-ignore lint/suspicious/noExplicitAny: this language's texts, filled in
+    const say: any = (key: keyof typeof en, vars: Record<string, string> = {}) =>
+      texts[key].replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? "");
+    expect(formatEtaLine(wait(190), at(), say)).toBe(long);
+    expect(formatEtaLine(wait(24), at(), say)).toBe(short);
   });
 
   it("counts the minutes down between reads and keeps the time of the call", () => {
@@ -146,6 +170,6 @@ describe("the wait of a queue (H29, H38)", () => {
   it("introduces a wait on its own line, but not a call that can come at any moment", () => {
     expect(formatEtaLine(wait(null), at(), t)).toBeNull();
     expect(formatEtaLine(wait(0), at(), t)).toBe("Any moment");
-    expect(formatEtaLine(wait(24), at(), t)).toBe("Est. wait ~24 min, around 17:40");
+    expect(formatEtaLine(wait(24), at(), t)).toBe("Wait ~24 min, around 17:40");
   });
 });

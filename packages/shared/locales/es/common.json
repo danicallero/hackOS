@@ -64,6 +64,7 @@
   "queuePresentInMany": "Salas posibles: {rooms}",
   "queueActionGoToDoor": "Esperad fuera. No entréis todavía.",
   "queueActionEnter": "Entrad ya",
+  "queueEtaLong": "Más de 3 h",
   "queueEtaAtTime": "{eta}, sobre las {time}",
   "queueEtaLine": "Espera {eta}",
   "queueTourWaitingBody": "No necesitáis estar cerca de la puerta.\nId a comer o a dar un paseo; os avisaremos cuando se acerque vuestro turno.",

@@ -109,7 +109,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText("Project 3")).toBeTruthy();
     expect(screen.getByText("Challenge 3")).toBeTruthy();
-    expect(screen.getByText(/^Est\. wait ~30 min, around \d\d:\d[05]/)).toBeTruthy();
+    expect(screen.getByText(/^Wait ~30 min, around \d\d:\d[05]/)).toBeTruthy();
     expect(screen.getByText("Waiting")).toBeTruthy();
     expect(screen.getByText("Position")).toBeTruthy();
   });
@@ -360,7 +360,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getAllByText("Waiting")).toHaveLength(2);
     expect(screen.getByText(/No need to wait by the door/)).toBeTruthy();
     expect(screen.getByText("Position")).toBeTruthy();
-    expect(screen.getByText(/^Est\. wait ~20 min, around /)).toBeTruthy();
+    expect(screen.getByText(/^Wait ~20 min, around /)).toBeTruthy();
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
     for (const n of ["1", "2", "3"])
       expect(screen.getAllByText(n).length).toBeGreaterThanOrEqual(2);
