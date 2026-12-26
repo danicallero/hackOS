@@ -198,22 +198,32 @@ export function PieceEditor({
         />
       }
       aside={
-        <PropertyList title={t("campaignPieceDetails")}>
-          <TextProperty
-            label={t("name")}
-            value={piece.name}
-            maxLength={CAMPAIGN_NAME_MAX_LENGTH}
-            required
-            disabled={readOnly}
-            onSave={rename}
-          />
-          <Property label={t("campaignPieceTemplate")}>
-            {templateName(piece.templateId, t)}
-          </Property>
-          <Property label={t("versionLabel")}>{latest.number}</Property>
-          <Property label={t("campaignPieceSavedBy")}>{savedBy}</Property>
-          <Property label={t("campaignPieceSavedAt")}>{savedAt}</Property>
-        </PropertyList>
+        <div className="space-y-(--page-section-gap)">
+          {template !== null && shownVariant && (
+            <PiecePreview
+              piece={piece}
+              template={template}
+              language={language}
+              variant={shownVariant}
+            />
+          )}
+          <PropertyList title={t("campaignPieceDetails")}>
+            <TextProperty
+              label={t("name")}
+              value={piece.name}
+              maxLength={CAMPAIGN_NAME_MAX_LENGTH}
+              required
+              disabled={readOnly}
+              onSave={rename}
+            />
+            <Property label={t("campaignPieceTemplate")}>
+              {templateName(piece.templateId, t)}
+            </Property>
+            <Property label={t("versionLabel")}>{latest.number}</Property>
+            <Property label={t("campaignPieceSavedBy")}>{savedBy}</Property>
+            <Property label={t("campaignPieceSavedAt")}>{savedAt}</Property>
+          </PropertyList>
+        </div>
       }
     >
       <form
@@ -302,14 +312,6 @@ export function PieceEditor({
         )}
         {failure !== null && !draft.conflict && !archived && !isOldVersion && (
           <ContextualError message={apiErrorText(failure, t, t("couldNotSaveCampaignPiece"))} />
-        )}
-        {template !== null && shownVariant && (
-          <PiecePreview
-            piece={piece}
-            template={template}
-            language={language}
-            variant={shownVariant}
-          />
         )}
         <PieceForm
           campaignId={campaign.id}
