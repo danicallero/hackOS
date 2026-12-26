@@ -460,12 +460,13 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: presenceScanBody,
         description:
-          "Log a door in/out scan (H24). Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Log a door in/out scan (H24). With expectedUserId, a badge that ended up with another person answers 409 badge_owner_mismatch and records nothing. Rate limited per staff user (#538, docs/rate-limiting.md).",
       },
     },
     async (req) =>
       presenceScan(actor(req.userId), {
         badgeId: req.body.badgeId,
+        expectedUserId: req.body.expectedUserId,
         kind: req.body.kind,
         scannedAt: req.body.scannedAt,
       }),

@@ -43,6 +43,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import {
   type PersonSeed,
@@ -57,6 +58,7 @@ import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
@@ -160,7 +162,7 @@ export function PersonProfileScreen({
     setLoadError(null);
     const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch((cause) => {
       if (request === requestId.current) {
-        setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+        setLoadError(toError(cause));
       }
       return null;
     });
@@ -172,7 +174,7 @@ export function PersonProfileScreen({
       apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${id}`).catch((cause) => {
         const refused = cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
         if (!refused && request === requestId.current) {
-          setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+          setLoadError(toError(cause));
         }
         return null;
       });
@@ -214,7 +216,7 @@ export function PersonProfileScreen({
             : { status: "missing" },
         );
       } else {
-        const error = cause instanceof Error ? cause : new Error(String(cause));
+        const error = toError(cause);
         setLoadError(error);
         setState((current) => (current.status === "ready" ? current : { status: "error", error }));
       }
@@ -265,8 +267,7 @@ export function PersonProfileScreen({
     void run(kind, async () => {
       const updated = await apiFetch<DiaryEntry>(`/api/me/diary/${entry.id}`, {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        ...jsonBody(body),
       });
       setEntry(updated);
       void haptic("selection");

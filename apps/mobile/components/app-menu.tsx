@@ -1,9 +1,4 @@
-import {
-  type MenuAction,
-  type MenuComponentProps,
-  type MenuComponentRef,
-  MenuView as NativeMenuView,
-} from "@expo/ui/community/menu";
+import type { MenuAction, MenuComponentProps, MenuComponentRef } from "@expo/ui/community/menu";
 import {
   RNHostView,
   Button as SwiftButton,
@@ -14,7 +9,10 @@ import {
   Section as SwiftSection,
   Toggle as SwiftToggle,
 } from "@expo/ui/swift-ui";
-import { disabled as disabledModifier } from "@expo/ui/swift-ui/modifiers";
+import {
+  disabled as disabledModifier,
+  accessibilityLabel as labelModifier,
+} from "@expo/ui/swift-ui/modifiers";
 import {
   Fragment,
   type ReactNode,
@@ -53,6 +51,8 @@ export type AppMenuAction = Omit<MenuAction, "subactions"> & {
 
 type AppMenuProps = Omit<MenuComponentProps, "actions"> & {
   actions: AppMenuAction[];
+  /** iOS draws the trigger inside its own button, which hides the trigger's name (#1974). */
+  accessibilityLabel: string;
   ref?: Ref<MenuComponentRef>;
 };
 
@@ -515,20 +515,21 @@ function AndroidMenu({
 /** H55, H59: same props as `@expo/ui/community/menu`. */
 export function MenuView(props: AppMenuProps) {
   if (Platform.OS === "android") return <AndroidMenu {...props} />;
-  if (hasAssetImage(props.actions)) return <AssetImageMenu {...props} />;
-  return <NativeMenuView {...props} actions={props.actions as MenuAction[]} />;
-}
-
-function hasAssetImage(actions: AppMenuAction[]): boolean {
-  return actions.some(
-    (action) => action.assetImage !== undefined || hasAssetImage(action.subactions ?? []),
-  );
+  return <SystemMenu {...props} />;
 }
 
 /**
- * The community `MenuView` passes only SF Symbol names, so app images need SwiftUI `Label` icons.
+ * The community `MenuView` takes neither app images nor a name for its button, so iOS builds the
+ * SwiftUI menu itself.
  */
-function AssetImageMenu({ actions, onPressAction, style, testID, children }: AppMenuProps) {
+function SystemMenu({
+  accessibilityLabel,
+  actions,
+  onPressAction,
+  style,
+  testID,
+  children,
+}: AppMenuProps) {
   const render = (action: AppMenuAction): ReactNode => {
     if (action.attributes?.hidden) return null;
     const key = action.id ?? action.title;
@@ -539,7 +540,11 @@ function AssetImageMenu({ actions, onPressAction, style, testID, children }: App
           {items}
         </SwiftSection>
       ) : (
-        <SwiftMenu key={key} label={action.title}>
+        <SwiftMenu
+          key={key}
+          label={action.title}
+          systemImage={typeof action.image === "string" ? action.image : undefined}
+        >
           {items}
         </SwiftMenu>
       );
@@ -580,6 +585,7 @@ function AssetImageMenu({ actions, onPressAction, style, testID, children }: App
   return (
     <SwiftHost matchContents style={style} testID={testID} ignoreSafeArea="all">
       <SwiftMenu
+        modifiers={[labelModifier(accessibilityLabel)]}
         label={
           <RNHostView matchContents>
             {/* biome-ignore lint/complexity/noUselessFragments: SwiftMenu's label prop needs a ReactElement, children is a ReactNode */}

@@ -245,6 +245,16 @@ describe("queued badge claims (H22, H25, H54)", () => {
       }),
     );
     expect(scan.body.expectedUserId).toBe(5);
+    const door = requestForPendingScan(
+      pending({
+        kind: "presence",
+        badgeId: "B-1",
+        expectedUserId: 5,
+        direction: "in",
+        scannedAt: "2026-01-01T10:05:00.000Z",
+      }),
+    );
+    expect(door.body.expectedUserId).toBe(5);
   });
 });
 

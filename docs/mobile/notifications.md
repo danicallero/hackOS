@@ -109,7 +109,7 @@ signed-in user and token from `app/_layout.tsx`; profile revalidations do
 not repeat its POST, while token rotation still registers the new value.
 Device-token registration is delivery plumbing, not an identity read-model
 change, so the API deliberately does not publish an identity SSE refresh.
-- `lib/notifications-setup.ts` — the actual delivery handling: configures
+- `lib/notifications-setup.ts` — configures
 Expo's foreground notification handler (shown even while the app has
 focus — the default suppresses it), sets up the Android notification
 channel, and wires `addNotificationReceivedListener`/

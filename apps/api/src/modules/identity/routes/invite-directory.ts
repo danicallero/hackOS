@@ -11,6 +11,7 @@ import {
 import { likeTokens, matchesAllTokens } from "../../../lib/like.js";
 import { MAX_PAGE_SIZE } from "../../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { rolesOutsideInviteAuthority } from "../invite-role-authority.js";
 import { inviteClaimUrl } from "./invite-link-response.js";
 import { sponsorOnlyCaller } from "./user-invite-links.js";
 
@@ -33,7 +34,7 @@ const directoryItem = z.object({
   id: z.number(),
   email: z.string().nullable(),
   url: z.string().nullable(),
-  token: z.string(),
+  token: z.string().nullable(),
   kind: z.enum(["staff", "sponsor", "participant"]),
   enterpriseId: z.number().nullable(),
   enterpriseName: z.string().nullable(),
@@ -73,10 +74,15 @@ const LINK_STATUS = `CASE
 
 /**
  * $1 includes email invitations, $2 limits user links to sponsor links, $3 is the claim URL
- * prefix used in search.
+ * prefix used in search, $5 the roles the caller could not have put on an invitation. A token
+ * hidden for them must not be searchable either.
  */
+const EMAIL_TOKEN = "CASE WHEN t.role_ids && $5::int[] THEN NULL ELSE t.token END";
+const USER_LINK_TOKEN = `CASE WHEN l.role_ids && $5::int[]
+  OR ($2::boolean AND cardinality(l.role_ids) > 0) THEN NULL ELSE l.token END`;
+
 const UNIFIED = `
-  SELECT 'email'::text AS source, t.id, t.email, NULL::text AS url, t.token,
+  SELECT 'email'::text AS source, t.id, t.email, NULL::text AS url, ${EMAIL_TOKEN} AS token,
          COALESCE(t.kind::text, 'staff') AS kind, t.enterprise_id, e.name AS enterprise_name,
          NULL::text AS application_name, t.role_ids, NULL::int AS max_redeems, 0 AS redeemed_count,
          CASE WHEN t.used_at IS NOT NULL THEN (CASE WHEN t.user_id IS NULL THEN 'withdrawn' ELSE 'used' END)
@@ -90,10 +96,10 @@ const UNIFIED = `
     LEFT JOIN users ub ON ub.id = t.user_id
    WHERE $1::boolean AND t.type IN ('sponsor_invite', 'account_claim')
   UNION ALL
-  SELECT 'user-link', l.id, NULL, $3::text || l.token, l.token, l.kind::text, l.enterprise_id, e.name,
+  SELECT 'user-link', l.id, NULL, $3::text || ${USER_LINK_TOKEN}, ${USER_LINK_TOKEN}, l.kind::text, l.enterprise_id, e.name,
          a.name, l.role_ids, l.max_redeems, l.redeemed_count, ${LINK_STATUS}, l.expires_at, NULL,
          NULL, NULL, l.created_at, NULLIF(BTRIM(CONCAT_WS(' ', c.name, c.surname)), ''),
-         CONCAT_WS(' ', $3::text || l.token, e.name)
+         CONCAT_WS(' ', $3::text || ${USER_LINK_TOKEN}, e.name)
     FROM user_invite_links l
     LEFT JOIN enterprises e ON e.id = l.enterprise_id
     LEFT JOIN applications a ON a.id = l.application_id
@@ -113,7 +119,7 @@ type DirectoryRow = {
   id: number;
   email: string | null;
   url: string | null;
-  token: string;
+  token: string | null;
   kind: "staff" | "sponsor" | "participant";
   enterprise_id: number | null;
   enterprise_name: string | null;
@@ -209,7 +215,7 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
         },
         summary: "List invitations and invite links",
         description:
-          "One page of email invitations, reusable user links and enterprise links, newest first by default. `status` filters, `q` searches the email, claim link and enterprise name (accent-insensitive, every word must match), and `sort` (created, recipient, status, expires) with `dir` orders the page; ties break on source and id so pages never overlap. `total` counts the status filter and `counts` the per-status sizes of the same search, so tab counts cover the whole list. Email invitations are included only for callers with invites:manage; sponsor managers without it see sponsor user links and enterprise links (H9, H10, H43).",
+          "One page of email invitations, reusable user links and enterprise links, newest first by default. `status` filters, `q` searches the email, claim link and enterprise name (accent-insensitive, every word must match), and `sort` (created, recipient, status, expires) with `dir` orders the page; ties break on source and id so pages never overlap. `total` counts the status filter and `counts` the per-status sizes of the same search, so tab counts cover the whole list. Email invitations are included only for callers with invites:manage; sponsor managers without it see sponsor user links and enterprise links. `token` and `url` are null, and not searchable, on an invitation whose roles the caller could not have assigned (H8, H9, H10, H43).",
       },
     },
     async (req) => {
@@ -223,6 +229,7 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
         await sponsorOnlyCaller(req),
         inviteClaimUrl(""),
         likeTokens(q ?? ""),
+        await rolesOutsideInviteAuthority(pool, req.userId as number),
       ];
       const searched = `WITH u AS (${UNIFIED}) SELECT * FROM u WHERE ${matchesAllTokens("search_text", "$4")}`;
 
@@ -238,10 +245,10 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
 
       const { rows } = await pool.query<DirectoryRow>(
         `SELECT * FROM (${searched}) s
-          WHERE $5 = 'all' OR status = $5
+          WHERE $6 = 'all' OR status = $6
           ORDER BY ${SORT_EXPRESSIONS[sort]} ${dir === "asc" ? "ASC" : "DESC"} NULLS LAST,
                    created_at DESC, source, id DESC
-          LIMIT $6 OFFSET $7`,
+          LIMIT $7 OFFSET $8`,
         [...base, status, limit, offset],
       );
 

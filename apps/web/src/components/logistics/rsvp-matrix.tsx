@@ -101,7 +101,7 @@ export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
 
   return (
     <Table>
-      <TableCaption className="sr-only">{t("sponsorRsvpActivities")}</TableCaption>
+      <TableCaption className="sr-only">{t("onboardingStepRsvp")}</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead scope="col" className={cn(STICKY, "min-w-36 md:w-64")}>

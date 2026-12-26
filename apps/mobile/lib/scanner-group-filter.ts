@@ -21,7 +21,8 @@ export async function loadScannerRoleFilter(): Promise<string[]> {
     return Array.isArray(parsed)
       ? parsed.filter((value): value is string => typeof value === "string")
       : [];
-  } catch {
+  } catch (error) {
+    console.warn("Could not read the scanner role filter", error);
     return [];
   }
 }

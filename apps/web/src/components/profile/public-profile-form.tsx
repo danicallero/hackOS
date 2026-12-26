@@ -524,7 +524,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
         )}
         {entry.locationNote && (
           <p className="text-muted-foreground text-sm wrap-anywhere">
-            <span className="sr-only">{t("colLocation")}: </span>
+            <span className="sr-only">{t("directoryLocation")}: </span>
             {entry.locationNote}
           </p>
         )}

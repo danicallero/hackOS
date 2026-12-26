@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/api";
 import { apiErrorCopy } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { startNfcRead } from "@/lib/nfc-reader";
 import { type StandSummary, type StandTag, standLinkErrorKey } from "@/lib/stands";
 import { colors, radius, type } from "@/theme";
@@ -59,10 +60,7 @@ export function useStandTagLink(onLinked: (stand: LinkTarget, tag: StandTag) => 
       if (!uid) return;
       const tag = await apiFetch<StandTag>(`/api/enterprises/${stand.enterpriseId}/stand-tags`, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ kind: "nfc", uid }),
+        ...jsonBody({ kind: "nfc", uid }),
       });
       linked.current(stand, tag);
       const prepared = !current.claimFailed();

@@ -84,6 +84,20 @@ describe("CookieNotice", () => {
     expect(window.localStorage.getItem("hackos.cookie-notice.dismissed")).toBe("true");
   });
 
+  it("still shows and closes when the browser blocks storage", async () => {
+    vi.resetModules();
+    const { CookieNotice: Notice } = await import("./cookie-notice");
+    const blocked = () => {
+      throw new DOMException("", "SecurityError");
+    };
+    Object.defineProperty(window, "localStorage", { configurable: true, get: blocked });
+    act(() => root.render(<Notice />));
+    const close = container.querySelector('button[aria-label="Dismiss cookie notice"]');
+    expect(close).not.toBeNull();
+    await act(async () => userEvent.setup().click(close as Element));
+    expect(container.querySelector("aside")).toBeNull();
+  });
+
   it("publishes its footprint as page inset while visible and clears it on dismissal (#1179)", async () => {
     const root_ = document.documentElement;
     act(() => root.render(<CookieNotice />));
