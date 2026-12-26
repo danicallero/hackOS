@@ -1,6 +1,7 @@
 "use client";
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useId, useState } from "react";
 import { Property, PropertyList } from "@/components/common/property-list";
 import {
@@ -313,6 +314,20 @@ function MenuSample({ destructiveLast }: { destructiveLast: boolean }) {
   );
 }
 
+function UnevenMenu() {
+  const { t } = useLocale();
+  return (
+    <DrawnMenu>
+      <p className="px-2 py-1.5 type-label">{t("designSystemSampleEdit")}</p>
+      <DrawnMenuItem>
+        <PencilSimpleIcon aria-hidden="true" className="size-4" />
+        {t("designSystemSampleEdit")}
+      </DrawnMenuItem>
+      <DrawnMenuItem>{t("duplicate")}</DrawnMenuItem>
+    </DrawnMenu>
+  );
+}
+
 export const DROPDOWN_MENU_DOC: ComponentDoc = {
   purpose: "dsDocDropdownMenuPurpose",
   usage: "dsDocDropdownMenuUsage",
@@ -378,6 +393,12 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
     {
       do: { text: "dsDocDropdownMenuDo1", demo: <MenuSample destructiveLast /> },
       dont: { text: "dsDocDropdownMenuDont1", demo: <MenuSample destructiveLast={false} /> },
+    },
+    {
+      rule: "dsRuleMenuEven",
+      why: "dsRuleMenuEvenWhy",
+      do: { text: "dsRuleMenuEvenDo", demo: <MenuSample destructiveLast /> },
+      dont: { text: "dsRuleMenuEvenDont", demo: <UnevenMenu /> },
     },
   ],
   related: ["more-menu", "split-button", "row-actions", "popover", "icon-button", "select"],
@@ -526,24 +547,21 @@ function Questions() {
   ));
 }
 
-function SingleAccordion({ collapsible = true }: { collapsible?: boolean }) {
+function QuestionsAccordion() {
   return (
-    <Accordion
-      type="single"
-      collapsible={collapsible}
-      defaultValue="setup"
-      className="w-full max-w-md"
-    >
+    <Accordion defaultValue={["setup"]} className="w-full max-w-md">
       <Questions />
     </Accordion>
   );
 }
 
-function MultipleAccordion() {
+function OpenBlocksSample({ open }: { open: string[] }) {
   return (
-    <Accordion type="multiple" defaultValue={["setup", "power"]} className="w-full max-w-md">
-      <Questions />
-    </Accordion>
+    <div inert className="w-full max-w-xs">
+      <Accordion value={open}>
+        <Questions />
+      </Accordion>
+    </div>
   );
 }
 
@@ -551,7 +569,7 @@ function AccordionSample({ required }: { required: boolean }) {
   const { t } = useLocale();
   return (
     <div inert className="w-full max-w-xs">
-      <Accordion type="single" collapsible defaultValue={required ? undefined : "setup"}>
+      <Accordion defaultValue={required ? undefined : ["setup"]}>
         <AccordionItem value="setup">
           <AccordionTrigger>
             {t(required ? "designSystemSampleMoreShort" : "designSystemSampleQuestion1")}
@@ -574,20 +592,13 @@ export const DISCLOSURE_DOC: ComponentDoc = {
   accessibility: "dsDocDisclosureA11y",
   preview: (
     <Preview>
-      <SingleAccordion />
-    </Preview>
-  ),
-  variants: (
-    <Preview>
-      <MultipleAccordion />
+      <QuestionsAccordion />
     </Preview>
   ),
   props: [
-    requiredProp("type", '"single" | "multiple"', "dsPropAccordionType"),
-    booleanProp("collapsible", "dsPropAccordionCollapsible"),
-    prop("value", "string | string[]", "dsPropAccordionValue"),
-    prop("defaultValue", "string | string[]", "dsPropAccordionDefaultValue"),
-    prop("onValueChange", "(value: string | string[]) => void", "dsPropAccordionValueChange"),
+    prop("value", "string[]", "dsPropAccordionValue"),
+    prop("defaultValue", "string[]", "dsPropAccordionDefaultValue"),
+    prop("onValueChange", "(value: string[]) => void", "dsPropAccordionValueChange"),
     requiredProp("AccordionItem value", "string", "dsPropAccordionItemValue"),
     booleanProp("AccordionItem disabled", "dsPropAccordionItemDisabled"),
   ],
@@ -595,6 +606,10 @@ export const DISCLOSURE_DOC: ComponentDoc = {
     {
       do: { text: "dsDocDisclosureDo1", demo: <AccordionSample required={false} /> },
       dont: { text: "dsDocDisclosureDont1", demo: <AccordionSample required /> },
+    },
+    {
+      do: { text: "dsDocDisclosureDo2", demo: <OpenBlocksSample open={["setup", "power"]} /> },
+      dont: { text: "dsDocDisclosureDont2", demo: <OpenBlocksSample open={["power"]} /> },
     },
   ],
   related: ["collapsible", "page-section", "plain-button"],

@@ -3,6 +3,7 @@ import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
+  ReduceMotion,
   runOnJS,
   type SharedValue,
   useAnimatedProps,
@@ -79,7 +80,7 @@ function Cover({ ready }: { ready: boolean }) {
   const drawing = covered && (ready || settled);
 
   useEffect(() => {
-    appear.value = withTiming(1, { duration: FADE_MS });
+    appear.value = withTiming(1, { duration: FADE_MS, reduceMotion: ReduceMotion.Never });
     const faded = setTimeout(() => setCovered(true), FADE_MS);
     const settle = setTimeout(() => setSettled(true), SETTLE_MS);
     const cap = setTimeout(() => setExpired(true), MAX_WAIT_MS);
@@ -106,7 +107,11 @@ function Cover({ ready }: { ready: boolean }) {
     if (!opening) return;
     open.value = withTiming(
       1,
-      { duration: reducedMotion ? 220 : OPEN_MS, easing: Easing.bezier(0.65, 0, 0.25, 1) },
+      {
+        duration: reducedMotion ? 220 : OPEN_MS,
+        easing: Easing.bezier(0.65, 0, 0.25, 1),
+        reduceMotion: ReduceMotion.Never,
+      },
       (finished) => {
         if (finished) runOnJS(endSignInReveal)();
       },

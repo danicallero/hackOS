@@ -30,7 +30,7 @@ function toneOf(type: string | null): Tone {
 
 function scheduleKindColors(type: string | null) {
   return {
-    neutral: { surface: colors.surface, foreground: colors.secondaryLabel },
+    neutral: { surface: colors.surface, foreground: colors.onElevatedSurface },
     green: { surface: colors.successSurface, foreground: colors.onSuccessSurface },
     purple: { surface: colors.purpleSurface, foreground: colors.onPurpleSurface },
     blue: { surface: colors.accentSurface, foreground: colors.onAccentSurface },
@@ -42,6 +42,48 @@ function scheduleKindColors(type: string | null) {
 export const TIMELINE_NODE = 28;
 export const COMPACT_TIMELINE_NODE = space.row;
 export const TIMELINE_NODE_TOP = space.md;
+
+export function TimelineNode({
+  type,
+  live,
+  past,
+  compact = false,
+}: {
+  type: string | null;
+  live: boolean;
+  past: boolean;
+  compact?: boolean;
+}) {
+  const tone = scheduleKindColors(type);
+  const nodeSize = compact ? COMPACT_TIMELINE_NODE : TIMELINE_NODE;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: compact
+          ? activityColors(type)[0]
+          : live
+            ? colors.accent
+            : past
+              ? colors.surface
+              : tone.surface,
+        borderRadius: radius.full,
+        height: nodeSize,
+        justifyContent: "center",
+        width: nodeSize,
+      }}
+    >
+      {compact ? null : (
+        <SymbolView
+          accessible={false}
+          name={activityKindSymbol(type)}
+          size={14}
+          tintColor={live ? colors.accentText : past ? colors.tertiaryLabel : tone.foreground}
+        />
+      )}
+    </View>
+  );
+}
 
 /** `progress` (0 to 1) fills the line below the node. */
 export function TimelineRail({
@@ -59,7 +101,6 @@ export function TimelineRail({
   past: boolean;
   compact?: boolean;
 }) {
-  const tone = scheduleKindColors(type);
   const live = progress !== null;
   const nodeSize = compact ? COMPACT_TIMELINE_NODE : TIMELINE_NODE;
   const { fontScale } = useWindowDimensions();
@@ -82,31 +123,7 @@ export function TimelineRail({
           width: 2,
         }}
       />
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: compact
-            ? activityColors(type)[0]
-            : live
-              ? colors.accent
-              : past
-                ? colors.surface
-                : tone.surface,
-          borderRadius: radius.full,
-          height: nodeSize,
-          justifyContent: "center",
-          width: nodeSize,
-        }}
-      >
-        {compact ? null : (
-          <SymbolView
-            accessible={false}
-            name={activityKindSymbol(type)}
-            size={14}
-            tintColor={live ? colors.accentText : past ? colors.tertiaryLabel : tone.foreground}
-          />
-        )}
-      </View>
+      <TimelineNode type={type} live={live} past={past} compact={compact} />
       <View
         style={{ backgroundColor: last ? colors.transparent : colors.separator, flex: 1, width: 2 }}
       >

@@ -26,7 +26,6 @@ const ready = {
   navigationReady: true,
   sessionPending: false,
   pathname: "/schedule",
-  profileTasksPending: false,
 };
 
 const prefs = (hasPushDevice: boolean) => ({
@@ -47,14 +46,11 @@ describe("shouldPresentNotificationOnboarding", () => {
     expect(shouldPresentNotificationOnboarding(ready)).toBe(true);
     markNotificationOnboardingHandled(1);
     expect(shouldPresentNotificationOnboarding(ready)).toBe(false);
-    notifySignOut();
+    void notifySignOut();
     expect(shouldPresentNotificationOnboarding(ready)).toBe(true);
   });
 
-  it("waits for the profile sheet, scanners and an answered prompt", () => {
-    expect(shouldPresentNotificationOnboarding({ ...ready, profileTasksPending: true })).toBe(
-      false,
-    );
+  it("waits for scanners and an answered prompt", () => {
     expect(shouldPresentNotificationOnboarding({ ...ready, pathname: "/scan" })).toBe(false);
     expect(
       shouldPresentNotificationOnboarding({

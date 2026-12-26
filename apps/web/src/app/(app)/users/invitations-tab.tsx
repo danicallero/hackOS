@@ -241,7 +241,7 @@ export function InvitationsScreen({
       held.hold({ ...selected, status: selected.source === "email" ? "expired" : "withdrawn" });
       setSelected(null);
       setConfirmingExpire(null);
-      reload();
+      void reload();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotWithdrawLink")), t("toastWithdrawInvite"));
     } finally {

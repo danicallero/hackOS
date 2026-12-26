@@ -1,11 +1,12 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Text, useWindowDimensions, View } from "react-native";
-import { AuthAlert, AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import { Linking, Text, View } from "react-native";
+import { AuthAlert, AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
-import { errorText } from "@/lib/api-error-reason";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -28,7 +29,6 @@ export function PendingRemovalScreen({
 }) {
   const { t } = useLocale();
   const router = useRouter();
-  const { fontScale } = useWindowDimensions();
   const [now, setNow] = useState(Date.now());
   const [cancelling, setCancelling] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -113,7 +113,7 @@ export function PendingRemovalScreen({
       ) {
         await refresh();
       } else {
-        setError(errorText(cause, t, t("accountRemovalCancelError")));
+        setError(apiErrorText(cause, t, t("accountRemovalCancelError")));
       }
     } finally {
       setCancelling(false);
@@ -129,7 +129,7 @@ export function PendingRemovalScreen({
       const result = await signOut();
       if (result.error) throw new Error(t("signOutError"));
     } catch (cause) {
-      setError(errorText(cause, t, t("signOutError")));
+      setError(apiErrorText(cause, t, t("signOutError")));
       setSignOutFailed(true);
       setSigningOut(false);
     }
@@ -138,10 +138,9 @@ export function PendingRemovalScreen({
   const processing = removal.status === "processing" || secondsRemaining === 0;
 
   return (
-    <AuthScreen scrollable={fontScale > 1.2}>
+    <AuthScreen>
       <AuthHeader
-        align="leading"
-        context="hackOS"
+        art="goodbye"
         title={t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
         description={t(
           processing ? "accountRemovalProcessingDescription" : "accountRemovalPendingDescription",
@@ -169,6 +168,7 @@ export function PendingRemovalScreen({
             </Text>
             <Text
               accessibilityRole="timer"
+              dynamicTypeRamp="title2"
               style={{ color: colors.label, fontSize: type.title2.fontSize, fontWeight: "700" }}
             >
               {countdown}
@@ -179,27 +179,7 @@ export function PendingRemovalScreen({
           </View>
         ) : null}
         {error ? <AuthAlert message={error} /> : null}
-        {signOutFailed ? (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityLabel={t("backToSignIn")}
-            accessibilityRole="link"
-            onPress={returnToSignIn}
-            style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-          >
-            <Text
-              selectable
-              style={{
-                color: colors.interactiveText,
-                fontSize: type.subhead.fontSize,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {t("backToSignIn")}
-            </Text>
-          </PressableFeedback>
-        ) : null}
+        {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
         {refreshCause ? (
           <AuthAlert
             testID="account-removal-refresh-error"
@@ -207,7 +187,8 @@ export function PendingRemovalScreen({
           />
         ) : null}
         {refreshCause && isTransientError(refreshCause) ? (
-          <AuthButton
+          <ActionButton
+            variant={processing ? "filled" : "quiet"}
             label={t("retry")}
             onPress={() => void refresh()}
             busy={refreshing}
@@ -215,31 +196,20 @@ export function PendingRemovalScreen({
           />
         ) : null}
         {!processing ? (
-          <AuthButton
+          <ActionButton
+            variant="filled"
             label={t("accountRemovalCancel")}
             onPress={confirmCancel}
             disabled={!canCancel}
             busy={cancelling}
           />
         ) : null}
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityState={{ busy: signingOut, disabled: signingOut }}
+        <AuthLink
+          role="button"
+          label={t("signOut")}
           disabled={signingOut}
           onPress={() => void endSession()}
-          style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-        >
-          <Text
-            style={{
-              color: colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("signOut")}
-          </Text>
-        </PressableFeedback>
+        />
         <PressableFeedback
           feedback="opacity"
           accessibilityRole="link"
@@ -250,6 +220,7 @@ export function PendingRemovalScreen({
             style={{
               color: colors.secondaryLabel,
               fontSize: type.footnote.fontSize,
+              textAlign: "center",
               textDecorationLine: "underline",
             }}
           >

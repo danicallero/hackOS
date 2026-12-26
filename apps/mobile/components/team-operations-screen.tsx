@@ -6,27 +6,23 @@ import {
 } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Linking,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
-  TextInput,
   useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { interpolate, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { SheetModal } from "@/components/app-sheet";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import {
+  ActionButton,
   EmptyState,
-  FloatingGlassButton,
   InfoRow,
   Section,
   Separator,
@@ -36,13 +32,18 @@ import { nativeStackScreenOptions } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
+import { SearchField } from "@/components/search-field";
+import { ModalSheet } from "@/components/sheet-scaffold";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
+import { showFailure } from "@/lib/show-failure";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -156,7 +157,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
 /** H21 */
-function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled = true) {
+function useMemberCandidateSearch(enabled = true) {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -180,12 +181,12 @@ function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled 
         setCandidates(result.users);
         setSearched(true);
       } catch (cause) {
-        setError(cause instanceof Error ? cause : new Error(t("teamDetailMemberSearchError")));
+        setError(cause instanceof Error ? cause : new Error(String(cause)));
       } finally {
         setLoading(false);
       }
     },
-    [query, t],
+    [query],
   );
 
   useEffect(() => {
@@ -225,7 +226,6 @@ export function TeamOperationsScreen() {
   const headerNavigation = useNavigation(isPadIdiom() ? "/(tabs)/others" : undefined);
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const insets = useSafeAreaInsets();
   const [entry, setEntry] = useState<TeamEntry | null>(null);
   const [room, setRoom] = useState<RoomView["room"] | null>(null);
   const [repoChallenges, setRepoChallenges] = useState<RepoChallenge[]>([]);
@@ -238,8 +238,7 @@ export function TeamOperationsScreen() {
   const [tabLoading, setTabLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [loadState, setLoadState] = useState<TeamLoadState>("loading");
-  const memberSearch = useMemberCandidateSearch(t);
-  const [memberMutationError, setMemberMutationError] = useState<Error | null>(null);
+  const memberSearch = useMemberCandidateSearch();
   const [memberMutation, setMemberMutation] = useState<string | null>(null);
   const [showAddChallenge, setShowAddChallenge] = useState(false);
   const [availableChallenges, setAvailableChallenges] = useState<
@@ -285,10 +284,11 @@ export function TeamOperationsScreen() {
         setError(cause instanceof Error ? cause : new Error(String(cause)));
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(t("queueOpsNotifyError")));
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
       setLoadState((current) => (current === "ready" ? current : "error"));
     }
-  }, [entryId, roomId, t]);
+  }, [entryId, roomId]);
+  const refreshControl = usePullRefresh(load);
 
   useEffect(() => {
     void load();
@@ -301,7 +301,6 @@ export function TeamOperationsScreen() {
       if (!entry) return;
 
       setMemberMutation(`add:${userId}`);
-      setMemberMutationError(null);
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/members`, {
           method: "POST",
@@ -315,9 +314,9 @@ export function TeamOperationsScreen() {
         memberSearch.setSearched(false);
         await load();
       } catch (cause) {
-        setMemberMutationError(
-          cause instanceof Error ? cause : new Error(t("teamDetailMemberUpdateError")),
-        );
+        showFailure(cause, apiErrorText(cause, t, t("teamDetailMemberUpdateError")), () => {
+          void addMember(userId);
+        });
       } finally {
         setMemberMutation(null);
       }
@@ -329,16 +328,15 @@ export function TeamOperationsScreen() {
     async (member: TeamMember) => {
       if (!entry || member.userId === null) return;
       setMemberMutation(member.email);
-      setMemberMutationError(null);
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/members/${member.userId}`, {
           method: "DELETE",
         });
         await load();
       } catch (cause) {
-        setMemberMutationError(
-          cause instanceof Error ? cause : new Error(t("teamDetailMemberUpdateError")),
-        );
+        showFailure(cause, apiErrorText(cause, t, t("teamDetailMemberUpdateError")), () => {
+          void deleteMember(member);
+        });
       } finally {
         setMemberMutation(null);
       }
@@ -423,7 +421,6 @@ export function TeamOperationsScreen() {
   const enrollChallenge = useCallback(
     async (challengeId: number) => {
       if (!entry || enrolling !== null) return;
-      setChallengeError(null);
       setEnrolling(challengeId);
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/challenges`, {
@@ -436,12 +433,14 @@ export function TeamOperationsScreen() {
         await load();
         closeAddChallenge();
       } catch (cause) {
-        setChallengeError(cause instanceof Error ? cause : new Error(String(cause)));
+        showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => {
+          void enrollChallenge(challengeId);
+        });
       } finally {
         setEnrolling(null);
       }
     },
-    [entry, load, closeAddChallenge, enrolling],
+    [entry, load, closeAddChallenge, enrolling, t],
   );
 
   const removeFromQueue = useCallback(
@@ -464,7 +463,7 @@ export function TeamOperationsScreen() {
                 });
                 await load();
               } catch (cause) {
-                setError(cause instanceof Error ? cause : new Error(String(cause)));
+                showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")));
               } finally {
                 setRemoving(null);
               }
@@ -497,15 +496,21 @@ export function TeamOperationsScreen() {
         }}
       >
         <RequestFeedback loading />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
 
   if (loadState === "error" && error && !entry) {
     return (
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <RequestFeedback error={error} onRetry={() => void load()} />
-      </View>
+      <>
+        <View
+          style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}
+        >
+          <RequestFeedback error={error} onRetry={() => void load()} />
+        </View>
+        <LargeTitleMargin column={listColumn} />
+      </>
     );
   }
 
@@ -519,11 +524,8 @@ export function TeamOperationsScreen() {
           justifyContent: "center",
         }}
       >
-        <ScreenState
-          icon="person.2"
-          title={t("screenNotFoundTitle")}
-          description={t("requestUnavailable")}
-        />
+        <ScreenState icon="person.2" title={t("projectNotAvailable")} />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -543,6 +545,7 @@ export function TeamOperationsScreen() {
     <>
       <EntryBackToolbar fallback="/(tabs)/others" />
       <ScrollView
+        refreshControl={refreshControl}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ ...listColumn, gap: 22, paddingBottom: 40, paddingTop: 16 }}
         style={{ backgroundColor: colors.background }}
@@ -584,15 +587,24 @@ export function TeamOperationsScreen() {
           {members.map((member, index) => (
             <View key={member.userId ?? member.email}>
               {index > 0 ? <Separator /> : null}
-              <SwipeableMemberRow
+              <SwipeActionRow
                 enabled={canEditProject && member.userId !== null}
-                actionLabel={t("teamDetailRemoveMember")}
-                onAction={() => removeMember(member)}
+                accessibilityLabel={`${memberDisplayName(member)}, ${member.email}`}
+                trailing={
+                  canEditProject && member.userId !== null
+                    ? {
+                        icon: "trash.fill",
+                        label: t("teamDetailRemoveMember"),
+                        caption: t("remove"),
+                        color: colors.destructive,
+                        onPress: () => removeMember(member),
+                      }
+                    : undefined
+                }
               >
                 <View
-                  accessible
-                  accessibilityLabel={`${memberDisplayName(member)}, ${member.email}`}
                   style={{
+                    backgroundColor: colors.surface,
                     flexDirection: "row",
                     gap: 12,
                     minHeight: 44,
@@ -617,7 +629,7 @@ export function TeamOperationsScreen() {
                     </Text>
                   </View>
                 </View>
-              </SwipeableMemberRow>
+              </SwipeActionRow>
             </View>
           ))}
           {canEditProject ? (
@@ -630,82 +642,24 @@ export function TeamOperationsScreen() {
                 <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
                   {t("teamDetailAddMemberHint")}
                 </Text>
-                <View
-                  style={{
-                    alignItems: "center",
-                    backgroundColor: colors.elevatedSurface,
-                    borderCurve: "continuous",
-                    borderRadius: radius.chip,
-                    flexDirection: "row",
-                    gap: 8,
-                    minHeight: 36,
-                    paddingHorizontal: 8,
+                <SearchField
+                  disabled={memberMutation !== null || memberSearch.loading}
+                  label={t("teamDetailMemberSearch")}
+                  onCard
+                  onChange={(value) => {
+                    memberSearch.setQuery(value);
+                    memberSearch.setCandidates([]);
+                    memberSearch.setError(null);
+                    memberSearch.setSearched(false);
                   }}
-                >
-                  <Pressable
-                    accessibilityLabel={t("teamDetailMemberSearch")}
-                    accessibilityRole="button"
-                    onPress={() => void memberSearch.search()}
-                    // 15pt glyph in a 36pt field: stretch the touch box to 44x44 leftwards
-                    // and vertically so it never overlaps the text input.
-                    hitSlop={{ top: 15, bottom: 14, left: 29, right: 0 }}
-                  >
-                    <SymbolView name="magnifyingglass" tintColor={colors.tertiaryLabel} size={15} />
-                  </Pressable>
-                  <TextInput
-                    accessibilityLabel={t("teamDetailMemberSearch")}
-                    editable={memberMutation === null && !memberSearch.loading}
-                    onChangeText={(value) => {
-                      memberSearch.setQuery(value);
-                      memberSearch.setCandidates([]);
-                      memberSearch.setError(null);
-                      memberSearch.setSearched(false);
-                    }}
-                    onSubmitEditing={() => void memberSearch.search()}
-                    placeholder={t("teamDetailMemberSearchPlaceholder")}
-                    placeholderTextColor={colors.tertiaryLabel}
-                    returnKeyType="search"
-                    value={memberSearch.query}
-                    hitSlop={{ top: 4, bottom: 4 }}
-                    style={{
-                      ...type.body,
-                      color: colors.label,
-                      flex: 1,
-
-                      minHeight: 36,
-                    }}
-                  />
-                  {memberSearch.query.length > 0 ? (
-                    <Pressable
-                      accessibilityLabel={t("cancel")}
-                      onPress={() => {
-                        memberSearch.setQuery("");
-                        memberSearch.setCandidates([]);
-                        memberSearch.setError(null);
-                        memberSearch.setSearched(false);
-                      }}
-                      // 16pt glyph at the field's trailing edge: stretch to 44x44 inward-out.
-                      hitSlop={{ top: 14, bottom: 14, left: 0, right: 28 }}
-                    >
-                      <SymbolView
-                        name="xmark.circle.fill"
-                        tintColor={colors.tertiaryLabel}
-                        size={16}
-                        accessible={false}
-                      />
-                    </Pressable>
-                  ) : null}
-                </View>
+                  onSubmit={() => void memberSearch.search()}
+                  placeholder={t("teamDetailMemberSearchPlaceholder")}
+                  value={memberSearch.query}
+                />
                 {memberSearch.error ? (
                   <RequestFeedback
                     error={memberSearch.error}
-                    message={memberSearch.error.message}
-                  />
-                ) : null}
-                {memberMutationError ? (
-                  <RequestFeedback
-                    error={memberMutationError}
-                    message={memberMutationError.message}
+                    message={t("teamDetailMemberSearchError")}
                   />
                 ) : null}
                 {memberSearch.candidates.map((candidate) => (
@@ -720,7 +674,26 @@ export function TeamOperationsScreen() {
                         paddingVertical: 6,
                       }}
                     >
-                      <View style={{ flex: 1 }}>
+                      <TitleLine
+                        gap={12}
+                        style={{ flex: 1 }}
+                        trailing={
+                          memberMutation === `add:${candidate.id}` ? (
+                            <AppActivityIndicator size="small" color={colors.accent} />
+                          ) : (
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
+                              accessibilityLabel={t("teamDetailAddCandidate", {
+                                name: memberCandidateName(candidate),
+                              })}
+                              disabled={memberMutation !== null}
+                              onPress={() => void addMember(candidate.id)}
+                              style={{ paddingHorizontal: 0 }}
+                            />
+                          )
+                        }
+                      >
                         <Text
                           selectable
                           numberOfLines={accessibilityText ? undefined : 1}
@@ -735,29 +708,7 @@ export function TeamOperationsScreen() {
                         >
                           {candidate.email}
                         </Text>
-                      </View>
-                      {memberMutation === `add:${candidate.id}` ? (
-                        <AppActivityIndicator size="small" color={colors.accent} />
-                      ) : (
-                        <PressableFeedback
-                          feedback="opacity"
-                          accessibilityRole="button"
-                          accessibilityLabel={t("teamDetailAddCandidate", {
-                            name: memberCandidateName(candidate),
-                          })}
-                          disabled={memberMutation !== null}
-                          onPress={() => void addMember(candidate.id)}
-                          hitSlop={8}
-                          style={{
-                            minHeight: 44,
-                            minWidth: 44,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
-                        </PressableFeedback>
-                      )}
+                      </TitleLine>
                     </View>
                   </View>
                 ))}
@@ -787,19 +738,13 @@ export function TeamOperationsScreen() {
             {links.map((link, index) => (
               <View key={link.label}>
                 {index > 0 ? <Separator /> : null}
-                <PressableFeedback
-                  feedback="opacity"
-                  accessibilityRole="link"
+                <InfoRow
+                  external
+                  label={link.label}
+                  value={link.url!}
+                  icon={link.icon}
                   onPress={() => void Linking.openURL(link.url!)}
-                  style={{}}
-                >
-                  <InfoRow
-                    label={link.label}
-                    value={link.url!}
-                    icon={link.icon}
-                    accessoryIcon="chevron.right"
-                  />
-                </PressableFeedback>
+                />
               </View>
             ))}
           </Section>
@@ -836,132 +781,81 @@ export function TeamOperationsScreen() {
           </View>
         ) : !error ? (
           <Section>
-            <EmptyState
-              icon="tray"
-              title={t("teamDetailNoQueues")}
-              description={t("teamDetailQueueEmpty")}
-            />
+            <EmptyState icon="tray" title={t("teamDetailNoQueues")} />
           </Section>
         ) : null}
 
         {showAddChallenge ? (
-          <SheetModal animationType="slide" onRequestClose={closeAddChallenge}>
-            <AdaptiveFrame>
-              <ScrollView
-                alwaysBounceVertical
-                contentInsetAdjustmentBehavior="automatic"
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{
-                  gap: 22,
-                  padding: 16,
-                  paddingBottom: Math.max(32, insets.bottom + 16),
-                  paddingTop: 16,
-                }}
-              >
-                <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-                  <Text
-                    selectable
-                    style={{
-                      ...type.title3,
-                      color: colors.label,
-
-                      fontWeight: "700",
-                      textAlign: "center",
-                    }}
-                  >
-                    {t("teamDetailAddQueue")}
-                  </Text>
-                </View>
-
-                <Section>
-                  <View style={{ gap: 4, paddingHorizontal: 16, paddingVertical: 10 }}>
-                    <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                      {t("teamDetailSelectChallenge")}
-                    </Text>
-                  </View>
-                </Section>
-
-                {challengeError ? (
-                  <RequestFeedback error={challengeError} onRetry={() => void openAddChallenge()} />
-                ) : null}
-                {availableChallengesLoading ? (
-                  <View style={{ paddingVertical: 24 }}>
-                    <AppActivityIndicator size="small" color={colors.accent} />
-                  </View>
-                ) : availableChallenges.length > 0 ? (
-                  <Section>
-                    {availableChallenges.map((ch, index) => (
-                      <View key={ch.id}>
-                        {index > 0 ? <Separator /> : null}
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            gap: 12,
-                            minHeight: 44,
-                            alignItems: "center",
-                            paddingHorizontal: 16,
-                            paddingVertical: 10,
-                          }}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              numberOfLines={accessibilityText ? undefined : 1}
-                              style={{ ...type.body, color: colors.label }}
-                            >
-                              {ch.title}
-                            </Text>
-                          </View>
-                          {enrolling === ch.id ? (
+          <ModalSheet title={t("teamDetailAddQueue")} onClose={closeAddChallenge}>
+            {challengeError ? (
+              <RequestFeedback error={challengeError} onRetry={() => void openAddChallenge()} />
+            ) : null}
+            {availableChallengesLoading ? (
+              <View style={{ paddingVertical: 24 }}>
+                <AppActivityIndicator size="small" color={colors.accent} />
+              </View>
+            ) : availableChallenges.length > 0 ? (
+              <Section>
+                {availableChallenges.map((ch, index) => (
+                  <View key={ch.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        gap: 12,
+                        minHeight: 44,
+                        alignItems: "center",
+                        paddingHorizontal: 16,
+                        paddingVertical: 10,
+                      }}
+                    >
+                      <TitleLine
+                        gap={12}
+                        style={{ flex: 1 }}
+                        trailing={
+                          enrolling === ch.id ? (
                             <AppActivityIndicator size="small" color={colors.accent} />
                           ) : (
-                            <PressableFeedback
-                              feedback="opacity"
-                              accessibilityRole="button"
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
                               accessibilityLabel={t("teamDetailAddQueue")}
                               disabled={enrolling !== null}
                               onPress={() => void enrollChallenge(ch.id)}
-                              hitSlop={8}
-                              style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
-                            </PressableFeedback>
-                          )}
-                        </View>
-                      </View>
-                    ))}
-                  </Section>
-                ) : !challengeError ? (
-                  <Text
-                    selectable
-                    style={{
-                      ...type.footnote,
-                      color: colors.secondaryLabel,
+                              style={{ paddingHorizontal: 0 }}
+                            />
+                          )
+                        }
+                      >
+                        <Text
+                          numberOfLines={accessibilityText ? undefined : 1}
+                          style={{ ...type.body, color: colors.label }}
+                        >
+                          {ch.title}
+                        </Text>
+                      </TitleLine>
+                    </View>
+                  </View>
+                ))}
+              </Section>
+            ) : !challengeError ? (
+              <Text
+                selectable
+                style={{
+                  ...type.footnote,
+                  color: colors.secondaryLabel,
 
-                      paddingTop: 4,
-                      textAlign: "center",
-                    }}
-                  >
-                    {t("teamDetailAlreadyEnqueued")}
-                  </Text>
-                ) : null}
-              </ScrollView>
-
-              <FloatingGlassButton
-                top={16}
-                side="left"
-                icon="xmark"
-                accessibilityLabel={t("cancel")}
-                onPress={closeAddChallenge}
-              />
-            </AdaptiveFrame>
-          </SheetModal>
+                  paddingTop: 4,
+                  textAlign: "center",
+                }}
+              >
+                {t("teamDetailAlreadyEnqueued")}
+              </Text>
+            ) : null}
+          </ModalSheet>
         ) : null}
       </ScrollView>
+      <LargeTitleMargin column={listColumn} />
     </>
   );
 }
@@ -972,80 +866,6 @@ function memberDisplayName(member: TeamMember): string {
 
 function memberCandidateName(candidate: MemberCandidate): string {
   return [candidate.name, candidate.surname].filter(Boolean).join(" ") || candidate.email;
-}
-
-function DeleteMemberRevealAction({
-  progress,
-  label,
-  onPress,
-}: {
-  progress: SharedValue<number>;
-  label: string;
-  onPress: () => void;
-}) {
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: interpolate(progress.value, [0, 1], [0.9, 1]) }],
-    opacity: interpolate(progress.value, [0, 0.1, 1], [0, 0.5, 1]),
-  }));
-  return (
-    <Animated.View
-      style={[
-        {
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          borderBottomLeftRadius: radius.container,
-          borderTopLeftRadius: radius.container,
-          justifyContent: "center",
-          minWidth: 140,
-        },
-        animatedStyle,
-      ]}
-    >
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 6,
-          height: "100%",
-          justifyContent: "center",
-          paddingHorizontal: 18,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor="white" size={16} accessible={false} />
-        <Text style={{ ...type.compact, color: "white", fontWeight: "700" }}>{label}</Text>
-      </PressableFeedback>
-    </Animated.View>
-  );
-}
-
-function SwipeableMemberRow({
-  enabled,
-  actionLabel,
-  onAction,
-  children,
-}: {
-  enabled: boolean;
-  actionLabel: string;
-  onAction: () => void;
-  children: ReactNode;
-}) {
-  if (!enabled) return <>{children}</>;
-  return (
-    <Swipeable
-      {...swipeGestureProps()}
-      enabled
-      rightThreshold={40}
-      renderRightActions={(progress) => (
-        <DeleteMemberRevealAction progress={progress} label={actionLabel} onPress={onAction} />
-      )}
-    >
-      {children}
-    </Swipeable>
-  );
 }
 
 function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]): string {
@@ -1108,7 +928,9 @@ function QueueTabBar({
   const { language } = useLocale();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
-    <View style={{ borderBottomWidth: 0.5, borderBottomColor: colors.separator }}>
+    <View
+      style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }}
+    >
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -1128,7 +950,7 @@ function QueueTabBar({
               style={{
                 alignItems: "center",
                 borderBottomWidth: 2,
-                borderBottomColor: selected ? colors.accent : "transparent",
+                borderBottomColor: selected ? colors.interactiveText : "transparent",
                 gap: 2,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
@@ -1138,7 +960,7 @@ function QueueTabBar({
                 numberOfLines={accessibilityText ? undefined : 1}
                 style={{
                   ...type.subhead,
-                  color: selected ? colors.accent : colors.secondaryLabel,
+                  color: selected ? colors.interactiveText : colors.secondaryLabel,
 
                   fontWeight: selected ? "600" : "400",
                 }}
@@ -1188,8 +1010,14 @@ function QueueFactRow({
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <SymbolView name={symbol} tintColor={colors.tertiaryLabel} size={16} accessible={false} />
-      <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>{label}</Text>
-      <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
+      <TitleLine
+        style={{ flex: 1 }}
+        trailing={
+          <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
+        }
+      >
+        <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>{label}</Text>
+      </TitleLine>
     </View>
   );
 }
@@ -1213,27 +1041,22 @@ function QueueDetailView({
   return (
     <>
       <Section>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-          }}
+        <TitleLine
+          align="flex-start"
+          style={{ paddingHorizontal: 16, paddingVertical: 14 }}
+          trailing={
+            <StatusPill tone={statusTone(queue.status)}>
+              {queueStatusLabel(queue.status, t)}
+            </StatusPill>
+          }
         >
-          <View style={{ flex: 1 }}>
-            <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-              {t("teamDetailChallenge")}
-            </Text>
-            <Text style={{ ...type.body, color: colors.label, fontWeight: "600", marginTop: 2 }}>
-              {queue.title}
-            </Text>
-          </View>
-          <StatusPill tone={statusTone(queue.status)}>
-            {queueStatusLabel(queue.status, t)}
-          </StatusPill>
-        </View>
+          <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+            {t("teamDetailChallenge")}
+          </Text>
+          <Text style={{ ...type.body, color: colors.label, fontWeight: "600", marginTop: 2 }}>
+            {queue.title}
+          </Text>
+        </TitleLine>
 
         {queue.room_name ? (
           <>
@@ -1292,36 +1115,13 @@ function QueueDetailView({
         {canEdit ? (
           <>
             <Separator inset={16} />
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("teamDetailRemoveFromQueue")}
-              disabled={removing === queue.id}
+            <ActionButton
+              destructive
+              icon="trash"
+              label={t("teamDetailRemoveFromQueue")}
+              busy={removing === queue.id}
               onPress={() => onRemove(queue)}
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 8,
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              {removing === queue.id ? (
-                <AppActivityIndicator size="small" color={colors.destructive} />
-              ) : (
-                <SymbolView
-                  name="trash"
-                  tintColor={colors.destructive}
-                  size={16}
-                  accessible={false}
-                />
-              )}
-              <Text style={{ ...type.subhead, color: colors.destructive, fontWeight: "600" }}>
-                {t("teamDetailRemoveFromQueue")}
-              </Text>
-            </PressableFeedback>
+            />
           </>
         ) : null}
       </Section>
@@ -1342,7 +1142,7 @@ function QueueDetailView({
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
                     {[
                       [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
-                      formatDeviceClock(row.created_at, undefined),
+                      formatDeviceClock(row.created_at, language),
                     ]
                       .filter(Boolean)
                       .join(", ")}

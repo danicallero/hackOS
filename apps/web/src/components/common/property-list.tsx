@@ -83,7 +83,11 @@ export function PropertyList({
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
-    <section aria-label={title} className={cn("min-w-0", className)}>
+    <section
+      aria-label={title}
+      // A size container cannot be a subgrid, which compact lists use to share columns.
+      className={cn("min-w-0", !compact && "@container/properties", className)}
+    >
       <CompactContext.Provider value={compact}>
         <OpenEditors.Provider value={editors}>
           <dl
@@ -142,7 +146,7 @@ function Label({
       className={cn(
         "text-muted-foreground",
         !compact && cn("min-w-28 text-xs", PROPERTY_ROW),
-        hint && "flex items-start gap-1",
+        hint && cn("flex items-start gap-1", !compact && "justify-between"),
       )}
     >
       {htmlFor ? (
@@ -380,8 +384,8 @@ export function TextProperty({
       <Label htmlFor={editing ? id : undefined} required={required} hint={hint}>
         {label}
       </Label>
-      {/* A date and a time do not fit beside the label, so they open under it. */}
-      <dd className={cn("min-w-0", editing && date && "col-span-2")}>
+      {/* In a narrow panel a date, its time and the buttons do not fit beside the label. */}
+      <dd className={cn("min-w-0", editing && date && "@max-md/properties:col-span-2")}>
         {editing ? (
           <InlineTextForm
             ref={register}

@@ -11,9 +11,10 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { useColorScheme } from "@/components/useColorScheme";
 import { useLocale } from "@/lib/i18n";
-import { colors, motion, radius, space, type } from "@/theme";
+import { motion, radius, space, type } from "@/theme";
 
 const SHIMMER_MS = 1400;
 
@@ -65,7 +66,8 @@ export function SkeletonBar({
   const shared = useContext(ShimmerContext);
   const own = useShimmerDriver();
   const progress = shared ?? own;
-  const dark = useColorScheme() === "dark";
+  const ink = useInk();
+  const dark = useColorScheme() === "dark" || ink.scheme === "dark";
   const [barWidth, setBarWidth] = useState(0);
   const sweep = useAnimatedStyle(() => ({
     transform: [{ translateX: (progress.value * 2 - 1) * barWidth }],
@@ -74,7 +76,7 @@ export function SkeletonBar({
     <View
       onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
       style={{
-        backgroundColor: colors.hover,
+        backgroundColor: ink.fill,
         borderCurve: "continuous",
         borderRadius: radius.full,
         height,
@@ -100,6 +102,7 @@ export function SkeletonBar({
 const ROW_WIDTHS = ["86%", "58%", "72%", "44%"] as const;
 
 export function SkeletonSection({ rows = 2, title = false }: { rows?: number; title?: boolean }) {
+  const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
       {title ? (
@@ -109,7 +112,7 @@ export function SkeletonSection({ rows = 2, title = false }: { rows?: number; ti
       ) : null}
       <View
         style={{
-          backgroundColor: colors.surface,
+          backgroundColor: ink.card,
           borderCurve: "continuous",
           borderRadius: radius.container,
           gap: space.md,
@@ -132,11 +135,12 @@ export function SkeletonProfileHeader({
   size: number;
   shape?: "circle" | "tile";
 }) {
+  const ink = useInk();
   return (
     <View style={{ alignItems: "center", gap: space.md }}>
       <View
         style={{
-          backgroundColor: colors.hover,
+          backgroundColor: ink.fill,
           borderCurve: "continuous",
           borderRadius: shape === "circle" ? size / 2 : radius.sheet,
           height: size,

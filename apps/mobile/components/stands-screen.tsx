@@ -1,26 +1,12 @@
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { ScrollView, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { AppRefreshControl } from "@/components/app-refresh-control";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  AndroidStatusBarScrim,
-  EmptyState,
-  LegacyBackButton,
-  LegacyScreenHeader,
-  Section,
-  Separator,
-} from "@/components/native-ui";
-import { safeBack } from "@/components/navigation";
+import { usePullRefresh } from "@/components/app-refresh-control";
+import { ListScreenHeader } from "@/components/list-screen-header";
+import { AndroidStatusBarScrim, EmptyState, Section, Separator } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import {
@@ -31,19 +17,16 @@ import {
 } from "@/components/stand-tag-link";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
-import { useBarTitleOptions } from "@/lib/bar-title";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { filterStands, type StandSummary } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useParticipantLayout } from "@/theme/layout-participant";
 import { type } from "@/theme/tokens";
 
 const LOGO_SIZE = 40;
@@ -52,25 +35,18 @@ const LOGO_SIZE = 40;
 export function StandsScreen() {
   useColorScheme();
   const { t } = useLocale();
-  const barTitle = useBarTitleOptions(t("standsTitle"));
   const router = useRouter();
-  const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
   const { me } = useMeContext();
   const allowed = canManageStands(me?.capabilities ?? []);
   const nfcStatus = useNfcSupportStatus();
   const nfcSupported = nfcStatus === "supported";
-  const glassAvailable = isRealLiquidGlassAvailable();
-  const androidTopInset = useAndroidTopInset();
-  const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const scrollRef = useRef<ScrollView>(null);
   const trueTop = useTrueTopScroll(scrollRef);
+  const readable = useParticipantLayout("list");
   const [stands, setStands] = useState<StandSummary[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const { active, outcome, link, cancel } = useStandTagLink((stand, tag) =>
     setStands((current) =>
       (current ?? []).map((item) =>
@@ -91,6 +67,7 @@ export function StandsScreen() {
       setError(err instanceof Error ? err : new Error(String(err)));
     }
   }, [allowed]);
+  const refreshControl = usePullRefresh(load);
 
   // Reloads on return from a company, where tags may have been removed.
   useFocusEffect(
@@ -100,29 +77,17 @@ export function StandsScreen() {
     }, [load, cancel]),
   );
 
-  useLayoutEffect(() => {
-    if (!glassAvailable) {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      ...barTitle,
-      headerShown: true,
-      headerTransparent: true,
-      headerShadowVisible: false,
-      headerSearchBarOptions: {
-        placeholder: t("standsSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
-    });
-  }, [barTitle, glassAvailable, navigation, t]);
-
   if (!allowed) {
-    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
+    return (
+      <>
+        <ListScreenHeader
+          title={t("standsTitle")}
+          back="/(tabs)/others/account"
+          column={readable.content}
+        />
+        <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
+      </>
+    );
   }
 
   const visible = stands ? filterStands(stands, query) : [];
@@ -139,19 +104,11 @@ export function StandsScreen() {
       style={{ backgroundColor: colors.background, flex: 1 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await load();
-            setRefreshing(false);
-          }}
-        />
-      }
+      refreshControl={refreshControl}
       contentContainerStyle={{
         gap: 16,
-        padding: 16,
+        paddingTop: 16,
+        ...readable.content,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
     >
@@ -169,27 +126,30 @@ export function StandsScreen() {
         <StandLinkResult
           outcome={outcome}
           action={
-            <Pressable
+            <PressableFeedback
               accessibilityRole="button"
               accessibilityLabel={t("standsLinkNfcFor", { name: outcome.stand.name })}
               disabled={!nfcSupported || active !== null}
               onPress={() => void link(outcome.stand)}
-              style={({ pressed }) => ({
+              style={{
                 alignItems: "center",
                 alignSelf: "flex-start",
                 flexDirection: "row",
                 gap: 6,
                 marginLeft: 30,
                 minHeight: 36,
-                opacity: pressed ? 0.7 : 1,
-              })}
+              }}
             >
               <Text
-                style={{ color: colors.accent, fontSize: type.subhead.fontSize, fontWeight: "600" }}
+                style={{
+                  color: colors.interactiveText,
+                  fontSize: type.subhead.fontSize,
+                  fontWeight: "600",
+                }}
               >
                 {t("standsLinkAnother")}
               </Text>
-            </Pressable>
+            </PressableFeedback>
           }
         />
       ) : null}
@@ -200,7 +160,11 @@ export function StandsScreen() {
       ) : stands === null ? (
         <RequestFeedback loading />
       ) : visible.length === 0 ? (
-        <EmptyState icon="building.2" title={t("standsEmpty")} />
+        stands.length > 0 ? (
+          <NoResultsState />
+        ) : (
+          <EmptyState icon="building.2" art="stand" title={t("standsEmpty")} />
+        )
       ) : (
         <Section>
           {visible.map((stand, index) => (
@@ -220,30 +184,22 @@ export function StandsScreen() {
     </ScrollView>
   );
 
-  // The ScrollView must be the screen's root so the large title collapses with it.
-  if (glassAvailable) return list;
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <LegacyScreenHeader
-        actions={null}
-        cancelLabel={t("cancel")}
-        leading={<LegacyBackButton onPress={() => safeBack(router, "/(tabs)/others/account")} />}
-        onCloseSearch={() => {
-          setSearchOpen(false);
-          setQuery("");
-        }}
-        onOpenSearch={() => setSearchOpen(true)}
-        onSearchQueryChange={setQuery}
-        searchLabel={t("scheduleSearch")}
-        searchOpen={searchOpen}
-        searchPlaceholder={t("standsSearchPlaceholder")}
-        searchQuery={query}
+    <>
+      <ListScreenHeader
         title={t("standsTitle")}
-        topInset={legacyTopInset}
+        back="/(tabs)/others/account"
+        column={readable.content}
+        search={{
+          label: t("scheduleSearch"),
+          placeholder: t("standsSearchPlaceholder"),
+          query,
+          onChange: setQuery,
+        }}
       />
       {list}
       <AndroidStatusBarScrim />
-    </View>
+    </>
   );
 }
 
@@ -275,12 +231,13 @@ function StandRow({
     <View
       style={{
         alignItems: "center",
-        backgroundColor: pressed ? colors.elevatedSurface : "transparent",
+        backgroundColor: pressed ? colors.hover : "transparent",
         flexDirection: "row",
         minHeight: 64,
       }}
     >
-      <Pressable
+      <PressableFeedback
+        feedback="none"
         {...press}
         accessibilityRole="button"
         accessibilityLabel={stand.name}
@@ -312,23 +269,20 @@ function StandRow({
             {stand.scannable ? null : `, ${t("standsNotScannable")}`}
           </Text>
         </View>
-      </Pressable>
-      <Pressable
+      </PressableFeedback>
+      <PressableFeedback
+        haptic="light"
         accessibilityRole="button"
         accessibilityLabel={t("standsLinkNfcFor", { name: stand.name })}
         accessibilityState={{ disabled: disabled || busy, busy }}
         disabled={disabled || busy}
-        onPress={() => {
-          void haptic("light");
-          onLink();
-        }}
-        style={({ pressed }) => ({
+        onPress={onLink}
+        style={{
           alignItems: "center",
           height: 44,
           justifyContent: "center",
-          opacity: disabled && !busy ? 0.35 : pressed ? 0.6 : 1,
           width: 44,
-        })}
+        }}
       >
         <View
           style={{
@@ -352,8 +306,9 @@ function StandRow({
             />
           )}
         </View>
-      </Pressable>
-      <Pressable
+      </PressableFeedback>
+      <PressableFeedback
+        feedback="none"
         {...press}
         accessible={false}
         importantForAccessibility="no"
@@ -372,7 +327,7 @@ function StandRow({
           weight="semibold"
           tintColor={colors.tertiaryLabel}
         />
-      </Pressable>
+      </PressableFeedback>
     </View>
   );
 }

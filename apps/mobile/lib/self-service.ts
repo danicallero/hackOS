@@ -81,10 +81,3 @@ export function cancelPendingAnonymization(): Promise<{ status: "cancelled" }> {
     body: JSON.stringify({}),
   });
 }
-
-export function declineOwnSpot(responseId: number, idempotencyKey: string): Promise<unknown> {
-  return apiFetch(`/api/me/responses/${responseId}/decline`, {
-    method: "POST",
-    headers: { "Idempotency-Key": idempotencyKey },
-  });
-}

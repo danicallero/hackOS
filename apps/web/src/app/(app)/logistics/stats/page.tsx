@@ -166,7 +166,10 @@ export default function LogisticsStatsPage() {
     .map((scope) => scope.id);
   const selectedApplicationId =
     selectedApplicationIds.length === 1 ? selectedApplicationIds[0] : null;
-  const layoutKey = activeScopeFilters.slice().sort().join("|");
+  const layoutKey = activeScopeFilters
+    .slice()
+    .sort((a, b) => a.localeCompare(b))
+    .join("|");
 
   const loadBefore = useCallback(
     async (background = false) => {

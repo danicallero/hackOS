@@ -16,7 +16,10 @@ function mockSubscribe() {
 }
 
 jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
-jest.mock("expo-splash-screen", () => ({ preventAutoHideAsync: jest.fn(), hideAsync: jest.fn() }));
+jest.mock("expo-splash-screen", () => ({
+  preventAutoHideAsync: jest.fn(async () => true),
+  hideAsync: jest.fn(async () => undefined),
+}));
 jest.mock("expo-router", () => ({
   ErrorBoundary: mockNothing,
   useLocalSearchParams: () => ({}),
@@ -92,13 +95,7 @@ jest.mock("@/lib/notification-permission-gate", () => ({
   useNotificationPermissionGate: () => "asks",
 }));
 jest.mock("@/lib/notifications-setup", () => ({ setupNotificationListeners: mockSubscribe }));
-jest.mock("@/lib/onboarding-journey", () => ({
-  journeySteps: () => [],
-  ONBOARDING_PATH: "/onboarding",
-  readLocalOnboarding: () => mockPending(),
-  readOnboarding: () => mockPending(),
-  shouldPresentOnboarding: () => false,
-}));
+jest.mock("@/components/onboarding-prompts", () => ({ OnboardingPrompts: () => null }));
 jest.mock("@/lib/push", () => ({ registerForPushNotifications: jest.fn() }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarInsets: () => ({}) }));
 jest.mock("@/lib/schedule", () => ({ refreshScheduleCache: () => mockPending() }));
@@ -115,6 +112,7 @@ jest.mock("@/lib/use-helper-preparation-access", () => ({
 jest.mock("@/lib/use-local-reminders", () => ({ useLocalReminders: jest.fn() }));
 jest.mock("@/lib/wallet-cache", () => ({ warmWalletCache: () => mockPending() }));
 
+import * as SplashScreen from "expo-splash-screen";
 import RootLayout from "@/app/_layout";
 import SignInScreen from "@/app/(auth)/sign-in";
 import { apiFetch } from "@/lib/api";
@@ -137,6 +135,17 @@ describe("background failures are reported", () => {
 
     await waitFor(() =>
       expect(warn).toHaveBeenCalledWith("Push token registration failed", failure),
+    );
+  });
+
+  it("logs a splash screen that cannot be hidden", async () => {
+    const failure = new Error("no native splash screen");
+    jest.mocked(SplashScreen.hideAsync).mockRejectedValueOnce(failure);
+
+    await renderMobile(<RootLayout />);
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith("Could not hide the splash screen", failure),
     );
   });
 
