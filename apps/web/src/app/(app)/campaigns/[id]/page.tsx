@@ -86,11 +86,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
         <PageHeader
           context={<BackLink href="/campaigns" label={t("campaigns")} />}
           title={campaign.name}
-          state={
-            <StatusBadge tone={archived ? "neutral" : "success"}>
-              {t(archived ? "campaignArchived" : "campaignActive")}
-            </StatusBadge>
-          }
+          state={archived && <StatusBadge tone="neutral">{t("campaignArchived")}</StatusBadge>}
           secondaryActions={
             canWrite && (
               <Button
