@@ -471,7 +471,11 @@ thing:
   caller's scope with its name, challenges, serving rooms, progress and team
   lookup, plus the naming and shared-vs-per-challenge controls. **A queue no
   room serves is only reachable here**, which is why the room-keyed tab alone
-  was not enough.
+  was not enough. Its Teams column reads evaluated out of total, the figure of
+  the judging desk: both come from `queueTeamStatusesSql` (`progress.ts`), which
+  counts each team of the queue once, at its furthest status. Withdrawn and
+  disqualified teams stay in the total, a no-show is waiting again, and teams
+  taken out by clearing the queue are not counted.
 
 The page keeps one `PageHeader` and one primary action ("Generate queues")
 across both tabs (§4).

@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import type { SortKey } from "@/lib/data-table";
 import type { InviteKind } from "@/lib/types";
 
-export type InvitationSource = "email" | "user-link" | "enterprise-link";
+export type InvitationSource = "email" | "user-link";
 export type InvitationStatus = "active" | "expired" | "used" | "withdrawn" | "exhausted";
 export type InvitationStatusFilter = InvitationStatus | "all";
 export type InvitationSort = "created" | "recipient" | "status" | "expires";

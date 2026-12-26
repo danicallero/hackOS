@@ -605,7 +605,10 @@ export async function listReposForScope(
     };
   }
   const pageIds: number[] = rows.map((row) => row.id);
-  const projects = await nativeProjects(null, pageIds, { staff: scope.fullAccess });
+  const projects = await nativeProjects(null, pageIds, {
+    staff: scope.fullAccess,
+    inScope: true,
+  });
   const evaluations = reviewScope ? await loadRepoEvaluations(reviewScope, pageIds) : null;
   return {
     repos: projects.map((project) => ({
@@ -629,7 +632,7 @@ async function staffProject(id: number, scope: RepositoryAccessScope) {
   ]);
   if (!exists.rowCount) throw new NotFoundError("Project not found");
   return {
-    ...(await nativeProjects(null, [id], { staff: scope.fullAccess }))[0],
+    ...(await nativeProjects(null, [id], { staff: scope.fullAccess, inScope: true }))[0],
     canInspect: true,
     canEdit: scope.canEdit === true,
     canSubmit: false,

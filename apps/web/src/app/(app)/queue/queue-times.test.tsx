@@ -20,6 +20,8 @@ const queue = (challenges: QueueGroup["challenges"], patch: Partial<QueueGroup>)
     challenges,
     rooms: [],
     teams: 12,
+    evaluatedTeams: 0,
+    totalTeams: 12,
     shared: challenges.length > 1,
     evaluationStarted: false,
     ...patch,

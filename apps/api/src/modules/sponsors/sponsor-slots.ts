@@ -17,11 +17,7 @@ import {
   translationsFrom,
   writeSlotContent,
 } from "../logistics/schedule.js";
-import {
-  copySlotToActivity,
-  recordActivityVersion,
-  unplaceActivity,
-} from "../logistics/sponsor-activity-sync.js";
+import { copySlotToActivity, unplaceActivity } from "../logistics/sponsor-activity-sync.js";
 import { listEnterprises } from "./service.js";
 
 const DEFAULT_CLAIM_LIMIT = 1;
@@ -464,7 +460,7 @@ async function placeActivity(
       WHERE id = $1 AND NOT slot_template ? 'content'`,
     [scheduleId],
   );
-  await unplaceActivity(client, actorId, scheduleId);
+  const displaced = await unplaceActivity(client, scheduleId);
   await writeSlotContent(client, scheduleId, {
     title: activity.title,
     description: activity.description,
@@ -479,13 +475,13 @@ async function placeActivity(
     activityId,
     scheduleId,
   ]);
-  await copySlotToActivity(client, actorId, scheduleId);
-  await recordActivityVersion(client, actorId, activityId, "place");
+  await copySlotToActivity(client, scheduleId);
   await audit(client, {
     actorId,
     entityType: "schedule",
     entityId: scheduleId,
     action: "slot_place",
+    ...(displaced === null ? {} : { before: { activityId: displaced } }),
     after: { enterpriseId, activityId },
   });
 }
@@ -587,7 +583,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
     linkedBefore: boolean;
     content?: Parameters<typeof writeSlotContent>[2];
   };
-  await unplaceActivity(client, actorId, scheduleId);
+  const activityId = await unplaceActivity(client, scheduleId);
   if (template.content) await writeSlotContent(client, scheduleId, template.content);
   if (!template.linkedBefore)
     await client.query(
@@ -603,7 +599,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
     entityType: "schedule",
     entityId: scheduleId,
     action: "slot_release",
-    before: { enterpriseId: holder },
+    before: { enterpriseId: holder, ...(activityId === null ? {} : { activityId }) },
   });
 }
 
@@ -804,7 +800,6 @@ export async function createActivity(
       ],
     );
     const activity = rows[0] as ActivityRow;
-    await recordActivityVersion(client, actorId, activity.id, "create");
     await audit(client, {
       actorId,
       entityType: "sponsor_activity",
@@ -861,7 +856,7 @@ export async function updateActivity(
         [...(retitled ? ["title" as const] : []), ...(redescribed ? ["description" as const] : [])],
       );
     } else {
-      const { rowCount } = await client.query(
+      await client.query(
         `UPDATE sponsor_activities
             SET title = $2, description = $3, type = $4, guest_speakers = $5,
                 speaker_user_ids = $6, title_i18n = $7, description_i18n = $8
@@ -879,7 +874,6 @@ export async function updateActivity(
           redescribed ? {} : before.description_i18n,
         ],
       );
-      if (rowCount) await recordActivityVersion(client, actorId, activityId, "edit");
     }
 
     if (target) {
@@ -974,7 +968,6 @@ export const sponsorActivityTexts: LocalizedContentSource = {
           WHERE id = $1 RETURNING *`,
         [before.id, column("title"), column("description")],
       );
-      await recordActivityVersion(client, actorId, before.id, "edit");
       await audit(client, {
         actorId,
         entityType: "sponsor_activity",

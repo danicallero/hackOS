@@ -58,26 +58,6 @@ async function createInvite(
   return res.json();
 }
 
-/** #929: new sponsor links are user links; this seeds the older kind. */
-async function createEnterpriseInviteLink(
-  _a: App,
-  actor: number,
-  payload: { enterpriseId: number; maxRedeems: number | null; expiresInMinutes: number | null },
-): Promise<{ id: number; token: string }> {
-  const { pool } = await import("../../src/db/pool.js");
-  const { randomBytes } = await import("node:crypto");
-  const token = randomBytes(32).toString("base64url");
-  const { rows } = await pool.query(
-    `INSERT INTO enterprise_invite_links (token, enterprise_id, created_by, max_redeems, expires_at)
-     VALUES ($1, $2, $3, $4,
-             CASE WHEN $5::integer IS NULL THEN NULL
-                  ELSE now() + ($5::integer * interval '1 minute') END)
-     RETURNING id, token`,
-    [token, payload.enterpriseId, actor, payload.maxRedeems, payload.expiresInMinutes],
-  );
-  return { id: Number(rows[0].id), token: rows[0].token };
-}
-
 async function createUserInviteLink(
   a: App,
   actor: number,
@@ -616,7 +596,8 @@ describe("H9/H10 invite acceptance", () => {
     expect(await accept("skipped@example.com", {})).toBeNull();
     expect(await accept("answered@example.com", { foodIntolerances: [] })).not.toBeNull();
     const enterpriseId = await createEnterprise("Dietary sponsor");
-    const link = await createEnterpriseInviteLink(a, actor, {
+    const link = await createUserInviteLink(a, actor, {
+      kind: "sponsor",
       enterpriseId,
       maxRedeems: null,
       expiresInMinutes: null,
@@ -978,7 +959,8 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
     const a = await getApp();
     const actor = await inviter();
     const entId = await createEnterprise("LinkReuse");
-    const { token } = await createEnterpriseInviteLink(a, actor, {
+    const { token } = await createUserInviteLink(a, actor, {
+      kind: "sponsor",
       enterpriseId: entId,
       maxRedeems: 1,
       expiresInMinutes: null,
@@ -1393,11 +1375,12 @@ describe("H9 invite regeneration", () => {
     expect(after.statusCode).toBe(404);
   });
 
-  it("creates, tracks, limits, and withdraws reusable enterprise links", async () => {
+  it("creates, tracks, limits, and withdraws reusable company links (H43)", async () => {
     const a = await getApp();
     const actor = await inviter();
     const enterpriseId = await createEnterprise("ReusableCo");
-    const link = await createEnterpriseInviteLink(a, actor, {
+    const link = await createUserInviteLink(a, actor, {
+      kind: "sponsor",
       enterpriseId,
       maxRedeems: 2,
       expiresInMinutes: 1,
@@ -1406,7 +1389,7 @@ describe("H9 invite regeneration", () => {
     const { pool } = await import("../../src/db/pool.js");
     const { rows: stored } = await pool.query(
       `SELECT max_redeems, redeemed_count, expires_at, revoked_at
-         FROM enterprise_invite_links WHERE id = $1`,
+         FROM user_invite_links WHERE id = $1`,
       [link.id],
     );
     expect(stored[0].max_redeems).toBe(2);
@@ -1421,7 +1404,7 @@ describe("H9 invite regeneration", () => {
 
     const list = await a.inject({
       method: "GET",
-      url: `/api/invites/enterprise-links?enterpriseId=${enterpriseId}`,
+      url: "/api/invites/user-links",
       headers: asUser(actor),
     });
     expect(list.statusCode).toBe(200);
@@ -1446,23 +1429,55 @@ describe("H9 invite regeneration", () => {
 
     const withdrawn = await a.inject({
       method: "POST",
-      url: `/api/invites/enterprise-links/${link.id}/withdraw`,
+      url: `/api/invites/user-links/${link.id}/withdraw`,
       headers: asUser(actor),
     });
     expect(withdrawn.statusCode).toBe(200);
     const afterWithdraw = await a.inject({
       method: "GET",
-      url: `/api/invites/enterprise-links?enterpriseId=${enterpriseId}`,
+      url: "/api/invites/user-links",
       headers: asUser(actor),
     });
     expect(afterWithdraw.json()[0].status).toBe("withdrawn");
+  });
+
+  it("no longer serves or redeems the retired company links (H43)", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const enterpriseId = await createEnterprise("RetiredCo");
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      `INSERT INTO enterprise_invite_links (token, enterprise_id) VALUES ('retired-link', $1) RETURNING id`,
+      [enterpriseId],
+    );
+    const responses = await Promise.all([
+      a.inject({
+        method: "GET",
+        url: "/api/invites/enterprise-links",
+        headers: asUser(actor),
+      }),
+      a.inject({
+        method: "POST",
+        url: `/api/invites/enterprise-links/${rows[0].id}/withdraw`,
+        headers: asUser(actor),
+      }),
+      a.inject({ method: "GET", url: "/api/invites/lookup?token=retired-link" }),
+      a.inject({
+        method: "POST",
+        url: "/api/invites/link-account",
+        headers: asUser(await createUser()),
+        payload: { token: "retired-link" },
+      }),
+    ]);
+    expect(responses.map((response) => response.statusCode)).toEqual([404, 404, 404, 404]);
   });
 
   it("serializes reusable link redemptions so a one-redeem limit has one winner", async () => {
     const a = await getApp();
     const actor = await inviter();
     const enterpriseId = await createEnterprise("RaceCo");
-    const link = await createEnterpriseInviteLink(a, actor, {
+    const link = await createUserInviteLink(a, actor, {
+      kind: "sponsor",
       enterpriseId,
       maxRedeems: 1,
       expiresInMinutes: null,

@@ -737,7 +737,7 @@ export async function applyScheduleUpdate(
   const plain = serialize(rows[0]);
   const after = { ...plain, ...(await currentLinkIds(client, id)) };
   await mirrorToLinkedActivity(client, id, after);
-  await copySlotToActivity(client, actorId, id);
+  await copySlotToActivity(client, id);
   await audit(client, {
     actorId,
     entityType: "schedule",
@@ -829,7 +829,7 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
       `UPDATE activities SET category = 'archived', requires_scan = false WHERE schedule_id = $1`,
       [id],
     );
-    await unplaceActivity(client, actorId, id);
+    const sponsorActivityId = await unplaceActivity(client, id);
     const { rows } = await client.query(
       `DELETE FROM schedule
         WHERE id = $1
@@ -846,7 +846,10 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
       entityType: "schedule",
       entityId: id,
       action: "delete",
-      before: serialize(rows[0]),
+      before: {
+        ...serialize(rows[0]),
+        ...(sponsorActivityId === null ? {} : { sponsorActivityId }),
+      },
     });
   });
   await emitScheduleChanged({ action: "delete", id });
@@ -900,7 +903,7 @@ export async function applyScheduleTranslations(
     `UPDATE activities SET name_i18n = $2, description_i18n = $3 WHERE schedule_id = $1`,
     [id, after.titleI18n, after.descriptionI18n],
   );
-  await copySlotToActivity(client, actorId, id);
+  await copySlotToActivity(client, id);
   await audit(client, {
     actorId,
     entityType: "schedule",
