@@ -45,8 +45,8 @@ longer exists.
 | What may this person do? | View `user_effective_capabilities` | A role name, or `role_capabilities` on its own |
 | May they enter the event? | View `user_event_access` | Having a row in `tickets`: it stays when access is lost |
 | Are they a participant, mentor, sponsor or staff? | View `event_attendance_kinds` | The first role found |
-| Which edition is running? | `event_config.event_key` | `editions.status`: several can be `active` |
-| Event name and dates | `event_config` for the current edition, `editions` for the others | |
+| Which edition is running? | `editions.is_current` | `editions.status`: several can be `active`. `event_config`: unused, dropped in the next release (#2045) |
+| Event name, dates and settings | View `edition_settings`: one row per edition, read with `readEventSettings()` (`lib/event-info.ts`) | `event_config` and `editions.settings_snapshot`: unused |
 | Diet, shirt size, national ID | `users` | The application answers |
 | University | The newest application answer (`lib/user-university.ts`) | `users`: it has no such column |
 | What did they answer? | `application_responses.responses`, read with its own form version | The current form in `applications` |
@@ -101,7 +101,7 @@ is recording the exit of someone still inside.
 |---|---|
 | A challenge is inserted | Creates its queue: one `queue_groups` and one `queue_group_challenges` row |
 | The last challenge leaves a queue group | Deletes the group |
-| `event_config` is saved | Creates the edition if it is new, and copies name and dates to `editions` |
+| The current edition is saved | Copies it to `event_config` for the previous release, and the other way round, until that table is dropped (#2045) |
 | `users.badge_id` changes | Sets or clears `badge_assigned_at` and `badge_event_key` |
 | `users.email` changes | Keeps the old and new address in `user_email_history` |
 | A role, its access or an account changes | Revokes "accepted spot" certificates of people left without access |
@@ -120,7 +120,7 @@ Everything else is really deleted.
 translations. The plain `title` beside it is a fallback for older clients and
 exports. Write both through the API helpers, never one alone.
 
-- `challenges`, `enterprises`, `rooms`, `event_config` and `schedule.location`:
+- `challenges`, `enterprises`, `rooms`, `editions` and `schedule.location`:
   the plain text is the first one written, in the order en, es, gl.
 - `schedule`, `sponsor_activities` and `activities`: the plain title and
   description are in `primary_language`.
@@ -131,7 +131,6 @@ exports. Write both through the API helpers, never one alone.
 |---|---|
 | `schedule` title, description, type, scanning | `activities` |
 | `schedule` content while a company's talk is placed in it | `sponsor_activities` |
-| `event_config` name and dates | `editions`, by trigger |
 | `applications.template` when a form is saved | `application_form_versions`, never changed afterwards |
 
 **Synthetic accounts.** `is_test_account` marks the accounts and projects used
@@ -184,7 +183,6 @@ Deep dives: [access](./api/access.md), [identity](./api/identity.md),
 
 ```mermaid
 erDiagram
-  event_config ||--|| editions : "points at the current"
   editions ||--o{ applications : has
   editions ||--o{ enterprises : has
   editions ||--o{ schedule : has
@@ -193,18 +191,27 @@ erDiagram
 
 | Table | One row is | Written by |
 |---|---|---|
-| `editions` | One year of the event: `draft`, `active` or `closed` | editions; trigger on `event_config` |
-| `event_config` | The only row: which edition is current, and its dates, venue, Wi-Fi, pass and project rules | event, editions, onboarding, TV, help desk |
+| `editions` | One year of the event: `draft`, `active` or `closed`, with its name, dates and settings. `is_current` marks the one running | event, editions, onboarding, TV, help desk |
+| `edition_settings` | View: the settings of each edition in `editions` | Nobody |
+| `event_config` | Unused: a copy of the current edition for the previous release, dropped in the next one (#2045) | Triggers |
 
-- **Changing edition keeps most settings.** Activating another edition saves
-  the old `event_config` in `editions.settings_snapshot`, without the Wi-Fi
-  password. Only dates, project phases and onboarding are replaced. Venue, team
-  size, pass fields and the rest stay as they were, so review them.
-- The other single-row tables are not saved: `queue_settings`,
-  `wallet_settings`, `certificate_settings`, `live_activity_settings`,
-  `notification_automation_settings` and `sponsor_faq`.
-- View `project_eligibility` uses the current team size for projects of any
-  edition.
+- **Each edition keeps its own settings**: dates, venue, Wi-Fi, project rules,
+  pass, TV language, shirt sizes, onboarding. Changing edition only moves
+  `is_current`; nothing is copied. Only the Wi-Fi password does not come back:
+  it is erased when the edition is left.
+- To read them, use the view `edition_settings`, in one of three ways: the
+  current edition (what the public site, the TVs and emails show), the edition
+  the request is looking at (`current_edition()`), or the edition of the row at
+  hand, as `project_eligibility` does with each project.
+- To write them, call `lockEventSettings()` before locking any row of
+  `editions`, then `saveEventSettings()`.
+- `name` is never empty because it labels the edition. While
+  `name_is_placeholder` is true nobody has named the event, and the view returns
+  `NULL`.
+- These single-row tables are not per edition, so check them after changing
+  edition: `queue_settings`, `wallet_settings`, `certificate_settings`,
+  `live_activity_settings`, `notification_automation_settings` and
+  `sponsor_faq`.
 
 Deep dives: [editions](./multi-edition-plan.md),
 [event settings](./event-config-wallet.md).

@@ -9,20 +9,19 @@ import {
   createUser,
   createUserWithCapabilities,
   grantAttendeeRole,
+  makeCurrentEdition,
   useTestApp,
 } from "../helpers.js";
 
 const getApp = useTestApp();
 
 async function attendee() {
-  await pool.query("INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING");
   return createUserWithCapabilities([]);
 }
 
 describe("HackUDC 2027 onboarding", () => {
   it("offers the helper step by effective capability without attendance classification", async () => {
     const app = await getApp();
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     const userId = await createUser();
     const roleId = await createRole(["helpdesk:offer"], { eventAccess: false });
     await assignRole(userId, roleId);
@@ -63,7 +62,6 @@ describe("HackUDC 2027 onboarding", () => {
 
   it("never asks again after somebody says they are not a technical profile (H61)", async () => {
     const app = await getApp();
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     const userId = await createUser();
     await assignRole(userId, await createRole(["helpdesk:offer"], { eventAccess: false }));
     const declined = await app.inject({
@@ -493,7 +491,7 @@ describe("HackUDC 2027 onboarding", () => {
 
   it("creates forms with the current edition and explicit attendance kind", async () => {
     const app = await getApp();
-    await pool.query("INSERT INTO event_config (id,event_key) VALUES (1,'hackudc-2027')");
+    await makeCurrentEdition("hackudc-2027");
     const manager = await createUserWithCapabilities(["applications:manage"]);
     const created = await app.inject({
       method: "POST",
@@ -527,7 +525,6 @@ describe("HackUDC 2027 onboarding", () => {
   });
 
   it("classifies participant evidence ahead of mentor and sponsor, and unknown users fail closed", async () => {
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     const unknown = await createUserWithCapabilities([]);
     const sponsor = await createUserWithCapabilities([]);
     const { rows: enterprise } = await pool.query(
@@ -547,7 +544,6 @@ describe("HackUDC 2027 onboarding", () => {
   });
 
   it("ignores a declined registration when classifying attendance", async () => {
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     const userId = await createUserWithCapabilities([]);
     const applicationId = await createApplication();
     const responseId = await createResponse(userId, applicationId, { status: "confirmed" });

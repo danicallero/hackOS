@@ -5,6 +5,7 @@ import {
 import { WALLET_ACTION_LABELS } from "@hackos/shared/wallet-settings";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import type { EventSettings } from "../../lib/event-info.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { getHighestVisibleRoleName, hasEventAccess } from "../access/role.js";
@@ -104,41 +105,30 @@ async function assertPassIssuable(pass: PassRow, holder: PassHolder): Promise<vo
   }
 }
 
-async function loadEvent(settings: WalletSettings): Promise<PassEvent> {
-  const { rows } = await pool.query(
-    `SELECT name, timezone, event_starts_at, event_ends_at, hacking_starts_at,
-            venue_name, venue_latitude, venue_longitude,
-            pass_front_fields, pass_back_fields, pass_field_labels, pass_field_visibility
-       FROM event_config WHERE id = 1`,
+async function loadEvent(pass: PassRow, settings: WalletSettings): Promise<PassEvent> {
+  const { rows } = await pool.query<EventSettings>(
+    `SELECT s.* FROM edition_settings s JOIN wallet_passes wp ON wp.event_key = s.event_key
+      WHERE wp.id = $1`,
+    [pass.id],
   );
-  const event = rows[0] ?? {};
-  const venueName: string | null = event.venue_name ?? null;
-  const venueLatitude: number | null = event.venue_latitude ?? null;
-  const venueLongitude: number | null = event.venue_longitude ?? null;
+  const event = rows[0];
+  if (!event) throw new NotFoundError("Pass not found");
   return {
     name: event.name || ORGANIZATION_NAME,
     timezone: event.timezone || "UTC",
-    ...eventTimes(event),
-    venueName,
-    venueLatitude,
-    venueLongitude,
-    frontFields: event.pass_front_fields ?? [],
-    backFields: event.pass_back_fields ?? [],
+    // Doors-open, not the hacking countdown, is what the pass shows; hacking start is the fallback.
+    startsAt: event.event_starts_at ?? event.hacking_starts_at,
+    endsAt: event.event_ends_at,
+    venueName: event.venue_name,
+    venueLatitude: event.venue_latitude,
+    venueLongitude: event.venue_longitude,
+    frontFields: event.pass_front_fields,
+    backFields: event.pass_back_fields,
     labels: resolvePassFieldLabels(event.pass_field_labels),
     visible: resolvePassFieldVisibility(event.pass_field_visibility),
     directionsUrl: settings.showDirections
-      ? venueDirections(venueLatitude, venueLongitude, venueName, "apple")
+      ? venueDirections(event.venue_latitude, event.venue_longitude, event.venue_name, "apple")
       : null,
-  };
-}
-
-// Doors-open (event_starts_at), not the hacking countdown, is what the pass shows; hacking
-// start is the fallback.
-function eventTimes(event: Record<string, string | null | undefined>) {
-  const startsAtRaw = event.event_starts_at ?? event.hacking_starts_at;
-  return {
-    startsAt: startsAtRaw ? new Date(startsAtRaw) : null,
-    endsAt: event.event_ends_at ? new Date(event.event_ends_at) : null,
   };
 }
 
@@ -371,7 +361,7 @@ export async function passPayload(pass: PassRow) {
   if (!revoked) await assertPassIssuable(pass, holder);
 
   const settings = await readWalletSettings();
-  const event = await loadEvent(settings);
+  const event = await loadEvent(pass, settings);
   const actionLabels =
     WALLET_ACTION_LABELS[holder.language as keyof typeof WALLET_ACTION_LABELS] ??
     WALLET_ACTION_LABELS.en;

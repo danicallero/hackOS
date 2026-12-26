@@ -575,7 +575,7 @@ async function distributionBucketsMany(
                 year FROM COALESCE(ec.event_starts_at, ec.hacking_starts_at, CURRENT_TIMESTAMP)
                 AT TIME ZONE ec.timezone
               )::int AS event_year
-         FROM event_config ec WHERE ec.id = 1
+         FROM edition_settings ec WHERE ec.event_key = current_edition()
      )
      SELECT idx, value, n, o1, o2 FROM (
        SELECT a.idx, elem AS value, count(*)::numeric AS n, -count(*)::numeric AS o1, elem AS o2

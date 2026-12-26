@@ -80,7 +80,7 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
                WHERE rqg.queue_group_id = turn.queue_group_id) END) AS rooms,
             p.position, p.call_rank, r.id AS project_id, r.name AS project, turn.status,
             CASE WHEN turn.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at,
-            COALESCE((SELECT timezone FROM event_config WHERE id = 1), 'UTC') AS timezone
+            (SELECT timezone FROM editions WHERE event_key = current_edition()) AS timezone
        FROM turns turn
        JOIN queue_groups qg ON qg.id = turn.queue_group_id
        JOIN repos r ON r.id = turn.repo_id

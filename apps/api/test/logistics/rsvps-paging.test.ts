@@ -10,7 +10,6 @@ import {
   grantAttendeeRole,
   truncateAll,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 let app: App;
 
@@ -20,7 +19,6 @@ async function db() {
 
 beforeEach(async () => {
   await truncateAll();
-  await seedEventConfig(await db());
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
   app ??= await buildTestApp();
@@ -52,7 +50,7 @@ async function askedMeal() {
   );
   await pool.query(
     `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
-     SELECT $1, event_key, true, ARRAY['mentor']::text[] FROM event_config WHERE id = 1`,
+     SELECT $1, event_key, true, ARRAY['mentor']::text[] FROM edition_settings WHERE is_current`,
     [rows[0].id],
   );
 }

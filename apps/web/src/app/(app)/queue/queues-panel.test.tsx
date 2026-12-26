@@ -124,6 +124,17 @@ describe("the rooms of each queue (H39)", () => {
     expect(pageText().includes("2 h 10 min")).toBe(!("rooms" in over));
   });
 
+  it("keeps the column of the end without rooms, so the tables of all companies line up", async () => {
+    const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+    try {
+      await beforeTheDraw({ rooms: 0 });
+      await screen.shows(text("queueDrawLength"));
+      expect(pageText()).not.toContain("2 h 10 min");
+    } finally {
+      wide.mockRestore();
+    }
+  });
+
   it("says that the rooms changed after the draw", async () => {
     await open(true, true, { draw: { ...draw, outdated: true } });
     await screen.shows(text("queueDrawOutdated"));

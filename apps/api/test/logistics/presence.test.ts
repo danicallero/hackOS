@@ -647,11 +647,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
       headers: asUser(doorStaff),
       payload: { kind: "in", occurredAt: enteredAt },
     });
-    await pool.query(
-      `INSERT INTO event_config (id, event_ends_at) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET event_ends_at = EXCLUDED.event_ends_at`,
-      [endedAt],
-    );
+    await pool.query(`UPDATE editions SET ends_at = $1 WHERE is_current`, [endedAt]);
 
     const { runPresenceEventEndCloserOnce } = await import(
       "../../src/modules/logistics/presence-closer.js"
@@ -702,11 +698,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
         payload,
       });
     }
-    await pool.query(
-      `INSERT INTO event_config (id, event_ends_at) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET event_ends_at = EXCLUDED.event_ends_at`,
-      [endedAt],
-    );
+    await pool.query(`UPDATE editions SET ends_at = $1 WHERE is_current`, [endedAt]);
     const { runPresenceEventEndCloserOnce } = await import(
       "../../src/modules/logistics/presence-closer.js"
     );
@@ -731,12 +723,9 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
        VALUES ($1, 'in', $2)`,
       [uid, enteredAt],
     );
-    await pool.query(
-      `INSERT INTO event_config (id, event_starts_at, event_ends_at)
-       VALUES (1, NULL, $1)
-       ON CONFLICT (id) DO UPDATE SET event_starts_at = NULL, event_ends_at = EXCLUDED.event_ends_at`,
-      [endedAt],
-    );
+    await pool.query(`UPDATE editions SET starts_at = NULL, ends_at = $1 WHERE is_current`, [
+      endedAt,
+    ]);
 
     const removal = await app.inject({
       method: "POST",

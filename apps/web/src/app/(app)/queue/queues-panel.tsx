@@ -325,7 +325,8 @@ function EnterpriseQueuesCard({
             header: planned.label,
             width: "w-40",
             align: "right",
-            cell: (queue) => planned.end(queue.id),
+            // Wrapped, so a company without rooms keeps the column and its table lines up.
+            cell: (queue) => <span>{planned.end(queue.id)}</span>,
           } satisfies Column<QueueGroup>,
         ]
       : []),

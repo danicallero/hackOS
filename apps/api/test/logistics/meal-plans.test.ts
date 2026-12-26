@@ -11,7 +11,6 @@ import {
   createUserWithCapabilities,
   truncateAll,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 /** #933 */
 
@@ -20,7 +19,6 @@ const HOUR = 3_600_000;
 
 beforeEach(async () => {
   await truncateAll();
-  await seedEventConfig(await db());
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
   app ??= await buildTestApp();
@@ -93,7 +91,6 @@ async function meal(
   } = {},
 ): Promise<number> {
   const pool = await db();
-  await seedEventConfig(pool);
   const startsAt = new Date(Date.now() + (options.startsInHours ?? 72) * HOUR);
   const { rows: schedule } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
@@ -113,7 +110,7 @@ async function meal(
   // Meals are asked of sponsors through per-activity RSVP settings.
   await pool.query(
     `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
-     SELECT $1, event_key, $2, ARRAY['sponsor'] FROM event_config WHERE id = 1`,
+     SELECT $1, event_key, $2, ARRAY['sponsor'] FROM edition_settings WHERE is_current`,
     [rows[0].id, options.rsvp ?? true],
   );
   return rows[0].id;
@@ -121,7 +118,7 @@ async function meal(
 
 async function plan(userId: number, activityId: number, attending: boolean) {
   await (await db()).query(
-    `INSERT INTO activity_rsvps (user_id, activity_id, event_key, attending) SELECT $1, $2, event_key, $3 FROM event_config WHERE id = 1`,
+    `INSERT INTO activity_rsvps (user_id, activity_id, event_key, attending) SELECT $1, $2, event_key, $3 FROM edition_settings WHERE is_current`,
     [userId, activityId, attending],
   );
 }

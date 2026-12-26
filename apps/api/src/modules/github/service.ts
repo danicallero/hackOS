@@ -3,6 +3,7 @@ import type { TvPulse, TvPulseBucket } from "@hackos/shared/tv-pulse";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { NAME_SHARED_SQL, SURNAME_SHARED_SQL } from "../../lib/shared-identity.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
@@ -24,23 +25,12 @@ export async function assertActiveMember(userId: number, repoId: number): Promis
   if (!rowCount) throw new ForbiddenError("Only project members can manage the GitHub link");
 }
 
-/**
- * Either end may be open. Event settings describe the current edition only; other editions use
- * their dates from `editions`.
- */
+/** Either end may be open. */
 export async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
-  const { rows } = await pool.query(
-    `SELECT COALESCE(hacking_starts_at, event_starts_at) AS "from",
-            COALESCE(hacking_ends_at, event_ends_at) AS "to"
-       FROM event_config WHERE id = 1 AND event_key = current_edition()
-     UNION ALL
-     SELECT starts_at, ends_at FROM editions
-      WHERE event_key = current_edition()
-        AND event_key IS DISTINCT FROM (SELECT event_key FROM event_config WHERE id = 1)`,
-  );
+  const event = await readEventSettings(pool, "viewed");
   return {
-    from: rows[0]?.from ? new Date(rows[0].from).toISOString() : null,
-    to: rows[0]?.to ? new Date(rows[0].to).toISOString() : null,
+    from: (event.hacking_starts_at ?? event.event_starts_at)?.toISOString() ?? null,
+    to: (event.hacking_ends_at ?? event.event_ends_at)?.toISOString() ?? null,
   };
 }
 

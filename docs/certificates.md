@@ -45,7 +45,7 @@ The hours policy above is shared. Each certificate type then adds its own requir
 
 | Field | Meaning |
 |---|---|
-| `requiresEventEnd` | Self-service and bulk issue wait until `event_config.event_ends_at` has passed (`certificate_event_not_ended`). On by default for **Attendance**, which states the event was completed; **Attendance hours** and **Activities** are available at any time. |
+| `requiresEventEnd` | Self-service and bulk issue wait until `editions.ends_at` has passed (`certificate_event_not_ended`). On by default for **Attendance**, which states the event was completed; **Attendance hours** and **Activities** are available at any time. |
 | `demoRequirement` | `none`; `any` (the team started or finished a presentation in the queue: `queue_entries.presentation_started_at` / `completed_at`, `certificate_demo_required`); `mandatory` (presented to a challenge marked mandatory); or `challenge` with `demoChallengeId` (presented to that challenge's jury). The last two answer `certificate_demo_jury_required`. A challenge cannot be deleted while a certificate requires it: 409 `challenge_required_by_certificate`, naming the certificates. A certificate whose challenge was deleted before that rule has no challenge, so nobody meets it until staff choose another. A manual award stands in for the presentation, not for the event-end wait. |
 | `exemptRoleIds` | Holders of these roles (for example organizers) skip the hours policy, the event-end wait and the presentation. An exempt person's stated hours are their award, else the policy's `awardHours`, else measured hours; **Attendance hours** with none of them answers `certificate_hours_not_met`. |
 

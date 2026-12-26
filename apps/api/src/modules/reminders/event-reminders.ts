@@ -22,7 +22,7 @@ export async function readEventReminder(db: Queryable): Promise<EventReminder | 
 
 async function assertSchedulable(client: Queryable, scheduledAt: Date): Promise<void> {
   const event = await client.query(
-    "SELECT name, event_starts_at, now() AS clock FROM event_config WHERE id = 1",
+    "SELECT name, event_starts_at, now() AS clock FROM edition_settings WHERE is_current",
   );
   const saved = event.rows[0];
   if (!saved?.name?.trim() || !saved.event_starts_at)
@@ -99,7 +99,7 @@ export async function runEventRemindersOnce(): Promise<number> {
     let recipients = 0;
     if (rows.length === 0) return recipients;
     const event = await client.query(
-      "SELECT name, event_starts_at > now() AS upcoming FROM event_config WHERE id = 1",
+      "SELECT name, event_starts_at > now() AS upcoming FROM edition_settings WHERE is_current",
     );
     for (const reminder of rows) {
       if (!event.rows[0]?.name?.trim() || !event.rows[0]?.upcoming) {

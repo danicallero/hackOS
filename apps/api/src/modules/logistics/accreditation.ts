@@ -299,8 +299,8 @@ export async function checkInUser(
       `INSERT INTO time_logs (user_id, kind, scanned_at, scanned_by, notes)
        SELECT $1, 'in', GREATEST($2::timestamptz, ec.presence_auto_entry_at), $3,
               'Automatic entry from accreditation'
-         FROM event_config ec
-        WHERE ec.id = 1
+         FROM editions ec
+        WHERE ec.event_key = current_edition()
           AND ec.presence_auto_entry_at IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM time_logs WHERE user_id = $1 AND event_key = current_edition())
        RETURNING scanned_at`,

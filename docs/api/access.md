@@ -62,7 +62,7 @@ People, profiles, preferences, roles' definitions and catalogs are global;
 event data carries `event_key` (directly, or through its parent row).
 
 - **Viewed edition.** Clients send `X-Edition: <event_key>`; without it the
-  API acts on the current edition (`event_config.event_key`). The auth hook
+  API acts on the current edition (`editions.is_current`). The auth hook
   (`lib/edition.ts`) validates the header: the current edition is always
   allowed (a person without a role there is an applicant); another edition
   requires participation in it (`edition_participation`) or the global

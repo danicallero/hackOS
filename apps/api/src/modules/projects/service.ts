@@ -3,6 +3,7 @@ import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
@@ -861,11 +862,8 @@ async function respondInvite(userId: number, id: number, status: "active" | "dec
     await assertProjectWindow(db);
     if (!(await hasEventAccess(db, userId))) throw new ForbiddenError("Event access required");
     if (status === "active") {
-      const size = await db.query(`SELECT project_max_team_size FROM event_config WHERE id=1`);
-      if (
-        size.rows[0]?.project_max_team_size &&
-        (await activeProjectMemberCount(db, id)) >= size.rows[0].project_max_team_size
-      )
+      const { project_max_team_size: maximum } = await readEventSettings(db, "viewed");
+      if (maximum && (await activeProjectMemberCount(db, id)) >= maximum)
         throw new ConflictError("Project team is full");
       await assertFixtureSubjectScope(
         db,

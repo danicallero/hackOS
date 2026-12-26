@@ -11,7 +11,7 @@ import {
   grantAttendeeRole,
   useTestApp,
 } from "../helpers.js";
-import { assignBadge, createIntolerance, createMeal, issueTicket } from "./fixtures.js";
+import { assignBadge, createIntolerance, issueTicket } from "./fixtures.js";
 
 const getApp = useTestApp();
 
@@ -118,8 +118,7 @@ describe("H22/H54 offline accreditation time", () => {
   it("dates the check-in and automatic entry at assignedAt", async () => {
     const { staff, person } = await setup();
     await pool.query(
-      `INSERT INTO event_config (id, presence_auto_entry_at) VALUES (1, now() - interval '48 hours')
-       ON CONFLICT (id) DO UPDATE SET presence_auto_entry_at = EXCLUDED.presence_auto_entry_at`,
+      `UPDATE editions SET presence_auto_entry_at = now() - interval '48 hours' WHERE is_current`,
     );
     const assignedAt = new Date(Date.now() - 4 * HOUR).toISOString();
     const res = await post("/api/accreditation/check-in-user", staff, {
