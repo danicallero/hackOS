@@ -2645,6 +2645,43 @@ describe("H8 role-assignment-triggered grant rules", () => {
     expect(assignments.rows).toEqual([{ role_id: sourceRole }]);
   });
 
+  it("takes no company of another edition, and still switches off a rule that has one", async () => {
+    const app = await getApp();
+    const actor = await highPositionManager();
+    const roleId = await createRole([], { name: "old-company-rule-target" });
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('old', 'Old', 'active')`,
+    );
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO enterprises (name, event_key) VALUES ('Old Edition Co', 'old') RETURNING id`,
+    );
+    const enterpriseId = rows[0]?.id;
+    const triggerEvent = TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED;
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/role-grant-rules",
+      headers: asUser(actor),
+      payload: { roleId, action: "grant", enterpriseId, triggerEvent },
+    });
+    expect(create.statusCode).toBe(404);
+
+    const { rows: kept } = await pool.query<{ id: number }>(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action, enabled, enterprise_id)
+       VALUES ($1, $2, 'grant', true, $3) RETURNING id`,
+      [roleId, triggerEvent, enterpriseId],
+    );
+    const off = await app.inject({
+      method: "PATCH",
+      url: `/api/role-grant-rules/${kept[0]?.id}`,
+      headers: asUser(actor),
+      payload: { enabled: false },
+    });
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({ enabled: false, enterpriseId });
+  });
+
   it("refuses enterprise scope on a role assignment rule during creation and editing", async () => {
     const app = await getApp();
     const actor = await highPositionManager();

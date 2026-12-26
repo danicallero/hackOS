@@ -1458,7 +1458,7 @@ for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/li
     const source = readFileSync(file, "utf8");
     const at = (index) => `${file}:${source.slice(0, index).split("\n").length}`;
     for (const match of source.matchAll(
-      /instanceof Error\s*\?\s*\w+\s*:\s*new Error|\w+ as Error\b/g,
+      /instanceof Error\s*\?\s*\w+\s*:\s*new Error|\w as Error\b/g,
     ))
       violations.push(`${at(match.index)}: own Error conversion (use toError)`);
     for (const match of source.matchAll(/["']content-type["']:\s*["']application\/json["']/gi))
