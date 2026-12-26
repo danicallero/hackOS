@@ -97,7 +97,7 @@ export async function recordReview(
       action: "reviewed",
       after: {
         ...(field && record && Number(record.id) ? { [field]: Number(record.id) } : {}),
-        languages: [...new Set(languages)].sort(),
+        languages: [...new Set(languages)].sort((a, b) => a.localeCompare(b)),
         count: languages.length,
       },
     });
