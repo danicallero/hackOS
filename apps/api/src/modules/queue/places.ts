@@ -20,8 +20,7 @@ export async function readPlaces(db: Queryable): Promise<Places> {
   const { rows } = await db.query<{ event: string; starts_at: Date | null; shown: boolean }>(
     `SELECT live.event, qs.schedule_start_at AS starts_at,
             CASE
-              WHEN EXISTS (SELECT 1 FROM editions
-                            WHERE event_key = live.event AND status = 'closed') THEN true
+              WHEN live.status = 'closed' THEN true
               WHEN qs.schedule_start_at IS NOT NULL THEN qs.schedule_start_at <= now()
               ELSE EXISTS (
                 SELECT 1
@@ -34,7 +33,8 @@ export async function readPlaces(db: Queryable): Promise<Places> {
                                     WHERE cleared.queue_entry_id = qe.id AND cleared.id > called.id
                                       AND cleared.action = 'queue_clear'))
             END AS shown
-       FROM (SELECT COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS event) live
+       FROM (SELECT event_key AS event, status FROM editions
+              WHERE event_key = (SELECT event_key FROM edition_settings WHERE is_current)) live
        LEFT JOIN queue_settings qs ON qs.id = 1`,
   );
   const { event, starts_at: startsAt, shown } = rows[0]!;
