@@ -52,6 +52,22 @@ which one is running.
 | Add `NOT NULL`, a `CHECK` or a unique index | Only if the previous version already respects it, and so do the stored rows |
 | Take a value out of a `CHECK` or an enum | Only once no deployed version writes it |
 
+### When it has to be one release
+
+A change that the previous release cannot run on needs a planned stop, and Dani's
+agreement first. Add next to the migration, with its name:
+
+- `db/planned-stops/NNNN_name.check.sql`: read only. Prints `STOP:` for what the
+  migration would refuse, `NOTE:` for what it settles, and a last `RESULT:`.
+- `db/planned-stops/NNNN_name.undo.sql`: rebuilds the previous schema from the
+  new one, keeps what was written since, and deletes the row of `_migrations`.
+
+The deploy finds the second file in the image and does the stop, the dump and the
+way back ([Parada planificada](../deploy/README.md#parada-planificada)). The
+migration compares its copy before dropping and refuses production without the
+stop. `1038_rooms_one_row` and its test are the example. Locally, stop the API and
+the worker before `pnpm migrate`.
+
 Mobile apps never read the database, but a published version keeps asking the
 API for the same fields. Dropping a column is not a reason to drop a field.
 

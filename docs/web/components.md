@@ -108,7 +108,8 @@ hand-roll a notice box), `ContextualError` (beside content or after an action),
 `WritingLanguageMenu`.
 
 Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
-time. Filled locales carry a marker, and the active locale carries a check.
+time. Missing locales are named in the menu and mark its button with a dot; the
+active locale carries a check.
 Use the shared menu instead of adding a separate expandable translation grid.
 A form with several texts adds one `TranslateButton`, which opens the review
 panel over all of them ([Translations](../translations.md)).

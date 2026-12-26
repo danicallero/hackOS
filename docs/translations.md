@@ -82,7 +82,8 @@ Activities (H48) and company talks (H69) keep one text in its main language
   also counts, until someone approves it: older forms copied English into blanks.
 - Nothing machine-made is saved or shown to attendees until a person approves
   it, edited or not. Until then readers get the written language.
-- Translation runs when someone asks for it, never while typing or on save.
+- Translation runs when someone asks for it or, for an activity, once it is
+  saved. Never while typing, and saving never waits for it.
 - Without a provider the translate action is hidden and everything, the
   Translations page included, still works by hand.
 
@@ -94,6 +95,22 @@ Activities (H48) and company talks (H69) keep one text in its main language
   approved. The dialog shows the original first and every other language as an
   editable result. Each result is approved on its own or all at once. Approved
   texts go into the form and are saved with it.
+- **Activity form.** Title, location and description each have the
+  writing-language menu, on the web and on the phone. Changing the language
+  changes it for the whole form. A dot on the button and "missing" beside a
+  language say what that text lacks; a text nobody wrote lacks nothing. Its
+  "Translate all" opens the review of the three.
+- **After saving an activity.** If a text lacks a language and there is a
+  provider, the same review opens over the saved activity
+  (`useSavedTranslationReview`, one per client). "Save translations" stores all
+  the missing ones in one step through `approve`. "Later", or closing it, leaves
+  the activity as it is, and the same texts are not offered again on that device
+  until one changes (`shouldOfferTranslations`, `postponeTranslations`).
+- **Written translations in an activity.** The button for all never includes a
+  result that would replace a written text. That one shows old and new, and is
+  approved on its own or by typing over it (`keepsWritten`).
+- **Failures.** Each text is asked for separately (`TranslationDrafts.loadEach`),
+  so one that fails leaves the others in the review, with a retry for the rest.
 - **Closing by mistake.** The form keeps the results and any corrections
   (`TranslationDrafts`), so reopening the dialog shows them without another
   request. A text that changed is translated again.
@@ -104,7 +121,7 @@ Activities (H48) and company talks (H69) keep one text in its main language
   filed under the wrong language.
 - **Mobile.** The announcement and schedule forms open
   `components/translation-review-sheet.tsx`, with the same rules. The sparkle
-  appears beside the schedule form's language menu. The sheet opens to the top
+  appears beside the language menu of the text that changed. The sheet opens to the top
   and wears the wash of the form that opened it. A long original is cut to four
   lines with "Show more"; results always show whole.
 

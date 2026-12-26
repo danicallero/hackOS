@@ -61,7 +61,8 @@ for (const mode of ["reviewer", "decider", "manager-decider"] as const) {
       }),
     );
     await page.goto("/audit/1");
-    await expect(page.getByText("private content").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("notes (private content)");
+    await expect(page.getByRole("cell", { name: "private content", exact: true })).toBeVisible();
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").first().click();
     await page.screenshot({ path: info.outputPath(`audit-detail-${mode}.png`), fullPage: true });

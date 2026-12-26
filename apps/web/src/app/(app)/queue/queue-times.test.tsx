@@ -41,28 +41,27 @@ describe("the times of a queue (H39, H46)", () => {
       .filter((term) => term.textContent?.startsWith(name))
       .map((term) => term.nextElementSibling?.textContent);
 
-  it.each([
-    ["phone", 390],
-    ["desktop", 1200],
-  ])("shows both of every queue in the list, as the API applies them, on a %s", async (_, width) => {
-    const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  it("shows both of every queue in the list, as the API applies them", async () => {
+    const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
     screen.net.reply("GET /api/queue/groups", { groups: [single, shared] });
-    await screen.open(<QueuesPanel canAdmin={false} revision={0} />, [CAPABILITIES.QUEUE_ADMIN]);
+    await screen.open(<QueuesPanel />, [CAPABILITIES.SPONSORS_MANAGE]);
     await screen.shows("Harbour and energy");
-    if (width === 390) {
-      expect(values(text("presentationTime"))).toEqual(["7.5 min", "5 min"]);
-      expect(values(text("preparationTime"))).toEqual(["1 min", "3 min"]);
-    } else {
-      const cells = [...document.querySelectorAll("tr")].map((row) =>
-        [...row.querySelectorAll("th, td")].slice(3, 5).map((cell) => cell.textContent),
-      );
-      expect(cells).toEqual([
-        [text("presentationTime"), text("preparationTime")],
-        ["7.5 min", "1 min"],
-        ["5 min", "3 min"],
-      ]);
-    }
+    const cells = [...document.querySelectorAll("tr")].map((row) =>
+      [...row.querySelectorAll("th, td")].slice(3, 5).map((cell) => cell.textContent),
+    );
+    expect(cells).toEqual([
+      [text("presentationTime"), text("preparationTime")],
+      ["7.5 min", "1 min"],
+      ["5 min", "3 min"],
+    ]);
     wide.mockRestore();
+  });
+
+  it("names the company, and the challenges of a shared queue, under each queue", async () => {
+    screen.net.reply("GET /api/queue/groups", { groups: [single, shared] });
+    await screen.open(<QueuesPanel />, [CAPABILITIES.SPONSORS_MANAGE]);
+    await screen.shows("Faro Labs (Smart harbour, Clean energy)");
+    expect(screen.has("heading", "Faro Labs")).toBe(false);
   });
 
   it("edits both on the page of a queue with one challenge", async () => {

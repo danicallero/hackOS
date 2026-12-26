@@ -65,3 +65,26 @@ it("asks for Spanish, not the browser's language, where only the name is missing
   expect(intlLocales("gl-ES")).toEqual(["gl-ES", "es-ES"]);
   expect(intlLocales("en-GB")).toEqual(["en-GB"]);
 });
+
+describe("joinNames on the phone, whose engine has no Intl.ListFormat (#2089)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["es", ["gallego", "inglés"]],
+    ["es", ["Ana", "Brais", "Carme"]],
+    ["es", ["agua", "hielo"]],
+    ["en", ["Ana", "Brais"]],
+    ["en", ["Ana", "Brais", "Carme"]],
+    ["en", ["Ana"]],
+    ["es", []],
+  ])("writes the same list in %s: %j", (locale, names) => {
+    const expected = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+    vi.stubGlobal("Intl", { ...Intl, ListFormat: undefined });
+    expect(joinNames(locale, names)).toBe(expected);
+  });
+
+  it("writes it in Galician", () => {
+    vi.stubGlobal("Intl", { ...Intl, ListFormat: undefined });
+    expect(joinNames("gl", ["galego", "inglés"])).toBe("galego e inglés");
+  });
+});
