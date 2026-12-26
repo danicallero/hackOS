@@ -24,7 +24,9 @@ without a connection the screen shows the offline state (`RequestFeedback`:
 reached the server is queued on the device (`lib/diary-pending.ts`, one entry
 per code, cleared with the account's other caches), "Waiting for connection: n"
 shows above the scan button, and the queue is sent on reconnect, on focus and
-on launch; a code the server answers (accepted or refused) leaves the queue.
+on launch. A code the server accepts or refuses leaves the queue; with no connection, too many
+requests, a server fault or an expired session it stays. One alert lists what was refused, each with
+the time of its scan and the reason, since the code names nobody.
 Removing a person asks for confirmation with a body saying the other person
 keeps the contact and the connection can stay on public event screens while they do.
 

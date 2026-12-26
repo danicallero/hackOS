@@ -692,6 +692,7 @@
   "diaryScanRateLimited": "Demasiados escaneos. Téntao nun minuto.",
   "diaryScanError": "Non se puido gardar. Téntao de novo.",
   "diaryScanQueued": "Gardado. Engadirase aos teus contactos cando volvas ter conexión.",
+  "diaryPendingRefused": "Non se puideron engadir estes escaneos sen conexión",
   "diaryPendingScans": "Agardando conexión: {count}",
   "diaryActionError": "Non se puido actualizar a axenda.",
   "diaryViews": "Vista da axenda",

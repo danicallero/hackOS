@@ -692,6 +692,7 @@
   "diaryScanRateLimited": "Demasiados escaneos. Inténtalo en un minuto.",
   "diaryScanError": "No se pudo guardar. Inténtalo de nuevo.",
   "diaryScanQueued": "Guardado. Se añadirá a tus contactos cuando vuelvas a tener conexión.",
+  "diaryPendingRefused": "No se pudieron añadir estos escaneos sin conexión",
   "diaryPendingScans": "Esperando conexión: {count}",
   "diaryActionError": "No se pudo actualizar la agenda.",
   "diaryViews": "Vista de la agenda",
