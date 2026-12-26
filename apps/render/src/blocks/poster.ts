@@ -107,9 +107,20 @@ export function header(
 
 const SPARKS = '<path d="M9 5 37 17M1 29h39M9 53l28-12"/>';
 
-/** The speech bubble; its tail leaves the bottom edge `tailInset` before the right end. */
-export function bubble(headline: string, size: number, b: Box, tailInset = 115): string {
-  const tail = `<svg id="tail" viewBox="0 0 100 80" style="left:${px(b.left + b.width - tailInset)};top:${px(b.top + b.height - 34)};width:${px(100)};height:${px(84)}"><path d="M0 2 C30 30 60 50 95 80 C80 60 70 40 60 0 Z"/></svg>`;
+/**
+ * The speech bubble; its tail leaves the bottom edge `tailInset` before the right end, or there
+ * is none when the piece has nobody for it to point at.
+ */
+export function bubble(
+  headline: string,
+  size: number,
+  b: Box,
+  tailInset: number | null = 115,
+): string {
+  const tail =
+    tailInset === null
+      ? ""
+      : `<svg id="tail" viewBox="0 0 100 80" style="left:${px(b.left + b.width - tailInset)};top:${px(b.top + b.height - 34)};width:${px(100)};height:${px(84)}"><path d="M0 2 C30 30 60 50 95 80 C80 60 70 40 60 0 Z"/></svg>`;
   const sparkTop = b.top + b.height / 2 - 29;
   return `<div id="bubble" class="pop" style="${at(b)}">
         <svg class="spark" viewBox="0 0 41 58" style="left:46px;top:${px(sparkTop - b.top)}">${SPARKS}</svg>
@@ -148,6 +159,43 @@ export function addressCard(
     : "";
   return `<div id="pill" class="slide" style="${at(box)}">${labelSpan}<span id="cta" style="font-size:${px(size)}">${escapeHtml(main)}</span></div>`;
 }
+
+/** The address card's place cut down to what its words take. */
+export function huggedCard(
+  fields: Record<string, string>,
+  box: Box,
+  labelSize: number,
+  align: "left" | "center" | "right" = "left",
+): Box {
+  const words = Math.max(
+    textWidth("interBold", fields.cta ?? fields.infoLabel ?? "") * CTA_SIZE,
+    fields.cta ? textWidth("interRegular", fields.infoLabel ?? "") * labelSize : 0,
+  );
+  const width = Math.min(box.width, words + 2 * PILL_PADDING + 4);
+  const share = { left: 0, center: 0.5, right: 1 }[align];
+  return { ...box, width, left: box.left + (box.width - width) * share };
+}
+
+const TITLE_LINE = 1.08;
+
+/** A headline without a bubble, as large as its box holds; the box shrinks to its lines. */
+export function titleIn(headline: string, box: Box, max: number): Box & { size: number } {
+  const text = headline.toUpperCase();
+  // Boxes are drawn in whole units, so one can end up a little narrower than measured.
+  const room = box.width - 2;
+  let size = Math.min(
+    max,
+    ...text.split(/\s+/).map((word) => fitSize("arvoBold", word, { max, room })),
+  );
+  const height = () => wrappedLines("arvoBold", text, { size, room }) * size * TITLE_LINE;
+  while (size > 1 && height() > box.height) size -= 1;
+  return { ...box, height: height(), size };
+}
+
+export const title = (headline: string, box: Box & { size: number }): string =>
+  `<h1 id="title" class="in" style="${at(box)};font-size:${px(box.size)}">${escapeHtml(headline)}</h1>`;
+
+export const TITLE_CSS = `#title { font-family: Arvo, serif; font-weight: 700; line-height: ${TITLE_LINE}; text-transform: uppercase; }`;
 
 export const EDITION_CSS = `#edition { height: ${px(TAG.height)}; padding: 0 44px 0 40px; display: flex; align-items: center;
         background: ${POSTER.red}; color: ${POSTER.cream}; font: 700 34px/1 Inter, sans-serif;

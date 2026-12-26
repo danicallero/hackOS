@@ -7,6 +7,7 @@ import {
   type Box,
   editionTag,
   header,
+  huggedCard,
   img,
   LOCKUP,
   need,
@@ -26,7 +27,7 @@ import {
   sceneOf,
   type TextStyle,
 } from "../blocks/scene.js";
-import { fitSize } from "../blocks/text-fit.js";
+import { fitSize, textWidth } from "../blocks/text-fit.js";
 import type { BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -37,32 +38,33 @@ interface Level {
   fill: string;
   text: string;
   sign: string;
-  character: { name: string; ratio: number };
+  /** Where its head and its feet are, as parts of its width. */
+  character: { name: string; ratio: number; head: number; feet: number };
 }
+
+const YELLOW = "#f7d06a";
 
 export const NOTICE_LEVELS = CAMPAIGN_TEMPLATES.notice.fieldValues.level;
 export type NoticeLevel = (typeof NOTICE_LEVELS)[number];
-
-const YELLOW = "#f7d06a";
 
 const LEVELS = {
   info: {
     fill: POSTER.cream,
     text: POSTER.ink,
     sign: `<circle cx="50" cy="50" r="46" fill="${POSTER.ink}"/><path d="M42 45h9v28M40 73h22" fill="none" stroke="${POSTER.cream}" stroke-width="9"/><circle cx="50" cy="28" r="6.5" fill="${POSTER.cream}"/>`,
-    character: { name: "emilia", ratio: 559 / 1331 },
+    character: { name: "emilia", ratio: 559 / 1331, head: 0.3, feet: 0.5 },
   },
   change: {
     fill: YELLOW,
     text: POSTER.ink,
     sign: `<rect x="17" y="17" width="66" height="66" rx="9" transform="rotate(45 50 50)" fill="${POSTER.ink}"/><path d="M29 41h40M58 29l12 12-12 12M71 61H31M42 49 30 61l12 12" fill="none" stroke="${YELLOW}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
-    character: { name: "emiliaWave", ratio: 700 / 821 },
+    character: { name: "emiliaWave", ratio: 700 / 821, head: 0.1, feet: 0.26 },
   },
   urgent: {
     fill: POSTER.red,
     text: POSTER.cream,
     sign: `<path d="M50 10 94 87H6Z" fill="${POSTER.cream}" stroke="${POSTER.cream}" stroke-width="10" stroke-linejoin="round"/><path d="M50 36v25" stroke="${POSTER.red}" stroke-width="11" stroke-linecap="round"/><circle cx="50" cy="77" r="6.5" fill="${POSTER.red}"/>`,
-    character: { name: "crab", ratio: 1145 / 554 },
+    character: { name: "crab", ratio: 1145 / 554, head: 0.5, feet: 0.5 },
   },
 } as const satisfies Record<NoticeLevel, Level>;
 
@@ -89,16 +91,19 @@ export const noticeTemplate: CampaignTemplate = {
   compose: composeNotice,
 };
 
-const HEADLINE: TextStyle = { font: "arvoBold", max: 184, lineHeight: 1.06 };
+const HEADLINE: TextStyle = { font: "arvoBold", max: 160, lineHeight: 1.06 };
 const DETAIL: TextStyle = { font: "interSemibold", max: 54, lineHeight: 1.28 };
-const FACT: TextStyle = { font: "arvoBold", max: 84, lineHeight: 1.12 };
+const FACT: TextStyle = { font: "arvoBold", max: 92, lineHeight: 1.12 };
 const LABEL_SIZE = 50;
 const LABEL_HEIGHT = 60;
 const PILL_HEIGHT = 107;
+const LABEL_CARD_SIZE = 28;
 const GAP = 24;
 const PAD = 52;
 /** The icon and the padding around the words of a fact card. */
 export const FACT_ASIDE = 136;
+/** Boxes are drawn in whole units, so one can end up a little narrower than measured. */
+const ROUNDING = 4;
 
 type Text = Box & { size: number };
 
@@ -113,7 +118,7 @@ export interface NoticeLayout extends Scene {
   pill: Box;
   qr: Box;
   character: Box;
-  streetlight: Box | null;
+  streetlight: Box;
 }
 
 const NOWHERE: Box = { left: 0, top: 0, width: 0, height: 0 };
@@ -180,7 +185,10 @@ function panelText(fields: Record<string, string>, panel: Box, arrangement: Arra
 const factNames = (fields: Record<string, string>) =>
   (["place", "time"] as const).filter((name) => fields[name]);
 
-/** Side by side, or one over the other where a column would be too narrow. */
+/**
+ * Side by side, or one over the other where a column would be too narrow. Each card hugs its
+ * words; only when they read larger on several lines do the cards share the whole place.
+ */
 function factCards(fields: Record<string, string>, box: Box, columns: boolean) {
   const names = factNames(fields);
   const gaps = GAP * (names.length - 1);
@@ -189,21 +197,27 @@ function factCards(fields: Record<string, string>, box: Box, columns: boolean) {
   const width = share(box.width, columns);
   const height = share(box.height, !columns);
   const room = { width: width - FACT_ASIDE, height: height - 24 };
-  return names.map((name, index) => ({
-    name,
-    left: box.left + (columns ? index * (width + GAP) : 0),
-    top: box.top + (columns ? 0 : index * (height + GAP)),
-    width,
-    height,
-    size: fitBox(fields[name] ?? "", room, FACT),
-  }));
-}
-
-function standingOn(center: number, bottom: number, room: Box, level: NoticeLevel): Box {
-  const { ratio } = LEVELS[level].character;
-  const height = Math.min(room.height, room.width / ratio);
-  const width = height * ratio;
-  return { left: center - width / 2, top: bottom - height, width, height };
+  const words = names.map((name) => textWidth(FACT.font, fields[name] ?? ""));
+  const wrapped = Math.min(...names.map((name) => fitBox(fields[name] ?? "", room, FACT)));
+  const widest = columns ? words.reduce((sum, each) => sum + each, 0) : Math.max(...words);
+  const free = columns ? box.width - gaps - names.length * FACT_ASIDE : room.width;
+  const oneLine = Math.min(FACT.max, room.height / FACT.lineHeight, (free - ROUNDING) / widest);
+  const hugs = oneLine >= wrapped;
+  const size = hugs ? Math.floor(oneLine) : wrapped;
+  const widthOf = (each: number) => (hugs ? each * size + FACT_ASIDE + ROUNDING : width);
+  let { left } = box;
+  return names.map((name, index) => {
+    const card = {
+      name,
+      left,
+      top: box.top + (columns ? 0 : index * (height + GAP)),
+      width: widthOf(columns ? (words[index] ?? 0) : widest),
+      height,
+      size,
+    };
+    if (columns) left += card.width + GAP;
+    return card;
+  });
 }
 
 const STREETLIGHT_RATIO = 762.57524 / 801.76925;
@@ -230,88 +244,79 @@ const pillAt = (left: number, bottom: number, width: number): Box => ({
   height: PILL_HEIGHT,
 });
 
-/** Under the panel, one row: the facts over the address, the character and the QR code. */
-function rowBelow(fields: Record<string, string>, { safe, arrangement }: Scene) {
-  const wide = arrangement === "wide";
-  const bottom = safe.top + safe.height;
-  const { hasPill, hasQr, count } = given(fields);
-  const [full, castWidth] = wide ? [296, 340] : [356, 236];
-  const height = count > 0 || hasPill || hasQr ? full : 260;
-  const top = bottom - height;
-  const { qr, end: castRight } = qrCorner(safe, height, hasQr);
-  const width = castRight - castWidth - GAP - safe.left;
-  const pillWidth = count > 0 ? width : Math.min(width, 620);
-  const pill = hasPill ? pillAt(safe.left, bottom, pillWidth) : NOWHERE;
-  const factsHeight = height - (hasPill ? PILL_HEIGHT + GAP : 0);
-  const facts = factCards(fields, { left: safe.left, top, width, height: factsHeight }, wide);
-  const center = castRight - castWidth / 2;
-  const feet = bottom - 76;
-  const lightHeight = 560;
+const PANEL_GAP = 40;
+
+/** On top of the streetlight, its head at the same distance from the panel in every level. */
+function onStreetlight(
+  level: NoticeLevel,
+  { center, top, floor }: { center: number; top: number; floor: number },
+  room: Omit<Box, "left" | "top">,
+) {
+  const { ratio, feet } = LEVELS[level].character;
+  const height = Math.min(room.height, room.width / ratio);
+  const width = height * ratio;
+  const character = { left: center - width / 2, top, width, height };
+  // Tall enough for its foot to be out of the piece.
+  const lightHeight = Math.max(560, (floor - top - height) * 1.05);
   const lightWidth = lightHeight * STREETLIGHT_RATIO;
   return {
-    top,
-    qr,
-    pill,
-    facts,
-    character: standingOn(
-      center,
-      feet,
-      { ...NOWHERE, width: castWidth, height: feet - top - 6 },
-      levelOf(fields),
-    ),
+    character,
     streetlight: {
-      left: center - lightWidth * 0.35,
-      top: feet - 30,
+      left: character.left + width * feet - lightWidth * 0.488,
+      top: top + height - lightHeight * 0.027 - 5,
       width: lightWidth,
       height: lightHeight,
     },
   };
 }
 
-/** Under the panel of a tall format: the facts, then the character on the address card. */
-function stackBelow(fields: Record<string, string>, { safe }: Scene) {
+/** Under the panel, one row: the facts over the address, the character and the QR code. */
+function rowBelow(fields: Record<string, string>, { safe, canvas, arrangement }: Scene) {
+  const wide = arrangement === "wide";
   const bottom = safe.top + safe.height;
   const { hasPill, hasQr, count } = given(fields);
-  const tall = safe.height > 1700;
-  const footer = tall ? 360 : 320;
-  const { qr, end } = qrCorner(safe, footer, hasQr);
-  const width = end - safe.left;
-  const pill = hasPill ? pillAt(safe.left, bottom, Math.min(width, 700)) : NOWHERE;
-  const rowHeight = tall ? 160 : 150;
-  const rows = tall ? count : Math.min(count, 1);
-  const factsHeight = rows * rowHeight + Math.max(0, rows - 1) * GAP;
-  const factsTop = bottom - footer - GAP - factsHeight;
-  const feet = hasPill ? pill.top + 6 : bottom;
+  const tall = safe.height > 1400 ? [380, 300] : [356, 236];
+  const [full = 0, castWidth = 0] = wide ? [hasPill || hasQr ? 296 : 250, 340] : tall;
+  const height = count > 0 || hasPill || hasQr ? full : 260;
+  const top = bottom - height;
+  const { qr, end: castRight } = qrCorner(safe, height, hasQr);
+  const width = castRight - castWidth - GAP - safe.left;
+  const pillWidth = count > 0 ? width : Math.min(width, 620);
+  const pill = hasPill
+    ? huggedCard(fields, pillAt(safe.left, bottom, pillWidth), LABEL_CARD_SIZE)
+    : NOWHERE;
+  const factsBottom = hasPill ? pill.top - GAP : bottom;
+  const factsHeight = Math.min(factsBottom - top, wide ? 190 : height);
   return {
-    top: count > 0 ? factsTop : bottom - footer,
+    top,
     qr,
     pill,
     facts: factCards(
       fields,
-      { left: safe.left, top: factsTop, width: safe.width, height: factsHeight },
-      !tall,
+      { left: safe.left, top: factsBottom - factsHeight, width, height: factsHeight },
+      wide,
     ),
-    character: standingOn(
-      safe.left + width * 0.5,
-      feet,
-      { ...NOWHERE, width: width * 0.8, height: feet - (bottom - footer) },
+    ...onStreetlight(
       levelOf(fields),
+      { center: castRight - castWidth / 2, top: top + PANEL_GAP, floor: canvas.height },
+      {
+        width: castWidth,
+        height: height - 76 - PANEL_GAP,
+      },
     ),
-    streetlight: null,
   };
 }
 
 export function noticeLayout(format: CampaignFormat, fields: Record<string, string>): NoticeLayout {
   const scene = sceneOf(format, { side: 1200, stack: 1080 });
   const { safe, arrangement } = scene;
-  const { top, ...below } =
-    arrangement === "stack" ? stackBelow(fields, scene) : rowBelow(fields, scene);
+  const { top, ...below } = rowBelow(fields, scene);
   const panelTop = safe.top + LOCKUP.height / 2;
   const panel = {
     left: safe.left,
     top: panelTop,
     width: safe.width,
-    height: top - (arrangement === "stack" ? GAP : 40) - panelTop,
+    height: top - PANEL_GAP - panelTop,
   };
   return {
     ...scene,
@@ -333,28 +338,17 @@ const text = (id: string, value: string | undefined, box: Text) =>
     ? `<div id="${id}" style="${at(box)};font-size:${px(box.size)}"><span>${escapeHtml(value)}</span></div>`
     : "";
 
-function streetlight(brand: BrandStage, { streetlight: light, canvas }: NoticeLayout): string {
-  if (!light) return "";
+function streetlight(brand: BrandStage, { streetlight: light }: NoticeLayout): string {
   const asset = need(brand.library.illustrations, "streetlight", brand.library);
-  const top = light.top + light.height - 2;
-  const post = {
-    left: light.left + light.width * (1042 / 1525),
-    top,
-    width: light.width * (38 / 1525),
-    height: Math.max(0, canvas.height - top),
-  };
-  return `${img(brand, asset, light, "streetlight")}<div id="post" style="${at(post)}"></div>`;
+  return img(brand, asset, light, "streetlight");
 }
 
-/** The panel speaks for the character under it; in tall formats the facts are in between. */
-function tail({ panel, character: who, streetlight: light }: NoticeLayout): string {
-  if (!light) return "";
-  const box = {
-    left: who.left + who.width / 2 - 100,
-    top: panel.top + panel.height - 3,
-    width: 80,
-    height: 44,
-  };
+/** The panel speaks for the character under it: the tail ends just over its head. */
+function tail({ panel, character: who }: NoticeLayout, level: Level): string {
+  const top = panel.top + panel.height - 3;
+  const tip = { x: who.left + who.width * level.character.head, y: who.top - 26 };
+  const scale = (tip.y - top) / 41;
+  const box = { left: tip.x - 76 * scale, top, width: 80 * scale, height: 44 * scale };
   return `<svg id="tail" viewBox="0 0 80 44" style="${at(box)}"><path d="M2 0 C22 16 44 30 76 41 C64 28 58 16 54 0"/></svg>`;
 }
 
@@ -369,7 +363,6 @@ function styles(level: Level): string {
       #tail { overflow: visible; fill: ${level.fill}; stroke: ${c.ink}; stroke-width: 3; }
       #qr-code svg { display: block; width: 100%; height: 100%; }
       ${ADDRESS_CSS}
-      #post { background: #b51f24; }
       #sign svg { display: block; width: 100%; height: 100%; overflow: visible; }
       #label, #headline, #detail { color: ${level.text}; display: flex; align-items: center; }
       #headline, #detail { text-wrap: balance; }
@@ -409,14 +402,14 @@ function composeNotice(input: TemplateInput): string {
       ${galleries(brand, layout.canvas)}
       ${streetlight(brand, layout)}
       <div id="panel" style="${at(layout.panel)}">${name === "urgent" ? '<div id="tape"></div>' : ""}</div>
-      ${tail(layout)}
+      ${tail(layout, level)}
       ${header(brand, undefined, { lockup: layout.lockup, tag: editionTag(undefined, layout.lockup, 0) })}
       <div id="sign" class="${name}" style="${at(layout.sign)}"><svg viewBox="0 0 100 100" aria-hidden="true">${level.sign}</svg></div>
       ${text("label", fields.label, layout.label)}
       ${text("headline", fields.headline, layout.headline)}
       ${text("detail", fields.detail, layout.detail)}
       ${facts.join("")}
-      ${addressCard(fields, layout.pill, { labelSize: 28 })}
+      ${addressCard(fields, layout.pill, { labelSize: LABEL_CARD_SIZE })}
       ${target ? qrCard(target, layout.qr) : ""}
       ${character(brand, level.character.name, layout.character)}`;
   return page(input, layout, { duration: DURATION, css: styles(level), stage });
