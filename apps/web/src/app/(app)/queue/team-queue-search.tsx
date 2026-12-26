@@ -16,6 +16,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
+import { useManualCall } from "@/components/common/use-manual-call";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -25,7 +26,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
-import { useManualCall } from "@/hooks/use-manual-call";
 import { useNow } from "@/hooks/use-now";
 import { type Translate, useLocale } from "@/lib/i18n";
 import {
