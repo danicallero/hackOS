@@ -27,6 +27,14 @@ publishing as a helper or mentor, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 
+Approving a translation is audited when it adds something: how many and into which languages,
+never the text. So is every real change of what the venue screens show.
+
+`apps/api/test/audit-coverage.test.ts` follows the calls of every route that changes something and
+fails when one neither reaches `audit()` nor is in its list of exceptions, each under a reason. It
+sees that a route can audit, not that every branch does. An audited or removed route has to leave
+the list.
+
 ## Who an entry is about
 
 `subject_user_id` names the person an entry concerns, whatever entity it is
@@ -95,6 +103,17 @@ internal IDs; private content is not needed to locate those relationships.
 
 Merchandising changes use the localized merchandising and instructions subjects. Item text and observations remain private in audit snapshots; the separate version history stores the full company-scoped record for H74. Challenge restores use the challenge subject and record the actor, entity and before/after content in the same transaction as the restored snapshot.
 
+`source` says where it came from: `app` when the request comes from the mobile app, `web` or
+`admin` from the website, `system`, `device`, or the kind of link.
+
+## Entries cannot be rewritten
+
+The database refuses to change what an entry says, who did it or when (migration `1035`). It only
+lets the saves of one edit join within 35 minutes, and a person, an IP, a device or a request be
+cleared. It refuses to delete entries unless the scrub of an account is doing it
+(`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
+disable `h53_protect_audit_entry` for its own transaction and say why.
+
 ## Related actions and editing noise
 
 Each request receives a server-generated UUID. Audit entries share that
@@ -105,7 +124,8 @@ request metadata. Historical entries have no invented request ID.
 Application reviews carry a random edit-session ID. Within one reviewer,
 response and session, autosaves update one entry for at most 30 minutes: the
 original score stays, the final score/changed-field union/last-edit time advance.
-Identical saves produce no event. A different session or reviewer stays separate.
+An update whose before and after are equal, and that carries no reason, produces no event in any
+module; `lib/audit.ts` compares them before private values are hidden. A different session or reviewer stays separate.
 
 Staff project draft saves, administrative judging-review updates, staff edits
 of a helper's availability and Help desk opening-window edits coalesce for the

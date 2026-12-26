@@ -68,8 +68,10 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
 const MUTATIONS = ["post", "put", "patch", "delete"];
 const API = resolve(import.meta.dirname, "..");
 
-/** `POST /api/rooms` -> whether its handler reaches `audit()` or `auditMany()`. */
-function routesReachingAudit(): Map<string, boolean> {
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether the handler of `POST /api/rooms` reaches `audit()` or `auditMany()`. */
+function routesReachingAudit(): (route: string) => boolean {
   const config = ts.getParsedCommandLineOfConfigFile(
     resolve(API, "tsconfig.json"),
     {},
@@ -118,21 +120,48 @@ function routesReachingAudit(): Map<string, boolean> {
     return found;
   }
 
-  const routes = new Map<string, boolean>();
+  /** An address put together in code, as a pattern of what it can be. */
+  function addressOf(node: ts.Expression): string {
+    if (ts.isStringLiteralLike(node)) return escaped(node.text);
+    if (ts.isConditionalExpression(node))
+      return `(?:${addressOf(node.whenTrue)}|${addressOf(node.whenFalse)})`;
+    if (ts.isTemplateExpression(node))
+      return node.templateSpans.reduce(
+        (address, span) => address + addressOf(span.expression) + escaped(span.literal.text),
+        escaped(node.head.text),
+      );
+    const declaration = ts.isIdentifier(node) ? declarationOf(node) : undefined;
+    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+      return addressOf(declaration.initializer);
+    // A parameter: a whole path when it is called so, one segment otherwise.
+    return ts.isIdentifier(node) && node.text === "path" ? ".+" : "[^/]+";
+  }
+
+  const exact = new Map<string, boolean>();
+  const built: { pattern: RegExp; audited: boolean }[] = [];
   const collect = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const [url] = node.arguments;
       const handler = node.arguments.at(-1);
       const method = node.expression.name.text;
-      if (MUTATIONS.includes(method) && url && handler && ts.isStringLiteralLike(url)) {
+      // `map.delete(key)` has one argument; a route has its options or its handler too.
+      if (MUTATIONS.includes(method) && url && handler && url !== handler) {
         const named = ts.isIdentifier(handler) ? declarationOf(handler) : undefined;
-        routes.set(`${method.toUpperCase()} ${url.text}`, reaches(named ?? handler));
+        const audited = reaches(named ?? handler);
+        const verb = method.toUpperCase();
+        if (ts.isStringLiteralLike(url)) exact.set(`${verb} ${url.text}`, audited);
+        else built.push({ pattern: new RegExp(`^${verb} ${addressOf(url)}$`), audited });
       }
     }
     ts.forEachChild(node, collect);
   };
   for (const file of program.getSourceFiles()) if (inSource(file.fileName)) collect(file);
-  return routes;
+  return (route) => {
+    const known = exact.get(route);
+    if (known !== undefined) return known;
+    const matches = built.filter(({ pattern }) => pattern.test(route));
+    return matches.length > 0 && matches.every(({ audited }) => audited);
+  };
 }
 
 let app: App | undefined;
@@ -150,9 +179,9 @@ describe("audit coverage (H53)", () => {
           .map(({ method, url }) => `${method} ${url}`),
       ),
     ];
-    const reach = routesReachingAudit();
+    const reachesAudit = routesReachingAudit();
     const exempt = Object.values(NOT_AUDITED).flat();
-    const silent = mutating.filter((route) => !reach.get(route));
+    const silent = mutating.filter((route) => !reachesAudit(route));
     // Audit it, or add it above under its reason.
     expect(silent.filter((route) => !exempt.includes(route))).toEqual([]);
     // Audited or gone: take it out of the list.

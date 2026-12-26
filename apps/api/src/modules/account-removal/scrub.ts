@@ -549,6 +549,8 @@ export async function scrubRelationships(
   const identityTokens = [...emails, user.dni]
     .filter((value): value is string => Boolean(value))
     .map((value) => `%${value}%`);
+  // The database refuses to delete entries without it (H53).
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'on', true)`);
   await client.query(
     `WITH removed AS (DELETE FROM audit_log
       WHERE actor_id = $1 OR initiated_by = $1 OR subject_user_id = $1
@@ -594,6 +596,7 @@ export async function scrubRelationships(
       scheduleOwnerAuditEntityIds,
     ],
   );
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'off', true)`);
   await client.query(
     `DELETE FROM idempotency_keys
       WHERE (
