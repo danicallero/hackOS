@@ -71,13 +71,19 @@ export const audienceOrNone = (audience: CampaignAudience): CampaignAudience | n
     ? audience
     : null;
 
+const inOrder = (one: string | number, other: string | number) =>
+  String(one).localeCompare(String(other));
+
 // The database gives the keys back in its own order, and the order of a choice means nothing.
 const comparable = (audience: CampaignAudience | null) =>
   audience && [
     ...[audience.include, audience.exclude].map((groups) =>
-      groups.map((group) => [group.type, ...choicesOf(group).map((list) => [...list].sort())]),
+      groups.map((group) => [
+        group.type,
+        ...choicesOf(group).map((list) => [...list].sort(inOrder)),
+      ]),
     ),
-    [...(audience.languages ?? [])].sort(),
+    [...(audience.languages ?? [])].sort(inOrder),
   ];
 
 export const sameAudience = (
