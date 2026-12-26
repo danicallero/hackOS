@@ -7045,5 +7045,10 @@
   "toastCopyValue": "Copy value",
   "couldNotCopyValue": "Could not copy",
   "auditNotSet": "not set",
-  "auditViewRelated": "See everything in this action"
+  "auditViewRelated": "See everything in this action",
+  "auditShow": "Show",
+  "auditSensitive": "Sensitive changes",
+  "auditExportCut": "The file has the latest {count} entries of {total}. Narrow the dates to get the rest.",
+  "auditExportCutTitle": "Some entries are missing",
+  "auditExportFailed": "The log could not be exported"
 }

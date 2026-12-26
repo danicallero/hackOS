@@ -132,7 +132,8 @@ const SENSITIVE_TYPES: ReadonlySet<string> = new Set([
   "statistics_scope_panel",
   "statistics_scope_role_access",
 ]);
-const SENSITIVE_ACTION = /(?:^|[._])(?:deleted?|clear|primary_email_changed)(?:$|_)/;
+const SENSITIVE_ACTION =
+  /(?:^|[._])(?:deleted?|clear|primary_email_changed|attendee_role_set|superadmin)(?:$|_)/;
 
 /** What is worth a second look: who may do what, data that left, things deleted, the edition. */
 export function sensitiveAuditEvents(): { entityType: string; action: string }[] {

@@ -7045,5 +7045,10 @@
   "toastCopyValue": "Copiar valor",
   "couldNotCopyValue": "No se pudo copiar",
   "auditNotSet": "sin definir",
-  "auditViewRelated": "Ver todo lo de esta acción"
+  "auditViewRelated": "Ver todo lo de esta acción",
+  "auditShow": "Mostrar",
+  "auditSensitive": "Cambios delicados",
+  "auditExportCut": "El archivo tiene las {count} entradas más recientes de {total}. Acota las fechas para sacar el resto.",
+  "auditExportCutTitle": "Faltan entradas",
+  "auditExportFailed": "No se ha podido exportar el registro"
 }

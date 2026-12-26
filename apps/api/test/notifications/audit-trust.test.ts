@@ -121,6 +121,8 @@ describe("finding and taking the log (H53)", () => {
     await auditMany(pool, [
       { ...entry, entityType: "role", action: "set_capabilities" },
       { ...entry, entityType: "room", action: "pause" },
+      { ...entry, entityType: "user", action: "profile_update" },
+      { ...entry, entityType: "user", action: "grant_superadmin" },
       { ...entry, entityType: "project", action: "delete" },
       { ...entry, entityType: "edition", action: "closed" },
       { ...entry, entityType: "presence_export", action: "export" },
@@ -134,6 +136,7 @@ describe("finding and taking the log (H53)", () => {
       "presence_export",
       "edition",
       "project",
+      "user",
       "role",
     ]);
   });
