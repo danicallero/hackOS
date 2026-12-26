@@ -9,14 +9,19 @@ import { LibraryManager } from "./library-manager";
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({ useUnsavedChangesGuard: () => {} }));
 vi.mock("@/hooks/use-server-resource", () => ({
-  useServerResource: () => ({
-    data: {
-      items: [
-        { id: 1, name: "React", usage: 1 },
-        { id: 2, name: "Rust", usage: 5 },
-      ],
-    },
+  useServerResource: ([key]: string[]) => ({
+    data:
+      key === "library-duplicates"
+        ? [[1, 2]]
+        : {
+            items: [
+              { id: 1, name: "React", usage: 1 },
+              { id: 2, name: "Rust", usage: 5 },
+            ],
+          },
     reload: () => {},
+    refresh: () => {},
+    mutate: () => {},
   }),
 }));
 
@@ -66,4 +71,12 @@ it("merges the picked values and keeps an unsaved name of the one that stays (H1
   await act(async () => userEvent.click(getByRole(dialog, "button", { name: "mergeAction" })));
   expect(api.post).toHaveBeenCalledWith("/manage", { merge: { sourceIds: [1], targetId: 2 } });
   expect((name as HTMLInputElement).value).toBe("Rustlang");
+});
+
+it("opens the suggested group and dismisses it for this question (H16)", async () => {
+  await press("button", "review");
+  const dialog = getByRole(document.body, "alertdialog");
+  await act(async () => userEvent.click(getByRole(dialog, "button", { name: "notDuplicates" })));
+  expect(api.post).toHaveBeenCalledWith("/manage/duplicates/dismiss", { ids: [1, 2] });
+  expect(queryByRole(document.body, "alertdialog")).toBeNull();
 });

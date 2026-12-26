@@ -1,18 +1,21 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
+import { ApiError } from "@/lib/api";
+import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockApiFetch = jest.fn();
 
 let mockPermission = "granted";
-jest.mock("expo-notifications", () => ({
-  getPermissionsAsync: jest.fn(async () => ({ status: mockPermission })),
-}));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
-    status = 0;
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
   },
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
@@ -32,15 +35,28 @@ jest.mock("@/lib/me-context", () => ({
     refetch: jest.fn().mockResolvedValue(undefined),
   }),
 }));
+let mockColumn = 0;
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: mockColumn }),
 }));
 jest.mock("@/theme/layout-participant", () => ({
-  useParticipantLayout: () => ({ content: {}, gutter: 16 }),
+  useParticipantLayout: () => ({
+    content: { alignSelf: "center", maxWidth: 472, paddingHorizontal: 16, width: "100%" },
+    gutter: 16,
+  }),
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
-jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/RequestFeedback", () => ({
+  RequestFeedback: ({ error, loading }: { error?: Error | null; loading?: boolean }) =>
+    loading || error
+      ? require("react").createElement(
+          require("react-native").Text,
+          null,
+          loading ? "loading" : error?.message,
+        )
+      : null,
+}));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
@@ -92,23 +108,32 @@ jest.mock("@/components/native-ui", () => {
   };
 });
 jest.mock("@/components/rsvp-fields", () => ({ RsvpFields: () => null }));
+let mockCatalogError: Error | null = null;
 jest.mock("@/lib/use-food-intolerances", () => ({
-  useFoodIntolerances: () => ({ intolerances: [], error: null, loading: false, reload: jest.fn() }),
+  useFoodIntolerances: () => ({
+    intolerances: [],
+    error: mockCatalogError,
+    loading: false,
+    reload: jest.fn(),
+  }),
 }));
 let mockHasPushDevice = true;
+let mockPreferencesError: Error | null = null;
 const mockLoadPreferences = jest.fn().mockResolvedValue(undefined);
 jest.mock("@/lib/use-notification-preferences", () => ({
   useNotificationPreferences: () => ({
-    prefs: {
-      channels: ["in_app", "email", "push"],
-      mandatoryCategories: ["queue"],
-      emailOptInCategories: ["queue", "schedule", "challenge"],
-      hasPushDevice: mockHasPushDevice,
-      overrides: [],
-    },
+    prefs: mockPreferencesError
+      ? null
+      : {
+          channels: ["in_app", "email", "push"],
+          mandatoryCategories: ["queue"],
+          emailOptInCategories: ["queue", "schedule", "challenge"],
+          hasPushDevice: mockHasPushDevice,
+          overrides: [],
+        },
     channels: ["in_app", "email", "push"],
     loading: false,
-    error: null,
+    error: mockPreferencesError,
     load: mockLoadPreferences,
     enabledFor: () => true,
     toggle: jest.fn(),
@@ -117,7 +142,9 @@ jest.mock("@/lib/use-notification-preferences", () => ({
   }),
 }));
 const mockRegister = jest.fn().mockResolvedValue(undefined);
+const mockAskPermission = jest.fn(async (_options: { prompt: boolean }) => mockPermission);
 jest.mock("@/lib/push", () => ({
+  notificationPermission: (options: { prompt: boolean }) => mockAskPermission(options),
   registerForPushNotifications: (...args: unknown[]) => mockRegister(...args),
 }));
 jest.mock("@/components/live-activity-kinds-screen", () => ({ KindOrderList: () => null }));
@@ -157,6 +184,12 @@ beforeEach(() => {
   mockRsvps = {};
   mockDeviceSteps = ["notifications"];
   mockPermission = "granted";
+  mockCatalogError = null;
+  mockPreferencesError = null;
+  mockAskPermission.mockReset();
+  mockAskPermission.mockImplementation(async () => mockPermission);
+  mockRegister.mockReset();
+  mockRegister.mockResolvedValue(undefined);
   mockBack.mockReset();
   mockPush.mockReset();
   mockApiFetch.mockReset();
@@ -208,6 +241,18 @@ describe("OnboardingJourneyScreen", () => {
     expect(screen.queryByText("Food and allergies")).toBeNull();
     expect(screen.queryByText("Public profile")).toBeNull();
     expect(screen.queryByText("Share that you're coming")).toBeNull();
+  });
+
+  it("draws its symbol under the Duo's side column (H55, #1916)", async () => {
+    const { page, width } = FOLDED_DUO;
+    mockColumn = page.right;
+    const restore = windowWidth(width);
+    await render(<OnboardingJourneyScreen />);
+    await screen.findByText("Mentor profile");
+    mockColumn = 0;
+    expect(paintedSpan("onboarding-step", width, page).right).toBe(width);
+    expect(paintedSpan("onboarding-title", width, page).right).toBe(width - page.right - 16);
+    await act(async () => restore());
   });
 
   it("records turning mentoring down and leaves when nothing else is open", async () => {
@@ -298,10 +343,49 @@ describe("OnboardingJourneyScreen", () => {
     expect(screen.getByLabelText("Set up my profile").props.accessibilityState.checked).toBe(true);
     expect(disabled("Continue")).toBe(false);
     await fireEvent.press(screen.getByLabelText("Continue"));
-    expect(mockPush).toHaveBeenCalledWith("/networking-profile?from=onboarding");
+    expect(mockPush).toHaveBeenCalledWith("/networking-profile");
     expect(mockApiFetch.mock.calls.map(([path]) => path)).not.toContain(
       "/api/me/onboarding/networking",
     );
+  });
+
+  async function openEditorAndReturn(shared: boolean) {
+    onlyOpen("networking");
+    const api = mockApiFetch.getMockImplementation();
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me/public-profile"
+        ? Promise.resolve({
+            socials: [],
+            cv: null,
+            preview: { socials: [] },
+            directoryVisible: shared && mockPush.mock.calls.length > 0,
+          })
+        : api?.(path, init),
+    );
+    const view = await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Set up my profile"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await view.rerender(<OnboardingJourneyScreen />);
+  }
+  const checked = (label: string) => screen.getByLabelText(label).props.accessibilityState.checked;
+
+  it("goes on by itself when the profile comes back shared", async () => {
+    await openEditorAndReturn(true);
+    await waitFor(() => expect(mockBack).toHaveBeenCalled(), { timeout: 4000 });
+    expect(mockApiFetch).toHaveBeenCalledWith(
+      "/api/me/onboarding/networking",
+      expect.objectContaining({ body: expect.stringContaining("complete") }),
+    );
+  });
+
+  it("comes back unshared with not taking part chosen, and lets it be changed", async () => {
+    await openEditorAndReturn(false);
+    await waitFor(() => expect(checked("Opt out")).toBe(true), { timeout: 4000 });
+    expect(disabled("Continue")).toBe(false);
+    await fireEvent.press(screen.getByLabelText("Set up my profile"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+    expect(checked("Set up my profile")).toBe(true);
   });
 
   it("keeps Continue disabled on food until it is answered", async () => {
@@ -348,7 +432,6 @@ describe("OnboardingJourneyScreen", () => {
 
   it("judges the emails on preferences read after this phone was registered", async () => {
     mockHasPushDevice = true;
-    mockPermission = "undetermined";
     mockLoadPreferences.mockClear();
     mockRegister.mockReset();
     let registered: () => void = () => undefined;
@@ -360,14 +443,76 @@ describe("OnboardingJourneyScreen", () => {
     onlyNotificationsOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(7, { prompt: true }));
+    await waitFor(() => expect(mockAskPermission).toHaveBeenCalledWith({ prompt: true }));
+    await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(7));
     expect(screen.queryByLabelText("Continue")).toBeNull();
     const before = mockLoadPreferences.mock.calls.length;
-    mockPermission = "granted";
     registered();
     expect(await screen.findByLabelText("announcements")).toBeTruthy();
     expect(mockLoadPreferences.mock.calls.length).toBeGreaterThan(before);
     mockRegister.mockResolvedValue(undefined);
+  });
+
+  it("goes on with the emails when the phone never finishes registering (#1965)", async () => {
+    mockHasPushDevice = false;
+    mockRegister.mockReturnValue(new Promise(() => undefined));
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("loading")).toBeTruthy();
+    expect(screen.queryByLabelText("Continue")).toBeNull();
+    expect(await screen.findByLabelText("Continue", {}, { timeout: 6500 })).toBeTruthy();
+    expect(disabled("Retry")).toBe(false);
+    await fireEvent.press(screen.getByLabelText("Retry"));
+    expect(disabled("Retry")).toBe(true);
+  }, 10_000);
+
+  it("goes on when the phone cannot say whether notifications are allowed (#1965)", async () => {
+    mockAskPermission.mockRejectedValue(new Error("no answer"));
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByLabelText("Continue")).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "notifications",
+      () => {
+        mockPreferencesError = new Error("refused");
+      },
+    ],
+    [
+      "rsvp",
+      () => {
+        mockRsvps = { error: new Error("refused"), loading: false };
+      },
+    ],
+  ])("lets a person out of %s when it cannot load and may not be put off (#1965)", async (name, fail) => {
+    fail();
+    if (name === "notifications") mockDeviceSteps = [];
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me/onboarding" && !init?.method
+        ? Promise.resolve({
+            eventKey: "default",
+            revision: 1,
+            steps: [{ ...step(name, "pending"), actions: ["complete"] }],
+          })
+        : Promise.resolve({}),
+    );
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("refused")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Remind me later"));
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("says when the food list could not be read (#1965)", async () => {
+    mockCatalogError = new Error("no food list");
+    onlyOpen("dietary");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("no food list")).toBeTruthy();
   });
 
   it("keeps queue emails on when notifications were refused, whatever else is registered", async () => {
@@ -485,6 +630,46 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText(/contact the organization/)).toBeTruthy();
     expect(screen.queryByLabelText("Change")).toBeNull();
+  });
+
+  it("stays on the activities and says why when their answers are rejected", async () => {
+    const items = [{ activityId: 1, answer: null, locked: false }];
+    const rejected = new ApiError("Changes to this RSVP are closed", 409);
+    mockRsvps = {
+      data: { items },
+      items,
+      draft: { 1: "yes" },
+      changed: true,
+      save: jest.fn().mockRejectedValue(rejected),
+    };
+    onlyOpen("rsvp");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Continue"));
+    const dock = within(await screen.findByTestId("floating-dock"));
+    expect(await dock.findByText(rejected.message)).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/onboarding/rsvp", expect.anything());
+  });
+
+  it.each([
+    ["was already decided on another device", 409],
+    ["was switched off meanwhile (#1965)", 404],
+  ])("moves on when the step %s", async (_, status) => {
+    mockApiFetch.mockImplementation((_path: string, init?: { method?: string }) =>
+      init?.method
+        ? Promise.reject(new ApiError("refused", status))
+        : Promise.resolve({
+            eventKey: "default",
+            revision: 1,
+            steps: [step("mentor_profile", "pending")],
+          }),
+    );
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
   });
 
   it("keeps Continue disabled until every open activity has an answer", async () => {

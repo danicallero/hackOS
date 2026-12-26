@@ -6,6 +6,7 @@ const mockFetchEventStats = jest.fn();
 let mockCapabilities = ["logistics:stats"];
 
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush }),
   useNavigation: () => ({ setOptions: jest.fn() }),
   useScrollToTop: jest.fn(),
@@ -21,13 +22,7 @@ jest.mock("@/components/native-ui", () => {
         { accessibilityRole: "button", accessibilityLabel: label, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
-    InfoRow: ({ label, value }: { label: string; value: string }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        ReactLib.createElement(Native.Text, null, label),
-        ReactLib.createElement(Native.Text, null, value),
-      ),
+    InfoRow: require("./native-ui-mocks").InfoRow,
     Section: ({ title, children }: { title?: string; children: unknown }) =>
       ReactLib.createElement(
         Native.View,
@@ -83,7 +78,10 @@ jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/lib/scan-log-navigation", () => ({
   SCAN_LOG_ROUTES: { account: "/(tabs)/others/scan-log" },
 }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/lib/use-scanner", () => ({
   useScannerSync: () => ({
     errorHistory: [],

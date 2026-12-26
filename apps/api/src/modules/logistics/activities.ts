@@ -6,11 +6,11 @@ import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit } from "../../lib/audit.js";
 import { isImplausiblyFuture } from "../../lib/clock.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
+import { isScannableActivity } from "../../lib/scannable.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { resolveByTicket } from "./accreditation.js";
 import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
 import type { PersonCard } from "./cards.js";
-import { isScannableActivity } from "./scannable.js";
 
 interface ScanResult {
   status: number;

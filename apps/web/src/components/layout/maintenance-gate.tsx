@@ -2,6 +2,7 @@
 
 import { maintenanceBodyKey, pollMaintenance } from "@hackos/shared/maintenance";
 import { useEffect, useSyncExternalStore } from "react";
+import { EmptyArt } from "@/components/common/empty-art";
 import { Progress } from "@/components/ui/progress";
 import { Surface } from "@/components/ui/surface";
 import { API_URL } from "@/lib/env";
@@ -43,9 +44,9 @@ function MaintenanceScreen({ phase }: { phase: string }) {
         as="section"
         padding="spacious"
         aria-labelledby="maintenance-title"
-        className="w-full max-w-lg space-y-4 shadow-floating"
+        className="w-full max-w-lg space-y-4 text-center shadow-floating"
       >
-        <p className="text-primary type-subheading">hackOS</p>
+        <EmptyArt kind="build" className="mx-auto mt-4" />
         <h1 id="maintenance-title" className="type-page-title text-balance">
           {t("maintenanceTitle")}
         </h1>

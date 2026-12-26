@@ -1,8 +1,8 @@
 import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { useCallback, useState } from "react";
-import { Alert } from "react-native";
-import { ActionTile } from "@/components/project-ui";
+import { ActionTile } from "@/components/action-tile";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { alert } from "@/lib/alert";
 import { clipboardModule } from "@/lib/clipboard";
 import { API_URL, EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -36,16 +36,16 @@ export function CopyLinkButton({
     try {
       const clipboard = clipboardModule();
       if (!clipboard) {
-        Alert.alert(t("copyLinkError"));
+        alert(t("copyLinkError"));
         return;
       }
       const copied = await clipboard.setStringAsync(
         `${withoutTrailingSlashes(EVENT_WEBSITE_URL)}/gallery/${projectId}`,
         {},
       );
-      Alert.alert(t(copied ? "copyLinkSuccess" : "copyLinkError"));
+      alert(t(copied ? "copyLinkSuccess" : "copyLinkError"));
     } catch {
-      Alert.alert(t("copyLinkError"));
+      alert(t("copyLinkError"));
     }
   };
   if (visibility.error) {

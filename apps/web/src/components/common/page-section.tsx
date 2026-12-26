@@ -126,7 +126,7 @@ export function PageRow({
   subtitle?: string | null;
   live?: boolean;
   compact?: boolean;
-  /** A `StatusBadge`, in its own left-aligned column. */
+  /** A `StatusBadge`, in its own left-aligned column; under the name on a phone beside `actions`. */
   status?: ReactNode;
   trailing?: ReactNode;
   /** Controls: they sit outside the link, where `trailing` cannot hold one. */
@@ -134,38 +134,53 @@ export function PageRow({
 }) {
   const className = cn(
     "group flex min-w-0 flex-1 items-center gap-3",
+    // A long button goes under the name before it breaks its words.
+    actions && "basis-40",
     compact ? ROW_CLASS.compact : ROW_CLASS.regular,
   );
   const content = (
     <>
       {leading}
-      <span className="min-w-0 flex-1">
-        <span className={cn("block wrap-anywhere", compact ? "text-sm" : "type-row-title")}>
-          {title}
-        </span>
-        {subtitle && (
-          <span
-            className={cn(
-              "line-clamp-2 text-sm wrap-anywhere",
-              live ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {subtitle}
+      <span
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-3",
+          // A phone has no room for the name, the status column and the controls side by side.
+          actions && "max-sm:flex-col max-sm:items-stretch max-sm:gap-0",
+        )}
+      >
+        <span className="min-w-0 flex-1">
+          <span className={cn("block wrap-anywhere", compact ? "text-sm" : "type-row-title")}>
+            {title}
           </span>
+          {subtitle && (
+            <span
+              className={cn(
+                "line-clamp-2 text-sm wrap-anywhere",
+                live ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {subtitle}
+            </span>
+          )}
+        </span>
+        {status && (
+          <RowStatus className={cn("text-sm", actions && "max-sm:w-full")}>{status}</RowStatus>
         )}
       </span>
-      {status && <RowStatus className="text-sm">{status}</RowStatus>}
       {trailing && <span className="shrink-0 text-sm text-muted-foreground">{trailing}</span>}
-      {href && (
+      {href ? (
         <CaretRightIcon
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
         />
+      ) : (
+        // The status column stays level with the rows that open something.
+        status && <span aria-hidden="true" className="size-4 shrink-0" />
       )}
     </>
   );
   return (
-    <div className="list-row flex min-w-0 items-center gap-3">
+    <div className="list-row flex min-w-0 flex-wrap items-center gap-x-3">
       {href ? (
         <Link href={href} className={cn("row-target", className)}>
           {content}
@@ -173,7 +188,11 @@ export function PageRow({
       ) : (
         <div className={className}>{content}</div>
       )}
-      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+      {actions && (
+        <div className={cn("ms-auto flex shrink-0 items-center gap-1", !compact && "py-1.5")}>
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

@@ -12,7 +12,10 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
-jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
+jest.mock("@/lib/api", () => ({
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  ApiError: class extends Error {},
+}));
 jest.mock("@/lib/help-desk", () => ({
   helpMutation: (...args: unknown[]) => mockHelpMutation(...args),
   planDays: () => [],
@@ -93,6 +96,7 @@ jest.mock("@/components/native-ui", () => ({
 }));
 
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
+import { currentError } from "@/lib/error-toast";
 import { renderMobile } from "./render";
 
 const profile = {
@@ -161,6 +165,7 @@ it("puts the choice back when saving fails", async () => {
   await renderMobile(<HelperProfileSection />);
   await act(async () => fireEvent.press(await screen.findByLabelText(OWN)));
   expect(screen.getByLabelText(`${SCOPE}, helpAlertSome`)).toBeTruthy();
+  expect(currentError()?.message).toBe("changesNotSaved");
 });
 
 it("is offered to a company without challenges yet", async () => {

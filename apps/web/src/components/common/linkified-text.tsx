@@ -1,3 +1,5 @@
+import { NewTabNote } from "@/components/ui/new-tab-note";
+
 // Only bare URLs and `[label](url)` links are parsed; no other markdown or HTML is interpreted.
 
 const LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)/g;
@@ -14,6 +16,7 @@ export function LinkifiedText({ text, className }: { text: string; className?: s
     parts.push(
       <a key={key++} href={href} target="_blank" rel="noopener noreferrer" className="underline">
         {mdLabel ?? bareUrl}
+        <NewTabNote />
       </a>,
     );
     lastIndex = index + full.length;

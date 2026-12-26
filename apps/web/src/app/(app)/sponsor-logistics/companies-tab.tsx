@@ -103,7 +103,7 @@ export default function CompaniesTab() {
         <LoadFailure title={t("couldNotLoadEnterprises")} error={error} onRetry={() => refetch()} />
       ) : companies.length === 0 ? (
         <EmptyState
-          art="shop"
+          art="stand"
           title={canManage ? t("noEnterprisesYetTitle") : t("notInAnyEnterprise")}
           description={canManage ? t("createFirstSponsorEnterprise") : undefined}
         />
@@ -146,7 +146,7 @@ export default function CompaniesTab() {
                 ),
               },
             ]}
-            empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
+            empty={{ title: t("noEnterprisesYetTitle"), art: "stand" }}
             filteredEmpty={{ active: query.trim() !== "", onClear: () => setQuery("") }}
           />
         </div>

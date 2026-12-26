@@ -75,4 +75,7 @@ delete are in the row menu; only dietary restrictions, with three languages, ope
 short add label, then icon only) without forcing a second row. Keep filtering
 with the owning manager over the loaded catalog. Catalogs whose values merge
 (universities, degrees, categories) pass `selection` from `useLibraryMerge` and open the
-shared `MergeDialog` ([merging values](../form-libraries.md#merging-values)).
+shared `MergeDialog` ([merging values](../form-libraries.md#merging-values)). The same hook
+reads the [suggested duplicates](../form-libraries.md#suggested-duplicates): put
+`LibraryDuplicates` between the toolbar and the table, and keep the table loading until
+they arrive.
