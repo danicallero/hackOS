@@ -200,7 +200,9 @@ accreditation replays first with its own `assignedAt` (the API bounds it: not in
 the future, not before the previous assignment, at most 72 h old) so the scan's
 timestamp is not "before the assignment". If the badge went to someone else the
 accreditation is refused (409) and the dependent scan is rejected too
-(`badge_owner_mismatch`) instead of crediting the real owner.
+(`badge_owner_mismatch`) instead of crediting the real owner. A repeat the
+operator confirms carries `expectedUserId` too, and so does every door scan
+registered from a person's page (H24).
 
 A scan is inserted in SQLite before any network
 request: `pending -> acknowledged` only after a 2xx response (including an

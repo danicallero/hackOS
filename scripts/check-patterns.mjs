@@ -1464,6 +1464,27 @@ for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/li
     for (const match of source.matchAll(/["']content-type["']:\s*["']application\/json["']/gi))
       violations.push(`${at(match.index)}: own JSON request (use apiMutation or jsonBody)`);
   }
+// docs/DESIGN.md § Event time (H45, H47): the phone's clock only dates what this device did.
+const deviceClockOwners = new Set([
+  "apps/mobile/lib/clock-options.ts",
+  "apps/mobile/components/scan-details.tsx",
+  "apps/mobile/components/scan-log-screen.tsx",
+  "apps/mobile/components/statistics-screen.tsx",
+  "apps/mobile/components/sync-queue-screen.tsx",
+  // Names the months of the picker: no moment is shown.
+  "apps/mobile/components/date-time-field.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/lib"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || deviceClockOwners.has(file))
+      continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/\.toLocale(?:Date|Time)String\(|\bformatDeviceClock\(/g))
+      violations.push(
+        `${file}:${source.slice(0, match.index).split("\n").length}: date in the phone's time zone (use formatEventTime)`,
+      );
+  }
 // `api` adds a key that survives a lost answer; a new one on each press makes the retry run twice.
 for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
   for (const name of readdirSync(root, { recursive: true })) {

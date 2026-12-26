@@ -509,6 +509,7 @@ export function PersonOperationsScreen({
         {
           kind: "presence",
           badgeId: person.badgeId,
+          expectedUserId: person.userId,
           direction,
           scannedAt: scannedAt.toISOString(),
         },

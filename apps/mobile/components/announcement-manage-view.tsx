@@ -19,6 +19,7 @@ import {
   fetchAnnouncement,
   updateAnnouncement,
 } from "@/lib/announcements-admin";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -67,6 +68,7 @@ export function ManageAnnouncementsView() {
   const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t, language } = useLocale();
+  const eventZone = useEventTimeZone();
   const { me } = useMeContext();
   const [editTarget, setEditTarget] = useState<AdminAnnouncement | null>(null);
   const [editError, setEditError] = useState<Error | null>(null);
@@ -227,10 +229,12 @@ export function ManageAnnouncementsView() {
                       <Text
                         style={{ color: colors.secondaryLabel, fontSize: type.caption.fontSize }}
                       >
-                        {new Date(item.created_at).toLocaleDateString(language, {
-                          day: "numeric",
-                          month: "short",
-                        })}
+                        {formatEventTime(
+                          item.created_at,
+                          language,
+                          { day: "numeric", month: "short" },
+                          eventZone,
+                        )}
                       </Text>
                     </View>
                   </ScheduleSwipeRow>
