@@ -74,7 +74,7 @@ not searchable. Rows (`components/diary-person-row.tsx`) are one full-width
 pressable that opens the profile, with the avatar zooming into it on iOS; the trailing star and menu are separate
 siblings so they never also open it. A profile hidden after it was saved keeps
 only the menu (no star). The diary's header owns the status-bar area on both
-platforms; on Android the profile hides the status bar while it is in front.
+platforms; on Android the profile hides the status bar while its photo is open.
 
 Contacts orders the actions Ticket, Help, Search from left to right,
 each in its own circle (`separate`): they do unrelated things. Search is the native `integratedButton` search and toolbar actions stay mounted while searching. Legacy headers use the same
