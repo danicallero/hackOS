@@ -50,7 +50,6 @@ describe("Challenge title (H44)", () => {
         <ChallengeProperties
           challenge={challenge}
           canAdmin={canAdmin}
-          canEditTiming={false}
           canOpenQueue={false}
           onSaved={() => {}}
         />,
@@ -95,47 +94,37 @@ describe("Challenge title (H44)", () => {
   });
 });
 
-describe("Challenge waiting room capacity (H46)", () => {
+describe("What the queue of a challenge decides (H39, H46)", () => {
   const dom = setupReactRoot();
-  const user = userEvent.setup();
-  const render = (shared: boolean, canOpenQueue = true) =>
+  const render = (canOpenQueue: boolean) =>
     act(async () =>
       dom.root.render(
         <ChallengeProperties
           challenge={{
             ...challenge,
+            presentation_seconds: 450,
+            preparation_seconds: 60,
             max_in_waiting_area: 3,
-            queue: { id: 8, name: "Harbour", shared },
+            queue: { id: 8, name: "Harbour", shared: false },
           }}
           canAdmin
-          canEditTiming={false}
           canOpenQueue={canOpenQueue}
           onSaved={() => {}}
         />,
       ),
     );
-  const trigger = () =>
-    dom.container.querySelector<HTMLButtonElement>("button[aria-label^='waitingRoomCapacity:']");
-  const link = () => dom.container.querySelector("a[href='/queue/queues/8']");
+  const row = (label: string) =>
+    [...dom.container.querySelectorAll("dt")].find((term) => term.textContent?.startsWith(label))
+      ?.nextElementSibling;
 
-  beforeEach(() => vi.clearAllMocks());
-
-  it("saves a new value, 0 included, while the challenge has its own queue", async () => {
-    await render(false);
-    expect(link()).toBeNull();
-    await act(async () => user.click(trigger()!));
-    const input = dom.container.querySelector("input")!;
-    await act(async () => user.clear(input));
-    await act(async () => user.type(input, "0{Enter}"));
-    expect(api.patch).toHaveBeenLastCalledWith("/api/challenges/5", { maxInWaitingArea: 0 });
-  });
-
-  it("shows a shared queue's value and sends to the queue to change it", async () => {
+  it("is shown here and changed on the queue", async () => {
     await render(true);
-    expect(trigger()).toBeNull();
-    expect(link()?.textContent).toBe("waitingCapacityChangeInQueue");
-    expect(link()?.parentElement?.textContent).toContain("3");
-    await render(true, false);
-    expect(link()).toBeNull();
+    expect(row("waitingRoomCapacity")?.textContent).toBe("3");
+    for (const label of ["presentationTime", "preparationTime", "waitingRoomCapacity"])
+      expect(row(label)?.querySelector("button, input"), label).toBeNull();
+    expect(row("columnQueue")?.querySelector("a")?.getAttribute("href")).toBe("/queue/queues/8");
+    await render(false);
+    expect(row("columnQueue")?.textContent).toBe("Harbour");
+    expect(row("columnQueue")?.querySelector("a")).toBeNull();
   });
 });

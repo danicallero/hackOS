@@ -110,7 +110,6 @@ function asQuestions(value: Question[] | null): Question[] {
 export function EditCard({
   challenge,
   canAdmin,
-  canEditTiming,
   canOpenQueue,
   showJudgingRecord,
   onSaved,
@@ -125,7 +124,6 @@ export function EditCard({
     menuItems: React.ReactNode;
   }) => React.ReactNode;
   canAdmin: boolean;
-  canEditTiming: boolean;
   canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
@@ -291,7 +289,6 @@ export function EditCard({
           <ChallengeProperties
             challenge={challenge}
             canAdmin={canAdmin}
-            canEditTiming={canEditTiming}
             canOpenQueue={canOpenQueue}
             onSaved={onSaved}
           />

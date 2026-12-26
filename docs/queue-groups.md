@@ -18,7 +18,7 @@ from which queue it serves.
 > `/queue/rooms`), and — only when that enterprise runs exactly one queue —
 > the server wires the room to serve it automatically. An enterprise running
 > several queues gets no automatic link; which of its pooled rooms serves
-> which queue is decided per-queue from that queue's own page (Judging queues
+> which queue is decided per-queue from that queue's own page (Queues
 > → a queue → Rooms), by admins and the enterprise's own reps alike. A room
 > can be pooled into an enterprise while serving none of its queues — the
 > enterprise may hold more rooms than it currently needs.
@@ -130,7 +130,7 @@ that may have to be rolled back to (#2045).
 ## Invariants enforced in the database
 
 1. **A group never spans enterprises.** Every member challenge's owning
-   enterprise (`challenges.author → sponsors.enterprise_id`) must equal
+   enterprise (`challenges.enterprise_id`) must equal
    `queue_groups.enterprise_id`. A plain FK cannot express that cross-table
    equality, so it is a deferrable `CONSTRAINT TRIGGER`
    (`queue_group_enterprise_guard`) on inserts/updates of
@@ -141,7 +141,7 @@ that may have to be rolled back to (#2045).
    and its first member row are legitimately written by a single statement
    (the backfill below), which a `BEFORE` trigger's snapshot would not see.
 
-   Re-pointing `challenges.author` at a sponsor of another enterprise would
+   Moving a challenge to another enterprise would
    break the same invariant from the other side; there is no product surface
    for that today, so it is deliberately not guarded.
 
@@ -290,7 +290,7 @@ first call on the figures are those of the draw, because the places can no longe
 The same answer has `plan`, before and after the draw and until the first call
 (`queue/queue-plan.ts`). It uses the estimate of the judging desk (H39), so it follows
 every change of rooms or times. It only warns: queues can always be generated. The web
-does not read it: the **Judging queues** tab works out the same from [the plan](#the-plan).
+does not read it: the **Queues** tab works out the same from [the plan](#the-plan).
 
 | Question | Answer |
 |---|---|
@@ -306,7 +306,7 @@ and few teams to the others. Run it when you change a weight.
 
 ### The plan
 
-The **Judging queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+The **Queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
 `GET /api/queue/planner` (`queue/planner.ts`). It opens on the event; **Plan** turns the
 fields on, and `hasPlan` says when what is on screen differs from the event. The menu of each
 queue sends only ids, so it never writes a planned value. Without `queue:admin` the tab is
@@ -558,7 +558,7 @@ Room → **enterprise** pooling lives on `/queue/rooms` (admin-only, `queue:admi
 — a venue-planning decision, not a judging one. Room → **queue** linking
 (routing an enterprise's pooled rooms to its specific queues, including
 **unlinking** a room an enterprise would rather leave idle) stays queue-side,
-on a queue's own page (Judging queues → a queue → Rooms), reachable by both
+on a queue's own page (Queues → a queue → Rooms), reachable by both
 `queue:admin` and the enterprise's own reps.
 
 ## Presentation and preparation times
@@ -569,7 +569,8 @@ challenges, 8 and 2 minutes by default. `queue_group_timing()` holds that rule:
 `GET /api/queue/groups` (`presentationSeconds`, `preparationSeconds`), the room
 pace and the challenge all return its result, and the web only shows it. The
 queue page edits them for a queue with one challenge; for a shared queue it
-shows them and edits each challenge in its row.
+shows them and edits each challenge in its row. The judging desk and the challenge
+page show the same values and link to the queue.
 
 ## Queue generation and bulk work
 

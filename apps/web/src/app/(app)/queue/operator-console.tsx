@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { LaneGrid, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { MoreMenu } from "@/components/common/more-menu";
+import { PageRow, RowList } from "@/components/common/page-section";
 import { useManualCall } from "@/components/common/use-manual-call";
 import { useRoomSwitch } from "@/components/queue/room-switch";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
 import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { operatorRowsForRooms, queuedTeams, sortOperatorRows } from "./operator-console-model";
 
 type OperatorAction =
@@ -133,6 +135,44 @@ export function QueueOperatorConsole({
     { id: "queue", label: t("judgingQueue"), value: queuedTeams(rooms) },
   ];
 
+  const board = (shown: RoomView[]) => {
+    const lanes = shown.filter((room) => room.has_called);
+    const lines = shown.filter((room) => !room.has_called);
+    const switching = (room: RoomView) => ({
+      switching: busyRoomId === room.room.id,
+      onSwitch: switchRoom,
+    });
+    return (
+      <>
+        {lanes.length > 0 && (
+          <LaneGrid className="pt-2 md:grid-cols-2 xl:grid-cols-3">
+            {lanes.map((room) => (
+              <RoomLane
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+                {...switching(room)}
+              />
+            ))}
+          </LaneGrid>
+        )}
+        {lines.length > 0 && (
+          <div className={cn(lanes.length > 0 && "mt-(--space-within-section) border-t")}>
+            <RowList>
+              {lines.map((room) => (
+                <RoomLine key={room.room.id} room={room} {...switching(room)} />
+              ))}
+            </RowList>
+          </div>
+        )}
+      </>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-(--space-within-section)">
       <LiveBar connected={connected} hasConnected={hasConnected} action={toolbar}>
@@ -158,21 +198,7 @@ export function QueueOperatorConsole({
       {above}
       {activeRooms.length > 0 && (
         <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          <LaneGrid className="pt-2 md:grid-cols-2 xl:grid-cols-3">
-            {activeRooms.map((room) => (
-              <RoomLane
-                key={room.room.id}
-                room={room}
-                matchingEntryIds={matchingEntryIds}
-                canOperate={canOperate}
-                busy={busy}
-                switching={busyRoomId === room.room.id}
-                onSwitch={switchRoom}
-                onAction={runAction}
-                t={t}
-              />
-            ))}
-          </LaneGrid>
+          {board(activeRooms)}
         </LaneSection>
       )}
       {pausedRooms.length > 0 && (
@@ -186,26 +212,66 @@ export function QueueOperatorConsole({
             </LinkButton>
           }
         >
-          <LaneGrid className="pt-2 md:grid-cols-2 xl:grid-cols-3">
-            {pausedRooms.map((room) => (
-              <RoomLane
-                key={room.room.id}
-                room={room}
-                matchingEntryIds={matchingEntryIds}
-                canOperate={canOperate}
-                busy={busy}
-                switching={busyRoomId === room.room.id}
-                onSwitch={switchRoom}
-                onAction={runAction}
-                t={t}
-              />
-            ))}
-          </LaneGrid>
+          {board(pausedRooms)}
         </LaneSection>
       )}
       {manualCall.question}
       {question}
     </div>
+  );
+}
+
+type RoomSwitching = {
+  switching: boolean;
+  onSwitch: (room: { id: number; name: string }, isPaused: boolean) => void;
+};
+
+function useRoomTexts({ room, challenge }: RoomView) {
+  const { language } = useLocale();
+  return {
+    name: resolveRoom(room, language).name,
+    queueName: textForDisplay(challenge?.title ?? "", language),
+  };
+}
+
+/** Whoever sees the rooms may do it: judges too, unlike the actions on a team. */
+function RoomSwitchButton({ room, switching, onSwitch }: { room: RoomView } & RoomSwitching) {
+  const { t } = useLocale();
+  const { name } = useRoomTexts(room);
+  const paused = Boolean(room.state?.is_paused);
+  return (
+    <Button
+      variant="outline"
+      size="xs"
+      className="shrink-0"
+      loading={switching}
+      onClick={() => onSwitch({ id: room.room.id, name }, paused)}
+    >
+      {t(paused ? "resumeRoom" : "pauseRoom")}
+    </Button>
+  );
+}
+
+/** H29: a room that has not called anybody yet has nothing at its door to show. */
+function RoomLine({ room, ...switching }: { room: RoomView } & RoomSwitching) {
+  const { t } = useLocale();
+  const { name, queueName } = useRoomTexts(room);
+  return (
+    <section data-room={room.room.id} aria-label={name}>
+      <PageRow
+        href={null}
+        title={name}
+        subtitle={queueName}
+        trailing={
+          room.next.length > 0 && (
+            <span className="tabular-nums">
+              {t("judgingPlanTeams", { count: room.next.length })}
+            </span>
+          )
+        }
+        actions={<RoomSwitchButton room={room} {...switching} />}
+      />
+    </section>
   );
 }
 
@@ -215,26 +281,22 @@ function RoomLane({
   matchingEntryIds,
   canOperate,
   busy,
-  switching,
-  onSwitch,
   onAction,
   t,
+  ...switching
 }: {
   room: RoomView;
   matchingEntryIds: Set<number>;
   canOperate: boolean;
   busy: string | null;
-  switching: boolean;
-  onSwitch: (room: { id: number; name: string }, isPaused: boolean) => void;
   onAction: (entry: QueueEntry, action: OperatorAction, roomId?: number) => Promise<void>;
   t: Translate;
-}) {
-  const { language } = useLocale();
-  const { name } = resolveRoom(room.room, language);
+} & RoomSwitching) {
+  const { name, queueName: ownName } = useRoomTexts(room);
   const paused = Boolean(room.state?.is_paused);
   const called = room.called.filter((entry) => matchingEntryIds.has(entry.id));
   const queued = room.next.filter((entry) => matchingEntryIds.has(entry.id));
-  const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
+  const queueName = ownName || t("challengeFallback");
 
   return (
     <section data-slot="lane" data-room={room.room.id} aria-label={name}>
@@ -248,16 +310,7 @@ function RoomLane({
               {queueName}
             </p>
           </div>
-          {/* Whoever sees the rooms may do it: judges too, unlike the actions on a team. */}
-          <Button
-            variant="outline"
-            size="xs"
-            className="shrink-0"
-            loading={switching}
-            onClick={() => onSwitch({ id: room.room.id, name }, paused)}
-          >
-            {t(paused ? "resumeRoom" : "pauseRoom")}
-          </Button>
+          <RoomSwitchButton room={room} {...switching} />
         </div>
         <LaneSection
           title={t("judgingAtDoor")}
