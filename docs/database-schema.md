@@ -1,68 +1,606 @@
-# Database schema
+# Database
 
-[`apps/api/db/schema.dbml`](../apps/api/db/schema.dbml) is the generated,
-human-facing ERD for the current public PostgreSQL schema. Paste it into
-[dbdiagram.io](https://dbdiagram.io/) to inspect tables and relationships.
+Where each thing is stored, and which table is the truth when two of them say
+the same. Columns, types and foreign keys are not repeated here: they are in
+[`schema.dbml`](../apps/api/db/schema.dbml), generated from the database (paste
+it into [dbdiagram.io](https://dbdiagram.io/)). Triggers, functions, checks and
+indexes are only in the [migrations](../apps/api/db/migrations/). To change
+anything, read [Changing the schema](./schema-changes.md).
 
-[`apps/api/db/migrations/0001_hackos_baseline.sql`](../apps/api/db/migrations/0001_hackos_baseline.sql)
-is the executable, consolidated starting database. It is organized into
-product-domain sections and includes the final DDL, database functions,
-triggers, indexes, constraints, extensions, and required default configuration
-and role seeds. It does not contain staging or application data.
+`pnpm check:docs` fails when a table or view is missing from this page or no
+longer exists.
 
-## Relational model
+**Areas:** [people and access](#people-and-access),
+[editions and settings](#editions-and-settings),
+[invitations](#invitations), [applications](#applications),
+[companies and sponsors](#companies-and-sponsors),
+[projects](#projects), [challenges and judging](#challenges-and-judging),
+[schedule and attendance](#schedule-and-attendance),
+[badges, tickets and wallet](#badges-tickets-and-wallet),
+[certificates](#certificates), [help desk](#help-desk),
+[notifications](#notifications), [Live Activities](#live-activities),
+[catalogs and translations](#catalogs-and-translations),
+[account removal and audit](#account-removal-and-audit).
 
-| Area | Core relationships and boundaries |
-| --- | --- |
-| Editions | `editions` (`event_key` PK, name, dates, `draft`/`active`/`closed`, settings snapshot) is the catalog; `event_config.event_key` is the current edition. Every edition-owned root table carries `event_key` (FK, default `current_edition()`), children inherit it through their FK, and a trigger keeps closed editions read-only. `edition_participation` derives the editions a person took part in ([`multi-edition-plan.md`](./multi-edition-plan.md)). |
-| Identity and authorization | `users` have many `user_roles`, one per role and edition (`event_key`; `NULL` only for protected global roles such as `system:superadmin`); `roles` have tri-state `role_capabilities`, grants and seed defaults, and are global. Sessions/accounts/verifications belong to a user. |
-| Applications | An `application` owns immutable `application_form_versions`; each `application_response` belongs to a user and version. Reviews and role grants derive from responses. `application_responses.return_on_send` marks an unsent rejection as reject-and-return; `application_response_rejections` keeps the rejections a response went through before it came back as a draft, so the re-review shows them (H13, H14). `application_duplicate_cases` records reviewer dismissals and merge or removal proposals for pairs of responses that look like one person ([`duplicate-applications.md`](./duplicate-applications.md)). |
-| Sponsors and challenges | An `enterprise` has sponsors, challenges, judge rosters and queue groups. A queue group cannot cross enterprise boundaries. |
-| Projects and judging | `repos` hold native projects (draft answers, submission status); `submissions` is the team roster, `project_challenges` the intended challenges, `project_form_versions`/`project_submission_versions` the form and submitted snapshots and `project_files` private uploads. Queue entries are unique per repo/challenge and connect to rooms, history, judging sessions and reviews. Rooms use their numeric primary key as the stable internal identifier; their editable human-facing fields are name and location, both per language. `room_queue_state.is_paused` is the only record of whether a room is paused: the `status` the API returns is derived from it (H35). |
-| Event operations | Tickets, badges, wallet passes, check-ins, time logs, meals and activities connect to the participant or the anonymous-retention boundary. Edition-scoped `activity_rsvps` distinguish yes, no, unsure and unanswered. `activity_rsvp_settings` retain each edition's offer and cutoff; `onboarding_step_states` retain each person's resumable decisions. The `event_attendance_kinds` view derives participant-first attendance classification for every edition from the per-edition `user_roles`. Tickets are one per person and edition; `users.badge_event_key` records the edition of the current badge assignment and `badge_id_history` the edition of each released badge; scanner revocations apply to the edition they were made in. Mentor publication uses `mentor_profiles`, independently of networking consent. |
-| Content and communication | Schedule, announcements, recipients, notification preferences, push tokens and durable outbox rows are isolated from operational writes. |
-| Public profile | `user_public_profiles` is 1:1 with `users`: opt-in visibility to people who scan the person, display preferences and short free text (#934, [`directory.md`](./directory.md)). |
-| Help desk | `help_topics` is the shared knowledge catalog (unique `name_key`). `helper_profiles` (one per person and edition) records publication; `helper_topics`, `helper_profile_challenges` (challenges the helper is alerted about; none = all) and `helper_availability` hold knowledge, challenge limits and dated intervals. `help_requests` (individual or team via `repo_id`, one active per team/person) carry topics, `other`, optional `challenge_id`, `prefer_sponsor`, routing outcome and the single claim; `helpdesk_open_windows` holds the opening hours for new requests (no rows = always open); `help_request_recipients` records each routed helper once (H61-H67, [`help-desk.md`](./help-desk.md)). |
-| Event diary | `diary_entries` belong to one owner and point at exactly one person (`target_user_id`) or enterprise, unique per (owner, target, edition), with the owner's favorite flag and private note. `sponsor_stand_tags` map unique NFC UIDs and `STAND-…` QR tokens to an enterprise, and `enterprises.kind` (`sponsor`/`collaborator`) is a filter label and `enterprises.position` orders enterprises inside one `priority`, and `enterprises.stand_scannable` is the staff decision that attendees can collect it (#935, [`diary.md`](./diary.md)). |
-| Privacy, audit and reporting | Account-removal state, anonymous participants (with the editions they took part in, `anonymous_participant_editions`), revoked scanner credentials, `audit_log`, idempotency keys and statistics ACLs provide the durable control plane. |
+## Names that mislead
 
-The generated ERD contains tables, views, enums, primary/unique constraints and
-foreign keys. The SQL baseline also contains check constraints, functions,
-triggers and indexes that do not fit in DBML.
+| The table | Is really |
+|---|---|
+| `repos` | A **project**. GitHub is in `github_repo_links` |
+| `submissions` | The **team**: who is in a project, invited or active. Not what was submitted |
+| `project_submission_versions` | What was submitted, frozen each time |
+| `sponsors` | One **person** representing a company. The company is `enterprises` |
+| `challenges.author` | A `sponsors` row, never a user. The company is one step further |
+| `attempt_review` | The judges' evaluation of one `queue_entries` row |
+| `activities` | The scannable side of a `schedule` item. The programme is `schedule` |
+| `sponsor_activities` | A company's talk, with or without a place in the programme |
+| `email_verification_tokens` | Invitations and place confirmations. Email verification itself is Better Auth's `verifications` |
+| `helper_profiles`, `mentor_profiles` | Two separate "published" switches, see [help desk](#help-desk) |
 
-`challenges.mandatory` enrolls every project regardless of manual challenge
-selection. Its database comment and generated ERD describe the native project
-model; migration `0708_challenge_mandatory_comment.sql` updates the historical
-comment without changing enrollment behavior (#1005).
+## Where is…?
 
-## New database and future migrations
+| Question | The truth | Do not use |
+|---|---|---|
+| What may this person do? | View `user_effective_capabilities` | A role name, or `role_capabilities` on its own |
+| May they enter the event? | View `user_event_access` | Having a row in `tickets`: it stays when access is lost |
+| Are they a participant, mentor, sponsor or staff? | View `event_attendance_kinds` | The first role found |
+| Which edition is running? | `event_config.event_key` | `editions.status`: several can be `active` |
+| Event name and dates | `event_config` for the current edition, `editions` for the others | |
+| Diet, shirt size, national ID | `users` | The application answers |
+| University | The newest application answer (`lib/user-university.ts`) | `users`: it has no such column |
+| What did they answer? | `application_responses.responses`, read with its own form version | The current form in `applications` |
+| Who has a badge now? | `users.badge_id` with `users.badge_event_key` | `badge_id_history`: released badges only |
+| Who is accredited? | `check_in_logs` | `time_logs` |
+| Who is inside? | The latest `time_logs` row of each person | `check_in_logs` |
+| Who ate, or attended a talk? | `activity_logs` | `activity_rsvps`: that is what they said they would do |
+| Who is in a team? | `submissions` with `status = 'active'` | `repos.created_by` |
+| Which challenges does a project enter? | `project_challenges` | `queue_entries`: it only exists once queues are generated |
+| Where is a project in the queue? | `queue_entries.status`; the number people see comes from `queue/positions.ts` | `position` (a sort key) or `queue_history` |
+| Is a room paused? | `room_queue_state.is_paused` | `rooms.status`: unused, dropped in the next release (#2045). The `status` the API returns comes from `is_paused` |
+| How many teams wait at a door? | `room_queue_groups.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The columns of the same name in `challenges` and `room_queue_state`: unused, dropped in the next release (#2045) |
+| Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
+| Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
+| Which company holds a slot? | `schedule.claimed_enterprise_id` | `schedule_enterprises`: companies shown on the item |
+| Did a message arrive? | `notification_outbox` | `announcements` |
+| Who changed this? | `audit_log` | |
 
-On an empty database, run:
+## Rules that surprise
 
-```sh
-pnpm migrate
-pnpm schema:check
+**Editions.** Most event data has an `event_key`. Its default is
+`current_edition()`, which returns the edition asked for in the `X-Edition`
+header, or the current one. Workers and a `psql` session have no header, so
+they always get the current one.
+
+- An insert that leaves out `event_key` is right; a list that forgets
+  `event_key = current_edition()` mixes years.
+- Rows with a parent copy its edition: the `edition_inherit_from_parent`
+  trigger (`challenge_inherit_edition` for challenges) replaces whatever the
+  insert said.
+- Tables without `event_key` get the edition from their parent. Reach it with a
+  join.
+- The settings tables with a single row (`id = 1`) describe the current edition
+  only, whichever edition is being viewed.
+
+**Closed editions refuse writes.** The `edition_write_guard` trigger raises
+`HKE01`, which the API answers as 409. It protects the tables that have an
+`event_key` and carry the trigger. Children without the column
+(`application_responses`, `submissions`, `queue_history`, `activity_logs`…)
+rely on the API check alone, so do not write to them by hand. More in
+[editions](./multi-edition-plan.md#3-authorization-and-closed-editions).
+
+**Accounts being removed refuse writes.** `h54_require_active_user_reference`
+runs on most columns that point at a person. It rejects a new reference to an
+account that is not `active`. Clearing the reference is always allowed, and so
+is recording the exit of someone still inside.
+
+**Triggers that write for you**
+
+| When | The database also |
+|---|---|
+| A challenge is inserted | Creates its queue: one `queue_groups` and one `queue_group_challenges` row |
+| The last challenge leaves a queue group | Deletes the group |
+| `event_config` is saved | Creates the edition if it is new, and copies name and dates to `editions` |
+| `users.badge_id` changes | Sets or clears `badge_assigned_at` and `badge_event_key` |
+| `users.email` changes | Keeps the old and new address in `user_email_history` |
+| A role, its access or an account changes | Revokes "accepted spot" certificates of people left without access |
+| A certificate is revoked | Deletes its stored PDF |
+| A role is given automatically | Skips it if someone took it away by hand (`user_role_removals`). Giving it by hand clears that |
+| A room moves to another queue | Clears the room's own waiting limit |
+| A protected role is assigned | Clears `user_roles.event_key`: it applies to every edition |
+| A decision is recorded but not sent | Files the response in the form's active wave |
+
+**Deleting.** Only `roles` has soft delete (`deleted_at`); every read must skip
+those rows. Invitation links and certificates are revoked, wallet passes are
+voided and a deleted programme item leaves its `activities` row as `archived`.
+Everything else is really deleted.
+
+**Texts in three languages.** A column such as `title_i18n` holds the
+translations. The plain `title` beside it is a fallback for older clients and
+exports. Write both through the API helpers, never one alone.
+
+- `challenges`, `enterprises`, `rooms`, `event_config` and `schedule.location`:
+  the plain text is the first one written, in the order en, es, gl.
+- `schedule`, `sponsor_activities` and `activities`: the plain title and
+  description are in `primary_language`.
+
+**Copies kept in step by the API.** Edit the first one; the second follows.
+
+| Truth | Copy |
+|---|---|
+| `schedule` title, description, type, scanning | `activities` |
+| `schedule` content while a company's talk is placed in it | `sponsor_activities` |
+| `event_config` name and dates | `editions`, by trigger |
+| `applications.template` when a form is saved | `application_form_versions`, never changed afterwards |
+
+**Synthetic accounts.** `is_test_account` marks the accounts and projects used
+for app store review. Ordinary reads must leave them out
+([reviewer fixtures](./reviewer-fixtures.md)).
+
+## People and access
+
+```mermaid
+erDiagram
+  users ||--o{ user_roles : holds
+  roles ||--o{ user_roles : "is given as"
+  roles ||--o{ role_capabilities : allows
+  roles ||--o{ role_grant_rules : "is given by"
+  users ||--o| user_public_profiles : shares
+  users ||--o{ sessions : "signs in"
+  users ||--o{ diary_entries : saves
 ```
 
-The resulting ledger contains the baseline plus any forward migrations in
-`apps/api/db/migrations/` (for example, `0405_remove_room_slug.sql`). The
-runner validates every applied filename and SHA-256 checksum before later work
-runs. The baseline is immutable once deployed; all later schema changes are
-new, forward-only `NNNN_name.sql` files in `apps/api/db/migrations/`.
+| Table | One row is | Written by |
+|---|---|---|
+| `users` | An account, for every edition: identity, diet, shirt size, badge held now, removal state. `notes` is for staff only | Better Auth at sign-up; account, applications, logistics |
+| `accounts` | A sign-in method of a person. Holds the password hash | Better Auth; invitations |
+| `sessions` | A signed-in device | Better Auth |
+| `verifications` | A pending email check or password reset | Better Auth |
+| `roles` | A role, for every edition. `position` orders them and `event_access` lets its holders in. Find a default one by `seed_key`, never by name: names can change | identity |
+| `role_capabilities` | What a role says about one capability: allow, deny or inherit. The highest role that says something wins | identity |
+| `user_roles` | A role held by a person in one edition; `event_key` is empty only for protected roles. `source` says why they have it | access, applications, invitations |
+| `user_role_removals` | A role taken away from a person by hand in one edition, so automatic grants do not give it back | identity |
+| `role_grant_rules` | An automatic grant or removal: on linking or unlinking a company, or on receiving another role | identity |
+| `role_seed_defaults` | What a default role allows out of the box, to restore it | Migrations only |
+| `user_public_profiles` | The networking profile. No row means not visible | directory, onboarding, help desk |
+| `diary_entries` | A person or a company saved by someone, with their private note | diary |
+| `content_reports` | A report about a project or a profile. The content is read live, never copied | reports |
+| `onboarding_step_states` | What a person decided at one onboarding step, per edition | onboarding |
 
-`pnpm --filter @hackos/api test` rebuilds an empty database from the active
-migration directory and compares its generated DBML byte-for-byte with the
-checked-in ERD. The root-level `test/migrations.test.ts` suite uses its own temporary database for the
-concurrent migration and checksum checks. `pnpm schema:check` performs the same comparison against the
-configured database.
+| View | Answers |
+|---|---|
+| `user_effective_capabilities` | What each person may do in the edition in scope |
+| `user_event_access` | Who may enter in the edition in scope |
+| `user_effective_role_name` | The role shown next to a name: the highest visible one |
+| `event_attendance_kinds` | Participant, mentor, sponsor or staff, per edition. Participant wins. It still finds the Participant and Mentor roles by name, so a renamed one counts as staff |
+| `edition_participation` | Which editions a person took part in, by role, application or company |
 
-## Staging reset and deployment
+Deep dives: [access](./api/access.md), [identity](./api/identity.md),
+[public profile](./directory.md), [diary](./diary.md),
+[onboarding](./onboarding.md).
 
-This repository intentionally has a new migration lineage. Do not deploy it
-against a database with the retired `_migrations` ledger. For each staging
-database, drop and recreate the database, deploy this revision, then run
-`pnpm migrate` followed by `pnpm schema:check`.
+## Editions and settings
 
-The retired pre-production SQL files remain under
-[`apps/api/db/migration-history/`](../apps/api/db/migration-history/) for
-traceability only; the runner never reads that directory.
+```mermaid
+erDiagram
+  event_config ||--|| editions : "points at the current"
+  editions ||--o{ applications : has
+  editions ||--o{ enterprises : has
+  editions ||--o{ schedule : has
+  editions ||--o{ repos : has
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `editions` | One year of the event: `draft`, `active` or `closed` | editions; trigger on `event_config` |
+| `event_config` | The only row: which edition is current, and its dates, venue, Wi-Fi, pass and project rules | event, editions, onboarding, TV, help desk |
+
+- **Changing edition keeps most settings.** Activating another edition saves
+  the old `event_config` in `editions.settings_snapshot`, without the Wi-Fi
+  password. Only dates, project phases and onboarding are replaced. Venue, team
+  size, pass fields and the rest stay as they were, so review them.
+- The other single-row tables are not saved: `queue_settings`,
+  `wallet_settings`, `certificate_settings`, `live_activity_settings`,
+  `notification_automation_settings` and `sponsor_faq`.
+- View `project_eligibility` uses the current team size for projects of any
+  edition.
+
+Deep dives: [editions](./multi-edition-plan.md),
+[event settings](./event-config-wallet.md).
+
+## Invitations
+
+```mermaid
+erDiagram
+  user_invite_links ||--o{ user_invite_link_redemptions : "is used in"
+  enterprises ||--o{ user_invite_links : "invites with"
+  enterprises ||--o{ email_verification_tokens : "invites with"
+  users ||--o{ email_verification_tokens : receives
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `email_verification_tokens` | A one-use link sent by email. `type` says which: account or company invitation, place confirmation, removal of an unverified account | account, applications, account removal |
+| `user_invite_links` | A reusable invitation link, for staff, sponsors or participants, with the roles it gives | identity, sponsors |
+| `user_invite_link_redemptions` | One use of that link | identity |
+| `enterprise_invite_links` | An older company link. No new ones are created, but the old ones still work | identity |
+| `enterprise_invite_link_redemptions` | One use of an older link | identity |
+
+## Applications
+
+```mermaid
+erDiagram
+  applications ||--o{ application_form_versions : "is frozen in"
+  applications ||--o{ application_responses : receives
+  application_form_versions ||--o{ application_responses : "was answered with"
+  users ||--o{ application_responses : sends
+  application_responses ||--o{ applicant_reviews : "is scored in"
+  applications ||--o{ application_grants_roles : gives
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `applications` | A **form** of one edition, as organizers edit it now. Not a person's application | applications |
+| `application_form_versions` | The form as it was at one save. A trigger refuses any update | applications |
+| `application_responses` | A person's application: answers, status and decision | applications |
+| `applicant_reviews` | One reviewer's score of a response | applications |
+| `application_response_rejections` | A rejection the response went through before being returned as a draft | applications |
+| `application_grants_roles` | A role the form gives when a place is confirmed | applications |
+| `application_late_grants` | Leave for one person to apply out of time. Used up on submitting | applications |
+| `application_duplicate_cases` | A decision about two responses that look like one person | applications |
+
+- `accepted_internal`, `rejected_internal` and `waitlist_internal` are decisions
+  **not sent yet**. The applicant still sees "in review".
+- Diet is taken out of the answers on submitting and kept in `users`. Shirt size
+  and national ID are also written to `users`, and those are the ones to use.
+- Confirming gives the roles and the ticket. Returning or declining takes the
+  roles back.
+
+Deep dives: [applications](./api/applications.md),
+[duplicates](./duplicate-applications.md).
+
+## Companies and sponsors
+
+```mermaid
+erDiagram
+  enterprises ||--o{ sponsors : "is represented by"
+  users |o--o{ sponsors : represents
+  enterprises ||--o{ enterprise_judges : "judges with"
+  sponsors ||--o{ challenges : "stands behind"
+  enterprises ||--o{ sponsor_activities : prepares
+  schedule |o--o| sponsor_activities : shows
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `enterprises` | A company in one edition. Next year it is a new row | sponsors |
+| `sponsors` | A representative. `user_id` can be empty: a company without people still needs a row for its challenges to point at | sponsors, invitations, challenges |
+| `enterprise_judges` | A judge who does not represent the company | sponsors |
+| `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
+| `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
+| `sponsor_activity_versions` | A copy of the talk after each change. No screen shows it | sponsors, logistics |
+| `sponsor_slot_settings` | How many slots each company may take in an edition | sponsors |
+| `sponsor_merch` | Something the company brings to the tote bag or the stand | sponsors |
+| `sponsor_merch_versions` | A copy after each change. It outlives the item, to restore it | sponsors |
+| `sponsor_page_instructions` | Text, due date and sharing of one planning page, per edition | sponsors |
+| `sponsor_faq` | The only row: questions and answers for sponsors | sponsors |
+
+- **Who can judge for a company:** view `enterprise_judge_links`, which joins
+  representatives and extra judges. `enterprise_judges` alone misses the
+  representatives.
+- A company's own slot limit is `enterprises.slot_claim_limit`; empty means the
+  edition's limit.
+
+| View | Answers |
+|---|---|
+| `enterprise_judge_links` | Everyone who may judge for each company, and whether they represent it |
+
+Deep dives: [sponsors](./sponsors.md), [sponsor planning](./sponsor-planning.md).
+
+## Projects
+
+```mermaid
+erDiagram
+  repos ||--o{ submissions : "has as team"
+  users ||--o{ submissions : "belongs through"
+  repos ||--o{ project_challenges : enters
+  challenges ||--o{ project_challenges : "is entered by"
+  repos ||--o{ project_submission_versions : "is frozen in"
+  project_form_versions ||--o{ project_submission_versions : "was answered with"
+  repos ||--o{ project_files : uploads
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `repos` | A project, draft or submitted, with its working answers | projects |
+| `submissions` | A person in a team: `invited`, `active` or `declined` | projects |
+| `project_challenges` | A project's intention to enter a challenge | projects |
+| `project_form_versions` | A saved project form. The newest one is in use, in every edition | projects |
+| `project_submission_versions` | The project, team and challenges at the moment of submitting. The gallery shows the last one | projects |
+| `project_files` | A file uploaded to a project | projects |
+| `project_edit_requests` | Nothing: unused, dropped in the next release (#2045) | Nobody |
+| `github_accounts` | The GitHub account of a person | github |
+| `github_user_installations` | A GitHub App installation that person controls | github |
+| `github_repo_links` | The repository linked to a project, one each | github |
+| `github_commits` | A commit seen in that repository | github |
+| `github_pull_requests` | A pull request seen in that repository | github |
+
+| View | Answers |
+|---|---|
+| `project_eligibility` | Whether a project can be judged: submitted, not excluded, and within the team size |
+
+Deep dives: [projects](./projects.md), [GitHub activity](./github-activity.md).
+
+## Challenges and judging
+
+```mermaid
+erDiagram
+  queue_groups ||--o{ queue_group_challenges : joins
+  challenges ||--o| queue_group_challenges : "is judged in"
+  challenges ||--o{ queue_entries : "is queued in"
+  repos ||--o{ queue_entries : waits
+  rooms ||--o| room_queue_groups : serves
+  queue_groups ||--o{ room_queue_groups : "is served in"
+  rooms ||--|| room_queue_state : "is paused in"
+  queue_entries ||--o| attempt_review : "is scored in"
+  queue_entries ||--o{ queue_history : records
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `challenges` | A challenge, its judging form and its timing | challenges |
+| `challenge_versions` | A copy of the challenge after each change, to restore it | challenges |
+| `challenge_winners` | A place given to a project. Private until published | challenges |
+| `queue_groups` | A judging queue. It belongs to one company and holds one or more of its challenges. Sets how many teams wait at each door | Trigger on `challenges`; queue |
+| `queue_group_challenges` | A challenge in its queue. Each challenge has exactly one | Trigger on `challenges`; queue |
+| `queue_entries` | A project's turn for one challenge | queue, projects |
+| `queue_history` | One action on an entry: called, no-show, moved… | queue |
+| `rooms` | A judging room: name and location | queue |
+| `room_enterprises` | The company a room is lent to, at most one | queue |
+| `room_queue_groups` | The queue a room serves now, at most one, and the room's own waiting limit if it has one | queue |
+| `room_queue_state` | Whether the room is paused | queue |
+| `queue_settings` | The only row: the judging window and call timings | queue |
+| `judging_session` | A judge with an entry open. No `ended_at` means they are judging now | queue |
+| `judging_field_leases` | A short lock on one question while a judge types | queue |
+| `attempt_review` | The evaluation of an entry, shared by its judges | queue |
+| `attempt_review_versions` | One change to that evaluation, with its author | queue |
+
+- **A room has two links to a company.** `room_enterprises` says whose it is and
+  `room_queue_groups` what it serves. A trigger refuses a queue of another
+  company.
+- **Two unique indexes keep the order.** A project is called or judged in one
+  place at a time, and a room has one team inside.
+- A team that does not show up goes back to `waiting`. The no-show is only in
+  `queue_history` and `call_count`.
+- `queue_entries.priority` is unused and always 0; it goes in the next release
+  (#2045).
+
+Deep dives: [queue groups](./queue-groups.md),
+[judging timing](./project-lifecycle-audit.md),
+[queue console](./queue-operator.md).
+
+## Schedule and attendance
+
+```mermaid
+erDiagram
+  schedule |o--o| activities : "is scanned as"
+  activities ||--o{ activity_logs : records
+  activities ||--o{ activity_rsvps : "is answered in"
+  activities ||--o{ activity_rsvp_settings : asks
+  schedule ||--o{ schedule_speakers : has
+  schedule ||--o{ schedule_enterprises : shows
+  users ||--o{ time_logs : "enters and leaves"
+  users ||--o{ check_in_logs : "is accredited"
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `schedule` | An item of the programme: time, place, audience and content | logistics; sponsors for slots |
+| `activities` | The same item for scanning and RSVPs. Created with it, and kept as `archived` when the item is deleted | logistics |
+| `schedule_owners` | Who makes sure an item goes well: an account or a plain name | logistics |
+| `schedule_speakers` | A speaker with an account. Others are names in `schedule.guest_speakers` | logistics |
+| `schedule_enterprises` | A company shown on the item | logistics, sponsors |
+| `check_in_logs` | An accreditation: a badge handed to a person | logistics |
+| `time_logs` | An `in` or an `out` at the door | logistics; a worker closes open entries at the end |
+| `activity_logs` | A scan at a meal or activity | logistics |
+| `activity_rsvp_settings` | Whether an activity asks for an answer, from whom and until when | rsvps, logistics |
+| `activity_rsvps` | An answer. No row is unanswered; `attending` empty is "not sure" | rsvps |
+| `activity_rsvp_reminders` | A reminder already sent to a person | reminders |
+| `meal_scan_batches` | A group of offline meal scans sent together. No current client sends them | logistics |
+| `meal_scan_batch_items` | One scan of that group | logistics |
+
+- **Three records of being there.** Accreditation, door and activity are
+  different facts. Verified hours are not stored: they are computed from the
+  door, activity scans and resolved help requests. Removing an account freezes
+  them in `anonymous_participants`, without counting help requests.
+- An empty `schedule.audiences` means everyone.
+- `schedule.sponsor_slot` marks an hour a company can take, and
+  `slot_template` keeps what the item said before, to restore it on release.
+
+Deep dives: [logistics](./api/logistics.md), [RSVPs](./catering-rsvp.md),
+[schedule kinds](./schedule-categories.md).
+
+## Badges, tickets and wallet
+
+```mermaid
+erDiagram
+  users ||--o{ tickets : "has one per edition"
+  users ||--o{ badge_id_history : released
+  users ||--o{ wallet_passes : saves
+  wallet_passes ||--o{ wallet_pass_devices : "is installed on"
+  wallet_operations ||--o{ wallet_operation_passes : updates
+  wallet_passes ||--o{ wallet_operation_passes : "is updated by"
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `tickets` | The entrance QR of a person in one edition. It stays if access is lost, and stops working | wallet |
+| `badge_id_history` | A badge code a person no longer holds | logistics |
+| `scanner_revoked_badges` | The digest of a badge of a removed account, refused in that edition | account removal |
+| `scanner_revoked_tickets` | The digest of a ticket of a removed account | account removal |
+| `wallet_passes` | An Apple or Google pass, for a ticket or a badge | wallet |
+| `wallet_pass_devices` | A device where an Apple pass is installed | wallet |
+| `wallet_access_tokens` | A temporary link to save a pass without signing in | wallet |
+| `wallet_operations` | A refresh or alert sent by staff to the passes | wallet |
+| `wallet_operation_passes` | That operation for one pass, with its retries | wallet |
+| `wallet_settings` | The only row: pass design. Empty columns use the deployment's value | wallet |
+| `wallet_artwork` | An uploaded image for the pass | wallet |
+
+Deep dive: [event settings and wallet](./event-config-wallet.md).
+
+## Certificates
+
+```mermaid
+erDiagram
+  certificate_types ||--o{ attendance_certificates : defines
+  users |o--o{ attendance_certificates : receives
+  users ||--o{ certificate_approvals : "is awarded hours in"
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `certificate_types` | A kind of certificate: wording and requirements | certificates |
+| `certificate_settings` | The only row: minimum hours and issuer | certificates |
+| `certificate_approvals` | Hours awarded to a person by hand. They win over the measured ones | certificates |
+| `attendance_certificates` | An issued certificate, with its frozen content and public code | certificates; a trigger can revoke it |
+
+- `superseded_at` means a newer one exists and this one is still valid.
+  `revoked_at` means it is not.
+- `legacy_variant` is not legacy: it still decides the rules of the built-in
+  types.
+
+Deep dive: [certificates](./certificates.md).
+
+## Help desk
+
+```mermaid
+erDiagram
+  users ||--o{ helper_profiles : "offers help in"
+  helper_profiles ||--o{ helper_topics : knows
+  help_topics ||--o{ helper_topics : "is known by"
+  helper_profiles ||--o{ helper_availability : "is free in"
+  users |o--o{ help_requests : asks
+  help_requests ||--o{ help_request_recipients : "is sent to"
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `help_requests` | A request for help and who took it | helpdesk |
+| `help_request_topics` | A category of the request | helpdesk |
+| `help_request_recipients` | A helper who was told about it | helpdesk |
+| `helper_profiles` | A person listed as helper in one edition | helpdesk |
+| `helper_topics` | A category the helper knows | helpdesk |
+| `helper_profile_challenges` | A challenge the helper wants to be told about. No rows means all | helpdesk |
+| `helper_availability` | Hours the helper said they would be free | helpdesk |
+| `helpdesk_open_windows` | An opening period. No rows means always open | helpdesk |
+| `mentor_profiles` | Whether a person shows as mentor to people who scan them, per edition | directory |
+
+- **Two switches.** `helper_profiles.published` lists a person in the help desk.
+  `mentor_profiles.published` shows their expertise on the public profile. One
+  does not change the other, and the expertise of both is `helper_topics`.
+- Name, photo and bio are never copied: they come from `users` and
+  `user_public_profiles`.
+
+Deep dive: [help desk](./help-desk.md).
+
+## Notifications
+
+```mermaid
+erDiagram
+  announcements ||--o{ announcement_recipients : "is aimed at"
+  announcements ||--o{ announcement_reads : "is read in"
+  users ||--o{ notification_outbox : receives
+  users ||--o{ notification_preferences : chooses
+  sessions |o--o{ push_tokens : registers
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `notification_outbox` | One message to one person by one channel. The `in_app` rows **are** the inbox | notifications and every module that sends |
+| `notification_preferences` | A channel turned on or off for a category. No row means the default | notifications |
+| `push_tokens` | An app installation that can receive push | notifications |
+| `announcements` | A notice by staff, for screens, people or both | notifications |
+| `announcement_recipients` | A person chosen by hand. No rows, roles or diets means everyone | notifications |
+| `announcement_reads` | A person who read it | notifications |
+| `event_email_reminders` | A scheduled reminder email before the event | reminders |
+| `notification_automation_settings` | The only row: activity reminders on or off, and how early | notifications |
+
+Deep dive: [notifications](./notifications.md).
+
+## Live Activities
+
+```mermaid
+erDiagram
+  users ||--o{ live_activity_devices : registers
+  live_activity_devices ||--o{ live_activity_sessions : shows
+  live_activity_kind_settings ||--o{ live_activity_kind_roles : "is for"
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `live_activity_settings` | The only row: how many at once, and lead times | live-activities |
+| `live_activity_kind_settings` | A kind of activity: on or off, and its order | live-activities |
+| `live_activity_kind_roles` | A role that receives that kind | live-activities |
+| `live_activity_kind_opt_outs` | A kind a person turned off | live-activities |
+| `live_activity_kind_orders` | A person's own order of kinds | live-activities |
+| `live_activity_devices` | A phone that can show them | live-activities |
+| `live_activity_sessions` | An activity on that phone, open or ended | live-activities |
+
+Deep dive: [Live Activities](./live-activities.md).
+
+## Catalogs and translations
+
+| Table | One row is | Written by |
+|---|---|---|
+| `universities` | A university | logistics |
+| `university_degrees` | A degree | logistics |
+| `food_intolerances` | A food intolerance. `users.food_intolerances` holds their ids | logistics |
+| `help_topics` | A help desk category | helpdesk |
+| `form_libraries` | The list behind one form question, for an application or the project form | form-libraries |
+| `form_library_values` | A value of that list. Answers keep its **name**, not its id | form-libraries |
+| `library_duplicate_dismissals` | Two values someone said are not the same. Its ids point at one of four tables, so there is no foreign key; triggers clean it | Shared merge helper |
+| `translation_memory` | An approved or suggested translation of a text, to reuse it | translations |
+| `statistics_scope_panel_role_access` | An exception: a role may or may not see one statistics panel | statistics |
+
+Deep dives: [question libraries](./form-libraries.md),
+[translations](./translations.md), [statistics](./statistics-dashboard.md).
+
+## Account removal and audit
+
+```mermaid
+erDiagram
+  anonymous_participants ||--o{ anonymous_participant_editions : "took part in"
+  anonymous_participants ||--o{ anonymous_participant_fields : answered
+  users ||--o{ data_subject_requests : asks
+  users |o--o{ audit_log : acts
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `anonymous_participants` | A removed person who had been accredited: verified minutes, no identity | account removal |
+| `anonymous_participant_editions` | One edition of that person, with its minutes. Nothing reads it yet | account removal |
+| `anonymous_participant_fields` | An answer the form marked to keep anonymously | account removal |
+| `account_removal_pin_challenges` | A PIN sent to confirm the removal | account removal |
+| `user_email_history` | An address the person has used, to find and erase its copies | Trigger on `users` |
+| `data_subject_requests` | A request to export or delete personal data | exports, account removal |
+| `audit_log` | A sensitive change: who, what and when | Every module, in the same transaction |
+| `idempotency_keys` | An answered request, to repeat the answer if it is sent again | API |
+| `review_fixture_accounts` | A synthetic account for store review | account removal |
+| `review_fixture_queues` | The synthetic project and queue of that account | account removal |
+
+**What is left when an account goes.** The `users` row is deleted in both ways
+out. Someone never accredited leaves nothing of their own. Someone accredited
+leaves only the three `anonymous_*` tables, and nothing links them to the
+person. Besides that:
+
+- Projects with other members stay, without the person. A solo project goes,
+  with its queue entries and reviews.
+- Work done for others stays without its author: audit entries, queue history,
+  scans of other people, content edits. Reviews of applications are the
+  exception: they are deleted with their reviewer.
+- Badge and ticket codes stay as digests, so an offline scanner cannot reuse
+  them.
+- Certificates are deleted, and their codes stop verifying.
+
+Deep dives: [account deletion](./account-deletion.md),
+[every table, one by one](./account-deletion/data-lifecycle.md),
+[audit trail](./audit-trail.md).
