@@ -531,6 +531,24 @@ erDiagram
 
 Deep dive: [notifications](./notifications.md).
 
+## Campaigns
+
+```mermaid
+erDiagram
+  campaigns ||--o{ campaign_pieces : contains
+  campaign_pieces ||--o{ campaign_piece_versions : "is saved in"
+  campaigns ||--o{ campaign_assets : keeps
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `campaigns` | A campaign of one edition: name, objective, `active` or `archived` | campaigns |
+| `campaign_pieces` | A design made from one template, with the number of its latest version | campaigns |
+| `campaign_piece_versions` | The content of a piece in each language at one save. Only its author can change | campaigns |
+| `campaign_assets` | An image or video, `uploaded` or `generated`. The file is in private storage | campaigns |
+
+Deep dive: [campaigns](./campaigns.md).
+
 ## Live Activities
 
 ```mermaid

@@ -186,6 +186,24 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 404: no such campaign in the viewed edition (#1420). */
+  CAMPAIGN_NOT_FOUND: "campaign_not_found",
+  /** 409: an archived campaign is read-only until it is restored (#1420). */
+  CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 404: no such piece in this campaign (#1420). */
+  CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
+  /** 404: the piece never had that version (#1420). */
+  CAMPAIGN_PIECE_VERSION_NOT_FOUND: "campaign_piece_version_not_found",
+  /** 409: an archived piece is read-only until it is restored (#1420). */
+  CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
+  /** 409: someone saved another version since the one being edited (#1420). */
+  CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 404: no such image or video in this campaign (#1420). */
+  CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
+  /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
+  CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
+  /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
+  CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
