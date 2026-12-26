@@ -2911,7 +2911,7 @@
   "judgingPreCallMinutes": "Notify teams when their wait drops below (min)",
   "judgingCalledTooLongMinutes": "Alert staff when a team has been called for (min)",
   "judgingRestMinutes": "Rest between rooms (min)",
-  "judgingRestHint": "0 means no rest.",
+  "judgingRestHint": "Automatic calls wait this long. You can call sooner by hand. With 0 there is no rest.",
   "judgingWishOpensAtHint": "If you wait until there are more projects, the times will be more accurate. Empty: from when they create the project.",
   "judgingWishOpensAt": "Teams choose when to present from",
   "couldNotLoadJudgingRest": "Could not load the judging settings",
