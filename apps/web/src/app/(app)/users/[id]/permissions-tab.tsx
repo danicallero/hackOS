@@ -25,7 +25,7 @@ import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { capabilityTitle } from "@/lib/capability-presentation";
+import { capabilityTitle, roleSummary } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { rolesApi } from "@/lib/roles-api";
@@ -93,7 +93,11 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
             <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:flex-nowrap">
               <div className="min-w-52 flex-1 sm:w-64 sm:flex-none">
                 <MultiSelect
-                  options={addable.map((role) => ({ value: String(role.id), label: role.name }))}
+                  options={addable.map((role) => ({
+                    value: String(role.id),
+                    label: role.name,
+                    description: roleSummary(role.capabilities, t),
+                  }))}
                   value={roleIdsToAdd}
                   onChange={(ids) => {
                     setRoleIdsToAdd(ids);

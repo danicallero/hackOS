@@ -119,7 +119,7 @@ export function DangerZone() {
         return;
       }
       if (eligibility.reauthenticationRequired && !reauthenticationPassword) {
-        setReauthenticationError(t("accountRemovalPasswordRequired"));
+        setReauthenticationError(t("currentPasswordRequired"));
         setPending(false);
         return;
       }
@@ -153,7 +153,7 @@ export function DangerZone() {
         progress?.status === "pending_exit"
           ? action === "anonymize"
             ? t("accountAnonymizePendingExit")
-            : t("accountRemovalPendingExit")
+            : t("accountRemovalPending")
           : progress
             ? t("accountRemovalPending")
             : undefined,
@@ -180,9 +180,9 @@ export function DangerZone() {
       ) {
         setPinError(t("accountRemovalPinInvalid"));
       } else if (apiErrorReason(error) === "removal_reauthentication_required") {
-        setReauthenticationError(t("accountRemovalPasswordRequired"));
+        setReauthenticationError(t("currentPasswordRequired"));
       } else if (apiErrorReason(error) === "removal_reauthentication_invalid") {
-        setReauthenticationError(t("accountRemovalPasswordInvalid"));
+        setReauthenticationError(t("currentPasswordIncorrect"));
       } else {
         toast.error(apiErrorText(error, t, t("couldNotRemoveAccount")), t("toastCloseAccount"));
       }

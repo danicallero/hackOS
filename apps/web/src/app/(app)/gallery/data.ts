@@ -1,14 +1,9 @@
 import { EDITION_HEADER } from "@hackos/shared/editions";
-import commonEn from "@hackos/shared/locales/en/common.json";
-import en from "@hackos/shared/locales/en/web.json";
-import commonEs from "@hackos/shared/locales/es/common.json";
-import es from "@hackos/shared/locales/es/web.json";
-import commonGl from "@hackos/shared/locales/gl/common.json";
-import gl from "@hackos/shared/locales/gl/web.json";
 import { cookies } from "next/headers";
 import { api } from "@/lib/api";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import { isLanguage, LANGUAGE_PREFERENCE_KEY } from "@/lib/locale";
+import { MESSAGES } from "@/lib/messages";
 import type { NativeProject } from "@/lib/native-projects";
 import { VIEWED_EDITION_COOKIE } from "@/lib/viewed-edition";
 
@@ -17,11 +12,9 @@ export async function galleryContext() {
   const edition = jar.get(VIEWED_EDITION_COOKIE)?.value || null;
   const preference = jar.get(LANGUAGE_PREFERENCE_KEY)?.value;
   const language = isLanguage(preference) ? preference : "es";
-  const copy = { en, es, gl }[language];
-  const common = { en: commonEn, es: commonEs, gl: commonGl }[language] as Record<string, string>;
+  const copy = MESSAGES[language];
   // Server pages cannot use the client i18n module; apiErrorText only needs flat key lookup.
-  const t: Translate = (key: MessageKey) =>
-    (copy as Record<string, string>)[key] ?? common[key] ?? key;
+  const t: Translate = (key: MessageKey) => (copy as Record<string, string>)[key] ?? key;
   return {
     language,
     copy,

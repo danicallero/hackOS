@@ -15,7 +15,7 @@ export function previousRejectionsSql(alias: string): string {
               'rejected_by_name', ru.name, 'rejected_at', rr.created_at
             ) ORDER BY rr.created_at DESC, rr.id DESC), '[]'::jsonb)
             FROM application_response_rejections rr
-            LEFT JOIN users ru ON ru.id = rr.rejected_by AND ru.anonymized_at IS NULL
+            LEFT JOIN users ru ON ru.id = rr.rejected_by
            WHERE rr.response_id = ${alias}.id)`;
 }
 

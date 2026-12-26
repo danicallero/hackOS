@@ -235,9 +235,7 @@ export function InvitationsScreen({
     setExpiring(true);
     try {
       if (selected.source === "email") await api.post(`/api/invites/${selected.id}/expire`);
-      else if (selected.source === "user-link")
-        await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
-      else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
+      else await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       held.hold({ ...selected, status: selected.source === "email" ? "expired" : "withdrawn" });
       setSelected(null);
       setConfirmingExpire(null);
@@ -261,6 +259,8 @@ export function InvitationsScreen({
       setResending(false);
     }
   }
+
+  const canWithdrawLink = !sponsorOnly || Boolean(selected?.token);
 
   const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
 
@@ -456,7 +456,7 @@ export function InvitationsScreen({
                   </DropdownMenuItem>
                 </MoreMenu>
               )}
-              {selected.source === "email" && selected.status === "active" && (
+              {selected.source === "email" && selected.status === "active" && selected.token && (
                 <Button
                   variant="outline"
                   disabled={resending}
@@ -477,7 +477,7 @@ export function InvitationsScreen({
                   {t("copyInviteLink")}
                 </Button>
               )}
-              {selected.source !== "email" && selected.status === "active" && (
+              {selected.source !== "email" && selected.status === "active" && canWithdrawLink && (
                 <Button variant="outline" onClick={() => setConfirmingExpire(rowKey(selected))}>
                   <ProhibitIcon aria-hidden="true" />
                   {withdrawLabel(selected, t)}

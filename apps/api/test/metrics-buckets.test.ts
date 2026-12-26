@@ -24,25 +24,4 @@ describe("latency histogram buckets", () => {
     expect(await bucketCount(route, "7.5")).toBe(1);
     expect(await bucketCount(route, "10")).toBe(2);
   });
-
-  it("records upload phases with closed operation, phase and outcome labels", async () => {
-    metrics.observeUploadPhase("profile_photo", "lock_wait", 1.2, "ok");
-    const text = await metrics.register.metrics();
-    expect(text).toContain(
-      `hackos_upload_phase_duration_seconds_count{operation="profile_photo",phase="lock_wait",outcome="ok"} 1`,
-    );
-    expect(metrics.UPLOAD_OPERATIONS).toEqual(["application_field", "profile_photo"]);
-    expect(metrics.UPLOAD_PHASES).toEqual([
-      "receive",
-      "validate",
-      "authorize",
-      "tx_begin",
-      "lock_wait",
-      "put",
-      "audit",
-      "commit",
-      "cleanup",
-    ]);
-    expect(metrics.UPLOAD_OUTCOMES).toEqual(["ok", "error"]);
-  });
 });

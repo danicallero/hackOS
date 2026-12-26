@@ -97,7 +97,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
         body: callNextBody,
         summary: "Call the next available team",
         description:
-          "Calls the waiting team with the lowest queue position, whatever its earlier no-shows, skipping ineligible projects and teams whose members are already called, in a room or presenting in any room, including the destination. Skipped teams keep their position. Force bypasses waiting-area capacity only.",
+          "Calls the waiting team with the lowest queue position, whatever its earlier no-shows, skipping ineligible projects and teams whose members are already called, in a room or presenting in any room, including the destination, and teams resting after a presentation. Skipped teams keep their position. Force bypasses waiting-area capacity only.",
       },
     },
     async (req) => {
@@ -472,7 +472,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Call any team manually",
         description:
-          "Calls any team to `called` or `in_room` regardless of its position (H37). Fails when the room already has an active team or a team member is busy in another room (H30).",
+          "Calls any team to `called` or `in_room` regardless of its position (H37). Fails when the room already has an active team or a team member is busy in another room (H30). A waiting team that is resting answers 409 `team_resting`, with who rests and the minutes left, when `restConfirmed` is false; true calls it anyway. Without the field the call goes through.",
         params: entryIdParam,
         body: manualCallBody,
       },
@@ -485,6 +485,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
           req.body.targetStatus,
           req.body.roomId,
           req.body.reason,
+          req.body.restConfirmed,
         ),
       ),
   );

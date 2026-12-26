@@ -3,7 +3,7 @@ import { ReduceMotion, withSpring, withTiming } from "react-native-reanimated";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("react-native-reanimated", () => {
   const mock = require("./reanimated-mock").reanimatedMock();
   return {

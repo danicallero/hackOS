@@ -173,14 +173,12 @@ export function useProfilePage({
   drop = 0,
   barCentreY,
   hasStatus = true,
-  expandable: allowExpand = true,
   onExpand,
 }: {
   avatarSize: number;
   drop?: number;
   barCentreY?: number;
   hasStatus?: boolean;
-  expandable?: boolean;
   onExpand?: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -246,8 +244,7 @@ export function useProfilePage({
     profilePageContentHeight(contentBottom, viewport.height, layout) - viewport.height,
   );
   // The photo opens only where it is larger than the avatar and leaves room below it (portrait).
-  const expandable =
-    allowExpand && viewport.height > viewport.width && bandWidth >= avatarSize * 1.5;
+  const expandable = viewport.height > viewport.width && bandWidth >= avatarSize * 1.5;
   const screenCornerRadius = profileScreenCornerRadius(Platform.OS, insets.top);
 
   const offset = useSharedValue(0);
@@ -1235,7 +1232,6 @@ function ProfileTitles({
         <Animated.View pointerEvents="none" style={[band, { alignItems: "center" }, statusStyle]}>
           <View style={{ maxWidth: layout.bandWidth - 48 }}>
             <Animated.Text
-              numberOfLines={largeText ? undefined : 1}
               {...statusEvents}
               style={[
                 {
@@ -1251,7 +1247,6 @@ function ProfileTitles({
             </Animated.Text>
             <Animated.Text
               {...DRAWN_COPY}
-              numberOfLines={largeText ? undefined : 1}
               style={[
                 {
                   color: ON_PHOTO_STATUS,

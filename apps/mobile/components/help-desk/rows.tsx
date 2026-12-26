@@ -140,7 +140,7 @@ export function RequestRow({
 
 /** H24: schedule and venue door are separate facts. */
 export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => string): string {
-  const presence = t(helper.present ? "helpInside" : "helpOutside");
+  const presence = t(helper.present ? "insideVenue" : "helpOutside");
   return helper.scheduledNow ? `${t("helpScheduledNow")}, ${presence}` : presence;
 }
 
@@ -406,8 +406,6 @@ export function HelpGroup({
     </View>
   );
 }
-
-export const HELPER_ROW_INSET = 44 + space.md;
 
 /** H63. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {

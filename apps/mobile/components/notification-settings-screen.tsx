@@ -1,11 +1,9 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { View } from "react-native";
-import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
-import { HeaderActions } from "@/components/header-actions";
 import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
@@ -30,16 +28,6 @@ export type NotificationCategory =
   | "queue"
   | "challenge"
   | "queue.staff";
-
-export function isNotificationCategory(value: string): value is NotificationCategory {
-  return (
-    value === "announcements" ||
-    value === "schedule" ||
-    value === "queue" ||
-    value === "challenge" ||
-    value === "queue.staff"
-  );
-}
 
 export function categoryTitle(category: NotificationCategory, t: Translate): string {
   if (category === "announcements") return t("notificationsAnnouncements");
@@ -77,7 +65,6 @@ function categoryChannels(category: NotificationCategory, channels: Notification
 const CATEGORY_HINT: Partial<Record<NotificationCategory, MessageKey>> = {
   queue: "notificationsQueueCallsHint",
   challenge: "notificationsChallengesHint",
-  "queue.staff": "notificationsQueueStaffHint",
 };
 
 function channelShort(channel: NotificationChannel, t: Translate) {
@@ -126,6 +113,7 @@ function CategoryRow({
       accessibilityLabel={`${title}, ${summary}`}
       menu={(trigger) => (
         <ChannelMenu
+          label={`${title}, ${summary}`}
           items={channels.map((channel) => ({
             id: channel,
             label: channelLabel(channel, t),
@@ -334,27 +322,5 @@ export function NotificationCategoryScreen() {
       ) : null}
       <ScheduleReminderSections reminders={reminders} query={query} />
     </WashPage>
-  );
-}
-
-/** H50 */
-export function AnnouncementsManageScreen() {
-  const { t } = useLocale();
-  const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
-
-  return (
-    <>
-      <HeaderActions
-        right={[
-          { icon: "plus", label: t("announcementAdd"), onPress: () => setFormOpen("create") },
-        ]}
-      />
-      <ManageAnnouncementsView
-        tabSwitcher={null}
-        androidTopInset={0}
-        formOpen={formOpen}
-        onFormOpenChange={setFormOpen}
-      />
-    </>
   );
 }

@@ -8,6 +8,7 @@ import {
   type ServerStateKey,
   serverStateEpoch,
   subscribeServerStateEpoch,
+  subscribeServerStateLanguage,
   subscribeServerStateWrites,
   writeServerState,
 } from "@/lib/server-state";
@@ -23,7 +24,14 @@ type Result<T> = { stamp: string; data: T | null; error: unknown };
 export function useServerResource<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
-  { enabled = true }: { enabled?: boolean } = {},
+  {
+    enabled = true,
+    namedByAccount = false,
+  }: {
+    enabled?: boolean;
+    /** H50: the API writes its names in the account's language, so a change reads it again. */
+    namedByAccount?: boolean;
+  } = {},
 ): {
   data: T | null;
   error: unknown;
@@ -93,6 +101,10 @@ export function useServerResource<T>(
     return readRef.current();
   }, []);
   const refresh = useCallback(() => void revalidate(), [revalidate]);
+  useEffect(
+    () => (namedByAccount ? subscribeServerStateLanguage(refresh) : undefined),
+    [namedByAccount, refresh],
+  );
 
   const reload = useCallback(() => {
     const currentStamp = `${serverStateEpoch()}:${JSON.stringify(keyRef.current)}`;

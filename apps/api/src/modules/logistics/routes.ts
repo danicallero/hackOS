@@ -50,7 +50,6 @@ import {
 } from "./accreditation.js";
 import { activityScan } from "./activities.js";
 import { serveLegacyAudiences, toRoleAudiences } from "./legacy-audiences.js";
-import { enqueueMealScanBatch } from "./offline-meals.js";
 import { listPeople, searchPeople } from "./people.js";
 import {
   allHours,
@@ -102,7 +101,6 @@ import {
   logisticsPeopleQuery,
   lookupBody,
   lookupUserBody,
-  mealScanBatchBody,
   personSearchBody,
   presenceActivityPatchBody,
   presenceListQuery,
@@ -157,14 +155,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   const scanRateLimit = rateLimitGuard(
     "scan",
     { windowSeconds: config.RATE_LIMIT_SCAN_WINDOW_SECONDS, max: config.RATE_LIMIT_SCAN_MAX },
-    keyByUser,
-  );
-  const mealBatchRateLimit = rateLimitGuard(
-    "meal-batch",
-    {
-      windowSeconds: config.RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS,
-      max: config.RATE_LIMIT_MEAL_BATCH_MAX,
-    },
     keyByUser,
   );
   const snapshotRateLimit = rateLimitGuard(
@@ -460,12 +450,13 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: presenceScanBody,
         description:
-          "Log a door in/out scan (H24). Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Log a door in/out scan (H24). With expectedUserId, a badge that ended up with another person answers 409 badge_owner_mismatch and records nothing. Rate limited per staff user (#538, docs/rate-limiting.md).",
       },
     },
     async (req) =>
       presenceScan(actor(req.userId), {
         badgeId: req.body.badgeId,
+        expectedUserId: req.body.expectedUserId,
         kind: req.body.kind,
         scannedAt: req.body.scannedAt,
       }),
@@ -730,25 +721,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     },
   );
 
-  typed.post(
-    "/api/activities/:id/meal-scans/batch",
-    {
-      ...routeAccess(access.activity),
-      preHandler: [mealBatchRateLimit, activity, idempotencyGuard],
-      schema: {
-        params: activityIdParam,
-        body: mealScanBatchBody,
-        description:
-          "Enqueue an offline device's batch of meal scans (up to 100 per request) for async processing. Repeats are recorded, and audited as unconfirmed when allowRepeat is false. Rate limited per staff user by request, not scan count, so a large offline-replay burst still fits within a handful of batches (#538, docs/rate-limiting.md).",
-      },
-    },
-    async (req) =>
-      enqueueMealScanBatch(actor(req.userId), req.params.id, {
-        deviceId: req.body.deviceId,
-        scans: req.body.scans,
-      }),
-  );
-
   // H27
 
   typed.get(
@@ -931,7 +903,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           "Partial edit: only the fields sent change (H48, H59). `liveActivityAudience` " +
           "turns the attendee Live Activity for the item's audience on or off (#966). " +
           "`speakerUserIds` and `enterpriseIds` replace the whole list when sent; an unknown id " +
-          "answers 400 and nothing changes. Audited.",
+          "answers 400 and nothing changes. A new `title` makes `titleLanguage` the item's main " +
+          "language and keeps the previous text as a translation (H50). Audited.",
       },
     },
     async (req) =>
@@ -951,6 +924,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         notes: req.body.notes,
         liveActivityAudience: req.body.liveActivityAudience,
         titleLanguage: req.body.titleLanguage,
+        translations: req.body.translations,
         speakerUserIds: req.body.speakerUserIds,
         enterpriseIds: req.body.enterpriseIds,
         guestSpeakers: req.body.guestSpeakers,

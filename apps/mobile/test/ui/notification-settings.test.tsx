@@ -226,7 +226,7 @@ describe("Activity reminders settings (H59)", () => {
   it("offers only email for queue calls, as a switch locked while no device is registered (H51)", async () => {
     await renderMobile(<NotificationSettingsScreen />);
     expect(await screen.findByText("Queue calls by email")).toBeTruthy();
-    expect(screen.getByText(/Queue calls always arrive in the app/)).toBeTruthy();
+    expect(screen.getByText(/They always arrive in the app/)).toBeTruthy();
     // A single channel is a switch, never a menu with Off and one choice.
     expect(screen.queryByLabelText(/^Queue calls, /)).toBeNull();
   });

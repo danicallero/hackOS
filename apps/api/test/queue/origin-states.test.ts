@@ -60,6 +60,9 @@ async function entryIn(status: string): Promise<number> {
 describe("transitions refuse a team outside their origin states", () => {
   it.each([
     ["bring-in", "waiting", {}],
+    ["bring-in", "in_room", {}],
+    ["bring-in", "presenting", {}],
+    ["disqualify", "completed", { reason: "rules" }],
     ["complete", "in_room", {}],
     ["requeue", "waiting", { position: "bottom" }],
     ["re-enter", "waiting", { position: "top", reason: "forgotten" }],

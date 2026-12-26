@@ -150,6 +150,12 @@ function PersonalDetailsForm({
   const [dietaryChosen, setDietaryChosen] = useState(
     me.dietaryConfirmedAt !== null || valuesFromMe(me).hasRestrictions,
   );
+  // The language also changes from the account menu; an unsaved pick here stays.
+  const accountLanguage = valuesFromMe(me).language;
+  useEffect(() => {
+    if (!form.getFieldState("language").isDirty)
+      form.resetField("language", { defaultValue: accountLanguage });
+  }, [form, accountLanguage]);
   const isDirty = form.formState.isDirty;
   useUnsavedChangesGuard(isDirty);
   useEffect(() => onDirtyChange(isDirty), [onDirtyChange, isDirty]);
@@ -195,7 +201,7 @@ function PersonalDetailsForm({
       await api.patch<Me>("/api/me", {
         name: values.name,
         surname: values.surname,
-        language: values.language,
+        ...(dirty.language && { language: values.language }),
         shirtSize: values.shirtSize === NONE ? null : values.shirtSize,
         ...(dietaryEdited && {
           foodIntolerances: answer.foodIntolerances.map(Number),

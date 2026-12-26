@@ -110,7 +110,7 @@ export function personColumns<R extends PersonRowModel>(
     },
     {
       id: "location",
-      header: t("colLocation"),
+      header: t("directoryLocation"),
       cell: (row) =>
         row.person?.locationNote ? (
           <span className="wrap-break-word">{row.person.locationNote}</span>
@@ -172,7 +172,10 @@ export function PersonMobileRow({
           )}
           {person?.locationNote && (
             <p className="text-muted-foreground flex items-start gap-2">
-              <MapPinIcon className="mt-0.5 size-3.5 shrink-0" aria-label={t("colLocation")} />
+              <MapPinIcon
+                className="mt-0.5 size-3.5 shrink-0"
+                aria-label={t("directoryLocation")}
+              />
               <span className="min-w-0 wrap-break-word">{person.locationNote}</span>
             </p>
           )}

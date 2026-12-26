@@ -1,15 +1,14 @@
 import { createHash } from "node:crypto";
 import { formatDateRangeInZone } from "@hackos/shared/event-time";
+import { dateFormat } from "@hackos/shared/intl";
 import type { Language } from "@hackos/shared/locale";
-import en from "@hackos/shared/locales/en/web.json";
-import es from "@hackos/shared/locales/es/web.json";
-import gl from "@hackos/shared/locales/gl/web.json";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { ApiError, api } from "@/lib/api";
 import { textForDisplay } from "@/lib/challenges";
 import { DESIGN_SYSTEM_GROUPS, type DesignSystemEntry } from "@/lib/design-system-registry";
 import { isLanguage, LANGUAGE_PREFERENCE_KEY, LOCALE_CODES } from "@/lib/locale";
+import { MESSAGES } from "@/lib/messages";
 import { SOCIAL_IMAGE_PATH } from "@/lib/metadata";
 import { type Destination, destinationOf, encodeDestination } from "@/lib/share-destination";
 import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER, SHARE_VIEW_HEADER } from "@/lib/share-headers";
@@ -41,7 +40,6 @@ interface PublicChallenge {
   enterprise: { name: string } | null;
 }
 
-const COPY: Record<Language, Record<string, string>> = { en, es, gl };
 const PRODUCT = "hackOS";
 const PUBLIC_READ = { next: { revalidate: 60 } };
 
@@ -79,8 +77,8 @@ async function publicRead<T>(path: string): Promise<T | null> {
 }
 
 /** The section a link opens, or the names of all of them. */
-function designSystemContent(entry: DesignSystemEntry | null, copy: Record<string, string>) {
-  const title = copy.designSystemTitle as string;
+function designSystemContent(entry: DesignSystemEntry | null, copy: (typeof MESSAGES)[Language]) {
+  const title = copy.designSystemTitle;
   return entry
     ? { headline: (entry.label && copy[entry.label]) ?? entry.name ?? entry.id, detail: title }
     : {
@@ -94,16 +92,16 @@ async function recordContent(
   event: PublicEvent,
   language: Language,
 ): Promise<{ headline: string; detail: string | null }> {
-  const copy = COPY[language];
+  const copy = MESSAGES[language];
   const dates = eventDates(event, language);
   if (destination.kind === "form") {
     const form = await publicRead<PublicForm>(`/api/public/applications/${destination.id}`);
-    if (!form) return { headline: copy.myApplications as string, detail: dates };
+    if (!form) return { headline: copy.myApplications, detail: dates };
     const deadline =
       form.close_at &&
-      copy.shareRegistrationOpenUntil?.replace(
+      copy.shareRegistrationOpenUntil.replace(
         "{date}",
-        new Intl.DateTimeFormat(LOCALE_CODES[language], {
+        dateFormat(LOCALE_CODES[language], {
           day: "numeric",
           month: "long",
           timeZone: event.timezone,
@@ -115,11 +113,11 @@ async function recordContent(
     const list = await publicRead<{ items: PublicChallenge[] }>("/api/public/challenges");
     const challenge = list?.items.find((item) => item.id === destination.id);
     const title = textForDisplay(challenge?.title, language);
-    if (!title) return { headline: copy.challenge as string, detail: dates };
+    if (!title) return { headline: copy.challenge, detail: dates };
     return { headline: title, detail: challenge?.enterprise?.name ?? dates };
   }
   const project = await publicRead<{ name: string }>(`/api/public/projects/${destination.id}`);
-  const gallery = copy.projectGallery as string;
+  const gallery = copy.projectGallery;
   return project
     ? { headline: project.name, detail: gallery }
     : { headline: gallery, detail: dates };
@@ -131,7 +129,7 @@ export async function getShareCard(
   destination: Destination,
 ): Promise<{ card: ShareCard; available: boolean }> {
   if (destination.kind === "designSystem") {
-    const content = designSystemContent(destination.entry, COPY[language]);
+    const content = designSystemContent(destination.entry, MESSAGES[language]);
     return { card: { event: PRODUCT, ...content }, available: true };
   }
   try {
@@ -148,7 +146,7 @@ export async function getShareCard(
     const content =
       destination.kind === "page"
         ? {
-            headline: COPY[language][destination.page] as string,
+            headline: MESSAGES[language][destination.page] as string,
             detail: eventDates(event, language),
           }
         : await recordContent(destination, event, language);
