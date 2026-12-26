@@ -277,7 +277,7 @@ entry, so the phone's back button returns to the list.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 
-**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6. Lanes beside each other go in a `LaneGrid`, which keeps their headings level (`e2e/browser/room-lanes-alignment.spec.ts`).
 
 **Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
 

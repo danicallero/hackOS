@@ -26,6 +26,8 @@ async function openQueue(page: Page, language: "en" | "es" | "gl") {
     rooms: [...own].map(([id, maxInWaitingArea]) => ({ id, name: `Room ${id}`, maxInWaitingArea })),
     criteria: null,
     teams: 0,
+    evaluatedTeams: 0,
+    totalTeams: 0,
     shared: false,
     evaluationStarted: false,
   });
