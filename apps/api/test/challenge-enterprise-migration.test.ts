@@ -72,7 +72,7 @@ describe("1043 challenge enterprise (H43, H44)", () => {
     const rep = await sponsor(acme, await person("rep@acme.test"));
     await challengeOfPreviousRelease(rep, "By a person");
     await challengeOfPreviousRelease(await sponsor(beta, null), "By nobody");
-    await client.query("UPDATE editions SET status = 'closed'");
+    await client.query("UPDATE editions SET status = 'closed', closed_at = now()");
     const updated = "SELECT id, updated_at FROM challenges ORDER BY id";
     const { rows: before } = await client.query(updated);
 
