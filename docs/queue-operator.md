@@ -146,6 +146,84 @@ first call. Teams added later go to the end. The rules are in
 choice back until there are more projects, because the hours come from how many there
 are. Empty, teams can choose from the creation of the project.
 
+## Queues and plan
+
+**Judging queues** lists every queue of the event in one table: its company, its teams, its
+rooms and when it ends (H29, H39, H46). The answer is on top: between which two times the
+judging ends, a usual day and a bad one, and whether there is time. During the judging the
+teams already evaluated come first. A queue without enough rooms says how many it lacks beside
+their number. Pressing a queue opens it.
+
+For queue administrators, **Plan** turns the same table into one they can change. A bar at the
+bottom says so, with **Apply to the event** and **Discard**, or **Leave** while nothing has
+changed. The menu of each queue (generate, clear, split, shared queue) and **Generate queues**
+always work on the event, never on the plan. Everybody else sees the same table with the times
+of each queue in place of its end, and without a plan.
+
+| To, after pressing **Plan** | Do |
+|---|---|
+| Try another number of projects, or other hours | Type them above the table |
+| Try another number of teams in one queue | Type it in its row |
+| Add or take a room | **−** and **+** in the row. Free rooms of the event go first, then trial ones |
+| See what one room changes | Press the queue: the same one with fewer and more rooms. Pressing one chooses it |
+| Move a room by name, or change times and teams at the door | The same panel, which also says how many teams should wait at each door |
+| Give each queue the rooms it needs | **Use N rooms**, beside the answer, when there is not enough time. It also sets the teams at the doors |
+| Try a queue that does not exist yet | **Add a trial queue** |
+
+Nothing changes in the event until **Apply to the event**. It lists every change before
+and after, and saves all of them or none. If somebody changed the same thing in the
+meantime, it shows both and asks which one stays. Trial queues are never created; trial
+rooms only when ticked, with the name you give them there. Two rooms cannot share a name.
+A room with a team inside or at its door cannot move. The number of teams and the hours
+stay in the plan.
+
+The plan is kept in the browser of whoever makes it, for each edition.
+
+### Before there are projects
+
+The table shows the projects there are. While more can come, **Simulate N projects** fills the
+plan with the ones to expect: the places of the participant forms, or the people accepted when
+a form has no limit, at three people per team. The projects that are not there yet are
+spread over the queues. Nobody knows which challenge will be the popular one, so the
+teams in the list are only one possible spread, and **Simulate another spread** draws a
+different one. The end of each queue, and so the first hour on top, is for the spread shown.
+The last hour, the rooms and the teams at the doors come from 40 spreads and do not depend
+on it. For a challenge that is always full, tick **It
+usually fills up** in its panel.
+
+Real projects always count, and they shape the rest more and more as they arrive. A typed
+number is never changed.
+
+### How it is worked out
+
+A spread takes an ordinary hackathon in round numbers. When this installation has an
+earlier edition with at least ten projects, the last one replaces them by itself.
+
+| What | Ordinary hackathon |
+|---|---|
+| General challenge | Every project |
+| Company challenges per project | One for 75 of every 100 projects, two for 5, none for 20 |
+| Most and least chosen challenge | Four times the teams |
+| People per team | 3 |
+| Teams that bring two projects | 1 in 20. The same people are never in two rooms at once |
+
+Each spread is played as one day, minute by minute:
+
+| What | Value |
+|---|---|
+| From the call to the door | 2 to 4 minutes, and 10 more for one team in five |
+| Each turn | 80 to 120% of its time |
+| Rest between two rooms | The one of the event |
+| End of each queue | The middle one of the 40 days, with the teams the list shows |
+| Usual end | The one of the last queue |
+| Bad day | One day in ten ends later |
+| Rooms a queue needs | Those that finish it on a bad day with a sixth of the time to spare |
+| Teams at each door | The fewest, from 1 to 3, that end within 10 minutes of the best |
+
+So the first hour on top is always the end of the last queue in the list. The rooms each
+queue lacks are said only while the whole may end late, and with the queues that have rooms
+to spare they add up to the number on top.
+
 ## Rest between rooms
 
 A team that has just presented is not called to another room until its rest ends

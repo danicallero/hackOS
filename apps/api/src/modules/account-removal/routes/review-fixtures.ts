@@ -343,21 +343,12 @@ async function configureFixtureExplorer(
 
   const room = async (name: string, location: string, groupId: number) => {
     const roomId = await one(
-      `INSERT INTO rooms (name, location) VALUES ($1, $2) RETURNING id`,
-      [name, location],
+      `INSERT INTO rooms (name, location, is_paused, enterprise_id, enterprise_assigned_at,
+                          queue_group_id, queue_assigned_at)
+       VALUES ($1, $2, false, $3, now(), $4, now()) RETURNING id`,
+      [name, location, enterpriseId, groupId],
       `room ${name}`,
     );
-    await client.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
-      roomId,
-      enterpriseId,
-    ]);
-    await client.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
-      roomId,
-      groupId,
-    ]);
-    await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, false)`, [
-      roomId,
-    ]);
     return roomId;
   };
   const roomA = await room("Review room A", "Ground floor (review)", sharedGroup);
