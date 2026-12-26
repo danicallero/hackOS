@@ -1,5 +1,12 @@
+import type { AuditActionOf } from "@hackos/shared/audit-events";
 import type { Queryable } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
+
+type QueueAction = AuditActionOf<"queue_entry">;
+
+/** H53: without an actor the queue moved by itself, also inside somebody's request. */
+const executor = (actorId: number | null) =>
+  actorId === null ? { actorId, actorKind: "system" as const } : { actorId };
 
 /**
  * plan/07 invariant 5: exactly one queue_history row per action, including no-transition
@@ -12,7 +19,7 @@ export async function writeQueueHistory(
     actorId: number | null;
     previousStatus: string;
     newStatus: string;
-    action: string;
+    action: QueueAction;
     reason?: string | null;
     metadata?: Record<string, unknown> | null;
     /** H53: false only when the caller writes a richer audit for this same action. */
@@ -35,7 +42,7 @@ export async function writeQueueHistory(
   );
   if (params.audit !== false) {
     await audit(client, {
-      actorId: params.actorId,
+      ...executor(params.actorId),
       entityType: "queue_entry",
       entityId: params.entryId,
       action: params.action,
@@ -53,7 +60,7 @@ export async function writeQueueHistories(
     actorId: number | null;
     previousStatus: string;
     newStatus: string;
-    action: string;
+    action: QueueAction;
     reason?: string | null;
     metadata?: Record<string, unknown> | null;
     audit?: false;
@@ -81,8 +88,8 @@ export async function writeQueueHistories(
     entries
       .filter((entry) => entry.audit !== false)
       .map((entry) => ({
-        actorId: entry.actorId,
-        entityType: "queue_entry",
+        ...executor(entry.actorId),
+        entityType: "queue_entry" as const,
         entityId: entry.entryId,
         action: entry.action,
         before: { status: entry.previousStatus },

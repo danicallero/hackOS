@@ -6,6 +6,7 @@ import {
   judgingWishOptions,
   judgingWishText,
   msUntilOpens,
+  showsJudgingWish,
 } from "@hackos/shared/judging-wish";
 import { useEffect, useState } from "react";
 import {
@@ -15,7 +16,7 @@ import {
   TextProperty,
 } from "@/components/common/property-list";
 import { api } from "@/lib/api";
-import { formatEventDate } from "@/lib/datetime";
+import { eventMoment } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 
@@ -39,7 +40,12 @@ export function ProjectProperties({
   onSaved: (changes: Changes) => void;
 }) {
   const { t } = useLocale();
-  const wish = staff && !project.canEdit ? undefined : project.judgingWish;
+  const wish =
+    project.judgingWish &&
+    !(staff && !project.canEdit) &&
+    showsJudgingWish(project.judgingWish, project.presentationTimingPreference)
+      ? project.judgingWish
+      : undefined;
   if (!project.canEdit && !wish) return null;
   async function patch({ githubUrl, ...changes }: Changes) {
     if (staff)
@@ -112,18 +118,15 @@ function JudgingWishProperty({
     };
   }, [wish, project.id]);
 
-  const clock = (instant: string) => formatEventDate(instant, language, "clock");
-  const { label, hint, firstOnly } = judgingWishText(wish, t, {
-    clock,
-    day: (instant) => formatEventDate(instant, language, "weekdayDay"),
-  });
-  const options = judgingWishOptions(wish.times, t, clock);
+  const moment = eventMoment(language);
+  const { label, hint } = judgingWishText(wish, t, moment);
+  const options = judgingWishOptions(wish.times, t, moment.clock);
   if (wish.opensAt) {
     const saved = options.find(
       ({ value }) => value !== "no_preference" && value === project.presentationTimingPreference,
     );
     return (
-      <Property label={label} hint={t("judgingWishHint")}>
+      <Property label={label}>
         <div>
           {saved && <p>{saved.name}</p>}
           <p>{hint}</p>
@@ -137,8 +140,7 @@ function JudgingWishProperty({
       value={project.presentationTimingPreference}
       options={options}
       disabled={!wish.canEdit}
-      hint={wish.allBefore ? t("judgingWishHint") : hint}
-      note={wish.allBefore ? hint : firstOnly}
+      note={hint}
       onSave={(value) => onSave(value as JudgingWish)}
     />
   );
