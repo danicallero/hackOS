@@ -1,5 +1,8 @@
+import type { AuditActionOf } from "@hackos/shared/audit-events";
 import type { Queryable } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
+
+type QueueAction = AuditActionOf<"queue_entry">;
 
 /**
  * plan/07 invariant 5: exactly one queue_history row per action, including no-transition
@@ -12,7 +15,7 @@ export async function writeQueueHistory(
     actorId: number | null;
     previousStatus: string;
     newStatus: string;
-    action: string;
+    action: QueueAction;
     reason?: string | null;
     metadata?: Record<string, unknown> | null;
     /** H53: false only when the caller writes a richer audit for this same action. */
@@ -53,7 +56,7 @@ export async function writeQueueHistories(
     actorId: number | null;
     previousStatus: string;
     newStatus: string;
-    action: string;
+    action: QueueAction;
     reason?: string | null;
     metadata?: Record<string, unknown> | null;
     audit?: false;
@@ -82,7 +85,7 @@ export async function writeQueueHistories(
       .filter((entry) => entry.audit !== false)
       .map((entry) => ({
         actorId: entry.actorId,
-        entityType: "queue_entry",
+        entityType: "queue_entry" as const,
         entityId: entry.entryId,
         action: entry.action,
         before: { status: entry.previousStatus },

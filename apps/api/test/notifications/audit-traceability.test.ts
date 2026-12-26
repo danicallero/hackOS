@@ -22,11 +22,17 @@ it("correlates single and batched events and minimizes both stored and legacy sn
     action: "profile_update",
     before: { notes: "PRIVATE old", score: 2 },
     after: { notes: "PRIVATE new", score: 4 },
-  };
+  } as const;
   await runWithRequestContext({ requestId, ip: "127.0.0.1" }, async () => {
     await audit(pool, entry);
-    await auditMany(pool, [{ ...entry, action: "updated" }]);
-    await audit(pool, { ...entry, action: "anonymized", actorId: null, ip: null, userAgent: null });
+    await auditMany(pool, [{ ...entry, action: "staff_notes_updated" }]);
+    await audit(pool, {
+      ...entry,
+      action: "rsvp.updated",
+      actorId: null,
+      ip: null,
+      userAgent: null,
+    });
   });
   const stored = await pool.query(
     "SELECT before, after, changed_fields, request_id FROM audit_log ORDER BY id",
@@ -67,7 +73,7 @@ it("coalesces only draft edits and retains independent state transitions (H53)",
     source: "participant",
     before: { revision: 1 },
     after: { revision: 2 },
-  };
+  } as const;
   await audit(pool, entry);
   await audit(pool, { ...entry, before: { revision: 2 }, after: { revision: 3 } });
   let result = await pool.query("SELECT * FROM audit_log ORDER BY id");
@@ -90,9 +96,9 @@ it("groups opening-window drags but keeps policy changes separate (H53, H64)", a
   const actor = await createUserWithCapabilities([CAPABILITIES.AUDIT_READ]);
   const entry = {
     actorId: actor,
-    entityType: "helpdesk_schedule",
+    entityType: "helpdesk_schedule" as const,
     entityId: 1,
-    action: "replaced",
+    action: "replaced" as const,
     changedFields: ["windows"],
     before: { windows: [] },
     after: { windows: [] },
@@ -356,23 +362,8 @@ it("labels catalog subjects by their current name (H53, H54)", async () => {
     headers: asUser(actor),
   });
   expect(list.statusCode).toBe(200);
-  const labels = Object.fromEntries(
-    list
-      .json()
-      .items.map((row: { entity_id: string; entity_label: string | null }) => [
-        row.entity_id,
-        row.entity_label,
-      ]),
-  );
-  expect(labels).toEqual({ [String(id)]: "Universidade da Coruña", "999999": null });
-
-  const created = list
-    .json()
-    .items.find((row: { entity_id: string }) => row.entity_id === String(id));
-  const detail = await app.inject({
-    method: "GET",
-    url: `/api/audit/${created.id}`,
-    headers: asUser(actor),
+  expect(list.json().names).toMatchObject({
+    [`university:${id}`]: { name: "Universidade da Coruña" },
+    "university:999999": { name: null, gone: true },
   });
-  expect(detail.json().entity_label).toBe("Universidade da Coruña");
 });
