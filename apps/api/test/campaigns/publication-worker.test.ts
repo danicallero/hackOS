@@ -1,12 +1,11 @@
 import "./env.js";
-import { LANGS } from "@hackos/shared/locale";
 import { describe, expect, it, vi } from "vitest";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
-import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
 import { useTestApp } from "../helpers.js";
 import { zernioError } from "./fake-social-provider.js";
 import { auditRows, reason } from "./fixtures.js";
+import { expectEveryLanguage } from "./mail-fixtures.js";
 import {
   killWorker,
   letTimePass,
@@ -199,14 +198,7 @@ describe("publishing (#1420)", () => {
     });
 
     it("writes the notice in every language", () => {
-      const payload = { template: "campaign.postNotPublished", vars: { deliveryName: "Launch" } };
-      const subjects = LANGS.map((language) => {
-        const { subject, text } = renderEmailTemplate(payload, language);
-        expect(subject).toContain("Launch");
-        expect(`${subject}${text}`).not.toContain("{{");
-        return subject;
-      });
-      expect(new Set(subjects).size).toBe(LANGS.length);
+      expectEveryLanguage("campaign.postNotPublished");
     });
   });
 

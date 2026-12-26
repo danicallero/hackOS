@@ -51,6 +51,9 @@ function riskOf({ status, provider_post_id }: PublicationRow): CampaignPublicati
   return provider_post_id ? "held_by_provider" : "may_be_published";
 }
 
+const scheduleOf = ({ publish_at, time_zone }: Pick<PublicationRow, "publish_at" | "time_zone">) =>
+  time_zone ? { at: publish_at.toISOString(), timeZone: time_zone } : null;
+
 function publicContent({ called_at, content }: PublicationRow): CampaignPublication["content"] {
   if (!content || !called_at) return null;
   return { ...content, files: content.files.map(({ reference: _, ...file }) => file) };
@@ -62,7 +65,7 @@ function present(row: PublicationRow): CampaignPublication {
     deliveryId: row.delivery_id,
     revision: row.revision,
     status: row.status,
-    schedule: row.time_zone ? { at: row.publish_at.toISOString(), timeZone: row.time_zone } : null,
+    schedule: scheduleOf(row),
     error: row.error,
     providerReason: row.provider_reason,
     risk: riskOf(row),
@@ -74,6 +77,27 @@ function present(row: PublicationRow): CampaignPublication {
     sentAt: row.called_at?.toISOString() ?? null,
     finishedAt: row.finished_at?.toISOString() ?? null,
   };
+}
+
+/** Of many deliveries, only what a list says about each one. */
+export async function readLastPublicationStates(
+  db: Queryable,
+  deliveryIds: readonly number[],
+): Promise<Map<number, Pick<CampaignPublication, "revision" | "status" | "schedule">>> {
+  const { rows } = await db.query<
+    Pick<PublicationRow, "delivery_id" | "revision" | "status" | "publish_at" | "time_zone">
+  >(
+    `SELECT DISTINCT ON (delivery_id) delivery_id, revision, status, publish_at, time_zone
+       FROM campaign_publications WHERE delivery_id = ANY($1::int[])
+      ORDER BY delivery_id, id DESC`,
+    [deliveryIds],
+  );
+  return new Map(
+    rows.map((row) => [
+      row.delivery_id,
+      { revision: row.revision, status: row.status, schedule: scheduleOf(row) },
+    ]),
+  );
 }
 
 export async function readLastPublication(

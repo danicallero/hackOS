@@ -150,7 +150,7 @@ describe("deliveries of a campaign (#1420)", () => {
     noButton(/^rowActionsAria/);
   });
 
-  it("lists each with its kind and state, and only cancels emails that can still go out", async () => {
+  it("lists each with its kind and state, and only cancels what can still go out", async () => {
     stored.deliveries = listOf(
       delivery(),
       social,
@@ -162,7 +162,7 @@ describe("deliveries of a campaign (#1420)", () => {
     expect(link.textContent).toContain("campaignDeliveryEmail");
     expect(link.textContent).toContain("campaignDeliveryDraft");
     shows("campaignDeliverySocial");
-    noButton("rowActionsAria Teaser");
+    button("rowActionsAria Teaser");
     noButton("rowActionsAria Old one");
     await press("rowActionsAria Welcome");
     await choose("menuitem", "campaignEmailCancel");
@@ -195,16 +195,6 @@ describe("deliveries of a campaign (#1420)", () => {
     shows("Welcome");
     noButton("newCampaignEmail");
     noButton(/rowActionsAria/);
-  });
-
-  it("only shows a social delivery", async () => {
-    stored.delivery = { ...social, id: 5, items: [{ asset: image(21), source: null }] };
-    await open();
-    shows("campaignSocialReadOnly");
-    shows("poster-21.png");
-    expect(queryByRole(document.body, "textbox")).toBeNull();
-    for (const name of ["campaignEmailCancel", "campaignEmailApprove", /^name/]) noButton(name);
-    expect(post).not.toHaveBeenCalled();
   });
 });
 

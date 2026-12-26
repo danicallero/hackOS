@@ -1,12 +1,10 @@
 import "./env.js";
 import { isCampaignAudienceSurprise } from "@hackos/shared/campaigns";
-import { LANGS } from "@hackos/shared/locale";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
 import { assignRole, createUser, useTestApp } from "../helpers.js";
 import { agree, reason } from "./fixtures.js";
-import { outbox } from "./mail-fixtures.js";
+import { expectEveryLanguage, outbox } from "./mail-fixtures.js";
 import {
   auditOf,
   closeEdition,
@@ -288,14 +286,7 @@ describe("a schedule that cannot start (H52, H53, H54, #1420)", () => {
   });
 
   it("writes the notice in every language", () => {
-    const payload = { template: "campaign.scheduleFailed", vars: { deliveryName: "Launch" } };
-    const subjects = LANGS.map((language) => {
-      const { subject, text } = renderEmailTemplate(payload, language);
-      expect(subject).toContain("Launch");
-      expect(`${subject}${text}`).not.toContain("{{");
-      return subject;
-    });
-    expect(new Set(subjects).size).toBe(LANGS.length);
+    expectEveryLanguage("campaign.scheduleFailed");
   });
 });
 

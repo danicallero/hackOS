@@ -1,8 +1,10 @@
+import { LANGS } from "@hackos/shared/locale";
 import nodemailer from "nodemailer";
-import { beforeEach, vi } from "vitest";
+import { beforeEach, expect, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { valkey } from "../../src/lib/valkey.js";
 import type { MailMessage } from "../../src/modules/notifications/channels/email-types.js";
+import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
 
 type SentMail = Omit<MailMessage, "from"> & { from: string; headers: Record<string, string> };
 type Outgoing = SentMail & { onHandover?: () => void };
@@ -69,3 +71,15 @@ export async function outbox() {
 
 export const makeMailDue = () =>
   pool.query("UPDATE notification_outbox SET next_attempt_at = now() WHERE status = 'queued'");
+
+/** A notice about a delivery called "Launch" has its own text in each language, with no gaps. */
+export function expectEveryLanguage(template: string): void {
+  const payload = { template, vars: { deliveryName: "Launch" } };
+  const subjects = LANGS.map((language) => {
+    const { subject, text } = renderEmailTemplate(payload, language);
+    expect(subject).toContain("Launch");
+    expect(`${subject}${text}`).not.toContain("{{");
+    return subject;
+  });
+  expect(new Set(subjects).size).toBe(LANGS.length);
+}

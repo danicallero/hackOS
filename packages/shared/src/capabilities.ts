@@ -138,7 +138,7 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   "campaigns:write": "Create, edit and archive communication campaigns",
   "campaigns:render": "Generate the images and videos of campaign pieces",
   "campaigns:approve": "Approve what a campaign sends or publishes",
-  "campaigns:send": "Send campaign emails to their audience, and stop a send",
+  "campaigns:send": "Send campaign emails, publish on social networks, and stop a send",
   "event:manage": "Edit event identity and timing windows",
   "venue:manage": "Edit venue location and Wi-Fi credentials",
   "wallet:manage": "Edit Apple Wallet pass fields and labels",

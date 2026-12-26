@@ -5,6 +5,7 @@ import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { apiErrorText } from "@/lib/api-error-text";
 import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
+import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
@@ -23,6 +24,7 @@ export function CancelDeliveryModal({
 }) {
   const { t } = useLocale();
   const [pending, setPending] = useState(false);
+  const copy = DELIVERY_COPY[delivery?.kind ?? "email"];
 
   async function cancel() {
     if (!delivery || pending) return;
@@ -31,10 +33,10 @@ export function CancelDeliveryModal({
       const canceled = await deliveriesApi.cancel(delivery);
       storeDelivery(canceled);
       onCanceled?.(canceled);
-      toast.success(t("campaignEmailWasCanceled"), { compactTitle: t("campaignEmailCancel") });
+      toast.success(t(copy.wasCanceled), { compactTitle: t(copy.cancel) });
     } catch (err) {
       onRefused?.();
-      toast.error(apiErrorText(err, t, t("couldNotCancelCampaignEmail")), t("campaignEmailCancel"));
+      toast.error(apiErrorText(err, t, t(copy.cancelFailed)), t(copy.cancel));
     } finally {
       setPending(false);
       onClose();
@@ -46,9 +48,9 @@ export function CancelDeliveryModal({
       open={delivery !== null}
       onOpenChange={(open) => !open && onClose()}
       title={t("campaignEmailCancelTitle", { name: delivery?.name ?? "" })}
-      description={t("campaignEmailCancelDesc")}
-      cancelLabel={t("campaignEmailKeep")}
-      confirmLabel={t("campaignEmailCancel")}
+      description={t(copy.cancelDesc)}
+      cancelLabel={t(copy.keep)}
+      confirmLabel={t(copy.cancel)}
       destructive
       pending={pending}
       onConfirm={() => void cancel()}

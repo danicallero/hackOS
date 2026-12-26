@@ -190,6 +190,25 @@ describe("asking for a post to go out (H53, #1420)", () => {
   });
 });
 
+describe("the list of deliveries (#1420)", () => {
+  it("says how far each post has got, and nothing about an email", async () => {
+    const context = await scheduled();
+    const email = await call(context.headers, "POST", context.path.replace(/\/\d+$/, ""), {
+      kind: "email",
+      name: "Welcome",
+    });
+    expect(email.statusCode, email.body).toBe(201);
+    const list = await call(context.senderHeaders, "GET", context.path.replace(/\/\d+$/, ""));
+    const [welcome, post] = list.json().items;
+    expect(welcome).not.toHaveProperty("publication");
+    expect(post.publication).toEqual({
+      revision: 2,
+      status: "scheduled",
+      schedule: context.publication.schedule,
+    });
+  });
+});
+
 describe("changing or canceling the schedule (H53, #1420)", () => {
   it("publishes at the new time and never at the old one", async () => {
     const { act, now, delivery } = await scheduled();

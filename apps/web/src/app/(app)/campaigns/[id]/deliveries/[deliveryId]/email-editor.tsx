@@ -4,29 +4,19 @@ import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns"
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Language } from "@hackos/shared/locale";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
-import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { Button } from "@/components/ui/button";
-import {
-  confirmDiscardUnsavedChanges,
-  useUnsavedChangesGuard,
-} from "@/hooks/use-unsaved-changes-guard";
 import { standingProblems } from "@/lib/campaign-deliveries";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { recipientsKey } from "@/lib/campaign-sends";
-import { campaignName } from "@/lib/campaigns";
-import { LANGS, useLocale } from "@/lib/i18n";
+import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { useCan } from "@/lib/session";
-import { CancelDeliveryModal } from "../../cancel-delivery-modal";
+import { DeliveryApproval } from "./delivery-approval";
+import { DeliveryEditor, useReopening } from "./delivery-editor";
 import { DeliveryFiles } from "./delivery-files";
-import { DeliveryRecord } from "./delivery-record";
-import { EmailApproval } from "./email-approval";
 import { EmailAudience } from "./email-audience";
 import { EmailForm } from "./email-form";
-import { EmailNotice } from "./email-notice";
 import { EmailPreview } from "./email-preview";
 import { EmailSend } from "./email-send";
 import { EmailTestPanel } from "./email-test-panel";
@@ -34,7 +24,7 @@ import { OtherVersionPanel } from "./other-version-panel";
 import { SendProgress } from "./send-progress";
 import { type SendMoment, SendReview } from "./send-review";
 import { useEmailActions } from "./use-email-actions";
-import { useEmailDraft } from "./use-email-draft";
+import { type EmailDraft, useEmailDraft } from "./use-email-draft";
 import { useScheduleWatch } from "./use-schedule-watch";
 
 /** What this person can do with the email as it is now. */
@@ -61,6 +51,16 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
   };
 }
 
+function approvalBlocked(delivery: CampaignDeliveryDetail, draft: EmailDraft): MessageKey | null {
+  if (draft.dirty) return "campaignEmailApproveSaveFirst";
+  const reasons = delivery.problems.map(({ reason }) => reason);
+  if (reasons.includes("empty")) return "campaignDeliveryProblem_empty";
+  if (reasons.length === 1 && reasons[0] === "audience_missing") {
+    return "campaignDeliveryProblem_audience_missing";
+  }
+  return reasons.length > 0 ? "campaignEmailApproveFixFirst" : null;
+}
+
 export function EmailEditor({
   campaign,
   delivery,
@@ -73,107 +73,74 @@ export function EmailEditor({
 }) {
   const { t, language: uiLanguage } = useLocale();
   const draft = useEmailDraft(delivery);
-  useUnsavedChangesGuard(draft.dirty, { guardBrowserBack: true });
   const actions = useEmailActions(delivery, draft, onStale);
   const [language, setLanguage] = useState<Language>(() =>
     delivery.email?.[uiLanguage]
       ? uiLanguage
       : (LANGS.find((lang) => delivery.email?.[lang]) ?? uiLanguage),
   );
-  // Of one revision: an email that is approved again later is locked again.
-  const [reopenedRevision, setReopenedRevision] = useState<number | null>(null);
-  const reopened = draft.dirty || reopenedRevision === delivery.revision;
+  const reopening = useReopening(delivery, draft, actions.clearFailure);
   const [seeingTheirs, setSeeingTheirs] = useState(false);
-  const [canceling, setCanceling] = useState(false);
   const [testing, setTesting] = useState(false);
   const [reviewing, setReviewing] = useState<SendMoment | null>(null);
-  useScheduleWatch(delivery, onStale);
-  const access = useAccess(campaign, delivery, reopened);
+  const waiting = waitingSchedule(delivery);
+  useScheduleWatch(waiting?.schedule.at, onStale);
+  const access = useAccess(campaign, delivery, reopening.reopened);
   const { readOnly } = access;
   const problems = standingProblems(delivery, draft.content);
-  const canSave = !readOnly && !draft.conflict && draft.fits;
 
   function review(moment: SendMoment) {
     expireServerStatePrefix(recipientsKey(delivery.id));
     setReviewing(moment);
   }
 
-  async function discard() {
-    if (!(await confirmDiscardUnsavedChanges(draft.dirty))) return;
-    draft.startFrom(delivery);
-    setReopenedRevision(null);
-    actions.clearFailure();
-  }
-
   return (
-    <DeliveryRecord
+    <DeliveryEditor
+      {...reopening}
       campaign={campaign}
       delivery={delivery}
-      onRename={readOnly ? undefined : (name) => actions.rename(campaignName(name))}
-      actions={
-        access.canCancel && (
-          <Button variant="outline" onClick={() => setCanceling(true)}>
-            <ProhibitIcon aria-hidden="true" />
-            {t("campaignEmailCancel")}
-          </Button>
-        )
+      draft={draft}
+      actions={actions}
+      canWrite={access.canWrite}
+      canApprove={access.canApprove}
+      canCancel={access.canCancel}
+      canSchedule={access.canSchedule}
+      readOnly={readOnly}
+      wentOut={delivery.send !== null}
+      waiting={waiting}
+      onReschedule={() => review("later")}
+      onSeeTheirs={() => setSeeingTheirs(true)}
+      onStale={onStale}
+      progress={access.canSeeSend && <SendProgress delivery={delivery} canStop={access.canStop} />}
+      fields={
+        <>
+          <EmailForm
+            campaignId={campaign.id}
+            draft={draft}
+            problems={problems}
+            readOnly={readOnly}
+            language={language}
+            onLanguageChange={setLanguage}
+          />
+          <DeliveryFiles
+            title={t("campaignEmailImages")}
+            files={draft.content.files}
+            problems={problems}
+            bodies={Object.fromEntries(
+              LANGS.map((lang) => [lang, draft.content.email[lang]?.body ?? ""]),
+            )}
+            onRemove={readOnly ? undefined : draft.detach}
+          />
+          <EmailAudience
+            campaignId={campaign.id}
+            audience={draft.content.audience}
+            problems={problems}
+            showsReach={access.isUnsent}
+            onChange={readOnly ? undefined : draft.aimAt}
+          />
+        </>
       }
     >
-      <form
-        noValidate
-        className="space-y-(--page-section-gap)"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canSave && draft.dirty) void actions.save();
-        }}
-      >
-        <EmailNotice
-          campaign={campaign}
-          delivery={delivery}
-          draft={draft}
-          actions={actions}
-          canWrite={access.canWrite}
-          canApprove={access.canApprove}
-          reopened={reopened}
-          onReopen={() => setReopenedRevision(delivery.revision)}
-          onDiscard={() => void discard()}
-          onSeeTheirs={() => setSeeingTheirs(true)}
-          canSchedule={access.canSchedule}
-          onReschedule={() => review("later")}
-        />
-        {access.canSeeSend && <SendProgress delivery={delivery} canStop={access.canStop} />}
-        {actions.failure && !draft.conflict && <ContextualError message={actions.failure} />}
-        <EmailForm
-          campaignId={campaign.id}
-          draft={draft}
-          problems={problems}
-          readOnly={readOnly}
-          language={language}
-          onLanguageChange={setLanguage}
-        />
-        <DeliveryFiles
-          title={t("campaignEmailImages")}
-          files={draft.content.files}
-          problems={problems}
-          bodies={Object.fromEntries(
-            LANGS.map((lang) => [lang, draft.content.email[lang]?.body ?? ""]),
-          )}
-          onRemove={readOnly ? undefined : draft.detach}
-        />
-        <EmailAudience
-          campaignId={campaign.id}
-          audience={draft.content.audience}
-          problems={problems}
-          showsReach={access.isUnsent}
-          onChange={readOnly ? undefined : draft.aimAt}
-        />
-        <ContextualSaveBar
-          dirty={draft.dirty}
-          pending={actions.pending === "save"}
-          disabled={!canSave}
-          onDiscard={() => void discard()}
-        />
-      </form>
       {draft.content.email[language] && (
         <EmailPreview
           delivery={delivery}
@@ -191,7 +158,11 @@ export function EmailEditor({
         />
       )}
       {access.canApprove && delivery.status === "draft" && (
-        <EmailApproval delivery={delivery} draft={draft} actions={actions} />
+        <DeliveryApproval
+          delivery={delivery}
+          blocked={approvalBlocked(delivery, draft)}
+          actions={actions}
+        />
       )}
       {access.canSend && <EmailSend delivery={delivery} onReview={review} />}
       {reviewing && (access.canSend || access.canSchedule) && (
@@ -211,11 +182,6 @@ export function EmailEditor({
         />
       )}
       <OtherVersionPanel delivery={delivery} open={seeingTheirs} onOpenChange={setSeeingTheirs} />
-      <CancelDeliveryModal
-        delivery={canceling ? delivery : null}
-        onClose={() => setCanceling(false)}
-        onRefused={onStale}
-      />
-    </DeliveryRecord>
+    </DeliveryEditor>
   );
 }

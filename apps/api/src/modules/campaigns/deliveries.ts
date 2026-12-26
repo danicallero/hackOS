@@ -20,7 +20,7 @@ import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
 import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
-import { readLastPublication } from "./publication-state.js";
+import { readLastPublication, readLastPublicationStates } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import { readLastScheduledSends } from "./scheduled-send-state.js";
 import type {
@@ -61,6 +61,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
   const ids = rows.map(({ id }) => id);
   const scheduled = await readLastScheduledSends(db, ids);
   const sends = await readSendStatuses(db, ids);
+  const publications = await readLastPublicationStates(db, ids);
   return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
@@ -74,6 +75,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
     updatedAt: row.updated_at.toISOString(),
     scheduledSend: scheduled.get(row.id) ?? null,
     send: sends.get(row.id) ?? null,
+    ...(row.kind === "social" && { publication: publications.get(row.id) ?? null }),
   }));
 }
 
@@ -89,8 +91,9 @@ export async function findDelivery(
     `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
     [campaignId, deliveryId],
   );
-  const [delivery] = await present(db, rows);
-  if (!delivery) throw notFound();
+  const [found] = await present(db, rows);
+  if (!found) throw notFound();
+  const { publication: _, ...delivery } = found;
   const items = await readItems(db, delivery);
   const email = await readEmail(db, delivery);
   const audience = email && (await readAudience(db, delivery));
@@ -396,7 +399,8 @@ export async function lockDeliveryToSend(
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
-  assertNotGoingOut(delivery);
+  // A worker calls it for a post whose publication has already started, and checks that one itself.
+  assertNotGoingOut({ ...delivery, publication: null });
   await assertCanGoOut(client, delivery);
   return delivery;
 }

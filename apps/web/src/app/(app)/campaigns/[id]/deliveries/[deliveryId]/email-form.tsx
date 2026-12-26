@@ -17,7 +17,6 @@ import type { ReactNode } from "react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -29,12 +28,13 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { problemsOfField, sameEmail } from "@/lib/campaign-deliveries";
-import { deliveryProblemText, EMAIL_FORMAT } from "@/lib/campaign-delivery-copy";
+import { EMAIL_FORMAT } from "@/lib/campaign-delivery-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { MissingLanguage } from "../../missing-language";
 import { TextLength } from "../../text-length";
 import { EmailBodyField } from "./email-body-field";
 import { EmailContent } from "./email-content";
+import { FieldProblems } from "./field-problems";
 import type { EmailDraft } from "./use-email-draft";
 
 interface FormProps {
@@ -247,14 +247,9 @@ function FieldNote({
   problems: readonly CampaignDeliveryProblem[];
   children: ReactNode;
 }) {
-  const { t } = useLocale();
   return (
     <div id={`${id}-note`} className="grid gap-1 type-meta">
-      {problems.map((problem) => (
-        <FieldError key={problem.reason} className="pb-0">
-          {deliveryProblemText(problem, t)}
-        </FieldError>
-      ))}
+      <FieldProblems problems={problems} />
       {children}
     </div>
   );

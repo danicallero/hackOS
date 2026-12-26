@@ -227,6 +227,8 @@ export interface CampaignDelivery {
   updatedAt: string;
   /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
   scheduledSend: CampaignScheduledSend | null;
+  /** Only in a social delivery: its last attempt to publish. Null when there was none. */
+  publication?: Pick<CampaignPublication, "revision" | "status" | "schedule"> | null;
 }
 
 /** When something goes out: an instant, and the zone whose clock the person was looking at. */
@@ -489,7 +491,7 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   audience?: CampaignAudience | null;
   /** Only in a social delivery, once it has a channel. */
   post?: CampaignPost;
-  /** Only in a social delivery: its last attempt to publish. Null when there was none. */
+  /** Only in a social delivery: the last attempt, whole. */
   publication?: CampaignPublication | null;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];

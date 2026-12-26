@@ -3,11 +3,13 @@ import type {
   CampaignAsset,
   CampaignDelivery,
   CampaignDeliveryDetail,
+  CampaignDeliveryKind,
   CampaignDeliveryPage,
   CampaignDeliveryProblem,
   CampaignEmail,
   CampaignEmailContent,
   CampaignEmailPreview,
+  CampaignPlacement,
 } from "@hackos/shared/campaigns";
 import {
   CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
@@ -52,6 +54,11 @@ const deliveriesPath = (campaignId: number) => `/api/campaigns/${campaignId}/del
 export const deliveryPath = ({ campaignId, id }: DeliveryId) =>
   `${deliveriesPath(campaignId)}/${id}`;
 
+export interface PostChanges {
+  items?: { assetId: number; altText?: string }[];
+  post?: { channelId: string; placement: CampaignPlacement; language: Language; text: string };
+}
+
 export const deliveriesApi = {
   list: (campaignId: number, offset: number, signal?: AbortSignal) =>
     api.get<CampaignDeliveryPage>(deliveriesPath(campaignId), {
@@ -60,15 +67,17 @@ export const deliveriesApi = {
     }),
   get: (delivery: DeliveryId, signal?: AbortSignal) =>
     api.get<CampaignDeliveryDetail>(deliveryPath(delivery), { signal }),
-  createEmail: (campaignId: number, name: string, files: readonly CampaignAsset[] = []) =>
-    api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), {
-      kind: "email",
-      name,
-      items: deliveryItems(files),
-    }),
+  create: (
+    campaignId: number,
+    delivery: {
+      kind: CampaignDeliveryKind;
+      name: string;
+      items?: NonNullable<PostChanges["items"]>;
+    },
+  ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), { items: [], ...delivery }),
   rename: (delivery: DeliveryId, basedOn: number, name: string) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, name }),
-  save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges) =>
+  save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges | PostChanges) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, ...changes }),
   approve: (delivery: DeliveryId, revision: number) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, { revision }),

@@ -4,14 +4,13 @@ import type { CampaignAsset, CampaignDeliveryProblem } from "@hackos/shared/camp
 import type { Language } from "@hackos/shared/locale";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { PageSection, RowList } from "@/components/common/page-section";
-import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
-import { deliveryProblemText } from "@/lib/campaign-delivery-copy";
 import { showsImage } from "@/lib/campaign-email-body";
 import { languageNames } from "@/lib/campaign-pieces";
 import { formatName } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { AssetPreview } from "../../asset-preview";
+import { FieldProblems } from "./field-problems";
 
 /** The files that go out with a delivery, each with what stops it. */
 export function DeliveryFiles({
@@ -59,13 +58,7 @@ export function DeliveryFiles({
                     </span>
                   )}
                 </div>
-                {problems
-                  .filter(({ assetId }) => assetId === file.id)
-                  .map((problem) => (
-                    <FieldError key={problem.reason} className="pb-0">
-                      {deliveryProblemText(problem, t)}
-                    </FieldError>
-                  ))}
+                <FieldProblems problems={problems.filter(({ assetId }) => assetId === file.id)} />
               </div>
               {onRemove && shownIn.length === 0 && (
                 <IconButton

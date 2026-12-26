@@ -1,0 +1,169 @@
+"use client";
+
+import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
+import { useState } from "react";
+import { PageSection } from "@/components/common/page-section";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import {
+  isUnpublished,
+  postContentOf,
+  postDraftProblems,
+  waitingPublication,
+} from "@/lib/campaign-posts";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useCan } from "@/lib/session";
+import { DeliveryApproval } from "./delivery-approval";
+import { DeliveryEditor, useReopening } from "./delivery-editor";
+import { PostContent } from "./post-content";
+import { PostFiles } from "./post-files";
+import { PostForm } from "./post-form";
+import { PostPublishing } from "./post-publishing";
+import { PublishReview } from "./publish-review";
+import { ResolvePublication } from "./resolve-publication";
+import type { SendMoment } from "./send-review";
+import { usePostActions } from "./use-post-actions";
+import { usePostDraft } from "./use-post-draft";
+import { usePublicationWatch } from "./use-publication-watch";
+
+/** What this person can do with the post as it is now. */
+function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopened: boolean) {
+  const canWrite = useCan(CAPABILITIES.CAMPAIGNS_WRITE);
+  const mayApprove = useCan(CAPABILITIES.CAMPAIGNS_APPROVE);
+  const mayPublish = useCan(CAPABILITIES.CAMPAIGNS_SEND);
+  const isActive = campaign.status === "active";
+  const isOpen = isActive && delivery.status !== "canceled" && isUnpublished(delivery);
+  const isLocked = delivery.status === "approved" && !reopened;
+  return {
+    canWrite,
+    canApprove: mayApprove && isOpen,
+    canCancel: canWrite && isOpen,
+    canPublish: mayPublish && isOpen && isLocked,
+    canSchedule: mayPublish && isActive && waitingPublication(delivery) !== null,
+    canResolve: mayPublish && isActive,
+    readOnly: !canWrite || !isOpen || isLocked,
+  };
+}
+
+export function PostEditor({
+  campaign,
+  delivery,
+  onStale,
+}: {
+  campaign: Campaign;
+  delivery: CampaignDeliveryDetail;
+  /** Reads the campaign and the delivery again. */
+  onStale: () => void;
+}) {
+  const { t } = useLocale();
+  const draft = usePostDraft(delivery);
+  const actions = usePostActions(delivery, draft, onStale);
+  const reopening = useReopening(delivery, draft, actions.clearFailure);
+  const [seeingTheirs, setSeeingTheirs] = useState(false);
+  const [reviewing, setReviewing] = useState<SendMoment | null>(null);
+  const [resolving, setResolving] = useState<"published" | "not_published" | null>(null);
+  const publication = delivery.publication ?? null;
+  usePublicationWatch(publication, onStale);
+  const access = useAccess(campaign, delivery, reopening.reopened);
+  const { readOnly } = access;
+  const { post, files } = draft.content;
+  const problems = postDraftProblems(delivery, draft.content);
+
+  function blocked(): MessageKey | null {
+    if (draft.dirty) return "campaignPostApproveSaveFirst";
+    if (!post) return "campaignPostChannelFirst";
+    if (problems.some(({ reason }) => reason === "empty")) return "campaignPostEmpty";
+    return problems.length > 0 ? "campaignPostApproveFixFirst" : null;
+  }
+
+  return (
+    <DeliveryEditor
+      {...reopening}
+      campaign={campaign}
+      delivery={delivery}
+      draft={draft}
+      actions={actions}
+      canWrite={access.canWrite}
+      canApprove={access.canApprove}
+      canCancel={access.canCancel}
+      canSchedule={access.canSchedule}
+      readOnly={readOnly}
+      wentOut={publication?.status === "published"}
+      onItsWay={!isUnpublished(delivery)}
+      waiting={waitingPublication(delivery)}
+      onReschedule={() => setReviewing("later")}
+      onSeeTheirs={() => setSeeingTheirs(true)}
+      onStale={onStale}
+      fields={
+        <>
+          {!readOnly && <PostForm draft={draft} problems={problems} />}
+          {readOnly && post && (
+            <PageSection prominent title={t("campaignPostContent")}>
+              <PostContent post={post} />
+            </PageSection>
+          )}
+          <PostFiles
+            campaignId={campaign.id}
+            post={post}
+            files={files}
+            problems={isUnpublished(delivery) && delivery.status !== "canceled" ? problems : []}
+            draft={readOnly ? undefined : draft}
+          />
+        </>
+      }
+    >
+      {access.canApprove && delivery.status === "draft" && (
+        <DeliveryApproval delivery={delivery} blocked={blocked()} actions={actions} />
+      )}
+      <PostPublishing
+        delivery={delivery}
+        canPublish={access.canPublish}
+        canResolve={access.canResolve}
+        onReview={setReviewing}
+        onResolve={setResolving}
+      />
+      {reviewing && (access.canPublish || access.canSchedule) && (
+        <PublishReview
+          delivery={delivery}
+          moment={reviewing}
+          onClose={() => setReviewing(null)}
+          onStale={onStale}
+        />
+      )}
+      {resolving && publication?.status === "unknown" && (
+        <ResolvePublication
+          delivery={delivery}
+          publication={publication}
+          outcome={resolving}
+          onClose={() => setResolving(null)}
+          onStale={onStale}
+        />
+      )}
+      <SidePanelEditor
+        open={seeingTheirs}
+        onOpenChange={setSeeingTheirs}
+        icon={ShareNetworkIcon}
+        size="wide"
+        title={t("campaignEmailOtherVersion")}
+      >
+        <TheirPost delivery={delivery} />
+      </SidePanelEditor>
+    </DeliveryEditor>
+  );
+}
+
+function TheirPost({ delivery }: { delivery: CampaignDeliveryDetail }) {
+  const { post, files } = postContentOf(delivery);
+  return (
+    <div className="space-y-(--page-section-gap)">
+      {post && <PostContent post={post} />}
+      <PostFiles
+        campaignId={delivery.campaignId}
+        post={post}
+        files={files}
+        problems={delivery.problems}
+      />
+    </div>
+  );
+}
