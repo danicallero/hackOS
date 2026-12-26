@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Pressable as MockPressable, Switch as MockSwitch, View as MockView } from "react-native";
 
@@ -191,7 +191,8 @@ describe("two quick changes (H61, H66)", () => {
   beforeEach(() => {
     server = profile;
     waiting = [];
-    mockHelpMutation.mockImplementation(async (_path: string, body: Partial<typeof profile>) => {
+    mockHelpMutation.mockImplementation(async (path: string, body: Partial<typeof profile>) => {
+      if (path === "/api/me/mentor-profile") return body;
       const outcome = await new Promise((resolve) => waiting.push(resolve));
       if (outcome === "refused") throw new Error("refused");
       server = {
@@ -227,4 +228,44 @@ describe("two quick changes (H61, H66)", () => {
     });
     expect(shown()).toEqual({ published, ownChallengesOnly });
   });
+});
+
+const mentorProfile = (stored: { eligible: boolean; published: boolean }) =>
+  mockApiFetch.mockImplementation((path: string) =>
+    Promise.resolve(path === "/api/me/mentor-profile" ? stored : { ...profile, published: false }),
+  );
+const mentorWrites = () =>
+  mockHelpMutation.mock.calls.filter(([path]) => path === "/api/me/mentor-profile");
+
+async function switchMentoring(on: boolean) {
+  mockHelpMutation.mockResolvedValue({ ...profile, published: on });
+  await renderMobile(<HelperProfileSection />);
+  const control = await screen.findByLabelText("helpMentorAvailable");
+  await act(async () => fireEvent(control, "valueChange", on));
+}
+
+it.each([true, false])("sets the mentor profile with the same switch: %s (H61)", async (on) => {
+  mentorProfile({ eligible: true, published: !on });
+  await switchMentoring(on);
+  await waitFor(() =>
+    expect(mentorWrites()).toEqual([["/api/me/mentor-profile", { published: on }, "PUT"]]),
+  );
+});
+
+it("leaves the mentor profile alone for someone who cannot have one yet (H61)", async () => {
+  mentorProfile({ eligible: false, published: false });
+  await switchMentoring(true);
+  await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith("/api/me/mentor-profile"));
+  expect(mentorWrites()).toEqual([]);
+});
+
+it("keeps the switch on and says why when only the mentor profile fails (H61)", async () => {
+  mockApiFetch.mockImplementation((path: string) =>
+    path === "/api/me/mentor-profile"
+      ? Promise.reject(new Error("offline"))
+      : Promise.resolve({ ...profile, published: false }),
+  );
+  await switchMentoring(true);
+  expect(screen.getByLabelText("helpMentorAvailable").props.value).toBe(true);
+  await waitFor(() => expect(currentError()).not.toBeNull());
 });

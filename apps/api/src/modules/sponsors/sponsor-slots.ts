@@ -776,10 +776,11 @@ async function assertWithinTalkLimit(client: PoolClient, enterpriseId: number) {
 export async function createActivity(
   actorId: number,
   enterpriseId: number,
-  input: ActivityFields & { title: string },
+  input: ActivityFields & { title: string; titleLanguage?: Language },
   staffAssigned = false,
 ) {
-  const language = await getUserLanguage(actorId);
+  // H50: released clients say nothing, so their account language is assumed.
+  const language = input.titleLanguage ?? (await getUserLanguage(actorId));
   const id = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
     const slot = input.scheduleId === undefined ? null : await lockSlot(client, input.scheduleId);

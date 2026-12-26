@@ -286,6 +286,7 @@ describe("SponsorProgramme (H68, H69)", () => {
       guestSpeakers: [],
       speakerUserIds: [],
       scheduleId: undefined,
+      titleLanguage: "es",
     });
   });
 });
