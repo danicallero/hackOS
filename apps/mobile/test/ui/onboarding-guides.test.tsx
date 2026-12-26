@@ -243,7 +243,8 @@ describe("sharing the profile, step by step (H55)", () => {
     for (const fact of [
       /both appear in each other's contacts/,
       /a dot in the connections graph.*Your name may show.*can be photographed/,
-      /Stop sharing whenever you want.*leave the graph/,
+      /project gallery names you/,
+      /Stop sharing whenever you want.*leaves the graph and the gallery/,
     ])
       expect(screen.getByText(fact)).toBeTruthy();
     await title("This is how people will see you");
@@ -254,6 +255,14 @@ describe("sharing the profile, step by step (H55)", () => {
     await done();
     expect(profile.directoryVisible).toBe(true);
     expect(written("onboarding/networking")).toEqual([{ action: "complete" }]);
+  });
+
+  it("leaves the project gallery out for somebody who does not compete (H18)", async () => {
+    mockMe.attendanceKind = "guest";
+    await open("networking");
+    await choose("Yes, step by step");
+    await toLast();
+    expect(screen.queryByText(/project gallery names you/)).toBeNull();
   });
 
   it("publishes nothing when left halfway, and comes back to the same page filled in", async () => {

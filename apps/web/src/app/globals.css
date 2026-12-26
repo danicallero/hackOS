@@ -48,6 +48,7 @@
   --spacing-control-xs: var(--control-height-inline);
   --spacing-control: var(--control-height-default);
   --spacing-control-lg: var(--control-height-prominent);
+  --spacing-header-mark: var(--header-mark-size);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

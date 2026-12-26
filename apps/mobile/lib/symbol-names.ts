@@ -171,6 +171,7 @@ export const ANDROID_SYMBOL_NAMES = {
   "wallet.pass.fill": "account_balance_wallet",
   xmark: "close",
   "xmark.circle.fill": "cancel",
+  "arrow.left.arrow.right": "swap_horiz",
   "arrow.up.arrow.down": "swap_vert",
   "building.2": "business",
   "doc.fill": "description",

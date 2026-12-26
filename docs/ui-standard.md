@@ -57,6 +57,11 @@ Common to all:
   side panels and whole-screen cards (16 below 640 px). The header, body and footer
   of an overlay share one edge.
 - Title row 36 px. The way back is an arrow at the start of the title row.
+- A record's picture, logo or initial in `PageHeader` is never shorter than the title's line
+  plus the line under it: `size-header-mark` (50 px). A company's logo and a person's photo
+  are larger on their own record. The text is centred beside the picture, with or without
+  that second line and when the title wraps, and so are the arrow and the actions from
+  768 px. `e2e/browser/record-header.spec.ts` measures it.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:
   actions never get a row of their own there.
@@ -272,7 +277,7 @@ entry, so the phone's back button returns to the list.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 
-**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6. Lanes beside each other go in a `LaneGrid`, which keeps their headings level (`e2e/browser/room-lanes-alignment.spec.ts`).
 
 **Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
 

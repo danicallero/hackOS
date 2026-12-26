@@ -17,7 +17,7 @@ import {
   useGuide,
   Why,
 } from "@/components/onboarding-frame";
-import { SHARE_FACTS } from "@/components/onboarding-share-step";
+import { shareFacts } from "@/components/onboarding-share-step";
 import { DetailRow, PROFILE_ROW_INSET } from "@/components/profile-parts";
 import { apiFetch } from "@/lib/api";
 import { apiMutation } from "@/lib/api-mutation";
@@ -257,10 +257,11 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
 
 /** H61: said only because the server shares both together. Without that rule, this goes away. */
 function AlsoShares() {
+  const { me } = useMeContext();
   return (
     <View style={{ gap: 12 }}>
       <Lead text="mentorAlsoShares" />
-      <PointList points={SHARE_FACTS} />
+      <PointList points={shareFacts({ participant: attendsAsParticipant(me) })} />
     </View>
   );
 }

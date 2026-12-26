@@ -486,8 +486,9 @@ The legacy hide-and-clear route also enforces the synthetic-account boundary.
 Project data shows a member's photo under the same rule as the public profile:
 a visible profile that shares its photo shows it on projects and in the
 gallery too; hiding either hides it there (see [projects](./projects.md)).
-`users.gallery_show_name` still controls the name in nonmember project reads,
-and H54 removal clears it together with the user's project uploads.
+The name follows the same rule: without a visible profile the gallery does not
+name the member. Every write that changes it, declining the networking step of
+onboarding included, invalidates the shared gallery cache.
 
 Public profile is its own tab of My profile (see
 [`navigation.md`](./navigation.md)); switching tabs preserves edits. It has its

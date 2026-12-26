@@ -65,19 +65,36 @@ const FIELDS = {
 
 const AVATAR_SIZE = 88;
 
-/** H55: what sharing a profile publishes, said before the button that does it. */
-export const SHARE_FACTS: Point[] = [
-  { icon: "person.2", title: "shareFactContactsTitle", body: "shareFactContactsBody" },
-  { icon: "tv", title: "networkingNoticeScreensTitle", body: "shareFactScreensBody" },
-  { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "shareFactOffBody" },
-];
-
-/** H44, H48: speakers and company representatives are listed, so their profile opens for anyone. */
-const LISTED_FACT: Point = {
-  icon: "person.crop.circle",
-  title: "shareFactListedTitle",
-  body: "shareFactListedBody",
-};
+/**
+ * H55: what sharing a profile publishes, said before the button that does it. The gallery names a
+ * member who shares even with the project hidden on the profile (H18), and speakers and company
+ * representatives are listed, so their profile opens for anyone (H44, H48).
+ */
+export function shareFacts({
+  participant,
+  listed = false,
+}: {
+  participant: boolean;
+  listed?: boolean;
+}): Point[] {
+  return [
+    { icon: "person.2", title: "shareFactContactsTitle", body: "shareFactContactsBody" },
+    { icon: "tv", title: "networkingNoticeScreensTitle", body: "shareFactScreensBody" },
+    ...(participant
+      ? [{ icon: "hammer", title: "shareFactGalleryTitle", body: "shareFactGalleryBody" } as const]
+      : []),
+    ...(listed
+      ? [
+          {
+            icon: "person.crop.circle",
+            title: "shareFactListedTitle",
+            body: "shareFactListedBody",
+          } as const,
+        ]
+      : []),
+    { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "shareFactOffBody" },
+  ];
+}
 
 const isListed = ({ activities, enterprises }: DirectoryEntry) =>
   Boolean(activities?.length || enterprises?.length);
@@ -232,7 +249,10 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           // Before the card, which every page has shown already: this is what the button accepts.
           <>
             <PointList
-              points={isListed(stored.preview) ? [...SHARE_FACTS, LISTED_FACT] : SHARE_FACTS}
+              points={shareFacts({
+                participant: attendsAsParticipant(me),
+                listed: isListed(stored.preview),
+              })}
             />
             <SectionTitle>{t("sharePreviewTitle")}</SectionTitle>
           </>
