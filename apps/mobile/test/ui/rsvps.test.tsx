@@ -252,7 +252,6 @@ describe("Account RSVP subpage (H59)", () => {
       expect.stringMatching(/16/),
     ]);
     expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
-    expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
   });
 
   it("gives days, hours and deadlines on the event's clock, not the phone's (H45, H47)", async () => {

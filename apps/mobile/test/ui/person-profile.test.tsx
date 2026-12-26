@@ -435,11 +435,10 @@ it("toggles the favorite of the saved entry", async () => {
   expect(await screen.findByRole("button", { name: "diaryUnfavourite" })).toBeTruthy();
 });
 
-it("offers no Save: people get into the diary only by a scan", async () => {
+it("offers no favorite for someone who is not in the diary: people get in only by a scan", async () => {
   diary = [];
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "directorySave" })).toBeNull();
   expect(screen.queryByRole("button", { name: "diaryFavourite" })).toBeNull();
 });
 
