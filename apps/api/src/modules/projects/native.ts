@@ -24,6 +24,7 @@ import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/se
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
 import { queuePositionsSql } from "../queue/positions.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
+import { readJudgingWishes } from "./judging-wish.js";
 import {
   assertProjectWindow,
   assertRepoEditionWritable,
@@ -50,7 +51,10 @@ export async function nativeEditable(
   db: Queryable,
   userId: number,
   id: number,
-  { allowSubmitted = false }: { allowSubmitted?: boolean } = {},
+  {
+    allowSubmitted = false,
+    anyTime = false,
+  }: { allowSubmitted?: boolean /** Also outside the project window. */; anyTime?: boolean } = {},
 ) {
   const result = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
   const project = result.rows[0];
@@ -58,7 +62,7 @@ export async function nativeEditable(
   // Plan §3: the project's edition decides, not the request's.
   await assertRepoEditionWritable(db, id);
   await nativeMember(db, userId, id);
-  if (!(project.submitted_at && project.submission_status === "draft"))
+  if (!anyTime && !(project.submitted_at && project.submission_status === "draft"))
     await assertProjectWindow(db);
   // H20/H21: a submitted project is the presented one.
   if (project.submission_status === "submitted" && !allowSubmitted)
@@ -377,29 +381,31 @@ export async function nativeProjects(
       if (!(error instanceof ForbiddenError)) throw error;
     }
   }
-  const [projects, members, challenges, files, phase, currentForm, winnerRows] = await Promise.all([
-    pool.query(
-      `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
+  const [projects, members, challenges, files, phase, currentForm, winnerRows, wishOf] =
+    await Promise.all([
+      pool.query(
+        `SELECT r.id,r.name,r.description,r.github_url AS "githubUrl",r.demo_url AS "demoUrl",r.submission_status AS "submissionStatus",r.presentation_timing_preference AS "presentationTimingPreference",r.responses,r.submitted_at AS "submittedAt",r.draft_revision AS revision,r.event_key AS "eventKey",ed.name AS "editionName",ed.status AS "editionStatus",v.snapshot,v.form_version_id AS "snapshotFormVersion",f.template AS "snapshotTemplate",f.sections AS "snapshotSections",
  EXISTS(SELECT 1 FROM submissions s WHERE s.repo_id=r.id AND s.user_id=$2 AND s.status='active') AS member
  FROM repos r JOIN editions ed ON ed.event_key=r.event_key LEFT JOIN LATERAL(SELECT * FROM project_submission_versions v WHERE v.repo_id=r.id ORDER BY v.id DESC LIMIT 1) v ON true LEFT JOIN project_form_versions f ON f.id=v.form_version_id WHERE r.id=ANY($1::int[])`,
-      [ids, userId],
-    ),
-    pool.query(
-      `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,${NAME_SHARED_SQL} AS "nameShared",${SURNAME_SHARED_SQL} AS "surnameShared",${PHOTO_SHARED_SQL} AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
-      [ids],
-    ),
-    pool.query(
-      `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
-      [ids],
-    ),
-    pool.query(
-      `SELECT repo_id,object_key,field_key,filename,mime_type,size_bytes,thumbnail_key FROM project_files WHERE repo_id=ANY($1::int[])`,
-      [ids],
-    ),
-    projectPhase(pool),
-    nativeForm(),
-    visibleWinnerRows(pool, userId, ids, galleryChecked),
-  ]);
+        [ids, userId],
+      ),
+      pool.query(
+        `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,${NAME_SHARED_SQL} AS "nameShared",${SURNAME_SHARED_SQL} AS "surnameShared",${PHOTO_SHARED_SQL} AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
+        [ids],
+      ),
+      pool.query(
+        `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
+        [ids],
+      ),
+      pool.query(
+        `SELECT repo_id,object_key,field_key,filename,mime_type,size_bytes,thumbnail_key FROM project_files WHERE repo_id=ANY($1::int[])`,
+        [ids],
+      ),
+      projectPhase(pool),
+      nativeForm(),
+      visibleWinnerRows(pool, userId, ids, galleryChecked),
+      readJudgingWishes(pool, ids),
+    ]);
   return ids.map((id) => {
     const row = projects.rows.find((project) => project.id === id);
     if (!row) throw new NotFoundError("Project not found");
@@ -429,6 +435,15 @@ export async function nativeProjects(
       canInspect: inspectable.has(id),
       ...view,
       ...projectActions(project, ownMember, editionStatus !== "closed", phase),
+      ...(privateView
+        ? {
+            judgingWish: wishOf(id, {
+              eventKey,
+              editionOpen: editionStatus !== "closed",
+              ownMember,
+            }),
+          }
+        : {}),
       ...winnersFor(winnerRows, id),
       members: visibleMembers(members.rows, id, {
         privateView,

@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
@@ -267,12 +268,12 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
 const HOUR_MS = 3_600_000;
 
 const clock = (language: string, timezone: string, at: number) =>
-  new Date(at).toLocaleTimeString(language, {
+  dateFormat(language, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
     timeZone: timezone,
-  });
+  }).format(at);
 
 export function HourlyBoard({ pulse, timezone }: { pulse: TvPulse | null; timezone: string }) {
   const { t, language } = useLocale();
