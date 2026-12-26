@@ -1375,6 +1375,10 @@ Table queue_groups {
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
   max_in_waiting_area integer [default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46). NULL only until the previous release is gone: it counts as 2.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+  (id, enterprise_id) [unique]
+  }
 }
 
 Table queue_history {
@@ -1508,6 +1512,8 @@ Table room_enterprises {
   assigned_by integer
   enterprise_id integer [not null]
   room_id integer [pk, not null]
+
+  Note: 'Unused: a copy of rooms.enterprise_id for the previous release.'
 }
 
 Table room_queue_groups {
@@ -1520,6 +1526,8 @@ Table room_queue_groups {
   indexes {
   (room_id, queue_group_id) [pk]
   }
+
+  Note: 'Unused: a copy of rooms.queue_group_id for the previous release.'
 }
 
 Table room_queue_state {
@@ -1528,17 +1536,27 @@ Table room_queue_state {
   room_id integer [pk, not null]
   started_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'Unused: a copy of rooms.is_paused for the previous release.'
 }
 
 Table rooms {
   created_at "timestamp with time zone" [not null, default: `now()`]
+  enterprise_assigned_at "timestamp with time zone"
+  enterprise_assigned_by integer
+  enterprise_id integer [note: 'H46: the company the room is lent to.']
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
+  is_paused boolean [not null, default: `true`, note: 'H35: a paused room takes no calls.']
   location text
   location_i18n jsonb [note: 'H29: {"en","es","gl"} location; location mirrors the first non-empty one.']
+  max_in_waiting_area integer [note: 'H29, H46: called teams that wait at this door. NULL uses the one of the queue.']
   name text [not null]
   name_i18n jsonb [note: 'H29: {"en","es","gl"} name; name mirrors the first non-empty one.']
-  status text [not null, default: `'paused'::text`, note: 'H35: unused. room_queue_state.is_paused says whether a room is paused; the API derives the status from it.']
+  queue_assigned_at "timestamp with time zone"
+  queue_assigned_by integer
+  queue_group_id integer [note: 'H46: the queue the room serves now, always one of its company.']
+  status text [not null, default: `'paused'::text`, note: 'H35: unused. is_paused says whether a room is paused; the API derives the status from it.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -2264,7 +2282,12 @@ Ref: room_queue_groups.assigned_by > users.id
 Ref: room_queue_groups.queue_group_id > queue_groups.id
 Ref: room_queue_groups.room_id > rooms.id
 Ref: room_queue_state.room_id > rooms.id
+Ref: rooms.enterprise_assigned_by > users.id
+Ref: rooms.enterprise_id > enterprises.id
+Ref: rooms.enterprise_id > queue_groups.enterprise_id
 Ref: rooms.event_key > editions.event_key
+Ref: rooms.queue_assigned_by > users.id
+Ref: rooms.queue_group_id > queue_groups.id
 Ref: scanner_revoked_badges.event_key > editions.event_key
 Ref: scanner_revoked_tickets.event_key > editions.event_key
 Ref: schedule.claimed_enterprise_id > enterprises.id
