@@ -10,6 +10,7 @@ import { AccessibilityInfo, Alert } from "react-native";
 import { DiaryScreen } from "@/components/diary-screen";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry, DiaryScanResult } from "@/lib/diary";
+import { enqueuePendingScan, readPendingScans } from "@/lib/diary-pending";
 import type { SponsorCollection } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import {
@@ -29,6 +30,12 @@ jest.mock("@/components/app-menu", () => ({
     mockMenus.push(props);
     return props.children;
   },
+}));
+const mockStore = new Map<string, unknown>();
+jest.mock("@/lib/offline-cache", () => ({
+  ...jest.requireActual("@/lib/offline-cache"),
+  readCachedValue: async (key: string) => mockStore.get(key) ?? null,
+  writeCachedValue: async (key: string, data: unknown) => void mockStore.set(key, { data }),
 }));
 let mockNfc: { visible: boolean; onValue: (uid: string) => void; onClose: () => void } | null =
   null;
@@ -244,6 +251,7 @@ beforeEach(() => {
   mockSetOptions.mockReset();
   mockSetOptions.mockImplementation((options: NativeOptions) => mockOnOptions?.(options));
   mockMenus = [];
+  mockStore.clear();
   mockNfc = null;
   mockQrMounts = 0;
   diary = [
@@ -664,6 +672,20 @@ describe("People", () => {
       buttons: ["diaryHowItWorks", "tabWallet", "diaryShowFavourites"],
       search: "integratedButton",
     });
+  });
+});
+
+describe("Badges scanned offline", () => {
+  it("says which ones the server refused, by the time of the scan and with the reason", async () => {
+    await enqueuePendingScan(1, "hidden");
+    scanResult = new ApiError("x", 409, "profile_not_shared");
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await renderMobile(<DiaryScreen />);
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    const [title, body] = jest.mocked(Alert.alert).mock.calls[0];
+    expect(title).toBe("diaryPendingRefused");
+    expect(body).toMatch(/^\d{1,2}:\d{2}.*: diaryScanNotShared$/);
+    expect(await readPendingScans(1)).toEqual([]);
   });
 });
 

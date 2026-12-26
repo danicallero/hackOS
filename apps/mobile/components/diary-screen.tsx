@@ -49,6 +49,7 @@ import {
 } from "@/lib/diary-pending";
 import { filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
 import { filterDiaryEntries } from "@/lib/directory";
+import { formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -92,7 +93,7 @@ const JSON_HEADERS = () => ({
  */
 export function DiaryScreen() {
   const colorScheme = useColorScheme();
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
   const glassAvailable = isRealLiquidGlassAvailable();
@@ -182,7 +183,7 @@ export function DiaryScreen() {
     if (userId === null || flushing.current) return;
     flushing.current = true;
     try {
-      const { sent, remaining } = await flushPendingScans(userId, (code) =>
+      const { sent, refused, remaining } = await flushPendingScans(userId, (code) =>
         scannerFetch<DiaryEntry>("/api/me/diary/scan", {
           method: "POST",
           headers: JSON_HEADERS(),
@@ -194,18 +195,25 @@ export function DiaryScreen() {
         void haptic("success");
         await Promise.all([load(), loadCollection()]);
       }
+      if (refused.length > 0) {
+        // The code names nobody, so the time of the scan is what tells which badge it was.
+        const lines = refused.map(({ scannedAt, error }) => {
+          const time = formatEventTime(scannedAt, language, { timeStyle: "short" });
+          return `${time}: ${t(diaryScanErrorKey(error))}`;
+        });
+        alert(t("diaryPendingRefused"), lines.join("\n"));
+      }
     } finally {
       flushing.current = false;
     }
-  }, [userId, load, loadCollection]);
+  }, [userId, load, loadCollection, language, t]);
 
   useEffect(() => {
     if (userId === null) return;
     void readPendingScans(userId).then((queue) => {
       setPendingCount(queue.length);
-      if (queue.length > 0) void flushPending();
     });
-  }, [userId, flushPending]);
+  }, [userId]);
   useRetryOnReconnect(pendingCount > 0, () => void flushPending());
 
   // Also refreshes after returning from a profile, where the entry may change.
@@ -213,7 +221,8 @@ export function DiaryScreen() {
     useCallback(() => {
       void load();
       void loadCollection();
-    }, [load, loadCollection]),
+      void flushPending();
+    }, [load, loadCollection, flushPending]),
   );
 
   useEffect(() => {
@@ -221,9 +230,10 @@ export function DiaryScreen() {
       if (state !== "active") return;
       void load();
       void loadCollection();
+      void flushPending();
     });
     return () => subscription.remove();
-  }, [load, loadCollection]);
+  }, [load, loadCollection, flushPending]);
 
   /** A mutation's response wins over any list read that started before it. */
   const applyEntry = useCallback((entry: DiaryEntry) => {
