@@ -24,7 +24,7 @@ export function languageLabel(language: Language, t: Translate): string {
 }
 
 /** Inside a sentence only English writes a language with a capital. */
-function languageInSentence(language: Language, t: Translate, reader: Language): string {
+export function languageInSentence(language: Language, t: Translate, reader: Language): string {
   const label = languageLabel(language, t);
   return reader === "en" ? label : label.toLowerCase();
 }
