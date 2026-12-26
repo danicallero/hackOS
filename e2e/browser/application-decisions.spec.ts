@@ -210,56 +210,6 @@ test("review decisions default to the active wave and can target an earlier one"
   expect(bodies[1]).toMatchObject({ decision: "accepted", wave: 1, response_ids: [31] });
 });
 
-test("wave screens with statistics", async ({ page }) => {
-  test.skip(!process.env.HACKOS_WAVE_SCREENSHOTS, "screenshots only");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
-  await stubWaveResponses(page, [
-    [31, "review", null],
-    [32, "accepted_internal", 1],
-    [33, "accepted_internal", 2],
-    [34, "rejected_internal", 2],
-  ]);
-  const shot = (name: string) =>
-    page.screenshot({ path: `/tmp/hackos-tour-${name}.png`, animations: "disabled" });
-
-  await page.goto("/applications/1?tab=review");
-  await page
-    .getByRole("row", { name: /Applicant 31/ })
-    .getByRole("checkbox")
-    .check();
-  await shot("1-review-selected");
-  await page.getByRole("button", { name: "Decide", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Accept", exact: true }).hover();
-  await expect(page.getByRole("menuitem", { name: /^Wave 1/ })).toBeVisible();
-  await shot("2-decide-hover-waves");
-  await page.getByRole("menuitem", { name: "Return to draft", exact: true }).hover();
-  await expect(page.getByRole("menuitem", { name: /Allow late submission/ })).toBeVisible();
-  await shot("2b-decide-return-to-draft");
-  await page.getByRole("menuitem", { name: "Accept", exact: true }).click();
-  await expect(page.getByText("Decisions applied.").first()).toBeVisible();
-  await shot("3-after-decision");
-
-  await page.getByRole("tab", { name: "Outbox", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Decision waves" })).toBeVisible();
-  await shot("4-outbox");
-  await page.getByRole("button", { name: "Decision waves" }).click();
-  await shot("5-wave-dropdown-active");
-  await page.getByRole("menuitem", { name: /^Wave 1/ }).click();
-  await page.getByRole("button", { name: "Decision waves" }).click();
-  await shot("6-wave-dropdown-other-selected");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Send wave 1 \(\d+\)$/ }).hover();
-  await shot("7-send-tooltip");
-  await page.getByRole("button", { name: /^Send wave 1 \(\d+\)$/ }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await shot("8-send-modal");
-  await page.getByRole("dialog").getByRole("button", { name: "Decision waves" }).click();
-  await page.getByRole("menuitemradio", { name: "Wave 2" }).click();
-  await expect(page.getByRole("dialog", { name: "Send wave 2" })).toBeVisible();
-  await shot("9-send-modal-wave-picker");
-});
-
 // H14
 test("an empty active wave can be deleted from the wave menu", async ({ page }) => {
   await installApplicationReviewFixture(page.context(), { decide: true });

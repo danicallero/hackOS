@@ -51,7 +51,7 @@ describe("help list session preferences", () => {
       statuses: ["resolved"],
       collapsed: ["closed"],
     });
-    resetHelpListPrefs("mine");
+    resetHelpListPrefs();
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });
 });

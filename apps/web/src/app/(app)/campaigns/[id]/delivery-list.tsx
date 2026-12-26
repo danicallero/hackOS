@@ -9,7 +9,6 @@ import { RowList } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
-import { StatusBadge } from "@/components/common/status-badge";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { DELIVERY_PAGE_SIZE, deliveriesApi, deliveryListKey } from "@/lib/campaign-deliveries";
@@ -18,13 +17,8 @@ import { isUnpublished } from "@/lib/campaign-posts";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { CampaignStateBadge } from "../state-badge";
 import { CancelDeliveryModal } from "./cancel-delivery-modal";
-
-function DeliveryState({ delivery }: { delivery: CampaignDelivery }) {
-  const { t } = useLocale();
-  const { tone, label } = deliveryState(delivery);
-  return <StatusBadge tone={tone}>{t(label)}</StatusBadge>;
-}
 
 export function DeliveryList({
   campaignId,
@@ -84,7 +78,7 @@ export function DeliveryList({
                 }
               >
                 <span>{t(DELIVERY_KIND[delivery.kind])}</span>
-                <DeliveryState delivery={delivery} />
+                <CampaignStateBadge state={deliveryState(delivery)} />
                 <span className="tabular-nums">
                   {goesOut(delivery) ?? formatEventDate(delivery.updatedAt, language, "dateTime")}
                 </span>

@@ -7,14 +7,7 @@ import { ApiError } from "@/lib/api";
 import { currentError, resetErrorToast } from "@/lib/error-toast";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { renderMobile } from "./render";
-import {
-  fetchMock,
-  mockDevice,
-  mockReads,
-  mockSetOptions,
-  serveStands,
-  stand,
-} from "./stands-mocks";
+import { fetchMock, mockDevice, mockReads, serveStands, stand } from "./stands-mocks";
 
 const nfc: StandTag = {
   id: 4,
@@ -54,7 +47,7 @@ describe("StandDetailScreen (#935)", () => {
     expect(screen.getByText("standsQrCodes")).toBeTruthy();
     expect(screen.getByLabelText("Lanyard Ana, 04AABBCCDDEEFF")).toBeTruthy();
     expect(screen.getByLabelText("STAND-ABC")).toBeTruthy();
-    expect(mockSetOptions).toHaveBeenLastCalledWith({ title: "Acme" });
+    expect(screen.getByTestId("page-title")).toHaveTextContent("Acme");
     expect(screen.getByLabelText("standsScannableFor:Acme").props.value).toBe(true);
   });
 
@@ -85,7 +78,7 @@ describe("StandDetailScreen (#935)", () => {
     mutation = () => Promise.reject(new Error("boom"));
     await renderMobile(<StandDetailScreen />);
     await fireEvent(await screen.findByLabelText("standsScannableFor:Acme"), "valueChange", false);
-    await waitFor(() => expect(currentError()?.message).toBe("standsScannableFailed"));
+    await waitFor(() => expect(currentError()?.message).toBe("standCouldNotUpdateScannable"));
     expect(screen.getByLabelText("standsScannableFor:Acme").props.value).toBe(true);
   });
 
@@ -113,7 +106,7 @@ describe("StandDetailScreen (#935)", () => {
     });
     expect(Alert.alert).toHaveBeenCalledWith(
       "standsRemoveTagConfirm",
-      "standsRemoveQrDetail",
+      "standTagRemoveQrDesc",
       expect.any(Array),
     );
   });
@@ -125,7 +118,7 @@ describe("StandDetailScreen (#935)", () => {
       nativeEvent: { actionName: "remove" },
     });
     await confirmAlert();
-    await waitFor(() => expect(currentError()?.message).toBe("standsRemoveTagFailed"));
+    await waitFor(() => expect(currentError()?.message).toBe("standTagCouldNotRemove"));
     expect(screen.getByLabelText("STAND-ABC")).toBeTruthy();
   });
 

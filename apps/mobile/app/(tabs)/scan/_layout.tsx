@@ -4,8 +4,8 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { hiddenBarTitle } from "@/lib/screen-header-options";
 import { isOperator } from "@/lib/tabs";
-
 import { colors } from "@/theme/colors";
 
 /** H55: preserve the owning screen underneath a directly opened child. */
@@ -31,8 +31,7 @@ export default function ScannerLayout() {
           headerShown: glassAvailable,
           headerTransparent: true,
           headerShadowVisible: false,
-          // The bar draws no title; the back menu still names the scanner.
-          headerTitleStyle: { color: "transparent" },
+          headerTitle: hiddenBarTitle,
         }}
       />
     </Stack>

@@ -71,7 +71,7 @@ export function HomeOverview({
               ))}
             </div>
           ) : (
-            <EmptyState art="challenges" inline title={t("challengesPending")} />
+            <EmptyState art="challenges" inline title={t("noChallengesYetTitle")} />
           )}
         </PageSection>
         <PageSection prominent title={t("sponsors")}>

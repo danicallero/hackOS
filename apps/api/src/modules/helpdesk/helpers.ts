@@ -110,12 +110,12 @@ export const KIND_SQL = `
     WHEN EXISTS (SELECT 1 FROM sponsors s JOIN enterprises se ON se.id = s.enterprise_id
                   WHERE s.user_id = u.id AND se.event_key = current_edition()) THEN 'sponsor'
     WHEN EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-                  WHERE ur.user_id = u.id AND r.name = 'Mentor' AND r.deleted_at IS NULL
+                  WHERE ur.user_id = u.id AND r.seed_key = 'mentor' AND r.deleted_at IS NULL
                     AND (ur.event_key IS NULL OR ur.event_key = current_edition()))
       OR EXISTS (SELECT 1 FROM application_responses ar
                    JOIN applications ap ON ap.id = ar.application_id AND ap.event_key = current_edition()
                    JOIN application_grants_roles agr ON agr.application_id = ar.application_id
-                   JOIN roles r ON r.id = agr.role_id AND r.name = 'Mentor' AND r.deleted_at IS NULL
+                   JOIN roles r ON r.id = agr.role_id AND r.seed_key = 'mentor' AND r.deleted_at IS NULL
                   WHERE ar.user_id = u.id AND ar.status IN ('accepted', 'confirmed'))
       THEN 'mentor'
     ELSE 'staff'

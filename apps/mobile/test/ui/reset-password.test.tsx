@@ -37,5 +37,22 @@ describe("reset password (H4)", () => {
     await waitFor(() =>
       expect(mockReset).toHaveBeenCalledWith({ newPassword: "long-enough", token: "token-1" }),
     );
+    expect(await screen.findByText("passwordUpdatedTitle")).toBeTruthy();
+  });
+
+  it.each([
+    ["refuses the link", () => Promise.resolve({ error: { status: 400 } })],
+    ["cannot be reached", () => Promise.reject(new Error("offline"))],
+  ])("never says the password changed when the server %s", async (_case, answer) => {
+    mockReset.mockImplementation(answer);
+    const user = userEvent.setup();
+    await renderMobile(<ResetPasswordScreen />);
+    await user.type(screen.getByLabelText("newPassword"), "long-enough");
+    await user.type(screen.getByLabelText("confirmPassword"), "long-enough");
+    await user.press(screen.getByRole("button", { name: "updatePassword" }));
+
+    expect(await screen.findByText("resetLinkInvalid")).toBeTruthy();
+    expect(screen.queryByText("passwordUpdatedTitle")).toBeNull();
+    expect(screen.getByLabelText("newPassword")).toBeTruthy();
   });
 });

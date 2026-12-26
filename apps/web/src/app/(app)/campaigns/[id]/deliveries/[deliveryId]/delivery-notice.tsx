@@ -74,13 +74,13 @@ function Archived({ campaign, draft, actions, canWrite }: NoticeProps & { campai
 }
 
 function Canceled(props: NoticeProps) {
-  const { isCanceled, canceledHint } = DELIVERY_COPY[props.delivery.kind];
-  return <Closed {...props} title={isCanceled} hint={canceledHint} />;
+  const { isCanceled } = DELIVERY_COPY[props.delivery.kind];
+  return <Closed {...props} title={isCanceled} />;
 }
 
 function WentOut(props: NoticeProps) {
-  const { wentOut, wentOutHint } = DELIVERY_COPY[props.delivery.kind];
-  return <Closed {...props} title={wentOut} hint={wentOutHint} />;
+  const { wentOut } = DELIVERY_COPY[props.delivery.kind];
+  return <Closed {...props} title={wentOut} />;
 }
 
 /** Nothing reopens it, so the way on is another one with its content. */
@@ -90,8 +90,7 @@ function Closed({
   actions,
   canWrite,
   title,
-  hint,
-}: NoticeProps & { title: MessageKey; hint: MessageKey }) {
+}: NoticeProps & { title: MessageKey }) {
   const { t } = useLocale();
   return (
     <CampaignNotice
@@ -103,7 +102,7 @@ function Closed({
         onClick: () => void actions.copyToNew(),
       })}
     >
-      {t(draft.dirty ? DELIVERY_COPY[delivery.kind].canceledUnsaved : hint)}
+      {draft.dirty && t(DELIVERY_COPY[delivery.kind].canceledUnsaved)}
     </CampaignNotice>
   );
 }
@@ -166,7 +165,7 @@ function Conflict({ delivery, draft, actions, canWrite, onSeeTheirs, onDiscard }
 
 function Approved(props: NoticeProps) {
   const { t, language } = useLocale();
-  const { delivery, draft, actions, canWrite, canApprove, reopened, onReopen, onDiscard } = props;
+  const { delivery, actions, canWrite, canApprove, reopened, onReopen, onDiscard } = props;
   const copy = DELIVERY_COPY[delivery.kind];
   if (reopened) {
     return (
@@ -193,8 +192,6 @@ function Approved(props: NoticeProps) {
           onClick: () => void actions.withdraw(),
         }),
       ]}
-    >
-      {canWrite && !draft.dirty && t(copy.editApprovedHint)}
-    </CampaignNotice>
+    ></CampaignNotice>
   );
 }

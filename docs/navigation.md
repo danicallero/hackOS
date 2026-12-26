@@ -504,13 +504,9 @@ This guards every new destination without requiring someone to remember an
 extra hand-written navigation case. Keep this registry free of React Native
 runtime imports so its contract tests remain deterministic outside Expo.
 
-On iPad/macOS, overflow pages remain in the parent Others Stack and the
-`operations` and `team` child layouts therefore use a plain `Slot` on that
-idiom instead of introducing another navigator: a nested Stack produces a
-second navigation-bar row and stops iOS from integrating back, status, search,
-and filter controls alongside the custom tab chrome. On compact devices those
-layouts retain their own Stack because overflow destinations are header-less
-pseudo-tabs and still need local navigation chrome.
+The `operations` and `team` child layouts have their own Stack on every device: overflow
+destinations are header-less pseudo-tabs, and the parent Stack hides its header for them, so
+there is one navigation bar.
 
 Every native Stack, including the root one that hosts `schedule/[id]` and
 `people/[id]`, spreads `nativeStackScreenOptions` from `components/navigation.ts`

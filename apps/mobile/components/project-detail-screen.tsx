@@ -5,9 +5,8 @@ import { File } from "expo-file-system";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { HeaderHeightContext } from "expo-router/react-navigation";
 import * as WebBrowser from "expo-web-browser";
-import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -16,6 +15,7 @@ import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/componen
 import { DynamicForm } from "@/components/dynamic-form";
 import { EmptyArt } from "@/components/empty-art";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
@@ -40,6 +40,7 @@ import { WinnerMedal } from "@/components/winner-medal";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { compressPhotoFile, savePhotoWithin } from "@/lib/compress-photo";
 import type { DiaryEntry } from "@/lib/diary";
 import { formatEventTime } from "@/lib/event-time";
@@ -54,7 +55,6 @@ import {
   type ProjectFile,
   type ProjectQueueEntry,
   parseNativeProject,
-  projectMutation,
   projectStateOf,
   queueEntryOf,
   queuePlaceOf,
@@ -64,12 +64,11 @@ import {
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useProjectDraft } from "@/lib/use-project-draft";
 import { useRead } from "@/lib/use-read";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
-
-const BARE_PANE = { top: space.lg, paddingRight: 0, bleedRight: 0 };
 
 /** `embedded` (two-pane Gallery) takes the project from props and leaves the header alone. */
 export function ProjectDetailScreen({
@@ -103,7 +102,7 @@ export function ProjectDetailScreen({
     try {
       await refresh();
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     }
   }, [refresh]);
   useEffect(() => {
@@ -116,11 +115,12 @@ export function ProjectDetailScreen({
       const timer = setInterval(() => {
         void refresh()
           .then(() => setError(null))
-          .catch((cause) => setError(cause as Error));
+          .catch((cause) => setError(toError(cause)));
       }, 15000);
       return () => clearInterval(timer);
     }, [gallery, refresh]),
   );
+  const pane = { top: usePageTop() + PANE_NAME_DROP, paddingRight: 0, bleedRight: 0 };
   // A refusal answers the same on every retry.
   const final = error !== null && !isTransientError(error);
   const notice = error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null;
@@ -133,7 +133,7 @@ export function ProjectDetailScreen({
         />
       )}
       {!project || final ? (
-        <DetailPage padded pane={embedded ? BARE_PANE : undefined} backdrop={null} hero={null}>
+        <DetailPage padded pane={embedded ? pane : undefined} backdrop={null} hero={null}>
           {notice ?? <DetailSkeleton testID="project-skeleton" />}
         </DetailPage>
       ) : gallery ? (
@@ -187,7 +187,7 @@ export function ProjectReadView({
   const { t } = useLocale();
   const showEdition = useEditionList().length > 1;
   const router = useRouter();
-  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const pageTop = usePageTop();
   const side = useSideInsets();
   const [refreshError, setRefreshError] = useState<Error | null>(null);
   const pullRefresh = async () => {
@@ -196,7 +196,7 @@ export function ProjectReadView({
       await onRefresh();
       setRefreshError(null);
     } catch (cause) {
-      setRefreshError(cause instanceof Error ? cause : new Error(String(cause)));
+      setRefreshError(toError(cause));
     }
   };
   const projectHero = useProjectHero(project.files);
@@ -211,7 +211,7 @@ export function ProjectReadView({
         pane={
           titleHeader
             ? {
-                top: Math.max(16, headerHeight - 52),
+                top: pageTop + PANE_NAME_DROP,
                 paddingRight: side.right,
                 bleedRight: side.right,
               }
@@ -423,7 +423,7 @@ function useContactIds(): { ids: ReadonlySet<number>; error: Error | null; reloa
     void read().catch((cause) => {
       // Contacts need event access: without it the team is a list of names.
       if (cause instanceof ApiError && cause.status === 403) return;
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     });
   }, []);
   useFocusEffect(reload);
@@ -562,7 +562,7 @@ export function ProjectEditor({
     async (next: string) => {
       const trimmed = next.trim();
       if (!trimmed || trimmed === savedName.current) return;
-      await projectMutation(`/api/me/projects/${project.id}`, "PATCH", { name: trimmed });
+      await apiMutation(`/api/me/projects/${project.id}`, { name: trimmed }, "PATCH");
       savedName.current = trimmed;
     },
     [project.id],
@@ -597,7 +597,7 @@ export function ProjectEditor({
         setChosen((current) => fresh.challenges ?? current);
         setMembers((current) => fresh.members ?? current);
       })
-      .catch((cause) => setTeamError(cause as Error));
+      .catch((cause) => setTeamError(toError(cause)));
   }, [project.id]);
   useFocusEffect(refreshTeam);
   const failed = (cause: unknown, retry?: () => void) =>
@@ -627,7 +627,7 @@ export function ProjectEditor({
       await saveName(name);
       await reload();
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     }
   }
   async function upload(field: TemplateField) {
@@ -776,10 +776,7 @@ export function ProjectEditor({
                     text: t("projectWithdraw"),
                     onPress: () =>
                       void run(() =>
-                        projectMutation(
-                          `/api/me/projects/${project.id}/withdraw-submission`,
-                          "POST",
-                        ),
+                        apiMutation(`/api/me/projects/${project.id}/withdraw-submission`),
                       ),
                   },
                 ])
@@ -794,9 +791,7 @@ export function ProjectEditor({
                 blocked || uploading !== null || !name.trim() || project.canSubmit === false
               }
               busy={busy}
-              onPress={() =>
-                void run(() => projectMutation(`/api/me/projects/${project.id}/submit`, "POST"))
-              }
+              onPress={() => void run(() => apiMutation(`/api/me/projects/${project.id}/submit`))}
             />
           ) : null}
           {canEdit ? (
@@ -875,7 +870,11 @@ export function ProjectEditor({
                   style: "destructive",
                   onPress: () =>
                     void run(async () => {
-                      await projectMutation(`/api/me/projects/${project.id}/leave`, "DELETE");
+                      await apiMutation(
+                        `/api/me/projects/${project.id}/leave`,
+                        undefined,
+                        "DELETE",
+                      );
                       router.back();
                     }, false),
                 },

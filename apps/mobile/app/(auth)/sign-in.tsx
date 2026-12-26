@@ -226,7 +226,7 @@ export default function SignInScreen() {
               rowGap: space.md,
             }}
           >
-            {legalLink(t("accountTerms"), "terms")}
+            {legalLink(t("termsAndConditions"), "terms")}
             {legalLink(t("accountPrivacyPolicy"), "privacy")}
           </View>
           <PressableFeedback

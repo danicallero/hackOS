@@ -5,7 +5,6 @@ import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { apiReasonText } from "@/lib/api-error-text";
@@ -14,6 +13,7 @@ import { authorName } from "@/lib/campaign-pieces";
 import { waitingPublication } from "@/lib/campaign-posts";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { CampaignStateBadge } from "../../../state-badge";
 import type { SendMoment } from "./send-review";
 
 /** Where the last attempt is, and the way to start one for an approved post. */
@@ -94,13 +94,12 @@ function Attempt({
 }) {
   const { t, language } = useLocale();
   const { status, error, providerReason, risk, url, author, createdAt } = publication;
-  const { tone, label } = publicationState(publication);
   const channel = publication.content?.channel ?? delivery.post?.channel;
   const reason = apiReasonText(error, t);
   return (
     <div className="space-y-3">
       <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <StatusBadge tone={tone}>{t(label)}</StatusBadge>
+        <CampaignStateBadge state={publicationState(publication)} />
         <span className="text-muted-foreground">
           {t("campaignSendStartedBy", {
             name: authorName(author, t),

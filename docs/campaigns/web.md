@@ -77,8 +77,8 @@ it, so saving over someone else's edit keeps what only the other person wrote.
 - **Problems** appear in their language, beside their field, until that field is written again.
 - **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
   session and links that go nowhere. It follows the text after a 2.5 second pause, under the
-  API's 30 a minute. The frame cannot read the images of a draft, so the web reads them from
-  their own route and writes them in the page.
+  API's 30 a minute. The frame cannot read the images of a draft nor the event's font, so the
+  web reads them and writes them in the page.
 - **Dark** shows the email's own dark colors, by replacing its two `color-scheme` rules
   (`campaign-email-page.ts`). It does not imitate mail apps that change the colors by themselves.
 

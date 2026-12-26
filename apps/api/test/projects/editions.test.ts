@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
-import { asUser, createUser, useTestApp } from "../helpers.js";
+import { asUser, createUser, grantAttendeeRole, useTestApp } from "../helpers.js";
+import { setHackingWindow } from "./fixtures.js";
 
 /** H18, H20; docs/multi-edition-plan.md §4, §8.2 */
 const getApp = useTestApp();
@@ -119,5 +120,44 @@ describe("my projects and closed editions", () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe("edition_closed");
+  });
+
+  it("lists and answers project invitations only in the project's edition (H19)", async () => {
+    await setup();
+    await setHackingWindow(true);
+    const app = await getApp();
+    const invitee = await createUser();
+    await grantAttendeeRole(invitee, "participant");
+    const here = await repo("Invited now", "e2026", "draft");
+    const there = await repo("Invited in e2", "e2", "draft");
+    for (const id of [here, there])
+      await pool.query(
+        "INSERT INTO submissions (repo_id, user_id, status) VALUES ($1, $2, 'invited')",
+        [id, invitee],
+      );
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/me/projects/invites",
+      headers: asUser(invitee),
+    });
+    expect(list.json().invites.map((i: { name: string }) => i.name)).toEqual(["Invited now"]);
+
+    const answer = (id: number, action: "accept" | "decline") =>
+      app.inject({
+        method: "POST",
+        url: `/api/me/projects/${id}/invites/${action}`,
+        headers: { ...asUser(invitee), "idempotency-key": crypto.randomUUID() },
+      });
+    expect((await answer(there, "accept")).statusCode).toBe(404);
+    expect((await answer(there, "decline")).statusCode).toBe(404);
+    expect((await answer(here, "accept")).statusCode).toBe(200);
+    const { rows } = await pool.query(
+      "SELECT repo_id, status FROM submissions WHERE user_id = $1 ORDER BY repo_id",
+      [invitee],
+    );
+    expect(rows).toEqual([
+      { repo_id: here, status: "active" },
+      { repo_id: there, status: "invited" },
+    ]);
   });
 });

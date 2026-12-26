@@ -13,26 +13,41 @@ import type {
   EmailContentWarning,
   EmailContentWarningCode,
 } from "@hackos/shared/email-content";
+import type { Icon } from "@phosphor-icons/react";
+import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { authorName } from "@/lib/campaign-pieces";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { SEND_STATUS } from "@/lib/campaign-send-copy";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
 
-const DELIVERY_STATUS: Record<CampaignDeliveryStatus, { tone: Tone; label: MessageKey }> = {
-  draft: { tone: "warning", label: "campaignDeliveryDraft" },
+export interface CampaignState {
+  tone: Tone;
+  label: MessageKey;
+  /** In place of the mark of its tone. */
+  icon?: Icon;
+}
+
+const DELIVERY_STATUS: Record<CampaignDeliveryStatus, CampaignState> = {
+  draft: { tone: "neutral", label: "campaignDeliveryDraft" },
   approved: { tone: "success", label: "campaignDeliveryApproved" },
   canceled: { tone: "neutral", label: "campaignDeliveryCanceled" },
 };
 
-const PUBLICATION_STATUS: Record<CampaignPublicationStatus, { tone: Tone; label: MessageKey }> = {
-  scheduled: { tone: "info", label: "campaignPublicationScheduled" },
+const POST_STATUS: typeof DELIVERY_STATUS = {
+  ...DELIVERY_STATUS,
+  approved: { tone: "success", label: "campaignPostDeliveryApproved" },
+  canceled: { tone: "neutral", label: "campaignPostDeliveryCanceled" },
+};
+
+const PUBLICATION_STATUS: Record<CampaignPublicationStatus, CampaignState> = {
+  scheduled: { tone: "info", label: "campaignPublicationScheduled", icon: ClockIcon },
   publishing: { tone: "info", label: "campaignPublicationPublishing" },
   accepted: { tone: "info", label: "campaignPublicationAccepted" },
   published: { tone: "success", label: "campaignPublicationPublished" },
   failed: { tone: "danger", label: "campaignPublicationFailed" },
   unknown: { tone: "warning", label: "campaignPublicationUnknown" },
-  canceled: { tone: "neutral", label: "campaignDeliveryCanceled" },
+  canceled: { tone: "neutral", label: "campaignPostDeliveryCanceled" },
 };
 
 export const publicationState = ({
@@ -49,11 +64,13 @@ function publicationThatCounts({ publication, revision }: CampaignDelivery) {
 }
 
 /** How far it has got, which is one thing for whoever looks at it. */
-export function deliveryState(delivery: CampaignDelivery): { tone: Tone; label: MessageKey } {
+export function deliveryState(delivery: CampaignDelivery): CampaignState {
   if (delivery.send) return SEND_STATUS[delivery.send.status];
-  if (waitingSchedule(delivery)) return { tone: "info", label: "campaignScheduled" };
+  if (waitingSchedule(delivery))
+    return { tone: "info", label: "campaignScheduled", icon: ClockIcon };
   const publication = publicationThatCounts(delivery);
-  return publication ? publicationState(publication) : DELIVERY_STATUS[delivery.status];
+  if (publication) return publicationState(publication);
+  return (delivery.kind === "social" ? POST_STATUS : DELIVERY_STATUS)[delivery.status];
 }
 
 /** What changes between an email and a post, when both screens say the same thing. */
@@ -68,7 +85,6 @@ const COPY = {
   wasCanceled: ["campaignEmailWasCanceled", "campaignPostWasCanceled"],
   cancelFailed: ["couldNotCancelCampaignEmail", "couldNotCancelCampaignPost"],
   isCanceled: ["campaignEmailIsCanceled", "campaignPostIsCanceled"],
-  canceledHint: ["campaignEmailCanceledHint", "campaignPostCanceledHint"],
   canceledUnsaved: ["campaignEmailCanceledUnsaved", "campaignPostCanceledUnsaved"],
   saved: ["campaignEmailSaved", "campaignPostSaved"],
   saveFailed: ["couldNotSaveCampaignEmail", "couldNotSaveCampaignPost"],
@@ -76,17 +92,14 @@ const COPY = {
   conflict: ["campaignEmailConflict", "campaignPostConflict"],
   conflictHint: ["campaignEmailConflictHint", "campaignPostConflictHint"],
   approve: ["campaignEmailApprove", "campaignPostApprove"],
-  approveHint: ["campaignEmailApproveHint", "campaignPostApproveHint"],
   approveAgain: ["campaignEmailApproveAgain", "campaignPostApproveAgain"],
   wasApproved: ["campaignEmailWasApproved", "campaignPostWasApproved"],
   approveFailed: ["couldNotApproveCampaignEmail", "couldNotApproveCampaignPost"],
   approvedBy: ["campaignEmailApprovedBy", "campaignPostApprovedBy"],
-  editApprovedHint: ["campaignEmailEditApprovedHint", "campaignPostEditApprovedHint"],
   editingApproved: ["campaignEmailEditingApproved", "campaignPostEditingApproved"],
   keepApproval: ["campaignEmailKeepApproval", "campaignPostKeepApproval"],
   scheduledHint: ["campaignScheduledHint", "campaignPostScheduledHint"],
   wentOut: ["campaignEmailWasSent", "campaignPostWasPublished"],
-  wentOutHint: ["campaignEmailWasSentHint", "campaignPostWasPublishedHint"],
 } as const satisfies Record<string, readonly [email: MessageKey, post: MessageKey]>;
 
 const copyOf = (column: 0 | 1) =>
