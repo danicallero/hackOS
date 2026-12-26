@@ -90,11 +90,11 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(rows[2].status).toBe("waiting");
   });
 
-  it("uses the shared queue door buffer for each serving room", async () => {
+  it("holds the queue's waiting capacity in each room without its own (H46)", async () => {
     const { challengeIds } = await createEnterpriseChallenges(2);
     const queueGroupId = await mergeChallengesIntoOneGroup(challengeIds);
-    const room1 = await createRoom({ maxInWaitingArea: 3 });
-    const room2 = await createRoom({ maxInWaitingArea: 3 });
+    const room1 = await createRoom();
+    const room2 = await createRoom();
     await assignQueueGroupToRoom(room1, queueGroupId);
     await assignQueueGroupToRoom(room2, queueGroupId);
     const { pool } = await import("../../src/db/pool.js");

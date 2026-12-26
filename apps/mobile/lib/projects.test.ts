@@ -4,6 +4,8 @@ import {
   pickProjectFace,
   projectDraftWriter,
   projectStateOf,
+  queueBriefFor,
+  queueEntryOf,
   queuePlaceOf,
   queueStatusOf,
   settleProjectDrafts,
@@ -258,5 +260,39 @@ describe("list entry labels fit one line (H29)", () => {
       for (const key of ["queueListDoor", "queueListEnter", "queueListPresenting"])
         expect(messages[key].replace("{room}", "2.4").length).toBeLessThanOrEqual(18);
     }
+  });
+});
+
+describe("which queue entry belongs to a project (H29, H38)", () => {
+  const entry = (entryId: number, repoId: number, challengeId: number, more = {}) => ({
+    entryId,
+    repoId,
+    challengeId,
+    challengeTitle: "Shared queue",
+    status: "waiting",
+    position: null,
+    etaMinutes: null,
+    ...more,
+  });
+
+  it("takes the entry of this project and this challenge, by id before title", () => {
+    const entries = [entry(1, 9, 2), entry(2, 5, 1), entry(3, 5, 2)];
+    const find = (id: number, title: string) => queueEntryOf(entries, 5, { id, title })?.entryId;
+    expect(find(2, "Shared queue")).toBe(3);
+    expect(find(7, "Shared queue")).toBe(2);
+    expect(find(7, "Another")).toBeUndefined();
+    expect(queueEntryOf(entries, 6, { id: 2, title: "Shared queue" })).toBeUndefined();
+  });
+
+  it("lists only this project's entries: called, then by place, then finished", () => {
+    const entries = [
+      entry(1, 5, 1, { status: "completed" }),
+      entry(2, 5, 2, { position: 8 }),
+      entry(3, 9, 3, { position: 1 }),
+      entry(4, 5, 4, { position: 2 }),
+      entry(5, 5, 5, { status: "called" }),
+      entry(6, 5, 6),
+    ];
+    expect(queueBriefFor(entries, 5).map(({ entryId }) => entryId)).toEqual([5, 4, 2, 6, 1]);
   });
 });

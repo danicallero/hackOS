@@ -702,10 +702,12 @@ function PropertyListDemo({
   locked = false,
   stacked = false,
   fold = true,
+  heading = false,
 }: {
   locked?: boolean;
   stacked?: boolean;
   fold?: boolean;
+  heading?: boolean;
 }) {
   const { t } = useLocale();
   const [status, setStatus] = useState<string | null>("confirmed");
@@ -713,9 +715,10 @@ function PropertyListDemo({
   const [roles, setRoles] = useState<string[]>([ADA.role]);
   return (
     <PropertyList
-      title={t("designSystemSampleProperties")}
+      title={t("propertiesTitle")}
       stacked={stacked}
       fold={fold}
+      heading={heading}
       className="w-full max-w-sm"
     >
       <SelectProperty
@@ -753,7 +756,7 @@ function BlankProperty({ dash = false }: { dash?: boolean }) {
   const { t } = useLocale();
   const [notes, setNotes] = useState<string | null>(dash ? "-" : null);
   return (
-    <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+    <PropertyList title={t("propertiesTitle")} className="w-full">
       <TextProperty
         label={t("staffNotesLabel")}
         value={notes}
@@ -766,7 +769,7 @@ function BlankProperty({ dash = false }: { dash?: boolean }) {
 function FailedProperty({ blank = false }: { blank?: boolean }) {
   const { t } = useLocale();
   return (
-    <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+    <PropertyList title={t("propertiesTitle")} className="w-full">
       <Property label={t("badge")}>
         {blank ? undefined : <span className="text-muted-foreground">{t("notAvailable")}</span>}
       </Property>
@@ -782,7 +785,7 @@ function DialogPropertyDemo() {
   const [draft, setDraft] = useState(ADA.email);
   return (
     <>
-      <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+      <PropertyList title={t("propertiesTitle")} className="w-full">
         <DialogProperty
           label={t("email")}
           value={email}
@@ -840,7 +843,7 @@ function RecordFieldsDemo() {
     availableFrom: string | null;
   }>({ visibility: "hidden", availableFrom: "2027-02-12T09:00:00.000Z" });
   return (
-    <PropertyList title={t("designSystemSampleProperties")} fold={false} className="w-full">
+    <PropertyList title={t("propertiesTitle")} fold={false} className="w-full">
       <TextProperty
         label={t("name")}
         value={name}
@@ -871,12 +874,7 @@ function RecordFieldsDemo() {
 function CompactPropertyListDemo() {
   const { t } = useLocale();
   return (
-    <PropertyList
-      compact
-      fold={false}
-      title={t("designSystemSampleProperties")}
-      className="text-sm"
-    >
+    <PropertyList compact fold={false} title={t("propertiesTitle")} className="text-sm">
       <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
       <Property label={t("email")}>{ADA.email}</Property>
     </PropertyList>
@@ -893,7 +891,7 @@ function LevelRecords({ level = true }: { level?: boolean }) {
           <PropertyList
             compact
             fold={false}
-            title={t("designSystemSampleProperties")}
+            title={t("propertiesTitle")}
             className={cn("text-sm", list, level && "[&>dl]:col-span-2 [&>dl]:grid-cols-subgrid")}
           >
             <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
@@ -914,7 +912,7 @@ function EditableValues({ glyphs = true }: { glyphs?: boolean }) {
   const [notes, setNotes] = useState<string | null>(t("designSystemSampleSentence"));
   const roleLabel = role && t(SAMPLE_ROLE_LABELS[role]);
   return (
-    <PropertyList title={t("designSystemSampleProperties")} fold={false} className="w-full">
+    <PropertyList title={t("propertiesTitle")} fold={false} className="w-full">
       {glyphs ? (
         <SelectProperty
           label={t("colRole")}
@@ -948,7 +946,7 @@ function HintColumn({ aligned }: { aligned: boolean }) {
   ];
   if (aligned)
     return (
-      <PropertyList title={t("designSystemSampleProperties")} fold={false} className="w-full">
+      <PropertyList title={t("propertiesTitle")} fold={false} className="w-full">
         {rows.map(({ label, value }) => (
           <Property key={label} label={label} hint={t("designSystemSampleInfoBody")}>
             {value}
@@ -975,8 +973,8 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   purpose: "dsDocPropertyListPurpose",
   usage: "dsDocPropertyListUsage",
   accessibility: "dsDocPropertyListA11y",
-  playground: ({ stacked, fold }) => (
-    <PropertyListDemo stacked={stacked === true} fold={fold === true} />
+  playground: ({ stacked, fold, heading }) => (
+    <PropertyListDemo stacked={stacked === true} fold={fold === true} heading={heading === true} />
   ),
   preview: (
     <Preview>
@@ -1005,6 +1003,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string", "dsPropPropertyListTitle"),
+    booleanProp("heading", "dsPropPropertyListHeading"),
     prop("fold", "boolean", "dsPropPropertyListFold", "true"),
     booleanProp("stacked", "dsPropPropertyListStacked"),
     { ...booleanProp("compact", "dsPropPropertyListCompact"), fixed: true },
@@ -1038,6 +1037,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       description: "dsPropPropertyListDisabled",
     },
     requiredProp("NumberProperty value", "number | null", "dsPropPropertyNumber"),
+    prop("NumberProperty min", "0 | 1", "dsPropPropertyNumberMin", "1"),
     requiredProp("DateProperty value", "string | null", "dsPropPropertyDate"),
     requiredProp(
       "PublicationProperties onSave",

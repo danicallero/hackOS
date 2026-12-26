@@ -1,7 +1,4 @@
-import {
-  STATISTICS_PARTICIPANT_STATUSES,
-  type StatisticsParticipantStatus,
-} from "@hackos/shared/statistics";
+import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { findByRole, getByRole, queryByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
@@ -67,7 +64,6 @@ describe("StatisticsScopeFilterMenu", () => {
   });
 
   it("selects multiple participant statuses within an application submenu", async () => {
-    expect(STATISTICS_PARTICIPANT_STATUSES).toEqual(["accepted_internal", "accepted", "confirmed"]);
     act(() => dom.root.render(<FilterHarness />));
     const trigger = getByRole(document.body, "button", { name: "Filters" });
     act(() => trigger.focus());
@@ -129,7 +125,10 @@ describe("StatisticsScopeFilterMenu", () => {
       user.click(getByRole(document.body, "menuitemcheckbox", { name: "Select all" })),
     );
     await act(async () => user.keyboard("{Escape}{Escape}"));
-    expect(getByRole(document.body, "button", { name: "Filters" })).toBeDefined();
+    act(() => trigger.focus());
+    await act(async () => user.keyboard("{Enter}"));
+    expect(getByRole(document.body, "menuitem", { name: "Roles 0/2" })).toBeDefined();
+    expect(getByRole(document.body, "menuitem", { name: /Applications\s*1/ })).toBeDefined();
   });
 
   it("uses a mobile back stack to select all response statuses", async () => {

@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -33,6 +34,7 @@ import {
 import { listManageableQueueGroups } from "./group-merge.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { scheduleTopUp } from "./pump.js";
+import { roomStates } from "./reads.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf, roomTextValues } from "./room-texts.js";
 import {
@@ -47,6 +49,7 @@ import {
 } from "./schemas.js";
 import { enqueueChallenge, pauseRoom, resumeRoom } from "./service.js";
 import { saveQueueSettings } from "./settings.js";
+import { roomWaitingCapacity, setRoomWaitingCapacity } from "./waiting-capacity.js";
 
 type QueueTopologySnapshot = {
   queueGroupIds: number[];
@@ -477,9 +480,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         )
       ).rows[0];
       if (!room) throw new NotFoundError("Room not found");
-      const state = (
-        await pool.query(`SELECT * FROM room_queue_state WHERE room_id = $1`, [req.params.roomId])
-      ).rows[0];
+      const state = (await roomStates([req.params.roomId])).get(req.params.roomId);
       return { ...room, queueState: state };
     },
   );
@@ -691,44 +692,43 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: roomQueueStateBody,
         summary: "Update room waiting quota",
         description:
-          "Sets how many called teams this room holds in its waiting area. Judging pace is the track target, set on the track (H29/H53).",
+          "Sets how many called teams wait at this room's door. When several rooms serve its queue the value is only this room's, and `null` returns it to the queue's; a queue with a single room has one value, so it changes the queue's. Moving the room to another queue clears its own value. Refused with 409 while the room serves no queue. Judging pace is the track target, set on the track (H29, H46, H53).",
       },
     },
     async (req) => {
       const userId = actor(req.userId);
-      return withTransaction(async (client) => {
-        const room = (
-          await client.query(
-            `SELECT id FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [req.params.roomId],
-          )
-        ).rows[0];
-        if (!room) throw new NotFoundError("Room not found");
-        await assertFixtureQueueScope(client, userId, "room", req.params.roomId);
-        const existing = (
-          await client.query(`SELECT * FROM room_queue_state WHERE room_id = $1 FOR UPDATE`, [
-            req.params.roomId,
-          ])
-        ).rows[0];
-        if (!existing) throw new NotFoundError("Room not found");
-        const { rows } = await client.query(
-          `UPDATE room_queue_state
-              SET max_in_waiting_area = $1
-            WHERE room_id = $2
-            RETURNING *`,
-          [req.body.maxInWaitingArea ?? existing.max_in_waiting_area, req.params.roomId],
-        );
+      const { roomId } = req.params;
+      const after = await withTransaction(async (client) => {
+        await lockRoomAndServingQueues(client, userId, roomId);
+        const before = await roomWaitingCapacity(client, roomId);
+        if (!before) {
+          throw new ConflictError("The room serves no queue", {
+            roomId,
+            code: ERROR_REASONS.ROOM_WITHOUT_QUEUE,
+          });
+        }
+        const { queue_group_id: queueGroupId } = before;
+        await setRoomWaitingCapacity(client, { roomId, queueGroupId }, req.body.maxInWaitingArea);
+        const after = await roomWaitingCapacity(client, roomId);
         await audit(client, {
           actorId: userId,
           entityType: "room",
-          entityId: req.params.roomId,
+          entityId: roomId,
           action: "queue_state",
-          before: existing,
-          after: rows[0],
+          before,
+          after,
           source: "admin",
         });
-        return rows[0];
+        return { ...before, ...after };
       });
+      await broadcastQueueEvent(
+        pool,
+        "queueGroup",
+        after.queue_group_id,
+        EVENTS.QUEUE_ROOM_CHANGED,
+        { queueGroupId: after.queue_group_id },
+      );
+      return after;
     },
   );
 

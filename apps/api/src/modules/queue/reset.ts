@@ -231,9 +231,8 @@ export async function resetJudgingData(
     `);
     await client.query(`
       UPDATE room_queue_state
-         SET is_paused = true,
-             max_in_waiting_area = 2
-       WHERE ${IN_EDITION.roomChildren}
+         SET is_paused = true
+        WHERE ${IN_EDITION.roomChildren}
     `);
     await client.query(`
       UPDATE queue_settings
