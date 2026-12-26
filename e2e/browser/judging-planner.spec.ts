@@ -4,7 +4,7 @@ import type { JudgingPlannerData, PlanChanges } from "../../packages/shared/src/
 import { expect, shellUser, test } from "./fixtures";
 import { stubRealtimeStream } from "./realtime-stub";
 
-/** H29, H39, H46: a room is given to a queue in the plan, reviewed and applied to the event. */
+/** H29, H39, H46: the queues of the event, and a plan that is reviewed before it is applied. */
 
 const teams = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
 
@@ -51,8 +51,27 @@ const planner = (): JudgingPlannerData => {
   };
 };
 
+/** The same queue as the list of the event gives it. */
+const group = (queue: JudgingPlannerData["queues"][number], evaluatedTeams: number) => ({
+  id: queue.id,
+  enterpriseId: queue.enterpriseId,
+  enterpriseName: queue.enterpriseName,
+  displayName: queue.name,
+  challenges: [{ id: queue.id, title: queue.name }],
+  rooms: [],
+  teams: queue.toPlace.length,
+  evaluatedTeams,
+  totalTeams: queue.toPlace.length + evaluatedTeams,
+  shared: false,
+  evaluationStarted: evaluatedTeams > 0,
+});
+
 /** The event behind the plan: applying moves its rooms, and each request is kept. */
-async function openPlan(page: Page, own: Partial<JudgingPlannerData> = {}) {
+async function openPlan(
+  page: Page,
+  own: Partial<JudgingPlannerData> = {},
+  { tab = "queues", evaluated = 0 } = {},
+) {
   await stubRealtimeStream(page);
   const data = { ...planner(), ...own };
   const applied: PlanChanges[] = [];
@@ -62,6 +81,12 @@ async function openPlan(page: Page, own: Partial<JudgingPlannerData> = {}) {
     if (pathname === "/api/me")
       return route.fulfill({ json: { ...shellUser, capabilities: ["queue:admin"] } });
     if (pathname === "/api/queue/planner") return route.fulfill({ json: data });
+    if (pathname === "/api/queue/groups")
+      return route.fulfill({ json: { groups: data.queues.map((own) => group(own, evaluated)) } });
+    if (pathname === "/api/queue/draw")
+      return route.fulfill({ json: { canRedraw: false, draw: null } });
+    if (pathname === "/api/queue/settings")
+      return route.fulfill({ json: { schedule_start_at: data.startsAt } });
     if (pathname === "/api/queue/planner/apply") {
       const changes = route.request().postDataJSON() as PlanChanges;
       applied.push(changes);
@@ -74,10 +99,55 @@ async function openPlan(page: Page, own: Partial<JudgingPlannerData> = {}) {
     return route.fulfill({ json: [] });
   });
 
-  await page.goto("/queue?tab=plan");
+  await page.goto(`/queue?tab=${tab}`);
   await expect(page.locator("[data-plan-answer]")).toBeVisible();
   return applied;
 }
+
+const trying = (page: Page) => page.getByRole("region", { name: /You are trying a plan/ });
+
+test("opens on the event, starts a plan with the first change and discards it", async ({
+  page,
+}) => {
+  const applied = await openPlan(page, {}, { tab: "plan" });
+  await expect(page.getByRole("link", { name: "Judging queues" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
+  await expect(trying(page)).toHaveCount(0);
+  const row = page.locator('[data-plan-queue="1"]');
+  await expect(row.getByRole("link", { name: "Open data" })).toHaveAttribute(
+    "href",
+    "/queue/queues/1",
+  );
+
+  const teams = page.getByLabel("Teams in Open data");
+  await teams.fill("30");
+  await expect(trying(page)).toBeVisible();
+  // Only the number of teams: there is nothing the event could take.
+  await expect(page.getByRole("button", { name: "Apply to the event" })).toHaveCount(0);
+  await teams.fill("24");
+  await expect(trying(page)).toHaveCount(0);
+
+  await row.getByRole("button", { name: "One more room for Open data" }).click();
+  await trying(page).getByRole("button", { name: "Discard" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(trying(page)).toHaveCount(0);
+  await expect(row).not.toContainText("Room C");
+  expect(applied).toEqual([]);
+});
+
+test("puts the progress and the end first during the judging", async ({ page }) => {
+  await openPlan(page, { started: true, startsAt: planner().now }, { evaluated: 3 });
+  const progress = page.locator("[data-judging-progress]");
+  await expect(progress).toContainText("6 of 36");
+  const top = async (selector: string) => (await page.locator(selector).first().boundingBox())?.y;
+  expect(await top("[data-judging-progress]")).toBeLessThan((await top("[data-plan-answer]")) ?? 0);
+  expect(await top("[data-plan-answer]")).toBeLessThan((await top("[data-plan-queue]")) ?? 0);
+  await expect(page.locator('[data-plan-queue="1"]')).toContainText("3/27");
+  await expect(page.getByLabel("Teams in Open data")).toHaveCount(0);
+});
 
 test("gives a spare room to a late queue and applies it to the event", async ({ page }) => {
   const applied = await openPlan(page);
@@ -170,8 +240,7 @@ for (const theme of ["light", "dark"] as const)
     await expect(page.locator("[data-plan-answer=ready]")).toBeVisible();
     await check();
 
-    // The name of the queue opens the same panel as Adjust.
-    await page.getByRole("button", { name: "Open data", exact: true }).click();
+    await page.getByRole("button", { name: "Adjust Open data" }).click();
     const panel = page.getByRole("dialog", { name: "Open data" });
     for (const name of ["With more or fewer rooms", "Its rooms", "Teams and times"])
       await expect(panel.getByRole("heading", { name })).toBeVisible();
@@ -207,7 +276,11 @@ test("simulates how the projects still to come are spread", async ({ page }) => 
     ],
   });
   const projects = page.getByLabel("Projects", { exact: true });
+  await expect(projects).toHaveValue("4");
+  await expect(trying(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Simulate 60 projects" }).click();
   await expect(projects).toHaveValue("60");
+  await expect(trying(page)).toBeVisible();
   await expect(page.getByText("In the event: 4").first()).toBeVisible();
   await expect(page.getByText("Simulated teams")).toBeVisible();
   const fields = page.getByRole("textbox", { name: /^Teams in / });

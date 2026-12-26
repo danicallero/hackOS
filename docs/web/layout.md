@@ -58,7 +58,8 @@ state. Links to another route navigate normally; modified clicks open a tab.
 
 Settings pages use `SettingsLayout` (section nav + one section) with
 `AnnotatedSection`s of `RowGroup` rows; a form saves through
-`ContextualSaveBar`, shown only while dirty. Other forms keep `FormActions`
+`ContextualSaveBar`, shown only while dirty. Give it a `label` when what is pending is not
+unsaved changes, as with the plan of the judging queues. Other forms keep `FormActions`
 per save scope (`.form-action-footer` for a long one) and `SaveStatus`. Panel footers
 are fixed outside their scroll body; short forms remain in normal flow.
 Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions

@@ -2,23 +2,27 @@
 
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import Link from "next/link";
 import { PlainButton } from "@/components/common/plain-button";
+import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
+import type { QueueGroup } from "@/lib/queue";
 import { cn } from "@/lib/utils";
+import { challengeTitles, EvaluatedTeams, queueHref, SharedQueueIcon } from "../queues-panel";
 import { PlanBar, PlanHours, planScale } from "./plan-bar";
 import { fewestPossible, type PlanQueueView, type PlanView, servingRooms } from "./plan-model";
 import { PlanNumber } from "./plan-number";
 import { TrialMark } from "./trial-mark";
 
 /**
- * H29, H39: one row per queue. The teams and the rooms are changed where they are read, because
- * trying numbers is what the page is for; the rest of a queue is in its panel.
+ * H29, H39, H46: one row per queue. The teams and the rooms are changed where they are read; the
+ * rest of a queue is in its panel, and what is done to the event in its menu.
  */
 
 const ROW =
-  "grid grid-cols-2 items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(10rem,1.2fr)_5rem_7.5rem_minmax(12rem,2fr)_4rem_auto]";
+  "grid grid-cols-2 items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(10rem,1.2fr)_5rem_7.5rem_minmax(12rem,2fr)_4rem_8.5rem]";
 
 function RoomCount({ queue, onCount }: { queue: PlanQueueView; onCount: (count: number) => void }) {
   const { t } = useLocale();
@@ -78,6 +82,8 @@ export function PlanList({
   late,
   teamsFixed,
   time,
+  groups,
+  actionsFor,
   onOpen,
   onTeams,
   onRooms,
@@ -88,6 +94,9 @@ export function PlanList({
   /** The judging has started: the teams left are the ones there are. */
   teamsFixed: boolean;
   time: (minutes: number) => string;
+  /** The queues of the event; a trial one has none. */
+  groups: ReadonlyMap<number, QueueGroup>;
+  actionsFor: (queue: QueueGroup) => RowAction[];
   onOpen: (queueId: number) => void;
   onTeams: (queueId: number, teams: number) => void;
   onRooms: (queue: PlanQueueView, count: number) => void;
@@ -113,15 +122,12 @@ export function PlanList({
           end={view.length === null ? "" : t("judgingPlanEndMark", { time: time(view.length) })}
         />
         <span className="text-right">{t("judgingPlanEndLabel")}</span>
-        <span className="invisible h-0">
-          <Button variant="link" size="xs" tabIndex={-1}>
-            {t("judgingPlanAdjust")}
-          </Button>
-        </span>
+        <span />
       </div>
       <ul aria-label={t("judgingPlanQueues")}>
         {view.queues.map((queue) => {
           const planned = plannedOf(queue);
+          const group = groups.get(queue.id);
           const finish = planned?.finishesIn ?? null;
           const missing =
             finish === null || late.has(queue.id)
@@ -130,14 +136,30 @@ export function PlanList({
           return (
             <li key={queue.id} data-plan-queue={queue.id} className={cn(ROW, "border-b py-3")}>
               <div className="min-w-0 max-md:order-first">
-                <PlainButton
-                  type="button"
-                  className="flex max-w-full items-center gap-2 text-left type-row-title hover:underline"
-                  onClick={() => onOpen(queue.id)}
-                >
-                  <span className="truncate">{queue.name}</span>
-                  {queue.trial && <TrialMark />}
-                </PlainButton>
+                {group ? (
+                  <span className="flex items-center gap-2">
+                    {group.shared && <SharedQueueIcon />}
+                    <Link
+                      href={queueHref(group)}
+                      className="block min-w-0 truncate type-row-title hover:underline"
+                    >
+                      {queue.name}
+                    </Link>
+                  </span>
+                ) : (
+                  <PlainButton
+                    type="button"
+                    className="flex max-w-full items-center gap-2 text-left type-row-title hover:underline"
+                    onClick={() => onOpen(queue.id)}
+                  >
+                    <span className="truncate">{queue.name}</span>
+                    {queue.trial && <TrialMark />}
+                  </PlainButton>
+                )}
+                {group && group.enterpriseName !== queue.name && (
+                  <span className="block type-meta">{group.enterpriseName}</span>
+                )}
+                {group?.shared && <span className="block type-meta">{challengeTitles(group)}</span>}
                 <span className="block type-meta">
                   {queue.rooms
                     .map(({ name, trial }) =>
@@ -162,15 +184,24 @@ export function PlanList({
                   </span>
                 )}
               </div>
-              <PlanNumber
-                bare
-                label={t("judgingPlanTeamsLabel")}
-                name={t("judgingPlanTeamsOf", { queue: queue.name })}
-                value={queue.teams}
-                max={2000}
-                disabled={teamsFixed && !queue.trial}
-                onChange={(teams) => onTeams(queue.id, teams)}
-              />
+              {teamsFixed && group ? (
+                <div className="space-y-2 md:text-right">
+                  <span className="block type-label md:hidden">{t("judgingPlanTeamsLabel")}</span>
+                  <span className="flex h-control items-center tabular-nums md:justify-end">
+                    <EvaluatedTeams queue={group} />
+                  </span>
+                </div>
+              ) : (
+                <PlanNumber
+                  bare
+                  label={t("judgingPlanTeamsLabel")}
+                  name={t("judgingPlanTeamsOf", { queue: queue.name })}
+                  value={queue.teams}
+                  max={2000}
+                  disabled={teamsFixed && !queue.trial}
+                  onChange={(teams) => onTeams(queue.id, teams)}
+                />
+              )}
               <RoomCount queue={queue} onCount={(count) => onRooms(queue, count)} />
               <div className="max-md:col-span-2">
                 <PlanBar finish={finish} scale={scale} />
@@ -178,11 +209,18 @@ export function PlanList({
               <Fact label={t("judgingPlanEndLabel")} warning={finish === null || missing > 0}>
                 {finish === null ? t("judgingPlanNoRoomYet") : time(finish)}
               </Fact>
-              <div className="self-start justify-self-end max-md:order-first md:self-center">
+              <div className="flex items-center gap-1 self-start justify-self-end max-md:order-first md:self-center">
                 <Button variant="link" size="xs" onClick={() => onOpen(queue.id)}>
                   <span aria-hidden="true">{t("judgingPlanAdjust")}</span>
                   <span className="sr-only">{t("judgingPlanAdjustOf", { queue: queue.name })}</span>
                 </Button>
+                {group && (
+                  <RowActions
+                    menuOnly
+                    menuLabel={t("rowActionsAria", { name: queue.name })}
+                    actions={actionsFor(group)}
+                  />
+                )}
               </div>
             </li>
           );

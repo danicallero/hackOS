@@ -146,12 +146,16 @@ first call. Teams added later go to the end. The rules are in
 choice back until there are more projects, because the hours come from how many there
 are. Empty, teams can choose from the creation of the project.
 
-## The plan
+## Queues and plan
 
-Queue administrators have a **Plan** tab to try out rooms and teams before the
-judging, or during it with what is left (H29, H39). It starts from the event: every
-queue with its teams, its rooms and when it ends. One sentence on top says when the
-judging usually ends, when on a bad day, and whether there is time.
+**Judging queues** lists every queue of the event with its teams, its rooms and when it ends
+(H29, H39, H46). One sentence on top says when the judging usually ends, when on a bad day,
+and whether there is time. During the judging the teams already evaluated come first.
+
+Queue administrators can try changes there. The first one starts a plan: a bar at the bottom
+says so, with **Apply to the event** and **Discard**. Undoing the change ends the plan. The
+menu of each queue (generate, clear, split, shared queue) and **Generate queues** always work
+on the event, never on the plan. Everybody else sees the list without any of this.
 
 | To | Do |
 |---|---|
@@ -174,7 +178,8 @@ The plan is kept in the browser of whoever makes it, for each edition.
 
 ### Before there are projects
 
-**Projects** starts with the places of the participant forms, or the people accepted when
+The list shows the projects there are. While more can come, **Simulate N projects** starts a
+plan with the ones to expect: the places of the participant forms, or the people accepted when
 a form has no limit, at three people per team. The projects that are not there yet are
 spread over the queues. Nobody knows which challenge will be the popular one, so the
 teams in the list are only one possible spread, and **Simulate another spread** draws a

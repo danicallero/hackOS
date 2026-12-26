@@ -4,27 +4,40 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { JudgingPlannerData } from "@hackos/shared/judging-plan";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
+import type { RowAction } from "@/components/common/row-actions";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { usePersistedState } from "@/hooks/use-persisted-state";
+import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { applyJudgingPlan, getJudgingPlanner } from "@/lib/queue";
-import { toast } from "@/lib/toast";
+import {
+  applyJudgingPlan,
+  getJudgingPlanner,
+  getQueueDraw,
+  listQueueGroups,
+  type QueueDraw,
+  type QueueGroup,
+} from "@/lib/queue";
+import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { QueueDrawResult } from "../queue-draw-result";
+import { QueuePlacesHint } from "../queue-places-hint";
+import { QueuesPanel } from "../queues-panel";
+import { useQueueActions } from "../use-queue-actions";
 import { type PlanEditing, QueueDetail } from "./plan-detail";
 import { PlanFields } from "./plan-fields";
 import { PlanList } from "./plan-list";
@@ -36,6 +49,7 @@ import {
   EMPTY_PLAN,
   editQueue,
   eventChanges,
+  expectedProjects,
   hasPlan,
   isNameTaken,
   lacksRooms,
@@ -59,36 +73,93 @@ import { planAnswer, usePlanTime } from "./plan-text";
 import { TrialMark } from "./trial-mark";
 import { type PlanOutlook, useOutlook } from "./use-outlook";
 
-/** H29, H39, H46: rooms, queues and end time of the judging, tried out before touching the event. */
+/**
+ * H29, H39, H46: the queues of the event for whoever runs the judging. A change starts a plan, which
+ * stays in the browser until it is applied.
+ */
 
 const EVENTS_THAT_CHANGE_IT = [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED];
 
-export function JudgingPlanPanel({ actionHost }: { actionHost: HTMLElement | null }) {
+interface EventQueues {
+  data: JudgingPlannerData;
+  groups: QueueGroup[];
+  draw: QueueDraw | null;
+}
+
+export function QueuesWorkspace({
+  revision,
+  onPlanning,
+}: {
+  /** Changes when the queues were generated from outside. */
+  revision: number;
+  onPlanning: (planning: boolean) => void;
+}) {
   const { t } = useLocale();
-  const [data, setData] = useState<JudgingPlannerData | null>(null);
+  const [event, setEvent] = useState<EventQueues | null>(null);
   const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
-    try {
-      setData(await getJudgingPlanner());
-      setError(null);
-    } catch (err) {
-      setError(err);
-    }
-  }, []);
+    const [planner, groups, draw] = await Promise.allSettled([
+      getJudgingPlanner(),
+      listQueueGroups(),
+      getQueueDraw(),
+    ]);
+    if (groups.status === "rejected")
+      showErrorToast(groups.reason, t("couldNotLoadQueues"), {
+        compactTitle: t("queueTeamQueues"),
+      });
+    if (draw.status === "rejected")
+      showErrorToast(draw.reason, t("queueDrawLoadFailed"), { compactTitle: t("queueDrawTitle") });
+    setError(planner.status === "rejected" ? planner.reason : null);
+    setEvent((shown) => {
+      const data = planner.status === "fulfilled" ? planner.value : shown?.data;
+      if (!data) return null;
+      const last = draw.status === "fulfilled" ? draw.value : null;
+      return {
+        data,
+        groups: groups.status === "fulfilled" ? groups.value : (shown?.groups ?? []),
+        draw: last ? (last.canRedraw ? last.draw : null) : (shown?.draw ?? null),
+      };
+    });
+  }, [t]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision means new queues.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, revision]);
   useLiveReload(REALTIME_SCOPES.QUEUE, EVENTS_THAT_CHANGE_IT, load);
+  useScrollRestoration("queue-queues-list:scroll", event !== null);
 
-  // A failed reload keeps the plan on screen; the next event tries again.
-  if (data)
-    return <Workspace key={data.eventKey} data={data} reload={load} actionHost={actionHost} />;
+  // A failed reload keeps the queues on screen; the next event tries again.
+  if (event)
+    return <Workspace key={event.data.eventKey} {...event} reload={load} onPlanning={onPlanning} />;
+  // Without its times the judging still has to go on.
   if (error)
-    return <LoadFailure title={t("judgingPlanCouldNotLoad")} error={error} onRetry={load} />;
+    return (
+      <>
+        <LoadFailure title={t("judgingPlanCouldNotLoad")} error={error} onRetry={load} />
+        <QueuesPanel />
+      </>
+    );
   return (
     <SkeletonRegion>
       <SkeletonRows rows={8} meta />
     </SkeletonRegion>
+  );
+}
+
+/** How much of the judging is done, over every queue. */
+function JudgingProgress({ groups }: { groups: QueueGroup[] }) {
+  const { t } = useLocale();
+  const sum = (of: (queue: QueueGroup) => number) =>
+    groups.reduce((total, queue) => total + of(queue), 0);
+  const done = sum((queue) => queue.evaluatedTeams);
+  const total = sum((queue) => queue.totalTeams);
+  if (total === 0) return null;
+  const label = t("judgingEvaluatedOf", { done, total });
+  return (
+    <div className="max-w-md space-y-2" data-judging-progress="">
+      <p className="text-sm tabular-nums">{label}</p>
+      <Progress value={done} max={total} aria-label={label} />
+    </div>
   );
 }
 
@@ -111,12 +182,13 @@ function PlanAnswer({ view, outlook }: { view: PlanView; outlook: PlanOutlook })
 
 function Workspace({
   data,
+  groups,
+  draw,
   reload,
-  actionHost,
-}: {
-  data: JudgingPlannerData;
+  onPlanning,
+}: EventQueues & {
   reload: () => Promise<void>;
-  actionHost: HTMLElement | null;
+  onPlanning: (planning: boolean) => void;
 }) {
   const { t, language } = useLocale();
   const [draft, setDraft] = usePersistedState<PlanDraft>(
@@ -212,6 +284,30 @@ function Workspace({
     }
   }
 
+  const planning = hasPlan(draft, data);
+  useEffect(() => {
+    onPlanning(planning);
+    return () => onPlanning(false);
+  }, [planning, onPlanning]);
+
+  const actions = useQueueActions(groups, reload);
+  const byId = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups]);
+  const actionsFor = (group: QueueGroup): RowAction[] => [
+    ...(actions.canShare(group.enterpriseId)
+      ? [
+          {
+            id: "share",
+            label: t("addSharedQueue"),
+            icon: <StackIcon aria-hidden="true" />,
+            disabled: actions.busy,
+            onSelect: () => actions.share(group),
+          },
+        ]
+      : []),
+    ...actions.actionsFor(group),
+  ];
+
+  const expected = expectedProjects(data);
   const queue = view.queues.find((own) => own.id === detail.value);
   const canApply = draft.trialRooms.length > 0 || eventChanges(data, draft).length > 0;
   const addQueueButton = (
@@ -221,23 +317,21 @@ function Workspace({
     </Button>
   );
 
+  const fields = (
+    <PlanFields
+      data={data}
+      draft={draft}
+      view={view}
+      eventTime={(iso) => formatEventDate(iso, language, "dayMonthTime")}
+      onDraft={(fields) => setDraft((own) => ({ ...own, ...fields }))}
+    />
+  );
+
   return (
     <>
-      {actionHost &&
-        canApply &&
-        createPortal(
-          <Button
-            onClick={() => {
-              setApplyError(null);
-              setReviewing(true);
-            }}
-          >
-            {t("judgingPlanApply")}
-          </Button>,
-          actionHost,
-        )}
       {view.queues.length > 0 && (
         <div className="space-y-3">
+          {data.started && <JudgingProgress groups={groups} />}
           <PlanAnswer view={view} outlook={outlook} />
           {missingRooms && (
             <Button
@@ -253,13 +347,7 @@ function Workspace({
           )}
         </div>
       )}
-      <PlanFields
-        data={data}
-        draft={draft}
-        view={view}
-        eventTime={(iso) => formatEventDate(iso, language, "dayMonthTime")}
-        onDraft={(fields) => setDraft((own) => ({ ...own, ...fields }))}
-      />
+      {!data.started && fields}
       {view.queues.length === 0 ? (
         <EmptyState
           art="list"
@@ -285,11 +373,22 @@ function Workspace({
               </Button>
             </div>
           )}
+          {!view.simulated && draft.projects === null && expected !== null && (
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => setDraft((own) => ({ ...own, projects: expected }))}
+            >
+              {t("judgingPlanSimulate", { count: expected })}
+            </Button>
+          )}
           <PlanList
             view={view}
             late={late}
             teamsFixed={data.started}
             time={time}
+            groups={byId}
+            actionsFor={actionsFor}
             onOpen={setSelection}
             onTeams={(id, teams) => editing.editQueue(id, "teams", teams)}
             onRooms={editing.setRooms}
@@ -301,17 +400,28 @@ function Workspace({
               })}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {addQueueButton}
-            {hasPlan(draft) && (
-              <Button variant="ghost" onClick={() => setResetting(true)}>
-                <ArrowCounterClockwiseIcon aria-hidden="true" />
-                {t("judgingPlanReset")}
-              </Button>
-            )}
-          </div>
+          {addQueueButton}
         </div>
       )}
+      {data.started && fields}
+      <QueuePlacesHint judged={groups.some((group) => group.evaluationStarted)} />
+      {draw && <QueueDrawResult draw={draw} onChanged={reload} />}
+      {actions.dialogs}
+      <ContextualSaveBar
+        dirty={planning}
+        pending={false}
+        label={t("judgingPlanTrying")}
+        saveLabel={t("judgingPlanApply")}
+        onSave={
+          canApply
+            ? () => {
+                setApplyError(null);
+                setReviewing(true);
+              }
+            : undefined
+        }
+        onDiscard={() => setResetting(true)}
+      />
 
       {queue && (
         <SidePanelEditor
@@ -354,7 +464,7 @@ function Workspace({
         title={t("judgingPlanResetQuestion")}
         description={t("judgingPlanResetHelp")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("judgingPlanReset")}
+        confirmLabel={t("discardAction")}
         onConfirm={() => {
           setDraft(EMPTY_PLAN);
           setResetting(false);

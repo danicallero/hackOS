@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 
 /** The bar spans the canvas and never the sidebar. */
 function useMainBounds(active: boolean) {
@@ -48,6 +49,9 @@ export function ContextualSaveBar({
   disabled = false,
   error,
   form,
+  label,
+  saveLabel,
+  onSave,
   onDiscard,
 }: {
   dirty: boolean;
@@ -56,6 +60,11 @@ export function ContextualSaveBar({
   /** Why the last save failed. */
   error?: React.ReactNode;
   form?: string;
+  /** What is pending, when it is not a form with unsaved changes. A phone shows it too. */
+  label?: string;
+  saveLabel?: string;
+  /** Without a form to submit. With a `label` and no `onSave` there is nothing to save. */
+  onSave?: () => void;
   onDiscard: () => void;
 }) {
   const { t } = useLocale();
@@ -67,7 +76,7 @@ export function ContextualSaveBar({
     : failed
       ? t("saveStateError")
       : visible
-        ? t("unsavedChanges")
+        ? (label ?? t("unsavedChanges"))
         : "";
   return (
     <>
@@ -78,7 +87,7 @@ export function ContextualSaveBar({
       {visible && (
         <>
           {/* Keeps the last field reachable above the pinned bar. */}
-          <div aria-hidden="true" className="pb-16">
+          <div aria-hidden="true" className={label ? "pb-28 sm:pb-16" : "pb-16"}>
             {failed && (
               <div className="invisible px-4 pt-3 sm:px-6">
                 <Alert role="none">{error}</Alert>
@@ -87,7 +96,7 @@ export function ContextualSaveBar({
           </div>
           <section
             data-contextual-save-bar=""
-            aria-label={t("unsavedChanges")}
+            aria-label={label ?? t("unsavedChanges")}
             className="fixed inset-x-0 bottom-(--cookie-notice-inset,0px) z-sticky border-t bg-background pb-[env(safe-area-inset-bottom)]"
             style={bounds ? { left: bounds.left, width: bounds.width, right: "auto" } : undefined}
           >
@@ -96,25 +105,36 @@ export function ContextualSaveBar({
                 <ContextualError message={error} />
               </div>
             )}
-            <div className="flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6">
+            <div
+              className={cn(
+                "flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6",
+                label && "max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:py-3",
+              )}
+            >
               {/* A phone has room for the buttons only. */}
-              <p aria-hidden="true" className="min-w-0 flex-1 type-label max-sm:hidden">
+              <p
+                aria-hidden="true"
+                className={cn("min-w-0 flex-1 type-label", !label && "max-sm:hidden")}
+              >
                 {state}
               </p>
               <ActionGroup>
                 <Button type="button" variant="outline" disabled={pending} onClick={onDiscard}>
                   {t("discardAction")}
                 </Button>
-                <ShortcutTooltip shortcut="save">
-                  <SubmitButton
-                    form={form}
-                    pending={pending}
-                    disabled={disabled}
-                    {...{ [SAVE_SHORTCUT_ATTR]: pending ? "saving" : "unsaved" }}
-                  >
-                    {t("saveChanges")}
-                  </SubmitButton>
-                </ShortcutTooltip>
+                {(!label || onSave) && (
+                  <ShortcutTooltip shortcut="save">
+                    <SubmitButton
+                      form={form}
+                      pending={pending}
+                      disabled={disabled}
+                      onClick={onSave}
+                      {...{ [SAVE_SHORTCUT_ATTR]: pending ? "saving" : "unsaved" }}
+                    >
+                      {saveLabel ?? t("saveChanges")}
+                    </SubmitButton>
+                  </ShortcutTooltip>
+                )}
               </ActionGroup>
             </div>
           </section>

@@ -8,6 +8,7 @@ import {
   EMPTY_PLAN,
   editQueue,
   eventChanges,
+  expectedProjects,
   hasPlan,
   isConflict,
   isNameTaken,
@@ -274,7 +275,7 @@ describe("projects still to come (H29)", () => {
     const [one, other] = [view(few, expecting(100)), view(few, expecting(100, { seed: 3 }))];
     expect(other.queues.map((own) => own.teams)).not.toEqual(one.queues.map((own) => own.teams));
     expect(other.days).toEqual(one.days);
-    expect(hasPlan({ ...EMPTY_PLAN, seed: 3 })).toBe(false);
+    expect(hasPlan({ ...EMPTY_PLAN, seed: 3 }, few)).toBe(false);
   });
 
   it("never touches a typed number", () => {
@@ -292,13 +293,16 @@ describe("projects still to come (H29)", () => {
     expect(markPopular(marked, 3, false).popular).toEqual([]);
   });
 
-  it("starts from the people expected, until no more projects can come", () => {
+  it("opens on the projects there are, and offers what the people expected would make", () => {
     const people = { ...few, people: 240 };
-    expect(teams(EMPTY_PLAN, people)[0]).toBe(80);
-    expect(teams(EMPTY_PLAN, { ...people, people: 12 })).toEqual([10, 10, 4, 0]);
-    expect(teams(EMPTY_PLAN, { ...people, submissionsOpen: false })).toEqual([10, 10, 4, 0]);
+    expect(teams(EMPTY_PLAN, people)).toEqual([10, 10, 4, 0]);
+    expect(view(people, EMPTY_PLAN).simulated).toBe(false);
+    expect(expectedProjects(people)).toBe(80);
+    expect(expectedProjects({ ...people, people: 12 })).toBeNull();
+    expect(expectedProjects({ ...people, submissionsOpen: false })).toBeNull();
+    expect(expectedProjects({ ...people, started: true })).toBeNull();
+    expect(expectedProjects(few)).toBeNull();
     expect(teams(expecting(50), { ...people, started: true })).toEqual([10, 10, 4, 0]);
-    expect(teams(EMPTY_PLAN)).toEqual([10, 10, 4, 0]);
   });
 
   it("takes the spread of the last edition when there is one", () => {
@@ -309,9 +313,9 @@ describe("projects still to come (H29)", () => {
       popularity: [30, 30],
       sharedProjects: 0,
     };
-    const now = view({ ...few, past, people: 240 }, EMPTY_PLAN);
-    expect(now.projects).toBe(60);
-    expect(now.queues[2]?.teams).toBeGreaterThan(30);
+    const data = { ...few, past, people: 240 };
+    expect(expectedProjects(data)).toBe(60);
+    expect(view(data, expecting(60)).queues[2]?.teams).toBeGreaterThan(30);
   });
 
   it("is not something to apply, and the places at the door are", () => {
@@ -372,5 +376,26 @@ describe("setRoomCount (H39)", () => {
     if (!own) throw new Error("no queue");
     expect(withRoomCount(own, 1).rooms).toMatchObject([{ busyFor: 3 }]);
     expect(withRoomCount(own, 3).rooms).toHaveLength(3);
+  });
+});
+
+describe("when there is a plan (H29)", () => {
+  const data = event();
+  it.each<[string, Partial<PlanDraft>, boolean]>([
+    ["nothing changed", {}, false],
+    ["the projects of the event typed again", { projects: data.projects }, false],
+    ["other projects", { projects: data.projects + 5 }, true],
+    ["another end", { endsAt: "2030-01-01T10:00:00.000Z" }, true],
+    ["a trial queue", addTrialQueue(EMPTY_PLAN, { name: "New", teams: 3, ...data.defaults }), true],
+    ["a trial room", addTrialRoom(EMPTY_PLAN, "New", null), true],
+    ["other teams in a queue", editQueue(EMPTY_PLAN, data, 1, "teams", 999), true],
+    ["a room that moves", moveRoom(EMPTY_PLAN, data, 11, 2), true],
+  ])("%s", (_name, own, planned) => {
+    expect(hasPlan({ ...EMPTY_PLAN, ...own }, data)).toBe(planned);
+  });
+
+  it("is over when the changes are undone", () => {
+    const moved = moveRoom(EMPTY_PLAN, data, 11, 2);
+    expect(hasPlan(moveRoom(moved, data, 11, 1), data)).toBe(false);
   });
 });

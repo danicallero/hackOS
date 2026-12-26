@@ -291,7 +291,8 @@ first call on the figures are those of the draw, because the places can no longe
 
 The same answer has `plan`, before and after the draw and until the first call
 (`queue/queue-plan.ts`). It uses the estimate of the judging desk (H39), so it follows
-every change of rooms or times. It only warns: queues can always be generated.
+every change of rooms or times. It only warns: queues can always be generated. The web
+does not read it: the **Judging queues** tab works out the same from [the plan](#the-plan).
 
 | Question | Answer |
 |---|---|
@@ -307,8 +308,11 @@ and few teams to the others. Run it when you change a weight.
 
 ### The plan
 
-The **Plan** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
-`GET /api/queue/planner` (`queue/planner.ts`). What it assumes is in
+The **Judging queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+`GET /api/queue/planner` (`queue/planner.ts`). `hasPlan` says when what is on screen differs
+from the event, which is what shows the bar to apply or discard. The menu of each queue sends
+only ids, so it never writes a planned value. Without `queue:admin` the tab is
+`queues-panel.tsx` and does not ask for the planner. What it assumes is in
 [queue-operator.md](queue-operator.md#how-it-is-worked-out).
 
 | File in `packages/shared/src` | What it gives |

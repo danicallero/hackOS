@@ -52,7 +52,7 @@ describe("how far each queue has got (H40, H46)", () => {
     screen.net.reply("GET /api/queue/groups", {
       groups: [queue(1, 3, 12), queue(2, 0, 12), queue(3, 0, 0)],
     });
-    await screen.open(<QueuesPanel canAdmin={false} revision={0} />, [CAPABILITIES.QUEUE_ADMIN]);
+    await screen.open(<QueuesPanel />, [CAPABILITIES.SPONSORS_MANAGE]);
     await screen.shows("Queue 3");
     expect(cells(width).map(seen)).toEqual(["3/12", "0/12", "0"]);
     expect(cells(width).map(spoken)).toEqual(["3 of 12 evaluated", "0 of 12 evaluated", "0"]);
@@ -62,7 +62,7 @@ describe("how far each queue has got (H40, H46)", () => {
   it("moves when a team is evaluated, and keeps the list if that reading fails", async () => {
     const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
     screen.net.reply("GET /api/queue/groups", { groups: [queue(1, 3, 12)] });
-    await screen.open(<QueuesPanel canAdmin={false} revision={0} />, [CAPABILITIES.QUEUE_ADMIN]);
+    await screen.open(<QueuesPanel />, [CAPABILITIES.SPONSORS_MANAGE]);
     await screen.shows("3/12");
     await screen.until(() => expect(screen.net.streams().length).toBeGreaterThan(0));
     screen.net.reply("GET /api/queue/groups", { groups: [queue(1, 4, 12)] });
