@@ -15,6 +15,7 @@ import { LANGS, type Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { liveUserSql } from "../../lib/sql-predicates.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import type {
   CampaignListQuery,
@@ -73,7 +74,7 @@ const VERSION_COLUMNS = `v.number, v.template_id, v.template_version, v.created_
 
 const FROM_VERSIONS = `FROM campaign_piece_versions v
   LEFT JOIN users author ON author.id = v.created_by
-    AND author.account_state = 'active' AND author.anonymized_at IS NULL
+    AND ${liveUserSql("author")}
   WHERE v.event_key = current_edition() AND v.piece_id = $1`;
 
 function inLanguageOrder(languages: string[]): Language[] {
