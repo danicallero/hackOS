@@ -62,6 +62,13 @@ export function scheduleTopUp(roomId: number): Promise<void> {
   return afterCommit(`topUpRoom(${roomId})`, () => topUpRoom(roomId));
 }
 
+/** One after another, so rooms of a shared queue do not wait on each other's locks. */
+export function scheduleTopUps(roomIds: number[]): Promise<void> {
+  return afterCommit(`topUpRooms(${roomIds.join(",")})`, async () => {
+    for (const roomId of roomIds) await topUpRoom(roomId);
+  });
+}
+
 export async function pumpTick(): Promise<void> {
   // Multi-edition: a closed edition has nothing to call.
   if (await isScopedEditionClosed(pool)) return;

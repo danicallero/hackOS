@@ -27,6 +27,7 @@ import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import type { SseEnvelope } from "@/lib/use-event-source";
+import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
 import { queueOperationsAccess } from "./queue-access";
@@ -181,6 +182,7 @@ export default function QueueOperationsPage() {
     />
   );
 
+  const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
   const roomCreateHost = canAdmin && tab === "configuration" && (
     <div ref={setRoomActionHost} className="contents" />
   );
@@ -209,10 +211,13 @@ export default function QueueOperationsPage() {
           )
         }
         secondaryActions={
-          (tab === "queues" || canExport) && (
+          (tab === "queues" || canExport || showAllRoomsMenu) && (
             <>
               {tab === "queues" && searchToggle}
               {canExport && <JudgingExportPanel />}
+              {showAllRoomsMenu && (
+                <AllRoomsMenu rooms={rooms} onChanged={() => void roomViews.refetch()} />
+              )}
             </>
           )
         }
