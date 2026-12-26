@@ -30,11 +30,13 @@ import {
   listQueueGroups,
   type QueueDraw,
   type QueueGroup,
+  type QueuePlan,
   splitQueueGroup,
 } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { QueueDrawResult, useQueueEnd } from "./queue-draw-result";
+import { QueueDrawResult } from "./queue-draw-result";
+import { QueueAdvice, useQueuePlan } from "./queue-plan";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
 interface EnterpriseQueues {
@@ -81,9 +83,11 @@ function SharedQueueIcon() {
   );
 }
 
-/** H40, H46: the figure of the judging desk. */
-function EvaluatedTeams({ queue: { evaluatedTeams, totalTeams } }: { queue: QueueGroup }) {
+/** H40, H46: the figure of the judging desk, and before it the teams that will be in the queue. */
+function EvaluatedTeams({ queue, planned = 0 }: { queue: QueueGroup; planned?: number }) {
   const { t } = useLocale();
+  const { evaluatedTeams } = queue;
+  const totalTeams = Math.max(queue.totalTeams, planned);
   return (
     <PartOfTotal
       part={evaluatedTeams}
@@ -104,6 +108,7 @@ export function QueuesPanel({
   const { t } = useLocale();
   const [groups, setGroups] = useState<QueueGroup[] | null>(null);
   const [draw, setDraw] = useState<QueueDraw | null>(null);
+  const [plan, setPlan] = useState<QueuePlan | null>(null);
   useScrollRestoration("queue-queues-list:scroll", groups !== null);
 
   const load = useCallback(async () => {
@@ -120,8 +125,10 @@ export function QueuesPanel({
         compactTitle: t("queueDrawTitle"),
       });
     setGroups((shown) => (queues.status === "fulfilled" ? queues.value : (shown ?? [])));
-    if (lastDraw.status === "fulfilled")
+    if (lastDraw.status === "fulfilled") {
       setDraw(lastDraw.value?.canRedraw ? lastDraw.value.draw : null);
+      setPlan(lastDraw.value?.plan ?? null);
+    }
   }, [canAdmin, t]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision means new queues.
@@ -158,7 +165,7 @@ export function QueuesPanel({
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
           enterprise={enterprise}
-          draw={draw}
+          plan={plan}
           onChanged={load}
         />
       ))}
@@ -168,11 +175,11 @@ export function QueuesPanel({
 
 function EnterpriseQueuesCard({
   enterprise,
-  draw,
+  plan,
   onChanged,
 }: {
   enterprise: EnterpriseQueues;
-  draw: QueueDraw | null;
+  plan: QueuePlan | null;
   onChanged: () => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -184,7 +191,7 @@ function EnterpriseQueuesCard({
   const [queueActionBusyId, setQueueActionBusyId] = useState<number | null>(null);
 
   const configured = useConfiguredTimes();
-  const end = useQueueEnd(draw);
+  const planned = useQueuePlan(plan);
 
   const { enterpriseId } = enterprise;
   const availableChallenges = enterprise.queues
@@ -283,6 +290,7 @@ function EnterpriseQueuesCard({
           <span className="min-w-0 flex-1">
             <span className="block truncate type-row-title">{queue.displayName}</span>
             {queue.shared && <span {...ROW_META}>{challengeTitles(queue)}</span>}
+            <QueueAdvice advice={planned?.advice(queue.id) ?? null} />
           </span>
         </span>
       ),
@@ -299,7 +307,7 @@ function EnterpriseQueuesCard({
       header: t("queueTeams"),
       width: "w-24",
       align: "right",
-      cell: (queue) => <EvaluatedTeams queue={queue} />,
+      cell: (queue) => <EvaluatedTeams queue={queue} planned={planned?.teams(queue.id)} />,
     },
     ...(["presentation", "preparation"] as const).map(
       (time): Column<QueueGroup> => ({
@@ -310,14 +318,14 @@ function EnterpriseQueuesCard({
         cell: (queue) => configured(queue).find(({ id }) => id === time)?.value,
       }),
     ),
-    ...(end
+    ...(planned
       ? [
           {
             id: "end",
-            header: end.label,
+            header: planned.label,
             width: "w-40",
             align: "right",
-            cell: (queue) => end.of(queue.id),
+            cell: (queue) => planned.end(queue.id),
           } satisfies Column<QueueGroup>,
         ]
       : []),
@@ -363,11 +371,18 @@ function EnterpriseQueuesCard({
             }
           >
             {queue.shared && <span>{challengeTitles(queue)}</span>}
+            <QueueAdvice advice={planned?.advice(queue.id) ?? null} />
             <MobileFacts
               items={[
                 { id: "rooms", label: t("rooms"), value: queue.rooms.length },
-                { id: "teams", label: t("queueTeams"), value: <EvaluatedTeams queue={queue} /> },
-                ...(end ? [{ id: "end", label: end.label, value: end.of(queue.id) }] : []),
+                {
+                  id: "teams",
+                  label: t("queueTeams"),
+                  value: <EvaluatedTeams queue={queue} planned={planned?.teams(queue.id)} />,
+                },
+                ...(planned?.end(queue.id)
+                  ? [{ id: "end", label: planned.label, value: planned.end(queue.id) }]
+                  : []),
               ]}
             />
             <MobileFacts items={configured(queue)} />

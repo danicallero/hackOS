@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import type { StoredDraw } from "../../src/modules/queue/draw.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { setHackingWindow } from "../projects/fixtures.js";
 import {
   assignChallengeToRoom,
   createChallenge,
@@ -13,6 +14,7 @@ import {
   createRoom,
   historyRows,
   mergeChallengesIntoOneGroup,
+  poolRoomToEnterprise,
   queueGroupOf,
 } from "./fixtures.js";
 
@@ -268,7 +270,11 @@ describe("drawing again", () => {
     const line = await lineOf(challengeId);
     expect((await redraw(drawId)).statusCode).toBe(409);
     expect(await lineOf(challengeId)).toEqual(line);
-    expect(await report()).toMatchObject({ canRedraw: false, draw: { id: drawId } });
+    expect(await report()).toMatchObject({
+      canRedraw: false,
+      plan: null,
+      draw: { id: drawId, outdated: false },
+    });
   });
 
   it("is possible after a rehearsal once the queue is cleared", async () => {
@@ -279,7 +285,7 @@ describe("drawing again", () => {
       url: `/api/queue/groups/${await queueGroupOf(challengeId)}/entries`,
       headers: asUser(adminId),
     });
-    expect(await report()).toEqual({ canRedraw: false, draw: null });
+    expect(await report()).toMatchObject({ canRedraw: false, draw: null });
     const generated = await generateAll();
     expect(generated.json()).toMatchObject({ revived: 3 });
     expect((await redraw(generated.json().drawId)).statusCode).toBe(200);
@@ -352,5 +358,129 @@ describe("two things at once", () => {
     } finally {
       editor.release();
     }
+  });
+});
+
+describe("when each queue ends with its rooms (H39)", () => {
+  const schedule = async (end: string) =>
+    (await db()).query(
+      `UPDATE queue_settings SET schedule_start_at = '2100-05-10T10:00:00Z',
+              schedule_end_at = $1 WHERE id = 1`,
+      [`2100-05-10T${end}:00Z`],
+    );
+  const planOf = async (challengeId: number) => {
+    const { plan } = await report();
+    const queueGroupId = await queueGroupOf(challengeId);
+    return plan.queues.find(
+      (queue: { queueGroupId: number }) => queue.queueGroupId === queueGroupId,
+    );
+  };
+
+  it("is known before the queues are created, with the drafts that can still be submitted", async () => {
+    const challengeId = await createChallenge();
+    await assignChallengeToRoom(await createRoom(), challengeId);
+    const [first] = await teams(6, [challengeId]);
+    await setHackingWindow(true);
+    await schedule("13:00");
+    const before = { teams: 6, rooms: 1, minutes: 60, finishesAt: "2100-05-10T11:00:00.000Z" };
+    expect(await report()).toMatchObject({ canRedraw: false, draw: null });
+    expect(await planOf(challengeId)).toMatchObject(before);
+
+    await (await db()).query(`UPDATE repos SET submission_status = 'draft' WHERE id = $1`, [first]);
+    const closes = (at: string) =>
+      db().then((pool) =>
+        pool.query(`UPDATE event_config SET project_submissions_close_at = now() + $1::interval`, [
+          at,
+        ]),
+      );
+    await closes("1 hour");
+    expect(await planOf(challengeId)).toMatchObject(before);
+    await closes("-1 hour");
+    expect(await planOf(challengeId)).toMatchObject({ teams: 5, minutes: 50 });
+
+    await generateAll();
+    expect(await planOf(challengeId)).toMatchObject({ teams: 5, minutes: 50 });
+  });
+
+  it("counts a team once in a shared queue, as a draft, submitted and queued (H46)", async () => {
+    const { challengeIds } = await createEnterpriseChallenges(2);
+    await mergeChallengesIntoOneGroup(challengeIds);
+    await assignChallengeToRoom(await createRoom(), challengeIds[0]!);
+    const repoIds = await teams(4, challengeIds);
+    await setHackingWindow(true);
+    const once = { teams: 4, minutes: 40 };
+    await (await db()).query(`UPDATE repos SET submission_status = 'draft' WHERE id = ANY($1)`, [
+      repoIds.slice(0, 2),
+    ]);
+    expect(await planOf(challengeIds[0]!)).toMatchObject(once);
+    await (await db()).query(`UPDATE repos SET submission_status = 'submitted'`);
+    expect(await planOf(challengeIds[0]!)).toMatchObject(once);
+    await generateAll();
+    expect(await planOf(challengeIds[0]!)).toMatchObject(once);
+    expect((await report()).plan.queues).toHaveLength(1);
+  });
+
+  it("says which queue has no room, and the rooms its company has free", async () => {
+    const [challengeId] = (await createEnterpriseChallenges(1)).challengeIds;
+    await teams(2, [challengeId!]);
+    expect(await planOf(challengeId!)).toMatchObject({ rooms: 0, freeRooms: 0 });
+    const { rows } = await (await db()).query(
+      `SELECT enterprise_id FROM queue_groups WHERE id = $1`,
+      [await queueGroupOf(challengeId!)],
+    );
+    await poolRoomToEnterprise(await createRoom(), rows[0].enterprise_id);
+    expect(await planOf(challengeId!)).toMatchObject({ rooms: 0, freeRooms: 1 });
+  });
+
+  it("says how many rooms would end in time, and that none would without time for a turn", async () => {
+    const challengeId = await createChallenge();
+    await assignChallengeToRoom(await createRoom(), challengeId);
+    await teams(9, [challengeId]);
+    await schedule("11:30");
+    expect(await planOf(challengeId)).toMatchObject({ endsLate: false, roomsNeeded: null });
+    await schedule("10:30");
+    expect(await planOf(challengeId)).toMatchObject({ endsLate: true, roomsNeeded: 3 });
+    await schedule("10:05");
+    expect(await planOf(challengeId)).toMatchObject({ endsLate: true, roomsNeeded: null });
+  });
+
+  it("names the queue everybody waits for, be it the general one or not", async () => {
+    const general = await createChallenge();
+    const optional = await createChallenge();
+    for (const _ of [1, 2, 3]) await assignChallengeToRoom(await createRoom(), general);
+    await assignChallengeToRoom(await createRoom(), optional);
+    await teams(8, [general, optional]);
+    await teams(1, [general]);
+    expect((await report()).plan.last).toEqual({
+      queueGroupId: await queueGroupOf(optional),
+      roomsToCatchUp: 3,
+    });
+    await assignChallengeToRoom(await createRoom(), optional);
+    expect((await report()).plan.last).toBeNull();
+  });
+
+  it("works out the figures of the draw again when a room is added", async () => {
+    const general = await createChallenge();
+    const optional = await createChallenge();
+    await assignChallengeToRoom(await createRoom(), general);
+    await assignChallengeToRoom(await createRoom(), optional);
+    await teams(3, [general, optional]);
+    await teams(17, [general]);
+    await (await db()).query(`UPDATE repos SET presentation_timing_preference = 'late'`);
+    const { drawId } = (await generateAll()).json();
+    const drawn = (await report()).draw;
+    expect(drawn).toMatchObject({ id: drawId, outdated: false });
+    const line = await lineOf(general);
+
+    for (const _ of [1, 2, 3]) await assignChallengeToRoom(await createRoom(), general);
+    const changed = await report();
+    expect(changed).toMatchObject({ canRedraw: true, draw: { id: drawId, outdated: true } });
+    expect(changed.draw.wishes.met).not.toBe(drawn.wishes.met);
+    expect(await planOf(general)).toMatchObject({ rooms: 4, minutes: 50 });
+    expect(await lineOf(general)).toEqual(line);
+    expect((await storedDraw(drawId)).summary.wishes).toEqual(drawn.wishes);
+
+    await redraw(drawId);
+    expect((await report()).draw).toMatchObject({ outdated: false });
   });
 });

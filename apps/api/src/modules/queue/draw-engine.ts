@@ -57,7 +57,7 @@ export interface DrawResult {
 }
 
 /** Bump when the same input and seed stop giving the same places. */
-export const DRAW_VERSION = 1;
+export const DRAW_VERSION = 2;
 export const LONG_WAIT_MINUTES = 90;
 
 const LONG_WAIT_STARTS = 60;
@@ -65,8 +65,8 @@ const LONG_WAIT_STARTS = 60;
 const RUNS_LATE = 1.3;
 const RUNS_EARLY = 0.85;
 const RESTARTS = 2;
-const SWAPS_PER_TURN = 400;
-const MAX_SWAPS = 100_000;
+const SWAPS_PER_TURN = 1_000;
+const MAX_SWAPS = 300_000;
 const SWAPS_PER_STEP = 4_000;
 
 /** Tuned with `scripts/simulate-queue-draw.ts`; each rule outweighs the ones after it. */

@@ -14,7 +14,8 @@ const queue = {
   displayName: "Accesibilidad",
   challenges: [{ id: 3, title: "Accesibilidad" }],
   rooms: [],
-  teams: 12,
+  evaluatedTeams: 0,
+  totalTeams: 0,
   shared: false,
   evaluationStarted: false,
 } as unknown as QueueGroup;
@@ -24,12 +25,26 @@ const draw = {
   wishes: { asked: 9, met: 8 },
   tightTeams: 1,
   longWaitTeams: 0,
-  queues: [{ queueGroupId: 7, minutes: 130, finishesAt: null }],
+  outdated: false,
 };
+const planned = {
+  queueGroupId: 7,
+  teams: 12,
+  rooms: 1,
+  freeRooms: 0,
+  minutes: 130,
+  finishesAt: null as string | null,
+  endsLate: false,
+  roomsNeeded: null as number | null,
+};
+const planWith = (over: Partial<typeof planned> = {}, last: object | null = null) => ({
+  queues: [{ ...planned, ...over }],
+  last,
+});
 
-const open = async (canAdmin = true, canRedraw = true) => {
+const open = async (canAdmin = true, canRedraw = true, over: object = {}) => {
   screen.net.reply("GET /api/queue/groups", { groups: [queue] });
-  screen.net.reply("GET /api/queue/draw", { canRedraw, draw });
+  screen.net.reply("GET /api/queue/draw", { canRedraw, plan: planWith(), draw, ...over });
   await screen.open(<QueuesPanel canAdmin={canAdmin} revision={0} />);
   await screen.shows("Accesibilidad");
 };
@@ -62,7 +77,7 @@ describe("the result of the draw (H29)", () => {
       apiFailure(409, "conflict", { code: "queue_draw_started" }),
     );
     await screen.click("button", text("queueDrawAgain"));
-    screen.net.reply("GET /api/queue/draw", { canRedraw: false, draw });
+    screen.net.reply("GET /api/queue/draw", { canRedraw: false, plan: null, draw });
     await screen.click("button", text("queueDrawAgain"));
     await screen.shows(text("apiError_queue_draw_started"));
     await screen.until(() => expect(pageText()).not.toContain(text("queueDrawWishes")));
@@ -77,5 +92,41 @@ describe("the result of the draw (H29)", () => {
     await open(false);
     expect(screen.has("button", text("queueDrawAgain"))).toBe(false);
     expect(screen.net.requests("GET /api/queue/draw")).toHaveLength(0);
+  });
+});
+
+describe("the rooms of each queue (H39)", () => {
+  const beforeTheDraw = (over: Partial<typeof planned>, last: object | null = null) =>
+    open(true, false, { draw: null, plan: planWith(over, last) });
+
+  it("says when it ends before the draw, and nothing else when its rooms are enough", async () => {
+    await beforeTheDraw({});
+    await screen.shows("2 h 10 min");
+    await screen.shows("0/12");
+    expect(pageText()).not.toContain(text("queuePlanNoRoom"));
+    expect(pageText()).not.toContain(text("queuePlanLateAnyway"));
+  });
+
+  it.each([
+    ["no room", { rooms: 0 }, null, text("queuePlanNoRoom")],
+    ["free rooms", { rooms: 0, freeRooms: 2 }, null, text("queuePlanNoRoomFree", { count: 2 })],
+    ["a late end", { endsLate: true, roomsNeeded: 3 }, null, text("queuePlanLate", { count: 3 })],
+    ["no way to end in time", { endsLate: true }, null, text("queuePlanLateAnyway")],
+    [
+      "the last one",
+      {},
+      { queueGroupId: 7, roomsToCatchUp: 4 },
+      text("queuePlanLast", { count: 4 }),
+    ],
+  ])("warns about %s and still lets the operator go on", async (_name, over, last, message) => {
+    await beforeTheDraw(over, last);
+    await screen.shows(message);
+    expect(pageText().includes("2 h 10 min")).toBe(!("rooms" in over));
+  });
+
+  it("says that the rooms changed after the draw", async () => {
+    await open(true, true, { draw: { ...draw, outdated: true } });
+    await screen.shows(text("queueDrawOutdated"));
+    expect(screen.has("button", text("queueDrawAgain"))).toBe(true);
   });
 });

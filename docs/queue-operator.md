@@ -129,8 +129,14 @@ names the room where the shared member is being evaluated (`Busy in {room}`).
 call, the **Queues** tab shows queue administrators how it went: how many teams got the
 time they asked for, how many have little rest between two rooms and how many wait more
 than an hour and a half. The time asked for is the one each team saw, for its first
-presentation. The table gives the expected end of each queue, or its length when there
-is no judging start.
+presentation.
+
+The table gives the expected end of each queue, or its length when there is no judging
+start, also before generating the queues. Under its name, a queue says when it has no
+room, when it would end after the judging and how many rooms it would need, or when it
+ends long after the others. These are warnings and block nothing. Everything follows the
+rooms at once. If they change after the draw, the result says so and already counts the
+new ones, and it can be drawn again until the first call.
 
 **Draw again** changes every place, so it asks to confirm. It disappears with the
 first call. Teams added later go to the end. The rules are in

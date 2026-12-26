@@ -127,6 +127,15 @@ describe("when a team would like to present (H20)", () => {
     expect(screen.getByText(/You can choose from Sunday 9 at (18:00|06:00 PM)/)).toBeTruthy();
   });
 
+  it("says that the hours are for the first presentation only in several challenges", async () => {
+    const wish = project.judgingWish as JudgingWishState;
+    const { unmount } = await renderMobile(<ProjectJudgingWish project={project} />);
+    expect(screen.queryByText(/only for the first one/)).toBeNull();
+    await unmount();
+    await renderMobile(<ProjectJudgingWish project={withWish({ ...wish, several: true })} />);
+    expect(screen.getByText(/only for the first one/)).toBeTruthy();
+  });
+
   it("names the first presentation in several challenges, and says when there are few teams", async () => {
     await renderMobile(
       <ProjectJudgingWish

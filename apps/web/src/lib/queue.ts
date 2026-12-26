@@ -444,11 +444,29 @@ export interface QueueDraw {
   wishes: { asked: number; met: number };
   tightTeams: number;
   longWaitTeams: number;
-  queues: { queueGroupId: number; minutes: number; finishesAt: string | null }[];
+  /** The rooms or the times have changed since; the figures already count the new ones. */
+  outdated: boolean;
+}
+
+/** H29, H39: when each queue ends with the rooms it has, until the first team is called. */
+export interface QueuePlan {
+  queues: {
+    queueGroupId: number;
+    teams: number;
+    rooms: number;
+    freeRooms: number;
+    minutes: number;
+    finishesAt: string | null;
+    endsLate: boolean;
+    roomsNeeded: number | null;
+  }[];
+  last: { queueGroupId: number; roomsToCatchUp: number } | null;
 }
 
 export const getQueueDraw = () =>
-  api.get<{ canRedraw: boolean; draw: QueueDraw | null }>("/api/queue/draw");
+  api.get<{ canRedraw: boolean; plan: QueuePlan | null; draw: QueueDraw | null }>(
+    "/api/queue/draw",
+  );
 
 /** `drawId` is the draw on screen, so a newer one is never thrown away unseen. */
 export const redrawQueues = (drawId: number) =>

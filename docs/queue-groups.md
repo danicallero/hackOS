@@ -280,12 +280,28 @@ order and figures, and the same seed and data give the same places. Bump
 `POST /api/queue/draw/redo` draws every place again. It needs `queue:admin` and the
 `drawId` on screen: 409 `queue_draw_replaced` when there is a newer draw, and 409
 `queue_draw_started` from the first call on, even if that team went back to the queue.
-`GET /api/queue/draw` returns the last draw. Its expected end is the same estimate the
-judging desk shows (H39), so it moves with the event.
+`GET /api/queue/draw` returns the last draw. When the rooms or the times of a queue have
+changed since, `outdated` is true and the figures are worked out again: the same places,
+the rooms of now and the hours each team chose. The stored draw stays as it was. From the
+first call on the figures are those of the draw, because the places can no longer change.
+
+### Rooms each queue needs
+
+The same answer has `plan`, before and after the draw and until the first call
+(`queue/queue-plan.ts`). It uses the estimate of the judging desk (H39), so it follows
+every change of rooms or times. It only warns: queues can always be generated.
+
+| Question | Answer |
+|---|---|
+| Which teams count | the ones in the queue, the submitted projects without a place, and the drafts while they can still be submitted |
+| A queue without rooms | `rooms` is 0 and its time is that of one room; `freeRooms` are the rooms of its company that serve no queue |
+| Ends after the judging end set in the event times | `endsLate`, with `roomsNeeded` to end in time, or null when not even one turn fits |
+| Which one holds everything up | `last`: the queue that ends over 30 minutes after all the others, with the rooms to end with the next one. With a mandatory challenge it is often not the mandatory one |
 
 `pnpm --filter @hackos/api exec tsx scripts/simulate-queue-draw.ts 1000` compares the
 draw with a plain shuffle and with the order used before it, and checks that the
-chances are even. Run it when you change a weight.
+chances are even. It includes events where everybody presents to one mandatory challenge
+and few teams to the others. Run it when you change a weight.
 
 ### Rest between rooms
 

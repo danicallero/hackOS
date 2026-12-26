@@ -113,7 +113,7 @@ function JudgingWishProperty({
   }, [wish, project.id]);
 
   const clock = (instant: string) => formatEventDate(instant, language, "clock");
-  const { label, hint } = judgingWishText(wish, t, {
+  const { label, hint, firstOnly } = judgingWishText(wish, t, {
     clock,
     day: (instant) => formatEventDate(instant, language, "weekdayDay"),
   });
@@ -138,7 +138,7 @@ function JudgingWishProperty({
       options={options}
       disabled={!wish.canEdit}
       hint={wish.allBefore ? t("judgingWishHint") : hint}
-      note={wish.allBefore ? hint : undefined}
+      note={wish.allBefore ? hint : firstOnly}
       onSave={(value) => onSave(value as JudgingWish)}
     />
   );

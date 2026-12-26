@@ -5,6 +5,7 @@ import {
   type EstimateRoom,
   paceFigures,
   queueStep,
+  roomsToEndWithin,
 } from "./queue-estimate.js";
 
 /** H32, H38, H39: properties of the estimate; the cases live in the API's estimates.test.ts. */
@@ -121,5 +122,30 @@ describe("paceFigures", () => {
     });
     const open = { pendingTeams: 9, remainingMinutes: null, targetMinutes: 8 };
     expect(paceFigures(queue(), open)).toMatchObject({ requiredMinutes: 90, autoAdjusted: false });
+  });
+});
+
+describe("roomsToEndWithin", () => {
+  it("counts from the rooms the queue has, and one when it has none", () => {
+    expect(roomsToEndWithin(queue({ rooms: [] }), 12, 60)).toBe(2);
+    expect(roomsToEndWithin(queue(), 12, 60)).toBe(2);
+    expect(roomsToEndWithin(queue({ rooms: [room(), room(), room()] }), 12, 60)).toBe(3);
+  });
+
+  it("agrees with the end of the queue, and no smaller number is enough", () => {
+    const rooms = roomsToEndWithin(queue(), 23, 50) as number;
+    const endWith = (count: number) =>
+      paceFigures(queue({ rooms: Array.from({ length: count }, () => room()) }), {
+        pendingTeams: 23,
+        remainingMinutes: null,
+        targetMinutes: 8,
+      }).requiredMinutes;
+    expect(endWith(rooms)).toBeLessThanOrEqual(50);
+    expect(endWith(rooms - 1)).toBeGreaterThan(50);
+  });
+
+  it("is null when not even one turn fits", () => {
+    expect(roomsToEndWithin(queue({ startsInMinutes: 30 }), 4, 39)).toBeNull();
+    expect(roomsToEndWithin(queue({ startsInMinutes: 30 }), 4, 40)).toBe(4);
   });
 });

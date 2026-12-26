@@ -335,6 +335,7 @@
   "judgingWishFewTeams": "There are few teams, so you'll start presenting before {time} or so. If more join, you'll see the times here.",
   "judgingWishAskedFirst": "Time you asked for the first one",
   "judgingWishFirst": "Your first presentation",
+  "judgingWishFirstOnly": "These times are only for the first one. You may get the others later.",
   "judgingWishNone": "Any time",
   "judgingWishEarly": "At the start",
   "judgingWishMiddle": "Around the middle",

@@ -32,6 +32,34 @@ export function thirdsOf(minutes: number) {
   };
 }
 
+const SUBMISSIONS_OPEN_SQL = `EXISTS (
+  SELECT 1 FROM event_config e
+   WHERE e.id = 1
+     AND now() <= COALESCE(e.project_submissions_close_at, e.hacking_ends_at, 'infinity'))`;
+
+/** The teams of each queue that may still submit, so they are not in it yet. */
+export async function countDrafts(
+  db: Queryable,
+  queueGroupIds: number[],
+): Promise<Map<number, number>> {
+  const { rows } = await db.query<{ id: number; teams: number }>(
+    `SELECT qgc.queue_group_id AS id, count(DISTINCT r.id)::int AS teams
+       FROM queue_group_challenges qgc
+       JOIN challenges c ON c.id = qgc.challenge_id
+       JOIN project_challenges pc ON pc.challenge_id = c.id
+       JOIN repos r ON r.id = pc.repo_id AND r.is_test_account = c.is_test_account
+      WHERE qgc.queue_group_id = ANY($1::int[]) AND r.submission_status <> 'submitted'
+        AND ${SUBMISSIONS_OPEN_SQL}
+        AND NOT EXISTS (
+              SELECT 1 FROM queue_entries qe
+                JOIN queue_group_challenges other ON other.challenge_id = qe.challenge_id
+               WHERE other.queue_group_id = qgc.queue_group_id AND qe.repo_id = r.id)
+      GROUP BY qgc.queue_group_id`,
+    [queueGroupIds],
+  );
+  return new Map(rows.map((row) => [row.id, row.teams]));
+}
+
 export interface TeamHours {
   firstWithin: number;
   queues: number;
@@ -58,10 +86,7 @@ export async function readTeamHours(
          JOIN project_challenges pc ON pc.challenge_id = c.id
          JOIN repos r ON r.id = pc.repo_id AND r.is_test_account = c.is_test_account
         WHERE qgc.queue_group_id IN (SELECT queue_group_id FROM own)
-          AND (r.submission_status = 'submitted' OR EXISTS (
-                SELECT 1 FROM event_config e
-                 WHERE e.id = 1
-                   AND now() <= COALESCE(e.project_submissions_close_at, e.hacking_ends_at, 'infinity')))
+          AND (r.submission_status = 'submitted' OR ${SUBMISSIONS_OPEN_SQL})
           AND NOT EXISTS (
                 SELECT 1 FROM queue_entries done
                   JOIN queue_group_challenges other ON other.challenge_id = done.challenge_id
