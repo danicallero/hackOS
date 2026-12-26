@@ -65,16 +65,12 @@ export function SendDecisionsModal({
       const { sent, tokens } = await api.post<{
         sent: number;
         tokens: Array<{ responseId: number; token: string | null }>;
-      }>(
-        `/api/applications/${id}/send-decisions`,
-        {
-          wave,
-          include_accepted: includeAccepted,
-          include_rejected: includeRejected,
-          include_waitlisted: includeWaitlisted,
-        },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      }>(`/api/applications/${id}/send-decisions`, {
+        wave,
+        include_accepted: includeAccepted,
+        include_rejected: includeRejected,
+        include_waitlisted: includeWaitlisted,
+      });
       await onSent();
       const tokenCount = tokens.filter((tok) => tok.token).length;
       const msg =
