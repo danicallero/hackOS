@@ -67,26 +67,12 @@ async function mergeIntoRecentEdit(
   return Boolean(merged.rowCount);
 }
 
-const SETTINGS_EDIT = /(?:^|[._])(?:update|updated)$/;
-
-/** An edit saved with every value as it was. Compared before private values are hidden. */
-function changesNothing(entry: AuditEntry): boolean {
-  return (
-    SETTINGS_EDIT.test(entry.action) &&
-    entry.before != null &&
-    entry.after != null &&
-    !entry.reason &&
-    (entry.changedFields ?? changedAuditFields(entry.before, entry.after)).length === 0
-  );
-}
-
 /**
  * Call with the SAME client/transaction as the domain write, so audit commits
  * atomically with the change. `queue_history` and `attempt_review_versions` remain
  * the operational source; `audit_log` is the admin-facing read view (H53).
  */
 export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
-  if (changesNothing(entry)) return;
   const requestContext = getRequestContext();
   const actor = resolveAuditActor(entry);
   if (actor.kind === "user" && actor.actorId !== null && isBoundedEdit(entry)) {
@@ -117,8 +103,7 @@ export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
 }
 
 /** Rows are written in array order. */
-export async function auditMany(db: Queryable, all: readonly AuditEntry[]): Promise<void> {
-  const entries = all.filter((entry) => !changesNothing(entry));
+export async function auditMany(db: Queryable, entries: readonly AuditEntry[]): Promise<void> {
   if (entries.length === 0) return;
   const actors = entries.map(resolveAuditActor);
   const requestContext = getRequestContext();

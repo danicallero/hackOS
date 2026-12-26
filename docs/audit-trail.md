@@ -139,8 +139,9 @@ request metadata. Historical entries have no invented request ID.
 Application reviews carry a random edit-session ID. Within one reviewer,
 response and session, autosaves update one entry for at most 30 minutes: the
 original score stays, the final score/changed-field union/last-edit time advance.
-An update whose before and after are equal, and that carries no reason, produces no event in any
-module; `lib/audit.ts` compares them before private values are hidden. A different session or reviewer stays separate.
+Identical saves produce no event. A different session or reviewer stays separate. There is no such
+rule for every module: equal `before` and `after` do not prove that nothing changed, because some
+entries keep a summary (a replaced photo is `hasPhoto: true` on both sides).
 
 Staff project draft saves, administrative judging-review updates, staff edits
 of a helper's availability and Help desk opening-window edits coalesce for the

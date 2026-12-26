@@ -78,23 +78,19 @@ describe("the log stays as it was written (H53)", () => {
 });
 
 describe("what gets an entry (H53)", () => {
-  it("writes none for a save that changes nothing", async () => {
+  it("keeps a change its summary cannot show, like one photo for another", async () => {
     await getApp();
     const actorId = await createUser();
-    const same = {
+    const replaced = {
       actorId,
-      entityType: "role",
-      entityId: 2,
-      action: "update",
-      before: { name: "A", notes: "one" },
-      after: { notes: "one", name: "A" },
+      entityType: "user",
+      entityId: actorId,
+      action: "user.photo_updated",
+      before: { hasPhoto: true },
+      after: { hasPhoto: true },
     } as const;
-    await audit(pool, same);
-    await auditMany(pool, [same]);
-    expect(await read()).toEqual([]);
-    // Private content is compared before it is hidden, and a reason is worth keeping.
-    await audit(pool, { ...same, after: { name: "A", notes: "two" } });
-    await audit(pool, { ...same, reason: "Checked again" });
+    await audit(pool, replaced);
+    await auditMany(pool, [replaced]);
     expect(await read()).toHaveLength(2);
   });
 
