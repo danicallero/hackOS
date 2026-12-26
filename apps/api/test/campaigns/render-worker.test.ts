@@ -246,7 +246,7 @@ describe("when the render worker cannot (H53, #1420)", () => {
   it("does not store what another version of the template drew", async () => {
     const { id, renderId } = await producerWithRender();
     server().next((res, job) => {
-      const template = { id: "notice", version: 2 };
+      const template = { id: "notice", version: 99 };
       res.write(line({ type: "rendered", result: resultOf(job, { template }) }));
     });
     await work();
