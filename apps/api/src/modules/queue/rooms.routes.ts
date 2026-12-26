@@ -33,7 +33,7 @@ import {
 } from "./contextual-access.js";
 import { listManageableQueueGroups } from "./group-merge.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
-import { scheduleTopUp } from "./pump.js";
+import { scheduleTopUp, scheduleTopUps } from "./pump.js";
 import { roomStates } from "./reads.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf, roomTextValues } from "./room-texts.js";
@@ -47,7 +47,7 @@ import {
   roomQueueStateBody,
   updateRoomBody,
 } from "./schemas.js";
-import { enqueueChallenge, pauseRoom, resumeRoom } from "./service.js";
+import { enqueueChallenge, pauseRoom, resumeRoom, switchAllRooms } from "./service.js";
 import { saveQueueSettings } from "./settings.js";
 import { roomWaitingCapacity, setRoomWaitingCapacity } from "./waiting-capacity.js";
 
@@ -798,6 +798,28 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       return { roomId: req.params.roomId, isPaused: false };
     },
   );
+
+  // H35
+  for (const isPaused of [true, false]) {
+    typed.post(
+      isPaused ? "/api/queue/rooms/pause-all" : "/api/queue/rooms/resume-all",
+      {
+        preHandler: [requireCapability(CAPABILITIES.QUEUE_ADMIN), idempotencyGuard],
+        config: { routeAccessPolicy: { kind: "capability", capability: CAPABILITIES.QUEUE_ADMIN } },
+        schema: {
+          summary: isPaused ? "Pause every room" : "Resume every room",
+          description: isPaused
+            ? "Pauses every running room of the edition in one transaction, each exactly as when paused alone: called teams go back to the top of their queue in arrival order, and teams already inside finish normally. Rooms already paused do not change. Returns the rooms that changed. Queue administrators only (H35)."
+            : "Reopens every paused room of the edition in one transaction and then refills their waiting areas. Rooms already running do not change. Returns the rooms that changed. Queue administrators only (H35).",
+        },
+      },
+      async (req) => {
+        const roomIds = await switchAllRooms(actor(req.userId), isPaused);
+        if (!isPaused) await scheduleTopUps(roomIds);
+        return { roomIds, isPaused };
+      },
+    );
+  }
 
   typed.get(
     "/api/queue/settings",

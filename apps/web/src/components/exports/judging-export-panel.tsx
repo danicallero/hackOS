@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
@@ -15,13 +16,33 @@ import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
 import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
+import { useSessionContext } from "@/lib/session";
 
 function errorMessage(error: unknown, t: Translate, fallback: string): string {
   return apiErrorText(error, t, fallback);
 }
 
+function ExportRow({ name, hint, href }: { name: string; hint?: string; href: string }) {
+  const { t } = useLocale();
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <span className="type-label">{name}</span>
+        {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
+      </div>
+      <LinkButton variant="outline" aria-label={t("exportNamed", { name })} href={href}>
+        <DownloadSimpleIcon aria-hidden="true" />
+        {t("export")}
+      </LinkButton>
+    </div>
+  );
+}
+
 export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
   const { t, language } = useLocale();
+  const { can } = useSessionContext();
+  // The same grants as the server: judging a challenge opens only that challenge's files.
+  const canExportAll = can(CAPABILITIES.QUEUE_ADMIN) || can(CAPABILITIES.PROJECTS_READ);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [selectedChallenge, setSelectedChallenge] = useState("");
   const [loading, setLoading] = useState(true);
@@ -60,6 +81,15 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       title={t("judgingExportTitle")}
       icon={GavelIcon}
     >
+      {canExportAll && (
+        <div className="border-b border-border pb-4">
+          <ExportRow
+            name={t("allJudgingQueues")}
+            hint={t("allJudgingQueuesHint")}
+            href={`${API_URL}/api/queue/export/queues.csv`}
+          />
+        </div>
+      )}
       <div className="flex justify-end">
         <Button variant="outline" onClick={() => void load()} loading={loading}>
           <ArrowsClockwiseIcon aria-hidden="true" />
@@ -87,28 +117,14 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       <div className="space-y-3 border-t border-border pt-4">
         {challengeId > 0 && (
           <>
-            <div className="flex items-center justify-between gap-3">
-              <span className="type-label">{t("judgingQueue")}</span>
-              <LinkButton
-                variant="outline"
-                aria-label={t("exportNamed", { name: t("judgingQueue") })}
-                href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
-              >
-                <DownloadSimpleIcon aria-hidden="true" />
-                {t("export")}
-              </LinkButton>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="type-label">{t("judgingEvaluations")}</span>
-              <LinkButton
-                variant="outline"
-                aria-label={t("exportNamed", { name: t("judgingEvaluations") })}
-                href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
-              >
-                <DownloadSimpleIcon aria-hidden="true" />
-                {t("export")}
-              </LinkButton>
-            </div>
+            <ExportRow
+              name={t("judgingQueue")}
+              href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
+            />
+            <ExportRow
+              name={t("judgingEvaluations")}
+              href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
+            />
           </>
         )}
       </div>
