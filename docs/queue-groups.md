@@ -231,7 +231,8 @@ door. Pausing the room returns its door to the top of the queue, in the same ord
 
 The next call takes the waiting team with the lowest number and passes over only
 those that cannot be called now (H30: a member busy elsewhere, or an ineligible
-project). A no-show costs the team its place, because it is sent to the end, and
+project). A team that is resting between rooms is passed over too
+([below](#rest-between-rooms)). A no-show costs the team its place, because it is sent to the end, and
 `call_count` records it for a manual disqualification (H34); it does not affect the
 call order. A team that staff move up afterwards, or that a pause returns to the
 top, is therefore called at the number it shows.
@@ -242,6 +243,26 @@ The estimate is the time until the **call**, so it counts only the teams still t
 be called (`call_rank`), not the ones at the door. Every surface uses the same formula, which knows the
 rooms that serve the group, their capacity and the teams inside (see
 [background workers](./background-workers.md#shared-track-timing-and-eta-h32h38h39)).
+
+### Rest between rooms
+
+After a presentation is completed, its team rests before any room calls it
+(H30). `queue/rest.ts` is the only place that decides who rests: the pump, call
+next, manual calls and every queue read use it.
+
+| Question | Answer |
+|---|---|
+| How long | `queue_settings.handoff_buffer_minutes`, 5 by default, 0 for no rest |
+| From when | `completed_at` of the last completed presentation, whether a judge completes it or submits the evaluation |
+| What does not count | a no-show, a disqualification, a cancellation, or a team sent back or put in the queue again |
+| Who rests | the team, and any other team that shares a member with it, in any queue |
+| Automatic calls | pass over the team, which keeps its place, and call the next one |
+| Everyone is resting | nobody is called; the pump looks every 5 seconds, so the first team to finish its rest is called within that time |
+| Calls by hand | answer 409 `team_resting` with who rests and the minutes left; `restConfirmed: true` calls anyway, and the history records the minutes skipped |
+| Estimates | never earlier than the end of the rest; the pre-call warning waits for it too |
+
+A manual call without `restConfirmed` goes through: the previous release does not
+send it and could not confirm.
 
 ### Call once
 

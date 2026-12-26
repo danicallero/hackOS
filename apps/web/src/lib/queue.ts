@@ -34,6 +34,8 @@ export interface QueueEntry {
   precalled_at: string | null;
   /** Only on room queue projections. */
   eta_minutes?: number | null;
+  /** H30: only on waiting entries of the queue reads. */
+  rest_ends_at?: string | null;
   created_at: string;
   updated_at: string;
   repo_name?: string;
@@ -214,6 +216,7 @@ export interface QueueGroupQueue {
     status: QueueStatus;
     position: number | null;
     called_at: string | null;
+    rest_ends_at?: string | null;
     assigned_room_id: number | null;
     room_name: string | null;
     room_name_i18n?: I18nText | null;
@@ -290,6 +293,8 @@ export interface RepoChallenge {
   position: number | null;
   called_at: string | null;
   eta_minutes: number | null;
+  /** H30 */
+  rest_ends_at?: string | null;
   room_id: number | null;
   room_name: string | null;
   room_name_i18n?: I18nText | null;

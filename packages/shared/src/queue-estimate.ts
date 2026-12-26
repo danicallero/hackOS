@@ -57,8 +57,13 @@ function freeRooms(queue: EstimateQueue): Array<{ room: EstimateRoom | null; fre
 const earliest = <T>(items: T[], at: (item: T) => number): T =>
   items.reduce((first, item) => (at(item) < at(first) ? item : first), items[0] as T);
 
-/** `callIn(1)` is the wait of the next team to be called. It never decreases with the rank. */
-export function callEstimates(queue: EstimateQueue): (callRank: number) => number {
+/**
+ * `callIn(1)` is the wait of the next team to be called. It never decreases with the rank. A resting
+ * team (H30) is not called before its rest ends, whatever its rank.
+ */
+export function callEstimates(
+  queue: EstimateQueue,
+): (callRank: number, restMinutes?: number) => number {
   const cycle = cycleMinutes(queue);
   const opensIn = queue.startsInMinutes ?? 0;
   const slots = freeRooms(queue).map(({ room, freeIn }): CallSlots => {
@@ -71,14 +76,14 @@ export function callEstimates(queue: EstimateQueue): (callRank: number) => numbe
   });
   const calls: number[] = [];
   const nextCall = (slot: CallSlots) => (slot.places > 0 ? opensIn : slot.next);
-  return (callRank) => {
+  return (callRank, restMinutes = 0) => {
     while (calls.length < callRank) {
       const slot = earliest(slots, nextCall);
       calls.push(nextCall(slot));
       if (slot.places > 0) slot.places -= 1;
       else slot.next += cycle;
     }
-    return calls[callRank - 1] as number;
+    return Math.max(calls[callRank - 1] as number, restMinutes);
   };
 }
 
