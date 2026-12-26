@@ -30,6 +30,7 @@ import type { SseEnvelope } from "@/lib/use-event-source";
 import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
+import { QueuesWorkspace } from "./plan/queues-workspace";
 import { queueOperationsAccess } from "./queue-access";
 import { QueuesPanel } from "./queues-panel";
 import { TeamQueueSearch } from "./team-queue-search";
@@ -39,6 +40,8 @@ const eventRoomName = (name: unknown, translations: unknown, language: Language)
   typeof name === "string"
     ? resolveMirroredText(name, translations as I18nText | null | undefined, language)
     : null;
+
+const OLD_TABS = { plan: "queues" } as const;
 
 export default function QueueOperationsPage() {
   const { t, language } = useLocale();
@@ -58,10 +61,12 @@ export default function QueueOperationsPage() {
       ? (["rooms", "queues", "configuration"] as const)
       : (["rooms", "queues"] as const),
     defaultValue: defaultTab,
+    aliases: OLD_TABS,
   });
   const tab = canViewRooms ? requestedTab : "queues";
-  const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
+  const [actionHostNode, setActionHostNode] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const [generations, setGenerations] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
@@ -188,8 +193,8 @@ export default function QueueOperationsPage() {
   );
 
   const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
-  const roomCreateHost = canAdmin && tab === "configuration" && (
-    <div ref={setRoomActionHost} className="contents" />
+  const actionHost = canAdmin && tab === "configuration" && (
+    <div ref={setActionHostNode} className="contents" />
   );
 
   return (
@@ -210,9 +215,13 @@ export default function QueueOperationsPage() {
         }
         primaryAction={
           canAdmin && tab === "queues" ? (
-            <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
+            <GenerateQueuesAction
+              busy={busy}
+              planning={planning}
+              onGenerate={() => void onGenerate()}
+            />
           ) : (
-            roomCreateHost
+            actionHost
           )
         }
         secondaryActions={
@@ -263,9 +272,14 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && <QueuesPanel canAdmin={canAdmin} revision={generations} />}
+      {tab === "queues" &&
+        (canAdmin ? (
+          <QueuesWorkspace revision={generations} onPlanning={setPlanning} />
+        ) : (
+          <QueuesPanel />
+        ))}
       {canAdmin && tab === "configuration" && (
-        <RoomManagement embedded actionHost={roomActionHost} />
+        <RoomManagement embedded actionHost={actionHostNode} />
       )}
     </PageLayout>
   );

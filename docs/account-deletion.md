@@ -328,7 +328,7 @@ page in place so the person can correct it.
 | Storage | Exact subject upload path, response-derived upload prefixes, the subject's `profiles/<id>/` prefix (account photo and directory CV, #934/#935), DSR export prefixes and known storage keys are deleted; S3 deletion errors are surfaced and retried. |
 | External identity | Google Wallet objects are expired where configured; Apple Wallet push invalidation is attempted; unregistered passes are already gone. |
 | Writers | The baseline installs active-user reference triggers for every direct FK to `users`; domain writers also use active filters and row locks. |
-| Audit | Removal deletes identity-bearing subject/actor audit rows rather than preserving a hidden identity bridge. The final anonymous event has no IP/user-agent. |
+| Audit | Removal deletes the audit rows about the person. What they did to others stays without actor, reason, request, IP, device or any content that could identify them, and with nothing that joins those rows together ([Audit trail](./audit-trail.md#what-is-kept-and-for-how-long)). The final anonymous event has no IP/user-agent. |
 
 ## 10. Schema
 
@@ -515,4 +515,4 @@ total. Neither table maps to a person. `erasure-walk.test.ts` discovers every
 foreign key to `users(id)` from the catalog and fails if a row still references
 a removed person.
 
-H53 traceability also removes audit rows naming a departing user as `initiated_by`. Request correlation is detached from surviving rows related to deleted audit entries. Device actions retain internal subject pointers for erasure, never raw device identifiers in the audit entity ID. See [Audit trail](./audit-trail.md).
+H53 traceability also clears a departing user from `initiated_by`. Request correlation is detached from surviving rows related to deleted audit entries. Device actions retain internal subject pointers for erasure, never raw device identifiers in the audit entity ID. See [Audit trail](./audit-trail.md).

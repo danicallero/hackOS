@@ -33,10 +33,7 @@ async function createOwnedChallenge(ownerUserId: number, title: string): Promise
 }
 
 async function createRoom(name: string): Promise<number> {
-  const { rows } = await pool.query(
-    `INSERT INTO rooms (name, status) VALUES ($1, 'active') RETURNING id`,
-    [name],
-  );
+  const { rows } = await pool.query(`INSERT INTO rooms (name) VALUES ($1) RETURNING id`, [name]);
   return rows[0].id;
 }
 

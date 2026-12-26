@@ -674,24 +674,13 @@ async function seedProjects(): Promise<void> {
     return id;
   });
   await client.query(
-    `INSERT INTO room_queue_state (room_id) SELECT unnest($1::int[]) ON CONFLICT DO NOTHING`,
-    [roomIds],
-  );
-  await client.query(
-    `INSERT INTO room_enterprises (room_id, enterprise_id)
-     SELECT t.room_id, qg.enterprise_id
+    `UPDATE rooms SET enterprise_id = qg.enterprise_id,
+            enterprise_assigned_at = COALESCE(rooms.enterprise_assigned_at, now()),
+            queue_group_id = qg.id, queue_assigned_at = COALESCE(rooms.queue_assigned_at, now())
        FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
        JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
        JOIN queue_groups qg ON qg.id = qgc.queue_group_id
-     ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
-    [roomIds, challengeIds],
-  );
-  await client.query(
-    `INSERT INTO room_queue_groups (room_id, queue_group_id)
-     SELECT t.room_id, qgc.queue_group_id
-       FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
-       JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
-     ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
+      WHERE rooms.id = t.room_id`,
     [roomIds, challengeIds],
   );
 
