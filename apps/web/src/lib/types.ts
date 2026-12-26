@@ -140,6 +140,8 @@ export interface RoleSummary {
   isProtected: boolean;
   /** H8: seeded roles can be trashed, restored and reset to default. */
   isSeeded: boolean;
+  /** H8: which default role this is, whatever its name. */
+  seedKey?: string | null;
   /** A capability with no row is 'inherit'. */
   capabilities: { capability: string; state: PermissionState }[];
   memberIds: number[];

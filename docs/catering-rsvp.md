@@ -17,9 +17,6 @@ facade over it (`account/meal-plan.ts`). Web: `apps/web/src/components/onboardin
   `true` (yes), `false` (no) or `NULL` (**unsure, an explicit answer**); no row
   means unanswered.
 
-The old `options` / `option_key` columns stay in the schema (applied
-migrations are immutable) but the product no longer reads or writes them.
-
 Both tables are keyed by the event key, so an earlier edition's configuration
 and answers stay as history and never leak into the current edition. Changing
 the key starts with nothing offered, nothing answered and nothing counted.

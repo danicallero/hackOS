@@ -246,11 +246,6 @@ export async function scrubRelationships(
   );
   const responseIds = responseRows.map((row) => row.id);
   if (responseIds.length > 0) {
-    await client.query(
-      `UPDATE application_responses SET referrer_application_id = NULL
-        WHERE referrer_application_id = ANY($1::int[])`,
-      [responseIds],
-    );
     await client.query(`DELETE FROM applicant_reviews WHERE response_id = ANY($1::int[])`, [
       responseIds,
     ]);
@@ -309,10 +304,7 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM certificate_approvals WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM attendance_certificates WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM project_files WHERE uploaded_by=$1`, [userId]);
-  await client.query(
-    `UPDATE users SET gallery_show_photo=false,gallery_show_name=false,gallery_consented_at=NULL WHERE id=$1`,
-    [userId],
-  );
+  await client.query(`UPDATE users SET gallery_show_name=false WHERE id=$1`, [userId]);
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
   // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
@@ -358,7 +350,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE university_degrees SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
   ]);
-  await client.query(`UPDATE enterprises SET director_id = NULL WHERE director_id = $1`, [userId]);
   await client.query(`UPDATE enterprise_invite_links SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
@@ -381,10 +372,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE food_intolerances SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
   ]);
-  await client.query(
-    `UPDATE application_responses SET referrer_user_id = NULL WHERE referrer_user_id = $1`,
-    [userId],
-  );
   // Authorship is part of a NOT NULL key, so these reviews are deleted rather than reassigned.
   await client.query(`DELETE FROM applicant_reviews WHERE author_id = $1`, [userId]);
   if (user.is_test_account) {

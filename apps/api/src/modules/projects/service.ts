@@ -1243,7 +1243,7 @@ export async function createRepoNative(
     await assertMembersExist(db, memberUserIds, marker);
     await assertChallengesExist(db, [...new Set(input.challengeIds)], marker);
     const { rows } = await db.query(
-      `INSERT INTO repos(name,description,github_url,demo_url,created_by,submission_status,submitted_via,submitted_at,is_test_account,responses) VALUES($1,$2,$3,$4,$5,'submitted','admin',now(),$6,$7) RETURNING id`,
+      `INSERT INTO repos(name,description,github_url,demo_url,created_by,submission_status,submitted_at,is_test_account,responses) VALUES($1,$2,$3,$4,$5,'submitted',now(),$6,$7) RETURNING id`,
       [
         input.name,
         adminProjectDescription(template, responses, input.description),
