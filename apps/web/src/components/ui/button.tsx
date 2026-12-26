@@ -26,7 +26,12 @@ const buttonVariants = cva(
         icon: "size-control",
         "icon-xs": "size-control-xs [&_svg:not([class*='size-'])]:size-3",
       },
-      flush: { start: "", end: "" },
+      // On phones the padding stays inside the page's margin, or the page scrolls sideways.
+      flush: { start: "max-sm:ps-3", end: "max-sm:pe-3" },
+      /** Only its icon shows on phones: the label takes `max-sm:sr-only`. */
+      iconOnly: {
+        phone: "max-sm:w-control max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0",
+      },
     },
     compoundVariants: [
       // The label or glyph meets the edge: the margin gives back the padding and the border.
@@ -53,6 +58,7 @@ function Button({
   variant = "default",
   size = "default",
   flush,
+  iconOnly,
   asChild = false,
   title,
   loading = false,
@@ -88,7 +94,7 @@ function Button({
       data-size={size}
       data-loading={loading || undefined}
       title={title ?? (props["data-tooltip-trigger" as keyof typeof props] === undefined ? labelTitle : undefined)}
-      className={cn(buttonVariants({ variant, size, flush, className }))}
+      className={cn(buttonVariants({ variant, size, flush, iconOnly, className }))}
       {...props}
       disabled={asChild ? undefined : disabled || loading}
       aria-disabled={asChild && unavailable ? true : props["aria-disabled"]}

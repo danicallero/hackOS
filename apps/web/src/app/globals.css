@@ -1375,6 +1375,17 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/*
+ * docs/ui-standard.md §2: outside the layers, so no class of a caller makes a field smaller on touch.
+ * A title being edited is already larger.
+ */
+@media (pointer: coarse) {
+  :is(input, textarea, select, [contenteditable="true"]):not(.text-2xl) {
+    font-size: var(--font-size-touch-field);
+    line-height: 1.5;
+  }
+}
+
 /* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
 @keyframes celebration {
   0%,

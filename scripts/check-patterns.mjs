@@ -1337,9 +1337,13 @@ function typography(file) {
         report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
       if (
         (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
-        words.some((word) => /^(?:sm|md|lg|xl|2xl):text-(?:xs|sm)$/.test(word))
+        words.some((word) =>
+          /^(?:max-)?(?:sm|md|lg|xl|2xl|pointer-fine|pointer-coarse):text-(?:xs|sm|base)$/.test(
+            word,
+          ),
+        )
       )
-        report(node, "field text shrunk by width (pointer-fine:text-sm)");
+        report(node, "field text sized by screen (globals.css keeps 16 px on touch)");
     }
     ts.forEachChild(node, (child) => visit(child, inner));
   };
