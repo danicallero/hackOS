@@ -384,6 +384,10 @@ const idem = (key?: string) => (key ? { headers: { "Idempotency-Key": key } } : 
 export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number | null) =>
   api.patch(`/api/queue/rooms/${roomId}/state`, { maxInWaitingArea });
 
+/** H35: the answer names the rooms that changed. */
+export const switchAllRooms = (action: "pause" | "resume", idempotencyKey: string) =>
+  api.post<{ roomIds: number[] }>(`/api/queue/rooms/${action}-all`, {}, idem(idempotencyKey));
+
 export const pauseRoom = (roomId: number, idempotencyKey?: string) =>
   api.post(`/api/queue/rooms/${roomId}/pause`, {}, idem(idempotencyKey));
 export const resumeRoom = (roomId: number, idempotencyKey?: string) =>

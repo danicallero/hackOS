@@ -15,7 +15,7 @@ export {
   reEnter,
   skipToEnd,
 } from "./operations.js";
-export { pauseRoom, resumeRoom } from "./rooms.js";
+export { pauseRoom, resumeRoom, switchAllRooms } from "./rooms.js";
 export {
   bringIn,
   callNextForRoom,

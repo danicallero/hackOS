@@ -37,6 +37,22 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
+Queue administrators can also pause or resume every room of the edition at once,
+from **More actions** on the All rooms overview tab. The confirmation says how many
+rooms change; rooms already in that state are left alone and get no audit record.
+Each room behaves as when it is paused or resumed alone: a team inside finishes,
+called teams go back to the top of their queue in the order they were called, also
+when several rooms share the queue, and resuming refills the waiting areas. All
+the rooms change in one transaction or none does.
+
+**Export** has **All queues**, one CSV to print in case the system goes down (H40).
+It has one row per team and queue, with the room, position, project, status and
+estimated call time in the event's time zone. A waiting team shows every room that
+may call it; a team in two queues has two rows, and a shared queue (H46) lists it
+once. Only waiting teams have a call time. It needs `judging:export` plus `queue:admin` or `projects:read`; a judge
+without those only exports their own challenges. It has no team members, like the
+export of one challenge.
+
 Each room lane contains the room name, its queue name, the **At the door**
 waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
@@ -293,3 +309,25 @@ Submitting asks for confirmation when a criterion has no answer, optional ones
 included, or when the presentation has not started: it lists what is missing and says
 that the team's turn ends (H36). Missing required criteria still block the button. The
 companion window does not check the start, because it reads the team's status only once.
+
+### Unsaved evaluations
+
+An answer or note stays in the judge's browser until the server confirms it, so a
+reload, a closed tab or a lost connection loses nothing (H36). `lib/review-draft.ts`
+stores one draft per person, edition and evaluation; `useReviewEdits` uses it in the
+judging desk, its companion window and `/queue/reviews/:entryId`. The demo stores nothing.
+
+- On return the edits are put back over the latest version. The desk saves them by
+  itself; the evaluation page waits for its Save button.
+- Each edit remembers what the server held when it began. If that answer is different
+  now, or the evaluation was submitted meanwhile, nothing is sent until the judge
+  chooses the latest version or their own changes. A change to another answer is not a
+  conflict. The same check runs after every lost connection.
+- An answer the form no longer accepts is not sent; the form says so and shows its text.
+- Drafts of evaluations that are not open are saved when the desk opens or the
+  connection returns. The desk lists those that cannot be saved.
+- A draft is removed when saved, when the judge leaves the evaluation page without
+  saving, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
+  An expired session keeps it for the same person.
+- With storage blocked or full the edits live in memory only, and the offline notice
+  asks to keep the form open.
