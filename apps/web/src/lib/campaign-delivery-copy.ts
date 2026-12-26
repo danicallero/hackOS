@@ -10,14 +10,19 @@ import type {
   EmailContentWarningCode,
 } from "@hackos/shared/email-content";
 import { authorName } from "@/lib/campaign-pieces";
+import { SEND_STATUS } from "@/lib/campaign-send-copy";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
 
-export const DELIVERY_STATUS: Record<CampaignDeliveryStatus, { tone: Tone; label: MessageKey }> = {
+const DELIVERY_STATUS: Record<CampaignDeliveryStatus, { tone: Tone; label: MessageKey }> = {
   draft: { tone: "warning", label: "campaignDeliveryDraft" },
   approved: { tone: "success", label: "campaignDeliveryApproved" },
   canceled: { tone: "neutral", label: "campaignDeliveryCanceled" },
 };
+
+/** How far it has got, which is one thing for whoever looks at it. */
+export const deliveryState = ({ status, send }: Pick<CampaignDelivery, "status" | "send">) =>
+  send ? SEND_STATUS[send.status] : DELIVERY_STATUS[status];
 
 export const DELIVERY_KIND: Record<CampaignDeliveryKind, MessageKey> = {
   email: "campaignDeliveryEmail",

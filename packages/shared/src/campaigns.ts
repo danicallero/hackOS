@@ -219,6 +219,8 @@ export interface CampaignDelivery {
   author: CampaignAuthor | null;
   /** Null unless it is approved; `by` is null once that account is removed (H54). */
   approval: { by: CampaignAuthor | null; at: string } | null;
+  /** Null until its send starts. From then on the delivery does not change any more. */
+  send: Pick<CampaignSend, "status" | "startedAt"> | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -374,8 +376,6 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   email?: CampaignEmail;
   /** Only in an email: who it is for, or null while nobody chose. */
   audience?: CampaignAudience | null;
-  /** Null until its send starts. From then on the delivery does not change any more. */
-  send: Pick<CampaignSend, "status" | "startedAt"> | null;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
 }

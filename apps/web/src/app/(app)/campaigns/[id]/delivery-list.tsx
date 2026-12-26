@@ -13,10 +13,16 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { DELIVERY_PAGE_SIZE, deliveriesApi, deliveryListKey } from "@/lib/campaign-deliveries";
-import { DELIVERY_KIND, DELIVERY_STATUS } from "@/lib/campaign-delivery-copy";
+import { DELIVERY_KIND, deliveryState } from "@/lib/campaign-delivery-copy";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { CancelDeliveryModal } from "./cancel-delivery-modal";
+
+function DeliveryState({ delivery }: { delivery: CampaignDelivery }) {
+  const { t } = useLocale();
+  const { tone, label } = deliveryState(delivery);
+  return <StatusBadge tone={tone}>{t(label)}</StatusBadge>;
+}
 
 export function DeliveryList({
   campaignId,
@@ -49,7 +55,8 @@ export function DeliveryList({
                 control={
                   canChange &&
                   delivery.kind === "email" &&
-                  delivery.status !== "canceled" && (
+                  delivery.status !== "canceled" &&
+                  !delivery.send && (
                     <RowActions
                       menuOnly
                       menuLabel={t("rowActionsAria", { name: delivery.name })}
@@ -67,9 +74,7 @@ export function DeliveryList({
                 }
               >
                 <span>{t(DELIVERY_KIND[delivery.kind])}</span>
-                <StatusBadge tone={DELIVERY_STATUS[delivery.status].tone}>
-                  {t(DELIVERY_STATUS[delivery.status].label)}
-                </StatusBadge>
+                <DeliveryState delivery={delivery} />
                 <span className="tabular-nums">
                   {formatEventDate(delivery.updatedAt, language, "dateTime")}
                 </span>

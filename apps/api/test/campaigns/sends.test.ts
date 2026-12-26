@@ -1,4 +1,5 @@
 import "./env.js";
+import type { CampaignDelivery } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool, withTransaction } from "../../src/db/pool.js";
@@ -308,6 +309,17 @@ describe("a delivery whose send started (H53, #1420)", () => {
     expect(await detail(headers, path)).toEqual({
       ...{ ...before, send: { ...before.send, status: "stopped" } },
     });
+  });
+
+  it("says in the list of deliveries which ones were sent", async () => {
+    const { headers, id, deliveryId } = await started(1);
+    const other = await call(headers, "POST", `/${id}/deliveries`, { kind: "email", name: "Mail" });
+    const list = await call(headers, "GET", `/${id}/deliveries`);
+    const sends = list.json().items.map((item: CampaignDelivery) => [item.id, item.send?.status]);
+    expect(sends).toEqual([
+      [other.json().id, undefined],
+      [deliveryId, "sending"],
+    ]);
   });
 
   it("needs campaigns:send for everything about the send", async () => {

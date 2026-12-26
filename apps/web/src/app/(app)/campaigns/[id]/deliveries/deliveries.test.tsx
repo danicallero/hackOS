@@ -140,6 +140,16 @@ beforeEach(() => {
 describe("deliveries of a campaign (#1420)", () => {
   const social = delivery(undefined, { id: 6, kind: "social", name: "Teaser" });
 
+  it("say when one was sent, which cannot be canceled any more", async () => {
+    stored.deliveries = listOf(
+      approved(undefined, { send: { status: "finished", startedAt: "2026-12-01T10:00:00.000Z" } }),
+    );
+    await render(<CampaignPage />);
+    shows("campaignSendFinished");
+    hides("campaignDeliveryApproved");
+    noButton(/^rowActionsAria/);
+  });
+
   it("lists each with its kind and state, and only cancels emails that can still go out", async () => {
     stored.deliveries = listOf(
       delivery(),
