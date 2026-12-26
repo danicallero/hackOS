@@ -146,6 +146,12 @@
         "location": "Location: {{location}}"
       }
     },
+    "campaign": {
+      "postNotPublished": {
+        "subject": "The post \"{{deliveryName}}\" wasn't published",
+        "body": "Whoever scheduled it can no longer publish campaigns. Open it in hackOS to publish it now or schedule it again."
+      }
+    },
     "helpdesk": {
       "request": {
         "subject": "Help requested: {{topics}}",

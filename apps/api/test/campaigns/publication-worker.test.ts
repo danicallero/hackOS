@@ -1,7 +1,9 @@
 import "./env.js";
+import { LANGS } from "@hackos/shared/locale";
 import { describe, expect, it, vi } from "vitest";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
+import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
 import { useTestApp } from "../helpers.js";
 import { zernioError } from "./fake-social-provider.js";
 import { auditRows, reason } from "./fixtures.js";
@@ -16,7 +18,18 @@ import {
 
 const getApp = useTestApp();
 const world = publicationWorld(getApp);
-const { fake, call, publish, requested, scheduled, inDoubt, accepted, published, sent } = world;
+const {
+  fake,
+  call,
+  createSender,
+  publish,
+  requested,
+  scheduled,
+  inDoubt,
+  accepted,
+  published,
+  sent,
+} = world;
 
 const uploads = () => fake.requests("POST /media/uploads");
 const closeEdition = () =>
@@ -124,6 +137,77 @@ describe("publishing (#1420)", () => {
     await work();
     expect(sent()).toHaveLength(0);
     expect(await now()).toMatchObject({ status: "failed", error: "campaign_delivery_changed" });
+  });
+
+  describe("when whoever scheduled it cannot publish any more (H53)", () => {
+    const loseRoles = (userId: number) =>
+      pool.query("DELETE FROM user_roles WHERE user_id = $1", [userId]);
+    const told = async () => {
+      const { rows } = await pool.query<{ id: number; payload: Record<string, unknown> }>(
+        `SELECT user_id AS id, (array_agg(payload))[1] AS payload FROM notification_outbox
+          WHERE payload->>'template' = 'campaign.postNotPublished'
+          GROUP BY user_id ORDER BY user_id`,
+      );
+      return rows;
+    };
+    const unauthorized = { status: "failed", error: "campaign_publication_unauthorized" };
+
+    it("sends nothing and tells who can publish, once", async () => {
+      const { sender, id, headers, path, delivery } = await scheduled();
+      const other = await createSender();
+      const reviewer = await createSender();
+      await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [reviewer.sender]);
+      await loseRoles(sender);
+      await letTimePass("61 minutes");
+      await Promise.all([work(), work()]);
+      await work();
+      expect(sent()).toHaveLength(0);
+      const { publication } = (await call(headers, "GET", path)).json();
+      expect(publication).toMatchObject(unauthorized);
+      const notices = await told();
+      expect(notices.map((notice) => notice.id)).toEqual([other.sender]);
+      expect(notices[0]?.payload).toMatchObject({
+        ...{ campaignId: id, deliveryId: delivery.id, vars: { deliveryName: delivery.name } },
+      });
+      expect(await lastAudit(delivery.id)).toMatchObject({
+        ...{ actor_id: null, action: "publication_failed" },
+      });
+      expect((await publish(other.senderHeaders, path)).statusCode).toBe(202);
+    });
+
+    it("sends nothing when the permission goes while its files upload", async () => {
+      const { sender, publication } = await requested();
+      const other = await createSender();
+      fake.meanwhile("PUT /storage/:id", () => loseRoles(sender));
+      await work();
+      expect(sent()).toHaveLength(0);
+      expect((await told()).map((notice) => notice.id)).toEqual([other.sender]);
+      expect(await savedPublication(publication.id)).toMatchObject(unauthorized);
+    });
+
+    it("goes out if someone who can publish moved it since", async () => {
+      const { sender, path, publication } = await scheduled();
+      const other = await createSender();
+      const own = `${path}/publications/${publication.id}`;
+      const body = { schedule: null };
+      const moved = await call(other.senderHeaders, "POST", `${own}/reschedule`, body);
+      expect(moved.statusCode, moved.body).toBe(200);
+      await loseRoles(sender);
+      await work();
+      expect(sent()).toHaveLength(1);
+      expect(await told()).toEqual([]);
+    });
+
+    it("writes the notice in every language", () => {
+      const payload = { template: "campaign.postNotPublished", vars: { deliveryName: "Launch" } };
+      const subjects = LANGS.map((language) => {
+        const { subject, text } = renderEmailTemplate(payload, language);
+        expect(subject).toContain("Launch");
+        expect(`${subject}${text}`).not.toContain("{{");
+        return subject;
+      });
+      expect(new Set(subjects).size).toBe(LANGS.length);
+    });
   });
 
   it("waits without the variables, sends nothing, and says it when the time is gone", async () => {

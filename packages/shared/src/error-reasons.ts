@@ -244,6 +244,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_PUBLICATION_RISK: "campaign_publication_risk",
   /** In a publication's `error`: nothing was sent within the window after its time (#1420). */
   CAMPAIGN_PUBLICATION_MISSED: "campaign_publication_missed",
+  /** In a publication's `error`: whoever chose its time cannot publish any more (H53, #1420). */
+  CAMPAIGN_PUBLICATION_UNAUTHORIZED: "campaign_publication_unauthorized",
   /** In a publication's `error`: a person said that it was not published (#1420). */
   CAMPAIGN_PUBLICATION_DECLARED_FAILED: "campaign_publication_declared_failed",
 } as const;

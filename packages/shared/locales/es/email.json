@@ -146,6 +146,12 @@
         "location": "Lugar: {{location}}"
       }
     },
+    "campaign": {
+      "postNotPublished": {
+        "subject": "La publicación «{{deliveryName}}» no ha salido",
+        "body": "Quien la programó ya no puede publicar campañas. Ábrela en hackOS para publicarla ahora o volver a programarla."
+      }
+    },
     "helpdesk": {
       "request": {
         "subject": "Piden ayuda: {{topics}}",

@@ -470,6 +470,12 @@ corrects the result to a failure, which it can do.
 `lockDeliveryToSend` with the channels of that moment and compares the revision. A refusal ends it as
 `failed` with its reason, and nothing is sent.
 
+**Whoever chose the time still answers for it.** Both checks also need the person who asked for the
+publication, or the last one who rescheduled it, to have `campaigns:send`. If they lost it or closed
+their account, it ends as `failed` with `campaign_publication_unauthorized`, and everyone who can
+publish is told (category `campaigns`, template `campaign.postNotPublished`). Any of them can publish
+it again.
+
 **Late posts.** A post that has not been sent 15 minutes after its time
 (`CAMPAIGN_PUBLICATION_WINDOW_MINUTES`), because the worker, the provider or the configuration were
 down, ends as `failed` with `campaign_publication_missed`. An announcement hours late can be worse than
@@ -559,7 +565,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:send` | 202 with the publication, `scheduled`. `revision` and an optional `schedule` |
 | `GET /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:read` | One page of attempts, newest first, with `total`. The last one also comes with the delivery |
-| `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now |
+| `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now. `author` becomes whoever moved it |
 | `POST …/publications/:publicationId/cancel` | `campaigns:send` | The canceled publication |
 | `POST …/publications/:publicationId/resolve` | `campaigns:send` | The publication in doubt, `published` or `failed` |
 | `POST /api/campaigns/channels/webhook` | The provider's signature | 202 |
@@ -598,7 +604,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_publication_not_scheduled` | 409 | Rescheduling or canceling one that started or ended; `status` says how it is |
 | `campaign_publication_not_in_doubt` | 409 | Saying how one ended that is not `unknown`; `status` |
 | `campaign_publication_risk` | 409 | Saying that it was not published without accepting the current `risk` |
-| `campaign_publication_missed`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / a person said that it was not published / what the provider or the network answered |
+| `campaign_publication_missed`, `campaign_publication_unauthorized`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / whoever chose its time cannot publish now / a person said that it was not published / what the provider or the network answered |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |

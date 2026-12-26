@@ -133,7 +133,7 @@ function assertScheduled({ status }: CampaignPublication): void {
 
 /**
  * Nothing of it was sent, so it starts from scratch: another key, and its files uploaded again,
- * because the provider throws away the ones nobody uses.
+ * because the provider throws away the ones nobody uses. Whoever moves it answers for it.
  */
 export async function reschedulePublication(
   actorId: number,
@@ -149,9 +149,9 @@ export async function reschedulePublication(
       `UPDATE campaign_publications
           SET publish_at = COALESCE($2::timestamptz, now()), time_zone = $3,
               due_at = COALESCE($2::timestamptz, now()), lease_token = NULL, error = NULL,
-              content = NULL, attempt_key = gen_random_uuid()
+              content = NULL, attempt_key = gen_random_uuid(), created_by = $4
         WHERE id = $1`,
-      [before.id, schedule?.at ?? null, schedule?.timeZone ?? null],
+      [before.id, schedule?.at ?? null, schedule?.timeZone ?? null, actorId],
     );
     return { action: "publication_rescheduled", after: { schedule } };
   });

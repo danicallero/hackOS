@@ -157,6 +157,8 @@ export interface PublicationClaim {
   eventKey: string;
   deliveryId: number;
   revision: number;
+  /** Whoever chose its time. Null once their account is closed. */
+  createdBy: number | null;
   /** As it was when it was claimed. */
   status: CampaignPublicationStatus;
   publishAt: Date;
@@ -180,7 +182,7 @@ export async function claimNextPublication(): Promise<PublicationClaim | null> {
           SET lease_token = gen_random_uuid(), due_at = now() + interval '1 second' * $1
          FROM due WHERE p.id = due.id
        RETURNING p.id, p.lease_token AS token, p.event_key AS "eventKey",
-         p.delivery_id AS "deliveryId", p.revision, p.status, p.publish_at AS "publishAt",
+         p.delivery_id AS "deliveryId", p.revision, p.created_by AS "createdBy", p.status, p.publish_at AS "publishAt",
          p.attempt_key AS key, p.content, p.called_at AS "calledAt",
          p.provider_post_id AS "providerPostId"`,
       [LEASE_SECONDS],
@@ -232,12 +234,12 @@ export interface PublicationResult {
 
 const AUDITED = new Set<CampaignPublicationStatus>(["accepted", "published", "failed", "unknown"]);
 
-/** Gives the publication back with what was learned. Does nothing if it is not the caller's. */
+/** Gives the publication back with what was learned. False, and nothing done, if it is not the caller's. */
 export async function release(
   client: PoolClient,
   claim: PublicationClaim,
   { status, dueInSeconds, error, reason, providerPostId, url }: PublicationResult,
-): Promise<void> {
+): Promise<boolean> {
   const { rows } = await client.query<{ campaign_id: number }>(
     `UPDATE campaign_publications p
         SET status = $3, due_at = now() + interval '1 second' * $4, lease_token = NULL,
@@ -260,7 +262,8 @@ export async function release(
       url ?? null,
     ],
   );
-  if (!rows[0] || status === claim.status || !AUDITED.has(status)) return;
+  if (!rows[0]) return false;
+  if (status === claim.status || !AUDITED.has(status)) return true;
   await audit(client, {
     actorId: null,
     source: "system",
@@ -272,9 +275,10 @@ export async function release(
       ...(error && { reason: error }),
     },
   });
+  return true;
 }
 
-export const settle = (claim: PublicationClaim, result: PublicationResult): Promise<void> =>
+export const settle = (claim: PublicationClaim, result: PublicationResult): Promise<boolean> =>
   recording((client) => release(client, claim, result));
 
 /** #1420: a webhook only saves time, so it asks for a look and says nothing else. */

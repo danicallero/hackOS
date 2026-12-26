@@ -4,17 +4,20 @@ import {
   CAMPAIGN_PUBLICATION_WINDOW_MINUTES,
   type CampaignDeliveryDetail,
 } from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EDITION_CLOSED_CODE } from "@hackos/shared/editions";
 import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { getObject } from "../../lib/storage.js";
 import { AppError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { lockDeliveryToSend } from "./deliveries.js";
+import { tellWhoCanPublish } from "./publication-notice.js";
 import {
   cancelScheduledOfClosedEditions,
   claimNextPublication,
@@ -73,7 +76,7 @@ const failed = (error: string): PublicationResult => ({
 
 type Checked = { delivery: CampaignDeliveryDetail } | { refusal: string };
 
-/** Approval, files, results, channel, campaign and edition, as they are at this moment. */
+/** Approval, files, results, channel, campaign, edition and permission, as they are now. */
 async function checkToSend(
   client: PoolClient,
   claim: PublicationClaim,
@@ -81,9 +84,13 @@ async function checkToSend(
 ): Promise<Checked> {
   try {
     const delivery = await lockDeliveryToSend(client, claim.deliveryId, channels);
-    return delivery.revision === claim.revision
+    if (delivery.revision !== claim.revision) {
+      return { refusal: ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED };
+    }
+    const scheduler = createAuthorizationContext(claim.createdBy, client);
+    return (await userHasCapability(scheduler, CAPABILITIES.CAMPAIGNS_SEND))
       ? { delivery }
-      : { refusal: ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED };
+      : { refusal: ERROR_REASONS.CAMPAIGN_PUBLICATION_UNAUTHORIZED };
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
     const code = error.details?.code;
@@ -108,7 +115,10 @@ async function proceed(
     if ("refusal" in checked) {
       // One in doubt may be out already, so a refusal says nothing about it.
       const result = claim.calledAt ? stillInDoubt(claim) : failed(checked.refusal);
-      await release(client, claim, result);
+      const isSaved = await release(client, claim, result);
+      if (isSaved && result.error === ERROR_REASONS.CAMPAIGN_PUBLICATION_UNAUTHORIZED) {
+        await tellWhoCanPublish(client, claim);
+      }
       return null;
     }
     return (await markPublishing(client, claim, content)) ? checked.delivery : null;

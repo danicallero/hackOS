@@ -359,14 +359,15 @@ describe("what happens around a schedule (H53, H54, #1420)", () => {
     expect(await now()).toMatchObject({ status: "canceled" });
   });
 
-  it("still goes out when whoever scheduled it removes the account, without the name", async () => {
+  it("does not go out when whoever scheduled it removes the account", async () => {
     const { sender, headers, path, publication } = await scheduled();
     const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
     await withTransaction((client) => scrubRelationships(client, { id: sender } as never));
     await letTimePass("1 hour");
     await work();
     expect((await detail(headers, path)).publication).toMatchObject({
-      ...{ id: publication.id, status: "accepted", author: null },
+      ...{ id: publication.id, status: "failed", author: null },
+      error: "campaign_publication_unauthorized",
     });
   });
 

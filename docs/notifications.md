@@ -139,7 +139,8 @@ Two background workers do the actual work:
 their preferences matrix even with zero override rows; `queue` is the one
 mandatory (non-optional) category (H51). `helpdesk` (H64-H66 request,
 claim, release and cancel notices; in-app and push only) is operational like
-`queue.staff` and is not listed there, so it follows the defaults. Turning
+`queue.staff` and is not listed there, so it follows the defaults. So is
+`campaigns` (a [scheduled post](./campaigns.md#publication) that could not go out). Turning
 `queue.staff` on (preferences or onboarding) needs `queue:operate`,
 `queue:admin` or `judge:panel`.
 

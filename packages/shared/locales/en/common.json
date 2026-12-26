@@ -212,6 +212,7 @@
   "apiError_campaign_publication_not_in_doubt": "There is nothing to confirm about this post. Open it again to see how it is.",
   "apiError_campaign_publication_risk": "This post may still come out. If you publish it again, it could appear twice.",
   "apiError_campaign_publication_missed": "Its time passed before it could be published, so it didn't go out. Publish it now or choose another time.",
+  "apiError_campaign_publication_unauthorized": "Whoever scheduled it can no longer publish. Publish it now or schedule it again.",
   "apiError_campaign_publication_declared_failed": "Someone checked the network and said it wasn't published.",
   "apiError_social_channel_disconnected": "The channel is disconnected. Connect it again before you publish.",
   "apiError_social_content_rejected": "The social network didn't accept this post.",
