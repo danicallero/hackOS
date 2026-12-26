@@ -32,6 +32,8 @@ export interface DrawState {
   now: Date;
   /** What minute 0 of the draw is. */
   startsAt: Date;
+  /** The start of the judging as it is set, also once it has passed. */
+  opensAt: Date | null;
   /** False when the event has no judging hours, so the minutes are not real times. */
   scheduled: boolean;
   endsAt: Date | null;
@@ -156,7 +158,8 @@ async function readEntries(client: Queryable, groupIds: number[]): Promise<Entry
   return rows;
 }
 
-async function readTeams(client: Queryable, repoIds: number[]) {
+/** The wish of each team and the teams that share a person. */
+export async function readWishes(client: Queryable, repoIds: number[]) {
   const wishes = await client.query<{ id: number; wish: JudgingWish }>(
     `SELECT id, presentation_timing_preference AS wish FROM repos
       WHERE id = ANY($1::int[]) ORDER BY id`,
@@ -171,12 +174,16 @@ async function readTeams(client: Queryable, repoIds: number[]) {
       ORDER BY repo_ids`,
     [repoIds],
   );
+  return { teams: wishes.rows, sharedPeople: people.rows.map((row) => row.repo_ids) };
+}
+
+async function readTeams(client: Queryable, repoIds: number[]) {
+  const { teams, sharedPeople } = await readWishes(client, repoIds);
   const hours = await readTeamHours(client, repoIds);
-  const teams = wishes.rows.map((team) => ({
-    ...team,
-    firstWithin: hours.get(team.id)?.firstWithin ?? null,
-  }));
-  return { teams, sharedPeople: people.rows.map((row) => row.repo_ids) };
+  return {
+    teams: teams.map((team) => ({ ...team, firstWithin: hours.get(team.id)?.firstWithin ?? null })),
+    sharedPeople,
+  };
 }
 
 /** Who holds a place in one queue, and who has none and wants one. H46: a team has one turn. */
@@ -285,6 +292,7 @@ export async function loadDrawState(
     fixtureMarker,
     now: readAt,
     startsAt,
+    opensAt: opens,
     scheduled: opens !== null,
     endsAt: settings.schedule_end_at,
     judgingStarted: entries.some(

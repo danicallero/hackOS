@@ -12,18 +12,18 @@ import { readQueueEstimates } from "./estimates.js";
 export const SHORT_QUEUE_MINUTES = 60;
 
 /** For the edition of the project `r`. */
-const SUBMISSIONS_OPEN_SQL = `EXISTS (
+export const SUBMISSIONS_OPEN_SQL = `EXISTS (
   SELECT 1 FROM editions e
    WHERE e.event_key = r.event_key
      AND now() <= COALESCE(e.project_submissions_close_at, e.hacking_ends_at, 'infinity'))`;
 
 /** The teams of each queue that may still submit, so they are not in it yet. */
-export async function countDrafts(
+export async function readDrafts(
   db: Queryable,
   queueGroupIds: number[],
-): Promise<Map<number, number>> {
-  const { rows } = await db.query<{ id: number; teams: number }>(
-    `SELECT qgc.queue_group_id AS id, count(DISTINCT r.id)::int AS teams
+): Promise<Map<number, number[]>> {
+  const { rows } = await db.query<{ id: number; teams: number[] }>(
+    `SELECT qgc.queue_group_id AS id, array_agg(DISTINCT r.id) AS teams
        FROM queue_group_challenges qgc
        JOIN challenges c ON c.id = qgc.challenge_id
        JOIN project_challenges pc ON pc.challenge_id = c.id
