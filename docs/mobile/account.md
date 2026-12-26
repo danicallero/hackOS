@@ -84,9 +84,8 @@ turning sharing off). "Preview", opposite the close button,
 opens the pending card in the very screen a scan opens
 (`PersonProfileScreen` with `preview`; nothing there writes), shared or not. The switch is the only
 decision and applies at once: turning it on first asks for confirmation with the full notice
-(#934, #935), turning it off never asks, and a failure puts it back. Onboarding opens the same
-screen: closing it shared completes the step, and closing it unshared comes back with "Opt out"
-chosen, so Continue goes on.
+(#934, #935), turning it off never asks, and a failure puts it back. Onboarding never opens this screen: it asks
+one question per page with the same pieces (see "Onboarding journey").
 
 The card keeps its layout and is edited in place, with no visible labels: headline, bio and
 where-to-find-you ([`design-mobile.md`](../design-mobile.md), "Fields without a
@@ -165,18 +164,30 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   | Welcome | always ("Start") | Remind me later |
   | Food and allergies | an answer: no restrictions, or at least one restriction or note | Remind me later |
   | Food review (this phone only) | always; "Change" beside it while still editable | none |
-  | Public profile | one of the two answers is chosen | Remind me later |
-  | Mentor profile | one of the two answers is chosen (preselected when turning down is not allowed) | Remind me later |
+  | Public profile, the question | one of the two answers is chosen | "Not now" is one of the answers |
+  | Mentor profile, the question | one of the two answers is chosen (preselected when turning down is not allowed) | Remind me later |
+  | Public and mentor profile, their pages | always ("Skip" while the answer is empty) | Remind me later, which keeps what was typed |
   | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
   | Notifications | always, in every phase | Remind me later |
 
   The choice steps open with why, in at most three one-sentence points, then the two answers as single-choice cards (the way
   out says what it means under its label; not being a mentor is only offered when the
-  server allows `decline`). Continue on "Set up my profile" or "Yes, I want to help"
-  opens the editor, whose own consent action publishes (the public profile's full notice about the
-  public screens is there, not in the step); the step completes once the
-  profile is actually shared or published. Continue on the way out records `decline`
-  (opting out of the public profile also saves it hidden). People who are not
+  server allows `decline`). "Yes" goes on, inside the
+  step, to one question per page (`components/onboarding-share-step.tsx`: name and photo, what you
+  do, one line, one link; `components/onboarding-mentor-step.tsx`: topics, hours) and a last page
+  whose button is the only thing that publishes. That page says what sharing means before the card,
+  and there is no second confirmation. Everything else is left to the profile, in Account.
+  `lib/use-guided-profile.ts` holds the privacy rule: each answer is saved by itself, and only its
+  own field, while nobody can see the profile; once anybody can, a save would show at once, so the
+  answers wait on the phone until the last page. A published help desk profile counts even with the public
+  one hidden, because teams see the whole profile there. The photo has its own eye on the name page
+  while there is one; adding it there opens the eye. It reads the server again before every write, so a
+  profile shared or hidden elsewhere meanwhile is never undone: the page changes to say so. Somebody who
+  already shares or mentors is offered to go through it or to leave it as it is, never "Not now".
+  The page reached is kept per phone (`useGuide`, `lib/onboarding-device.ts`) until the step is
+  answered. "Not now" and "I won't be a mentor" record `decline` ("Not now" also saves the profile hidden).
+  Offering help shares the public profile too, because the server does both together; the mentor's last
+  page says it first, before the topics and hours, only to somebody who does not share yet (`AlsoShares`). People who are not
   participants (`attendsAsParticipant`) read neutral scan copy, the mentor step's
   "Mentoring is not judging" point, and in the public profile editor "What you do"
   with no project switch. Food answered elsewhere is read back

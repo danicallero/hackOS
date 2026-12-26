@@ -5,6 +5,8 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { readEventSettings } from "../../lib/event-info.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { NAME_SHARED_SQL, SURNAME_SHARED_SQL } from "../../lib/shared-identity.js";
+import { liveUserSql } from "../../lib/sql-predicates.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import {
@@ -494,10 +496,13 @@ export async function leaderboard() {
            FROM c FULL JOIN p ON p.k = c.k
        )
        SELECT substr(md5(j.k), 1, 12) AS id,
-              COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), j.login) AS name,
+              COALESCE(CASE WHEN ${NAME_SHARED_SQL} THEN
+                NULLIF(trim(concat_ws(' ', u.name, CASE WHEN ${SURNAME_SHARED_SQL} THEN u.surname END)), '')
+              END, j.login) AS name,
               j.commits, j.prs AS "pullRequests", j.merged
          FROM j LEFT JOIN github_accounts ga ON lower(ga.login) = j.k
-         LEFT JOIN users u ON u.id = ga.user_id
+         LEFT JOIN users u ON u.id = ga.user_id AND ${liveUserSql()}
+         LEFT JOIN user_public_profiles p ON p.user_id = u.id
         ORDER BY j.commits DESC, j.prs DESC, name LIMIT ${TOP}`,
       window,
     ),

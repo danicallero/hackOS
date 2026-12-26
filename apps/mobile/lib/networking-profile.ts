@@ -3,6 +3,7 @@ import { apiFetch } from "./api";
 import type { DirectoryEntry } from "./directory";
 import { createIdempotencyKey } from "./idempotency-key";
 import { jsonBody } from "./json-body";
+import type { Me } from "./types";
 
 /**
  * The public profile other attendees read after scanning the owner's badge
@@ -51,7 +52,7 @@ export const LOCATION_MAX = 60;
 export const BIO_MAX = 500;
 export const SOCIALS_MAX = 6;
 
-function savedSocials(socials: DirectoryEntry["socials"]) {
+export function savedSocials(socials: DirectoryEntry["socials"]) {
   return socials
     .filter((link) => link.kind !== "github" && link.url.trim())
     .map((link) => ({
@@ -72,6 +73,30 @@ export function invalidSocialIds(socials: NetworkingDraft["socials"]): string[] 
     seen.add(url);
     return [];
   });
+}
+
+/** The card as others would see it once `draft` is saved. */
+export function previewWithDraft(
+  { preview }: NetworkingProfile,
+  draft: NetworkingDraft,
+  me: Pick<Me, "name" | "surname" | "image"> | null,
+): DirectoryEntry {
+  const initial = Array.from(me?.surname?.trim() ?? "")[0];
+  const surname = draft.showSurname ? me?.surname : initial && `${initial}.`;
+  return {
+    ...preview,
+    displayName: [me?.name, surname].filter(Boolean).join(" ") || preview.displayName,
+    photoUrl: draft.showPhoto ? (me?.image ?? null) : null,
+    headline: draft.headline.trim() || null,
+    bio: draft.bio.trim() || null,
+    locationNote: draft.locationNote.trim() || null,
+    cvUrl: draft.shareCv ? OWN_CV_PATH : null,
+    socials: [
+      ...preview.socials.filter((link) => link.kind === "github" && draft.showGithub),
+      ...savedSocials(draft.socials),
+    ],
+    ...(draft.showProject ? {} : { projects: [], challenges: [] }),
+  };
 }
 
 /**
