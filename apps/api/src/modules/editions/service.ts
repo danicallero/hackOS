@@ -422,6 +422,7 @@ async function cancelPendingQueue(client: pg.PoolClient, actorId: number, eventK
        SELECT id, status::text AS previous FROM queue_entries
         WHERE event_key = $1
           AND status IN ('waiting', 'called', 'returned_to_queue', 'in_room', 'presenting')
+        ORDER BY id
         FOR UPDATE
      ), updated AS (
        UPDATE queue_entries qe
@@ -514,6 +515,13 @@ async function applyClosingEffects(
       WHERE event_key = $1 AND submission_status = 'draft'`,
     [eventKey],
   );
+  // Room state before entries, the order call_next locks them in (H29).
+  const rooms = await client.query(
+    `UPDATE room_queue_state rqs SET is_paused = true
+       FROM rooms r WHERE r.id = rqs.room_id AND r.event_key = $1 AND NOT rqs.is_paused
+     RETURNING rqs.room_id`,
+    [eventKey],
+  );
   const queueRows = await cancelPendingQueue(client, actorId, eventKey);
   const sessions = await client.query(
     `UPDATE judging_session js SET ended_at = now()
@@ -524,12 +532,6 @@ async function applyClosingEffects(
   await client.query(
     `DELETE FROM judging_field_leases l USING queue_entries qe
       WHERE qe.id = l.queue_entry_id AND qe.event_key = $1`,
-    [eventKey],
-  );
-  const rooms = await client.query(
-    `UPDATE room_queue_state rqs SET is_paused = true
-       FROM rooms r WHERE r.id = rqs.room_id AND r.event_key = $1 AND NOT rqs.is_paused
-     RETURNING rqs.room_id`,
     [eventKey],
   );
   await client.query("UPDATE rooms SET status = 'paused' WHERE event_key = $1", [eventKey]);

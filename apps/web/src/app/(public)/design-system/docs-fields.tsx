@@ -172,6 +172,7 @@ function RoomCombobox({
       open={open}
       onOpenChange={setOpen}
       label={room && `${t("roomLabel")} ${room}`}
+      current={room}
       placeholder={t("selectPlaceholder")}
       searchPlaceholder={t("genericSearchPlaceholder")}
       empty={t("noResultsLabel")}
@@ -183,7 +184,6 @@ function RoomCombobox({
         {options.map(([name]) => (
           <ComboboxItem
             key={name}
-            selected={name === room}
             value={name}
             onSelect={() => {
               setRoom(name);
@@ -275,10 +275,7 @@ export const COMBOBOX_SHELL_DOC: ComponentDoc = {
     },
     requiredProp("searchPlaceholder", "string", "dsPropPickerSearchPlaceholder"),
     requiredProp("children", "ReactNode", "dsPropComboboxShellChildren"),
-    {
-      ...requiredProp("ComboboxItem selected", "boolean", "dsPropComboboxShellSelected"),
-      fixed: true,
-    },
+    { ...requiredProp("current", "string | null", "dsPropComboboxShellCurrent"), fixed: true },
     prop("query / onQueryChange", "string / (query: string) => void", "dsPropComboboxShellQuery"),
     { ...booleanProp("clientFilter", "dsPropComboboxShellFilter"), fixed: true },
     { ...prop("searchable", "boolean", "dsPropComboboxShellSearchable", "true"), fixed: true },
@@ -309,6 +306,15 @@ export const COMBOBOX_SHELL_DOC: ComponentDoc = {
       why: "dsRuleComboboxChosenWhy",
       do: { text: "dsRuleComboboxChosenDo", demo: <RoomField initial="2.1" /> },
       dont: { text: "dsRuleComboboxChosenDont", demo: <CountedRoomField /> },
+    },
+    {
+      rule: "dsRuleComboboxCurrent",
+      why: "dsRuleComboboxCurrentWhy",
+      do: { text: "dsRuleComboboxCurrentDo", demo: <RoomField initial="2.4" /> },
+      dont: {
+        text: "dsRuleComboboxCurrentDont",
+        demo: <RoomField initial="2.4" current={null} />,
+      },
     },
   ],
   related: ["entity-combobox", "user-picker", "timezone-picker", "multi-select", "command"],

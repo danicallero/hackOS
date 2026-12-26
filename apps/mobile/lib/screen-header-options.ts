@@ -10,14 +10,14 @@ import {
 } from "@/theme/screen-title";
 
 /**
- * The top-level title of a screen's native bar (Scanner, Activities, Schedule, Contacts): plain
+ * The top-level title of a screen's native bar (Scanner, Schedule, Contacts): plain
  * text in `SCREEN_TITLE` with no shared glass capsule behind it, so it reads the same wherever it
  * is drawn and switching tabs never makes it jump. `inPane: false` for a title in a full-window bar. The pane stacks and the single-pane Scanner
  * build their title from this so they cannot diverge.
  */
 export function screenTitleElement(
   title: string,
-  { inPane = true, ...extra }: { testID?: string; numberOfLines?: number; inPane?: boolean } = {},
+  { inPane = true, ...extra }: { numberOfLines?: number; inPane?: boolean } = {},
 ): ReactElement {
   return createElement(
     Text,

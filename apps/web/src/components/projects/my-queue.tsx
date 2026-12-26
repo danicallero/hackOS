@@ -1,5 +1,6 @@
 "use client";
 
+import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
   formatEtaMinutes,
   QUEUE_CARD_STEPS,
@@ -11,7 +12,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { EmptyArt, type EmptyArtKind } from "@/components/common/empty-art";
+import { EmptyArt } from "@/components/common/empty-art";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
@@ -31,15 +32,6 @@ const TONE: Record<QueueStep, Tone> = {
 };
 
 const atRoom = ({ step }: QueueTurn) => QUEUE_CARD_STEPS.includes(step);
-
-const ART: Record<QueueStep, EmptyArtKind> = {
-  waiting: "queueWaiting",
-  getReady: "queueGetReady",
-  goToDoor: "queueGoToDoor",
-  enterNow: "queueEnterNow",
-  presenting: "queuePresenting",
-  done: "queueDone",
-};
 
 const GUIDANCE = {
   waiting: "queueTourWaitingBody",
@@ -64,7 +56,7 @@ function QueueLead({ turn }: { turn: QueueTurn }) {
       data-slot="queue-lead"
       className="space-y-2 pt-6 pb-2 text-center"
     >
-      <EmptyArt kind={ART[step]} className="mx-auto h-39 w-52" />
+      <EmptyArt kind={QUEUE_ART[step]} className="mx-auto h-39 w-52" />
       {room ? (
         <>
           <StatusBadge tone={TONE[step]} className="font-semibold">

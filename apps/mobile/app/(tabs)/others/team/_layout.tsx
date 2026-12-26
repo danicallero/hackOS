@@ -1,7 +1,7 @@
 import { Slot } from "expo-router";
 import { Stack } from "expo-router/stack";
 
-import { nativeStackScreenOptions } from "@/components/navigation";
+import { useTabStackScreenOptions } from "@/components/navigation";
 
 import { isPadIdiom } from "@/lib/tabs";
 
@@ -12,10 +12,11 @@ import { isPadIdiom } from "@/lib/tabs";
  * the title and back action.
  */
 export default function TeamLayout() {
+  const stackScreenOptions = useTabStackScreenOptions();
   if (isPadIdiom()) return <Slot />;
 
   return (
-    <Stack screenOptions={nativeStackScreenOptions}>
+    <Stack screenOptions={stackScreenOptions}>
       <Stack.Screen name="[entryId]" options={{ headerLargeTitle: true }} />
     </Stack>
   );

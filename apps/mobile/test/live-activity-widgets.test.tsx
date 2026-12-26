@@ -1199,6 +1199,55 @@ describe("Dynamic Island safe areas (#1171)", () => {
     ).toBe(24);
   });
 
+  describe("a called room is never cut (#1885)", () => {
+    const LONG = "Aula Magna del edificio central de la Facultad de Informática, ala este";
+    const layoutFor = (phase: "called" | "in_room", roomName: string) =>
+      QueueActivityLayout(
+        queue({
+          phase,
+          position: null,
+          etaMinutes: null,
+          roomName,
+          roomLocation: "Planta baja",
+          calledAt: "2026-02-20T11:58:00.000Z",
+        }),
+        environment,
+      );
+    const roomNode = (slot: unknown, name: string) =>
+      nodes(slot, "Text").find((text) => texts(text).join("").includes(name));
+    const lines = (node: Node | undefined) =>
+      modifiersOf(node as Node).find((m) => m.modifier === "lineLimit")?.args[0];
+
+    it.each([
+      "called",
+      "in_room",
+    ] as const)("%s: the name has the island's full width, not the region beside the camera", (phase) => {
+      const layout = layoutFor(phase, "Salón de actos");
+      expect(texts(layout.expandedBottom)).toContain("Salón de actos");
+      expect(texts(layout.expandedLeading)).not.toContain("Salón de actos");
+      expect(texts(layout.expandedTrailing)).not.toContain("Salón de actos");
+      expect(texts(layout.expandedTrailing)).toContain("Planta baja");
+    });
+
+    it.each([
+      "expandedBottom",
+      "banner",
+      "bannerSmall",
+    ])("%s: a long name gets a second line and still shrinks", (slot) => {
+      expect(lines(roomNode(layoutFor("called", "Room B")[slot], "Room B"))).toBe(1);
+      const long = roomNode(layoutFor("called", LONG)[slot], LONG);
+      expect(lines(long)).toBe(2);
+      const names = modifiersOf(long as Node).map((m) => m.modifier);
+      expect(names).toContain("minimumScaleFactor");
+      expect(names).not.toContain("fixedSize");
+    });
+
+    it("keeps the location on the watch only while the room fits one line", () => {
+      expect(texts(layoutFor("called", "Room B").bannerSmall)).toContain("Planta baja");
+      expect(texts(layoutFor("called", LONG).bannerSmall)).not.toContain("Planta baja");
+    });
+  });
+
   it("shows only the room in the called Lock Screen, with the count-up under Called", () => {
     const layout = QueueActivityLayout(
       queue({

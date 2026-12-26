@@ -67,9 +67,8 @@ export function ProjectListRow({
         {summary && (
           <p className="text-muted-foreground line-clamp-2 text-sm text-pretty">{summary}</p>
         )}
-        {(challenges || team) && (
-          <p className="truncate type-meta">{[challenges, team].filter(Boolean).join(", ")}</p>
-        )}
+        {challenges && <p className="truncate type-meta">{challenges}</p>}
+        {team && <p className="wrap-break-word type-meta">{team}</p>}
       </div>
     </Link>
   );

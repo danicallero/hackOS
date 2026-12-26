@@ -157,7 +157,9 @@ describe("cross-company challenges (H71)", () => {
     expect(dialog.textContent).not.toContain("publicCriteria");
     expect(dialog.textContent).not.toContain("colVisibility");
     expect(dialog.textContent).toContain("Bring a charger");
-    expect(dialog.querySelector('a[href="https://example.com/drone"]')?.textContent).toBe("Drone");
+    expect(dialog.querySelector('a[href="https://example.com/drone"]')?.textContent).toBe(
+      "Drone opensInNewTab",
+    );
     expect(dialog.querySelector("input, textarea")).toBeNull();
   });
 

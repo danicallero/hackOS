@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
+import { LibraryDuplicates } from "@/components/common/library-duplicates";
 import { answersMoveLabel, MergeDialog } from "@/components/common/merge-dialog";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
@@ -64,10 +65,11 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   });
   function drop(id: number) {
     held.release(id);
-    load();
+    void load();
   }
   const merge = useLibraryMerge(
-    all,
+    path,
+    data,
     async (targetId, sourceIds) => {
       await api.post(`${path}/${targetId}/merge`, { sourceIds });
       for (const id of sourceIds) held.release(id);
@@ -108,7 +110,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       await api.post(path, values);
       toast.success(t(copy.added), { compactTitle: t(copy.saveTitle) });
       setCreating(false);
-      load();
+      void load();
     } catch (error) {
       toast.error(apiErrorText(error, t, t(copy.couldNotSave)), t(copy.saveTitle));
     }
@@ -142,6 +144,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         add={{ label: t(copy.add), onClick: openCreate }}
         selection={merge.toolbar}
       />
+      <LibraryDuplicates duplicates={merge.duplicates} listed={!loading && !loadError} />
 
       <Form {...form}>
         <LibraryTable
@@ -150,7 +153,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
           selection={merge.table}
           entries={held.items}
           getName={(row) => row.name}
-          loading={loading}
+          loading={loading || merge.duplicates.loading}
           search={search}
           onClearSearch={() => setSearch("")}
           error={loadError}
@@ -188,12 +191,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
                 <TableDraftCell />
               </TableDraftRow>
             ) : (
-              <TableAddRow
-                label={t(copy.add)}
-                colSpan={4}
-                empty={held.items.length === 0}
-                onClick={openCreate}
-              />
+              <TableAddRow label={t(copy.add)} colSpan={4} onClick={openCreate} />
             )
           }
           rowActions={(row) =>

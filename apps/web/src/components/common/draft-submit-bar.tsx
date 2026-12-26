@@ -43,7 +43,7 @@ export function DraftSubmitBar({
   return (
     <>
       {children}
-      <div className="form-action-footer max-w-(--page-width-form) space-y-(--space-within-section)">
+      <div className="form-action-footer @container w-full max-w-(--page-width-form) space-y-(--space-within-section)">
         <Progress
           value={progress.total ? progress.done : 1}
           max={progress.total || 1}
@@ -52,7 +52,7 @@ export function DraftSubmitBar({
           className="absolute inset-x-0 top-0 rounded-none"
         />
         {error}
-        <ActionGroup>
+        <ActionGroup className="@max-[22rem]:gap-1 @max-sm:*:data-[slot=button]:px-3! @max-[22rem]:*:data-[slot=button]:px-2!">
           {onSubmit && (
             <SubmitButton
               type="button"
@@ -72,7 +72,12 @@ export function DraftSubmitBar({
           >
             {t("saveDraft")}
           </Button>
-          <SaveStatus state={busy ? "saving" : saveState} showIcon={!busy} />
+          <SaveStatus
+            state={busy ? "saving" : saveState}
+            showIcon={!busy}
+            // #1868: two buttons leave a phone no room for the text.
+            labelClassName={onSubmit && "@max-lg:sr-only"}
+          />
         </ActionGroup>
       </div>
     </>

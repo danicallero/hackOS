@@ -417,7 +417,7 @@ describe("toast adapter", () => {
   });
 
   it("opens actionable promise outcomes without requiring hover", () => {
-    toast.promise(Promise.resolve("done"), {
+    void toast.promise(Promise.resolve("done"), {
       loading: { title: "Working" },
       success: {
         title: "Done",

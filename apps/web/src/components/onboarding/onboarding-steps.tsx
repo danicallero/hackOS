@@ -40,6 +40,7 @@ import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
@@ -472,6 +473,7 @@ export function StoreLinks({ className }: { className?: string }) {
         >
           {/* biome-ignore lint/performance/noImgElement: official store badge, must not be re-processed by next/image */}
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
+          <NewTabNote />
         </a>
       ))}
       <LinkButton variant="link" href={APP_STORE_LINKS.apk}>

@@ -8,13 +8,14 @@ import {
   type NativeSyntheticEvent,
   PanResponder,
   Platform,
-  Pressable,
-  ScrollView,
   useWindowDimensions,
   View,
 } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrorToastHost } from "@/components/error-toast-host";
+import { KeyboardRoomContext } from "@/components/keyboard-scroll-view";
+import { TapSurface } from "@/components/pressable-feedback";
+import { NoticeSurface } from "@/components/status-notice";
 import { colors, radius, space } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
@@ -70,7 +71,7 @@ export function SheetModal({
       >
         {/* Before the children so a form inside, which mounts its own host, is the one drawn. */}
         <ErrorToastHost />
-        {children}
+        <NoticeSurface>{children}</NoticeSurface>
         <SheetGrabber />
       </Modal>
     );
@@ -88,7 +89,7 @@ export function SheetModal({
       {...rest}
     >
       <KeyboardAvoidingView behavior="padding" style={{ backgroundColor: colors.scrim, flex: 1 }}>
-        <Pressable
+        <TapSurface
           accessible={false}
           onPress={onRequestClose}
           style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
@@ -101,8 +102,10 @@ export function SheetModal({
           onDismiss={onRequestClose}
         >
           <SheetGrabberDrawnContext.Provider value={!fullScreen}>
-            <ErrorToastHost />
-            {children}
+            <KeyboardRoomContext.Provider value>
+              <ErrorToastHost />
+              <NoticeSurface>{children}</NoticeSurface>
+            </KeyboardRoomContext.Provider>
           </SheetGrabberDrawnContext.Provider>
         </PullDownSheet>
       </KeyboardAvoidingView>
@@ -129,10 +132,6 @@ const SheetScrollContext = createContext<SheetScroll | null>(null);
 export function useSheetScroll() {
   const onScroll = useContext(SheetScrollContext);
   return onScroll ? { onScroll, scrollEventThrottle: 16 } : {};
-}
-
-export function SheetScrollView(props: ComponentProps<typeof ScrollView>) {
-  return <ScrollView {...useSheetScroll()} {...props} />;
 }
 
 /**
