@@ -10,6 +10,8 @@ import { lockEvaluationEntriesForGroup } from "./evaluation-lock.js";
 import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
+import { readPlaces } from "./places.js";
+import { announcePlaces } from "./places-reveal.js";
 import { queuePositionsSql } from "./positions.js";
 import { notRestingSql } from "./rest.js";
 import { callNextForRoom } from "./service.js";
@@ -72,6 +74,12 @@ export function scheduleTopUps(roomIds: number[]): Promise<void> {
 export async function pumpTick(): Promise<void> {
   // Multi-edition: a closed edition has nothing to call.
   if (await isScopedEditionClosed(pool)) return;
+  await callWaitingTeams();
+  await announcePlaces();
+  await emitPreCallWarnings();
+}
+
+async function callWaitingTeams(): Promise<void> {
   // A lock-free hint that skips full or idle rooms; `callNextForRoom` re-verifies under
   // lock. A room whose waiting teams all rest is asked again every tick, so the first rest to
   // end is called without another event.
@@ -104,8 +112,6 @@ export async function pumpTick(): Promise<void> {
   for (const room of rooms as { id: number }[]) {
     await fillRoom(room.id);
   }
-
-  await emitPreCallWarnings();
 }
 
 /** The team already got its warning in this call cycle, on any of its entries of the queue. */
@@ -292,7 +298,7 @@ async function emitPreCallWarnings(): Promise<void> {
          FROM queue_settings WHERE id = 1`,
     )
   ).rows[0];
-  if (!settings?.window_open) return;
+  if (!settings?.window_open || (await readPlaces(pool)).hidden) return;
   const threshold = Number(settings.pre_call_notification_eta_minutes ?? 10);
 
   const { rows: groups } = await pool.query<{ queue_group_id: number }>(

@@ -115,8 +115,8 @@ Any sensitive mutation calls `audit(client, { actorId, entityType, entityId,
 action, before?, after? })` (`lib/audit.ts`) **inside the same transaction** as
 the domain write, never after commit. Reading the trail needs `audit:read`
 (`GET /api/audit`: rows carry `actor_id`, null for system writes, plus
-`actor_name`/`actor_surname`/`actor_email` joined from `users`; `actorQuery`
-filters by name or email). Policy and action catalog: [Audit trail](./audit-trail.md).
+`actor_name`/`actor_surname`/`actor_email` joined from `users`; `search`
+matches names of people and things). Policy and action catalog: [Audit trail](./audit-trail.md).
 
 ### Concurrency & idempotency (`plan/07` §2)
 

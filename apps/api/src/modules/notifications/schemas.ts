@@ -1,3 +1,4 @@
+import { AUDIT_AREAS } from "@hackos/shared/audit-events";
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { z } from "zod";
 
@@ -167,8 +168,21 @@ export const auditQuerySchema = z.object({
   actorId: z.coerce.number().int().optional(),
   subjectUserId: z.coerce.number().int().optional(),
   userId: z.coerce.number().int().optional(),
-  actorQuery: z.string().optional(),
+  actorQuery: z.string().trim().max(200).optional(),
+  search: z.string().trim().max(200).optional(),
+  area: z.enum(AUDIT_AREAS).optional(),
   action: z.string().optional(),
+  /** "role:assign_user,role:remove_user" */
+  events: z
+    .string()
+    .max(4000)
+    .transform((value) =>
+      value.split(",").flatMap((pair) => {
+        const [entityType, action] = pair.split(":");
+        return entityType && action ? [{ entityType, action }] : [];
+      }),
+    )
+    .optional(),
   dateFrom: z.iso.datetime({ offset: true }).optional(),
   dateTo: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),

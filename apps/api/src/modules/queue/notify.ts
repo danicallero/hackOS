@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { type LocalizedRoom, resolveRoom } from "@hackos/shared/localized-text";
 import type { Job } from "bullmq";
@@ -632,7 +633,10 @@ async function invalidationChallengeIds(
   return [...challengeIds, ...relatedRows.map((row) => Number(row.id))];
 }
 
-async function affectedParticipantIds(challengeIds: number[], fixtureMarker: boolean) {
+export async function affectedParticipantIds(
+  challengeIds: number[],
+  fixtureMarker: boolean,
+): Promise<number[]> {
   const { rows } = await pool.query<{ user_id: number }>(
     `SELECT DISTINCT members.user_id
        FROM queue_entries qe
@@ -649,7 +653,31 @@ async function affectedParticipantIds(challengeIds: number[], fixtureMarker: boo
         AND u.account_state = 'active'`,
     [challengeIds, fixtureMarker],
   );
-  return rows;
+  return rows.map((row) => row.user_id);
+}
+
+const REFRESH_BATCH = 50;
+const REFRESH_PAUSE_MS = 250;
+
+/** Every phone reads its queues again on this event, so a whole event is told over a few seconds. */
+export async function broadcastQueueChanged(
+  userIds: readonly number[],
+  data: { challengeId?: number; queueGroupId?: number },
+): Promise<unknown[]> {
+  const results: unknown[] = [];
+  for (let start = 0; start < userIds.length; start += REFRESH_BATCH) {
+    if (start > 0) await sleep(REFRESH_PAUSE_MS);
+    results.push(
+      ...(await Promise.all(
+        userIds
+          .slice(start, start + REFRESH_BATCH)
+          .map((userId) =>
+            broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_QUEUE_CHANGED, data),
+          ),
+      )),
+    );
+  }
+  return results;
 }
 
 function observeDegradedBroadcasts(results: readonly unknown[]): void {
@@ -676,15 +704,8 @@ export async function publishChallengeQueueInvalidation(
     fixtureMarker,
   );
   if (challengeIds.length === 0) return;
-  const rows = await affectedParticipantIds(challengeIds, fixtureMarker);
-  const results = await Promise.all(
-    rows.map((row: { user_id: number }) =>
-      broadcast(`${SSE_TOPICS.USER_PREFIX}${row.user_id}`, EVENTS.USER_QUEUE_CHANGED, {
-        challengeId,
-        queueGroupId: groupId,
-      }),
-    ),
-  );
+  const people = await affectedParticipantIds(challengeIds, fixtureMarker);
+  const results = await broadcastQueueChanged(people, { challengeId, queueGroupId: groupId });
   observeDegradedBroadcasts(results);
 }
 
