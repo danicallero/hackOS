@@ -94,14 +94,12 @@ export function PersonOperationsScreen({
   embedded = false,
   focusLogId: focusLogIdProp,
   focusSource: focusSourceProp,
-  onScrollOffset,
   topInset = 0,
   userId: userIdProp,
 }: {
   embedded?: boolean;
   focusLogId?: string;
   focusSource?: string;
-  onScrollOffset?: (offset: number) => void;
   topInset?: number;
   userId?: number;
 } = {}) {
@@ -783,7 +781,6 @@ export function PersonOperationsScreen({
           const y = event.nativeEvent.contentOffset.y;
           scrollOffsetRef.current = y;
           setScrolled(y > 8);
-          onScrollOffset?.(y);
           trueTop.scrollProps.onScroll(event);
           // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
           if (!heroDraggedRef.current) heroTopRef.current = Math.min(heroTopRef.current ?? y, y);

@@ -231,8 +231,8 @@ export function pruneDismissed(
 }
 
 /** Local optimistic counter after a first-time scan in the bound activity (H25/H26). */
-export function withScannedIncrement(props: ActivityLiveProps, by = 1): ActivityLiveProps {
-  return { ...props, scanned: props.scanned + by };
+export function withScannedIncrement(props: ActivityLiveProps): ActivityLiveProps {
+  return { ...props, scanned: props.scanned + 1 };
 }
 
 /**

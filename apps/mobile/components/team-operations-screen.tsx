@@ -152,7 +152,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
 /** H21 */
-function useMemberCandidateSearch(enabled = true) {
+function useMemberCandidateSearch() {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -185,7 +185,6 @@ function useMemberCandidateSearch(enabled = true) {
   );
 
   useEffect(() => {
-    if (!enabled) return;
     const q = query.trim();
     if (q.length < 2) {
       setCandidates([]);
@@ -196,7 +195,7 @@ function useMemberCandidateSearch(enabled = true) {
       void search(q);
     }, 250);
     return () => clearTimeout(handle);
-  }, [search, query, enabled]);
+  }, [search, query]);
 
   return {
     query,

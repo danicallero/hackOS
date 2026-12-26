@@ -407,8 +407,6 @@ export function HelpGroup({
   );
 }
 
-export const HELPER_ROW_INSET = 44 + space.md;
-
 /** H63. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
