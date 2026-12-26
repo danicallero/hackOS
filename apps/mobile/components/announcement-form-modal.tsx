@@ -631,11 +631,7 @@ export function AnnouncementFormModal({
 
         <Section title={t("announcementSendAtLabel")}>
           <ToggleRow
-            label={
-              values.screenPlacement === "none"
-                ? t("announcementScheduleSendLabel")
-                : t("announcementScheduleSendLabel")
-            }
+            label={t("announcementScheduleSendLabel")}
             value={scheduledSend}
             onChange={(next) => {
               setScheduledSend(next);
