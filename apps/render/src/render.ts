@@ -116,6 +116,7 @@ export async function composePiece(
   const template = TEMPLATES.get(request.template);
   if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
   refuse(template, "field", campaignFieldProblems(template, request.fields));
+  checkRules(template, request.fields);
   checkConfirmedPublic(template, request.fields, request.confirmedPublic ?? []);
   const images = await readImages(template, imagePaths ?? {});
 
@@ -282,6 +283,15 @@ async function readImages(
     return Object.fromEntries(await Promise.all(entries));
   } catch (error) {
     throw new RenderRequestError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function checkRules({ id, fieldRules = {} }: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, { pattern, hint }] of Object.entries(fieldRules)) {
+    const value = fields[name];
+    if (value !== undefined && !pattern.test(value)) {
+      throw new RenderRequestError(`Template "${id}" takes ${hint} in ${name}`, { fields: [name] });
+    }
   }
 }
 
