@@ -77,7 +77,7 @@ activities without an alert.
   `hasMyQueueItems` runs first as a cheap pre-check.
 - Nearest entry: a `called` or `in_room` entry beats any waiting one
   (`in_room` first, then the earliest call). Among waiting entries the smallest
-  `etaMinutes` wins, then position. `presenting` and `completed` entries are
+  `queueStep` wins, then position. `presenting` and `completed` entries are
   skipped: they are over for the participant.
 - `otherQueues`: the other entries still waiting, called or in a room.
 - `roomName`/`roomLocation`/`calledAt` are set only once the team is called,
@@ -98,8 +98,11 @@ activities without an alert.
     and still `called` (not yet in it). The "Called" segment fills to
     `2 / (calledAhead + 3)`: ⅔ with none, ½ with one, ⅓ with three. The
     "In room" node is reached only at `in_room`, which fills the track.
+  - **Decision:** `etaMinutes` is sent but not compared. It falls every minute, so
+    `liveStateHash` uses `queueStep` in its place: the turns before the call times
+    the cycle, divided by the rooms in use. Each push carries the current estimate.
   - **Decision:** no throttling or quantization. A team entering the room
-    moves every other team's `position`, and a call moves their `etaMinutes`;
+    moves every other team's `position`, and a call moves their `queueStep`;
     `queueTotal` stays the same in both (a called team still counts); it changes only when a team joins or is canceled.
     `calledAhead` changes only when a team ahead in the same room enters it,
     a handful of pushes per room. Both stay within the queue's existing
