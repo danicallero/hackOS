@@ -93,7 +93,7 @@ export async function saveDraft(
     // written after the account enters removal_pending.
     const { rows: userRows } = await client.query(
       `SELECT id FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR UPDATE`,
       [userId],
     );
@@ -147,7 +147,7 @@ export async function deleteDraft(userId: number, applicationId: number): Promis
   await withTransaction(async (client) => {
     const user = await client.query(
       `SELECT id FROM users
-       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+       WHERE id = $1 AND account_state = 'active'
        FOR UPDATE`,
       [userId],
     );
@@ -220,7 +220,7 @@ async function requireVerifiedSubmitter(
 ): Promise<{ language: string }> {
   const { rows } = await client.query(
     `SELECT email_verified, language FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -306,7 +306,7 @@ async function resolveFoodData(
   if (!alreadyOnProfile) return foodFromSubmission(input, merged);
   const { rows } = await client.query(
     `SELECT food_intolerances, food_intolerance_notes FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   return {

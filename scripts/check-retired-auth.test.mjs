@@ -48,6 +48,29 @@ test("#1005 leaves immutable SQL history and ordinary live-activity reconciliati
   });
 });
 
+test("H54 rejects the retired users.anonymized_at outside migrations", () => {
+  for (const file of [
+    "apps/api/src/new.ts",
+    "apps/api/scripts/new.mjs",
+    "apps/api/test/new.test.ts",
+  ]) {
+    fixture((write, check) => {
+      write(file, "const sql = `SELECT 1 FROM users u WHERE u.anonymized_at IS NULL`;");
+      const result = check();
+      assert.equal(result.status, 1, file);
+      assert.match(result.stderr, /names the retired column anonymized_at/);
+    });
+  }
+  fixture((write, check) => {
+    write("apps/api/db/migrations/0001_new.sql", "ALTER TABLE users DROP COLUMN anonymized_at;");
+    write(
+      "apps/api/src/new.ts",
+      "const sql = `SELECT 1 FROM users WHERE account_state = 'active'`;",
+    );
+    assert.equal(check().status, 0);
+  });
+});
+
 test("H8 rejects finding a default role by name", () => {
   for (const contents of [
     "const sql = `SELECT id FROM roles r WHERE r.name = 'Hacker'`;",

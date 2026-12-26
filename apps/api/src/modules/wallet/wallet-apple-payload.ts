@@ -84,7 +84,7 @@ async function loadHolder(pass: PassRow): Promise<PassHolder> {
        LEFT JOIN tickets t ON t.user_id = u.id
          AND t.event_key = (SELECT wp.event_key FROM wallet_passes wp WHERE wp.id = $2)
        LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
-      WHERE u.id = $1 AND u.anonymized_at IS NULL
+      WHERE u.id = $1
         AND u.account_state IN ('active', 'removal_pending')`,
     [pass.user_id, pass.id],
   );

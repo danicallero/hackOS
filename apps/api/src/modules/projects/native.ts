@@ -37,7 +37,7 @@ function responseFileKeys(value: unknown): string[] {
 }
 async function nativeMember(db: Queryable, userId: number, id: number) {
   const result = await db.query(
-    `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id JOIN repos r ON r.id=s.repo_id AND r.is_test_account=u.is_test_account WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active' AND u.anonymized_at IS NULL`,
+    `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id JOIN repos r ON r.id=s.repo_id AND r.is_test_account=u.is_test_account WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active'`,
     [id, userId],
   );
   if (!result.rowCount) throw new ForbiddenError("Not an active project member");
@@ -385,7 +385,7 @@ export async function nativeProjects(
         [ids, userId],
       ),
       pool.query(
-        `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,COALESCE(p.directory_visible AND p.consented_at IS NOT NULL,false) AS "nameShared",COALESCE(p.directory_visible AND p.show_surname AND p.consented_at IS NOT NULL,false) AS "surnameShared",COALESCE(p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL,false) AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' AND u.anonymized_at IS NULL ORDER BY s.created_at`,
+        `SELECT s.repo_id,s.user_id AS "userId",u.name,u.surname,s.status,COALESCE(p.directory_visible AND p.consented_at IS NOT NULL,false) AS "nameShared",COALESCE(p.directory_visible AND p.show_surname AND p.consented_at IS NOT NULL,false) AS "surnameShared",COALESCE(p.directory_visible AND p.show_photo AND p.consented_at IS NOT NULL,false) AS "photoShared",u.photo_key FROM submissions s JOIN users u ON u.id=s.user_id LEFT JOIN user_public_profiles p ON p.user_id=u.id WHERE s.repo_id=ANY($1::int[]) AND u.account_state='active' ORDER BY s.created_at`,
         [ids],
       ),
       pool.query(

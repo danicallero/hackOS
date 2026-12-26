@@ -13,7 +13,7 @@ export async function issueTicket(client: Queryable, userId: number): Promise<st
   // takes.
   const active = await client.query(
     `SELECT 1 FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR SHARE`,
     [userId],
   );
@@ -54,7 +54,7 @@ export async function reconcileTicketAccess(
   await lockRoleGraph(client);
   const active = await client.query(
     `SELECT 1 FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -85,7 +85,7 @@ export async function reconcileTicketAccessMany(
   await lockRoleGraph(client);
   const active = await client.query<{ id: number }>(
     `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'
-      AND anonymized_at IS NULL ORDER BY id FOR UPDATE`,
+      ORDER BY id FOR UPDATE`,
     [ids],
   );
   if (active.rows.length !== ids.length) {
@@ -124,7 +124,7 @@ export async function ticketQrPayload(userId: number, actorId?: number) {
               t.token
        FROM users u
        LEFT JOIN tickets t ON t.user_id = u.id AND t.event_key = current_edition()
-      WHERE u.id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+      WHERE u.id = $1 AND u.account_state = 'active'`,
         [userId],
       ),
       pool.query(

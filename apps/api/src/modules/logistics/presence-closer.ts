@@ -67,7 +67,6 @@ async function lockSessionsToClose(client: Queryable) {
           u.account_state = 'active'
           OR (u.account_state = 'removal_pending' AND u.removal_requires_exit = true)
         )
-        AND u.anonymized_at IS NULL
       ORDER BY tl.user_id, tl.scanned_at DESC, tl.id DESC`,
     [editionClosed],
   );
@@ -81,7 +80,6 @@ async function lockSessionsToClose(client: Queryable) {
           account_state = 'active'
           OR (account_state = 'removal_pending' AND removal_requires_exit = true)
         )
-        AND anonymized_at IS NULL
       ORDER BY id
         FOR UPDATE`,
     [candidates.map((candidate) => candidate.user_id)],
@@ -156,7 +154,6 @@ async function releaseVenueGatedRemovals(client: Queryable, pendingIds: PendingR
        FROM users
       WHERE account_state = 'removal_pending'
         AND removal_requires_exit = true
-        AND anonymized_at IS NULL
       FOR UPDATE`,
   );
   const releasedIds: number[] = [];
@@ -184,7 +181,6 @@ async function collectExpiredRemovals(client: Queryable, pendingIds: PendingRemo
       WHERE account_state = 'removal_pending'
         AND removal_expires_at IS NOT NULL
         AND removal_expires_at <= clock_timestamp()
-        AND anonymized_at IS NULL
       FOR UPDATE`,
   );
   for (const row of rows) addPendingOnce(pendingIds, row.id, row.removal_action);
@@ -197,7 +193,6 @@ async function claimStalledRemovals(client: Queryable, pendingIds: PendingRemova
     `UPDATE users SET removal_requires_exit = false
       WHERE account_state = 'removal_pending'
         AND removal_requires_exit = false
-        AND anonymized_at IS NULL
         AND updated_at <= clock_timestamp() - interval '10 minutes'
       RETURNING id, removal_action`,
   );
