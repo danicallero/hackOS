@@ -1,0 +1,313 @@
+import type {
+  CampaignAsset,
+  CampaignDeliveryProblem,
+  CampaignNetwork,
+  CampaignPlacement,
+} from "./campaigns.js";
+
+/**
+ * #1420: what each network takes, the only place with these numbers. Read on 2026-12-23; when a
+ * network and the provider (Zernio) disagree, the stricter one that refuses is here. More in
+ * docs/campaigns/social-provider.md.
+ */
+
+/** The longest text any network takes: LinkedIn's. */
+export const CAMPAIGN_POST_TEXT_MAX_LENGTH = 3000;
+
+/**
+ * Instagram and X take 1,000 characters and LinkedIn 4,086.
+ * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+ * https://docs.x.com/x-api/media/metadata-create
+ * https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api
+ */
+export const CAMPAIGN_ALT_TEXT_MAX_LENGTH = 1000;
+
+/** Width divided by height. */
+interface Proportions {
+  min: number;
+  max: number;
+}
+
+export interface CampaignImageRule {
+  types: readonly string[];
+  maxBytes: number;
+  minWidth?: number;
+  minHeight?: number;
+  maxPixels?: number;
+  proportions?: Proportions;
+  hasAltText: boolean;
+}
+
+export interface CampaignVideoRule {
+  /** `false` when the network takes a video only among other files. */
+  goesAlone: boolean;
+  maxBytes: number;
+  minSeconds: number;
+  maxSeconds: number;
+  proportions?: Proportions;
+}
+
+export interface CampaignPlacementRule {
+  /** Null when the placement shows no text. */
+  maxText: number | null;
+  minFiles: number;
+  maxFiles: number;
+  image: CampaignImageRule | null;
+  video: CampaignVideoRule;
+}
+
+/** No page says if its MB is 1,000,000 or 1,048,576 bytes, so the smaller one. */
+const MB = 1_000_000;
+const JPEG_AND_PNG = ["image/jpeg", "image/png"] as const;
+
+export const CAMPAIGN_NETWORK_RULES: Record<
+  CampaignNetwork,
+  Partial<Record<CampaignPlacement, CampaignPlacementRule>>
+> = {
+  // https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+  // PNG: https://docs.zernio.com/platforms/instagram/media.md (Instagram itself takes only JPEG).
+  instagram: {
+    feed: {
+      maxText: 2200,
+      minFiles: 1,
+      // https://developers.facebook.com/docs/instagram-platform/content-publishing/
+      maxFiles: 20,
+      image: {
+        types: JPEG_AND_PNG,
+        maxBytes: 8 * MB,
+        proportions: { min: 4 / 5, max: 1.91 },
+        hasAltText: true,
+      },
+      // A lone one is always a reel. 90 seconds: https://docs.zernio.com/platforms/instagram/media.md
+      video: { goesAlone: false, maxBytes: 300 * MB, minSeconds: 3, maxSeconds: 90 },
+    },
+    story: {
+      maxText: null,
+      minFiles: 1,
+      maxFiles: 1,
+      image: { types: JPEG_AND_PNG, maxBytes: 8 * MB, hasAltText: false },
+      video: {
+        goesAlone: true,
+        maxBytes: 100 * MB,
+        minSeconds: 3,
+        maxSeconds: 60,
+        proportions: { min: 0.1, max: 10 },
+      },
+    },
+    reel: {
+      maxText: 2200,
+      minFiles: 1,
+      maxFiles: 1,
+      image: null,
+      video: {
+        goesAlone: true,
+        maxBytes: 300 * MB,
+        minSeconds: 3,
+        maxSeconds: 15 * 60,
+        proportions: { min: 0.01, max: 10 },
+      },
+    },
+  },
+  linkedin: {
+    feed: {
+      // https://docs.zernio.com/platforms/linkedin.md
+      maxText: 3000,
+      minFiles: 0,
+      // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api
+      maxFiles: 20,
+      image: {
+        types: JPEG_AND_PNG,
+        // https://docs.zernio.com/platforms/linkedin/media.md
+        maxBytes: 8 * MB,
+        minWidth: 552,
+        minHeight: 276,
+        // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api
+        maxPixels: 36_152_319,
+        hasAltText: true,
+      },
+      video: {
+        goesAlone: true,
+        // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api
+        maxBytes: 500 * MB,
+        minSeconds: 3,
+        maxSeconds: 30 * 60,
+        // https://docs.zernio.com/platforms/linkedin/media.md
+        proportions: { min: 1 / 2.4, max: 2.4 },
+      },
+    },
+  },
+  x: {
+    feed: {
+      // Without X Premium. https://docs.x.com/fundamentals/counting-characters
+      maxText: 280,
+      minFiles: 0,
+      // https://docs.x.com/x-api/posts/create-post
+      maxFiles: 20,
+      image: {
+        // https://docs.x.com/x-api/media/introduction
+        types: [...JPEG_AND_PNG, "image/webp"],
+        maxBytes: 5 * MB,
+        hasAltText: true,
+      },
+      video: {
+        goesAlone: true,
+        // https://docs.x.com/x-api/media/quickstart/best-practices
+        maxBytes: 512 * MB,
+        minSeconds: 0.5,
+        maxSeconds: 20 * 60,
+        proportions: { min: 1 / 3, max: 3 },
+      },
+    },
+  },
+};
+
+type Kind = CampaignAsset["kind"];
+
+/** Which files can go together: the rule the provider's connector also applies. */
+export function campaignFilesProblem(
+  network: CampaignNetwork,
+  placement: CampaignPlacement,
+  kinds: readonly Kind[],
+): CampaignDeliveryProblem["reason"] | null {
+  const rule = CAMPAIGN_NETWORK_RULES[network][placement];
+  if (!rule) return "placement_not_supported";
+  if (kinds.length < rule.minFiles) return "file_missing";
+  if (kinds.length > rule.maxFiles) return "too_many_files";
+  if (!rule.image && kinds.includes("image")) return "reel_needs_video";
+  if (!kinds.includes("video")) return null;
+  if (kinds.length === 1) return rule.video.goesAlone ? null : "video_needs_reel";
+  return rule.video.goesAlone ? "video_not_alone" : null;
+}
+
+// https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json
+const X_LINK_LENGTH = 23;
+const X_SINGLE_WEIGHT = [
+  [0, 4351],
+  [8192, 8205],
+  [8208, 8223],
+  [8242, 8247],
+] as const;
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+const ENDS_LIKE_A_LINK = /[\p{L}\p{N}/]/u;
+
+function weightOf(character: string): number {
+  if (EMOJI.test(character)) return 2;
+  let weight = 0;
+  for (const symbol of character) {
+    const code = symbol.codePointAt(0) as number;
+    weight += X_SINGLE_WEIGHT.some(([start, end]) => code >= start && code <= end) ? 1 : 2;
+  }
+  return weight;
+}
+
+function weigh(text: string): number {
+  let weight = 0;
+  for (const { segment } of new Intl.Segmenter().segment(text)) weight += weightOf(segment);
+  return weight;
+}
+
+/** X also links `example.com`; the names it knows are not here, so a word like that counts as one. */
+const looksLikeDomain = (word: string) => /[\p{L}\p{N}]\.\p{L}{2}/u.test(word);
+
+function weighWord(word: string): number {
+  const start = word.toLowerCase().search(/https?:\/\//);
+  if (start < 0) {
+    return looksLikeDomain(word) ? Math.max(X_LINK_LENGTH, weigh(word)) : weigh(word);
+  }
+  let end = word.length;
+  while (end > start && !ENDS_LIKE_A_LINK.test(word.charAt(end - 1))) end -= 1;
+  return weigh(word.slice(0, start)) + X_LINK_LENGTH + weigh(word.slice(end));
+}
+
+/** How long a network says a text is. Never less than what the network counts. */
+export function campaignTextLength(network: CampaignNetwork, text: string): number {
+  if (network !== "x") return text.length;
+  return text
+    .normalize("NFC")
+    .split(/(\s)/)
+    .reduce((length, word) => length + weighWord(word), 0);
+}
+
+export interface CampaignPostFile
+  extends Pick<
+    CampaignAsset,
+    "id" | "kind" | "mimeType" | "sizeBytes" | "width" | "height" | "durationMs"
+  > {
+  altText?: string;
+}
+
+export interface CampaignPostContent {
+  network: CampaignNetwork;
+  placement: CampaignPlacement;
+  text: string;
+  files: readonly CampaignPostFile[];
+}
+
+type Reason = CampaignDeliveryProblem["reason"];
+
+/** A size in whole pixels is never exact: 1200x628 is 1.9108, and networks take it as 1.91. */
+const ROUNDING = 0.01;
+
+function fitsProportions({ width, height }: CampaignPostFile, limits?: Proportions): boolean {
+  if (!limits) return true;
+  const proportion = width / height;
+  return proportion >= limits.min * (1 - ROUNDING) && proportion <= limits.max * (1 + ROUNDING);
+}
+
+function fitsSize({ width, height }: CampaignPostFile, rule: CampaignImageRule): boolean {
+  const { minWidth = 0, minHeight = 0, maxPixels = Number.POSITIVE_INFINITY } = rule;
+  return width >= minWidth && height >= minHeight && width * height <= maxPixels;
+}
+
+function imageReasons(file: CampaignPostFile, rule: CampaignImageRule | null): Reason[] {
+  // Already said about the whole post: `reel_needs_video`.
+  if (!rule) return [];
+  if (!rule.types.includes(file.mimeType)) return ["type_not_supported"];
+  const reasons: Reason[] = [];
+  if (file.sizeBytes > rule.maxBytes) reasons.push("file_too_heavy");
+  if (!fitsSize(file, rule)) reasons.push("dimensions_not_supported");
+  if (!fitsProportions(file, rule.proportions)) reasons.push("proportions_not_supported");
+  if (file.altText && !rule.hasAltText) reasons.push("alt_text_not_supported");
+  return reasons;
+}
+
+function videoReasons(file: CampaignPostFile, rule: CampaignVideoRule): Reason[] {
+  const seconds = (file.durationMs ?? 0) / 1000;
+  const reasons: Reason[] = [];
+  if (file.sizeBytes > rule.maxBytes) reasons.push("file_too_heavy");
+  if (seconds < rule.minSeconds || seconds > rule.maxSeconds) {
+    reasons.push("duration_not_supported");
+  }
+  if (!fitsProportions(file, rule.proportions)) reasons.push("proportions_not_supported");
+  if (file.altText) reasons.push("alt_text_not_supported");
+  return reasons;
+}
+
+function textReason(network: CampaignNetwork, text: string, max: number | null): Reason | null {
+  if (max === null) return text ? "text_not_shown" : null;
+  return campaignTextLength(network, text) > max ? "text_too_long" : null;
+}
+
+/** Everything the network would refuse, or show in another way than it was prepared. */
+export function campaignPostProblems(post: CampaignPostContent): CampaignDeliveryProblem[] {
+  const { network, placement, text, files } = post;
+  const rule = CAMPAIGN_NETWORK_RULES[network][placement];
+  if (!rule) return [{ assetId: null, reason: "placement_not_supported" }];
+  if (files.length === 0 && !text) return [{ assetId: null, reason: "empty" }];
+  const ofPost = [
+    campaignFilesProblem(
+      network,
+      placement,
+      files.map(({ kind }) => kind),
+    ),
+    textReason(network, text, rule.maxText),
+  ].filter((reason) => reason !== null);
+  return [
+    ...ofPost.map((reason) => ({ assetId: null, reason })),
+    ...files.flatMap((file) => {
+      const reasons =
+        file.kind === "image" ? imageReasons(file, rule.image) : videoReasons(file, rule.video);
+      return reasons.map((reason) => ({ assetId: file.id, reason }));
+    }),
+  ];
+}

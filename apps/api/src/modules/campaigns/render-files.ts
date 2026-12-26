@@ -1,0 +1,87 @@
+import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
+import type { CampaignRender } from "@hackos/shared/campaigns";
+import type { PoolClient } from "pg";
+import { campaignFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
+import { stageObject } from "../../lib/storage.js";
+import type { FileFacts } from "./asset-files.js";
+import { insertAsset } from "./assets.js";
+import type { MadeFile } from "./render-client.js";
+import { completeRender, type RenderLease } from "./render-state.js";
+import { recordStagedFile } from "./staged-files.js";
+
+export interface RenderTask extends Pick<CampaignRender, "id" | "campaignId" | "output"> {
+  format: CampaignFormatId;
+  language: CampaignRender["language"];
+  pieceName: string;
+  version: number;
+}
+
+/** The render was canceled, taken by another worker or removed with its campaign. */
+export class RenderLost extends Error {}
+
+const TYPES = {
+  png: { kind: "image", mimeType: "image/png" },
+  mp4: { kind: "video", mimeType: "video/mp4" },
+} as const;
+
+const NAME_LENGTH = 60;
+
+function factsOf(task: RenderTask, made: MadeFile): FileFacts {
+  const { width, height } = CAMPAIGN_FORMATS[task.format];
+  const piece = [...safeFileStem(task.pieceName.replace(/[\\/]/g, "-"), /$/)]
+    .slice(0, NAME_LENGTH)
+    .join("")
+    .trim();
+  const seconds = task.output === "mp4" ? (made.durationSeconds ?? 0) : null;
+  return {
+    ...TYPES[task.output],
+    width,
+    height,
+    mayCarryLocation: false,
+    durationMs: seconds === null ? null : Math.round(seconds * 1000),
+    sizeBytes: made.bytes,
+    sha256: made.sha256,
+    fileName: `${piece || "piece"}-v${task.version}-${task.language}-${task.format}.${task.output}`,
+  };
+}
+
+/** Null once the person's account is removed (H54). */
+async function lockOwnRender(
+  client: PoolClient,
+  campaignId: number,
+  lease: RenderLease,
+): Promise<{ created_by: number | null }> {
+  await client.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [campaignId]);
+  const { rows } = await client.query<{ created_by: number | null }>(
+    "SELECT created_by FROM campaign_renders WHERE id = $1 AND lease_token = $2 FOR UPDATE",
+    [lease.id, lease.token],
+  );
+  if (!rows[0]) throw new RenderLost("The render is not this worker's any more");
+  return rows[0];
+}
+
+/**
+ * The key is the render's own: if a worker dies between storing the object and saving its row,
+ * the next try writes over it instead of leaving a second one.
+ */
+export async function storeRender(
+  lease: RenderLease,
+  task: RenderTask,
+  made: MadeFile,
+  bytes: AsyncIterable<Buffer>,
+): Promise<void> {
+  const { campaignId } = task;
+  const facts = factsOf(task, made);
+  const storageKey = `${campaignFilesPrefix(campaignId)}render-${task.id}`;
+  const staged = await stageObject(storageKey, facts.mimeType, bytes);
+  await recordStagedFile(campaignId, { storageKey, staged }, async (client) => {
+    const { created_by: createdBy } = await lockOwnRender(client, campaignId, lease);
+    const assetId = await insertAsset(client, {
+      ...{ campaignId, facts, storageKey, createdBy },
+      origin: "generated",
+    });
+    const { brand, assets, engine } = made;
+    await completeRender(client, lease, { assetId, madeWith: { brand, assets, engine } });
+    return { value: undefined, isNew: true };
+  });
+}

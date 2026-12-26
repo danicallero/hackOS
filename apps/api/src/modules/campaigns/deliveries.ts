@@ -1,0 +1,372 @@
+import { isDeepStrictEqual } from "node:util";
+import type {
+  CampaignAuthor,
+  CampaignDelivery,
+  CampaignDeliveryDetail,
+  CampaignDeliveryKind,
+  CampaignDeliveryPage,
+  CampaignDeliveryStatus,
+  CampaignPost,
+  CampaignStatus,
+} from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { PoolClient } from "pg";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { audit } from "../../lib/audit.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
+import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
+import { postToSave, readPost, savePost } from "./delivery-posts.js";
+import { assertEditionOpen } from "./renders.js";
+import type {
+  CreateDeliveryInput,
+  DeliveryItemInput,
+  DeliveryListQuery,
+  DeliveryParams,
+  UpdateDeliveryInput,
+} from "./schemas.js";
+import { getCampaign, lockActiveCampaign } from "./service.js";
+import { type ChannelsNow, channelsNow } from "./social/channels.js";
+
+interface DeliveryRow extends AuthorRow {
+  id: number;
+  campaign_id: number;
+  kind: CampaignDeliveryKind;
+  name: string;
+  status: CampaignDeliveryStatus;
+  revision: number;
+  approver: CampaignAuthor | null;
+  approved_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+const FROM_DELIVERIES = `FROM campaign_deliveries d
+  ${joinAuthor("d")} ${joinPerson("approver", "d.approved_by")}
+  WHERE d.event_key = current_edition()`;
+
+const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d.revision,
+    d.approved_at, d.created_at, d.updated_at, ${AUTHOR_COLUMNS},
+    CASE WHEN approver.id IS NOT NULL
+      THEN jsonb_build_object('name', approver.name, 'surname', approver.surname) END AS approver
+  ${FROM_DELIVERIES}`;
+
+function present(row: DeliveryRow): CampaignDelivery {
+  return {
+    id: row.id,
+    campaignId: row.campaign_id,
+    kind: row.kind,
+    name: row.name,
+    status: row.status,
+    revision: row.revision,
+    author: presentAuthor(row),
+    approval: row.approved_at && { by: row.approver, at: row.approved_at.toISOString() },
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+const notFound = () =>
+  new NotFoundError("Delivery not found", { code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND });
+
+async function findDelivery(
+  db: Queryable,
+  { id: campaignId, deliveryId }: DeliveryParams,
+  channels: ChannelsNow,
+): Promise<CampaignDeliveryDetail> {
+  const { rows } = await db.query<DeliveryRow>(
+    `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
+    [campaignId, deliveryId],
+  );
+  if (!rows[0]) throw notFound();
+  const delivery = present(rows[0]);
+  const items = await readItems(db, delivery);
+  const post = await readPost(db, delivery);
+  const content = { ...delivery, items, ...(post && { post }) };
+  // A canceled delivery never goes out, so nothing can stop it.
+  const problems =
+    delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
+  return { ...content, problems };
+}
+
+/** Outside the transaction, and only for a post that can still go out. */
+async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM campaign_deliveries
+      WHERE event_key = current_edition() AND campaign_id = $1 AND id = $2
+        AND kind = 'social' AND status <> 'canceled'`,
+    [id, deliveryId],
+  );
+  return rowCount ? channelsNow() : null;
+}
+
+export async function listDeliveries(
+  actorId: number,
+  campaignId: number,
+  { status, kind, limit, offset }: DeliveryListQuery,
+): Promise<CampaignDeliveryPage> {
+  await getCampaign(actorId, campaignId);
+  const matching = `AND d.campaign_id = $1
+    AND ($2::text IS NULL OR d.status = $2) AND ($3::text IS NULL OR d.kind = $3)`;
+  const filter = [campaignId, status ?? null, kind ?? null];
+  const { rows } = await pool.query<DeliveryRow>(
+    `${SELECT_DELIVERY} ${matching} ORDER BY d.id DESC LIMIT $4 OFFSET $5`,
+    [...filter, limit, offset],
+  );
+  const { rows: counted } = await pool.query<{ total: number }>(
+    `SELECT count(*)::int AS total ${FROM_DELIVERIES} ${matching}`,
+    filter,
+  );
+  return { items: rows.map(present), total: counted[0]?.total ?? 0 };
+}
+
+export async function getDelivery(
+  actorId: number,
+  params: DeliveryParams,
+): Promise<CampaignDeliveryDetail> {
+  await getCampaign(actorId, params.id);
+  return findDelivery(pool, params, await channelsFor(params));
+}
+
+const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] =>
+  items.map(({ asset: { id: assetId }, altText }) =>
+    altText ? { assetId, altText } : { assetId },
+  );
+
+/** H53: the files and the channel too, because a later edit replaces them and nothing else remembers. */
+const auditState = (delivery: CampaignDeliveryDetail) => ({
+  status: delivery.status,
+  revision: delivery.revision,
+  assetIds: delivery.items.map(({ asset }) => asset.id),
+  ...(delivery.post && {
+    post: {
+      channelId: delivery.post.channel.id,
+      network: delivery.post.channel.network,
+      placement: delivery.post.placement,
+      language: delivery.post.language,
+    },
+  }),
+});
+
+export async function createDelivery(
+  actorId: number,
+  campaignId: number,
+  { kind, name, items = [] }: CreateDeliveryInput,
+): Promise<CampaignDeliveryDetail> {
+  return withTransaction(async (client) => {
+    await lockActiveCampaign(client, actorId, campaignId);
+    const { rows } = await client.query<{ id: number }>(
+      `INSERT INTO campaign_deliveries (campaign_id, kind, name, created_by)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [campaignId, kind, name, actorId],
+    );
+    const { id: deliveryId } = rows[0] as { id: number };
+    await insertItems(client, { id: deliveryId, campaignId, kind }, items);
+    const delivery = await findDelivery(client, { id: campaignId, deliveryId }, null);
+    await audit(client, {
+      actorId,
+      entityType: "campaign_delivery",
+      entityId: deliveryId,
+      action: "created",
+      after: { campaignId, kind, ...auditState(delivery) },
+    });
+    return delivery;
+  });
+}
+
+/** The approval belongs to one exact content, so every change of state or content rewrites it. */
+async function writeDelivery(
+  client: PoolClient,
+  { id }: CampaignDelivery,
+  {
+    status,
+    name,
+    approvedBy,
+  }: { status: CampaignDeliveryStatus; name: string; approvedBy?: number },
+): Promise<void> {
+  await client.query(
+    `UPDATE campaign_deliveries
+        SET status = $2, name = $3, revision = revision + 1, approved_by = $4,
+            approved_at = CASE WHEN $2 = 'approved' THEN now() END
+      WHERE id = $1`,
+    [id, status, name, approvedBy ?? null],
+  );
+}
+
+function assertNotCanceled({ status }: CampaignDelivery): void {
+  if (status === "canceled") {
+    throw new ConflictError("Delivery is canceled", {
+      code: ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,
+    });
+  }
+}
+
+function assertSeen({ revision }: CampaignDelivery, seen: number): void {
+  if (revision !== seen) {
+    throw new ConflictError("The delivery changed since it was read", {
+      code: ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED,
+      revision,
+    });
+  }
+}
+
+/**
+ * Runs one change with the campaign locked, which puts edits, approvals and archives in a single
+ * line. `change` returns the audit action, or null when there is nothing to change.
+ */
+async function changeDelivery(
+  actorId: number,
+  params: DeliveryParams,
+  change: (
+    client: PoolClient,
+    before: CampaignDeliveryDetail,
+  ) => Promise<{ action: string; changedFields?: string[] } | null>,
+): Promise<CampaignDeliveryDetail> {
+  const channels = await channelsFor(params);
+  return withTransaction(async (client) => {
+    await lockActiveCampaign(client, actorId, params.id);
+    const before = await findDelivery(client, params, channels);
+    const done = await change(client, before);
+    if (!done) return before;
+    const after = await findDelivery(client, params, channels);
+    await audit(client, {
+      actorId,
+      entityType: "campaign_delivery",
+      entityId: params.deliveryId,
+      ...done,
+      before: auditState(before),
+      after: { campaignId: params.id, ...auditState(after) },
+    });
+    return after;
+  });
+}
+
+async function replaceItems(
+  client: PoolClient,
+  delivery: CampaignDelivery,
+  items: readonly DeliveryItemInput[],
+): Promise<void> {
+  await client.query("DELETE FROM campaign_delivery_items WHERE delivery_id = $1", [delivery.id]);
+  await insertItems(client, delivery, items);
+}
+
+const POST_FIELDS = ["channel", "placement", "language", "text"] as const;
+
+const postChanges = (saved: CampaignPost | undefined, wanted: CampaignPost | undefined) =>
+  POST_FIELDS.filter((field) => wanted && !isDeepStrictEqual(wanted[field], saved?.[field])).map(
+    (field) => `post.${field}`,
+  );
+
+/** An approved delivery goes back to draft in the same step, before its content changes. */
+export async function updateDelivery(
+  actorId: number,
+  params: DeliveryParams,
+  { basedOn, name, items, post: chosen }: UpdateDeliveryInput,
+): Promise<CampaignDeliveryDetail> {
+  const post = chosen && (await postToSave(actorId, await getDelivery(actorId, params), chosen));
+  return changeDelivery(actorId, params, async (client, before) => {
+    assertNotCanceled(before);
+    assertSeen(before, basedOn);
+    const changesName = name !== undefined && name !== before.name;
+    const changesItems = items && !isDeepStrictEqual(items, itemsOf(before));
+    const changesPost = postChanges(before.post, post);
+    const changedFields = [
+      ...(changesName ? ["name"] : []),
+      ...(changesItems ? ["items"] : []),
+      ...changesPost,
+    ];
+    if (changedFields.length === 0) return null;
+    await writeDelivery(client, before, { status: "draft", name: name ?? before.name });
+    if (changesItems) await replaceItems(client, before, items);
+    if (post && changesPost.length > 0) await savePost(client, before.id, post);
+    if (before.status === "approved") changedFields.push("status");
+    return { action: "updated", changedFields };
+  });
+}
+
+async function assertCanGoOut(
+  client: PoolClient,
+  { problems }: CampaignDeliveryDetail,
+): Promise<void> {
+  await assertEditionOpen(client);
+  if (problems.length > 0) {
+    throw new ConflictError("The delivery cannot go out as it is", {
+      code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
+      problems,
+    });
+  }
+}
+
+export async function approveDelivery(
+  actorId: number,
+  params: DeliveryParams,
+  revision: number,
+): Promise<CampaignDeliveryDetail> {
+  return changeDelivery(actorId, params, async (client, before) => {
+    assertNotCanceled(before);
+    assertSeen(before, revision);
+    if (before.status === "approved") return null;
+    await assertCanGoOut(client, before);
+    const { name } = before;
+    await writeDelivery(client, before, { status: "approved", name, approvedBy: actorId });
+    return { action: "approved" };
+  });
+}
+
+/** Repeating it returns the delivery without a second audit entry. */
+export async function withdrawApproval(
+  actorId: number,
+  params: DeliveryParams,
+): Promise<CampaignDeliveryDetail> {
+  return changeDelivery(actorId, params, async (client, before) => {
+    assertNotCanceled(before);
+    if (before.status === "draft") return null;
+    await writeDelivery(client, before, { status: "draft", name: before.name });
+    return { action: "approval_withdrawn" };
+  });
+}
+
+/** Repeating it returns the delivery without a second audit entry. */
+export async function cancelDelivery(
+  actorId: number,
+  params: DeliveryParams,
+): Promise<CampaignDeliveryDetail> {
+  return changeDelivery(actorId, params, async (client, before) => {
+    if (before.status === "canceled") return null;
+    await writeDelivery(client, before, { status: "canceled", name: before.name });
+    return { action: "canceled" };
+  });
+}
+
+/**
+ * #1420, H18, H60: the only way for a delivery to go out. Whoever sends or publishes calls it
+ * right before, in the transaction that records the send and in the delivery's edition: approval
+ * can be old, and since then a file may have been archived or a result hidden. The campaign stays
+ * locked, so until that transaction ends nobody edits, withdraws, cancels or archives anything.
+ * For a post, give it what `channelsNow` said before the transaction.
+ */
+export async function lockDeliveryToSend(
+  client: PoolClient,
+  deliveryId: number,
+  channels: ChannelsNow = null,
+): Promise<CampaignDeliveryDetail> {
+  const { rows } = await client.query<{ id: number; status: CampaignStatus }>(
+    `SELECT c.id, c.status FROM campaigns c
+      WHERE c.event_key = current_edition()
+        AND c.id = (SELECT campaign_id FROM campaign_deliveries WHERE id = $1) FOR UPDATE`,
+    [deliveryId],
+  );
+  const [campaign] = rows;
+  if (!campaign) throw notFound();
+  if (campaign.status === "archived") {
+    throw new ConflictError("Campaign is archived", { code: ERROR_REASONS.CAMPAIGN_ARCHIVED });
+  }
+  const delivery = await findDelivery(client, { id: campaign.id, deliveryId }, channels);
+  if (delivery.status !== "approved") {
+    throw new ConflictError("Delivery is not approved", {
+      code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
+    });
+  }
+  await assertCanGoOut(client, delivery);
+  return delivery;
+}

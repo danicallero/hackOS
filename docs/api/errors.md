@@ -68,7 +68,24 @@ code when there is no reason.
 
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
 | `project_window_closed` | 403 | Projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20) |
-| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB, except the MP4 videos of a campaign (100 MB, #1420); a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `campaign_not_found` / `campaign_archived` | 404/409 | No such campaign in the viewed edition / it is read-only until restored (#1420) |
+| `campaign_piece_not_found` / `campaign_piece_version_not_found` | 404 | No such piece in this campaign / no such version of the piece (#1420) |
+| `campaign_piece_archived` / `campaign_piece_changed` | 409 | The piece is read-only until restored / someone saved another version first; `details.latestVersion` is the current one (#1420) |
+| `campaign_asset_not_found` / `campaign_asset_in_use` | 404/409 | No such image or video in this campaign / a version of a piece or a delivery uses it, so it can only be archived (#1420) |
+| `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420) |
+| `campaign_render_not_configured` | 503 | This deployment has no render worker; `details.missing` names the variables (#1420) |
+| `campaign_render_invalid` | 400 | The version cannot be drawn as it is; `details.problems` lists each problem by language and field or image (#1420) |
+| `campaign_template_unknown` / `campaign_template_changed` | 400/409 | The piece's template does not exist / it has another version since the piece was saved, `details.currentVersion` (#1420) |
+| `campaign_render_not_found` / `campaign_render_finished` / `campaign_render_limit` | 404/409/409 | No such render in this campaign / it can no longer be canceled / the person has `details.limit` pending (#1420) |
+| `campaign_result_not_public` | 409 | A rendered file shows a result (H60) or a name (H18) that is not public now (#1420) |
+| `campaign_delivery_not_found` / `campaign_delivery_canceled` | 404/409 | No such delivery in this campaign / it is final (#1420) |
+| `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
+| `campaign_delivery_not_social` / `campaign_channel_unknown` | 400 | A post or an alternative text in an email delivery / the social provider has no such channel, or the caller cannot see it (#1420) |
+| `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file / only an approved one can go out (#1420) |
+| `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
+| `social_provider_not_configured` / `social_provider_refused` | 503 | Social publishing: `details.variable` is not set / is refused by the provider or belongs to another environment (#1420) |
+| `social_provider_unavailable` | 503 | The social provider is down, asks to wait or gave an unusable answer (#1420) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")

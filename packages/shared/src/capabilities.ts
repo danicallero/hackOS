@@ -62,6 +62,12 @@ export const CAPABILITIES = {
   ANNOUNCEMENTS_MANAGE: "announcements:manage",
   TV_CONTROL: "tv:control",
 
+  // #1420. Exact on purpose: writing does not imply reading.
+  CAMPAIGNS_READ: "campaigns:read",
+  CAMPAIGNS_WRITE: "campaigns:write",
+  CAMPAIGNS_RENDER: "campaigns:render",
+  CAMPAIGNS_APPROVE: "campaigns:approve",
+
   // One capability per event settings tab, so access follows the actual job (H45,
   // H47, H19, H24, H42).
   EVENT_MANAGE: "event:manage",
@@ -127,6 +133,10 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   "schedule:manage": "Manage the event schedule",
   "announcements:manage": "Create and send announcements",
   "tv:control": "Control what displays on TV screens",
+  "campaigns:read": "View communication campaigns",
+  "campaigns:write": "Create, edit and archive communication campaigns",
+  "campaigns:render": "Generate the images and videos of campaign pieces",
+  "campaigns:approve": "Approve what a campaign sends or publishes",
   "event:manage": "Edit event identity and timing windows",
   "venue:manage": "Edit venue location and Wi-Fi credentials",
   "wallet:manage": "Edit Apple Wallet pass fields and labels",
@@ -182,6 +192,10 @@ export const CAPABILITY_ACCESS: Record<Capability, "read" | "write"> = {
   "schedule:manage": "read",
   "announcements:manage": "read",
   "tv:control": "write",
+  "campaigns:read": "read",
+  "campaigns:write": "write",
+  "campaigns:render": "write",
+  "campaigns:approve": "write",
   "event:manage": "read",
   "venue:manage": "read",
   "wallet:manage": "read",
