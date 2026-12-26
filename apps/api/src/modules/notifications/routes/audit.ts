@@ -1,12 +1,26 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../../db/pool.js";
-import { requireCapability } from "../../../lib/capabilities.js";
+import {
+  getRequestAuthorizationContext,
+  requireCapability,
+  userHasCapability,
+} from "../../../lib/capabilities.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
 import { NotFoundError } from "../../../runtime/errors.js";
-import { queryAuditActionVocabulary, queryAuditLog, queryAuditLogById } from "../audit-service.js";
+import { queryAuditActionVocabulary, queryAuditEntry, queryAuditLog } from "../audit-service.js";
 import { auditIdParamsSchema, auditQuerySchema } from "../schemas.js";
+
+/** H19: a project's name is for whoever may read projects, not for every reader of the log. */
+async function auditViewer(req: FastifyRequest) {
+  return {
+    canReadProjects: await userHasCapability(
+      getRequestAuthorizationContext(req),
+      CAPABILITIES.PROJECTS_READ,
+    ),
+  };
+}
 
 /** H53 */
 export function registerAuditRoutes(app: FastifyInstance): void {
@@ -20,13 +34,13 @@ export function registerAuditRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Query audit log",
         description:
-          "Filtered H53 audit trail. Includes executor type, verified actor, initiating user for automatic work, changed field names, safe operational snapshots and server-generated request correlation. Badge IDs and email/reference identifiers remain visible as operational evidence; private notes, answers and authentication secrets are minimized. Known automatic actions use System for executor and source, including legacy entries. actorId/actorQuery match actors and initiators; actorQuery ignores case and accents. subjectUserId matches entries about one person, whatever entity they are stored under (their application, roles, badge, passes, certificates, help requests, profile). userId matches entries about, by or initiated by one person. requestId groups related actions. entity_label carries the current name of catalog subjects (university, degree, enterprise, challenge, role, room, application, activity, active user), or null when the subject has no name or no longer exists.",
+          "Filtered H53 audit trail. Includes executor type, verified actor, initiating user for automatic work, changed field names, safe operational snapshots and server-generated request correlation. Badge IDs and email/reference identifiers remain visible as operational evidence; private notes, answers and authentication secrets are minimized. Known automatic actions use System for executor and source, including legacy entries. search ignores case and accents and matches people (who did it, who started it or who it is about) and things by their current name; actorQuery only matches who did it or started it. area is a part of the product; events takes comma-separated entityType:action pairs. subjectUserId matches entries about one person, whatever entity they are stored under. userId matches entries about, by or initiated by one person. requestId groups related actions. names maps kind:id to the current name of everything the entries mention: gone marks what no longer exists, hidden what the reader may not see. about holds the references only the database knows.",
         querystring: auditQuerySchema,
       },
     },
     async (req) => {
       const { limit, offset, ...rest } = req.query;
-      return queryAuditLog(pool, { ...rest, limit, offset });
+      return queryAuditLog(pool, { ...rest, limit, offset }, await auditViewer(req));
     },
   );
 
@@ -55,14 +69,14 @@ export function registerAuditRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Get one audit log entry",
         description:
-          "Single privacy-minimized H53 audit entry, including changed_fields, subject_user_id, actor_kind, initiated_by, initiator_name, request_id, entity_label and last_edited_at when known. Historical missing context remains unknown.",
+          "One privacy-minimized H53 audit entry with the names of everything it mentions, the other entries of the same request (related) and the closest entries about the same thing (nearby). Historical missing context remains unknown.",
         params: auditIdParamsSchema,
       },
     },
     async (req) => {
-      const row = await queryAuditLogById(pool, req.params.id);
-      if (!row) throw new NotFoundError("Audit log entry not found");
-      return row;
+      const result = await queryAuditEntry(pool, req.params.id, await auditViewer(req));
+      if (!result) throw new NotFoundError("Audit log entry not found");
+      return result;
     },
   );
 }

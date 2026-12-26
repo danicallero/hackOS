@@ -17,6 +17,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
   poolRoomToEnterprise,
   queueGroupOf,
@@ -29,6 +30,7 @@ let adminId: number;
 
 beforeEach(async () => {
   await truncateAll();
+  await judgingStartsIn(-60);
   app = app ?? (await buildTestApp());
   adminId = await createUserWithCapabilities([
     CAPABILITIES.QUEUE_ADMIN,
