@@ -49,10 +49,10 @@ export default async function ProjectGalleryPage({ params }: { params: Promise<{
     if (error instanceof ApiError && [403, 404].includes(error.status)) notFound();
     throw error;
   }
-  const { project, copy } = data;
+  const { project, copy, language } = data;
   return (
     <>
-      <GalleryRefresh />
+      <GalleryRefresh language={language} />
       <ProjectRecord
         showQueue={project.isMember === true || project.canInspect === true}
         project={project}
