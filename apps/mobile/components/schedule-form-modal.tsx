@@ -925,6 +925,9 @@ export function ScheduleFormModal({
             <InkTextInput
               accessibilityLabel={t("scheduleLocationLabel")}
               maxLength={300}
+              multiline
+              scrollEnabled={false}
+              submitBehavior="blurAndSubmit"
               onChangeText={setLocation}
               placeholder={t("scheduleLocationLabel")}
               style={{

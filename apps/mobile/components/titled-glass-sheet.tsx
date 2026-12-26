@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,19 +35,18 @@ export function TitledGlassSheet({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // Measured: with large text a label takes two lines.
+  const [footerHeight, setFooterHeight] = useState(ROW_MIN_HEIGHT);
   const content = (
     <InkContext.Provider value={tint ? { ...BACKDROP_INK, sheetTint: tint } : PAGE_INK}>
       <SheetScaffold
         title={title}
         onClose={onClose}
-        footerHeight={
-          confirm
-            ? ROW_MIN_HEIGHT * (confirm.secondary ? 2 : 1) + (confirm.secondary ? space.sm : 0)
-            : 0
-        }
+        footerHeight={confirm ? footerHeight : 0}
         footer={
           confirm ? (
             <View
+              onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
               style={{
                 bottom: Math.max(space.lg, insets.bottom),
                 gap: space.sm,
@@ -64,6 +63,7 @@ export function TitledGlassSheet({
               />
               {confirm.secondary ? (
                 <ActionButton
+                  glass
                   label={confirm.secondary.label}
                   disabled={confirm.busy}
                   onPress={confirm.secondary.onPress}

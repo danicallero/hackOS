@@ -100,6 +100,17 @@ function TextAction({
   );
 }
 
+/** Apart, to take the sheet's ink and not that of the page under it. */
+function SavedNote() {
+  const { t } = useLocale();
+  const ink = useInk();
+  return (
+    <Text style={{ ...type.subhead, color: ink.secondaryLabel, paddingHorizontal: space.lg }}>
+      {t("savedMissingTranslations")}
+    </Text>
+  );
+}
+
 function OriginalText({ item }: { item: TargetText }) {
   const { t } = useLocale();
   const ink = useInk();
@@ -248,7 +259,6 @@ export function TranslationReviewSheet({
   onClose: () => void;
 }) {
   const { t } = useLocale();
-  const ink = useInk();
   const [requested] = useState(() =>
     texts.filter((text) => filledLanguages(text.values).length > 0),
   );
@@ -367,11 +377,7 @@ export function TranslationReviewSheet({
         };
   const content = (
     <>
-      {onSave ? (
-        <Text style={{ ...type.subhead, color: ink.secondaryLabel, paddingHorizontal: space.lg }}>
-          {t("savedMissingTranslations")}
-        </Text>
-      ) : null}
+      {onSave ? <SavedNote /> : null}
       {loadError ? (
         <RequestFeedback
           error={loadError}
