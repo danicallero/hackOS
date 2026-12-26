@@ -327,6 +327,8 @@
   "scheduleOptionsHeading": "Opciones",
   "scheduleDraftBadge": "Borrador",
   "helpDesk": "Ayuda",
+  "skip": "Saltar",
+  "saveChanges": "Guardar cambios",
   "judgingWish": "Cuándo presentar",
   "judgingWishAsked": "Hora que pedisteis",
   "judgingWishOpens": "Podréis elegir desde el {day} a las {time}.",

@@ -327,6 +327,8 @@
   "scheduleOptionsHeading": "Options",
   "scheduleDraftBadge": "Draft",
   "helpDesk": "Help desk",
+  "skip": "Skip",
+  "saveChanges": "Save changes",
   "judgingWish": "When to present",
   "judgingWishAsked": "Time you asked for",
   "judgingWishOpens": "You can choose from {day} at {time}.",

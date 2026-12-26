@@ -245,12 +245,15 @@ export function SocialLinksEditor({
   links,
   invalid,
   github,
+  maximum = SOCIALS_MAX,
   onChange,
 }: {
   links: NetworkingDraft["socials"];
   /** Rows whose address cannot be saved as it is. */
   invalid: string[];
   github?: GithubProps;
+  /** Stops offering another link; the ones already there stay. */
+  maximum?: number;
   onChange: (links: NetworkingDraft["socials"]) => void;
 }) {
   const { t } = useLocale();
@@ -346,7 +349,7 @@ export function SocialLinksEditor({
           <GithubRow github={github} rowStyle={rowStyle} />
         </>
       ) : null}
-      {links.length < SOCIALS_MAX ? (
+      {links.length < maximum ? (
         <>
           {links.length > 0 || github?.login || github?.configured ? (
             <Separator inset={PROFILE_ROW_INSET} />
