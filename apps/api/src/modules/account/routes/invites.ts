@@ -12,6 +12,7 @@ import { getEventName } from "../../../lib/event-info.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { languageSchema } from "../../../lib/language-schema.js";
 import { optionalPageQuery, pageClause } from "../../../lib/pagination.js";
+import { personNameSchema } from "../../../lib/person-name.js";
 import { keyByIp, rateLimitGuard } from "../../../lib/rate-limit.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import {
@@ -1058,8 +1059,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         body: z.object({
           token: z.string().min(1),
           email: z.string().email().optional(),
-          name: z.string().min(1).max(200),
-          surname: z.string().min(1).max(200),
+          name: personNameSchema,
+          surname: personNameSchema,
           password: z.string().min(8).max(128),
           language: languageSchema.optional(),
           foodIntolerances: z.array(z.number().int()).optional(),

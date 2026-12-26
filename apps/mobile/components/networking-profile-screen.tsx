@@ -1,7 +1,11 @@
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  initialWindowMetrics,
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -20,7 +24,7 @@ import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutor
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
+import { FILL } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -52,6 +56,7 @@ import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, pressed, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
@@ -78,6 +83,11 @@ export default function NetworkingProfileScreen() {
   const [previewing, setPreviewing] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // The profile page hides Android's status bar, and a modal's top inset then drops to 0.
+  const previewInsets =
+    process.env.EXPO_OS === "android"
+      ? { ...insets, top: Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0) }
+      : insets;
   const side = useSideInsets();
   const chromeTop = useCardChromeTop();
   const { t } = useLocale();
@@ -505,11 +515,20 @@ export default function NetworkingProfileScreen() {
     );
   }
 
+  const sharingState = t(profile?.directoryVisible ? "networkingShared" : "networkingNotShared");
   const shareBand = Math.max(space.lg, insets.bottom) + SHARE_PANEL_ROOM;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <RisingFormCard dirty={held} onClosed={leave}>
         <FormCard
+          action={
+            profile && draft
+              ? {
+                  label: t("networkingPreview"),
+                  onPress: () => setPreviewing(true),
+                }
+              : undefined
+          }
           ambient={
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <ActivityBackdrop dark type="workshop" vivid />
@@ -552,41 +571,12 @@ export default function NetworkingProfileScreen() {
                       paddingVertical: space.sm,
                     }}
                   >
-                    <TitleLine
-                      style={{ flex: 1 }}
-                      trailing={
-                        <PressableFeedback
-                          accessibilityRole="button"
-                          feedback="opacity"
-                          haptic="light"
-                          hitSlop={10}
-                          onPress={() => setPreviewing(true)}
-                          style={{
-                            justifyContent: "center",
-                            minHeight: 44,
-                            paddingHorizontal: space.xs,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              ...type.footnote,
-                              color: colors.onBackdrop,
-                              fontWeight: "600",
-                            }}
-                          >
-                            {t("networkingPreview")}
-                          </Text>
-                        </PressableFeedback>
-                      }
-                    >
-                      <Text style={{ ...type.body, color: colors.onBackdrop }}>
-                        {t("publicProfileVisible")}
-                      </Text>
+                    <View style={FILL}>
                       <Text
-                        accessibilityLiveRegion="polite"
-                        style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                        style={{ ...type.body, color: colors.onBackdrop }}
                       >
-                        {t(profile.directoryVisible ? "networkingShared" : "networkingNotShared")}
+                        {t("publicProfileVisible")}
                       </Text>
                       <PressableFeedback
                         accessibilityRole="button"
@@ -596,7 +586,13 @@ export default function NetworkingProfileScreen() {
                         style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
                       >
                         <Text
-                          style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}
+                          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                          style={{
+                            ...type.footnote,
+                            color: colors.onBackdrop,
+                            flexShrink: 1,
+                            fontWeight: "600",
+                          }}
                         >
                           {t("networkingShareMore")}
                         </Text>
@@ -607,9 +603,18 @@ export default function NetworkingProfileScreen() {
                           tintColor={colors.onBackdrop}
                         />
                       </PressableFeedback>
-                    </TitleLine>
+                    </View>
+                    {/* The switch says the same in its name. */}
+                    <Text
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                      style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                    >
+                      {sharingState}
+                    </Text>
                     <AppSwitch
-                      accessibilityLabel={t("publicProfileVisible")}
+                      accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
                       value={Boolean(draft.directoryVisible)}
                       disabled={uploading}
                       onValueChange={changeSharing}
@@ -687,12 +692,14 @@ export default function NetworkingProfileScreen() {
                 <InkContext.Provider value={PAGE_INK}>
                   {previewing && profile && draft ? (
                     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-                      <PersonProfileScreen
-                        preview={{
-                          person: scannedEntry(profile, draft),
-                          onClose: () => setPreviewing(false),
-                        }}
-                      />
+                      <SafeAreaInsetsContext.Provider value={previewInsets}>
+                        <PersonProfileScreen
+                          preview={{
+                            person: scannedEntry(profile, draft),
+                            onClose: () => setPreviewing(false),
+                          }}
+                        />
+                      </SafeAreaInsetsContext.Provider>
                       <View
                         pointerEvents="box-none"
                         style={{

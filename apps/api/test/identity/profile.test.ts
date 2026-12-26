@@ -2008,6 +2008,45 @@ describe("PATCH /api/me (H7)", () => {
     expect(res.json().language).toBe("gl");
   });
 
+  it("trims the ends of a name and refuses one of only spaces (H7)", async () => {
+    const a = await getApp();
+    const userId = await createUser();
+    const patch = (payload: object) =>
+      a.inject({ method: "PATCH", url: "/api/me", headers: asUser(userId), payload });
+    const saved = await patch({ name: "Ada ", surname: " Lovelace King" });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ name: "Ada", surname: "Lovelace King" });
+    expect((await patch({ name: "  " })).statusCode).toBe(400);
+  });
+
+  it("migration 0107 trims the names already saved and nothing else (H7)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { pool } = await import("../../src/db/pool.js");
+    const spaced = await createUser();
+    const inner = await createUser();
+    const noSurname = await createUser();
+    const rename = (id: number, name: string, surname: string | null) =>
+      pool.query("UPDATE users SET name = $2, surname = $3 WHERE id = $1", [id, name, surname]);
+    await rename(spaced, "Ada ", " Lovelace King");
+    await rename(inner, "Ada  Mary", "Lovelace");
+    await rename(noSurname, "Ada ", null);
+    await pool.query(
+      readFileSync(
+        new URL("../../db/migrations/0107_trim_person_names.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+    const { rows } = await pool.query(
+      "SELECT name, surname FROM users WHERE id = ANY($1::int[]) ORDER BY id",
+      [[spaced, inner, noSurname]],
+    );
+    expect(rows).toEqual([
+      { name: "Ada", surname: "Lovelace King" },
+      { name: "Ada  Mary", surname: "Lovelace" },
+      { name: "Ada", surname: null },
+    ]);
+  });
+
   it("staff can still edit food/shirt via PATCH /api/users/:id", async () => {
     const a = await getApp();
     const userId = await createUser();

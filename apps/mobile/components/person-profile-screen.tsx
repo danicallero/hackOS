@@ -339,7 +339,7 @@ export function PersonProfileScreen({
   }, [person]);
 
   const content = (
-    <View style={{ gap: space.lg, ...readable.content }}>
+    <View style={{ gap: space.xl, ...readable.content }}>
       {loadError && state.status === "ready" ? (
         <RequestFeedback error={loadError} onRetry={() => load()} />
       ) : null}
@@ -528,7 +528,14 @@ export function PersonProfileScreen({
 
           {person ? (
             <RevealView>
-              <View>
+              <View
+                style={{
+                  columnGap: space.xxl,
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                }}
+              >
                 {entry ? (
                   <QuietAction
                     label={t("diaryRemoveFromDiary")}

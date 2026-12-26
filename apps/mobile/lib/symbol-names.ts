@@ -123,6 +123,7 @@ export const ANDROID_SYMBOL_NAMES = {
   pencil: "edit",
   "square.and.pencil": "edit_square",
   textformat: "match_case",
+  "text.alignleft": "notes",
   person: "person",
   "person.2": "group",
   "person.3.sequence": "groups",
