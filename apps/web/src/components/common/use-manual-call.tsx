@@ -3,6 +3,7 @@
 // H30, H37
 
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { joinNames } from "@hackos/shared/intl";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ApiError } from "@/lib/api";
@@ -75,9 +76,7 @@ export function useManualCall(send: Send = entryAction) {
       onOpenChange={(next) => !next && settle(false)}
       title={t("teamRestingTitle", { team: asked.team })}
       description={t("teamRestingDescription", {
-        people: new Intl.ListFormat(language, { type: "conjunction" }).format(
-          asked.people.length > 0 ? asked.people : [asked.team],
-        ),
+        people: joinNames(language, asked.people.length > 0 ? asked.people : [asked.team]),
         count: asked.minutesLeft,
       })}
       cancelLabel={t("cancel")}

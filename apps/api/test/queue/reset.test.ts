@@ -34,6 +34,7 @@ beforeEach(async () => {
         SET handoff_buffer_minutes = 5,
             schedule_start_at = NULL,
             schedule_end_at = NULL,
+            wish_opens_at = NULL,
             pre_call_notification_eta_minutes = 10,
             called_too_long_threshold_minutes = 10
       WHERE id = 1`,
@@ -157,6 +158,7 @@ describe("POST /api/queue/admin/reset", () => {
     await pool.query(
       `UPDATE queue_settings
           SET handoff_buffer_minutes = 12,
+              wish_opens_at = now(),
               pre_call_notification_eta_minutes = 3,
               called_too_long_threshold_minutes = 20
         WHERE id = 1`,
@@ -246,6 +248,7 @@ describe("POST /api/queue/admin/reset", () => {
       handoff_buffer_minutes: 5,
       schedule_start_at: null,
       schedule_end_at: null,
+      wish_opens_at: null,
       pre_call_notification_eta_minutes: 10,
       called_too_long_threshold_minutes: 10,
     });

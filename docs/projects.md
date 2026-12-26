@@ -147,6 +147,36 @@ reconciliation remains supported.
 
 No project import capability or compatibility export remains.
 
+### When the team would like to present
+
+`repos.presentation_timing_preference` holds the wish (H20): `no_preference`, `early`,
+`middle` or `late`. People see hours, which the server works out on every read.
+`queue/wish-hours.ts` is the only place that decides them, and the draw aims at the same
+ones:
+
+| Question | Answer |
+|---|---|
+| Hours of a queue | from the start of the judging, the shared estimate (`queue-estimate.ts`, H39) for its teams, rooms, presentation and preparation, split in three |
+| Which teams count | every project in the challenge, drafts too while they can be submitted, because most teams submit at the end; afterwards only the submitted ones. A shared queue counts each once |
+| In several challenges | the hours are those of the first presentation, in thirds of the challenge that ends first. The team must have presented there by then, so they are true however long the others are |
+| Few teams | under an hour (`SHORT_QUEUE_MINUTES`) there are no hours: the page says by when they will have started. The wish can still be chosen, since more teams may enter |
+| More teams than fit | the hours go past the configured end, like the expected end of the queue |
+| No start time, or no challenge yet | only the names |
+
+They are rounded to five minutes and move as projects enter. What is stored does not.
+
+`queue_settings.wish_opens_at` is from when teams can choose (Event settings, Dates and
+times). Empty, from the creation of the project. Before it the page says when, the server
+answers 409 `judging_wish_not_open` and what was already chosen is kept. Staff are not
+held by it (H21). It must be before the start of the judging, wherever either is changed.
+
+Any member can change it until the project has a place in a queue, also after submitting
+and after editing closes, because the draw comes later. From then on it is shown without
+hours, since the team has its real position, and the server answers 409. Clearing the
+queue opens it again. It is a wish: the [draw](./queue-groups.md#the-draw) decides.
+
+Only the team and staff receive it (`judgingWish`), never the gallery.
+
 ## Teams, invitations and challenge intent
 
 `POST /api/me/projects` creates a draft (H19; allowed while the draft phase is

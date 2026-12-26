@@ -333,7 +333,9 @@ for (const tab of [
     if (tab === "dates") {
       await panel.getByRole("button", { name: "Project submissions close" }).click();
       await panel.getByText("Choose date and time", { exact: true }).click();
-      await expect(panel.locator("input[data-part=time]")).toHaveValue("09:00");
+      await expect(
+        panel.getByRole("textbox", { name: "Project submissions close, time" }),
+      ).toHaveValue("09:00");
     }
     if (tab === "notifications") {
       await panel
