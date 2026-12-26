@@ -33,6 +33,7 @@ import {
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/forms/questionnaire-builder";
+import { QUEUE_PROPERTIES } from "@/components/queue/queue-times";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -58,6 +59,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { PositionEditor } from "./position-editor";
+import { QueueChallenges, QueueTimes } from "./queue-times";
 import { WaitingCapacity } from "./waiting-capacity";
 
 /** The API lands anything past the end on the last place. */
@@ -375,20 +377,7 @@ export default function QueueDetailPage() {
         </PageSection>
 
         <div className="space-y-(--page-section-gap)">
-          <PageSection prominent title={t("challengesInThisQueue")}>
-            <ul className="divide-border divide-y">
-              {queue.challenges.map((challenge) => (
-                <li key={challenge.id} className="py-3 text-sm">
-                  <Link
-                    href={`/challenges/${challenge.id}`}
-                    className="block truncate hover:text-foreground hover:underline"
-                  >
-                    {challenge.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </PageSection>
+          {meta && <QueueChallenges challenges={meta.challenges} shared={shared} onSaved={load} />}
 
           <PageSection prominent title={t("rooms")}>
             <div className="space-y-2">
@@ -415,15 +404,13 @@ export default function QueueDetailPage() {
             </div>
           </PageSection>
           {meta && (
-            <WaitingCapacity
-              queue={meta}
-              canEditRooms={canAny(CAPABILITIES.QUEUE_ADMIN)}
-              onSave={saveCapacity}
-              onSaveRoom={saveRoomCapacity}
-            />
+            <>
+              <QueueTimes queue={meta} onSaved={load} />
+              <WaitingCapacity queue={meta} onSave={saveCapacity} onSaveRoom={saveRoomCapacity} />
+            </>
           )}
 
-          <PropertyList title={t("queueDetails")}>
+          <PropertyList title={t("queueDetails")} className={QUEUE_PROPERTIES}>
             <TextProperty
               label={t("queueName")}
               value={meta?.displayName ?? queue.group.display_name}

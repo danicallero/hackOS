@@ -32,6 +32,7 @@ import {
   requireRoomListAccess,
 } from "./contextual-access.js";
 import { listManageableQueueGroups } from "./group-merge.js";
+import { authorizeRoomCapacity } from "./groups.routes.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { scheduleTopUp } from "./pump.js";
 import { roomStates } from "./reads.js";
@@ -685,19 +686,25 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
   typed.patch(
     "/api/queue/rooms/:roomId/state",
     {
-      preHandler: requireCapability(CAPABILITIES.QUEUE_ADMIN),
-      config: { routeAccessPolicy: { kind: "capability", capability: CAPABILITIES.QUEUE_ADMIN } },
+      config: {
+        routeAccessPolicy: {
+          kind: "contextual",
+          policy: "room-capacity-manage",
+          resource: { source: "params", field: "roomId" },
+        },
+      },
       schema: {
         params: roomIdParam,
         body: roomQueueStateBody,
         summary: "Update room waiting quota",
         description:
-          "Sets how many called teams wait at this room's door. When several rooms serve its queue the value is only this room's, and `null` returns it to the queue's; a queue with a single room has one value, so it changes the queue's. Moving the room to another queue clears its own value. Refused with 409 while the room serves no queue. Judging pace is the track target, set on the track (H29, H46, H53).",
+          "Sets how many called teams wait at this room's door. When several rooms serve its queue the value is only this room's, and `null` returns it to the queue's; a queue with a single room has one value, so it changes the queue's. Moving the room to another queue clears its own value. Permitted for whoever may edit the queue it serves: a global queue/sponsor administrator or a representative of the queue's enterprise. Refused with 409 while the room serves no queue, or if it moves to another queue meanwhile. Judging pace is the track target, set on the track (H29, H46, H53).",
       },
     },
     async (req) => {
       const userId = actor(req.userId);
       const { roomId } = req.params;
+      const authorizedQueueId = await authorizeRoomCapacity(req, roomId);
       const after = await withTransaction(async (client) => {
         await lockRoomAndServingQueues(client, userId, roomId);
         const before = await roomWaitingCapacity(client, roomId);
@@ -708,6 +715,9 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           });
         }
         const { queue_group_id: queueGroupId } = before;
+        if (queueGroupId !== authorizedQueueId) {
+          throw new ConflictError("The room now serves another queue", { roomId });
+        }
         await setRoomWaitingCapacity(client, { roomId, queueGroupId }, req.body.maxInWaitingArea);
         const after = await roomWaitingCapacity(client, roomId);
         await audit(client, {
@@ -717,7 +727,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           action: "queue_state",
           before,
           after,
-          source: "admin",
+          ...auditRequest(req),
         });
         return { ...before, ...after };
       });

@@ -961,8 +961,8 @@ export async function roomPace(
     requestedChallengeId,
     fixtureMarker,
   );
-  const [inputs, estimates] = await Promise.all([
-    loadPaceInputs(pool, challengeIds, fixtureMarker),
+  const [pendingCount, estimates] = await Promise.all([
+    countPendingTeams(pool, challengeIds, fixtureMarker),
     readQueueEstimates(pool, [queueGroupId], startingEntryId),
   ]);
   const { queue, timing } = estimates.get(queueGroupId) as QueueEstimate;
@@ -971,7 +971,7 @@ export async function roomPace(
     ? Math.max(0, (new Date(settings.schedule_end_at).getTime() - now) / 60_000)
     : null;
   const pace = paceFigures(queue, {
-    pendingTeams: inputs.pendingCount,
+    pendingTeams: pendingCount,
     remainingMinutes,
     targetMinutes: timing.targetMinutes,
   });
@@ -981,19 +981,19 @@ export async function roomPace(
     desiredMinutesPerTeam: timing.targetMinutes,
     judgingClosesAt: settings.schedule_end_at,
     estimatedFinishAt:
-      inputs.pendingCount > 0 || queue.rooms.some((room) => room.team)
+      pendingCount > 0 || queue.rooms.some((room) => room.team)
         ? new Date(now + pace.requiredMinutes * 60000).toISOString()
         : null,
     exceedsJudgingClose: pace.insufficientTime,
     estimatedCycleMinutes: timing.estimatedCycleMinutes,
     preparationMinutes: queue.preparationMinutes,
-    configuredPreparationSeconds: inputs.configuredPreparationSeconds,
-    configuredPresentationSeconds: inputs.configuredPresentationSeconds,
+    configuredPreparationSeconds: Math.round(timing.configuredPreparationMinutes * 60),
+    configuredPresentationSeconds: Math.round(timing.targetMinutes * 60),
     timingSampleCount: timing.sampleCount,
     observedPresentationMinutes: timing.observedPresentationMinutes,
     observedPreparationMinutes: timing.observedPreparationMinutes,
     roomCount: roomsInUseCount(queue),
-    pendingCount: inputs.pendingCount,
+    pendingCount,
     remainingMinutes,
     ...pace,
     // H34, #203
@@ -1035,28 +1035,15 @@ async function loadRoomTrack(
   };
 }
 
-/** pendingCount counts distinct teams, not rows. */
-async function loadPaceInputs(db: Queryable, challengeIds: number[], fixtureMarker: boolean) {
-  const [pendingRes, challengeSettingsRes] = await Promise.all([
-    db.query<{ n: number }>(
-      `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
-        WHERE challenge_id = ANY($1) AND status IN ('waiting', 'called')
-          AND repo_id IN (SELECT pe.repo_id FROM project_eligibility pe JOIN repos project ON project.id=pe.repo_id WHERE project.is_test_account = $2 AND pe.eligible)`,
-      [challengeIds, fixtureMarker],
-    ),
-    // H32: same max-over-group rule as queue_group_timing.
-    db.query<{ preparation_seconds: number; presentation_seconds: number | null }>(
-      `SELECT COALESCE(max(preparation_seconds), 120)::int AS preparation_seconds,
-              min(target_seconds_per_team)::int AS presentation_seconds
-         FROM challenges WHERE id = ANY($1)`,
-      [challengeIds],
-    ),
-  ]);
-  return {
-    pendingCount: pendingRes.rows[0]?.n ?? 0,
-    configuredPreparationSeconds: challengeSettingsRes.rows[0]?.preparation_seconds ?? 120,
-    configuredPresentationSeconds: challengeSettingsRes.rows[0]?.presentation_seconds ?? null,
-  };
+/** Distinct teams, not rows. */
+async function countPendingTeams(db: Queryable, challengeIds: number[], fixtureMarker: boolean) {
+  const { rows } = await db.query<{ n: number }>(
+    `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
+      WHERE challenge_id = ANY($1) AND status IN ('waiting', 'called')
+        AND repo_id IN (SELECT pe.repo_id FROM project_eligibility pe JOIN repos project ON project.id=pe.repo_id WHERE project.is_test_account = $2 AND pe.eligible)`,
+    [challengeIds, fixtureMarker],
+  );
+  return rows[0]?.n ?? 0;
 }
 
 /** Canceled entries are excluded because they were never queued. */

@@ -15,6 +15,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
 let app: App;
@@ -74,6 +75,65 @@ async function completed(challenge: number, presentation = 12, preparation = 3, 
   );
   return entry;
 }
+
+describe("the configured times each screen shows (H39, H46)", () => {
+  async function shown(challengeId: number, roomId: number) {
+    const get = async (url: string) =>
+      (await app.inject({ method: "GET", url, headers: asUser(admin) })).json();
+    const { groups } = await get("/api/queue/groups");
+    const pace = await get(`/api/queue/rooms/${roomId}/pace`);
+    const challenge = await get(`/api/challenges/${challengeId}`);
+    return {
+      queue: groups.find((group: { challenges: Array<{ id: number }> }) =>
+        group.challenges.some(({ id }) => id === challengeId),
+      ),
+      desk: [pace.configuredPresentationSeconds, pace.configuredPreparationSeconds],
+      challenge: [challenge.presentation_seconds, challenge.preparation_seconds],
+    };
+  }
+
+  it("applies the defaults until a time is set, and never the measured one", async () => {
+    const s = await setup();
+    await completed(s.challenge, 12, 5);
+    const before = await shown(s.challenge, s.a);
+    expect(before.queue).toMatchObject({ presentationSeconds: 480, preparationSeconds: 120 });
+    expect(before.desk).toEqual([480, 120]);
+    expect(before.challenge).toEqual([480, 120]);
+
+    await target(s.challenge, admin, 450);
+    const after = await shown(s.challenge, s.a);
+    expect(after.queue).toMatchObject({ presentationSeconds: 450, preparationSeconds: 120 });
+    expect(after.desk).toEqual([450, 120]);
+    expect(after.challenge).toEqual([450, 120]);
+  });
+
+  it("applies the shortest presentation and the longest preparation of a shared queue", async () => {
+    const { challengeIds } = await createEnterpriseChallenges(3);
+    const [long, short, unset] = challengeIds as [number, number, number];
+    const room = await createRoom();
+    await mergeChallengesIntoOneGroup(challengeIds);
+    await assignChallengeToRoom(room, long);
+    const set = (id: number, presentation: number | null, preparation: number) =>
+      pool.query(
+        `UPDATE challenges SET target_seconds_per_team=$2,preparation_seconds=$3 WHERE id=$1`,
+        [id, presentation, preparation],
+      );
+    await set(long, 600, 60);
+    await set(short, 300, 180);
+    await set(unset, null, 90);
+
+    const { queue, desk, challenge } = await shown(long, room);
+    expect(queue).toMatchObject({ presentationSeconds: 300, preparationSeconds: 180 });
+    expect(queue.challenges).toMatchObject([
+      { id: long, presentationSeconds: 600, preparationSeconds: 60 },
+      { id: short, presentationSeconds: 300, preparationSeconds: 180 },
+      { id: unset, presentationSeconds: 300, preparationSeconds: 90 },
+    ]);
+    expect(desk).toEqual([300, 180]);
+    expect(challenge).toEqual([600, 60]);
+    expect((await shown(unset, room)).challenge).toEqual([300, 90]);
+  });
+});
 
 describe("track targets and learned cycles (H32,H38,H39)", () => {
   it("uses one track target for all rooms, editable before and during judging", async () => {

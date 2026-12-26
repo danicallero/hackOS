@@ -7,9 +7,10 @@ import {
 import type { Queryable } from "../../db/pool.js";
 import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
-/** What `queue_group_timing()` has learned (H32, H38), in minutes. */
+/** What `queue_group_timing()` applies and has learned (H32, H38), in minutes. */
 export interface QueueTiming {
   targetMinutes: number;
+  configuredPreparationMinutes: number;
   estimatedCycleMinutes: number;
   sampleCount: number;
   observedPresentationMinutes: number | null;
@@ -21,6 +22,7 @@ type RoomRow = EstimateRoom & { teamEntryId: number | null };
 type EstimateRow = {
   queue_group_id: number | null;
   target_minutes: string;
+  preparation_minutes: string;
   estimated_cycle_minutes: string;
   sample_count: string;
   observed_presentation_minutes: string | null;
@@ -38,6 +40,7 @@ const minutesUntil = (at: Date | null) =>
 function estimateOf(row: EstimateRow, startingEntryId: number | undefined) {
   const timing: QueueTiming = {
     targetMinutes: Number(row.target_minutes),
+    configuredPreparationMinutes: Number(row.preparation_minutes),
     estimatedCycleMinutes: Number(row.estimated_cycle_minutes),
     sampleCount: Number(row.sample_count),
     observedPresentationMinutes: nullableNumber(row.observed_presentation_minutes),

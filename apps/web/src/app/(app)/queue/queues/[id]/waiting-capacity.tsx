@@ -3,18 +3,17 @@
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { PageSection } from "@/components/common/page-section";
 import { NumberProperty, PropertyList } from "@/components/common/property-list";
+import { QUEUE_PROPERTIES } from "@/components/queue/queue-times";
 import { useLocale } from "@/lib/i18n";
 import type { QueueGroup } from "@/lib/queue";
 
 /** H29, H46: a room left empty follows the queue. */
 export function WaitingCapacity({
   queue,
-  canEditRooms,
   onSave,
   onSaveRoom,
 }: {
   queue: QueueGroup;
-  canEditRooms: boolean;
   onSave: (capacity: number) => Promise<unknown>;
   onSaveRoom: (roomId: number, capacity: number | null) => Promise<unknown>;
 }) {
@@ -24,7 +23,7 @@ export function WaitingCapacity({
   const rooms = queue.rooms.length > 1 ? queue.rooms : [];
   return (
     <PageSection prominent title={title}>
-      <PropertyList title={title} fold={false}>
+      <PropertyList title={title} fold={false} className={QUEUE_PROPERTIES}>
         <NumberProperty
           label={t("waitingCapacityDefault")}
           hint={t("hintWaitingCapacity")}
@@ -40,7 +39,6 @@ export function WaitingCapacity({
             value={room.maxInWaitingArea}
             min={0}
             emptyLabel={t("waitingCapacityFromQueue", { capacity: String(queue.maxInWaitingArea) })}
-            disabled={!canEditRooms}
             onSave={(capacity) => onSaveRoom(room.id, capacity)}
           />
         ))}

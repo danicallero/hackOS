@@ -18,7 +18,11 @@ async function openQueue(page: Page, language: "en" | "es" | "gl") {
     enterpriseLogoNegativeUrl: null,
     displayName: "Smart harbour",
     maxInWaitingArea: 2,
-    challenges: [{ id: 1, title: "Smart harbour" }],
+    presentationSeconds: 450,
+    preparationSeconds: 120,
+    challenges: [
+      { id: 1, title: "Smart harbour", presentationSeconds: 450, preparationSeconds: 120 },
+    ],
     rooms: [...own].map(([id, maxInWaitingArea]) => ({ id, name: `Room ${id}`, maxInWaitingArea })),
     criteria: null,
     teams: 0,
@@ -90,22 +94,24 @@ test("a room gets its own waiting capacity and goes back to the queue's", async 
 });
 
 for (const language of ["en", "es", "gl"] as const) {
-  test(`the queue page's columns and capacity rows stay level, ${language}`, async ({ page }) => {
+  test(`the queue page's columns, times and capacity rows stay level, ${language}`, async ({
+    page,
+  }) => {
     await openQueue(page, language);
     await page.evaluate(() => document.fonts.ready);
     const headings = page.locator("main h2");
-    const editors = page.locator("main dl").first().locator("dd");
+    const lists = page.locator("main section dl");
+    await expect(lists).toHaveCount(3);
+    const editors = lists.locator("dd");
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       const top = async (index: number) => (await headings.nth(index).boundingBox())!.y;
       expect(Math.abs((await top(0)) - (await top(1))), `${width} px`).toBeLessThanOrEqual(1);
 
       const middles = () =>
-        page
-          .locator("main dl")
-          .first()
-          .evaluate((list) =>
-            [...list.children].map((row) => {
+        lists.evaluateAll((all) =>
+          all.flatMap((list) =>
+            [...list.querySelectorAll("dt")].map((name) => {
               const line = (element: Element) => {
                 const text = document.createRange();
                 text.selectNodeContents(element);
@@ -113,10 +119,11 @@ for (const language of ["en", "es", "gl"] as const) {
                 return box.top + box.height / 2;
               };
               return Math.abs(
-                line(row.querySelector("dt")!) - line(row.querySelector("dd button span")!),
+                line(name) - line(name.nextElementSibling!.querySelector("button span")!),
               );
             }),
-          );
+          ),
+        );
       for (const distance of await middles()) expect(distance).toBeLessThanOrEqual(2);
       const lefts = await editors.evaluateAll((cells) =>
         cells.map((cell) => Math.round(cell.getBoundingClientRect().left)),

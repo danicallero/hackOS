@@ -24,6 +24,7 @@ export function rsvpSaveErrorKey(err: unknown) {
 export function useRsvps(userId: number | null) {
   const { data, error, reload, mutate } = useServerResource(rsvpsKey(userId), fetchRsvps, {
     enabled: userId !== null,
+    namedByAccount: true,
   });
 
   const save = useCallback(

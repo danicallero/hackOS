@@ -26,6 +26,7 @@ import { workspaceAccess } from "@/lib/judging-workspace";
 import type {
   ChallengeProgress,
   QueueEntry,
+  QueueGroup,
   QueueSearchResult,
   Room,
   RoomPace,
@@ -162,6 +163,25 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       identityKey: me?.id ?? null,
     },
   );
+
+  const managesAllQueues = canAdmin || can(CAPABILITIES.SPONSORS_MANAGE);
+  const isRep = Boolean(me?.isSponsorRep) && !managesAllQueues;
+  // A representative may also judge for another company, whose rooms the API refuses them.
+  const ownQueues = useLiveQuery<QueueGroup[]>(
+    () => api.listQueueGroups(),
+    source.queueScope,
+    [EVENTS.QUEUE_ROOM_CHANGED],
+    {
+      enabled: canUse && isRep && !demo,
+      resourceKey: [cacheScope, "own-queues"],
+      identityKey: me?.id ?? null,
+    },
+  );
+  const roomQueueId = roomView.data?.challenge?.queue_group_id ?? null;
+  const canEditCapacity =
+    roomQueueId !== null &&
+    (managesAllQueues ||
+      (isRep && (demo || Boolean(ownQueues.data?.some((queue) => queue.id === roomQueueId)))));
 
   const activeChallenge = useMemo(
     () => challenges.find((c) => c.id === effectiveChallengeId) ?? null,
@@ -584,7 +604,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                     )
                   }
                   onSaveQuota={
-                    canAdmin && activeRoomId
+                    canEditCapacity && activeRoomId
                       ? (quota) =>
                           mutate(
                             "room-capacity",
