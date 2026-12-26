@@ -10,13 +10,14 @@ import { hasNativeScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import { useBarInSideColumn } from "@/lib/side-region";
-import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, SCREEN_TITLE_CENTER, space, type } from "@/theme";
+import { useBarTop, useSideInsets, useWindowControlsRoom } from "@/lib/vertical-bar-edge";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER, colors, SCREEN_TITLE_CENTER, space, type } from "@/theme";
+import type { ReadingColumn } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
 /** How far below its place the bar title starts: it rises this much over the scroll that hands over. */
 const RISE = 16;
-const ROW_HEIGHT = 44;
+export const BAR_ROW_HEIGHT = 44;
 
 /** The bar's leading corner where a back circle stands: its inset, 44 pt and a gap. */
 const BACK_ROOM = 84;
@@ -56,6 +57,7 @@ export function useNameReveal(barCentreY: number) {
   const scrollY = useSharedValue(0);
   const ref = useRef<Text & View>(null);
   const [shown, setShown] = useState(false);
+  const [covered, setCovered] = useState(false);
   const update = useCallback(
     (offset: number) => {
       scrollY.value = offset;
@@ -63,11 +65,12 @@ export function useNameReveal(barCentreY: number) {
         const next = nameReveal(y + height / 2, height, barCentreY);
         progress.value = next;
         setShown(next > 0);
+        setCovered(next === 1);
       });
     },
     [progress, scrollY, barCentreY],
   );
-  return { progress, scrollY, ref, update, shown };
+  return { progress, scrollY, ref, update, shown, covered };
 }
 
 interface BarTitlePlace {
@@ -81,15 +84,18 @@ interface BarTitlePlace {
  * The top of the bar title's row. Beside a side column, `besideBarItems` puts it on the line of the
  * buttons iOS leaves in the bar (a text button, a custom view); with none left it stays at the top.
  */
-function useBarTitleTop({ besideBarItems = false, floatingBack = false }: BarTitlePlace) {
+export function useBarTitleTop({
+  besideBarItems = false,
+  floatingBack = false,
+}: BarTitlePlace = {}) {
   const barTop = useBarTop();
   const barInColumn = useBarInSideColumn();
-  if (barInColumn && besideBarItems) return SCREEN_TITLE_CENTER - ROW_HEIGHT / 2;
-  return floatingBack ? barTop : barTop + (nativeBarHeight() - ROW_HEIGHT) / 2;
+  if (barInColumn && besideBarItems) return SCREEN_TITLE_CENTER - BAR_ROW_HEIGHT / 2;
+  return floatingBack ? barTop : barTop + (nativeBarHeight() - BAR_ROW_HEIGHT) / 2;
 }
 
 export function useBarCentreY(place: BarTitlePlace = {}) {
-  return useBarTitleTop(place) + ROW_HEIGHT / 2;
+  return useBarTitleTop(place) + BAR_ROW_HEIGHT / 2;
 }
 
 const NO_INSETS = { left: 0, right: 0 };
@@ -138,10 +144,26 @@ export function ScrollBarTitle({
   nativeEdge = hasNativeScrollEdge(),
   floatingBack = false,
   besideBarItems = false,
+  column,
+  back = false,
+  solid = false,
+  announced = true,
+  besideList = false,
 }: {
   title?: string;
   subtitle?: string;
+  /** What the bar's own buttons take from the page's edge, past its gutter with a `column`. */
   end: number;
+  /** The title starts on the line of the page's rows, unless something of the bar stands there. */
+  column?: ReadingColumn;
+  /** With a `column`: the bar has a back circle at its leading edge. */
+  back?: boolean;
+  /** The page stops under the bar, so nothing passes behind it to soften. */
+  solid?: boolean;
+  /** False while the page's own title is still the one a screen reader finds. */
+  announced?: boolean;
+  /** The page is what a list opened, on its right: the window's leading edge is the list's. */
+  besideList?: boolean;
   backdrop: ReactNode;
   /** The wash that scrolls with the content, and the offset it scrolls by. */
   hero?: ReactNode;
@@ -160,9 +182,11 @@ export function ScrollBarTitle({
     padded ? NO_INSETS : side,
     barInColumn && !floatingBack,
   );
-  const bleed = padded ? side : NO_INSETS;
+  const bleed = padded ? { left: besideList ? 0 : side.left, right: side.right } : NO_INSETS;
+  const controlsRoom = useWindowControlsRoom();
+  const windowControls = besideList ? 0 : controlsRoom;
   const reduceMotion = useReducedMotion();
-  const height = top + ROW_HEIGHT + space.xxl;
+  const height = top + BAR_ROW_HEIGHT + space.xxl;
   const band = useAnimatedStyle(() => ({ opacity: progress.value }));
   const name = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -172,9 +196,31 @@ export function ScrollBarTitle({
   // the sharp one as it rises (Android has no blur: opacity and rise only).
   const diffuse = useAnimatedStyle(() => ({ opacity: 4 * progress.value * (1 - progress.value) }));
   const android = process.env.EXPO_OS === "android";
+  const row = {
+    height: BAR_ROW_HEIGHT,
+    justifyContent: "center",
+    left: column ? 0 : left,
+    position: "absolute",
+    right: column ? 0 : right,
+    top,
+    zIndex: zIndex.bandContent,
+  } as const;
+  const taken = windowControls + (back && !barInColumn ? BACK_ROOM : 0);
+  const line = column
+    ? [
+        column.content,
+        {
+          paddingLeft: column.content.paddingHorizontal + Math.max(0, taken - column.lead),
+          paddingRight:
+            column.content.paddingHorizontal +
+            Math.max(0, end + column.content.paddingHorizontal - column.lead),
+        },
+      ]
+    : null;
+  const font = { ...(subtitle ? type.subhead : type.body), fontWeight: "600" } as const;
   return (
     <>
-      {android ? (
+      {solid ? null : android ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -184,7 +230,7 @@ export function ScrollBarTitle({
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
-      ) : barInColumn ? (
+      ) : barInColumn || (besideList && backdrop) ? (
         <View
           pointerEvents="none"
           style={{
@@ -209,69 +255,54 @@ export function ScrollBarTitle({
       )}
       {title ? (
         <Animated.View
+          accessibilityElementsHidden={!announced}
+          importantForAccessibility={announced ? "auto" : "no-hide-descendants"}
           pointerEvents="none"
-          style={[
-            {
-              height: ROW_HEIGHT,
-              justifyContent: "center",
-              left,
-              position: "absolute",
-              right,
-              top,
-              zIndex: zIndex.bandContent,
-            },
-            name,
-          ]}
+          style={[row, name]}
         >
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{
-              ...(subtitle ? type.subhead : type.body),
-              color: colors.label,
-              fontWeight: "600",
-            }}
-          >
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text numberOfLines={1} style={{ ...type.caption, color: colors.label }}>
-              {subtitle}
+          <View style={line}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={{ ...font, color: colors.label }}
+              testID="bar-title"
+            >
+              {title}
             </Text>
-          ) : null}
+            {subtitle ? (
+              <Text
+                maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                numberOfLines={1}
+                style={{ ...type.caption, color: colors.label }}
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
         </Animated.View>
       ) : null}
       {!title || android || reduceMotion ? null : (
         <Animated.View
           pointerEvents="none"
-          style={[
-            {
-              height: ROW_HEIGHT,
-              justifyContent: "center",
-              left,
-              position: "absolute",
-              right,
-              top,
-              transform: [{ translateY: 0 }],
-              zIndex: zIndex.bandContent,
-            },
-            diffuse,
-          ]}
+          style={[row, { transform: [{ translateY: 0 }] }, diffuse]}
         >
-          <Text
-            accessibilityElementsHidden
-            numberOfLines={1}
-            style={{
-              ...(subtitle ? type.subhead : type.body),
-              color: "transparent",
-              fontWeight: "600",
-              textShadowColor: colors.label,
-              textShadowOffset: { height: 0, width: 0 },
-              textShadowRadius: DIFFUSE_BLUR,
-            }}
-          >
-            {title}
-          </Text>
+          <View style={line}>
+            <Text
+              accessibilityElementsHidden
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={{
+                ...font,
+                color: "transparent",
+                textShadowColor: colors.label,
+                textShadowOffset: { height: 0, width: 0 },
+                textShadowRadius: DIFFUSE_BLUR,
+              }}
+            >
+              {title}
+            </Text>
+          </View>
         </Animated.View>
       )}
     </>

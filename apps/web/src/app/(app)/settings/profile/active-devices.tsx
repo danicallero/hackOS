@@ -97,7 +97,7 @@ export function ActiveDevices() {
 
   async function revoke(revocation: Revocation, withPassword?: string) {
     if (withPassword === "") {
-      setPasswordError(t("accountRemovalPasswordRequired"));
+      setPasswordError(t("currentPasswordRequired"));
       return;
     }
     setBusy(true);
@@ -114,9 +114,9 @@ export function ActiveDevices() {
       if (reason === "session_revoke_reauthentication_required") {
         setReauth(revocation);
         setReauthOpen(true);
-        if (withPassword !== undefined) setPasswordError(t("accountRemovalPasswordRequired"));
+        if (withPassword !== undefined) setPasswordError(t("currentPasswordRequired"));
       } else if (reason === "session_revoke_reauthentication_invalid") {
-        setPasswordError(t("accountRemovalPasswordInvalid"));
+        setPasswordError(t("currentPasswordIncorrect"));
       } else {
         closeReauth();
         toast.error(failureReason(error, t), t("couldNotSignOutDevice"));

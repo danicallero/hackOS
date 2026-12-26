@@ -482,7 +482,7 @@ export interface DeadlineLiveProps {
   phase: DeadlineLivePhase;
   /** ISO start of the hacking window (progress bar start), or null when unset. */
   startsAt: string | null;
-  /** ISO submission deadline (`event_config.hacking_ends_at`); devices tick the countdown. */
+  /** ISO submission deadline (the edition's `hacking_ends_at`); devices tick the countdown. */
   endsAt: string;
   /**
    * The participant's hackOS project status: `submitted` when every project

@@ -53,6 +53,13 @@ final class SystemTabBarView: ExpoView, UITabBarDelegate {
     ])
   }
 
+  /// The bar's frame spans the window, wider than its glass: beside it the page takes the touch.
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    let glass = glassFrame().offsetBy(dx: tabBar.frame.minX, dy: tabBar.frame.minY)
+    guard glass.insetBy(dx: -4, dy: -4).contains(point) else { return nil }
+    return super.hitTest(point, with: event)
+  }
+
   private func glassFrame() -> CGRect {
     let platter = tabBar.subviews.first { String(describing: type(of: $0)).contains("Platter") }
     return platter?.frame

@@ -27,7 +27,6 @@ export function useNavVisibility() {
       // True while `me` loads so the sidebar does not flash empty.
       hasProject: me ? me.hasProject || me.canCreateProject : true,
       hasGallery,
-      hasQueueItems: me ? me.hasQueueItems : true,
       hasStatisticsPanels: me ? me.hasStatisticsPanels : true,
     });
 }

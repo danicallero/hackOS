@@ -6,7 +6,6 @@ import { clientHeaders } from "./client-build";
 import { editionHeaders } from "./edition";
 import { API_URL, onApiUrlChange } from "./env";
 
-export type ServerEventResyncReason = ResyncReason;
 export type ServerEventResyncContext = {
   reason: ResyncReason;
   path: string;

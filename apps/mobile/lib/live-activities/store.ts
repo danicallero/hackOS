@@ -54,7 +54,8 @@ export async function readLiveActivityState(): Promise<LiveActivityState> {
   try {
     const raw = await SecureStore.getItemAsync(STORAGE_KEY, OPTIONS);
     cache = raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<LiveActivityState>) } : { ...EMPTY };
-  } catch {
+  } catch (error) {
+    console.warn("Could not read the Live Activities state", error);
     cache = { ...EMPTY };
   }
   return cache;

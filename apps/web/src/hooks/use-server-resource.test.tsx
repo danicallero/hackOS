@@ -8,8 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ api: { get: vi.fn() } }));
 
 import { api } from "@/lib/api";
-import { resetServerStateForTests, setServerStateIdentity } from "@/lib/server-state";
+import {
+  resetServerStateForTests,
+  setServerStateIdentity,
+  setServerStateLanguage,
+} from "@/lib/server-state";
 import { useFoodIntolerances } from "./use-food-intolerances";
+import { useServerResource } from "./use-server-resource";
 import { useShirtSizes } from "./use-shirt-sizes";
 
 describe("dictionary hooks on server-state (#1003)", () => {
@@ -70,4 +75,31 @@ describe("dictionary hooks on server-state (#1003)", () => {
     expect(api.get).toHaveBeenCalledTimes(4);
     expect(shirts.sizes).toEqual(["XL"]);
   });
+});
+
+it("reads again what the API names in the account's language, with the old names on screen (H50)", async () => {
+  resetServerStateForTests();
+  setServerStateIdentity(1);
+  setServerStateLanguage("es");
+  const root = createRoot(document.createElement("div"));
+  let named: string | null = null;
+  const readNamed = vi.fn(async () => "Taller");
+  const readPlain = vi.fn(async () => "M");
+  function Probe() {
+    named = useServerResource(["named"], readNamed, { namedByAccount: true }).data;
+    useServerResource(["plain"], readPlain);
+    return null;
+  }
+  await act(async () => root.render(<Probe />));
+  await act(async () => setServerStateLanguage("es"));
+  expect(readNamed).toHaveBeenCalledTimes(1);
+
+  let answer: (name: string) => void = () => undefined;
+  readNamed.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  await act(async () => setServerStateLanguage("en"));
+  expect(named).toBe("Taller");
+  await act(async () => answer("Workshop"));
+  expect(named).toBe("Workshop");
+  expect(readPlain).toHaveBeenCalledTimes(1);
+  act(() => root.unmount());
 });

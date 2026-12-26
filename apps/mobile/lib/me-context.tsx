@@ -28,6 +28,7 @@ import {
   subscribeToServerEvent,
 } from "./server-events";
 import { registerSignOutListener } from "./sign-out-events";
+import { toError } from "./to-error";
 import type { Me } from "./types";
 import { useMe } from "./use-me";
 
@@ -78,7 +79,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
           return response.editions;
         })
         .catch((cause) => {
-          setEditionsError(cause instanceof Error ? cause : new Error(String(cause)));
+          setEditionsError(toError(cause));
           return null;
         }),
     [],

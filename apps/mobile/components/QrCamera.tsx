@@ -1,7 +1,7 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -31,11 +31,12 @@ import { advanceQrScanCandidate, type QrScanCandidate } from "@/lib/qr-scan-stab
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { scannerCameraControls } from "@/lib/scanner-camera-controls";
 import { useSideRegion } from "@/lib/side-region";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { type OperatorLayout, scanFrameSize } from "@/theme/layout-screens";
+import { scanFrameSize } from "@/theme/layout-screens";
 import { type, zIndex } from "@/theme/tokens";
 
 export function QrCamera({
@@ -46,13 +47,9 @@ export function QrCamera({
   autoStartNfc = false,
   nfcSessionKey = 0,
   requestCameraOnFocus = true,
-  nfcFirst = false,
   hideNfc = false,
   onOpenPeople,
-  surfaceHeader,
-  surfaceError,
-  onDismissSurfaceError,
-  surfaceTopInset,
+  surface,
 }: {
   onValue: (value: string) => void;
   onClose?: () => void;
@@ -61,14 +58,15 @@ export function QrCamera({
   autoStartNfc?: boolean;
   nfcSessionKey?: number;
   requestCameraOnFocus?: boolean;
-  nfcFirst?: boolean;
   hideNfc?: boolean;
   onOpenPeople?: () => void;
-  surfaceHeader?: (layout: OperatorLayout) => ReactNode;
-  surfaceError?: string | null;
-  onDismissSurfaceError?: () => void;
-  surfaceTopInset?: number;
+  /** A page of its own that reads tags first and opens the camera over itself. */
+  surface?: Pick<
+    ComponentProps<typeof NfcScannerSurface>,
+    "barEnd" | "column" | "error" | "header" | "onDismissError" | "title"
+  >;
 }) {
+  const nfcFirst = surface !== undefined;
   const shouldAutoStartNfc = autoStartNfc || (nfcFirst && Platform.OS === "android");
   const nfcSupportStatus = useNfcSupportStatus();
   const nfcSupported = !hideNfc && nfcSupportStatus === "supported";
@@ -109,12 +107,9 @@ export function QrCamera({
     : undefined;
   return (
     <>
-      {nfcFirst ? (
+      {surface ? (
         <NfcScannerSurface
-          header={surfaceHeader}
-          error={surfaceError}
-          onDismissError={onDismissSurfaceError}
-          topInset={surfaceTopInset}
+          {...surface}
           onOpenPeople={onOpenPeople}
           onValue={onValue}
           onNfc={openNfc}
@@ -229,7 +224,7 @@ function CameraPreview({
     setPermissionError(null);
     void Promise.resolve(requestPermission()).catch((cause) => {
       permissionRequestStarted.current = false;
-      setPermissionError(cause instanceof Error ? cause : new Error(String(cause)));
+      setPermissionError(toError(cause));
     });
   }, [requestPermission]);
   const frameSize = scanFrameSize(width, height);
@@ -407,9 +402,7 @@ function CameraPreview({
             variant={canAskAgain ? "plain" : "filled"}
             label={t("mobileSurfaceOpenSettings")}
             onPress={() =>
-              void Linking.openSettings().catch((cause) =>
-                setPermissionError(cause instanceof Error ? cause : new Error(String(cause))),
-              )
+              void Linking.openSettings().catch((cause) => setPermissionError(toError(cause)))
             }
             style={PERMISSION_ACTION}
           />

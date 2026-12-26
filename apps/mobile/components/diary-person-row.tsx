@@ -156,6 +156,7 @@ export function DiaryPersonRow({
           </PressableFeedback>
         ) : null}
         <MenuView
+          accessibilityLabel={`${t("diaryEntryOptions")}, ${name}`}
           shouldOpenOnLongPress={false}
           actions={[
             ...(onEditNote

@@ -14,6 +14,7 @@ import { useMeContext } from "@/lib/me-context";
 import { fetchMyScanStats, type MyScanStats } from "@/lib/scan-log";
 import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
 import { canViewEventStatistics, canViewStaffStatistics } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { colors } from "@/theme/colors";
 
@@ -41,7 +42,7 @@ export default function StatisticsScreen() {
     try {
       setEventStats(await fetchEventStats());
     } catch (cause) {
-      setEventError(cause instanceof Error ? cause : new Error());
+      setEventError(toError(cause));
     }
   }, [canViewEvent]);
 
@@ -56,7 +57,7 @@ export default function StatisticsScreen() {
     try {
       setMyStats(await fetchMyScanStats());
     } catch (cause) {
-      setStatsError(cause instanceof Error ? cause : new Error());
+      setStatsError(toError(cause));
     } finally {
       setStatsLoading(false);
     }
@@ -69,8 +70,6 @@ export default function StatisticsScreen() {
     }, [loadStats, loadEventStats]),
   );
 
-  // No connection yet when this screen first loaded — keep checking instead
-  // of leaving the error on screen until the user manually retries.
   useRetryOnReconnect(statsError !== null, loadStats);
   useRetryOnReconnect(eventError !== null, loadEventStats);
 
@@ -84,7 +83,6 @@ export default function StatisticsScreen() {
       wash="activity"
       symbol="chart.bar.xaxis"
       title={t("accountStatistics")}
-      lead={t("statisticsOverviewDescription")}
       refreshControl={me && canViewStats ? refreshControl : undefined}
     >
       {children}

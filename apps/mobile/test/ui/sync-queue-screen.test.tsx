@@ -6,16 +6,29 @@ const mockAlert = jest.fn();
 const mockListPeople = jest.fn();
 let mockSync: Record<string, unknown> = {};
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
+  useNavigation: () => ({ getState: () => undefined, setOptions: jest.fn() }),
+  useRoute: () => ({ key: "page" }),
+  useScrollToTop: () => {},
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock("@/components/glass-view", () => ({
+  ...jest.requireActual("@/components/glass-view"),
+  isRealLiquidGlassAvailable: () => false,
+}));
 jest.mock("@/lib/api", () => ({ CLOCK_SKEW_TOLERANCE_MS: 60_000 }));
 jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/api-error-reason", () => ({
   scanFailureText: (reason: string) => `reason:${reason}`,
   errorText: () => "error",
 }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  ...jest.requireActual("@/lib/router-tabs-inset"),
+  useRouterTabBarBottomInset: () => 0,
+}));
 jest.mock("@/lib/use-true-top-scroll", () => ({ useTrueTopScroll: () => ({ scrollProps: {} }) }));
 jest.mock("@/lib/use-queue-haptics", () => ({ useQueueTransitionHaptics: jest.fn() }));
 jest.mock("@/lib/scanner-db", () => ({

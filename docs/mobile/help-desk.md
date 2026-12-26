@@ -134,7 +134,9 @@ renders as an accent pill.
 Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
-switch on, and the screen mirrors it; unpublishing leaves sharing as is); one
+switch on, and the screen mirrors it; unpublishing leaves sharing as is). It also sets
+`published` on `/api/me/mentor-profile` (`lib/mentor-profile.ts`), as the web does: the onboarding's
+mentor step is done only with that one. Then one
 "Request alerts" select (H66) over the stored pair, shown when there is more than one
 option: every challenge (`ownChallengesOnly` off, `challengeIds` cleared), only the
 company's challenges (representatives only: `ownChallengesOnly` on, the stored list
@@ -157,7 +159,8 @@ hour, and touching a stretch opens it; the sheet sets one stretch by clock
 named beside it), with Remove for a saved one. There is no dragging. Nobody can
 be available before the hacking time (checked on the client and by the API). Saves
 are optimistic (controls never disable or fade while one is in flight, so toggles
-do not flicker); the server's last answer replaces the guess.
+do not flicker) and go out one after another (`lib/use-optimistic-writes.ts`): a refused
+change takes back only itself.
 
 ## Support team directory (H63)
 
@@ -192,7 +195,7 @@ full-height bar is an hour inside the event with nobody, and a line marks now.
 
 ## Native chrome and building blocks
 
-The tab root uses the shared fixed title (`fixedScrollHeaderOptions`, [shell](./shell.md)); pushed pages and sheets retain their native titles. Every help desk page and sheet uses one header
+`HelpPage` is a [`TitledPage`](./ui.md#page-titles), on the tab root and on pushed pages; sheets retain their native titles. Every help desk page and sheet uses one header
 configuration, the People/Account one: a transparent native header with the
 soft scroll-edge effect, no `headerStyle` color and no custom blur, with the
 `ScrollView` as the screen's direct child. Sheets (`new-request`,

@@ -584,6 +584,9 @@ function RouterTabsContent({
 
   return (
     <View
+      // H55: the bar is narrower than the window, and the page beside it still takes touches.
+      pointerEvents="box-none"
+      testID={`${testID}-horizontal`}
       style={{
         backgroundColor: theme.transparent,
         bottom: 0,
@@ -604,6 +607,7 @@ function RouterTabsContent({
         <GestureDetector gesture={nativeGesture}>
           <View
             collapsable={false}
+            pointerEvents="box-none"
             style={{ flex: 1, height: tabBarHeight }}
             testID={`${testID}-direct-group`}
           >

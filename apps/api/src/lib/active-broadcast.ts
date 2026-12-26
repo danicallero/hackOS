@@ -25,7 +25,7 @@ export async function broadcastForActiveUser<T>(
     const { rows } = await client.query<{ id: number; is_test_account: boolean }>(
       `SELECT id, is_test_account
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = $1 AND account_state = 'active'
         FOR SHARE`,
       [userId],
     );
@@ -49,7 +49,7 @@ export async function broadcastForActiveUsers<T>(
     const { rows } = await client.query<{ id: number; is_test_account: boolean }>(
       `SELECT id, is_test_account
          FROM users
-        WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
+        WHERE id = ANY($1::int[]) AND account_state = 'active'
         ORDER BY id
         FOR SHARE`,
       [ids],

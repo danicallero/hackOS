@@ -31,7 +31,7 @@ export function FullPageError({
           {onRetry && <RetryButton variant="default" onRetry={onRetry} />}
           <LinkButton variant={onRetry ? "outline" : "default"} href="/">
             <ArrowLeftIcon aria-hidden="true" />
-            {t("backToHome")}
+            {t("backHome")}
           </LinkButton>
         </StateColumn>
       </main>

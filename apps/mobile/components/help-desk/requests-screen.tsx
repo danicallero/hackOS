@@ -13,12 +13,12 @@ import { OptionRow, SwitchRow } from "@/components/schedule-form-parts";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import {
   filterRequests,
   type HelpChallenge,
   type HelpRequest,
   type HelpTopic,
-  helpMutation,
   type RequestFilters,
   sortRequests,
   validHelpRequest,
@@ -137,7 +137,7 @@ export function HelpRequestList({
           <EmptyState
             icon="hand.raised"
             art="help"
-            title={t("helpNoRequests")}
+            title={t("helpDeskNoRequests")}
             action={own && onRequest ? { label: t("helpRequest"), onPress: onRequest } : undefined}
           />
         )
@@ -240,7 +240,7 @@ export function NewHelpRequestScreen() {
     setBusy(true);
     try {
       if (edit) {
-        await helpMutation<HelpRequest>(
+        await apiMutation<HelpRequest>(
           `/api/helpdesk/requests/${encodeURIComponent(edit)}`,
           {
             description: description.trim(),
@@ -255,7 +255,7 @@ export function NewHelpRequestScreen() {
         setCreated(Number(edit));
         return;
       }
-      const request = await helpMutation<HelpRequest>("/api/helpdesk/requests", {
+      const request = await apiMutation<HelpRequest>("/api/helpdesk/requests", {
         description: description.trim(),
         location: location.trim(),
         topicIds: topics.map((topic) => topic.id),
@@ -335,7 +335,7 @@ export function NewHelpRequestScreen() {
                 />
                 <Separator inset={space.lg} />
                 <FormField
-                  label={t("helpLocation")}
+                  label={t("helpDeskLocation")}
                   value={location}
                   onChange={setLocation}
                   maxLength={120}
@@ -365,7 +365,7 @@ export function NewHelpRequestScreen() {
                 <Section>
                   <SwitchRow
                     icon="building.2"
-                    label={t("helpPreferSponsor")}
+                    label={t("helpDeskPreferSponsor")}
                     value={preferSponsor && !!challenge}
                     disabled={busy || !challenge}
                     onChange={setPreferSponsor}
