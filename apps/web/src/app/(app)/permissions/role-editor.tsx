@@ -343,6 +343,7 @@ export function RoleEditor({
 
   return (
     <RecordLayout
+      startsWithText={isProtected}
       header={
         <PageHeader
           context={<BackLink href="/permissions" label={t("rolesTitle")} />}

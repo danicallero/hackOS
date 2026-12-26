@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, test } from "./fixtures";
+import { expectPanelLevel } from "./record-alignment";
 import { stubRolesPage } from "./roles-page";
 
 // H8
@@ -40,4 +41,13 @@ test("a phone has no panel and reads the summary in the row", async ({ page }) =
   await expect(page.getByRole("region", { name: "Role details" })).toBeHidden();
   const summary = row.locator(".type-meta").first();
   expect((await summary.boundingBox())?.width).toBeGreaterThan(100);
+});
+
+test("a role's details are level with every tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const tab of ["capabilities", "members", "grantRules"]) {
+    await page.goto(`/permissions/1?tab=${tab}`);
+    await expect(page.getByRole("region", { name: "Role details" })).toBeVisible();
+    await expectPanelLevel(page, tab);
+  }
 });
