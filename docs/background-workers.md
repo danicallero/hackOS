@@ -71,6 +71,7 @@ best-effort and rely on that source record or a later domain sync.
 | `data-subject-requests` | `exports/requests.service.ts` | builds an export or executes an administrator-requested removal for one DSR row |
 | `logistics.wallet-sync` | `wallet/wallet-sync.ts` | sends Apple push updates, refreshes Google event classes, or expires Google objects; completes fan-out before surfacing failures, with five attempts and exponential backoff starting at 5 s |
 | `queue-participant-invalidations` | `queue/notify.ts` | debounced H38 read-model refresh fan-out by current queue group; topology changes carry old/new memberships and called/pre-call notifications remain immediate |
+| `queue-places-reveal` | `queue/places-reveal.ts` | tells every waiting team and the public screens that the places were shown or hidden (H38). `pumpTick` queues one job when the state changes, and the fan-out goes in batches so phones do not all ask at once |
 
 Each tick function is **exported** (e.g. `drainOutboxOnce`, `pumpTick`,
 `expireDueConfirmations`) so tests invoke it directly instead of waiting on
