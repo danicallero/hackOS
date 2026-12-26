@@ -317,7 +317,7 @@ export function EditorVariants() {
         </Button>
       ))}
       <SidePanelEditor {...panel("icon")} icon={UsersIcon} title={t("designSystemSampleTeam")}>
-        <PropertyList title={t("designSystemSampleProperties")} fold={false}>
+        <PropertyList title={t("propertiesTitle")} fold={false}>
           <Property label={t("name")}>Open Campus</Property>
           <Property label={t("designSystemSampleTeam")}>Ada Lovelace, Grace Hopper</Property>
         </PropertyList>

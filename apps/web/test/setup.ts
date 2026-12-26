@@ -26,3 +26,9 @@ window.matchMedia ??= (query) =>
     addListener: () => undefined,
     removeListener: () => undefined,
   }) as MediaQueryList;
+
+// Better Auth keeps the `fetch` it finds when imported, before a test can replace it.
+const realFetch = globalThis.fetch;
+const lateFetch: typeof fetch = (...args) =>
+  (globalThis.fetch === lateFetch ? realFetch : globalThis.fetch)(...args);
+globalThis.fetch = lateFetch;

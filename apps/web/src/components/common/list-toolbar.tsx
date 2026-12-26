@@ -53,6 +53,26 @@ export function SelectionStatus({ count }: { count: number }) {
   );
 }
 
+/** Takes the place of the controls above a list while rows are selected. */
+export function SelectionBar({ count, actions, onClear }: ListSelection) {
+  const { t } = useLocale();
+  return (
+    <fieldset
+      aria-label={t("pageDataControls")}
+      data-selection-bar=""
+      className={cn(CONTROLS_ROW, "min-h-control")}
+    >
+      <span aria-hidden="true" className="type-label tabular-nums">
+        {t("selectedCount", { count })}
+      </span>
+      {actions}
+      <Button type="button" variant="ghost" className="ml-auto" onClick={onClear}>
+        {t("clearSelection")}
+      </Button>
+    </fieldset>
+  );
+}
+
 /** docs/ui-standard.md §3: the selection bar replaces it at the same height. */
 export function ListToolbar({
   search,
@@ -87,19 +107,7 @@ export function ListToolbar({
     <div ref={root} data-slot="list-toolbar" className="@container relative flex flex-col gap-3">
       {selection && <SelectionStatus count={selection.count} />}
       {selection && selection.count > 0 ? (
-        <fieldset
-          aria-label={t("pageDataControls")}
-          data-selection-bar=""
-          className={cn(CONTROLS_ROW, "min-h-control")}
-        >
-          <span aria-hidden="true" className="type-label tabular-nums">
-            {t("selectedCount", { count: selection.count })}
-          </span>
-          {selection.actions}
-          <Button type="button" variant="ghost" className="ml-auto" onClick={selection.onClear}>
-            {t("clearSelection")}
-          </Button>
-        </fieldset>
+        <SelectionBar {...selection} />
       ) : (
         <fieldset aria-label={t("pageDataControls")} className={CONTROLS_ROW}>
           <SearchField {...search} className={cn(TOOLBAR_SEARCH, search.className)} />
