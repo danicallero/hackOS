@@ -1,0 +1,271 @@
+import {
+  CAMPAIGN_ALT_TEXT_MAX_LENGTH,
+  CAMPAIGN_POST_TEXT_MAX_LENGTH,
+} from "@hackos/shared/campaign-networks";
+import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_DELIVERY_KINDS,
+  CAMPAIGN_DELIVERY_MAX_ITEMS,
+  CAMPAIGN_DELIVERY_STATUSES,
+  CAMPAIGN_NAME_MAX_LENGTH,
+  CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_PLACEMENTS,
+  CAMPAIGN_PUBLICATION_RISKS,
+  CAMPAIGN_RENDER_STATUSES,
+  CAMPAIGN_STATUSES,
+} from "@hackos/shared/campaigns";
+import { isValidTimeZone } from "@hackos/shared/event-time";
+import { LANGS } from "@hackos/shared/locale";
+import { z } from "zod";
+import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
+
+const MAX_INT4 = 2147483647;
+const CONTROL_CHARACTERS = /\p{Cc}/u;
+
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CAMPAIGN_NAME_MAX_LENGTH)
+  .refine((value) => !CONTROL_CHARACTERS.test(value), {
+    message: "Must not contain control characters",
+  });
+
+const objective = z
+  .string()
+  .trim()
+  .max(CAMPAIGN_OBJECTIVE_MAX_LENGTH)
+  // Postgres text cannot store it.
+  .refine((value) => !value.includes("\0"), { message: "Must not contain null characters" })
+  .transform((value) => (value === "" ? null : value))
+  .nullable();
+
+export const campaignParams = z.object({ id: z.coerce.number().int().positive().max(MAX_INT4) });
+
+export const campaignListQuery = z.object({
+  status: z.enum(CAMPAIGN_STATUSES).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type CampaignListQuery = z.infer<typeof campaignListQuery>;
+
+export const createCampaignBody = z.object({ name, objective: objective.optional() }).strict();
+export type CreateCampaignInput = z.infer<typeof createCampaignBody>;
+
+export const updateCampaignBody = createCampaignBody
+  .partial()
+  .refine((body) => body.name !== undefined || body.objective !== undefined, {
+    message: "Nothing to update",
+  });
+export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
+
+export const assetParams = campaignParams.extend({ assetId: campaignParams.shape.id });
+export type AssetParams = z.infer<typeof assetParams>;
+
+/**
+ * Storage limits, wider than what any template takes: which names, lengths and images are
+ * valid is checked against the template when the piece is rendered.
+ */
+const MAX_NAMES = 30;
+const MAX_TEXT_LENGTH = 2000;
+
+const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+
+/** Postgres jsonb cannot store either. */
+const storableText = (maxLength: number) =>
+  z
+    .string()
+    .max(maxLength)
+    .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
+      message: "Must not contain null characters or broken emoji",
+    });
+
+const fieldText = storableText(MAX_TEXT_LENGTH);
+
+const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
+const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
+
+const variant = z
+  .object({
+    fields: z
+      .record(inputName, fieldText)
+      .refine(withinNames, tooManyNames)
+      .transform((fields) =>
+        Object.fromEntries(Object.entries(fields).filter(([, text]) => text.trim() !== "")),
+      )
+      .default({}),
+    images: z
+      .record(inputName, z.number().int().positive().max(MAX_INT4))
+      .refine(withinNames, tooManyNames)
+      .default({}),
+  })
+  .strict();
+
+const content = z
+  .object({ es: variant.optional(), gl: variant.optional(), en: variant.optional() })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, { message: "Needs at least one language" });
+
+const templateVersion = z.number().int().positive().max(MAX_INT4);
+
+export const pieceParams = campaignParams.extend({ pieceId: campaignParams.shape.id });
+export type PieceParams = z.infer<typeof pieceParams>;
+
+export const pieceVersionParams = pieceParams.extend({ number: campaignParams.shape.id });
+export type PieceVersionParams = z.infer<typeof pieceVersionParams>;
+
+export const pieceVersionListQuery = campaignListQuery.omit({ status: true });
+export type PieceVersionListQuery = z.infer<typeof pieceVersionListQuery>;
+
+export const createPieceBody = z
+  .object({
+    name,
+    template: z
+      .object({ id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), version: templateVersion })
+      .strict(),
+    content,
+  })
+  .strict();
+export type CreatePieceInput = z.infer<typeof createPieceBody>;
+
+export const savePieceVersionBody = z
+  .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
+  .strict();
+export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;
+
+const someOf = <Value extends string>(values: readonly Value[]) =>
+  z
+    .array(z.enum(values))
+    .min(1)
+    .max(values.length)
+    .transform((chosen) => [...new Set(chosen)]);
+
+export const requestRendersBody = z
+  .object({
+    languages: someOf(LANGS),
+    formats: someOf(CAMPAIGN_FORMAT_IDS),
+    outputs: someOf(CAMPAIGN_RENDER_OUTPUTS),
+  })
+  .strict();
+export type RequestRendersInput = z.infer<typeof requestRendersBody>;
+
+export const renderParams = campaignParams.extend({ renderId: campaignParams.shape.id });
+export type RenderParams = z.infer<typeof renderParams>;
+
+export const renderListQuery = campaignListQuery.extend({
+  status: z.enum(CAMPAIGN_RENDER_STATUSES).optional(),
+  pieceId: campaignParams.shape.id.optional(),
+});
+export type RenderListQuery = z.infer<typeof renderListQuery>;
+
+export const deliveryParams = campaignParams.extend({ deliveryId: campaignParams.shape.id });
+export type DeliveryParams = z.infer<typeof deliveryParams>;
+
+export const deliveryListQuery = campaignListQuery.extend({
+  status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
+  kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
+});
+export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
+
+const deliveryItem = z
+  .object({
+    assetId: z.number().int().positive().max(MAX_INT4),
+    altText: storableText(CAMPAIGN_ALT_TEXT_MAX_LENGTH).trim().optional(),
+  })
+  .strict()
+  .transform(({ assetId, altText }) => (altText ? { assetId, altText } : { assetId }));
+export type DeliveryItemInput = z.infer<typeof deliveryItem>;
+
+const deliveryItems = z
+  .array(deliveryItem)
+  .max(CAMPAIGN_DELIVERY_MAX_ITEMS)
+  .refine((items) => new Set(items.map(({ assetId }) => assetId)).size === items.length, {
+    message: "Must not repeat a file",
+  });
+
+const revision = z.number().int().positive().max(MAX_INT4);
+
+export const createDeliveryBody = z
+  .object({ kind: z.enum(CAMPAIGN_DELIVERY_KINDS), name, items: deliveryItems.optional() })
+  .strict();
+export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
+
+const post = z
+  .object({
+    channelId: z.string().min(1).max(200),
+    placement: z.enum(CAMPAIGN_PLACEMENTS),
+    language: z.enum(LANGS),
+    text: storableText(CAMPAIGN_POST_TEXT_MAX_LENGTH)
+      .transform((value) => value.replaceAll("\r\n", "\n"))
+      .pipe(z.string().trim()),
+  })
+  .strict();
+
+export const updateDeliveryBody = z
+  .object({
+    basedOn: revision,
+    name: name.optional(),
+    items: deliveryItems.optional(),
+    post: post.optional(),
+  })
+  .strict()
+  .refine(({ basedOn: _, ...change }) => Object.values(change).some(Boolean), {
+    message: "Nothing to update",
+  });
+export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
+
+export const approveDeliveryBody = z.object({ revision }).strict();
+
+/**
+ * An instant and never a local time, which can happen twice or not at all when the clocks change:
+ * whoever shows the clock decides that (`wallClockToInstant`). The zone is only to show it again.
+ */
+export const deliverySchedule = z
+  .object({
+    at: z.iso.datetime({ offset: true }),
+    timeZone: z
+      .string()
+      .max(64)
+      // Node also takes offsets such as `+02:00`, which do not follow the clocks.
+      .refine((value) => /^[A-Za-z]/.test(value) && isValidTimeZone(value), {
+        message: "Must be an IANA time zone",
+      }),
+  })
+  .strict();
+export type DeliveryScheduleInput = z.infer<typeof deliverySchedule>;
+
+export const publishDeliveryBody = z
+  .object({ revision, schedule: deliverySchedule.nullable().default(null) })
+  .strict();
+export type PublishDeliveryInput = z.infer<typeof publishDeliveryBody>;
+
+export const publicationParams = deliveryParams.extend({
+  publicationId: campaignParams.shape.id,
+});
+export type PublicationParams = z.infer<typeof publicationParams>;
+
+export const publicationListQuery = campaignListQuery.omit({ status: true });
+export type PublicationListQuery = z.infer<typeof publicationListQuery>;
+
+export const reschedulePublicationBody = z
+  .object({ schedule: deliverySchedule.nullable() })
+  .strict();
+
+export const resolvePublicationBody = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("published"),
+      url: z
+        .url({ protocol: /^https$/ })
+        .max(500)
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("not_published"),
+      acceptedRisk: z.enum(CAMPAIGN_PUBLICATION_RISKS).optional(),
+    })
+    .strict(),
+]);
+export type ResolvePublicationInput = z.infer<typeof resolvePublicationBody>;

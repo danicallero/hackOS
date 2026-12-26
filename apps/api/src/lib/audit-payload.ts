@@ -199,6 +199,9 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   sponsor_faq: ["items"],
   application: ["name", "description"],
   event_config: ["name", "tagline", "taglineI18n", "tagline_i18n", "venueName", "venue_name"],
+  // #1420: which channel and placement, by id, and when and how it went, from fixed lists. Neither
+  // the text nor the provider's words get to the audit.
+  campaign_delivery: ["post", "schedule", "reason", "outcome", "acceptedRisk"],
   certificate_type: ["name", "title", "body", "name_i18n", "title_i18n", "body_i18n"],
   university: ["name"],
   university_degree: ["name"],

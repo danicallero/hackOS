@@ -247,4 +247,23 @@ if [[ -n "$apns_key_id" || -n "$apns_key" ]]; then
   [[ -n "$(value APPLE_TEAM_IDENTIFIER)" ]] || die 'APNS_KEY_ID requires APPLE_TEAM_IDENTIFIER'
 fi
 
+render_url="$(value RENDER_WORKER_URL)"
+if [[ -n "$render_url" ]]; then
+  [[ "$render_url" =~ ^https?://[^/]+$ ]] || die 'RENDER_WORKER_URL must be an origin, such as http://render:3002'
+  render_secret="$(require_value RENDER_SECRET)"
+  (( ${#render_secret} >= 32 )) || die 'RENDER_SECRET must be at least 32 characters (openssl rand -base64 32)'
+fi
+
+case ",$(value COMPOSE_PROFILES)," in
+  *,render,*)
+    require_value RENDER_WORKER_URL >/dev/null
+    brand_dir="$(require_value HACKOS_BRAND_DIR)"
+    [[ "$brand_dir" == /* && -d "$brand_dir" ]] || die 'HACKOS_BRAND_DIR must be the absolute path of the brand folder on this host'
+    ;;
+esac
+
+if [[ -n "$(value ZERNIO_API_KEY)$(value ZERNIO_PROFILE_ID)$(value ZERNIO_WEBHOOK_SECRET)" ]]; then
+  [[ -n "$(value ZERNIO_API_KEY)" && -n "$(value ZERNIO_PROFILE_ID)" ]] || die 'ZERNIO_API_KEY and ZERNIO_PROFILE_ID must be set together, and ZERNIO_WEBHOOK_SECRET needs both'
+fi
+
 printf 'check-env: configuration and secrets are valid for %s (%s)\n' "$api_domain" "$image_tag"

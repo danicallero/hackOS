@@ -1,7 +1,7 @@
 import type pg from "pg";
 
 import type { Queryable } from "../../db/pool.js";
-import { profilePrefix } from "../../lib/profile-files.js";
+import { campaignFilesPrefix, profilePrefix } from "../../lib/profile-files.js";
 import { deleteObject, deletePrefix, deleteSubjectUploadObjects } from "../../lib/storage.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 
@@ -149,11 +149,34 @@ export async function deleteStorageArtifacts(
     for (const prefix of preparation.exportPrefixes) await deletePrefix(prefix);
     for (const key of preparation.storageKeys) await deleteObject(key);
   } catch (error) {
-    console.error(`[removal] storage cleanup failed for user ${preparation.targetId}`, error);
-    throw new ServiceUnavailableError(
-      "Account cleanup is waiting for private storage. Your access has already been revoked; retry the operation later.",
-      { code: "removal_storage_pending" },
-    );
+    throw storagePending(preparation.targetId, error);
+  }
+}
+
+function storagePending(userId: number, error: unknown): ServiceUnavailableError {
+  console.error(`[removal] storage cleanup failed for user ${userId}`, error);
+  return new ServiceUnavailableError(
+    "Account cleanup is waiting for private storage. Your access has already been revoked; retry the operation later.",
+    { code: "removal_storage_pending" },
+  );
+}
+
+/**
+ * The deleted rows stay locked until the transaction ends, so another review account cannot add a
+ * file to one of these campaigns after its folder is emptied (#1420).
+ */
+export async function deleteAuthoredCampaigns(
+  client: pg.PoolClient,
+  userId: number,
+): Promise<void> {
+  const { rows } = await client.query<{ id: number }>(
+    `DELETE FROM campaigns WHERE created_by = $1 RETURNING id`,
+    [userId],
+  );
+  try {
+    for (const { id } of rows) await deletePrefix(campaignFilesPrefix(id));
+  } catch (error) {
+    throw storagePending(userId, error);
   }
 }
 
