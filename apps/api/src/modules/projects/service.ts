@@ -39,6 +39,7 @@ import {
   repoEvaluationCte,
 } from "../queue/reviews.js";
 import { type RepositoryAccessScope, repositoryIdsForScope } from "./access.js";
+import { assertJudgingWishOpen } from "./judging-wish.js";
 import { nativeEditable, nativeForm, nativeProjects, snapshotProjectSubmission } from "./native.js";
 import { assertProjectWindow, canViewGallery, projectPhase } from "./policy.js";
 import { visibleWinnerRows } from "./winner-publication.js";
@@ -685,8 +686,10 @@ export async function updateRepo(
   participant = false,
 ) {
   return withTransaction(async (db) => {
-    const before = await lockRepoForUpdate(db, actorId, id, participant);
-    await assertTimingPreferenceUnlocked(db, id, before, patch);
+    const before = await lockRepoForUpdate(db, actorId, id, participant, patch);
+    const wish = patch.presentationTimingPreference;
+    if (wish !== undefined && wish !== before.presentation_timing_preference)
+      await assertJudgingWishOpen(db, id);
     await db.query(
       `UPDATE repos SET name=$2,description=$3,github_url=$4,demo_url=$5,presentation_timing_preference=$6 WHERE id=$1`,
       [id, ...mergedRepoFields(before, patch)],
@@ -724,27 +727,22 @@ function mergedRepoFields(before: Record<string, unknown>, patch: UpdateRepoPatc
     patch.presentationTimingPreference ?? before.presentation_timing_preference,
   ];
 }
-async function lockRepoForUpdate(db: Queryable, actorId: number, id: number, participant: boolean) {
-  if (participant) return nativeEditable(db, actorId, id);
+async function lockRepoForUpdate(
+  db: Queryable,
+  actorId: number,
+  id: number,
+  participant: boolean,
+  patch: UpdateRepoPatch,
+) {
+  if (participant) {
+    // H20: the wish is not part of what is judged, so submitting does not freeze it.
+    const onlyWish = Object.keys(patch).every((key) => key === "presentationTimingPreference");
+    return nativeEditable(db, actorId, id, { allowSubmitted: onlyWish, anyTime: onlyWish });
+  }
   const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
   if (!rows[0]) throw new NotFoundError("Project not found");
   await assertQueueRepoScope(db, actorId, id);
   return rows[0];
-}
-async function assertTimingPreferenceUnlocked(
-  db: Queryable,
-  id: number,
-  before: { presentation_timing_preference: string },
-  patch: UpdateRepoPatch,
-) {
-  const changing =
-    patch.presentationTimingPreference !== undefined &&
-    patch.presentationTimingPreference !== before.presentation_timing_preference;
-  if (
-    changing &&
-    (await db.query(`SELECT 1 FROM queue_entries WHERE repo_id=$1 LIMIT 1`, [id])).rowCount
-  )
-    throw new ConflictError("Judging preference is locked after queue generation");
 }
 /**
  * A repository entered by hand replaces the App link: its tracked activity belongs to another repo.

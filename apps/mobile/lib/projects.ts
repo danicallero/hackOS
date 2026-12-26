@@ -1,4 +1,5 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
+import type { JudgingWish, JudgingWishState } from "@hackos/shared/judging-wish";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
 import { apiMutation } from "@/lib/api-mutation";
@@ -10,6 +11,9 @@ export interface NativeProject {
   id: number;
   name: string;
   submissionStatus: "draft" | "submitted";
+  presentationTimingPreference?: JudgingWish;
+  /** Only for the team. */
+  judgingWish?: JudgingWishState;
   responses: Record<string, unknown>;
   revision: number;
   template: TemplateField[];

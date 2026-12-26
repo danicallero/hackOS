@@ -22,13 +22,16 @@ import { useLocale } from "@/lib/i18n";
 import {
   clearQueue,
   generateQueue,
+  getQueueDraw,
   listQueueGroups,
+  type QueueDraw,
   type QueueGroup,
   splitQueueGroup,
 } from "@/lib/queue";
 import { queueSummaryValues } from "@/lib/queue-summary";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { QueueDrawResult, queueEnd } from "./queue-draw-result";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
 interface EnterpriseQueues {
@@ -61,23 +64,41 @@ function byEnterprise(groups: QueueGroup[]): EnterpriseQueues[] {
   return [...map.values()];
 }
 
-export function QueuesPanel() {
+export function QueuesPanel({
+  canAdmin,
+  revision,
+}: {
+  canAdmin: boolean;
+  /** Changes when the queues were generated from outside the panel. */
+  revision: number;
+}) {
   const { t } = useLocale();
   const [groups, setGroups] = useState<QueueGroup[] | null>(null);
+  const [draw, setDraw] = useState<QueueDraw | null>(null);
   useScrollRestoration("queue-queues-list:scroll", groups !== null);
 
   const load = useCallback(async () => {
-    try {
-      setGroups(await listQueueGroups());
-    } catch (err) {
-      showErrorToast(err, t("couldNotLoadQueues"), { compactTitle: t("queueTeamQueues") });
-      setGroups([]);
-    }
-  }, [t]);
+    const [queues, lastDraw] = await Promise.allSettled([
+      listQueueGroups(),
+      canAdmin ? getQueueDraw() : null,
+    ]);
+    if (queues.status === "rejected")
+      showErrorToast(queues.reason, t("couldNotLoadQueues"), {
+        compactTitle: t("queueTeamQueues"),
+      });
+    if (lastDraw.status === "rejected")
+      showErrorToast(lastDraw.reason, t("queueDrawLoadFailed"), {
+        compactTitle: t("queueDrawTitle"),
+      });
+    setGroups(queues.status === "fulfilled" ? queues.value : []);
+    const last = lastDraw.status === "fulfilled" ? lastDraw.value : null;
+    setDraw(last?.canRedraw ? last.draw : null);
+  }, [canAdmin, t]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision means new queues.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, revision]);
 
   const enterprises = useMemo(() => byEnterprise(groups ?? []), [groups]);
 
@@ -97,10 +118,12 @@ export function QueuesPanel() {
 
   return (
     <div className="space-y-(--page-section-gap)">
+      {draw && <QueueDrawResult draw={draw} onChanged={load} />}
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
           enterprise={enterprise}
+          draw={draw}
           onChanged={load}
         />
       ))}
@@ -110,12 +133,14 @@ export function QueuesPanel() {
 
 function EnterpriseQueuesCard({
   enterprise,
+  draw,
   onChanged,
 }: {
   enterprise: EnterpriseQueues;
+  draw: QueueDraw | null;
   onChanged: () => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [creating, setCreating] = useState(false);
   const { open: editorOpen, value: editorShown, key: editorKey } = useOverlayPresence(creating);
   const [busy, setBusy] = useState(false);
@@ -131,6 +156,11 @@ function EnterpriseQueuesCard({
 
   const queueName = (id: number | null) =>
     enterprise.queues.find((queue) => queue.id === id)?.displayName ?? "";
+
+  const endOf = (id: number) => {
+    const drawn = draw?.queues.find((queue) => queue.queueGroupId === id);
+    return drawn ? `, ${queueEnd(drawn, t, language)}` : "";
+  };
 
   const guard = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -221,6 +251,7 @@ function EnterpriseQueuesCard({
                       teams: queue.teams,
                     }),
                   )}
+                  {endOf(queue.id)}
                 </p>
               </div>
             </Link>

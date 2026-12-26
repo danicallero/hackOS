@@ -24,19 +24,32 @@ const project = {
   presentationTimingPreference: "no_preference",
   githubUrl: null,
   canEdit: true,
+  judgingWish: {
+    canEdit: true,
+    drawn: false,
+    times: {
+      early: { from: "2100-05-10T08:00:00Z", until: "2100-05-10T09:30:00Z" },
+      middle: { from: "2100-05-10T09:30:00Z", until: "2100-05-10T11:00:00Z" },
+      late: { from: "2100-05-10T11:00:00Z", until: "2100-05-10T12:30:00Z" },
+    },
+  },
 } as NativeProject;
 const onSaved = vi.fn();
-const render = (staff: boolean, canEdit = true) =>
+const render = (staff: boolean, canEdit = true, wish = project.judgingWish) =>
   act(async () =>
     dom.root.render(
-      <ProjectProperties project={{ ...project, canEdit }} staff={staff} onSaved={onSaved} />,
+      <ProjectProperties
+        project={{ ...project, canEdit, judgingWish: wish }}
+        staff={staff}
+        onSaved={onSaved}
+      />,
     ),
   );
 
 describe("what a project record lets you change (H18, H21)", () => {
   it("saves a member's change through their own project", async () => {
     await render(false);
-    expect(labels()).toEqual(["projectNameLabel", "workGroupTiming"]);
+    expect(labels()).toEqual(["projectNameLabel", "judgingWish"]);
     await write("projectNameLabel", "Neural Espresso");
     expect(nativeProjects.update).toHaveBeenCalledWith(10, { name: "Neural Espresso" });
     expect(onSaved).toHaveBeenCalledWith({ name: "Neural Espresso" });
@@ -44,15 +57,31 @@ describe("what a project record lets you change (H18, H21)", () => {
 
   it("saves a staff change through the project management route", async () => {
     await render(true);
-    await pick("workGroupTiming", "workGroupTimingEarly");
+    await pick("judgingWish", "judgingWishEarly, judgingWishRange");
     expect(api.patch).toHaveBeenCalledWith("/api/repos/10", {
       presentationTimingPreference: "early",
     });
     expect(nativeProjects.update).not.toHaveBeenCalled();
   });
 
-  it("shows nothing while the project is frozen", async () => {
+  it("lets the team change only its judging time once the project is submitted (H20)", async () => {
     await render(false, false);
+    expect(labels()).toEqual(["judgingWish"]);
+    await pick("judgingWish", "judgingWishLate, judgingWishRange");
+    expect(nativeProjects.update).toHaveBeenCalledWith(10, {
+      presentationTimingPreference: "late",
+    });
+  });
+
+  it("shows the judging time without a way to change it after the draw (H20)", async () => {
+    await render(false, false, { canEdit: false, drawn: true, times: null });
+    expect(labels()).toEqual(["judgingWish"]);
+    expect(dom.container.textContent).toContain("judgingWishNone");
+    expect(dom.container.querySelector('[role="combobox"]')).toBeNull();
+  });
+
+  it("shows nothing to staff who cannot edit", async () => {
+    await render(true, false);
     expect(dom.container.textContent).toBe("");
   });
 });

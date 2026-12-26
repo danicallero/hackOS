@@ -1,0 +1,103 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+
+const mockMutation = jest.fn();
+const mockFailure = jest.fn();
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockMutation(...args),
+}));
+jest.mock("@/lib/show-failure", () => ({
+  showFailure: (...args: unknown[]) => mockFailure(...args),
+}));
+jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
+jest.mock("@/components/app-menu", () => {
+  const React = jest.requireActual("react");
+  const { Pressable, Text } = jest.requireActual("react-native");
+  return {
+    MenuView: ({
+      actions,
+      onPressAction,
+      children,
+    }: {
+      actions: { id: string; title: string }[];
+      onPressAction: (event: { nativeEvent: { event: string } }) => void;
+      children: unknown;
+    }) =>
+      React.createElement(
+        React.Fragment,
+        null,
+        children,
+        ...actions.map((action) =>
+          React.createElement(
+            Pressable,
+            {
+              key: action.id,
+              onPress: () => onPressAction({ nativeEvent: { event: action.id } }),
+            },
+            React.createElement(Text, null, action.title),
+          ),
+        ),
+      ),
+  };
+});
+
+import { ProjectJudgingWish } from "@/components/project-judging-wish";
+import { setEventTimeZone } from "@/lib/event-time";
+import type { NativeProject } from "@/lib/projects";
+import { renderMobile } from "./render";
+
+const project = {
+  id: 5,
+  presentationTimingPreference: "no_preference",
+  judgingWish: {
+    canEdit: true,
+    drawn: false,
+    times: {
+      early: { from: "2100-05-10T08:00:00Z", until: "2100-05-10T09:30:00Z" },
+      middle: { from: "2100-05-10T09:30:00Z", until: "2100-05-10T11:00:00Z" },
+      late: { from: "2100-05-10T11:00:00Z", until: "2100-05-10T12:30:00Z" },
+    },
+  },
+} as unknown as NativeProject;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  setEventTimeZone("Europe/Madrid");
+});
+
+describe("when a team would like to present (H20)", () => {
+  it("offers the times in the event's zone and saves the choice", async () => {
+    mockMutation.mockResolvedValue({});
+    await renderMobile(<ProjectJudgingWish project={project} />);
+    await fireEvent.press(screen.getByText(/10:00.*11:30/));
+    await waitFor(() =>
+      expect(mockMutation).toHaveBeenCalledWith(
+        "/api/me/projects/5",
+        { presentationTimingPreference: "early" },
+        "PATCH",
+      ),
+    );
+    expect(screen.getAllByText(/10:00.*11:30/)).toHaveLength(2);
+  });
+
+  it("keeps the last saved time when saving fails, and says why", async () => {
+    mockMutation.mockRejectedValue(new Error("offline"));
+    await renderMobile(<ProjectJudgingWish project={project} />);
+    await fireEvent.press(screen.getByText(/10:00.*11:30/));
+    await waitFor(() => expect(mockFailure).toHaveBeenCalled());
+    expect(screen.getAllByText(/10:00.*11:30/)).toHaveLength(1);
+  });
+
+  it("only shows it after the draw", async () => {
+    await renderMobile(
+      <ProjectJudgingWish
+        project={{
+          ...project,
+          presentationTimingPreference: "late",
+          judgingWish: { canEdit: false, drawn: true, times: null },
+        }}
+      />,
+    );
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText(/drawn/)).toBeTruthy();
+  });
+});

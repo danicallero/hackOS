@@ -399,13 +399,6 @@ export const listQueueGroups = () =>
 /** H46 */
 export const listEnterprises = () =>
   api.get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises").then((r) => r.enterprises);
-export const enqueueAllChallengeQueues = (idempotencyKey?: string) =>
-  api.post<{
-    challenges: Array<{ challengeId: number; inserted: number; alreadyQueued: number }>;
-    inserted: number;
-    alreadyQueued: number;
-  }>("/api/queue/challenges/enqueue-all", {}, idem(idempotencyKey));
-
 interface QueueGenerationResult {
   challenges: Array<{
     challengeId: number;
@@ -417,6 +410,26 @@ interface QueueGenerationResult {
   revived: number;
   alreadyQueued: number;
 }
+
+export const generateAllQueues = () =>
+  api.post<QueueGenerationResult>("/api/queue/challenges/enqueue-all", {});
+
+/** H29: how the last draw of the places went. */
+export interface QueueDraw {
+  id: number;
+  teams: number;
+  wishes: { asked: number; met: number };
+  tightTeams: number;
+  longWaitTeams: number;
+  queues: { queueGroupId: number; minutes: number; finishesAt: string | null }[];
+}
+
+export const getQueueDraw = () =>
+  api.get<{ canRedraw: boolean; draw: QueueDraw | null }>("/api/queue/draw");
+
+/** `drawId` is the draw on screen, so a newer one is never thrown away unseen. */
+export const redrawQueues = (drawId: number) =>
+  api.post<QueueGenerationResult>("/api/queue/draw/redo", { drawId });
 
 export const generateQueue = (queueGroupId: number) =>
   api.post<QueueGenerationResult>(`/api/queue/groups/${queueGroupId}/generate`, {});

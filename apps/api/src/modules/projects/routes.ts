@@ -401,7 +401,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         body: updateRepoBodySchema,
         summary: "Edit my own project (H19/H20) — active members only.",
         description:
-          "Updates only the fields present in the body, including judging preference until queue generation. 403 if the caller isn't an active member of this project or the hacking window is closed. Audited (source: participant).",
+          "Updates only the fields present in the body. 403 if the caller isn't an active member of this project or the hacking window is closed. A body with only `presentationTimingPreference`, the wish for the judging time, is also accepted after submitting and outside the window, until the project has a place in the queues (409, `judging_wish_closed`). Audited (source: participant).",
       },
     },
     async (req) => updateMyProject(req.userId as number, req.params.id, req.body),

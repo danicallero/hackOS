@@ -321,5 +321,17 @@
   "rsvpNo": "No",
   "scheduleOptionsHeading": "Options",
   "scheduleDraftBadge": "Draft",
-  "helpDesk": "Help desk"
+  "helpDesk": "Help desk",
+  "judgingWish": "When to present",
+  "judgingWishNone": "Any time",
+  "judgingWishEarly": "At the start",
+  "judgingWishMiddle": "Around the middle",
+  "judgingWishLate": "At the end",
+  "judgingWishRange": "{from} to {until}",
+  "judgingWishHint": "It's a wish, not a promise. We draw the places, and if too many teams want the same time, chance decides.",
+  "judgingWishDrawn": "The places have been drawn, so you can't change this anymore.",
+  "apiError_judging_wish_closed": "The places have been drawn, so the time can't change anymore.",
+  "apiError_queue_draw_changed": "The queues kept changing during the draw. Nothing was saved, try again.",
+  "apiError_queue_draw_replaced": "Someone else has just drawn the places. Check the result before drawing again.",
+  "apiError_queue_draw_started": "A team has already been called, so the places can't be drawn again."
 }

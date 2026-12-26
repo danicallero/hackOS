@@ -321,5 +321,17 @@
   "rsvpNo": "No",
   "scheduleOptionsHeading": "Opciones",
   "scheduleDraftBadge": "Borrador",
-  "helpDesk": "Ayuda"
+  "helpDesk": "Ayuda",
+  "judgingWish": "Cuándo presentar",
+  "judgingWishNone": "Cuando sea",
+  "judgingWishEarly": "Al principio",
+  "judgingWishMiddle": "Hacia la mitad",
+  "judgingWishLate": "Al final",
+  "judgingWishRange": "de {from} a {until}",
+  "judgingWishHint": "Es un deseo, no una promesa. Los puestos se sortean y, si muchos equipos quieren la misma hora, decide el azar.",
+  "judgingWishDrawn": "Los puestos ya están sorteados, así que esto ya no se puede cambiar.",
+  "apiError_judging_wish_closed": "Los puestos ya están sorteados y la hora ya no se puede cambiar.",
+  "apiError_queue_draw_changed": "Las colas no paraban de cambiar durante el sorteo. No se ha guardado nada, inténtalo otra vez.",
+  "apiError_queue_draw_replaced": "Otra persona acaba de hacer el sorteo. Mira el resultado antes de repetirlo.",
+  "apiError_queue_draw_started": "Ya se ha llamado a un equipo, así que no se puede repetir el sorteo."
 }
