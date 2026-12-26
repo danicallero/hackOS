@@ -239,10 +239,8 @@ top, is therefore called at the number it shows.
 To call a team earlier, move it: nothing else changes the call order.
 
 The estimate is the time until the **call**, so it counts only the teams still to
-be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,
-`queue_group_pace()`: the group's learned cycle divided by the number of
-serving rooms whose queue state is not paused. A paused room contributes no
-capacity; when no serving room is active, one slot takes the full cycle (see
+be called (`call_rank`), not the ones at the door. Every surface uses the same formula, which knows the
+rooms that serve the group, their capacity and the teams inside (see
 [background workers](./background-workers.md#shared-track-timing-and-eta-h32h38h39)).
 
 ### Call once

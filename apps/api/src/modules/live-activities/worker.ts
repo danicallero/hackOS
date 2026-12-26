@@ -92,6 +92,7 @@ interface Desired {
   kind: LiveActivityKind;
   subject: string;
   props: LiveActivityProps;
+  queueStep?: number | null;
 }
 
 export interface LiveActivityTickDeps {
@@ -176,7 +177,8 @@ function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsA
   const { labels } = props;
   if (props.phase === "waiting") {
     const position = props.position != null ? `${labels.position} #${props.position}` : "";
-    const eta = props.etaMinutes != null ? `~${props.etaMinutes} ${labels.minutes}` : "";
+    const eta =
+      props.etaMinutes != null ? `~${Math.max(1, props.etaMinutes)} ${labels.minutes}` : "";
     return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(", ") };
   }
   const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
@@ -573,7 +575,7 @@ async function startSession(
   const token = pushStartToken(device);
   if (!token || (device.platform === "ios" && !ctx.apns)) return;
   if (ctx.foreground.has(device.id)) return;
-  const hash = liveStateHash(want.props);
+  const hash = liveStateHash(want.props, want.queueStep);
   const claim = await claimStart(device, want, hash);
   if (!claim) return;
 
@@ -731,7 +733,7 @@ async function updateSession(
   session: SessionRow,
   want: Desired,
 ): Promise<void> {
-  const hash = liveStateHash(want.props);
+  const hash = liveStateHash(want.props, want.queueStep);
   if (session.state_hash === hash && !openEndedRefreshDue(ctx, session, want.kind)) return;
   const token = updateToken(ctx, device, session);
   if (!token) return;

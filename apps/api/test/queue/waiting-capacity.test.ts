@@ -265,6 +265,23 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
     expect(new Set(rows.map((row) => row.actor_id))).toEqual(new Set([repId]));
   });
 
+  it("moves the waits of the queue when a company changes a room, and back", async () => {
+    const { repId, challengeId, roomIds } = await seedQueue(2);
+    const [edited, other] = roomIds as [number, number];
+    await seedTeams(challengeId, 8);
+    const waits = async () => {
+      const response = await request("GET", `/api/queue/rooms/${other}/view`);
+      expect(response.statusCode).toBe(200);
+      return response.json().next.map((entry: { eta_minutes: number }) => entry.eta_minutes);
+    };
+    // Each free room calls one team in and two to its door; a full cycle takes 10 minutes.
+    expect(await waits()).toEqual([0, 0, 0, 0, 0, 0, 10, 10]);
+    expect((await editRoom(edited, 0, repId)).statusCode).toBe(200);
+    expect(await waits()).toEqual([0, 0, 0, 0, 10, 10, 20, 20]);
+    expect((await editRoom(edited, null, repId)).statusCode).toBe(200);
+    expect(await waits()).toEqual([0, 0, 0, 0, 0, 0, 10, 10]);
+  });
+
   it("changes nothing else about the room for a company", async () => {
     const { repId, roomIds } = await seedQueue(2);
     const state = async () =>

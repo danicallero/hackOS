@@ -115,17 +115,23 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     screen.net.reply("GET /api/queue/rooms/3/pace", pace);
     await open(QUEUE_OPERATE);
     await screen.shows(`${text("presentationTime")}7.5 min`);
-    await screen.shows(`${text("preparationTime")}1 min`);
+    expect(pageText()).toContain(`${text("preparationTime")}1 min`);
   });
 
-  it("says when the presentation is shortened, and from what", async () => {
+  it.each([
+    [4, text("presentationTimeShortened", { time: "4 min", configured: "7.5 min" })],
+    [7.5, "7.5 min"],
+  ])("with %s advised minutes, the presentation time reads %s", async (advised, expected) => {
     screen.net.reply("GET /api/queue/rooms/3/pace", {
       ...pace,
-      effectiveMinutesPerTeam: 4,
+      effectiveMinutesPerTeam: advised,
       autoAdjusted: true,
     });
     await open(QUEUE_OPERATE);
-    await screen.shows(text("presentationTimeShortened", { time: "4 min", configured: "7.5 min" }));
+    await screen.shows(text("preparationTime"));
+    expect(pageText()).toContain(
+      `${text("presentationTime")}${expected}${text("preparationTime")}`,
+    );
   });
 
   const canEditCapacity = () => screen.has("button", text("roomCapacityChange"));

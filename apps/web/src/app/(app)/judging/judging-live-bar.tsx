@@ -31,7 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useNow } from "@/hooks/use-now";
 import { formatEventClock } from "@/lib/datetime";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -247,9 +246,11 @@ export function JudgingLiveBar({
 }) {
   const { t } = useLocale();
   const minutes = useMinutes();
+  const configured = minutes((pace?.configuredPresentationSeconds ?? 0) / 60);
+  const advised = minutes(pace?.effectiveMinutesPerTeam ?? 0);
+  // Teams that overrun can leave too little time while the configured one still fits.
+  const shortened = pace?.autoAdjusted && advised !== configured;
   const { api } = useJudgingSource();
-  // H29: only the ETA fallback; authoritative projections come from pace.
-  const now = useNow(30_000);
   const total = progress
     ? progress.waiting +
       progress.called +
@@ -259,16 +260,7 @@ export function JudgingLiveBar({
       progress.other
     : 0;
   const remaining = progress ? progress.waiting + progress.called + progress.inProgress : null;
-  const estimatedFinish = pace?.estimatedFinishAt
-    ? formatEventClock(pace.estimatedFinishAt)
-    : pace && pace.pendingCount > 0
-      ? formatEventClock(
-          now +
-            (pace.pendingCount / pace.roomCount) *
-              (pace.estimatedCycleMinutes ?? pace.desiredMinutesPerTeam) *
-              60_000,
-        )
-      : null;
+  const estimatedFinish = pace?.estimatedFinishAt ? formatEventClock(pace.estimatedFinishAt) : null;
   const shortfall =
     pace?.insufficientTime && pace.remainingMinutes != null
       ? Math.max(0, Math.round(pace.requiredMinutes - pace.remainingMinutes))
@@ -300,15 +292,12 @@ export function JudgingLiveBar({
           <>
             <Figure
               label={t("presentationTime")}
-              className={pace.autoAdjusted ? "text-warning" : undefined}
-              title={pace.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
+              className={shortened ? "text-warning" : undefined}
+              title={shortened ? t("queueStatsAdjustedHint") : undefined}
             >
-              {pace.autoAdjusted
-                ? t("presentationTimeShortened", {
-                    time: minutes(pace.effectiveMinutesPerTeam),
-                    configured: minutes(pace.configuredPresentationSeconds / 60),
-                  })
-                : minutes(pace.configuredPresentationSeconds / 60)}
+              {shortened
+                ? t("presentationTimeShortened", { time: advised, configured })
+                : configured}
             </Figure>
             <span className="inline-flex items-center gap-1">
               <Figure label={t("preparationTime")}>
