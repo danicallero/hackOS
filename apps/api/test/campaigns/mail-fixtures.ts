@@ -1,0 +1,67 @@
+import nodemailer from "nodemailer";
+import { beforeEach, vi } from "vitest";
+import { pool } from "../../src/db/pool.js";
+import { valkey } from "../../src/lib/valkey.js";
+import type { MailMessage } from "../../src/modules/notifications/channels/email-types.js";
+
+type SentMail = Omit<MailMessage, "from"> & { from: string; headers: Record<string, string> };
+type Outgoing = SentMail & { onHandover?: () => void };
+
+/**
+ * Takes the place of the relay: nothing leaves the process. `fail` breaks the next send, `drop`
+ * makes the relay take the message and never answer, and `hold` runs while it has it.
+ */
+export function fakeRelay() {
+  const sent: SentMail[] = [];
+  const failures: { error: Error; isTaken: boolean }[] = [];
+  let whileSending: (() => Promise<unknown>) | null = null;
+  const sendMail = async ({ onHandover, ...message }: Outgoing) => {
+    const work = whileSending;
+    whileSending = null;
+    await work?.();
+    const failure = failures.pop();
+    if (!failure || failure.isTaken) onHandover?.();
+    if (failure) throw failure.error;
+    sent.push(message);
+  };
+  beforeEach(() => {
+    sent.length = 0;
+    failures.length = 0;
+    whileSending = null;
+    vi.spyOn(nodemailer, "createTransport").mockReturnValue({
+      ...{ sendMail, close() {}, use() {} },
+    } as never);
+  });
+  return {
+    sent,
+    fail: (message: string, details = {}) =>
+      failures.push({ error: Object.assign(new Error(message), details), isTaken: false }),
+    drop: () => failures.push({ error: new Error("Connection closed"), isTaken: true }),
+    hold: (work: () => Promise<unknown>) => {
+      whileSending = work;
+    },
+  };
+}
+
+export async function dispatch() {
+  const { drainOutboxOnce } = await import("../../src/modules/notifications/dispatcher.js");
+  return { ...(await drainOutboxOnce()) };
+}
+
+/** One turn of the campaign lane, with its pace starting from zero. */
+export async function dispatchCampaign(signal?: AbortSignal) {
+  await valkey.del("ratelimit:campaign-email-pace:relay");
+  const { drainPromotionalOnce } = await import("../../src/modules/notifications/dispatcher.js");
+  return { ...(await drainPromotionalOnce(signal)) };
+}
+
+export async function outbox() {
+  const { rows } = await pool.query(
+    `SELECT user_id, category, channel, status, attempts, last_error, payload
+       FROM notification_outbox ORDER BY id`,
+  );
+  return rows;
+}
+
+export const makeMailDue = () =>
+  pool.query("UPDATE notification_outbox SET next_attempt_at = now() WHERE status = 'queued'");

@@ -1,0 +1,144 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
+import {
+  approveDelivery,
+  cancelDelivery,
+  createDelivery,
+  getDelivery,
+  listDeliveries,
+  updateDelivery,
+  withdrawApproval,
+} from "./deliveries.js";
+import { actorOf, canApprove, canRead, canWrite } from "./route-access.js";
+import {
+  approveDeliveryBody,
+  campaignParams,
+  createDeliveryBody,
+  deliveryListQuery,
+  deliveryParams,
+  type UpdateDeliveryInput,
+  updateDeliveryBody,
+} from "./schemas.js";
+
+const emailSaveLimit = rateLimitGuard(
+  "campaign-email-save",
+  { windowSeconds: 60, max: 30 },
+  keyByUser,
+);
+
+/** H52: reading hostile content can take a second, so only a save that brings some counts. */
+async function limitEmailSaves(req: FastifyRequest): Promise<void> {
+  if ((req.body as UpdateDeliveryInput).email) await emailSaveLimit(req);
+}
+
+export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/campaigns/:id/deliveries",
+    {
+      ...canRead,
+      schema: {
+        params: campaignParams,
+        querystring: deliveryListQuery,
+        summary: "List a campaign's deliveries",
+        description:
+          "Deliveries of one campaign, newest first: `limit` (1..200, 50 by default), `offset` and `total`. `status` keeps drafts, approved or canceled ones, `kind` email or social. `scheduled=true` keeps the ones waiting for their time, the next one first, and `false` the others. Without their files, which come with each delivery (#1420).",
+      },
+    },
+    async (req) => listDeliveries(actorOf(req), req.params.id, req.query),
+  );
+
+  r.post(
+    "/api/campaigns/:id/deliveries",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        body: createDeliveryBody,
+        summary: "Create a delivery",
+        description:
+          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. Audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      const delivery = await createDelivery(actorOf(req), req.params.id, req.body);
+      reply.code(201);
+      return delivery;
+    },
+  );
+
+  r.get(
+    "/api/campaigns/:id/deliveries/:deliveryId",
+    {
+      ...canRead,
+      schema: {
+        params: deliveryParams,
+        summary: "Read a delivery",
+        description:
+          "Its files in order, each with what it was rendered from, who approved it and when, and in an email its content by language and its `audience`. `send` says whether its send started and how it is, without numbers. `scheduledSend` is the last time somebody scheduled it: when, by whom and whether it waits, started, failed (`error` says why) or was canceled. `problems` lists what stops it from being approved or, once approved, from going out right now: nothing to send, an archived file or piece, a file nobody can trace to its version, a result or name that is not public (H18, H60) and, in an email, a language without subject or body, a body that cannot be read, an image that is not a file of the delivery, a file that is not PNG or JPEG, no audience or one whose form or role is gone (H52, #1420).",
+      },
+    },
+    async (req) => getDelivery(actorOf(req), req.params),
+  );
+
+  r.patch(
+    "/api/campaigns/:id/deliveries/:deliveryId",
+    {
+      ...canWrite,
+      preHandler: [...canWrite.preHandler, limitEmailSaves],
+      schema: {
+        params: deliveryParams,
+        body: updateDeliveryBody,
+        summary: "Edit a delivery",
+        description:
+          "Changes the name, the files, the content or the audience of an email, or several at once. `items` is the whole list. `email` has the languages to change (`es`, `gl`, `en`): the whole content of each one, or null to remove it. `subject` and `preheader` are a single line; the images of the `body` are written as `asset:<id>` and must be in `items` before approving. A draft can be saved half written. `audience` is the whole audience, as in the count, or null to take it away; a form or role that cannot be used answers 400 `campaign_audience_group_unavailable`. A social delivery answers 400 `campaign_delivery_not_email`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`, one whose send started 409 `campaign_delivery_sent` and one that is scheduled 409 `campaign_delivery_scheduled`. Up to 30 saves of email content a minute per person. Audited (H53, #1420).",
+      },
+    },
+    async (req) => updateDelivery(actorOf(req), req.params, req.body),
+  );
+
+  r.post(
+    "/api/campaigns/:id/deliveries/:deliveryId/approve",
+    {
+      ...canApprove,
+      schema: {
+        params: deliveryParams,
+        body: approveDeliveryBody,
+        summary: "Approve a delivery",
+        description:
+          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Its files and its email content are checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
+      },
+    },
+    async (req) => approveDelivery(actorOf(req), req.params, req.body.revision),
+  );
+
+  r.post(
+    "/api/campaigns/:id/deliveries/:deliveryId/withdraw-approval",
+    {
+      ...canApprove,
+      schema: {
+        params: deliveryParams,
+        summary: "Withdraw a delivery's approval",
+        description:
+          "Takes an approved delivery back to draft with the same files. A draft is returned unchanged; a canceled one answers 409 `campaign_delivery_canceled`, one whose send started 409 `campaign_delivery_sent` and one that is scheduled 409 `campaign_delivery_scheduled`. Audited (H53, #1420).",
+      },
+    },
+    async (req) => withdrawApproval(actorOf(req), req.params),
+  );
+
+  r.post(
+    "/api/campaigns/:id/deliveries/:deliveryId/cancel",
+    {
+      ...canWrite,
+      schema: {
+        params: deliveryParams,
+        summary: "Cancel a delivery",
+        description:
+          "Ends a draft or an approved delivery for good; it stays readable. Its files can be deleted again if nothing else uses them. Canceling a canceled one returns it unchanged. Once its send started it answers 409 `campaign_delivery_sent`: stop the send instead. While it is scheduled, 409 `campaign_delivery_scheduled`. Audited (H53, #1420).",
+      },
+    },
+    async (req) => cancelDelivery(actorOf(req), req.params),
+  );
+}

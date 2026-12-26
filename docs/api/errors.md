@@ -68,7 +68,29 @@ code when there is no reason.
 
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
 | `project_window_closed` | 403 | Projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20) |
-| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB, except the MP4 videos of a campaign (100 MB, #1420); a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `campaign_not_found` / `campaign_archived` | 404/409 | No such campaign in the viewed edition / it is read-only until restored (#1420) |
+| `campaign_piece_not_found` / `campaign_piece_version_not_found` | 404 | No such piece in this campaign / no such version of the piece (#1420) |
+| `campaign_piece_archived` / `campaign_piece_changed` | 409 | The piece is read-only until restored / someone saved another version first; `details.latestVersion` is the current one (#1420) |
+| `campaign_asset_not_found` / `campaign_asset_in_use` | 404/409 | No such image or video in this campaign / a version of a piece or a delivery uses it, so it can only be archived (#1420) |
+| `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420) |
+| `campaign_render_not_configured` | 503 | This deployment has no render worker; `details.missing` names the variables (#1420) |
+| `campaign_render_invalid` | 400 | The version cannot be drawn as it is; `details.problems` lists each problem by language and field or image (#1420) |
+| `campaign_template_unknown` / `campaign_template_changed` | 400/409 | The piece's template does not exist / it has another version since the piece was saved, `details.currentVersion` (#1420) |
+| `campaign_render_not_found` / `campaign_render_finished` / `campaign_render_limit` | 404/409/409 | No such render in this campaign / it can no longer be canceled / the person has `details.limit` pending (#1420) |
+| `campaign_result_not_public` | 409 | A rendered file shows a result (H60) or a name (H18) that is not public now (#1420) |
+| `campaign_delivery_not_found` / `campaign_delivery_canceled` | 404/409 | No such delivery in this campaign / it is final (#1420) |
+| `campaign_delivery_not_email` | 400 | Email content, its preview or its test in a social delivery (H52, #1420) |
+| `campaign_email_test_recipient_refused` | 400 | A test only goes to verified accounts that can see campaigns; `details.refused` has the positions of the others in `to` (H54, #1420) |
+| `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `details.maxMb` together (#1420) |
+| `email_content_empty` / `email_content_too_long` / `email_content_too_complex` | 400 | The body of a campaign email has nothing to send / is over a limit / has too many or too deep elements (H52, #1420) |
+| `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
+| `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file or by language of the email / only an approved one can go out (#1420) |
+| `campaign_delivery_scheduled` | 409 | The delivery is scheduled; cancel the schedule to change it or send it by hand (#1420) |
+| `campaign_schedule_past` / `campaign_schedule_too_far` | 400 | The time of a schedule is not in the future / is more than `details.maxDays` away (#1420) |
+| `campaign_scheduled_send_not_found` / `campaign_send_not_scheduled` | 404/409 | No such scheduled send in this delivery / it started, failed or was canceled, `details.status` (#1420) |
+| `campaign_schedule_missed` / `campaign_schedule_unauthorized` | in a scheduled send's `error` | It could not start within 15 minutes of its time / whoever scheduled it can no longer send campaigns (#1420) |
+| `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")

@@ -47,8 +47,15 @@ whether the route is Better Auth's own or this app's.
 | scan | `POST /api/accreditation/{check-in,check-in-user,rotate,remove}`, `POST /api/presence/scan` | 120/min (default) | staff user id | `RATE_LIMIT_SCAN_MAX`, `RATE_LIMIT_SCAN_WINDOW_SECONDS` |
 | meal-batch | `POST /api/activities/:id/meal-scans/batch` | 60/min (default), per **request** (each carries up to 100 scans) | staff user id | `RATE_LIMIT_MEAL_BATCH_MAX`, `RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS` |
 | snapshot | `GET /api/scanner/snapshot` | 20/min (default) | staff user id | `RATE_LIMIT_SNAPSHOT_MAX`, `RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS` |
+| unsubscribe page | `POST /api/unsubscribe`, `POST /api/unsubscribe/undo` | 30/min, shared | client IP | fixed |
+| one-click unsubscribe | `POST /api/unsubscribe/:token` | 10/min per link; 600/min per IP | SHA-256 of the token; client IP | fixed: mail providers send every request from a few addresses (#1420) |
 | diary-scan | `POST /api/me/diary/scan` | 20/min | authenticated user id | fixed — caps badge UID enumeration through the attendee event diary (#935, [`diary.md`](./diary.md)) |
+| campaign audience count | `POST /api/campaigns/:id/audience/count` | 30/min | authenticated user id | fixed: with the ranges of [`campaigns.md`](./campaigns.md), it limits comparing counts to learn about one person (H54, #1420) |
 | project invitation | `POST /api/me/projects/:id/invites` | 10 attempts/10min; one invitation per recipient/min | inviter; inviter and resolved recipient | fixed — successful idempotent replays do not consume the budget |
+| campaign email preview | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | 30/min | authenticated user id | fixed — reading a hostile body can take a second (H52, #1420) |
+| campaign email save | `PATCH /api/campaigns/:id/deliveries/:deliveryId` when it brings `email` | 30/min | authenticated user id | fixed — same reason; other edits do not count |
+| campaign recipients | `GET /api/campaigns/:id/deliveries/:deliveryId/recipients` | 60/min | authenticated user id | fixed: it lists names (H54, #1420) |
+| campaign email pace | Not a route: the `notifications-promotional` worker | 300/min (default), in windows of 10 s | one for every worker | `CAMPAIGN_EMAIL_PER_MINUTE`. A full window is not a 429: the messages wait. It still counts in `hackos_rate_limit_rejections_total{bucket="campaign-email-pace"}` |
 
 Project invitation attempts count even when the recipient is invalid. The
 recipient cooldown uses the resolved account ID, so email and diary-contact ID

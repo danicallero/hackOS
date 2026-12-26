@@ -277,6 +277,11 @@ const envSchema = z.object({
    * docs/big-event-readiness.md.
    */
   NOTIFICATION_OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
+  /**
+   * Campaign emails handed to the relay per minute, by all worker processes together (#1420).
+   * Keep it under what the relay takes, so account and event email always has room.
+   */
+  CAMPAIGN_EMAIL_PER_MINUTE: z.coerce.number().int().min(1).max(6_000).default(300),
 
   /**
    * Operational rate limits for scanner mutations (#538, docs/rate-limiting.md),
@@ -431,6 +436,13 @@ const envSchema = z.object({
   WALLET_APPLE_OPTIONS_JSON: walletJson,
   WALLET_GOOGLE_CLASS_OPTIONS_JSON: walletJson,
   WALLET_GOOGLE_OBJECT_OPTIONS_JSON: walletJson,
+
+  /**
+   * Render worker that draws campaign pieces (#1420, docs/campaign-render.md). Both or
+   * nothing: without them asking for a render answers 503.
+   */
+  RENDER_WORKER_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  RENDER_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
 
   /**
    * Optional automatic translation for announcement content (H50). Entirely

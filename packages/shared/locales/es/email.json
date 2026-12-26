@@ -1,6 +1,8 @@
 {
   "mail": {
     "footer": "Si no esperabas este correo, puedes ignorarlo y no pulsar ningún enlace.\n\nEste mensaje es automático.\nPara contactar con la organización, escribe a {{contactEmail}}.",
+    "unsubscribe": "Dejar de recibir correo promocional",
+    "testSubject": "[Prueba] {{subject}}",
     "event": {
       "reminder": {
         "subject": "Tu entrada para {{eventName}}",
@@ -144,6 +146,12 @@
         "subject": "Recordatorio: {{title}}",
         "body": "Hola,\n\n{{title}} empieza a las {{startsAtLabel}}.{{locationLine}}\n\n¡Nos vemos allí!",
         "location": "Lugar: {{location}}"
+      }
+    },
+    "campaign": {
+      "scheduleFailed": {
+        "subject": "El correo programado «{{deliveryName}}» no se ha enviado",
+        "body": "No salió a su hora. Abre la campaña en hackOS para ver el motivo y vuelve a programarlo o envíalo ahora."
       }
     },
     "helpdesk": {
