@@ -55,20 +55,20 @@
     },
     "queue": {
       "called": {
-        "subject": "Han llamado a tu equipo",
+        "subject": "Han llamado a vuestro equipo",
         "body": "Hola {{name}},\n\nHan llamado a vuestro equipo {{teamName}} para {{challengeName}}. Id a la puerta de la sala {{roomName}} y esperad fuera. No entréis todavía."
       },
       "precall": {
-        "subject": "Prepárate: te llamaremos pronto",
+        "subject": "Preparaos: os llamaremos pronto",
         "body": "Hola {{name}},\n\nLlamaremos pronto a vuestro equipo {{teamName}} para {{challengeName}}. Preparaos, pero aún no vayáis a la sala. Tiempo aproximado: {{etaMinutes}} minutos."
       },
       "enter": {
-        "subject": "Ya puedes entrar",
+        "subject": "Ya podéis entrar",
         "body": "Hola {{name}},\n\nEntrad ahora en la sala {{roomName}}. Es el turno de vuestro equipo para {{challengeName}}."
       },
       "message": {
         "subject": "Mensaje sobre {{challengeName}}",
-        "body": "Hola {{name}},\n\n{{senderName}} ha enviado un mensaje a tu equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
+        "body": "Hola {{name}},\n\n{{senderName}} ha enviado un mensaje a vuestro equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
       },
       "staff": {
         "enter": {
@@ -204,12 +204,12 @@
         "body": "{{message}}"
       },
       "called": {
-        "title": "Ve a la puerta de {{roomName}}",
-        "body": "Espera fuera para {{challengeName}}. No entres hasta recibir el aviso."
+        "title": "Id a la puerta de {{roomName}}",
+        "body": "Esperad fuera para {{challengeName}}. No entréis hasta recibir el aviso."
       },
       "enter": {
-        "title": "Entra ahora en {{roomName}}",
-        "body": "Es el turno de tu equipo para {{challengeName}}."
+        "title": "Entrad ahora en {{roomName}}",
+        "body": "Es el turno de vuestro equipo para {{challengeName}}."
       }
     },
     "schedule": {

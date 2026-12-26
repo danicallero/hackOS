@@ -55,20 +55,20 @@
     },
     "queue": {
       "called": {
-        "subject": "Chamaron ao teu equipo",
+        "subject": "Chamaron ao voso equipo",
         "body": "Ola {{name}},\n\nChamaron ao voso equipo {{teamName}} para {{challengeName}}. Ide á porta da sala {{roomName}} e agardade fóra. Aínda non entredes."
       },
       "precall": {
-        "subject": "Prepárate: chamarémosvos axiña",
-        "body": "Ola {{name}},\n\nChamarémosvos axiña ao voso equipo {{teamName}} para {{challengeName}}. Preparádevos, pero aínda non vaiades á sala. Tempo aproximado: {{etaMinutes}} minutos."
+        "subject": "Preparádevos: chamarémosvos axiña",
+        "body": "Ola {{name}},\n\nChamaremos axiña ao voso equipo {{teamName}} para {{challengeName}}. Preparádevos, pero aínda non vaiades á sala. Tempo aproximado: {{etaMinutes}} minutos."
       },
       "enter": {
-        "subject": "Xa podes entrar",
+        "subject": "Xa podedes entrar",
         "body": "Ola {{name}},\n\nEntrade agora na sala {{roomName}}. É a quenda do voso equipo para {{challengeName}}."
       },
       "message": {
         "subject": "Mensaxe sobre {{challengeName}}",
-        "body": "Ola {{name}},\n\n{{senderName}} enviou unha mensaxe ao teu equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
+        "body": "Ola {{name}},\n\n{{senderName}} enviou unha mensaxe ao voso equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
       },
       "staff": {
         "enter": {
@@ -204,12 +204,12 @@
         "body": "{{message}}"
       },
       "called": {
-        "title": "Vai á porta de {{roomName}}",
+        "title": "Ide á porta de {{roomName}}",
         "body": "Agardade fóra para {{challengeName}}. Non entredes ata recibir o aviso."
       },
       "enter": {
-        "title": "Entra agora na sala {{roomName}}",
-        "body": "É a quenda do teu equipo para {{challengeName}}."
+        "title": "Entrade agora na sala {{roomName}}",
+        "body": "É a quenda do voso equipo para {{challengeName}}."
       }
     },
     "schedule": {
