@@ -1,5 +1,5 @@
 import {
-  formatEtaMinutes,
+  formatEtaLine,
   QUEUE_CARD_STEPS,
   QUEUE_STEP_NAME,
   type QueueEntry,
@@ -151,8 +151,7 @@ export const QueueRow = memo(function QueueRow({
   const { t } = useLocale();
   const queued = step === "waiting" || step === "getReady";
   const ranked = queued && item.position != null;
-  const eta = queued ? formatEtaMinutes(item.etaMinutes, t) : null;
-  const etaLine = eta && (item.etaMinutes ?? 0) > 0 ? t("queueEtaLine", { eta }) : eta;
+  const etaLine = queued ? formatEtaLine(item.etaMinutes, t) : null;
   const rooms = item.rooms.map((room) => room.name).join(", ");
   const roomsLine =
     queued && rooms
