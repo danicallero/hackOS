@@ -72,7 +72,7 @@ export function PlanCompare({
                   {count}
                 </span>
                 <PlanBar finish={finishesIn} scale={scale} />
-                <span className={cn("pr-1 text-right", late && "text-warning")}>
+                <span className={cn("pr-1 text-right", late && "text-destructive")}>
                   <Heard>{t("judgingPlanEndLabel")}</Heard>
                   {end}
                 </span>

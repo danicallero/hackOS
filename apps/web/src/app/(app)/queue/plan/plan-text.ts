@@ -23,50 +23,67 @@ export function usePlanTime(origin: string | null) {
 export const shortNumber = (value: number, language: Language) =>
   value.toLocaleString(intlLocales(language), { maximumFractionDigits: 1 });
 
-export type PlanTone = "success" | "warning" | "danger" | "neutral";
+export interface PlanAnswer {
+  /** When it ends, or what keeps it from ending. */
+  title: string;
+  /** Whether that is in time. */
+  state?: { tone: "success" | "warning" | "danger"; text: string };
+}
 
-/** When the plan usually ends and when on a bad day, and what it would take if that is late. */
+/** From a usual day to a bad one, as one time when both are the same. */
+function endText(view: PlanView, usual: string, bad: string, t: Translate) {
+  if (view.origin === null)
+    return usual === bad
+      ? t("judgingPlanLasts", { time: usual })
+      : t("judgingPlanLastsBetween", { usual, bad });
+  return usual === bad
+    ? t("judgingPlanEnds", { time: usual })
+    : t("judgingPlanEndsBetween", { usual, bad });
+}
+
+/** `needs` adds what it would take, unless a button beside it already offers it. */
 export function planAnswer(
   view: PlanView,
   { status, plans: [outlook] }: PlanOutlook,
   t: Translate,
   time: (minutes: number) => string,
-): { tone: PlanTone; text: string } {
+  needs: boolean,
+): PlanAnswer {
   const { plan, length } = view;
-  const count = plan.rooms;
-  if (view.queues.every((queue) => queue.teams === 0))
-    return { tone: "neutral", text: t("judgingPlanNobody") };
+  if (view.queues.every((queue) => queue.teams === 0)) return { title: t("judgingPlanNobody") };
   const needed =
     plan.roomsNeeded === null
       ? t("judgingPlanNeverFits")
-      : plan.roomsNeeded > count
+      : plan.roomsNeeded > plan.rooms
         ? t("judgingPlanNeeds", { count: plan.roomsNeeded })
         : t("judgingPlanShareBetter");
   const withoutRoom = view.queues.filter(
     (queue) => queue.teams > 0 && plan.queues.get(queue.id)?.finishesIn === null,
   );
   const [first] = withoutRoom;
-  if (first) {
-    const text =
-      withoutRoom.length === 1
-        ? t("judgingPlanQueueWithoutRoom", { queue: first.name })
-        : t("judgingPlanQueuesWithoutRoom", { count: withoutRoom.length });
-    return { tone: "danger", text: length === null ? text : `${text} ${needed}` };
-  }
-  if (status === "failed") return { tone: "danger", text: t("judgingPlanSimulationFailed") };
-  if (status === "working" || !outlook)
-    return { tone: "neutral", text: t("judgingPlanWorking", { count }) };
+  if (first)
+    return {
+      title:
+        withoutRoom.length === 1
+          ? t("judgingPlanQueueWithoutRoom", { queue: first.name })
+          : t("judgingPlanQueuesWithoutRoom", { count: withoutRoom.length }),
+      state: needs && length !== null ? { tone: "danger", text: needed } : undefined,
+    };
+  if (status === "failed") return { title: t("judgingPlanSimulationFailed") };
+  // While it works out a change, the last answer stays.
+  if (!outlook) return { title: t("judgingPlanWorking") };
   const { usualEnd, badEnd } = outlook;
-  const text = t(view.origin === null ? "judgingPlanLasts" : "judgingPlanEnds", {
-    count,
-    usual: time(usualEnd),
-    bad: time(badEnd),
-  });
-  if (length === null) return { tone: "neutral", text };
-  if (badEnd <= length) return { tone: "success", text };
-  // A room more only helps when the plan lacks one: a queue may have all the rooms it can use.
-  const help = lacksRooms(view) ? ` ${needed}` : "";
-  return usualEnd > length
-    ? { tone: "danger", text: `${text} ${t("judgingPlanTooLate")}${help}` }
-    : { tone: "warning", text: `${text} ${t("judgingPlanMayBeLate")}${help}` };
+  const title = endText(view, time(usualEnd), time(badEnd), t);
+  if (length === null) return { title };
+  if (badEnd <= length) return { title, state: { tone: "success", text: t("judgingPlanInTime") } };
+  const late = usualEnd > length;
+  const verdict = t(late ? "judgingPlanTooLate" : "judgingPlanMayBeLate");
+  return {
+    title,
+    state: {
+      tone: late ? "danger" : "warning",
+      // A room more only helps when the plan lacks one: a queue may have all the rooms it can use.
+      text: needs && lacksRooms(view) ? `${verdict}. ${needed}` : verdict,
+    },
+  };
 }

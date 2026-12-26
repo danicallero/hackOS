@@ -146,21 +146,28 @@ first call. Teams added later go to the end. The rules are in
 choice back until there are more projects, because the hours come from how many there
 are. Empty, teams can choose from the creation of the project.
 
-## The plan
+## Queues and plan
 
-Queue administrators have a **Plan** tab to try out rooms and teams before the
-judging, or during it with what is left (H29, H39). It starts from the event: every
-queue with its teams, its rooms and when it ends. One sentence on top says when the
-judging usually ends, when on a bad day, and whether there is time.
+**Judging queues** lists every queue of the event in one table: its company, its teams, its
+rooms and when it ends (H29, H39, H46). The answer is on top: between which two times the
+judging ends, a usual day and a bad one, and whether there is time. During the judging the
+teams already evaluated come first. A queue without enough rooms says how many it lacks beside
+their number. Pressing a queue opens it.
 
-| To | Do |
+For queue administrators, **Plan** turns the same table into one they can change. A bar at the
+bottom says so, with **Apply to the event** and **Discard**, or **Leave** while nothing has
+changed. The menu of each queue (generate, clear, split, shared queue) and **Generate queues**
+always work on the event, never on the plan. Everybody else sees the same table with the times
+of each queue in place of its end, and without a plan.
+
+| To, after pressing **Plan** | Do |
 |---|---|
-| Try another number of projects | Type it in **Projects** |
+| Try another number of projects, or other hours | Type them above the table |
 | Try another number of teams in one queue | Type it in its row |
 | Add or take a room | **−** and **+** in the row. Free rooms of the event go first, then trial ones |
-| See what one room changes | **Adjust**, or the name of the queue: the same queue with fewer and more rooms. Pressing one chooses it |
+| See what one room changes | Press the queue: the same one with fewer and more rooms. Pressing one chooses it |
 | Move a room by name, or change times and teams at the door | The same panel, which also says how many teams should wait at each door |
-| Give each queue the rooms it needs | **Use the rooms it takes**, under the sentence, when there is not enough time. It also sets the teams at the doors |
+| Give each queue the rooms it needs | **Use N rooms**, beside the answer, when there is not enough time. It also sets the teams at the doors |
 | Try a queue that does not exist yet | **Add a trial queue** |
 
 Nothing changes in the event until **Apply to the event**. It lists every change before
@@ -174,11 +181,12 @@ The plan is kept in the browser of whoever makes it, for each edition.
 
 ### Before there are projects
 
-**Projects** starts with the places of the participant forms, or the people accepted when
+The table shows the projects there are. While more can come, **Simulate N projects** fills the
+plan with the ones to expect: the places of the participant forms, or the people accepted when
 a form has no limit, at three people per team. The projects that are not there yet are
 spread over the queues. Nobody knows which challenge will be the popular one, so the
 teams in the list are only one possible spread, and **Simulate another spread** draws a
-different one. The sentence, the rooms and the teams at the doors come from 40 spreads
+different one. The answer on top, the rooms and the teams at the doors come from 40 spreads
 and do not depend on the one shown. For a challenge that is always full, tick **It
 usually fills up** in its panel.
 
@@ -210,8 +218,8 @@ Each spread is played as one day, minute by minute:
 | Rooms a queue needs | Those that finish it on a bad day with a sixth of the time to spare |
 | Teams at each door | The fewest, from 1 to 3, that end within 10 minutes of the best |
 
-The end of each queue in the list is the estimate with everybody on time, so the sentence
-is usually a little later.
+The end of each queue in the list is the estimate with everybody on time, so the answer
+on top is usually a little later.
 
 ## Rest between rooms
 
