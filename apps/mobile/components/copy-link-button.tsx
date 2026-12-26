@@ -8,13 +8,8 @@ import { API_URL, EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { useRead } from "@/lib/use-read";
 
-export function CopyLinkButton({
-  projectId,
-  submitted,
-}: {
-  projectId: number;
-  submitted: boolean;
-}) {
+/** The tile that copies the public link, null while the project has none. */
+export function useCopyLinkTile(projectId: number, submitted: boolean) {
   const { t } = useLocale();
   const [visibleProjectId, setVisibleProjectId] = useState<number | null>(null);
   const readVisibility = useCallback(async () => {

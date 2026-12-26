@@ -296,6 +296,11 @@ called teams respectively. It is not multiplied by the number of challenges
 in the group. The target is capped by the eligible, non-busy teams available;
 the cross-room member-busy guard may therefore leave a room below target.
 
+Before the judging starts teams only see their challenges and the hour, never a place, a wait or a
+room. The queues tab and the judging start in the event times say so, and without a start the first
+call shows the places to everyone, a rehearsal included (`docs/queue-groups.md`, “When teams see
+their places”).
+
 Participant-facing stages must remain explicit:
 
 1. **Pre-call:** “Get ready. We will call you soon. Do not go to the room

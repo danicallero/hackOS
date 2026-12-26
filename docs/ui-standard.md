@@ -149,6 +149,8 @@ status right after it (`state`), the facts on the line under the title (`meta`),
 actions at the trailing edge: one primary (the page's create action lives
 here, never in the toolbar), at most two secondary, the rest in `⋯` (`MoreMenu`). No
 subtitle unless it states a policy or consequence.
+A record whose title is a sentence (an audit entry) passes the same words with links as
+`richTitle`; `title` stays plain text for the browser tab.
 
 **Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never two view
 switcher rows, layouts included (`check:patterns`). Saved subsets of one list

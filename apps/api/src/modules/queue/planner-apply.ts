@@ -13,6 +13,7 @@ import {
 } from "./group-merge.js";
 import { scheduleTopUps } from "./pump.js";
 import { insertRoom, moveRoomToEnterprise } from "./room-moves.js";
+import { readRoomAssignments } from "./rooms.js";
 import { setChallengeTiming } from "./timing.routes.js";
 import { QUEUE_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
@@ -25,12 +26,6 @@ interface QueueNow {
   presentation_seconds: number;
   preparation_seconds: number;
   challenge_ids: number[];
-}
-
-interface RoomNow {
-  id: number;
-  queue_id: number | null;
-  busy: boolean;
 }
 
 /**
@@ -63,7 +58,7 @@ async function lockPlan(client: PoolClient, queueIds: number[], roomIds: number[
   );
 }
 
-async function readNow(client: PoolClient, queueIds: number[], roomIds: number[]) {
+async function readNow(client: PoolClient, queueIds: number[]) {
   const queues = await client.query<QueueNow>(
     `SELECT qg.id, qg.enterprise_id, ${QUEUE_WAITING_CAPACITY_SQL} AS door_places,
             round(timing.target_minutes * 60)::int AS presentation_seconds,
@@ -74,17 +69,10 @@ async function readNow(client: PoolClient, queueIds: number[], roomIds: number[]
       WHERE qg.id = ANY($1::int[]) AND qg.event_key = current_edition()`,
     [queueIds],
   );
-  const rooms = await client.query<RoomNow>(
-    `SELECT r.id, rqg.queue_group_id AS queue_id,
-            EXISTS (SELECT 1 FROM queue_entries qe WHERE qe.assigned_room_id = r.id
-                       AND qe.status IN ('called', 'in_room', 'presenting')) AS busy
-       FROM rooms r LEFT JOIN room_queue_groups rqg ON rqg.room_id = r.id
-      WHERE r.id = ANY($1::int[]) AND r.event_key = current_edition()`,
-    [roomIds],
-  );
+  const rooms = await readRoomAssignments(client);
   return {
     queues: new Map(queues.rows.map((queue) => [queue.id, queue])),
-    rooms: new Map(rooms.rows.map((room) => [room.id, room])),
+    rooms: new Map(rooms.map((room) => [room.id, room])),
   };
 }
 
@@ -94,7 +82,7 @@ type Now = Awaited<ReturnType<typeof readNow>>;
 function changedMeanwhile(plan: PlanChanges, { queues, rooms }: Now, queueIds: number[]) {
   const roomIds = plan.rooms.flatMap(({ roomId, from }) => {
     const room = rooms.get(roomId);
-    return room && room.queue_id === from ? [] : roomId;
+    return room && room.queueId === from ? [] : roomId;
   });
   const changedQueues = new Set(queueIds.filter((id) => !queues.has(id)));
   for (const { queueId, from } of plan.doorPlaces)
@@ -196,7 +184,7 @@ export async function applyJudgingPlan(
   ];
   const result = await withTransaction(async (client) => {
     await lockPlan(client, queueIds, roomIds);
-    const now = await readNow(client, queueIds, roomIds);
+    const now = await readNow(client, queueIds);
     assertStillTrue(plan, now, queueIds);
     await assertFixtureQueueScopes(client, actorId, [
       ...queueIds.map((id) => ({ resource: "queueGroup" as const, id })),

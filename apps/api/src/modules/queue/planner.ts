@@ -1,4 +1,4 @@
-import type { JudgingPlannerData, PlannerQueue, PlannerRoom } from "@hackos/shared/judging-plan";
+import type { JudgingPlannerData, PlannerQueue } from "@hackos/shared/judging-plan";
 import { USUAL_SPREAD } from "@hackos/shared/judging-spread";
 import { teamMinutesLeft } from "@hackos/shared/queue-estimate";
 import { type Queryable, withTransaction } from "../../db/pool.js";
@@ -6,6 +6,7 @@ import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { type DrawState, loadDrawState, readSharedPeople } from "./draw-state.js";
 import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
+import { readRoomAssignments } from "./rooms.js";
 import { DEFAULT_WAITING_CAPACITY, QUEUE_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 import { readDrafts, SUBMISSIONS_OPEN_SQL } from "./wish-hours.js";
 
@@ -46,28 +47,6 @@ async function readProjects(client: Queryable, fixtureMarker: boolean): Promise<
       WHERE r.event_key = current_edition() AND r.is_test_account = $1
         AND (r.submission_status = 'submitted' OR ${SUBMISSIONS_OPEN_SQL})
       ORDER BY r.id`,
-    [fixtureMarker],
-  );
-  return rows;
-}
-
-async function readRooms(client: Queryable, fixtureMarker: boolean) {
-  const { rows } = await client.query<
-    Omit<PlannerRoom, "inside" | "stopped"> & { paused: boolean }
-  >(
-    `SELECT r.id, r.name, r.name_i18n, re.enterprise_id AS "enterpriseId", rqg.queue_group_id AS "queueId",
-            rqg.max_in_waiting_area AS "doorPlaces", COALESCE(rqs.is_paused, true) AS paused,
-            EXISTS (SELECT 1 FROM queue_entries qe WHERE qe.assigned_room_id = r.id
-                       AND qe.status IN ('called', 'in_room', 'presenting')) AS busy
-       FROM rooms r
-       LEFT JOIN room_enterprises re ON re.room_id = r.id
-       LEFT JOIN room_queue_groups rqg ON rqg.room_id = r.id
-       LEFT JOIN room_queue_state rqs ON rqs.room_id = r.id
-      WHERE r.event_key = current_edition()
-        AND NOT EXISTS (
-              SELECT 1 FROM queue_group_challenges qgc JOIN challenges c ON c.id = qgc.challenge_id
-               WHERE qgc.queue_group_id = rqg.queue_group_id AND c.is_test_account <> $1)
-      ORDER BY r.name, r.id`,
     [fixtureMarker],
   );
   return rows;
@@ -232,7 +211,11 @@ export async function readJudgingPlanner(actorId: number): Promise<JudgingPlanne
       );
       const projects = await readProjects(client, state.fixtureMarker);
       const { queues, inside } = await plannerQueues(client, state, projects);
-      const rooms = await readRooms(client, state.fixtureMarker);
+      // Rooms of a review account's queues are not of this event, nor the other way round.
+      const ownQueues = new Set(queues.map((queue) => queue.id));
+      const rooms = (await readRoomAssignments(client)).filter(
+        ({ queueId }) => queueId === null || ownQueues.has(queueId),
+      );
       const sharedPeople = await readSharedPeople(client, [
         ...new Set(queues.flatMap((queue) => [...queue.placed, ...queue.toPlace])),
       ]);
