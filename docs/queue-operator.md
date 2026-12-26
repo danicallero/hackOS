@@ -41,11 +41,13 @@ waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
 intentionally omitted from this operational view.
 
-Waiting capacity has two homes (H46). A challenge's own capacity is its default,
-set on the challenge page. A queue with several challenges has one limit on its
-page: saving it writes that value to every challenge of the queue and to each
-room serving it, so a later split keeps it. A queue admin changes one room's
-capacity with the pencil beside **At the door** in the judging desk.
+Each queue has one waiting room capacity (H46), set on the queue page. A
+challenge with a queue of its own can also change it from the challenge page; in
+a shared queue the challenge page only shows it and links to the queue. When
+several rooms serve the queue, a queue admin can give one room its own capacity,
+on the queue page or with the pencil beside **At the door** in the judging desk.
+Changing the queue's leaves that room as it is; emptying the room's on the queue
+page returns it to the queue's.
 
 **Remind waiting room** stays visible on a called team row and repeats the
 original “come to room X and wait” notification without asking the team to
@@ -134,9 +136,8 @@ queue. It must be sized per room and per queue group, and must count distinct
 teams (`repo_id`), not people or challenge memberships. A project entered in
 several challenges of the same shared queue is still one team to call.
 
-For a shared queue, its optional door-buffer setting overrides the room limit
-for every room serving that queue. An empty setting leaves each room's own
-limit in effect.
+The buffer is the queue's waiting room capacity, or the room's own when it has
+one ([Waiting room capacity](queue-groups.md#waiting-room-capacity)).
 
 The operational rule is:
 
@@ -150,8 +151,8 @@ The operational rule is:
 For an initial event-day policy, treat a queue with five or fewer eligible
 teams remaining as small and use a one-team door buffer. Above five, use two.
 This threshold is an operational starting point, not a domain invariant: it
-can be tuned per shared queue from observed travel time, no-shows, and the
-average judging duration; rooms without a queue override keep their own limit.
+can be tuned per queue or per room from observed travel time, no-shows, and the
+average judging duration.
 
 The trade-off is intentional. Two teams are the safer default because one
 team can be late or unavailable while the other remains ready. One team is

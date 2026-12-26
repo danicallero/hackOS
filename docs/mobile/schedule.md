@@ -202,7 +202,8 @@ a scroll begun there is never offered to the row gesture in the first place.
 Reminder writes use one serialized optimistic
 queue: individual last-item category promotion is included in the same PUT,
 and committed preference snapshots update mounted caches without triggering
-inbox/unread reloads. Covered by `test/ui/schedule-list.test.tsx`,
+inbox/unread reloads. A refused change takes back only itself. Covered by
+`lib/notification-preference-writes.test.ts`, `test/ui/schedule-list.test.tsx`,
 `test/ui/schedule-swipe-row.test.tsx`, and `lib/notification-events.test.ts`.
 
 The activity and announcement editors use the same iOS native sheet

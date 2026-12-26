@@ -25,7 +25,7 @@ export const DEMO_ROOM_ID = 1;
 export const DEMO_CHALLENGE_ID = 1;
 export const DEMO_OTHER_CHALLENGE_ID = 2;
 export const DEMO_QUEUE_GROUP_ID = 1;
-/** Same default as `room_queue_state.max_in_waiting_area`. */
+/** Same default as `queue_groups.max_in_waiting_area`. */
 const MAX_IN_WAITING_AREA = 2;
 const LEASE_SECONDS = 30;
 const CALLED_TOO_LONG_MINUTES = 15;
@@ -327,7 +327,7 @@ export class JudgingDemoEngine {
 
   // H35
 
-  setWaitingQuota(quota: number): void {
+  setWaitingQuota(quota = MAX_IN_WAITING_AREA): void {
     this.waitingQuota = quota;
     this.topUp();
   }

@@ -51,16 +51,12 @@ export interface NavItem {
   hideForPureApplicant?: boolean;
   /** H18: hidden from people without a place while the gallery will not open to them. */
   hideWithoutGallery?: boolean;
-  /** #424 */
-  hideIfNoProject?: boolean;
   /**
    * Hidden from a sponsor representative unless they also have one of their
    * own: their company's projects and the gallery are in the Projects
    * workspace (H55).
    */
   hideForSponsorRepWithout?: "project";
-  /** #424 */
-  hideIfNoQueueItems?: boolean;
   /** Statistics access is a dynamic ACL, not a global capability. */
   statisticsVisible?: boolean;
   /** `?tab=` views; each needs its own gate and its parent's. */
@@ -116,7 +112,6 @@ export interface NavVisibilityContext {
   isPureApplicant: boolean;
   /** Includes being eligible to self-create one (#424). */
   hasProject: boolean;
-  hasQueueItems: boolean;
   /** Open or scheduled to open (H17/H18). */
   hasGallery: boolean;
   hasStatisticsPanels?: boolean;
@@ -126,10 +121,8 @@ export interface NavVisibilityContext {
 export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): boolean {
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
   if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
-  if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (ctx.isSponsorRep && item.hideForSponsorRepWithout === "project" && !ctx.hasProject)
     return false;
-  if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
   if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
   if (item.statisticsVisible && ctx.hasStatisticsPanels) return true;
