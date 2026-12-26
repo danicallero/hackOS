@@ -17,6 +17,12 @@ export interface RsvpItem {
   isMeal: boolean;
 }
 
+/** What staff read about somebody. */
+export interface StaffRsvpItem extends RsvpItem {
+  /** It has ended and people are scanned at it, so a missing pass says something. */
+  passDue: boolean;
+}
+
 export type RsvpDraft = Record<number, { answer: RsvpAnswer | null }>;
 
 export function draftFromItems(items: readonly RsvpItem[]): RsvpDraft {

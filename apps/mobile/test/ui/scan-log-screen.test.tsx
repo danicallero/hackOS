@@ -28,8 +28,13 @@ jest.mock("@/components/native-ui", () => {
         title ? ReactLib.createElement(Native.Text, null, title) : null,
         children,
       ),
+    EmptyState: () => null,
     Separator: () => ReactLib.createElement(Native.View),
   };
+});
+jest.mock("@/components/large-title-margin", () => {
+  const { View } = jest.requireActual("react-native");
+  return { LargeTitleMargin: () => <View testID="title-line" /> };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
@@ -39,11 +44,7 @@ jest.mock("@/lib/i18n", () => ({
       ({
         scanLogTitle: "Scan history",
         scanLogSearchPlaceholder: "Search history",
-        scanLogDescription: "Tap a record to open the person and review the related scan.",
         scanLogToday: "Today",
-        scanLogEmpty: "No scans recorded yet.",
-        scanLogNoMatches: "No matching scans",
-        scanLogNoMatchesDescription: "Try a person, activity, door, badge, or note.",
         scanLogOpenProfile: "Open the person's profile",
         scanLogBadge: "Badge",
         scanLogMethodQr: "QR scan",
@@ -51,6 +52,7 @@ jest.mock("@/lib/i18n", () => ({
         scannerAccreditation: "Badge assigned",
         scannerPresence: "Door scan",
         scannerActivity: "Activity scan",
+        typeMeal: "Meal",
         scannerIn: "Entry",
         scannerOut: "Exit",
         scanLogLoadMore: "Load more",
@@ -120,11 +122,22 @@ describe("scan history context", () => {
     mockFetchScanLog.mockResolvedValue({ items: entries, total: entries.length });
   });
 
+  it.each([
+    ["loading", () => new Promise(() => {})],
+    ["failed", () => Promise.reject(new Error("offline"))],
+    ["empty", () => Promise.resolve({ items: [], total: 0 })],
+    ["with scans", () => Promise.resolve({ items: entries, total: entries.length })],
+  ])("keeps the large title on one line while the page is %s (H55, #1974)", async (_, answer) => {
+    mockFetchScanLog.mockImplementation(answer);
+    await renderMobile(<ScanLogScreen />);
+    expect(await screen.findByTestId("title-line")).toBeTruthy();
+  });
+
   it("shows scan context and opens the relevant presence timeline", async () => {
     const user = userEvent.setup();
     await renderMobile(<ScanLogScreen />);
 
-    expect(screen.getByText("Activity scan, Lunch, meal")).toBeTruthy();
+    expect(screen.getByText("Activity scan, Lunch, Meal")).toBeTruthy();
     expect(screen.getByText("Correction")).toBeTruthy();
     expect(screen.getByText("Door scan, Entry")).toBeTruthy();
 
@@ -145,7 +158,7 @@ describe("scan history context", () => {
       options.headerSearchBarOptions.onChangeText({ nativeEvent: { text: "Lunch" } });
     });
 
-    expect(screen.getByText("Activity scan, Lunch, meal")).toBeTruthy();
+    expect(screen.getByText("Activity scan, Lunch, Meal")).toBeTruthy();
     expect(screen.queryByText("Door scan, Entry")).toBeNull();
   });
 });

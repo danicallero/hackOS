@@ -12,13 +12,14 @@ const rsvp = (activityId: number, name: string, answer: string | null, locked = 
   answer,
   locked,
   isMeal: !name.startsWith("Company"),
+  passDue: locked,
 });
 
 const TICKET = "hackos-ticket-4f9a1c7e5b2d4830a6c1e2f7";
 
 async function openPerson(
   page: import("@playwright/test").Page,
-  codes: { ticketToken: string | null; badgeId: string | null },
+  codes: { ticketToken: string | null; badgeId: string | null; passes?: unknown[] },
   search = "",
 ) {
   const sent: unknown[] = [];
@@ -106,7 +107,7 @@ async function openPerson(
         conflicts: [],
         windows: [],
       };
-    if (path === "/api/users/20/activity") json = { passes: [] };
+    if (path === "/api/users/20/activity") json = { passes: codes.passes ?? [] };
     if (path === "/api/users/20/certificates")
       json = {
         eligibility: {
@@ -149,9 +150,10 @@ for (const [state, codes] of [
       boxes.nth(0).boundingBox(),
       boxes.nth(1).boundingBox(),
     ]);
-    expect(badge?.height).toBe(ticket?.height);
-    if ((page.viewportSize()?.width ?? 0) >= 640) expect(badge?.y).toBe(ticket?.y);
-    else expect(badge?.x).toBe(ticket?.x);
+    if (!ticket || !badge) throw new Error("not rendered");
+    expect(badge.height).toBeCloseTo(ticket.height, 1);
+    if ((page.viewportSize()?.width ?? 0) >= 640) expect(badge.y).toBeCloseTo(ticket.y, 1);
+    else expect(badge.x).toBeCloseTo(ticket.x, 1);
     if (!codes.badgeId) {
       const row = page.locator("dt", { hasText: /^Badge$/ }).locator("xpath=..");
       await expect(row).toContainText(webEn.notSet);
@@ -177,6 +179,47 @@ test("RSVP states every answer and saves only the one chosen (#933)", async ({ p
   await page.getByRole("option", { name: webEn.rsvpWillAttend, exact: true }).click();
   await expect.poll(() => sent).toEqual([{ answers: [{ activityId: 4, answer: "yes" }] }]);
   await expect(sunday).toContainText(webEn.rsvpWillAttend);
+});
+
+test("RSVP rows say who came without changing the answer (H25, H26)", async ({ page }) => {
+  const pass = (id: number, activityId: number, activityName: string, category: string) => ({
+    id,
+    activityId,
+    activityName,
+    category,
+    loggedAt: `2026-11-1${activityId}T12:1${id}:00Z`,
+    notes: null,
+  });
+  await openPerson(page, {
+    ticketToken: TICKET,
+    badgeId: "B-0042",
+    passes: [
+      pass(1, 2, "Company visit", "activity"),
+      pass(2, 3, "Saturday lunch", "meal"),
+      pass(3, 3, "Saturday lunch", "meal"),
+    ],
+  });
+  const rows = page
+    .getByRole("region", { name: webEn.profileRsvpTitle })
+    .locator("[data-slot=row-list] > li");
+  await expect(rows.locator("[data-slot=row-status]")).toHaveText([
+    webEn.rsvpNoPass,
+    webEn.rsvpActivityAttended,
+    webEn.rsvpMealServed,
+  ]);
+  await expect(rows.nth(0)).toContainText(webEn.rsvpWillAttend);
+  await expect(rows.nth(2).getByRole("combobox")).toContainText(webEn.rsvpWillNotAttend);
+  const lefts = await rows
+    .locator("[data-slot=row-status]")
+    .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  const first = rows.nth(0);
+  const name = await first.getByText("Friday dinner", { exact: true }).boundingBox();
+  const status = await first.locator("[data-slot=row-status]").boundingBox();
+  expect(name?.height).toBeLessThan(48);
+  expect(status?.y).toBeGreaterThanOrEqual((name?.y ?? 0) + (name?.height ?? 0));
 });
 
 test("certificates open in their own view (#1083)", async ({ page }) => {

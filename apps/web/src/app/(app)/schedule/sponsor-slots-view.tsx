@@ -53,7 +53,7 @@ export function SponsorScheduleTab({
   // Staff place talks through the schedule, which only reaches the workspace's stream.
   const refetchOthers = others.refetch;
   useEffect(() => {
-    if (shared && data) refetchOthers();
+    if (shared && data) void refetchOthers();
   }, [shared, data, refetchOthers]);
 
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => refetch("sse"));

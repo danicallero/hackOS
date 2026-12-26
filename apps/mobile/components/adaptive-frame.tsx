@@ -4,15 +4,13 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SideRegionProvider, sideRegionForInsets } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { colors } from "@/theme/colors";
-import { bookCrease, useDivisionRegion } from "@/theme/fold-region";
 import { readableContentWidth } from "@/theme/layout";
-import { isTabletLandscapeWindow } from "@/theme/window-size";
 
 /**
  * Side insets are applied per edge because a foldable's system column is asymmetric and a plain
- * ScrollView never insets for it. The root passes `padSides={false}`: its screens pad themselves.
+ * ScrollView never insets for it. The root passes `padSides={false}`: its screens pad and cap
+ * themselves, because a capped navigator cuts every backdrop short of the display's edge (R028).
  * The tree is the same at every width and pose (only styles change), so folding or resizing never
  * remounts the navigator or loses a draft.
  */
@@ -31,25 +29,14 @@ export function AdaptiveFrame({
 }) {
   const safeInsets = useSafeAreaInsets();
   const windowSideInsets = useSideInsets();
-  // The root frame (`padSides` false) lays out beside the system's column and fold. Every other
-  // frame is a sheet or modal: its own presentation, whose safe area is already right, so it
-  // must not inherit the window's vertical-bar column or fold.
+  // The root frame (`padSides` false) lays out beside the system's column. Every other frame is a
+  // sheet or modal: its own presentation, whose safe area is already right, so it must not
+  // inherit the window's vertical-bar column.
   const root = !padSides;
   const sideInsets = root ? windowSideInsets : safeInsets;
   const insets = { ...safeInsets, left: sideInsets.left, right: sideInsets.right };
   const { width, height } = useWindowDimensions();
-  // A fold running top to bottom (book pose) is a crease, not a wall: the root navigator spans
-  // both pages and the screens that have a list and a detail put them on either side of it
-  // (`listDetailLayout`).
-  const windowFold = useDivisionRegion();
-  const fold = root ? windowFold : null;
-  const book = bookCrease(fold) !== null;
-  // A fold running across the display (laptop or tabletop pose) is not avoided either: the whole
-  // display stays available, so lists scroll and bars sit at the real bottom edge.
-  const columnWidth =
-    fill || (root && (book || isIPadAppOnMac() || isTabletLandscapeWindow(width, height)))
-      ? width
-      : readableContentWidth(width);
+  const columnWidth = fill || root ? width : readableContentWidth(width);
   return (
     <View
       style={{

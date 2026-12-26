@@ -10,9 +10,11 @@ import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { Lane, LaneSection } from "@/components/common/live-bar";
 import { Modal } from "@/components/common/modal";
@@ -101,7 +103,7 @@ export function QueuePanel({
       <QueueList
         {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
         title={t("judgingAtDoor")}
-        emptyArt="hand"
+        emptyArt="queueGoToDoor"
         count={quota ? `${calledEntries.length}/${quota}` : calledEntries.length}
         action={
           onSaveQuota && quota ? <DoorCapacity quota={quota} onSave={onSaveQuota} /> : undefined
@@ -353,6 +355,7 @@ export function CalledEntryActions({
         </DropdownMenuItem>
         {canAdmin && (
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming("disqualify")}>
+            <ProhibitIcon aria-hidden="true" className="size-4" />
             {t("disqualify")}
           </DropdownMenuItem>
         )}
@@ -472,7 +475,7 @@ function QueueList({
   above,
   entries,
   numbered = false,
-  emptyArt = "people",
+  emptyArt = "queue",
   renderMeta,
   renderTrailing,
   ...anchor
@@ -483,7 +486,7 @@ function QueueList({
   above?: React.ReactNode;
   entries: QueueEntry[];
   numbered?: boolean;
-  emptyArt?: "people" | "hand";
+  emptyArt?: EmptyArtKind;
   renderMeta?: (entry: QueueEntry) => React.ReactNode;
   renderTrailing?: (entry: QueueEntry) => React.ReactNode;
   "data-judging-anchor"?: string;
@@ -500,8 +503,8 @@ function QueueList({
             const meta = renderMeta?.(entry);
             return (
               <li key={entry.id} className="py-2.5">
-                <div className="flex min-h-8 items-center justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
+                  <div className="min-w-0 flex-1 basis-22">
                     <p className="truncate type-label">
                       {numbered && (
                         <span className="text-muted-foreground mr-2 tabular-nums">
@@ -513,7 +516,9 @@ function QueueList({
                     {meta && <p className="type-meta tabular-nums">{meta}</p>}
                   </div>
                   {renderTrailing && (
-                    <div className="flex shrink-0 items-center gap-1">{renderTrailing(entry)}</div>
+                    <div className="ms-auto flex shrink-0 items-center gap-1">
+                      {renderTrailing(entry)}
+                    </div>
                   )}
                 </div>
               </li>

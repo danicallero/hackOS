@@ -1,7 +1,7 @@
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { occupancyEstimate } from "./presence.js";
-import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 export interface ActivityAggregate {
   activityId: number;

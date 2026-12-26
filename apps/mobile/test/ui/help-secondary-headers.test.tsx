@@ -8,7 +8,6 @@ jest.mock("@/components/help-desk/primitives", () => ({
     mockHelpPage(props);
     return props.children;
   },
-  HelpText: () => null,
 }));
 jest.mock("@/components/help-desk/coverage-chart", () => ({ CoverageDayStrip: () => null }));
 jest.mock("@/components/native-ui", () => ({

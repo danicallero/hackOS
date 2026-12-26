@@ -440,7 +440,8 @@ function createStatsChartOption(
           top: 8,
           bottom: 8,
           nodeWidth: 14,
-          nodeGap: 14,
+          // A part at 0 has no height of its own: the gap alone holds its label.
+          nodeGap: 20,
           layoutIterations: 0,
           draggable: false,
           emphasis: { focus: "adjacency" },
