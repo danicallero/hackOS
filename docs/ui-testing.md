@@ -10,6 +10,7 @@ simulator/device acceptance runs.
 | Layer | Location | Runner | What it proves |
 | --- | --- | --- | --- |
 | Web browser | `e2e/browser/` | Playwright | Browser behavior, responsive mobile-browser layout, keyboard and form interaction |
+| Web screen | `apps/web/src/**/*.test.tsx` | Vitest + jsdom | What a screen sends and says. `setupScreen()` in `src/test/screen.tsx` mounts it in the real providers with only the network and the router faked |
 | Native screen | `apps/mobile/test/ui/` | Jest + React Native Testing Library | Native component semantics and interaction without a device |
 | Native device | `e2e/mobile/` | Detox | The built Expo development app responds to real simulator/emulator input |
 

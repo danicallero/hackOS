@@ -27,6 +27,7 @@ header remains optional; web and mobile clients send intent-stable keys automati
 | `POST /api/roles/:roleId/restore` | Naturally idempotent | A second request conflicts once the role is live, before audit, ticket reconciliation, or broadcast. |
 | `POST /api/roles/:roleId/reset-to-default` | Guarded | Reapplies the snapshot and writes another audit row and identity broadcast on every execution. |
 | `POST /api/roles/:roleId/users/:userId` | Guarded | Membership insertion is conflict-tolerant, but a retry repeats audit, grant-rule processing, ticket reconciliation, and broadcasts. |
+| `POST /api/roles/:roleId/members-from-role` | Guarded | People who already have the role are skipped, but a retry would answer that it added nobody, and members who joined the source role in between would be added too. |
 | `DELETE /api/roles/:roleId/users/:userId` | Guarded | Even when membership is already absent, the handler repeats revoke-rule processing, ticket reconciliation, audit, and broadcasts. |
 | `POST /api/role-grant-rules` | Guarded | Inserts a distinct rule row and audit row on each execution; the table has no natural uniqueness constraint for this rule shape. |
 | `PATCH /api/role-grant-rules/:ruleId` | Guarded | Reapplying the same rule values still writes another audit row. |

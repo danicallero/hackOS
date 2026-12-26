@@ -100,7 +100,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: mergeQueueGroupsBody,
         summary: "Merge challenges into one shared judging queue",
         description:
-          "Moves the named challenges into a single queue group called `displayName`, renumbers their queues into one shared ordering, hands the rooms that served the absorbed queues to the merged one, and stores the de-duplicated union of their judging forms as the group's own. Teams queued for more than one of the merged challenges are called once from then on, not once per challenge. Every challenge must belong to this enterprise, and the merge is refused once judging has started for any of them.",
+          "Moves the named challenges into a single queue group called `displayName`, renumbers their queues into one shared ordering, hands the rooms that served the absorbed queues to the merged one (without the waiting capacity they had of their own), keeps the highest waiting capacity of the merged queues, and stores the de-duplicated union of their judging forms as the group's own. Teams queued for more than one of the merged challenges are called once from then on, not once per challenge. Every challenge must belong to this enterprise, and the merge is refused once judging has started for any of them.",
       },
     },
     async (req, reply) => {
@@ -125,7 +125,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: enterpriseQueueGroupParam,
         summary: "Split a shared queue back into one queue per challenge",
         description:
-          "Gives every challenge in the group its own queue again, each named after its challenge and scored with its own judging form; the merged form is discarded. Rooms keep serving the group that remains. Refused once judging has started for any of the group's challenges.",
+          "Gives every challenge in the group its own queue again, each named after its challenge and scored with its own judging form; the merged form is discarded and every queue keeps the shared waiting capacity. Rooms keep serving the group that remains. Refused once judging has started for any of the group's challenges.",
       },
     },
     async (req) => ({
@@ -269,7 +269,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: updateQueueGroupBody,
         summary: "Update a judging queue",
         description:
-          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form and the number of called teams each serving room holds; leaving the room limit empty uses each room's existing setting. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
+          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form. `maxInWaitingArea` is how many called teams each serving room holds at its door, in any queue, shared or not; rooms with their own value keep it, except when the queue has a single room. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
       },
     },
     async (req) => {

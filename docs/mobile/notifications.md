@@ -49,8 +49,9 @@ channels drawn as an iOS pull-down value (body-size secondary text and an up-dow
 trailing inset, never more than half the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
 switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
 clears them all in one save and closes it. Android's menu closes after each choice. Changes
-apply at once and save one after another (`setChannels`), so quick switches never undo each
-other. A type with a single channel to choose is a switch instead (queue calls by email,
+apply at once and save one after another (`lib/use-optimistic-writes.ts`, also behind the
+reminders and the helper profile): the screen shows the server's last answer plus the changes
+still waiting, so a refused one takes back only itself. A type with a single channel to choose is a switch instead (queue calls by email,
 since they always arrive in the app; teams entering rooms by push); queue calls' email is a
 locked switch, with the rule under it, while no phone is registered. Activity
 reminders is a plain row to its own page (with how many are active), whose first row

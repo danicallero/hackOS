@@ -537,7 +537,6 @@ Table challenge_winners {
 
 Table challenges {
   author integer [not null]
-  auto_call_count integer [not null, default: `3`]
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   criteria text
@@ -549,7 +548,7 @@ Table challenges {
   is_test_account boolean [not null, default: `false`, note: 'Synthetic review-fixture queue marker; ordinary event operations exclude marked rows.']
   judging_panel_criteria jsonb
   mandatory boolean [not null, default: `false`, note: 'When true, every project is enrolled regardless of manual challenge selection (issue #851).']
-  max_in_waiting_area integer [not null, default: `2`]
+  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups.max_in_waiting_area.']
   observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
@@ -1307,7 +1306,7 @@ Table queue_groups {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
-  max_in_waiting_area integer [note: 'Optional per-room called-team buffer for this queue; NULL uses each room\'s existing limit.']
+  max_in_waiting_area integer [default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46). NULL only until the previous release is gone: it counts as 2.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -1430,6 +1429,7 @@ Table roles {
   is_visible boolean [not null, default: `true`]
   name text [unique, not null]
   position integer [not null]
+  seed_key text [note: 'H8: stable identity of a default role, independent of its editable name. NULL for roles created by an admin.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   Note: 'H8: the authorization truth. is_visible marks a role eligible to be shown as a user\'s public role; is_protected is the enforced (not informational) lockout — every HTTP mutation route refuses a role with is_protected = true outright (role-authority.ts assertNotProtectedRole), regardless of the actor\'s own capabilities; it is never settable via POST/PATCH /api/roles, only by direct DB/CLI action (only system:superadmin carries it today, see scripts/grant-superadmin.mjs and create-superadmin.ts); is_seeded marks a role that came from a seed migration rather than being created by an admin.'
@@ -1445,6 +1445,7 @@ Table room_enterprises {
 Table room_queue_groups {
   assigned_at "timestamp with time zone" [not null, default: `now()`]
   assigned_by integer
+  max_in_waiting_area integer [note: 'This room\'s own capacity while it serves this queue (H46); NULL uses the queue\'s.']
   queue_group_id integer [not null]
   room_id integer [unique, not null]
 
@@ -1455,7 +1456,7 @@ Table room_queue_groups {
 
 Table room_queue_state {
   is_paused boolean [not null, default: `true`]
-  max_in_waiting_area integer [not null, default: `2`]
+  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups and room_queue_groups.']
   room_id integer [pk, not null]
   started_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1834,6 +1835,20 @@ Table user_role_event_evidence {
   user_id integer
 
   Note: 'Read-only database view.'
+}
+
+Table user_role_removals {
+  event_key text [not null, default: `current_edition()`]
+  removed_at "timestamp with time zone" [not null, default: `now()`]
+  removed_by integer
+  role_id integer [not null]
+  user_id integer [not null]
+
+  indexes {
+  (user_id, role_id, event_key) [pk]
+  }
+
+  Note: 'H8: roles somebody took away from a person by hand in an edition. Automatic grants skip them; giving the role by hand clears the row.'
 }
 
 Table user_roles {
@@ -2237,6 +2252,9 @@ Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id
+Ref: user_role_removals.removed_by > users.id
+Ref: user_role_removals.role_id > roles.id
+Ref: user_role_removals.user_id > users.id
 Ref: user_roles.assigned_by > users.id
 Ref: user_roles.event_key > editions.event_key
 Ref: user_roles.role_id > roles.id

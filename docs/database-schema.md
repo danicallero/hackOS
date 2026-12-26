@@ -57,7 +57,7 @@ longer exists.
 | Which challenges does a project enter? | `project_challenges` | `queue_entries`: it only exists once queues are generated |
 | Where is a project in the queue? | `queue_entries.status`; the number people see comes from `queue/positions.ts` | `position` (a sort key) or `queue_history` |
 | Is a room paused? | `room_queue_state.is_paused` | `rooms.status`: resuming does not update it |
-| How many teams wait at a door? | `queue_groups.max_in_waiting_area`, else `room_queue_state.max_in_waiting_area` | `challenges.max_in_waiting_area`: copied to the room when saved, not read when calling |
+| How many teams wait at a door? | `room_queue_groups.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The columns of the same name in `challenges` and `room_queue_state`: unused, dropped in the next release (#2045) |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
 | Which company holds a slot? | `schedule.claimed_enterprise_id` | `schedule_enterprises`: companies shown on the item |
@@ -104,6 +104,8 @@ is recording the exit of someone still inside.
 | `users.email` changes | Keeps the old and new address in `user_email_history` |
 | A role, its access or an account changes | Revokes "accepted spot" certificates of people left without access |
 | A certificate is revoked | Deletes its stored PDF |
+| A role is given automatically | Skips it if someone took it away by hand (`user_role_removals`). Giving it by hand clears that |
+| A room moves to another queue | Clears the room's own waiting limit |
 | A protected role is assigned | Clears `user_roles.event_key`: it applies to every edition |
 | A decision is recorded but not sent | Files the response in the form's active wave |
 
@@ -153,11 +155,12 @@ erDiagram
 | `accounts` | A sign-in method of a person. Holds the password hash | Better Auth; invitations |
 | `sessions` | A signed-in device | Better Auth |
 | `verifications` | A pending email check or password reset | Better Auth |
-| `roles` | A role, for every edition. `position` orders them and `event_access` lets its holders in | identity |
+| `roles` | A role, for every edition. `position` orders them and `event_access` lets its holders in. Find a default one by `seed_key`, never by name: names can change | identity |
 | `role_capabilities` | What a role says about one capability: allow, deny or inherit. The highest role that says something wins | identity |
 | `user_roles` | A role held by a person in one edition; `event_key` is empty only for protected roles. `source` says why they have it | access, applications, invitations |
+| `user_role_removals` | A role taken away from a person by hand in one edition, so automatic grants do not give it back | identity |
 | `role_grant_rules` | An automatic grant or removal: on linking or unlinking a company, or on receiving another role | identity |
-| `role_seed_defaults` | What a default role allowed when it was created, to restore it | Migrations only |
+| `role_seed_defaults` | What a default role allows out of the box, to restore it | Migrations only |
 | `capability_grant_quarantine` | Nothing: no code uses it | Nobody |
 | `user_public_profiles` | The networking profile. No row means not visible | directory, onboarding, help desk |
 | `diary_entries` | A person or a company saved by someone, with their private note | diary |
@@ -169,7 +172,7 @@ erDiagram
 | `user_effective_capabilities` | What each person may do in the edition in scope |
 | `user_event_access` | Who may enter in the edition in scope |
 | `user_effective_role_name` | The role shown next to a name: the highest visible one |
-| `event_attendance_kinds` | Participant, mentor, sponsor or staff, per edition. Participant wins |
+| `event_attendance_kinds` | Participant, mentor, sponsor or staff, per edition. Participant wins. It still finds the Participant and Mentor roles by name, so a renamed one counts as staff |
 | `edition_participation` | Which editions a person took part in, by role, application or company |
 | `user_role_event_evidence` | Only `user_roles` without the global ones. No code reads it |
 
@@ -349,14 +352,14 @@ erDiagram
 | `challenges` | A challenge, its judging form and its timing | challenges |
 | `challenge_versions` | A copy of the challenge after each change, to restore it | challenges |
 | `challenge_winners` | A place given to a project. Private until published | challenges |
-| `queue_groups` | A judging queue. It belongs to one company and holds one or more of its challenges | Trigger on `challenges`; queue |
+| `queue_groups` | A judging queue. It belongs to one company and holds one or more of its challenges. Sets how many teams wait at each door | Trigger on `challenges`; queue |
 | `queue_group_challenges` | A challenge in its queue. Each challenge has exactly one | Trigger on `challenges`; queue |
 | `queue_entries` | A project's turn for one challenge | queue, projects |
 | `queue_history` | One action on an entry: called, no-show, moved… | queue |
 | `rooms` | A judging room: name and location | queue |
 | `room_enterprises` | The company a room is lent to, at most one | queue |
-| `room_queue_groups` | The queue a room serves now, at most one | queue |
-| `room_queue_state` | Whether the room is paused, and how many teams may wait at its door | queue, challenges |
+| `room_queue_groups` | The queue a room serves now, at most one, and the room's own waiting limit if it has one | queue |
+| `room_queue_state` | Whether the room is paused | queue |
 | `queue_settings` | The only row: the judging window and call timings | queue |
 | `judging_session` | A judge with an entry open. No `ended_at` means they are judging now | queue |
 | `judging_field_leases` | A short lock on one question while a judge types | queue |

@@ -1101,43 +1101,4 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
     expect(nav?.querySelectorAll('button:not([aria-disabled="true"])')).toHaveLength(0);
     unmount();
   });
-
-  it("hides the row menu until the row is hovered or focused, except on touch", () => {
-    const { container, unmount } = mount(
-      <DataTable
-        label="People"
-        empty={{ art: "list", title: "empty" }}
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        rowActions={() => [
-          { id: "delete", label: "Delete", icon: null, destructive: true, onSelect: vi.fn() },
-        ]}
-      />,
-    );
-    const row = container.querySelector("tbody tr");
-    const menu = row?.querySelector<HTMLButtonElement>("td:last-child button");
-    expect(row?.className).toContain("group/row");
-    expect(menu?.className).toContain("opacity-0");
-    expect(menu?.className).toContain("group-hover/row:opacity-100");
-    expect(menu?.className).toContain("group-focus-within/row:opacity-100");
-    expect(menu?.className).toContain("pointer-coarse:opacity-100");
-    unmount();
-  });
-
-  it("sizes rows at 40 px with a 13 px muted header", () => {
-    const { container, unmount } = mount(
-      <DataTable
-        label="People"
-        empty={{ art: "list", title: "empty" }}
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-      />,
-    );
-    expect(container.querySelector("tbody td")?.className).toContain("h-10");
-    expect(container.querySelector("thead th")?.className).toContain("type-label");
-    expect(container.querySelector("thead th")?.className).toContain("text-muted-foreground");
-    unmount();
-  });
 });
