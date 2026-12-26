@@ -56,6 +56,7 @@ queue no matter how many times scheduling runs (idempotent scheduling).
 
 | `logistics.wallet-operations` | `wallet/wallet-operations.ts` | **15 s** | claims durable manual Wallet alert/refresh deliveries one at a time, with leases, provider isolation and five per-pass attempts; no-op while the current edition is closed; see [Wallet architecture](./event-config-wallet.md) |
 | `campaign-renders` | `campaigns/render-worker.ts` | **5 s**; no-op without `RENDER_WORKER_URL` and `RENDER_SECRET`, except canceling a closed edition's renders | `campaign_renders`, one after another: leases a row, asks the render worker for the file and stores it; see [renders](./campaigns.md#render) |
+| `campaign-scheduled-sends` | `campaigns/scheduled-send-worker.ts` | **5 s** | `campaign_scheduled_sends` whose time came, of any edition: checks everything again and starts the send, or ends it as failed and tells whoever scheduled it; see [scheduling an email](./campaigns.md#scheduling-an-email) |
 
 Repeatable jobs use a fixed `jobId`, so scheduling the same tick more than once
 does not create duplicate schedulers.
@@ -108,7 +109,8 @@ The old worker then receives SIGTERM: it stops taking jobs and waits for its
 active ones (`stopQueues()`), bounded by Compose's `stop_grace_period: 60s`.
 A processor that takes BullMQ's abort signal is told to stop at once: a campaign
 render, which can take minutes, goes back to its queue without spending a try, and
-the campaign email lane ends after the message it is sending.
+the campaign email lane ends after the message it is sending, and the scheduled campaign
+sends after the one that is starting.
 A job cut off past that is marked stalled when its lock expires and runs
 again, so processors keep their effects idempotent (transactions with
 `SELECT … FOR UPDATE`, outbox claims). Repeatable jobs keep their fixed

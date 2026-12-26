@@ -25,6 +25,14 @@ import { getCampaign, lockActiveCampaign } from "./service.js";
 const total = (leftOut: ExactAudience["leftOut"]) =>
   Object.values(leftOut).reduce((sum, people) => sum + people, 0);
 
+export function assertConfirmed(recipients: number, isExpected: boolean): void {
+  if (isExpected) return;
+  throw new ConflictError("The number of recipients is not the confirmed one", {
+    code: ERROR_REASONS.CAMPAIGN_SEND_RECIPIENTS_CHANGED,
+    recipients,
+  });
+}
+
 /** H53: who saw the names, once per page they opened. */
 export async function listRecipients(
   actorId: number,
@@ -86,7 +94,8 @@ async function freezeBatch(
 /**
  * The only way to start a send, by hand or by a schedule, in the caller's transaction and in the
  * delivery's edition. It freezes who receives the email and queues one message for each of them;
- * all of it is saved or none. `confirmed` is how many people whoever starts it expects to reach.
+ * all of it is saved or none. `accepts` says whether that many people is what whoever starts it
+ * expects, and `source` is `system` when nobody is there.
  */
 export async function startSend(
   client: PoolClient,
@@ -94,8 +103,14 @@ export async function startSend(
   {
     actorId,
     revision,
-    confirmed,
-  }: { actorId: number | null; revision: number; confirmed?: number },
+    accepts,
+    source,
+  }: {
+    actorId: number | null;
+    revision: number;
+    accepts: (recipients: number) => boolean;
+    source?: "system";
+  },
 ): Promise<void> {
   const delivery = await lockDeliveryToSend(client, deliveryId);
   const { campaignId, audience } = delivery;
@@ -115,18 +130,13 @@ export async function startSend(
     const userIds = batch.map(({ userId }) => userId);
     frozen += await freezeBatch(client, sendId, synthetic, userIds, leftOut);
   }
-  if (confirmed !== undefined && confirmed !== frozen) {
-    throw new ConflictError("The number of recipients is not the confirmed one", {
-      code: ERROR_REASONS.CAMPAIGN_SEND_RECIPIENTS_CHANGED,
-      recipients: frozen,
-    });
-  }
+  assertConfirmed(frozen, accepts(frozen));
   await client.query("UPDATE campaign_sends SET left_out = $2::jsonb WHERE id = $1", [
     sendId,
     JSON.stringify(leftOut),
   ]);
   await audit(client, {
-    actorId,
+    ...{ actorId, source },
     entityType: "campaign_delivery",
     entityId: deliveryId,
     action: "send_started",
@@ -156,7 +166,8 @@ export async function sendDelivery(
     await lockActiveCampaign(client, actorId, params.id);
     const { kind } = await findDelivery(client, params);
     if (kind !== "email") throw deliveryNotEmail();
-    await startSend(client, params.deliveryId, { actorId, revision, confirmed: recipients });
+    const accepts = (reached: number) => reached === recipients;
+    await startSend(client, params.deliveryId, { actorId, revision, accepts });
     return findSend(params, client);
   });
 }

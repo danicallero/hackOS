@@ -221,6 +221,54 @@ export interface CampaignDelivery {
   approval: { by: CampaignAuthor | null; at: string } | null;
   createdAt: string;
   updatedAt: string;
+  /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
+  scheduledSend: CampaignScheduledSend | null;
+}
+
+/** When something goes out: an instant, and the zone whose clock the person was looking at. */
+export interface CampaignSchedule {
+  /** ISO 8601 in UTC. */
+  at: string;
+  /** IANA name, such as `Europe/Madrid`. */
+  timeZone: string;
+}
+
+export const CAMPAIGN_SCHEDULE_MAX_DAYS = 90;
+
+/** Later than this after its time, an email does not go out until a person says so. */
+export const CAMPAIGN_SCHEDULE_WINDOW_MINUTES = 15;
+
+/** Whether its time came, never how the send goes: that is `CampaignSend`. */
+export type CampaignScheduledSendStatus = "scheduled" | "started" | "failed" | "canceled";
+
+/** H52, #1420: an email that goes out by itself. */
+export interface CampaignScheduledSend {
+  id: number;
+  /** The approved one it belongs to. */
+  revision: number;
+  status: CampaignScheduledSendStatus;
+  schedule: CampaignSchedule;
+  /**
+   * A reason of `ERROR_REASONS`, with its `apiError_` copy: why it failed, or why it was canceled
+   * when nobody canceled it on purpose.
+   */
+  error: string | null;
+  /** Who chose this time. Null once that account is removed (H54). */
+  author: CampaignAuthor | null;
+  createdAt: string;
+  /** When it started, failed or was canceled. */
+  finishedAt: string | null;
+}
+
+/** Up to this many people more or fewer is never a surprise, however small the audience. */
+const AUDIENCE_USUAL_CHANGE = 50;
+
+/**
+ * Whether so many people is no longer what somebody confirmed when they scheduled an email. People
+ * come and go every day, so only nobody at all or a change of over a half counts.
+ */
+export function isCampaignAudienceSurprise(confirmed: number, now: number): boolean {
+  return now === 0 || Math.abs(now - confirmed) > Math.max(AUDIENCE_USUAL_CHANGE, confirmed / 2);
 }
 
 export interface CampaignDeliveryPage {
@@ -345,7 +393,7 @@ export interface CampaignSend {
   revision: number;
   status: CampaignSendStatus;
   stopReason: CampaignSendStopReason | null;
-  /** Null once the account is removed (H54), or when nobody started it by hand. */
+  /** Whoever pressed send, or scheduled it. Null once the account is removed (H54). */
   startedBy: CampaignAuthor | null;
   startedAt: string;
   stoppedAt: string | null;

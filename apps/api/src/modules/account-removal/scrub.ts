@@ -411,6 +411,11 @@ export async function scrubRelationships(
             approved_by = NULLIF(approved_by, $1) WHERE created_by = $1 OR approved_by = $1`,
     [userId],
   );
+  // Nobody answers for what they scheduled any more, so the worker ends it (#1420).
+  await client.query(
+    `UPDATE campaign_scheduled_sends SET scheduled_by = NULL WHERE scheduled_by = $1`,
+    [userId],
+  );
   // Sends before recipients: whoever stops a send locks them in that order.
   await client.query(`UPDATE campaign_sends SET created_by = NULL WHERE created_by = $1`, [userId]);
   await client.query(

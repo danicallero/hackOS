@@ -16,6 +16,7 @@ import {
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
 import { EMAIL_CONTENT_FORMATS, EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
+import { isValidTimeZone } from "@hackos/shared/event-time";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
@@ -183,6 +184,10 @@ export type DeliveryParams = z.infer<typeof deliveryParams>;
 export const deliveryListQuery = campaignListQuery.extend({
   status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
   kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
+  scheduled: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
 
@@ -266,10 +271,41 @@ export const emailImageParams = z.object({ token: z.string().max(100) });
 
 export const approveDeliveryBody = z.object({ revision }).strict();
 
-export const sendDeliveryBody = z
-  .object({ revision, recipients: z.number().int().positive().max(MAX_INT4) })
-  .strict();
+const recipients = z.number().int().positive().max(MAX_INT4);
+
+export const sendDeliveryBody = z.object({ revision, recipients }).strict();
 export type SendDeliveryInput = z.infer<typeof sendDeliveryBody>;
 
 export const recipientListQuery = campaignListQuery.omit({ status: true });
 export type RecipientListQuery = z.infer<typeof recipientListQuery>;
+
+/**
+ * An instant and never a local time, which can happen twice or not at all when the clocks change:
+ * whoever shows the clock decides that (`wallClockToInstant`). The zone is only to show it again.
+ */
+const deliverySchedule = z
+  .object({
+    at: z.iso.datetime({ offset: true }),
+    timeZone: z
+      .string()
+      .max(64)
+      // Node also takes offsets such as `+02:00`, which do not follow the clocks.
+      .refine((value) => /^[A-Za-z]/.test(value) && isValidTimeZone(value), {
+        message: "Must be an IANA time zone",
+      }),
+  })
+  .strict();
+export type DeliveryScheduleInput = z.infer<typeof deliverySchedule>;
+
+export const scheduleSendBody = z
+  .object({ revision, recipients, schedule: deliverySchedule })
+  .strict();
+export type ScheduleSendInput = z.infer<typeof scheduleSendBody>;
+
+export const scheduledSendParams = deliveryParams.extend({
+  scheduledSendId: campaignParams.shape.id,
+});
+export type ScheduledSendParams = z.infer<typeof scheduledSendParams>;
+
+export const rescheduleSendBody = scheduleSendBody.omit({ revision: true });
+export type RescheduleSendInput = z.infer<typeof rescheduleSendBody>;

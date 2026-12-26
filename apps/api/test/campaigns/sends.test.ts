@@ -281,7 +281,9 @@ describe("starting a send (H52, H53, #1420)", () => {
     const { senderHeaders, path, deliveryId } = await ready(2);
     const { startSend } = await import("../../src/modules/campaigns/sends.js");
     const bySchedule = () =>
-      withTransaction((client) => startSend(client, deliveryId, { actorId: null, revision: 3 }));
+      withTransaction((client) =>
+        startSend(client, deliveryId, { actorId: null, revision: 3, accepts: () => true }),
+      );
     await bySchedule();
     expect(await state(senderHeaders, path)).toMatchObject({ waiting: 2, startedBy: null });
     await expect(bySchedule()).rejects.toMatchObject({

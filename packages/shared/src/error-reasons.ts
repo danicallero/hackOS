@@ -237,6 +237,19 @@ export const ERROR_REASONS = {
   CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
   /** 404: this delivery was never sent (#1420). */
   CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
+  /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
+  CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
+  /** 400: a schedule for a time that is not in the future (#1420). */
+  CAMPAIGN_SCHEDULE_PAST: "campaign_schedule_past",
+  /** 400: a schedule more than `details.maxDays` away (#1420). */
+  CAMPAIGN_SCHEDULE_TOO_FAR: "campaign_schedule_too_far",
+  /** 404: this delivery has no such scheduled send (#1420). */
+  CAMPAIGN_SCHEDULED_SEND_NOT_FOUND: "campaign_scheduled_send_not_found",
+  /** 409: it started, failed or was canceled; `details.status` says which one (#1420). */
+  CAMPAIGN_SEND_NOT_SCHEDULED: "campaign_send_not_scheduled",
+  /** The next two are the `error` of a scheduled send, never an API answer (#1420). */
+  CAMPAIGN_SCHEDULE_MISSED: "campaign_schedule_missed",
+  CAMPAIGN_SCHEDULE_UNAUTHORIZED: "campaign_schedule_unauthorized",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
