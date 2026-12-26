@@ -1,0 +1,418 @@
+import type {
+  CampaignAsset,
+  CampaignChannel,
+  CampaignDeliveryDetail,
+  CampaignPublication,
+} from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
+import { act } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api } from "@/lib/api";
+import { setupEditorPage } from "../editor-test-kit";
+import CampaignPage from "../page";
+import CampaignDeliveryPage from "./[deliveryId]/page";
+import { ACCEPTED_LOOK_MS, PUBLISHING_LOOK_MS } from "./[deliveryId]/use-publication-watch";
+import { campaign, delivery, image, listOf, refusal } from "./delivery-test-data";
+
+const view = vi.hoisted(() => ({ caps: new Set<string>(), router: { push: vi.fn() } }));
+
+vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
+vi.mock("next/link", () => import("@/test/next-link-mock"));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/campaigns/7",
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ id: "7", deliveryId: "5" }),
+  useRouter: () => view.router,
+}));
+vi.mock("@/lib/session", () => ({ useCan: (capability: string) => view.caps.has(capability) }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  apiFile: vi.fn(),
+}));
+
+const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND } = CAPABILITIES;
+
+const LINKEDIN = { id: "li", network: "linkedin", name: "Example" } as const;
+const INSTAGRAM = { id: "ig", network: "instagram", name: "Example" } as const;
+const X = { id: "x", network: "x", name: "Example" } as const;
+const connected = (channel: Pick<CampaignChannel, "id" | "network" | "name">): CampaignChannel => ({
+  ...channel,
+  status: "connected",
+});
+
+const file = (id: number, changes: Partial<CampaignAsset> = {}) =>
+  image(id, { sizeBytes: 1000, width: 1080, height: 1080, durationMs: null, ...changes });
+
+const social = (changes: Partial<CampaignDeliveryDetail> = {}): CampaignDeliveryDetail => ({
+  ...delivery(undefined, { kind: "social", name: "Teaser", publication: null }),
+  email: undefined,
+  audience: undefined,
+  post: { channel: LINKEDIN, placement: "feed", language: "en", text: "Doors open" },
+  ...changes,
+});
+const approvedPost = (changes: Partial<CampaignDeliveryDetail> = {}) =>
+  social({
+    status: "approved",
+    revision: 4,
+    approval: { by: { name: "Noa", surname: "Lago" }, at: "2026-12-01T10:00:00.000Z" },
+    ...changes,
+  });
+const attempt = (changes: Partial<CampaignPublication> = {}): CampaignPublication => ({
+  id: 9,
+  deliveryId: 5,
+  revision: 4,
+  status: "publishing",
+  schedule: null,
+  error: null,
+  providerReason: null,
+  risk: null,
+  providerPostId: null,
+  url: null,
+  content: null,
+  author: { name: "Noa", surname: "Lago" },
+  createdAt: "2026-12-01T10:00:00.000Z",
+  sentAt: null,
+  finishedAt: null,
+  ...changes,
+});
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
+
+const stored = {
+  campaign: campaign(),
+  delivery: social(),
+  deliveries: listOf<CampaignDeliveryDetail>(),
+  assets: listOf<CampaignAsset>(),
+  channels: listOf<CampaignChannel>() as { items: CampaignChannel[] } | ApiError,
+};
+const get = vi.mocked(api.get);
+const post = vi.mocked(api.post);
+const patch = vi.mocked(api.patch);
+const kit = setupEditorPage();
+const { button, input, render, noButton, press, choose, shows, hides, save, write } = kit;
+let answerPost: (path: string) => unknown;
+
+function answer(path: string): unknown {
+  if (path.endsWith("/channels")) return stored.channels;
+  if (path.endsWith("/pieces")) return listOf();
+  if (path.endsWith("/deliveries")) return stored.deliveries;
+  if (path.endsWith("/deliveries/5")) return stored.delivery;
+  if (path.endsWith("/assets")) return stored.assets;
+  return stored.campaign;
+}
+
+const open = (element = <CampaignDeliveryPage />) => render(element);
+const reads = () => get.mock.calls.filter(([path]) => path.endsWith("/deliveries/5")).length;
+const dialog = () => getByRole(document.body, "dialog");
+const pressInDialog = (name: string | RegExp) =>
+  act(async () => kit.person.user.click(getByRole(dialog(), "button", { name })));
+
+async function pickChannel(name: string) {
+  await choose("combobox", /campaignPostChannel/);
+  await choose("option", name);
+}
+
+beforeEach(() => {
+  view.caps = new Set([CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND]);
+  Object.assign(stored, {
+    campaign: campaign(),
+    delivery: social(),
+    deliveries: listOf(),
+    assets: listOf(),
+    channels: { items: [LINKEDIN, INSTAGRAM, X].map(connected) },
+  });
+  get.mockImplementation(async (path: string) => {
+    const value = answer(path);
+    if (value instanceof ApiError) throw value;
+    return value;
+  });
+  patch.mockImplementation(async (_path, body) => {
+    const { post: sent } = body as { post?: { channelId: string } };
+    const all = [LINKEDIN, INSTAGRAM, X];
+    const channel = all.find(({ id }) => id === sent?.channelId) ?? LINKEDIN;
+    return {
+      ...stored.delivery,
+      revision: stored.delivery.revision + 1,
+      ...(sent && { post: { ...sent, channel } }),
+    };
+  });
+  answerPost = () => stored.delivery;
+  post.mockImplementation(async (path: string) => {
+    const value = answerPost(path);
+    if (value instanceof ApiError) throw value;
+    return value;
+  });
+});
+
+describe("writing a social post (#1420)", () => {
+  it("is created with a name from the campaign", async () => {
+    answerPost = () => social({ post: undefined });
+    await open(<CampaignPage />);
+    await press("newCampaignPost");
+    await write("campaignPostName", "Teaser{Enter}");
+    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries", {
+      kind: "social",
+      name: "Teaser",
+      items: [],
+    });
+    expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
+  });
+
+  it("asks for the account first and then offers what that network has", async () => {
+    stored.delivery = social({
+      post: undefined,
+      problems: [{ assetId: null, reason: "channel_not_chosen" }],
+    });
+    await open();
+    expect(queryByRole(document.body, "textbox", { name: "campaignEmailBody" })).toBeNull();
+    shows("campaignPostChannelFirst");
+    await pickChannel("Instagram: Example");
+    expect(getByRole(document.body, "combobox", { name: "campaignPostPlacement" })).toBeTruthy();
+    await write("campaignEmailBody", "We are open");
+    shows("campaignDeliveryProblem_file_missing");
+    await pickChannel("LinkedIn: Example");
+    expect(queryByRole(document.body, "combobox", { name: "campaignPostPlacement" })).toBeNull();
+    await save();
+    expect(patch).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: { channelId: "li", placement: "feed", language: "en", text: "We are open" },
+    });
+  });
+
+  it("counts the text as the network does, and keeps it when the account changes", async () => {
+    stored.delivery = social({
+      post: { channel: X, placement: "feed", language: "en", text: "https://demo.example.com/a" },
+    });
+    await open();
+    shows("campaignPieceTextLength 23 280");
+    await pickChannel("LinkedIn: Example");
+    expect(input("campaignEmailBody").value).toBe("https://demo.example.com/a");
+    shows("campaignPieceTextLength 26 3000");
+  });
+
+  it("says what the network refuses while writing", async () => {
+    stored.delivery = social({
+      post: { channel: X, placement: "feed", language: "en", text: "a".repeat(281) },
+    });
+    await open();
+    shows("campaignDeliveryProblem_text_too_long");
+    shows("campaignPostApproveFixFirst");
+    expect((button("campaignPostApprove") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("adds, describes, orders and removes files, and saves only them", async () => {
+    stored.delivery = social({ items: [{ asset: file(21), source: null }] });
+    stored.assets = listOf(file(21), file(22));
+    await open();
+    await press("campaignPostAddFiles");
+    await press("poster-22.png");
+    const [, second] = getAllByRole(document.body, "textbox", { name: "campaignPostAltText" });
+    await act(async () => kit.person.user.type(second as HTMLElement, "Two people"));
+    await press("rowActionsAria poster-22.png");
+    await choose("menuitem", "moveUp");
+    await save();
+    expect(patch).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      items: [{ assetId: 22, altText: "Two people" }, { assetId: 21 }],
+    });
+    await press("rowActionsAria poster-21.png");
+    await choose("menuitem", "remove");
+    expect(
+      queryByRole(document.body, "button", { name: "rowActionsAria poster-21.png" }),
+    ).toBeNull();
+  });
+
+  it("keeps the text when someone else changed the post meanwhile", async () => {
+    await open();
+    await write("campaignEmailBody", "Mine");
+    stored.delivery = social({
+      revision: 6,
+      post: { channel: LINKEDIN, placement: "feed", language: "en", text: "Theirs" },
+    });
+    patch.mockRejectedValueOnce(refusal("campaign_delivery_changed"));
+    await save();
+    shows("campaignPostConflict");
+    expect(input("campaignEmailBody").value).toBe("Mine");
+    await press("campaignPieceKeepMine");
+    expect(patch).toHaveBeenLastCalledWith(
+      "/api/campaigns/7/deliveries/5",
+      expect.objectContaining({ basedOn: 6, post: expect.objectContaining({ text: "Mine" }) }),
+    );
+  });
+
+  it("says why the accounts cannot be read, and lets the text change", async () => {
+    stored.channels = refusal("social_provider_unavailable", 503);
+    await open();
+    shows("apiError_social_provider_unavailable");
+    await write("campaignEmailBody", "Still here");
+    await save();
+    expect(patch).toHaveBeenCalledOnce();
+  });
+
+  it("only reads for someone who cannot write", async () => {
+    view.caps = new Set([CAMPAIGNS_READ]);
+    await open();
+    shows("Doors open");
+    expect(queryByRole(document.body, "textbox")).toBeNull();
+    for (const name of [/^campaignPost/, /^campaignPublish/, "campaignSchedule"]) noButton(name);
+  });
+});
+
+describe("publishing a post (H53, #1420)", () => {
+  it("approves the revision on screen", async () => {
+    answerPost = () => approvedPost();
+    await open();
+    await press("campaignPostApprove");
+    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5/approve", { revision: 3 });
+    shows(/^campaignPostApprovedBy Noa Lago/);
+    expect(queryByRole(document.body, "textbox")).toBeNull();
+  });
+
+  it("publishes at once after showing the post again", async () => {
+    stored.delivery = approvedPost();
+    answerPost = () => attempt({ status: "scheduled" });
+    await open();
+    await press("campaignPublishReview");
+    expect(dialog().textContent).toContain("Doors open");
+    await pressInDialog("campaignPublishOn LinkedIn");
+    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5/publications", {
+      revision: 4,
+      schedule: null,
+    });
+    shows(/^campaignSendStartedBy/);
+    noButton("campaignPublishReview");
+    noButton("edit");
+  });
+
+  it("keeps the review open when the provider is not set up", async () => {
+    stored.delivery = approvedPost();
+    answerPost = () => refusal("social_provider_not_configured", 503);
+    await open();
+    await press("campaignPublishReview");
+    await pressInDialog("campaignPublishOn LinkedIn");
+    expect(dialog().textContent).toContain("apiError_social_provider_not_configured");
+  });
+
+  it("does not offer it without the permission, nor with a problem", async () => {
+    stored.delivery = approvedPost({
+      problems: [{ assetId: null, reason: "channel_disconnected" }],
+    });
+    await open();
+    shows("campaignDeliveryProblem_channel_disconnected");
+    expect((button("campaignPublishReview") as HTMLButtonElement).disabled).toBe(true);
+    view.caps.delete(CAMPAIGNS_SEND);
+    await open();
+    noButton("campaignPublishReview");
+  });
+
+  it("moves and cancels what waits for its time", async () => {
+    const waiting = attempt({
+      status: "scheduled",
+      schedule: { at: tomorrow(), timeZone: "Europe/Madrid" },
+    });
+    stored.delivery = approvedPost({ publication: waiting });
+    await open();
+    shows(/^campaignGoesOut/);
+    answerPost = () => waiting;
+    await press("campaignReschedule");
+    await pressInDialog("campaignScheduleOn LinkedIn");
+    expect(post).toHaveBeenLastCalledWith(
+      "/api/campaigns/7/deliveries/5/publications/9/reschedule",
+      { schedule: { at: expect.any(String), timeZone: expect.any(String) } },
+    );
+    answerPost = () => ({ ...waiting, status: "canceled" });
+    await press("campaignUnschedule");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/publications/9/cancel");
+    hides(/^campaignGoesOut/);
+    shows(/^campaignPostApprovedBy/);
+  });
+
+  it("follows the post until the network says that it is out", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stored.delivery = approvedPost({ publication: attempt() });
+      await open();
+      const before = reads();
+      stored.delivery = approvedPost({ publication: attempt({ status: "accepted" }) });
+      await act(async () => vi.advanceTimersByTimeAsync(PUBLISHING_LOOK_MS));
+      expect(reads()).toBe(before + 1);
+      shows("campaignPublicationAcceptedHint");
+      stored.delivery = approvedPost({
+        publication: attempt({ status: "published", url: "https://social.example/1" }),
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(ACCEPTED_LOOK_MS));
+      const link = getByRole(document.body, "link", { name: /campaignPublicationSee LinkedIn/ });
+      expect(link.getAttribute("href")).toBe("https://social.example/1");
+      shows("campaignPostWasPublished");
+      const after = reads();
+      await act(async () => vi.advanceTimersByTimeAsync(ACCEPTED_LOOK_MS * 2));
+      expect(reads()).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says why it was not published, and lets it change and go out again", async () => {
+    stored.delivery = approvedPost({
+      publication: attempt({
+        status: "failed",
+        error: "social_content_rejected",
+        providerReason: "Too bright",
+      }),
+    });
+    await open();
+    shows(/apiError_social_content_rejected/);
+    shows("campaignPublicationProviderSays Too bright");
+    button("campaignPublishReview");
+    await press("edit");
+    input("campaignEmailBody");
+  });
+
+  it("asks what happened to one in doubt, and repeats the risk to publish it again", async () => {
+    const doubt = attempt({ status: "unknown", risk: "may_be_published" });
+    stored.delivery = approvedPost({ publication: doubt });
+    await open();
+    shows("campaignPublicationRisk_may_be_published");
+    noButton("campaignPublishReview");
+    answerPost = () => ({ ...doubt, status: "failed", risk: null });
+    await press("campaignPublicationIsNotOut");
+    expect(dialog().textContent).toContain("campaignPublicationAccept_may_be_published");
+    await pressInDialog("campaignPublicationIsNotOut");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/publications/9/resolve", {
+      outcome: "not_published",
+      acceptedRisk: "may_be_published",
+    });
+    button("campaignPublishReview");
+  });
+
+  it("saves the link of one in doubt that is out", async () => {
+    const doubt = attempt({ status: "unknown", risk: "held_by_provider" });
+    stored.delivery = approvedPost({ publication: doubt });
+    answerPost = () => ({ ...doubt, status: "published", risk: null });
+    await open();
+    await press("campaignPublicationIsOut");
+    await write("campaignPublicationUrl", "https://social.example/1");
+    await pressInDialog("campaignPublicationIsOut");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/publications/9/resolve", {
+      outcome: "published",
+      url: "https://social.example/1",
+    });
+  });
+
+  it("shows in the list how far each post has got", async () => {
+    const failed = attempt({ status: "failed" });
+    stored.deliveries = listOf(
+      approvedPost({ id: 1, name: "Failed", publication: failed }),
+      social({ id: 2, name: "Fixed after failing", revision: 5, publication: failed }),
+      approvedPost({ id: 3, name: "Out", publication: attempt({ status: "published" }) }),
+    );
+    await open(<CampaignPage />);
+    shows("campaignPublicationFailed");
+    shows("campaignDeliveryDraft");
+    shows("campaignPublicationPublished");
+    noButton("rowActionsAria Out");
+    button("rowActionsAria Failed");
+  });
+});

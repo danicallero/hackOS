@@ -126,7 +126,8 @@ jobs:
 
   publish-api:
     name: Publish API multi-architecture manifest
-    needs: [detect, build-api]
+    # Waits for the render worker's image, so a host never sees a release without it.
+    needs: [detect, build-api, publish-render]
     if: >-
       always() &&
       needs.detect.result == 'success' &&
@@ -164,6 +165,102 @@ jobs:
               exit 0
             fi
             echo "The API platform images are not visible in GHCR yet; retrying ($attempt/6)." >&2
+            sleep 10
+          done
+          exit 1
+
+  # Part of the API release (.github/scripts/classify-image-changes.sh). Only hosts that
+  # turn the render worker on pull it, so its failure never holds the release back (#1420).
+  build-render:
+    name: Build render worker image (${{ matrix.arch }})
+    needs: detect
+    if: needs.detect.outputs.api_image == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish render worker platform image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/render/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAMESPACE }}/hackos-render:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.ref.name=${{ github.ref_name }}
+            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+          cache-from: type=gha,scope=hackos-render-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=hackos-render-${{ matrix.arch }}
+
+  publish-render:
+    name: Publish render worker multi-architecture manifest
+    needs: [detect, build-render]
+    if: >-
+      always() &&
+      needs.detect.result == 'success' &&
+      needs.detect.outputs.api_image == 'true' &&
+      needs.build-render.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 10
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish render worker multi-architecture manifest
+        env:
+          RENDER_IMAGE: ${{ env.IMAGE_NAMESPACE }}/hackos-render:${{ env.IMAGE_TAG }}
+          CHANNEL_IMAGE: ${{ env.IMAGE_NAMESPACE }}/hackos-render:${{ github.ref_name }}-${{ env.IMAGE_TAG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..6}; do
+            if docker buildx imagetools create \
+              --tag "$RENDER_IMAGE" \
+              --tag "$CHANNEL_IMAGE" \
+              "${RENDER_IMAGE}-amd64" \
+              "${RENDER_IMAGE}-arm64"; then
+              exit 0
+            fi
+            echo "The render worker platform images are not visible in GHCR yet; retrying ($attempt/6)." >&2
             sleep 10
           done
           exit 1

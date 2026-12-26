@@ -1,0 +1,595 @@
+import type {
+  CampaignAsset,
+  CampaignDeliveryDetail,
+  CampaignEmailPreview,
+} from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { EmailContentWarning } from "@hackos/shared/email-content";
+import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { act, type ContextType, useContext } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UnsavedChangesProvider } from "@/components/common/unsaved-changes-provider";
+import { ApiError, api, apiFile } from "@/lib/api";
+import { setupEditorPage } from "../editor-test-kit";
+import CampaignPage from "../page";
+import CampaignDeliveryPage from "./[deliveryId]/page";
+import { PREVIEW_PAUSE_MS } from "./[deliveryId]/use-email-preview";
+import {
+  approved,
+  audience,
+  campaign,
+  delivery,
+  image,
+  listOf,
+  refusal,
+  text,
+} from "./delivery-test-data";
+
+const view = vi.hoisted(() => ({
+  caps: new Set<string>(),
+  router: { push: vi.fn(), replace: vi.fn() },
+}));
+
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  apiFile: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => useContext(AppRouterContext) ?? view.router,
+  useParams: () => ({ id: "7", deliveryId: "5" }),
+  usePathname: () => "/campaigns/7",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => import("@/test/next-link-mock"));
+vi.mock("@/lib/session", () => ({
+  useCan: (capability: string) => view.caps.has(capability),
+  useMe: () => ({ email: "alba@example.com" }),
+}));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
+
+const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE } = CAPABILITIES;
+
+const page = (changes: Partial<CampaignEmailPreview> = {}): CampaignEmailPreview => ({
+  language: "en",
+  subject: "Doors open",
+  html: "<style>@media (prefers-color-scheme: dark) {}</style><p>See you there</p>",
+  text: "See you there\n\nhackOS",
+  warnings: [],
+  images: [],
+  ...changes,
+});
+
+/** What the API holds; a test changes it to be someone else working at the same time. */
+const stored = {
+  campaign: campaign(),
+  delivery: delivery(),
+  deliveries: listOf<CampaignDeliveryDetail>(),
+  assets: listOf<CampaignAsset>(),
+  preview: page() as CampaignEmailPreview | ApiError,
+};
+const get = vi.mocked(api.get);
+const post = vi.mocked(api.post);
+const patch = vi.mocked(api.patch);
+const {
+  dom,
+  person,
+  button,
+  input,
+  saveButton,
+  render,
+  noButton,
+  press,
+  choose,
+  shows,
+  hides,
+  save,
+  write,
+} = setupEditorPage();
+let answerPost: (path: string, body?: unknown) => unknown;
+
+function answer(path: string): unknown {
+  if (path.endsWith("/pieces")) return listOf();
+  if (path.endsWith("/deliveries")) return stored.deliveries;
+  if (path.endsWith("/deliveries/5")) return stored.delivery;
+  if (path.endsWith("/assets")) return stored.assets;
+  if (path.endsWith("/audience/options")) return { applications: [], roles: [] };
+  return stored.campaign;
+}
+
+const open = (element = <CampaignDeliveryPage />) => render(element);
+/** As in the app, where leaving with something unsaved asks first. */
+const openGuarded = (element: React.ReactNode) =>
+  open(
+    <AppRouterContext.Provider
+      value={view.router as unknown as ContextType<typeof AppRouterContext>}
+    >
+      <UnsavedChangesProvider>{element}</UnsavedChangesProvider>
+    </AppRouterContext.Provider>,
+  );
+const lastPatch = () => patch.mock.calls.at(-1) as [string, Record<string, unknown>];
+const posts = (action: string) => post.mock.calls.filter(([path]) => path.endsWith(action));
+const frame = () => document.querySelector("iframe") as HTMLIFrameElement;
+const can = (...capabilities: string[]) => {
+  view.caps = new Set(capabilities);
+};
+
+beforeEach(() => {
+  can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE);
+  Object.assign(stored, {
+    campaign: campaign(),
+    delivery: delivery(),
+    deliveries: listOf(),
+    assets: listOf(),
+    preview: page(),
+  });
+  get.mockImplementation((async (path: string) => answer(path)) as typeof api.get);
+  answerPost = () => stored.delivery;
+  post.mockImplementation((async (path: string, body?: unknown) => {
+    if (path.endsWith("/audience/count")) return new Promise(() => {});
+    if (!path.endsWith("/email-preview")) return answerPost(path, body);
+    if (stored.preview instanceof ApiError) throw stored.preview;
+    return { ...stored.preview, language: (body as { language: string }).language };
+  }) as typeof api.post);
+  vi.mocked(apiFile).mockResolvedValue(new Blob(["x"], { type: "image/png" }));
+});
+
+describe("deliveries of a campaign (#1420)", () => {
+  const social = delivery(undefined, { id: 6, kind: "social", name: "Teaser" });
+
+  it("say when one was sent, which cannot be canceled any more", async () => {
+    stored.deliveries = listOf(
+      approved(undefined, { send: { status: "finished", startedAt: "2026-12-01T10:00:00.000Z" } }),
+    );
+    await render(<CampaignPage />);
+    shows("campaignSendFinished");
+    hides("campaignDeliveryApproved");
+    noButton(/^rowActionsAria/);
+  });
+
+  it("lists each with its kind and state, and only cancels what can still go out", async () => {
+    stored.deliveries = listOf(
+      delivery(),
+      social,
+      delivery(undefined, { id: 8, name: "Old one", status: "canceled" }),
+    );
+    await open(<CampaignPage />);
+    const link = getByRole(dom.container, "link", { name: /^Welcome/ });
+    expect(link.getAttribute("href")).toBe("/campaigns/7/deliveries/5");
+    expect(link.textContent).toContain("campaignDeliveryEmail");
+    expect(link.textContent).toContain("campaignDeliveryDraft");
+    shows("campaignDeliverySocial");
+    button("rowActionsAria Teaser");
+    noButton("rowActionsAria Old one");
+    await press("rowActionsAria Welcome");
+    await choose("menuitem", "campaignEmailCancel");
+    expect(posts("/cancel")).toHaveLength(0);
+    await press("campaignEmailCancel");
+    expect(posts("/cancel").map(([path]) => path)).toEqual([
+      "/api/campaigns/7/deliveries/5/cancel",
+    ]);
+  });
+
+  it("creates an email with its name and opens it", async () => {
+    await openGuarded(<CampaignPage />);
+    await press("newCampaignEmail");
+    await act(async () => person.user.type(input("campaignEmailName"), " Welcome {Enter}"));
+    expect(posts("/deliveries").map(([, body]) => body)).toEqual([
+      { kind: "email", name: "Welcome", items: [] },
+    ]);
+    expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
+    hides("unsavedChanges");
+  });
+
+  it.each([
+    ["someone who only reads", "active", [CAMPAIGNS_READ, CAMPAIGNS_APPROVE]],
+    ["an archived campaign", "archived", [CAMPAIGNS_READ, CAMPAIGNS_WRITE]],
+  ] as const)("offers no change to %s", async (_who, status, capabilities) => {
+    can(...capabilities);
+    stored.campaign = campaign(status);
+    stored.deliveries = listOf(delivery());
+    await open(<CampaignPage />);
+    shows("Welcome");
+    noButton("newCampaignEmail");
+    noButton(/rowActionsAria/);
+  });
+});
+
+describe("writing an email (#1420)", () => {
+  it("saves only the languages that changed, on the revision it started from", async () => {
+    stored.delivery = delivery({ es: text({ subject: "Abrimos" }), en: text() });
+    await open();
+    await write("campaignEmailSubject", "Doors open at nine");
+    await write("campaignEmailPreheader", "Bring your badge");
+    const changed = text({ subject: "Doors open at nine", preheader: "Bring your badge" });
+    patch.mockResolvedValue(delivery({ es: text(), en: changed }, { revision: 4 }));
+    await save();
+    expect(lastPatch()).toEqual([
+      "/api/campaigns/7/deliveries/5",
+      { basedOn: 3, email: { en: changed } },
+    ]);
+    expect(saveButton()).toBeNull();
+  });
+
+  it("keeps as unsaved what is typed while a save is on its way", async () => {
+    let finish = (_saved: CampaignDeliveryDetail) => {};
+    patch.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
+    await open();
+    await write("campaignEmailSubject", "First");
+    await save();
+    await act(async () => person.user.type(input("campaignEmailSubject"), " and more"));
+    await act(async () => finish(delivery({ en: text({ subject: "First" }) }, { revision: 4 })));
+    expect(input("campaignEmailSubject").value).toBe("First and more");
+    await save();
+    expect(lastPatch()[1]).toMatchObject({ basedOn: 4 });
+  });
+
+  it("does not cut a long subject: it says by how much, and does not send it", async () => {
+    await open();
+    await act(async () => person.user.clear(input("campaignEmailSubject")));
+    await act(async () => person.user.click(input("campaignEmailSubject")));
+    await act(async () => person.user.paste(`${"x".repeat(151)}\t${"y"}`));
+    expect(input("campaignEmailSubject").value).toBe(`${"x".repeat(151)} y`);
+    shows("campaignPieceTextOver 3");
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("starts a language from another one, says who gets what, and removes one", async () => {
+    await open();
+    await choose("tab", /^GL/);
+    shows("campaignEmailNoLanguage GL");
+    shows("campaignEmailFallback GL EN");
+    await press("campaignPieceCopyLanguage EN");
+    expect(input("campaignEmailSubject").value).toBe("Doors open");
+    await choose("tab", /^EN/);
+    await press("campaignPieceRemoveLanguage EN");
+    patch.mockResolvedValue(delivery({ gl: text() }, { revision: 4 }));
+    await save();
+    expect(lastPatch()[1]).toEqual({ basedOn: 3, email: { gl: text(), en: null } });
+  });
+
+  it("renames it without losing what is being written", async () => {
+    await open();
+    await write("campaignEmailSubject", "Mine");
+    patch.mockResolvedValue(delivery(undefined, { name: "Hello", revision: 4 }));
+    await press("name: Welcome");
+    await act(async () => person.user.clear(input("name")));
+    await act(async () => person.user.type(input("name"), "Hello{Enter}"));
+    expect(lastPatch()[1]).toEqual({ basedOn: 3, name: "Hello" });
+    expect(input("campaignEmailSubject").value).toBe("Mine");
+    hides("campaignEmailConflict");
+    await save();
+    expect(lastPatch()[1]).toMatchObject({ basedOn: 4 });
+  });
+
+  it("only reads for someone who cannot write", async () => {
+    can(CAMPAIGNS_READ);
+    await open();
+    shows("Doors open");
+    expect(queryByRole(document.body, "textbox")).toBeNull();
+    for (const name of ["campaignEmailCancel", "campaignEmailApprove", /^name/]) noButton(name);
+  });
+});
+
+describe("images of an email (#1420)", () => {
+  it("inserts one where the cursor is, with its description, and attaches it", async () => {
+    stored.assets = listOf(
+      image(21, { origin: "generated" }),
+      image(22, { mimeType: "image/webp", fileName: "logo.webp" }),
+    );
+    stored.delivery = delivery({ en: text({ body: "Before\n\nAfter" }) });
+    await open();
+    const body = input("campaignEmailBody") as unknown as HTMLTextAreaElement;
+    body.setSelectionRange(6, 6);
+    await press("campaignEmailInsertImage");
+    hides("logo.webp");
+    await press("poster-21.png");
+    await press("campaignEmailInsert");
+    shows("fieldRequired");
+    await act(async () =>
+      person.user.type(input("campaignEmailImageAlt"), "A [[big] poster{Enter}"),
+    );
+    const written = String.raw`Before${"\n\n"}![A \[big\] poster](asset:21)${"\n\n"}After`;
+    expect(input("campaignEmailBody").value).toBe(written);
+    expect(document.activeElement?.id).toBe("email-en-body");
+    patch.mockResolvedValue(delivery());
+    await save();
+    expect(lastPatch()[1]).toEqual({
+      basedOn: 3,
+      items: [{ assetId: 21 }],
+      email: { en: text({ body: written }) },
+    });
+  });
+
+  it("writes it as HTML in an HTML email", async () => {
+    stored.assets = listOf(image(21));
+    stored.delivery = delivery({ en: text({ format: "html", body: "<p>Hi</p>" }) });
+    await open();
+    await press("campaignEmailInsertImage");
+    await press("poster-21.png");
+    await act(async () => person.user.type(input("campaignEmailImageAlt"), 'The "big" one{Enter}'));
+    expect(input("campaignEmailBody").value).toContain(
+      '<img src="asset:21" alt="The &quot;big&quot; one">',
+    );
+  });
+
+  it("removes one only when no language shows it", async () => {
+    stored.delivery = delivery(
+      { en: text({ body: "![Poster](asset:21)" }), gl: text({ body: "asset:220" }) },
+      { items: [21, 22].map((id) => ({ asset: image(id), source: null })) },
+    );
+    await open();
+    shows("campaignEmailImageShownIn EN");
+    noButton("campaignEmailImageRemove poster-21.png");
+    await press("campaignEmailImageRemove poster-22.png");
+    patch.mockResolvedValue(delivery());
+    await save();
+    expect(lastPatch()[1]).toEqual({ basedOn: 3, items: [{ assetId: 21 }] });
+  });
+});
+
+describe("an email that changes while someone writes (#1420)", () => {
+  const theirs = (changes: Partial<CampaignDeliveryDetail> = {}) =>
+    delivery({ en: text({ subject: "Theirs" }), gl: text() }, { revision: 4, ...changes });
+
+  /** Someone else changes the API's side, and the next save is refused. */
+  async function refused(code: string, change: object) {
+    await (code === "campaign_delivery_canceled" ? openGuarded(<CampaignDeliveryPage />) : open());
+    await write("campaignEmailSubject", "Mine");
+    Object.assign(stored, change);
+    patch.mockRejectedValueOnce(refusal(code));
+    await save();
+    expect(input("campaignEmailSubject").value).toBe("Mine");
+  }
+
+  it("saves mine over theirs without touching the languages I did not write", async () => {
+    await refused("campaign_delivery_changed", { delivery: theirs() });
+    shows("campaignEmailConflict");
+    expect(saveButton().disabled).toBe(true);
+    patch.mockResolvedValue(
+      delivery({ en: text({ subject: "Mine" }), gl: text() }, { revision: 5 }),
+    );
+    await press("campaignPieceKeepMine");
+    expect(lastPatch()[1]).toEqual({ basedOn: 4, email: { en: text({ subject: "Mine" }) } });
+    hides("campaignEmailConflict");
+    expect(saveButton()).toBeNull();
+    await choose("tab", /^GL/);
+    expect(input("campaignEmailSubject").value).toBe("Doors open");
+  });
+
+  it("shows theirs beside mine, and discards mine only after confirming it", async () => {
+    await refused("campaign_delivery_changed", { delivery: theirs() });
+    await press("campaignPieceSeeTheirs");
+    const panel = getByRole(document.body, "dialog");
+    expect(panel.textContent).toContain("Theirs");
+    await act(async () => person.user.keyboard("{Escape}"));
+    person.discard = false;
+    await press("campaignPieceUseTheirs");
+    expect(input("campaignEmailSubject").value).toBe("Mine");
+    person.discard = true;
+    await press("campaignPieceUseTheirs");
+    expect(input("campaignEmailSubject").value).toBe("Theirs");
+  });
+
+  it("asks to save again when only the approval changed, and says it will be lost", async () => {
+    await refused("campaign_delivery_changed", { delivery: approved() });
+    hides("campaignEmailConflict");
+    shows("campaignEmailSaveAgain");
+    shows("campaignEmailEditingApproved");
+    patch.mockResolvedValue(delivery({ en: text({ subject: "Mine" }) }, { revision: 5 }));
+    await save();
+    expect(lastPatch()[1]).toMatchObject({ basedOn: 4 });
+  });
+
+  it("restores an archived campaign and keeps the text to save it", async () => {
+    await refused("campaign_archived", { campaign: campaign("archived") });
+    shows("campaignRestoreToSave");
+    answerPost = () => campaign();
+    await press("campaignRestore");
+    hides("campaignRestoreToSave");
+    patch.mockResolvedValue(delivery());
+    await save();
+    expect(lastPatch()[1]).toMatchObject({ email: { en: { subject: "Mine" } } });
+  });
+
+  it("takes the text of a canceled one to another email, once, even after a failure", async () => {
+    await refused("campaign_delivery_canceled", {
+      delivery: delivery(undefined, { status: "canceled", revision: 4 }),
+    });
+    shows("campaignEmailCanceledUnsaved");
+    noButton("campaignEmailCancel");
+    answerPost = () => delivery({}, { id: 9, revision: 1 });
+    patch.mockRejectedValueOnce(refusal("internal", 500));
+    await press("campaignEmailCopy");
+    expect(input("campaignEmailSubject").value).toBe("Mine");
+    patch.mockResolvedValueOnce(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    expect(posts("/deliveries")).toHaveLength(1);
+    expect(lastPatch()).toEqual([
+      "/api/campaigns/7/deliveries/9",
+      { basedOn: 1, email: { en: text({ subject: "Mine" }) }, audience },
+    ]);
+    expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/9");
+    hides("unsavedChanges");
+  });
+});
+
+describe("preview of an email (#1420)", () => {
+  const previews = () => posts("/email-preview");
+  const pause = async (task: () => Promise<void>) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    person.user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    try {
+      await task();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  const shown = () => vi.waitFor(() => expect(frame()).toBeTruthy());
+
+  it("shows the page in a frame that can do nothing, as phone, computer and text", async () => {
+    await open();
+    await shown();
+    expect(frame().getAttribute("sandbox")).toBe("");
+    expect(frame().srcdoc).toContain("@media not all");
+    await choose("radio", "dark");
+    expect(frame().srcdoc).toContain("@media all");
+    shows("campaignEmailDarkHint");
+    await choose("radio", "campaignEmailPhone");
+    expect(frame().className).toContain("w-[375px]");
+    await choose("radio", "campaignEmailText");
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(document.querySelector("pre")?.textContent).toBe("See you there\n\nhackOS");
+    expect(previews()).toHaveLength(1);
+  });
+
+  it("asks once after a pause, not on every key", async () => {
+    await open();
+    await shown();
+    await pause(async () => {
+      await act(async () => person.user.type(input("campaignEmailBody"), " today"));
+      await wait(PREVIEW_PAUSE_MS - 100);
+      expect(previews()).toHaveLength(1);
+      await wait(200);
+    });
+    expect(previews()).toHaveLength(2);
+    expect(previews()[1][1]).toEqual({
+      language: "en",
+      content: text({ body: "See you there today" }),
+      items: [],
+    });
+  });
+
+  it("puts the images of a draft in the page, read from their own route", async () => {
+    const url = "https://api.example.com/api/public/campaign-images/5.21.x";
+    stored.delivery = delivery(undefined, { items: [{ asset: image(21), source: null }] });
+    stored.preview = page({ html: `<img src="${url}">`, images: [{ assetId: 21, url }] });
+    await open();
+    await shown();
+    expect(vi.mocked(apiFile).mock.calls[0][0]).toBe("/api/campaigns/7/assets/21/file");
+    expect(frame().srcdoc).toBe('<img src="data:image/png;base64,eA==">');
+  });
+
+  it("says in plain words what the email changes, with the source's text only as text", async () => {
+    const detail = "<img src=x onerror=alert(1)>";
+    const warnings: EmailContentWarning[] = [{ code: "element_removed", detail, count: 2 }];
+    stored.preview = page({ warnings });
+    await open();
+    await shown();
+    const alert = getByRole(dom.container, "alert");
+    expect(alert.textContent).toContain("campaignEmailWarning_element_removed");
+    expect(alert.querySelector("bdi")?.textContent).toBe(detail);
+    expect(alert.textContent).toContain("campaignEmailWarningTimes 2");
+  });
+
+  it("offers to try again only when that can help", async () => {
+    stored.preview = refusal("email_content_empty", 400);
+    await open();
+    await vi.waitFor(() => shows("apiError_email_content_empty"));
+    noButton("retry");
+    stored.preview = new ApiError(429, "too_many_requests", "raw");
+    await choose("tab", /^GL/);
+    await press("campaignPieceCopyLanguage EN");
+    await vi.waitFor(() => shows("apiErrorRateLimited"));
+    stored.preview = page();
+    await press("retry");
+    await shown();
+  });
+
+  it("asks for nothing while there is no text", async () => {
+    stored.delivery = delivery({ en: text({ body: " " }) });
+    await open();
+    shows("campaignEmailNothingToPreview");
+    expect(previews()).toHaveLength(0);
+  });
+});
+
+describe("approving an email (#1420)", () => {
+  it("approves the revision on screen, once there is nothing left to save", async () => {
+    await open();
+    await write("campaignEmailSubject", "New");
+    expect((button("campaignEmailApprove") as HTMLButtonElement).disabled).toBe(true);
+    shows("campaignEmailApproveSaveFirst");
+    await press("discardAction");
+    answerPost = () => approved();
+    await press("campaignEmailApprove");
+    expect(posts("/approve").map(([, body]) => body)).toEqual([{ revision: 3 }]);
+    shows(/^campaignEmailApprovedBy Noa Lago/);
+    noButton("campaignEmailApprove");
+  });
+
+  it("asks to look again when someone changed it just before", async () => {
+    await open();
+    stored.delivery = delivery({ en: text({ subject: "Theirs" }) }, { revision: 4 });
+    answerPost = () => {
+      throw refusal("campaign_delivery_changed");
+    };
+    await press("campaignEmailApprove");
+    shows("campaignEmailApproveAgain");
+    expect(input("campaignEmailSubject").value).toBe("Theirs");
+    answerPost = () => approved(undefined, { revision: 5 });
+    await press("campaignEmailApprove");
+    expect(posts("/approve").at(-1)?.[1]).toEqual({ revision: 4 });
+  });
+
+  it("shows each problem in its language and field until it is written again", async () => {
+    stored.delivery = delivery(
+      { en: text({ subject: "" }), gl: text({ body: "" }) },
+      {
+        items: [{ asset: image(21), source: null }],
+        problems: [
+          { assetId: null, language: "en", reason: "subject_missing" },
+          { assetId: null, language: "gl", reason: "body_missing" },
+          { assetId: 21, reason: "file_archived" },
+        ],
+      },
+    );
+    await open();
+    shows("campaignEmailApproveFixFirst");
+    getByRole(document.body, "tab", { name: /^GL.*campaignPieceProblems 1/ });
+    expect(getAllByRole(dom.container, "alert").map((alert) => alert.textContent)).toEqual([
+      "campaignDeliveryProblem_subject_missing",
+      "campaignDeliveryProblem_file_archived",
+    ]);
+    await act(async () => person.user.type(input("campaignEmailSubject"), "Hi"));
+    hides("campaignDeliveryProblem_subject_missing");
+    await choose("tab", /^GL/);
+    shows("campaignDeliveryProblem_body_missing");
+  });
+
+  it("warns before an approved email is changed, and can leave it as it was", async () => {
+    stored.delivery = approved();
+    await open();
+    expect(queryByRole(document.body, "textbox")).toBeNull();
+    noButton(/^name/);
+    await press("edit");
+    shows("campaignEmailSavingUnapproves");
+    await press("campaignEmailKeepApproval");
+    expect(queryByRole(document.body, "textbox")).toBeNull();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("withdraws the approval", async () => {
+    stored.delivery = approved();
+    await open();
+    answerPost = () => delivery(undefined, { revision: 5 });
+    await press("campaignEmailWithdraw");
+    expect(posts("/withdraw-approval")).toHaveLength(1);
+    expect(input("campaignEmailSubject").value).toBe("Doors open");
+  });
+
+  it.each([
+    ["write but not approve", [CAMPAIGNS_READ, CAMPAIGNS_WRITE], "edit", "campaignEmailWithdraw"],
+    ["approve but not write", [CAMPAIGNS_READ, CAMPAIGNS_APPROVE], "campaignEmailWithdraw", "edit"],
+  ] as const)("gives someone who can %s only their part", async (_who, capabilities, theirs, notTheirs) => {
+    can(...capabilities);
+    stored.delivery = approved();
+    await open();
+    expect(button(theirs)).toBeTruthy();
+    noButton(notTheirs);
+  });
+});

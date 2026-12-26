@@ -1,3 +1,4 @@
+import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { z } from "zod";
 
 export const notificationChannelSchema = z.enum(["in_app", "email", "push"]);
@@ -25,10 +26,33 @@ export const setPreferencesBodySchema = z.object({
   preferences: z.array(preferenceItemSchema).min(1),
 });
 
-/** Empty when the person kept every default. */
+/**
+ * Empty when the person kept every default. Consent to promotional email is only asked for in the
+ * settings, which is what its record says (H51, #1420).
+ */
 export const notificationOnboardingBodySchema = z.object({
-  preferences: z.array(preferenceItemSchema).max(20),
+  preferences: z
+    .array(
+      preferenceItemSchema.refine((item) => item.category !== PROMOTIONAL_CATEGORY, {
+        message: "Promotional email is chosen in the notification settings",
+        path: ["category"],
+      }),
+    )
+    .max(20),
 });
+
+/** The email link's token. Longer than any token hackOS signs. */
+const unsubscribeTokenSchema = z.string().min(1).max(100);
+
+export const unsubscribeBodySchema = z.object({ token: unsubscribeTokenSchema });
+export const unsubscribeParamsSchema = z.object({ token: unsubscribeTokenSchema });
+
+/** RFC 8058 allows a url-encoded or a multipart body; this field and value are its only content. */
+export const oneClickUnsubscribeBodySchema = z
+  .string()
+  .refine((body) => body.includes("List-Unsubscribe") && body.includes("One-Click"), {
+    message: "Expected List-Unsubscribe=One-Click",
+  });
 
 export const inboxQuerySchema = z.object({
   unread: z

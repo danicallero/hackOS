@@ -1,0 +1,164 @@
+import {
+  CAMPAIGN_ALT_TEXT_MAX_LENGTH,
+  CAMPAIGN_NETWORK_RULES,
+  CAMPAIGN_POST_TEXT_MAX_LENGTH,
+  campaignPostProblems,
+} from "@hackos/shared/campaign-networks";
+import {
+  CAMPAIGN_PLACEMENTS,
+  type CampaignAsset,
+  type CampaignChannelList,
+  type CampaignDelivery,
+  type CampaignDeliveryDetail,
+  type CampaignDeliveryProblem,
+  type CampaignNetwork,
+  type CampaignPlacement,
+  type CampaignPost,
+  type CampaignPublication,
+  type CampaignPublicationRisk,
+  type CampaignSchedule,
+} from "@hackos/shared/campaigns";
+import { api } from "@/lib/api";
+import { deliveryPath, type PostChanges } from "@/lib/campaign-deliveries";
+import type { ServerStateKey } from "@/lib/server-state";
+
+export interface PostFile {
+  asset: CampaignAsset;
+  altText: string;
+}
+
+/** What a person decides. The post is null until it has a channel. */
+export interface PostDraftContent {
+  post: CampaignPost | null;
+  files: PostFile[];
+}
+
+export const postContentOf = ({ post = undefined, items }: CampaignDeliveryDetail) =>
+  ({
+    post: post ?? null,
+    files: items.map(({ asset, altText = "" }) => ({ asset, altText })),
+  }) satisfies PostDraftContent;
+
+export const postItems = (files: readonly PostFile[]) =>
+  files.map(({ asset, altText }) => ({
+    assetId: asset.id,
+    ...(altText.trim() && { altText: altText.trim() }),
+  }));
+
+const postInput = (post: CampaignPost | null): PostChanges["post"] =>
+  post
+    ? {
+        channelId: post.channel.id,
+        placement: post.placement,
+        language: post.language,
+        text: post.text,
+      }
+    : undefined;
+
+export const samePost = (left: CampaignPost | null, right: CampaignPost | null): boolean =>
+  JSON.stringify(postInput(left)) === JSON.stringify(postInput(right));
+
+export const sameFiles = (left: readonly PostFile[], right: readonly PostFile[]): boolean =>
+  JSON.stringify(postItems(left)) === JSON.stringify(postItems(right));
+
+export const samePostDraft = (left: PostDraftContent, right: PostDraftContent): boolean =>
+  samePost(left.post, right.post) && sameFiles(left.files, right.files);
+
+/** Only the part the person changed, so it does not replace what someone else did in the other. */
+export function postChanges(from: PostDraftContent, to: PostDraftContent): PostChanges {
+  return {
+    ...(!sameFiles(from.files, to.files) && { items: postItems(to.files) }),
+    ...(!samePost(from.post, to.post) && { post: postInput(to.post) }),
+  };
+}
+
+/** Whether the API would store it, even if the network would not take it. */
+export const postFits = ({ post, files }: PostDraftContent): boolean =>
+  (post?.text.length ?? 0) <= CAMPAIGN_POST_TEXT_MAX_LENGTH &&
+  files.every(({ altText }) => altText.trim().length <= CAMPAIGN_ALT_TEXT_MAX_LENGTH);
+
+export const placementsOf = (network: CampaignNetwork): CampaignPlacement[] =>
+  CAMPAIGN_PLACEMENTS.filter((placement) => CAMPAIGN_NETWORK_RULES[network][placement]);
+
+export const placementRule = ({ channel, placement }: CampaignPost) =>
+  CAMPAIGN_NETWORK_RULES[channel.network][placement];
+
+type Reason = CampaignDeliveryProblem["reason"];
+
+/** What only the API knows. The rest is worked out here while the person writes. */
+const ABOUT_CHANNEL: readonly Reason[] = ["channel_missing", "channel_disconnected"];
+const ABOUT_FILE: readonly Reason[] = [
+  "file_archived",
+  "piece_archived",
+  "source_unknown",
+  "not_public",
+  "may_carry_location",
+];
+
+/** What stops the post as it is on screen. */
+export function postDraftProblems(
+  { post: saved, problems }: CampaignDeliveryDetail,
+  { post, files }: PostDraftContent,
+): CampaignDeliveryProblem[] {
+  const known = problems.filter(({ reason, assetId }) =>
+    ABOUT_CHANNEL.includes(reason)
+      ? saved?.channel.id === post?.channel.id
+      : ABOUT_FILE.includes(reason) && files.some(({ asset }) => asset.id === assetId),
+  );
+  if (!post) return [{ assetId: null, reason: "channel_not_chosen" }, ...known];
+  const { channel, placement, text } = post;
+  return [
+    ...known,
+    ...campaignPostProblems({
+      network: channel.network,
+      placement,
+      text: text.trim(),
+      files: files.map(({ asset, altText }) => ({ ...asset, altText: altText.trim() })),
+    }),
+  ];
+}
+
+export const channelsKey: ServerStateKey = ["campaigns", "channels"];
+
+/** The one that still waits for its time, which is what stops the post from changing. */
+export const waitingPublication = ({
+  publication,
+}: CampaignDeliveryDetail): CampaignPublication | null =>
+  publication?.status === "scheduled" && publication.schedule ? publication : null;
+
+/** Nothing of the delivery is out, or on its way. */
+export const isUnpublished = ({ publication }: Pick<CampaignDelivery, "publication">): boolean =>
+  !publication || publication.status === "failed" || publication.status === "canceled";
+
+const publicationsPath = (delivery: CampaignDelivery) => `${deliveryPath(delivery)}/publications`;
+const publicationPath = (delivery: CampaignDelivery, { id }: CampaignPublication) =>
+  `${publicationsPath(delivery)}/${id}`;
+
+/** What somebody saw when they looked at the network. */
+export type PublicationOutcome =
+  | { outcome: "published"; url?: string }
+  | { outcome: "not_published"; acceptedRisk?: CampaignPublicationRisk };
+
+export const publicationsApi = {
+  channels: (signal?: AbortSignal) =>
+    api.get<CampaignChannelList>("/api/campaigns/channels", { signal }),
+  /** At once without a time. Moves the one that waits, if there is one. */
+  publish: (delivery: CampaignDeliveryDetail, schedule: CampaignSchedule | null) => {
+    const waiting = waitingPublication(delivery);
+    return waiting
+      ? api.post<CampaignPublication>(`${publicationPath(delivery, waiting)}/reschedule`, {
+          schedule,
+        })
+      : api.post<CampaignPublication>(publicationsPath(delivery), {
+          revision: delivery.revision,
+          schedule,
+        });
+  },
+  cancel: (delivery: CampaignDelivery, publication: CampaignPublication) =>
+    api.post<CampaignPublication>(`${publicationPath(delivery, publication)}/cancel`),
+  resolve: (
+    delivery: CampaignDelivery,
+    publication: CampaignPublication,
+    outcome: PublicationOutcome,
+  ) => api.post<CampaignPublication>(`${publicationPath(delivery, publication)}/resolve`, outcome),
+};

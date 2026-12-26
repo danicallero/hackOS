@@ -1,0 +1,139 @@
+"use client";
+
+import type { CampaignDeliveryDetail, CampaignPublication } from "@hackos/shared/campaigns";
+import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { ContextualError } from "@/components/common/contextual-error";
+import { PageSection } from "@/components/common/page-section";
+import { StatusBadge } from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
+import { apiReasonText } from "@/lib/api-error-text";
+import { deliveryProblemText, NETWORK, publicationState } from "@/lib/campaign-delivery-copy";
+import { authorName } from "@/lib/campaign-pieces";
+import { waitingPublication } from "@/lib/campaign-posts";
+import { formatEventDate } from "@/lib/datetime";
+import { useLocale } from "@/lib/i18n";
+import type { SendMoment } from "./send-review";
+
+/** Where the last attempt is, and the way to start one for an approved post. */
+export function PostPublishing({
+  delivery,
+  canPublish,
+  canResolve,
+  onReview,
+  onResolve,
+}: {
+  delivery: CampaignDeliveryDetail;
+  canPublish: boolean;
+  canResolve: boolean;
+  onReview: (moment: SendMoment) => void;
+  onResolve: (outcome: "published" | "not_published") => void;
+}) {
+  const { t } = useLocale();
+  const { problems } = delivery;
+  const publication = delivery.publication?.status === "canceled" ? null : delivery.publication;
+  const isOnlyWaiting = waitingPublication(delivery) !== null && !publication?.error;
+  if ((!publication || isOnlyWaiting) && !canPublish) return null;
+  return (
+    <PageSection prominent title={t("campaignPublish")}>
+      <div className="space-y-4">
+        {publication && <Attempt delivery={delivery} publication={publication} />}
+        {canResolve && publication?.status === "unknown" && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => onResolve("published")}>
+              {t("campaignPublicationIsOut")}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => onResolve("not_published")}>
+              {t("campaignPublicationIsNotOut")}
+            </Button>
+          </div>
+        )}
+        {canPublish && problems.length > 0 && (
+          <ContextualError
+            title={t("campaignPublishBlocked")}
+            message={
+              <ul className="space-y-1">
+                {problems.map((problem) => (
+                  <li key={`${problem.reason}-${problem.assetId}`}>
+                    {deliveryProblemText(problem, t)}
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        )}
+        {canPublish && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={problems.length > 0} onClick={() => onReview("now")}>
+              <PaperPlaneTiltIcon aria-hidden="true" />
+              {t("campaignPublishReview")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={problems.length > 0}
+              onClick={() => onReview("later")}
+            >
+              <ClockIcon aria-hidden="true" />
+              {t("campaignSchedule")}
+            </Button>
+          </div>
+        )}
+      </div>
+    </PageSection>
+  );
+}
+
+function Attempt({
+  delivery,
+  publication,
+}: {
+  delivery: CampaignDeliveryDetail;
+  publication: CampaignPublication;
+}) {
+  const { t, language } = useLocale();
+  const { status, error, providerReason, risk, url, author, createdAt } = publication;
+  const { tone, label } = publicationState(publication);
+  const channel = publication.content?.channel ?? delivery.post?.channel;
+  const reason = apiReasonText(error, t);
+  return (
+    <div className="space-y-3">
+      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <StatusBadge tone={tone}>{t(label)}</StatusBadge>
+        <span className="text-muted-foreground">
+          {t("campaignSendStartedBy", {
+            name: authorName(author, t),
+            date: formatEventDate(publication.finishedAt ?? createdAt, language, "dateTime"),
+          })}
+        </span>
+      </p>
+      {status === "failed" && (
+        <ContextualError
+          message={
+            <>
+              {reason ?? t("campaignPublicationFailedHint")}
+              {providerReason && (
+                <span className="mt-1 block wrap-anywhere">
+                  {t("campaignPublicationProviderSays", { reason: providerReason })}
+                </span>
+              )}
+            </>
+          }
+        />
+      )}
+      {status === "scheduled" && reason && (
+        <p className="text-sm text-pretty">{t("campaignPublicationWaitsFor", { reason })}</p>
+      )}
+      {status === "accepted" && (
+        <p className="text-sm text-pretty">{t("campaignPublicationAcceptedHint")}</p>
+      )}
+      {risk && <p className="text-sm text-pretty">{t(`campaignPublicationRisk_${risk}`)}</p>}
+      {url && channel && (
+        <LinkButton href={url} newTab variant="outline">
+          {t("campaignPublicationSee", { network: NETWORK[channel.network] })}
+        </LinkButton>
+      )}
+    </div>
+  );
+}
