@@ -669,6 +669,11 @@
     "unknown": "Someone not identified"
   },
   "join": {
+    "given": "gave {names}",
+    "taken": "took away {names}",
+    "denied": "denied {names}",
+    "freed": "stopped denying {names}",
+    "same": "without changing anything",
     "changes": "{sentence}: {fields}",
     "change": "{field}, from {before} to {after}",
     "set": "{field}, {after}",
