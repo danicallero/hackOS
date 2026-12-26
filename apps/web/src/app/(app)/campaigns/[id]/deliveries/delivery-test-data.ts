@@ -46,8 +46,10 @@ export const image = (id: number, changes: Partial<CampaignAsset> = {}) =>
     ...changes,
   }) as CampaignAsset;
 
+const inEnglish = (): CampaignEmail => ({ en: text() });
+
 export function delivery(
-  email: CampaignEmail = { en: text() },
+  email: CampaignEmail = inEnglish(),
   changes: Partial<CampaignDeliveryDetail> = {},
 ): CampaignDeliveryDetail {
   return {
