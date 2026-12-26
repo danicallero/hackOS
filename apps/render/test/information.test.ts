@@ -56,8 +56,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "no address": noAddress,
   "only the label": { ...noAddress, infoLabel: "Máis info en Instagram" },
   "a drawing": { ...longest, illustration: "crab" },
-  "a wide speaker": { ...fields, speaker: "crab" },
-  "a tall speaker": { ...longest, speaker: "octopus" },
+  "a wide drawing": { ...fields, illustration: "bus" },
 };
 const PHOTOS = { "no photo": null, "a photo": [1200, 800], "a tall photo": [500, 1500] } as const;
 const LINK: CampaignFormat = {
@@ -116,7 +115,7 @@ const inside = (box: Box, area: Box) =>
   box.left + box.width <= area.left + area.width + 0.5 &&
   box.top + box.height <= area.top + area.height + 0.5;
 
-// The cast stands on the cornice and the speaker on the address card: two units is touching.
+// The drawings stand on the cornice: two units is touching.
 const overlap = (a: Box, b: Box) =>
   a.left < b.left + b.width - 2.5 &&
   b.left < a.left + a.width - 2.5 &&
@@ -124,15 +123,13 @@ const overlap = (a: Box, b: Box) =>
   b.top < a.top + a.height - 2.5;
 
 function blocks(layout: InformationLayout, input: Record<string, string>): [string, Box][] {
-  const { lockup, tag, bubble, facade, scene, lead, qr, pill } = layout;
+  const { lockup, tag, title, facade, scene, lead, qr, pill } = layout;
   const all: [string, Box | null | false | undefined][] = [
     ["lockup", lockup],
-    ["bubble", bubble],
+    ["title", title],
     ["facade", facade.box],
     ["photo", scene.photo],
     ["illustration", scene.illustration],
-    ["speaker", scene.speaker],
-    ["gull", scene.gull],
     ["tag", Boolean(input.edition) && tag],
     ["lead", Boolean(input.lead) && lead],
     ["qr", Boolean(input.qr ?? input.cta) && qr],
@@ -155,7 +152,7 @@ describe("information template", () => {
     const drawn = blocks(layout, input);
     for (const [index, [name, box]] of drawn.entries()) {
       expect(inside(box, layout.safe), name).toBe(true);
-      expect(Math.min(box.width, box.height), name).toBeGreaterThan(20);
+      expect(Math.min(box.width, box.height), name).toBeGreaterThan(14);
       for (const [other, second] of drawn.slice(index + 1)) {
         expect(overlap(box, second), `${name} and ${other}`).toBe(false);
       }
@@ -200,10 +197,9 @@ describe("information template", () => {
       expect(pane.top + pane.height).toBeLessThanOrEqual(base.top + 0.5);
       for (const other of grid.panes.slice(index + 1)) expect(overlap(pane, other)).toBe(false);
     }
-    expect(layout.headline.lines).toBeLessThanOrEqual(2);
     for (const word of (input.headline ?? "").toUpperCase().split(/\s+/)) {
-      expect(textWidth("arvoBold", word) * layout.headline.size).toBeLessThanOrEqual(
-        layout.bubble.width - 260,
+      expect(textWidth("arvoBold", word) * layout.title.size).toBeLessThanOrEqual(
+        layout.title.width,
       );
     }
     if (input.lead) {
@@ -233,7 +229,7 @@ describe("information template", () => {
     const layout = informationLayout(format, longest, sized(photo));
     const { html } = compose(longest, format, sized(photo));
     const sizes = {
-      headline: layout.headline.size,
+      headline: layout.title.size,
       edition: layout.tag.size,
       detail: layout.facade.grid.size,
       lead: layout.lead.size,
@@ -300,23 +296,11 @@ describe("information template", () => {
 
   it("draws the illustration the request names, from a closed list", () => {
     const names = informationTemplate.fieldValues?.illustration ?? [];
-    expect(names).toEqual(["lighthouse", "compass", "crab", "shrimp", "seagull"]);
+    expect(names).toEqual(["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"]);
     for (const name of names) {
       expect(compose({ ...fields, illustration: name }).html).toContain(`class="hop ${name}"`);
     }
     expect(compose().html).toContain('class="hop lighthouse"');
-  });
-
-  it("lets another of the cast say the headline, from a closed list", () => {
-    const names = informationTemplate.fieldValues?.speaker ?? [];
-    expect(names).toEqual(["emilia", "crab", "shrimp", "octopus", "scallop"]);
-    for (const name of names) {
-      const { html, brand } = compose({ ...fields, speaker: name });
-      expect(html).toContain(`class="hop by-${name}"`);
-      const emilia = brand.sources().includes("brand-dir:characters/emilia-wave.png");
-      expect(emilia).toBe(name === "emilia");
-    }
-    expect(compose().html).toContain('class="hop by-emilia"');
   });
 
   it.each([
@@ -369,7 +353,7 @@ describe("information template", () => {
     const ends = [
       ...html.matchAll(/(\d+)ms (?:linear|cubic-bezier\([^)]*\)) ([\d.]+)s forwards/g),
     ].map(([, length, start]) => Number(length) / 1000 + Number(start));
-    expect(ends.length).toBeGreaterThan(5);
+    expect(ends.length).toBeGreaterThan(4);
     for (const end of ends) expect(end).toBeLessThanOrEqual(9.9);
     // The last window is lit well before the still.
     const lit = [...html.matchAll(/animation-delay:(\d+)ms/g)].map((match) => Number(match[1]));

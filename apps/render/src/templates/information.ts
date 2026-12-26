@@ -3,8 +3,6 @@ import {
   addressCard,
   at,
   type Box,
-  BUBBLE_CSS,
-  bubble,
   EDITION_CSS,
   header,
   img,
@@ -12,6 +10,8 @@ import {
   POSTER,
   px,
   qrCard,
+  TITLE_CSS,
+  title,
 } from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import type { BrandAsset, BrandLibrary } from "../brand/library.js";
@@ -19,7 +19,6 @@ import {
   ARCH,
   ARCH_PAD,
   DEFAULT_ILLUSTRATION,
-  DEFAULT_SPEAKER,
   GALLERY,
   type Grid,
   type InformationLayout,
@@ -47,15 +46,7 @@ const ILLUSTRATIONS: Readonly<Record<string, (library: BrandLibrary) => BrandAss
   crab: (library) => need(library.characters, "crab", library),
   shrimp: (library) => need(library.characters, "shrimp", library),
   seagull: (library) => need(library.illustrations, "seagullWingsUp", library),
-};
-
-/** Who can say the headline. */
-const SPEAKERS: Readonly<Record<string, string>> = {
-  emilia: "emiliaWave",
-  crab: "crab",
-  shrimp: "shrimp",
-  octopus: "octopus",
-  scallop: "scallop",
+  bus: (library) => need(library.illustrations, "bus", library),
 };
 
 const numbers = Array.from({ length: MAX_ITEMS }, (_, index) => index + 1);
@@ -65,12 +56,12 @@ const everyItem = (suffix: string, value: number) =>
 /**
  * #1420: an informative post with 2 to 6 numbered points (mentors, prizes, how to get
  * there, where people come from). Each point is a window of one of A Coruña's galleries,
- * drawn with the edition's own art; one of the cast tells it and the chosen drawing stands on the
- * cornice, beside a photo when there is one.
+ * drawn with the edition's own art; the chosen drawing stands on the cornice, beside a photo
+ * when there is one.
  */
 export const informationTemplate: CampaignTemplate = {
   id: "information",
-  version: 1,
+  version: 2,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
   requiredFields: ["headline", "item1", "item2"],
@@ -80,7 +71,6 @@ export const informationTemplate: CampaignTemplate = {
     ...numbers.map((number) => `item${number}Detail`),
     ...numbers.map((number) => `item${number}Figure`),
     "illustration",
-    "speaker",
     "edition",
     "infoLabel",
     "cta",
@@ -98,7 +88,7 @@ export const informationTemplate: CampaignTemplate = {
     cta: 24,
     qr: 80,
   },
-  fieldValues: { illustration: Object.keys(ILLUSTRATIONS), speaker: Object.keys(SPEAKERS) },
+  fieldValues: { illustration: Object.keys(ILLUSTRATIONS) },
   compose: composeInformation,
 };
 
@@ -145,21 +135,16 @@ function scene(input: TemplateInput, { scene: s }: InformationLayout): string {
   const { brand, fields, images } = input;
   const { library } = brand;
   const name = fields.illustration ?? DEFAULT_ILLUSTRATION;
-  const speaker = fields.speaker ?? DEFAULT_SPEAKER;
   const drawing = (ILLUSTRATIONS[name] as (library: BrandLibrary) => BrandAsset)(library);
-  const whole = ({ width, height }: Box): Box => ({ left: 0, top: 0, width, height });
-  const actor = (id: string, box: Box | null, asset: BrandAsset, kind = "") =>
-    box
-      ? `<div id="${id}" class="hop ${kind}" style="${at(box)}">${img(brand, asset, whole(box), `${id}-art`)}</div>`
-      : "";
+  const box = s.illustration;
+  const illustration = box
+    ? `<div id="illustration" class="hop ${name}" style="${at(box)}">${img(brand, drawing, { ...box, left: 0, top: 0 }, "illustration-art")}</div>`
+    : "";
   const photo =
     images.photo && s.photo
       ? `<div id="photo" class="hop" style="${at(s.photo)}"><img src="${brand.use(images.photo).src}" alt="" /></div>`
       : "";
-  return `${photo}
-      ${actor("gull", s.gull, need(library.illustrations, "seagullWingsUp", library))}
-      ${actor("illustration", s.illustration, drawing, name)}
-      ${actor("speaker", s.speaker, need(library.characters, SPEAKERS[speaker] as string, library), `by-${speaker}`)}`;
+  return `${photo}${illustration}`;
 }
 
 function styles(input: TemplateInput, layout: InformationLayout): string {
@@ -180,7 +165,7 @@ function styles(input: TemplateInput, layout: InformationLayout): string {
       #lockup { background: ${c.ink}; border-radius: 26px; }
       #qr-code svg { display: block; width: 100%; height: 100%; }
       ${EDITION_CSS}
-      ${BUBBLE_CSS}
+      ${TITLE_CSS}
       ${ADDRESS_CSS}
       .cut { overflow: hidden; }
       #wall { background: #ffffff; }
@@ -199,31 +184,25 @@ function styles(input: TemplateInput, layout: InformationLayout): string {
       #photo img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
       .compass img { object-fit: cover; object-position: 0 50%; border-radius: 50%; }
       #lead { font-family: Inter, sans-serif; font-weight: 400; line-height: ${LEAD_LINE}; }
-      /* Motion: the gallery is there from the first frame with its windows unlit. The cast
-         arrives and the windows light up one by one; at the end all of it goes back. */
+      /* Motion: the gallery is there from the first frame with its windows unlit. The
+         drawing arrives and the windows light up one by one; at the end all of it goes back. */
       .point { animation: light 600ms ${EASE_OUT} both, leave 500ms linear 8.8s forwards; }
       .point i { animation: disc 500ms ${POP} both; animation-delay: inherit; }
-      .pop { animation: pop 600ms ${POP} 200ms both, leave 400ms linear 9s forwards; transform-origin: 80% 100%; }
-      #tail { animation: fade 300ms linear 600ms both, leave 400ms linear 9s forwards; }
       .in { animation: rise 700ms ${EASE_OUT} 700ms both, leave 400ms linear 9s forwards; }
+      #title { animation-delay: 200ms, 9s; }
       .rise { animation: rise 700ms ${EASE_OUT} 900ms both, leave 400ms linear 9s forwards; }
       .slide { animation: slide 700ms ${EASE_OUT} 1s both, leave 400ms linear 9s forwards; }
       .hop { animation: up 700ms ${POP} 500ms both, down 400ms ${EASE_IN} 9s forwards; }
-      #speaker { animation-delay: 300ms, 9s; }
-      #speaker img { transform-origin: 50% 100%; animation: sway 2s ease-in-out 2s 3; }
-      #speaker.by-emilia img { transform-origin: 34% 100%; }
-      #gull img, .crab img, .shrimp img, .seagull img { transform-origin: 50% 100%; animation: sway 2.4s ease-in-out 2.4s 2; }
+      .crab img, .shrimp img, .seagull img { transform-origin: 50% 100%; animation: sway 2.4s ease-in-out 2.4s 2; }
       .compass img { animation: needle 3s ${EASE_OUT} 700ms both; }
       @keyframes light { from { opacity: 0; } to { opacity: 1; } }
       @keyframes disc { from { transform: scale(0); } to { transform: none; } }
       @keyframes needle { from { transform: rotate(-200deg); } to { transform: none; } }
       @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
       @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-      @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
       @keyframes up { from { opacity: 0; transform: translateY(45%); } to { opacity: 1; transform: none; } }
       @keyframes down { to { opacity: 0; transform: translateY(45%); } }
       @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
       @keyframes leave { to { opacity: 0; } }`;
 }
 
@@ -240,7 +219,7 @@ function composeInformation(input: TemplateInput): string {
       ${scene(input, layout)}
       ${facade(input, layout)}
       ${header(input.brand, fields.edition, layout)}
-      ${bubble(fields.headline ?? "", layout.headline.size, layout.bubble, layout.tailInset)}
+      ${title(fields.headline ?? "", layout.title)}
       ${lead}
       ${target ? qrCard(target, layout.qr) : ""}
       ${addressCard(fields, layout.pill, { labelSize: layout.labelSize })}

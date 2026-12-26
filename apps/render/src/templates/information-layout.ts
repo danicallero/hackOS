@@ -1,14 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import {
-  type Box,
-  BUBBLE_PAD,
-  editionTag,
-  HEADLINE_LINE,
-  headlineLines,
-  headlineSize,
-  headlineWidth,
-  LOCKUP,
-} from "../blocks/poster.js";
+import { type Box, editionTag, huggedCard, LOCKUP, titleIn } from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import { fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 
@@ -21,7 +12,6 @@ import { fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 
 export const MAX_ITEMS = 6;
 export const DEFAULT_ILLUSTRATION = "lighthouse";
-export const DEFAULT_SPEAKER = "emilia";
 
 export interface Item {
   heading: string;
@@ -200,10 +190,6 @@ interface Way {
 export interface Scene {
   photo: Box | null;
   illustration: Box | null;
-  /** Whoever says the headline. */
-  speaker: Box | null;
-  /** A gull that flies in the sky left between the others. */
-  gull: Box | null;
 }
 
 export interface InformationLayout {
@@ -214,9 +200,7 @@ export interface InformationLayout {
   frame: Box;
   lockup: Box;
   tag: Box & { size: number };
-  bubble: Box;
-  headline: { size: number; lines: number };
-  tailInset: number;
+  title: Box & { size: number };
   facade: Facade;
   scene: Scene;
   lead: Box & { size: number };
@@ -234,16 +218,9 @@ export const RATIOS: Readonly<Record<string, number>> = {
   crab: 1145 / 554,
   shrimp: 642 / 359,
   seagull: 430.29 / 395.3,
+  bus: 1200 / 662,
 };
-export const SPEAKER_RATIOS: Readonly<Record<string, number>> = {
-  emilia: 700 / 821,
-  crab: 1145 / 554,
-  shrimp: 642 / 359,
-  octopus: 946 / 996,
-  scallop: 531 / 486,
-};
-const speakerRatio = (fields: Record<string, string>) =>
-  SPEAKER_RATIOS[fields.speaker ?? DEFAULT_SPEAKER] ?? 1;
+const TITLE_SIZE = 150;
 export const LEAD_LINE = 1.36;
 const PILL_HEIGHT = 107;
 const MARGIN = 36;
@@ -258,82 +235,33 @@ interface Given {
 /** The photo keeps its proportions; one that is almost a strip gets a mat above and below. */
 const photoRatio = (ratio: number) => clamp(ratio, 0.7, 2);
 
-/** How tall each one is in a place of this height; 0 for the ones left out. */
-function castHeights(height: number, { fields, photo }: Given, arrangement: Arrangement) {
+/**
+ * Photo and drawing in a row, standing on the cornice. Both shrink together when the row is
+ * wider than its place, and one alone goes to the far end beside the title, or else centered.
+ */
+function sceneIn(place: Box, { fields, photo }: Given, arrangement: Arrangement): Scene {
   const asked = fields.illustration !== undefined;
   const ratio = RATIOS[fields.illustration ?? DEFAULT_ILLUSTRATION] ?? 1;
-  const drawing = Math.min(photo ? height * 0.7 : height, 520, 420 / ratio);
-  // Beside the bubble there is only room for the photo and one more.
-  const narrow = photo !== null && arrangement === "beside";
-  const speaker =
-    arrangement === "wide" || (narrow && asked)
-      ? 0
-      : Math.min(height - 40, 330, 330 / speakerRatio(fields));
-  return {
-    photo: photo ? height - 14 : 0,
-    illustration: photo && !asked ? 0 : drawing,
-    speaker,
-  };
-}
-
-/** The gull flies in the widest gap, when the piece has no photo and no gull of its own. */
-function flyingGull(place: Box, given: Given, left: number, right: number): Box | null {
-  const width = Math.min(150, (right - left) * 0.42);
-  if (given.photo || given.fields.illustration === "seagull" || right - left < 220) return null;
-  const height = width / (RATIOS.seagull as number);
-  return {
-    left: (left + right - width) / 2,
-    top: place.top + (place.height - height) * 0.35,
-    width,
-    height,
-  };
-}
-
-/**
- * Photo, drawing and speaker in a row, standing on the cornice. All of them shrink together
- * when the row is wider than its place.
- */
-function sceneIn(place: Box, given: Given, arrangement: Arrangement): Scene {
-  const heights = castHeights(place.height, given, arrangement);
+  const drawing = Math.min(photo ? place.height * 0.7 : place.height, 520, 720 / ratio);
   const cast = [
-    { height: heights.photo, ratio: photoRatio(given.photo ?? 1) },
-    {
-      height: heights.illustration,
-      ratio: RATIOS[given.fields.illustration ?? DEFAULT_ILLUSTRATION] ?? 1,
-    },
-    { height: heights.speaker, ratio: speakerRatio(given.fields) },
+    { height: photo ? place.height - 14 : 0, ratio: photoRatio(photo ?? 1) },
+    { height: photo && !asked ? 0 : drawing, ratio },
   ];
   const drawn = cast.filter(({ height }) => height > 0);
-  const total = drawn.reduce((sum, { height, ratio }) => sum + height * ratio, 0);
+  const total = drawn.reduce((sum, { height, ratio: each }) => sum + height * each, 0);
   const shrink = Math.min(1, (place.width - 28 * (drawn.length - 1)) / total);
   const free = place.width - total * shrink;
-  const between = drawn.length > 1 ? free / (drawn.length - 1) : 0;
-  // One alone stands at the far end, but a photo goes in the middle.
   let left = place.left;
-  if (drawn.length === 1) left += given.photo ? free / 2 : free;
-  const alone = left;
-  const [photo, illustration, speaker] = cast.map(({ height: full, ratio }) => {
+  if (drawn.length === 1) left += photo || arrangement === "stack" ? free / 2 : free;
+  const [first = null, illustration = null] = cast.map(({ height: full, ratio: each }) => {
     if (full <= 0) return null;
     const height = full * shrink;
-    const box = { left, top: place.top + place.height - height, width: height * ratio, height };
-    left += box.width + between;
+    const box = { left, top: place.top + place.height - height, width: height * each, height };
+    left += box.width + free;
     return box;
-  }) as [Box | null, Box | null, Box | null];
-  if (photo) photo.top -= 10;
-  const from = speaker && illustration ? illustration.left + illustration.width : place.left;
-  const gull = flyingGull(place, given, from, speaker?.left ?? alone);
-  return { photo, illustration, speaker, gull };
-}
-
-function headlineBubble(fields: Record<string, string>, at: Omit<Box, "height">) {
-  const headline = fields.headline ?? "";
-  const room = headlineWidth(at.width);
-  const size = headlineSize(headline, room);
-  const lines = headlineLines(headline, size, room);
-  return {
-    bubble: { ...at, height: lines * size * HEADLINE_LINE + 2 * BUBBLE_PAD },
-    headline: { size, lines },
-  };
+  });
+  if (first) first.top -= 10;
+  return { photo: first, illustration };
 }
 
 function leadIn(text: string, box: Box): Box & { size: number } {
@@ -414,7 +342,7 @@ const frameOf = (safe: Box): Box => ({
   height: safe.height - 68,
 });
 
-/** Text on the left with the speaker on the address card; the gallery takes the right. */
+/** Words on the left over the QR code and the address; the gallery takes the right. */
 function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const { fields } = given;
   const right = safe.left + safe.width;
@@ -422,12 +350,12 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const left = safe.left + 58;
   const lockup = { left, top: safe.top, ...LOCKUP };
   const textRight = safe.left + 830;
-  const { bubble, headline } = headlineBubble(fields, {
-    left: safe.left + 28,
-    top: safe.top + 156,
-    width: textRight - safe.left - 28,
-  });
-  const under = bubble.top + bubble.height;
+  const title = titleIn(
+    fields.headline ?? "",
+    { left: safe.left + 52, top: safe.top + 170, width: textRight - safe.left - 76, height: 330 },
+    TITLE_SIZE,
+  );
+  const under = title.top + title.height;
   // In a dense piece the address card needs the width more than the QR code does.
   const largest = way.shrink < 1 ? 268 : 360;
   const side = qrTarget(fields)
@@ -442,21 +370,12 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     width: Math.min(480, textRight - pillLeft),
     height: pillHeight,
   };
-  const ratio = speakerRatio(fields);
-  const speakerBottom = pill.top + (pillHeight ? 2 : 0);
-  const speakerHeight = Math.min(400, 350 / ratio, speakerBottom - under - 44);
-  const speaker = {
-    left: textRight - 14 - speakerHeight * ratio,
-    top: speakerBottom - speakerHeight,
-    width: speakerHeight * ratio,
-    height: speakerHeight,
-  };
   const leadTop = under + 40;
   const lead = {
     left,
     top: leadTop,
-    width: speaker.left - 20 - left,
-    height: (side ? qr.top - 24 : pill.top - 24) - leadTop,
+    width: textRight - 20 - left,
+    height: Math.min(200, (side ? qr.top : pill.top) - 24 - leadTop),
   };
   const area = {
     left: textRight + 30,
@@ -475,37 +394,41 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     frame: frameOf(safe),
     lockup,
     tag: editionTag(fields.edition, lockup, right - 60),
-    bubble,
-    headline,
-    tailInset: bubble.left + bubble.width - speaker.left - speaker.width * 0.05 + 40,
+    title,
     facade,
-    scene: { ...sceneIn(place, given, "wide"), speaker },
+    scene: sceneIn(place, given, "wide"),
     lead: leadIn(fields.lead ?? "", lead),
     pill,
     qr,
   };
 }
 
-/** Beside the bubble the drawings already have its height; under it they need their own. */
+/** Beside the title the drawings already have its height; under it they need their own. */
 function tallScene({ arrangement, drawings }: Way): number {
   if (arrangement === "beside") return 0;
   return { tall: 350, low: 230, lowest: 150 }[drawings];
 }
 
-/** Bubble, drawings and gallery one under the other; in shorter pieces, bubble and drawings share a row. */
+/** Title, drawings and gallery one under the other; in shorter pieces, title and drawings share a row. */
 function tallBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const { fields } = given;
   const beside = way.arrangement === "beside";
   const right = safe.left + safe.width;
   const lockup = { left: safe.left + 58, top: safe.top, ...LOCKUP };
-  const { bubble, headline } = headlineBubble(fields, {
-    left: safe.left + 28,
-    top: safe.top + 156,
-    width: beside ? safe.width * (given.photo ? 0.54 : 0.6) : safe.width - 56,
-  });
-  const under = bubble.top + bubble.height;
+  const title = titleIn(
+    fields.headline ?? "",
+    {
+      left: safe.left + 52,
+      top: safe.top + 170,
+      width: beside ? safe.width * 0.52 - 48 : safe.width - 104,
+      // The more points there are, the more of the height they need.
+      height: beside ? 270 - 30 * Math.max(0, given.items.length - 3) : 150,
+    },
+    TITLE_SIZE,
+  );
+  const under = title.top + title.height;
   const foot = footer(fields, safe, way.shrink < 0.9);
-  const areaTop = under + (beside ? 44 : 10);
+  const areaTop = under + (beside ? 44 : 40);
   const area = {
     left: safe.left + 24,
     top: areaTop,
@@ -518,7 +441,7 @@ function tallBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     least: tallScene(way),
     most: beside ? 90 : 640,
   });
-  const placeLeft = beside ? bubble.left + bubble.width + 24 : area.left + 60;
+  const placeLeft = beside ? title.left + title.width + 48 : area.left + 60;
   const placeTop = beside ? safe.top + 128 : area.top;
   const place = {
     left: placeLeft,
@@ -526,16 +449,13 @@ function tallBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     width: right - (beside ? 48 : 90) - placeLeft,
     height: area.top + scene - placeTop,
   };
-  const drawn = sceneIn(place, given, way.arrangement);
   return {
     frame: frameOf(safe),
     lockup,
     tag: editionTag(fields.edition, lockup, right),
-    bubble,
-    headline,
-    tailInset: beside ? 95 : bubble.left + bubble.width - (drawn.speaker?.left ?? 0) + 60,
+    title,
     facade,
-    scene: drawn,
+    scene: sceneIn(place, given, way.arrangement),
     lead: foot.lead,
     pill: foot.pill,
     qr: foot.qr,
@@ -575,15 +495,19 @@ function layoutAs(format: CampaignFormat, given: Given, way: Way): InformationLa
     width: across / scale,
     height: down / scale,
   };
+  const labelSize = Math.max(28, Math.ceil(SMALLEST / scale));
+  const blocks =
+    way.arrangement === "wide"
+      ? wideBlocks(given, area, scale, way)
+      : tallBlocks(given, area, scale, way);
   return {
     arrangement: way.arrangement,
     canvas: { width: width / scale, height: height / scale },
     scale,
     safe: area,
-    labelSize: Math.max(28, Math.ceil(SMALLEST / scale)),
-    ...(way.arrangement === "wide"
-      ? wideBlocks(given, area, scale, way)
-      : tallBlocks(given, area, scale, way)),
+    labelSize,
+    ...blocks,
+    pill: huggedCard(given.fields, blocks.pill, labelSize),
   };
 }
 
