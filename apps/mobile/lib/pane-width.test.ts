@@ -4,6 +4,7 @@ import {
   columnCount,
   DETAIL_PANE_MIN_WIDTH,
   listPaneWidth,
+  NATIVE_SEARCH_PANE_MIN,
   resolveListPaneWidth,
   tileWidth,
 } from "@/theme/pane-width";
@@ -37,6 +38,17 @@ describe("resolveListPaneWidth", () => {
 
   it("uses the share rule otherwise", () => {
     expect(resolveListPaneWidth(1000, { listWidth: 380, gutter: 0 }, null)).toBe(380);
+  });
+
+  it("fits UIKit's open search in a pane with a native bar (H55, #1922)", () => {
+    const layout = { listWidth: 380, gutter: 0 };
+    for (const width of [840, 951, 1000]) {
+      expect(resolveListPaneWidth(width, layout, null, true)).toBe(NATIVE_SEARCH_PANE_MIN);
+    }
+    // Every full-screen iPad with two panes already had the room.
+    for (const width of [1024, 1133, 1180, 1376]) {
+      expect(resolveListPaneWidth(width, layout, null, true)).toBe(listPaneWidth(width));
+    }
   });
 });
 

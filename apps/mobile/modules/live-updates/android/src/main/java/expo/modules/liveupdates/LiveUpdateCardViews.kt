@@ -17,11 +17,14 @@ import android.widget.RemoteViews
  * can mirror the iOS Lock Screen layout.
  */
 object LiveUpdateCardViews {
+  /** RemoteViews cannot measure text, so past this length a room name takes a smaller size (#1885). */
+  private const val LONG_VALUE_CHARS = 16
+
   fun small(context: Context, content: LiveUpdateContent, card: LiveUpdateCard): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.hackos_live_update_card_small)
     views.setTextViewText(R.id.lu_header, card.header)
     val hero = card.stats.firstOrNull { it.hero } ?: card.lead
-    metric(context, views, content, hero, R.id.lu_lead_caption, R.id.lu_lead_value, R.id.lu_lead_timer, hero.tone ?: content.tone, 17f)
+    metric(context, views, content, hero, R.id.lu_lead_caption, R.id.lu_lead_value, R.id.lu_lead_timer, hero.tone ?: content.tone, 17f, 15f)
     val trail = card.trail.takeIf { hero === card.lead }
     metric(context, views, content, trail, null, R.id.lu_trail_value, R.id.lu_trail_timer, trail?.tone, 15f)
     return views
@@ -57,7 +60,7 @@ object LiveUpdateCardViews {
       }
     } else {
       views.setViewVisibility(R.id.lu_stats, View.GONE)
-      metric(context, views, content, card.lead, R.id.lu_lead_caption, R.id.lu_lead_value, R.id.lu_lead_timer, toneOf(content, card.lead), 22f)
+      metric(context, views, content, card.lead, R.id.lu_lead_caption, R.id.lu_lead_value, R.id.lu_lead_timer, toneOf(content, card.lead), 22f, 20f)
       if (card.trail == null) {
         views.setViewVisibility(R.id.lu_trail, View.GONE)
       } else {
@@ -119,6 +122,7 @@ object LiveUpdateCardViews {
     timerId: Int,
     tone: String?,
     quietSizeSp: Float? = null,
+    longSizeSp: Float? = null,
   ) {
     captionId?.let { text(views, it, metric?.caption) }
     val target = when (metric?.timer) {
@@ -137,6 +141,9 @@ object LiveUpdateCardViews {
     } else {
       text(views, valueId, metric?.value)
       metric?.value?.takeIf { it.contains('/') }?.let { views.setTextViewText(valueId, ratio(context, it)) }
+      if (longSizeSp != null && metric?.value.orEmpty().length > LONG_VALUE_CHARS) {
+        views.setTextViewTextSize(valueId, TypedValue.COMPLEX_UNIT_SP, longSizeSp)
+      }
       tone?.let { textColor(context, views, valueId, LiveUpdateArt.toneRes(it)) }
       // About 60% of the metric size, as on iOS.
       if (metric?.quiet == true && quietSizeSp != null) {

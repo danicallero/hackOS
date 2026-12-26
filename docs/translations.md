@@ -103,8 +103,8 @@ per language in `schedule.location_i18n`, `rooms.name_i18n` and
 
 ## Adding a multilingual text
 
-1. Store it as `{es, gl, en}` and edit it with `MultilingualInput` or
-   `LocalizedField`: both already translate.
+1. Store it as `{es, gl, en}` and edit it with `MultilingualInput`,
+   which already translates.
 2. Export a `LocalizedContentSource` (`src/lib/localized-content.ts`) from its
    module: `list` reads the records, `edit` locks one and saves it with audit.
 3. Add its type to `CONTENT_TYPES` and `CONTENT_CAPABILITIES`, the source to

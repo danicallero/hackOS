@@ -1,12 +1,12 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
+import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { PlainButton } from "@/components/common/plain-button";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,6 +15,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useEventZoneHint } from "@/lib/event-time";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -182,7 +183,7 @@ export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => v
   );
 
   const reportLoadFailure = useEffectEvent((err: unknown) => {
-    toast.error(apiErrorText(err, t, t("couldNotLoadPreferencesToast")), t("columnsAction"));
+    toast.error(apiErrorText(err, t, t("couldNotLoadPreferencesToast")), t("columnsLabel"));
   });
 
   useEffect(() => {
@@ -212,7 +213,7 @@ export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => v
         // localStorage throws in private browsing or over quota.
       }
       uiPrefsApi.set("scheduleTable", next).catch((err) => {
-        toast.error(apiErrorText(err, t, t("couldNotSavePreference")), t("columnsAction"));
+        toast.error(apiErrorText(err, t, t("couldNotSavePreference")), t("columnsLabel"));
       });
     },
     [t],
@@ -229,7 +230,6 @@ export function ColumnConfigPopover({
   onChange: (next: TableConfig) => void;
 }) {
   const { t } = useLocale();
-  const sensors = useSortableSensors();
 
   function toggle(id: ColumnId, visible: boolean) {
     const hidden = visible ? config.hidden.filter((h) => h !== id) : [...config.hidden, id];
@@ -248,12 +248,12 @@ export function ColumnConfigPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <IconButton variant="outline" label={t("columnsAction")}>
-          <SlidersHorizontalIcon aria-hidden="true" />
+        <IconButton variant="outline" label={t("columnsLabel")}>
+          <ColumnsIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 space-y-1">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <PopoverContent align="end" aria-label={t("columnsLabel")} className="w-64 space-y-1">
+        <SortableArea onDragEnd={onDragEnd}>
           <SortableContext items={config.order} strategy={verticalListSortingStrategy}>
             {config.order.map((id) => {
               const required = REQUIRED_COLUMNS.includes(id);
@@ -282,7 +282,7 @@ export function ColumnConfigPopover({
               );
             })}
           </SortableContext>
-        </DndContext>
+        </SortableArea>
       </PopoverContent>
     </Popover>
   );
@@ -335,7 +335,7 @@ export function ResizableHead({
 
   return (
     <TableHead className="relative overflow-hidden select-none">
-      <span className="block truncate pr-2" title={t(COLUMN_LABEL_KEYS[id])}>
+      <span className="block truncate pr-2" {...titleWhenCut(t(COLUMN_LABEL_KEYS[id]))}>
         {children}
       </span>
       <PlainButton
@@ -372,7 +372,15 @@ const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
 
 const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-raised",
-  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-shell",
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-background",
+  "md:[&_[data-item-row][data-state=selected]>td:nth-child(-n+4)]:bg-accent",
+  // The hover tone is translucent, so it goes over the background that hides the scrolled columns.
+  "md:[&_[data-item-row]:not([data-state=selected]):hover>td:nth-child(-n+4)]:bg-[image:linear-gradient(var(--row-hover),var(--row-hover))]",
+  "md:[&_[data-item-row]:not([data-state=selected]):has([aria-expanded=true])>td:nth-child(-n+4)]:bg-[image:linear-gradient(var(--row-hover),var(--row-hover))]",
+  // The focused cell stops beside the frozen columns, never under them (WCAG 2.2 2.4.11).
+  "md:[&>[data-slot=table-container]]:scroll-pl-(--freeze-end)",
+  // An open editor is wider than its column, so its cell goes over the frozen one beside it.
+  "md:[&_[data-item-row]>td:nth-child(-n+4):has([data-inline-editor])]:z-sticky",
   "md:[&_thead_th:nth-child(-n+4)]:z-pinned",
   "md:[&_[data-item-row]>td:nth-child(1)]:left-0 md:[&_thead_th:nth-child(1)]:left-0",
   "md:[&_[data-item-row]>td:nth-child(2)]:left-(--freeze-2) md:[&_thead_th:nth-child(2)]:left-(--freeze-2)",
@@ -385,15 +393,16 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
   const frozen = lead > 0 && FROZEN_COLUMNS.every((id, index) => columns[index] === id);
   return {
     className: cn(
-      "table-scroll-cue overflow-hidden rounded-surface border",
+      "table-scroll-cue overflow-hidden",
       "[&>[data-slot=table-container]]:max-h-[max(20rem,calc(100dvh-var(--sheet-top,14rem)-1.5rem))]",
-      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-sticky [&_thead_th]:bg-shell",
+      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-sticky [&_thead_th]:bg-background",
       frozen && FROZEN_CLASSES,
     ),
     style: {
       "--freeze-2": `${lead}px`,
       "--freeze-3": `${lead + widths.starts}px`,
       "--freeze-4": `${lead + widths.starts + widths.ends}px`,
+      "--freeze-end": `${lead + widths.starts + widths.ends + widths.item}px`,
     } as React.CSSProperties,
   };
 }

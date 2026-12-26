@@ -2,12 +2,11 @@
 
 // #935: NFC tags and printed QR codes carry this URL; phones without the app land here.
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { AuthFrame } from "@/components/auth/auth-frame";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { invalidateDiary } from "@/lib/diary";
@@ -69,9 +68,9 @@ export default function CompanyTagPage() {
             contentClassName="flex flex-col gap-3"
             footer={<p className="text-muted-foreground px-6 text-sm">{t("companyTagAppHint")}</p>}
           >
-            <Button asChild className="w-full">
-              <Link href={withReturnPath("/login", path)}>{t("signIn")}</Link>
-            </Button>
+            <LinkButton className="w-full" href={withReturnPath("/login", path)}>
+              {t("signIn")}
+            </LinkButton>
           </AuthCard>
         ) : state.status === "collected" ? (
           <Collected result={state.result} />
@@ -80,9 +79,9 @@ export default function CompanyTagPage() {
             title={t("companyTagNotCollected")}
             description={<span role="alert">{state.key ? t(state.key) : state.text}</span>}
           >
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/people?tab=companies">{t("companyTagOpenDiary")}</Link>
-            </Button>
+            <LinkButton variant="outline" className="w-full" href="/people?tab=companies">
+              {t("diary")}
+            </LinkButton>
           </AuthCard>
         ) : null}
       </div>
@@ -95,9 +94,9 @@ function Collected({ result }: { result: ScanResult }) {
   if (result.kind === "person" || !result.sponsor) {
     return (
       <AuthCard title={t("companyTagSavedPerson", { name: result.person?.displayName ?? "" })}>
-        <Button asChild className="w-full">
-          <Link href="/people">{t("companyTagOpenDiary")}</Link>
-        </Button>
+        <LinkButton className="w-full" href="/people">
+          {t("diary")}
+        </LinkButton>
       </AuthCard>
     );
   }

@@ -1,3 +1,4 @@
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { expect, shellUser, test } from "./fixtures";
 
 // H7, #934, #935
@@ -83,12 +84,16 @@ for (const entry of [
     await page.goto(entry);
     if (entry === "/onboarding?step=networking") {
       // The first Continue only opens the chosen option.
-      await page.getByRole("radio", { name: "Create my profile", exact: true }).click();
+      await page
+        .getByRole("radio", { name: "Create my profile", exact: true })
+        .check({ force: true });
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByRole("button", { name: "Continue", exact: true }).click();
     }
     if (!entry.endsWith("share")) {
-      await expect(page.getByRole("link", { name: "@ana", exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: `@ana ${webEn.opensInNewTab}`, exact: true }),
+      ).toBeVisible();
       const links = page.locator('input[aria-label="Link"]');
       const initial = entry.startsWith("/onboarding") ? 1 : 0;
       await expect(links).toHaveCount(initial);

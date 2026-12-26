@@ -7,21 +7,17 @@ export function SectionRecords<T>({
   query,
   failure,
   empty,
-  skeletonRows = 3,
-  skeletonMeta = false,
   children,
 }: {
-  query: { data: T[] | null; error: unknown; refetch: () => unknown };
+  query: { data: T[] | null; error: unknown; refetch: () => Promise<unknown> };
   failure: string;
   empty: React.ReactNode;
-  skeletonRows?: number;
-  skeletonMeta?: boolean;
   children: (rows: T[]) => React.ReactNode;
 }) {
   const { data, error, refetch } = query;
   if (data === null) {
-    if (!error) return <SkeletonRows rows={skeletonRows} meta={skeletonMeta} />;
-    return <LoadFailure title={failure} error={error} onRetry={() => void refetch()} />;
+    if (!error) return <SkeletonRows />;
+    return <LoadFailure title={failure} error={error} onRetry={refetch} />;
   }
   return <>{data.length === 0 ? empty : children(data)}</>;
 }

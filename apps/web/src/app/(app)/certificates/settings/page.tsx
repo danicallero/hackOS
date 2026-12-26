@@ -92,6 +92,7 @@ function CertificatePolicySection({ onDirtyChange }: { onDirtyChange: (dirty: bo
         title={t("couldNotLoadCertificates")}
         description={apiErrorText(resource.error, t, t("couldNotLoadCertificates"))}
         back={{ href: "/users?view=certificates", label: t("certificates") }}
+        error={resource.error}
         onRetry={resource.reload}
       />
     );

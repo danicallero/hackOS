@@ -5,14 +5,17 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
+import { assertMergeTarget, mergeBody, resolveMerge } from "../../lib/catalog-merge.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
+import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeContains } from "../../lib/like.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
 } from "../../lib/route-policy.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { idParamSchema, PUBLIC_CATALOG_CACHE } from "./schemas.js";
 
 /** H12 */
@@ -21,13 +24,12 @@ export interface NameCatalog {
   fieldKind: string;
   noun: string;
   auditEntityType: string;
-  plural: string;
+  plural: "universities" | "degrees";
   proposalRateLimitName: string;
 }
 
 const COLUMNS = "id, name, proposed_by, created_at";
 const nameBody = z.object({ name: z.string().min(1).max(200) });
-const normalizeBody = z.object({ targetId: z.number().int().positive() });
 
 const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ");
 
@@ -69,59 +71,82 @@ async function createEntry(catalog: NameCatalog, actorId: number, name: string, 
   });
 }
 
+/** Every stored answer that points at an entry; `$1` is the field kind. */
+const ANSWERS_CTE = `fields AS MATERIALIZED (
+    SELECT DISTINCT form.id AS form_id, field->>'key' AS key
+      FROM application_form_versions form
+      CROSS JOIN LATERAL ${TEMPLATE_FIELDS}
+     WHERE field->>'kind' = $1
+  ), answers AS (
+    SELECT response.id AS response_id, fields.key, response.responses ->> fields.key AS value
+      FROM application_responses response
+      JOIN fields ON fields.form_id = response.application_form_version_id
+  )`;
+
+async function listEntries(catalog: NameCatalog) {
+  const { rows } = await pool.query<{ id: number; name: string; usage: number }>(
+    `WITH ${ANSWERS_CTE},
+          used AS (SELECT value, count(*)::int AS usage FROM answers GROUP BY value)
+     SELECT entry.id, entry.name, COALESCE(used.usage, 0) AS usage
+       FROM ${catalog.table} entry
+       LEFT JOIN used ON used.value = entry.id::text
+      ORDER BY lower(entry.name), entry.id`,
+    [catalog.fieldKind],
+  );
+  return rows;
+}
+
 async function mergeEntries(
   catalog: NameCatalog,
   actorId: number,
-  sourceId: number,
+  sourceIds: number[],
   targetId: number,
 ) {
-  if (sourceId === targetId) {
-    throw new BadRequestError(`Choose a different ${catalog.noun} to consolidate into`);
-  }
+  assertMergeTarget(sourceIds, targetId);
   return withTransaction(async (client) => {
-    const { rows } = await client.query(
+    const { rows } = await client.query<{ id: number; name: string }>(
       `SELECT ${COLUMNS} FROM ${catalog.table}
         WHERE id = ANY($1::integer[]) ORDER BY id FOR UPDATE`,
-      [[sourceId, targetId]],
+      [[targetId, ...sourceIds]],
     );
-    const source = rows.find((row) => row.id === sourceId);
-    const target = rows.find((row) => row.id === targetId);
-    if (!source || !target) throw new NotFoundError(`${capitalize(catalog.noun)} not found`);
+    const { target, sources } = resolveMerge(rows, sourceIds, targetId);
+    const mergedIds = sources.map((source) => source.id);
 
-    const responses = await client.query(
-      `WITH catalog_fields AS (
-         SELECT response.id, jsonb_object_agg(field->>'key', to_jsonb($2::integer)) AS patch
-           FROM application_responses response
-           JOIN application_form_versions form ON form.id = response.application_form_version_id
-           CROSS JOIN LATERAL ${TEMPLATE_FIELDS}
-          WHERE field->>'kind' = $3
-            AND response.responses ->> (field->>'key') = $1::text
-          GROUP BY response.id
-       )
-       UPDATE application_responses response
-          SET responses = response.responses || catalog_fields.patch
-         FROM catalog_fields
-        WHERE response.id = catalog_fields.id
-       RETURNING response.id`,
-      [sourceId, targetId, catalog.fieldKind],
+    // Locked before they are read again, so an answer changed meanwhile is not overwritten and
+    // merges of two catalogs that share responses cannot deadlock.
+    await client.query(
+      `WITH ${ANSWERS_CTE}
+       SELECT id FROM application_responses
+        WHERE id IN (SELECT response_id FROM answers WHERE value = ANY($2::text[]))
+        ORDER BY id FOR UPDATE`,
+      [catalog.fieldKind, mergedIds.map(String)],
     );
-    await client.query(`DELETE FROM ${catalog.table} WHERE id = $1`, [sourceId]);
-    const merged = { id: sourceId, applicationResponsesUpdated: responses.rowCount };
+    const { rows: moved } = await client.query<{ answers: number }>(
+      `WITH ${ANSWERS_CTE},
+            moving AS (SELECT response_id, key FROM answers WHERE value = ANY($2::text[])),
+            patches AS (
+              SELECT response_id, jsonb_object_agg(key, to_jsonb($3::integer)) AS patch
+                FROM moving GROUP BY response_id
+            ),
+            updated AS (
+              UPDATE application_responses response
+                 SET responses = response.responses || patches.patch
+                FROM patches
+               WHERE response.id = patches.response_id
+            )
+       SELECT count(*)::int AS answers FROM moving`,
+      [catalog.fieldKind, mergedIds.map(String), targetId],
+    );
+    await client.query(`DELETE FROM ${catalog.table} WHERE id = ANY($1::integer[])`, [mergedIds]);
+    const result = { mergedIds, answersMoved: moved[0]?.answers ?? 0 };
     await audit(client, {
       actorId,
       entityType: catalog.auditEntityType,
       entityId: targetId,
-      action: "normalized",
-      after: {
-        [mergedKey(catalog)]: merged.id,
-        applicationResponsesUpdated: merged.applicationResponsesUpdated,
-      },
+      action: "merged",
+      after: { mergedIds, moved: result.answersMoved },
     });
-    return {
-      [catalog.noun]: target,
-      [mergedKey(catalog)]: merged.id,
-      applicationResponsesUpdated: merged.applicationResponsesUpdated,
-    };
+    return { [catalog.noun]: target, ...result };
   });
 }
 
@@ -145,17 +170,17 @@ async function renameEntry(catalog: NameCatalog, actorId: number, id: number, na
 
 async function deleteEntry(catalog: NameCatalog, actorId: number, id: number) {
   await withTransaction(async (client) => {
+    // Locked first: a merge into this entry may be moving answers to it right now.
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM ${catalog.table} WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    if (!rowCount) throw new NotFoundError(`${capitalize(catalog.noun)} not found`, { id });
     // The answer lives in application responses, not on a profile, so no FK
     // protects it: refuse while any stored answer still points at the row.
     const { rowCount: answers } = await client.query(
-      `SELECT 1
-         FROM application_responses response
-         JOIN application_form_versions form ON form.id = response.application_form_version_id
-         CROSS JOIN LATERAL ${TEMPLATE_FIELDS}
-        WHERE field->>'kind' = $2
-          AND response.responses ->> (field->>'key') = $1::text
-        LIMIT 1`,
-      [id, catalog.fieldKind],
+      `WITH ${ANSWERS_CTE} SELECT 1 FROM answers WHERE value = $2::text LIMIT 1`,
+      [catalog.fieldKind, id],
     );
     if (answers) {
       const reason = `${catalog.noun}_in_use`;
@@ -165,8 +190,7 @@ async function deleteEntry(catalog: NameCatalog, actorId: number, id: number) {
         { reason, code: reason, id },
       );
     }
-    const { rowCount } = await client.query(`DELETE FROM ${catalog.table} WHERE id = $1`, [id]);
-    if (rowCount === 0) throw new NotFoundError(`${capitalize(catalog.noun)} not found`, { id });
+    await client.query(`DELETE FROM ${catalog.table} WHERE id = $1`, [id]);
     await audit(client, {
       actorId,
       entityType: catalog.auditEntityType,
@@ -199,7 +223,6 @@ async function searchEntries(catalog: NameCatalog, q?: string, idsParam?: string
 }
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-const mergedKey = (catalog: NameCatalog) => `merged${capitalize(catalog.noun)}Id`;
 
 export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCatalog): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -269,6 +292,19 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
     },
   );
 
+  r.get(
+    `/api/${plural}`,
+    {
+      ...routeAccess({ kind: "capability", capability: CAPABILITIES.INTOLERANCES_MANAGE }),
+      preHandler: manage,
+      schema: {
+        summary: `List the ${noun} catalogue with its usage`,
+        description: `Every ${noun} by name, with \`usage\`: how many draft and submitted application answers use it, in every edition. It is the number of answers a merge would move. A response that picks the ${noun} in two questions counts twice.`,
+      },
+    },
+    async () => ({ [plural]: await listEntries(catalog) }),
+  );
+
   r.post(
     `/api/${plural}`,
     {
@@ -287,18 +323,27 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
   );
 
   r.post(
-    `/api/${plural}/:id/normalize`,
+    `/api/${plural}/:id/merge`,
     {
-      ...staff,
+      ...routeAccess(manageAccess),
+      preHandler: [manage, idempotencyGuard],
       schema: {
         params: idParamSchema,
-        body: normalizeBody,
-        summary: `Consolidate duplicate ${plural}`,
-        description: `Staff-only consolidation of two ${noun} catalog rows. Every affected application response is reassigned to the retained ${noun} before the duplicate row is deleted.`,
+        body: mergeBody,
+        summary: `Merge duplicate ${plural}`,
+        description: `Merges every ${noun} in \`sourceIds\` into this one in a single transaction (H12, H53): each draft and submitted answer that uses a source is moved here, in every edition because answers store the ${noun} id, and the sources are deleted. Returns the retained ${noun}, \`mergedIds\` and \`answersMoved\`. 400 \`library_merge_target_selected\` when this ${noun} is among the sources; 404 \`library_value_not_found\` when any of them no longer exists, and then nothing changes. One audit entry; idempotent.`,
       },
     },
-    async (req) => mergeEntries(catalog, req.userId as number, req.params.id, req.body.targetId),
+    async (req) => mergeEntries(catalog, req.userId as number, req.body.sourceIds, req.params.id),
   );
+
+  registerDuplicateRoutes(app, {
+    path: `/api/${plural}`,
+    capability: CAPABILITIES.INTOLERANCES_MANAGE,
+    library: plural,
+    table: catalog.table,
+    auditEntityType: catalog.auditEntityType,
+  });
 
   r.patch(
     `/api/${plural}/:id`,
@@ -332,7 +377,7 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
       schema: {
         params: idParamSchema,
         summary: `Delete an unused ${noun}`,
-        description: `Deletes a ${noun} and audits the mutation. Returns 409 with reason ${noun}_in_use when a draft or submitted application answer still references it; consolidate it into another ${noun} first.`,
+        description: `Deletes a ${noun} and audits the mutation. Returns 409 with reason ${noun}_in_use when a draft or submitted application answer still references it; merge it into another ${noun} first.`,
       },
     },
     async (req, reply) => {

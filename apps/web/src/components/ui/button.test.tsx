@@ -95,7 +95,7 @@ describe("shared button availability", () => {
   it("retains icon-only names and shares availability across every variant", () => {
     act(() => root.render(<>
       <IconButton label="Remove item" loading><svg aria-hidden="true" /></IconButton>
-      {(["default", "secondary", "outline", "ghost", "destructive", "link"] as const).map((variant) => (
+      {(["default", "outline", "ghost", "warning", "destructive", "link"] as const).map((variant) => (
         <Button key={variant} variant={variant} loading>{variant}</Button>
       ))}
     </>));

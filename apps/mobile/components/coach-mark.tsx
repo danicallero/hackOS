@@ -1,7 +1,8 @@
-import { type RefObject, useCallback, useEffect, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
-  Modal,
+  Platform,
+  StyleSheet,
   useWindowDimensions,
   View,
   type View as ViewType,
@@ -9,7 +10,6 @@ import {
 import Animated, {
   cancelAnimation,
   Easing,
-  runOnJS,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -18,23 +18,23 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { FullWindowOverlay } from "react-native-screens";
 import Svg, { Circle, Defs, Mask, Path, Rect } from "react-native-svg";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import type { CoachMarkName } from "@/lib/coach-mark";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { measureTarget, sameRect } from "@/lib/target-frame";
 import { useCoachMarkSeen } from "@/lib/use-coach-mark-seen";
 import type { WalletRect } from "@/lib/wallet-reveal";
-import FoldRegion from "@/modules/fold-region";
 import { colors, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 const ARROW_HEIGHT = 48;
 const CALLOUT_WIDTH = 220;
 
-/**
- * A native navigation-bar item has no view to measure, so it is found by its accessibility label.
- */
+/** UIKit reports no layout event for a bar item, so the hint asks again while it is owed. */
+const FOLLOW_MS = 250;
+const FADE_IN_DELAY_MS = 400;
+
 export function useCoachMark({
   name,
   userId,
@@ -48,7 +48,7 @@ export function useCoachMark({
   anchor: RefObject<ViewType | null>;
   barItemLabel: string;
 }) {
-  const { seen, markSeen: rememberSeen } = useCoachMarkSeen(name, userId);
+  const { seen, markSeen } = useCoachMarkSeen(name, userId);
   const [frame, setFrame] = useState<WalletRect | null>(null);
 
   const [hidden, setHidden] = useState(false);
@@ -56,40 +56,43 @@ export function useCoachMark({
   useEffect(() => {
     if (!wanted) return;
     let cancelled = false;
-    const found = (next: WalletRect | null) => {
-      if (!cancelled && next?.width && next.height) setFrame(next);
-    };
-    if (anchor.current) {
-      anchor.current.measureInWindow((x, y, width, height) => found({ x, y, width, height }));
-    } else {
-      void FoldRegion?.barItemFrame?.(barItemLabel)
-        .then(found)
-        .catch(() => undefined);
-    }
+    const follow = () =>
+      measureTarget(anchor, barItemLabel, (next) => {
+        if (!cancelled) setFrame((current) => (sameRect(current, next) ? current : next));
+      });
+    follow();
+    const timer = setInterval(follow, FOLLOW_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      setFrame(null);
     };
   }, [wanted, anchor, barItemLabel]);
 
-  /** Hides it for this visit only; it comes back the next time the tab is shown. */
-  const hide = useCallback(() => {
-    setHidden(true);
-    setFrame(null);
-  }, []);
-  const rearm = useCallback(() => setHidden(false), []);
-  /** The target was used: the hint has done its job on this device until the next sign-in. */
-  const markSeen = useCallback(() => {
-    rememberSeen();
-    setFrame(null);
-  }, [rememberSeen]);
+  const frameShown = wanted && frame !== null;
+  const shownAt = useRef<number | null>(null);
+  useEffect(() => {
+    shownAt.current = frameShown ? Date.now() : null;
+  }, [frameShown]);
 
-  return { frame: wanted ? frame : null, hide, rearm, markSeen };
+  /** A press before the hint has faded in did not answer it, so it is still owed. */
+  const putAway = useCallback(() => {
+    if (shownAt.current !== null && Date.now() - shownAt.current >= FADE_IN_DELAY_MS) markSeen();
+  }, [markSeen]);
+  /** A focus effect: another screen on top never shows it, and leaving puts it away. */
+  const whileFocused = useCallback(() => {
+    setHidden(false);
+    return () => {
+      putAway();
+      setHidden(true);
+    };
+  }, [putAway]);
+
+  return { frame: wanted ? frame : null, putAway, whileFocused, markSeen };
 }
 
 const SPOTLIGHT_RING = 4;
-const FADE_IN_DELAY_MS = 400;
 const FADE_IN_MS = 250;
-const FADE_OUT_MS = 120;
 const CALLOUT_DELAY_MS = FADE_IN_DELAY_MS + FADE_IN_MS;
 const SHAFT_DELAY_MS = CALLOUT_DELAY_MS + FADE_IN_MS;
 const SHAFT_MS = 600;
@@ -120,7 +123,10 @@ export function bezierLength(
   return length;
 }
 
-/** Tapping the lit target does what the target does. */
+/**
+ * Drawn over the whole window, native bars included, and never in the way: every press goes to what
+ * is under it. Only a screen reader acts on the hint itself.
+ */
 export function CoachMark({
   frame,
   text,
@@ -140,9 +146,12 @@ export function CoachMark({
   const head = useSharedValue(0);
   const callout = useSharedValue(0);
   const pulse = useSharedValue(0);
+  const layer = useRef<ViewType>(null);
+  const [origin, setOrigin] = useState({ x: 0, y: 0 });
 
+  const shown = frame !== null;
   useEffect(() => {
-    if (!frame) return;
+    if (!shown) return;
     AccessibilityInfo.announceForAccessibility(text);
     if (reduceMotion) {
       scrim.value = 1;
@@ -171,7 +180,7 @@ export function CoachMark({
       callout.value = 0;
       pulse.value = 0;
     };
-  }, [frame, reduceMotion, text, scrim, shaft, head, callout, pulse]);
+  }, [shown, reduceMotion, text, scrim, shaft, head, callout, pulse]);
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.value }));
   const ringStyle = useAnimatedStyle(() => ({
@@ -213,25 +222,39 @@ export function CoachMark({
     [centerX, tipY],
   );
   shaftLength.value = length;
-  const fadeOut = (then: () => void) => {
-    void haptic("light");
-    if (reduceMotion) return then();
-    scrim.value = withTiming(0, { duration: FADE_OUT_MS }, (finished) => {
-      if (finished) runOnJS(then)();
-    });
-  };
-
-  return (
-    <Modal transparent animationType="none" visible onRequestClose={onDismiss}>
+  const hint = (
+    <View
+      ref={layer}
+      onLayout={() =>
+        layer.current?.measureInWindow((x, y) =>
+          setOrigin((current) => (current.x === x && current.y === y ? current : { x, y })),
+        )
+      }
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+    >
       <View
+        accessible
         accessibilityViewIsModal
-        accessibilityActions={[{ name: "dismiss", label: t("dismiss") }]}
-        onAccessibilityAction={onDismiss}
-        style={{ flex: 1 }}
+        accessibilityRole="button"
+        accessibilityLabel={text}
+        accessibilityActions={[{ name: "activate" }, { name: "dismiss", label: t("dismiss") }]}
+        onAccessibilityAction={({ nativeEvent }) =>
+          nativeEvent.actionName === "dismiss" ? onDismiss() : onTargetPress()
+        }
+        onAccessibilityTap={onTargetPress}
+        onAccessibilityEscape={onDismiss}
+        style={{
+          height: window.height,
+          left: -origin.x,
+          position: "absolute",
+          top: -origin.y,
+          width: window.width,
+        }}
         testID="coach-mark"
       >
         <Animated.View style={[{ flex: 1 }, scrimStyle]}>
-          <Svg width={window.width} height={window.height} pointerEvents="none">
+          <Svg width={window.width} height={window.height}>
             <Defs>
               <Mask id="spotlight">
                 <Rect width={window.width} height={window.height} fill="white" />
@@ -245,16 +268,8 @@ export function CoachMark({
               mask="url(#spotlight)"
             />
           </Svg>
-          <PressableFeedback
-            feedback="none"
-            testID="coach-mark-scrim"
-            accessible={false}
-            importantForAccessibility="no"
-            onPress={() => fadeOut(onDismiss)}
-            style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
-          />
           <Animated.View
-            pointerEvents="none"
+            testID="coach-mark-ring"
             style={[
               {
                 borderColor: colors.accentText,
@@ -269,22 +284,7 @@ export function CoachMark({
               ringStyle,
             ]}
           />
-          <PressableFeedback
-            feedback="none"
-            testID="coach-mark-target"
-            accessibilityRole="button"
-            accessibilityLabel={text}
-            onPress={onTargetPress}
-            style={{
-              borderRadius: diameter / 2,
-              height: diameter,
-              left: spot.x,
-              position: "absolute",
-              top: spot.y,
-              width: diameter,
-            }}
-          />
-          <View pointerEvents="none" style={{ left: 0, position: "absolute", top: 0 }}>
+          <View style={{ left: 0, position: "absolute", top: 0 }}>
             <Svg width={window.width} height={startY + space.xs}>
               <AnimatedPath
                 testID="coach-mark-shaft"
@@ -310,9 +310,7 @@ export function CoachMark({
             </Svg>
           </View>
           <Animated.Text
-            accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            pointerEvents="none"
             style={[
               type.headline,
               {
@@ -330,6 +328,8 @@ export function CoachMark({
           </Animated.Text>
         </Animated.View>
       </View>
-    </Modal>
+    </View>
   );
+  // A native bar is drawn over the screen, so on iOS the hint goes over the window.
+  return Platform.OS === "ios" ? <FullWindowOverlay>{hint}</FullWindowOverlay> : hint;
 }

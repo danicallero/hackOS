@@ -10,13 +10,15 @@ const viewport = vi.hoisted(() => ({ mobile: false }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => viewport.mobile }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
-    t: (key: string, params?: { name: string }) =>
+    t: (key: string, params?: { name?: string; count?: number; field?: string }) =>
       ({
+        tableResultCount: `${params?.count} results`,
         filtersLabel: "Filters",
         back: "Back",
         clearFilters: "Clear filters",
         search: "Search",
         noMatches: "No matches",
+        editScheduleFieldAria: `Edit ${params?.field}`,
       })[key] ?? `Remove ${params?.name}`,
   }),
 }));
@@ -131,24 +133,56 @@ describe("FilterMenu", () => {
     ).toBe("true");
   });
 
-  it("removes only the selected chip and returns focus to the filter trigger", async () => {
+  it("shows one chip per category: its name reopens the filter and its cross clears it", async () => {
     act(() => dom.root.render(<FilteredList initiallyFiltered />));
+    expect(dom.container.querySelectorAll('[data-slot="filter-chip"]')).toHaveLength(2);
+    await act(async () =>
+      user.click(getByRole(document.body, "button", { name: "Edit Audience: Staff, Judges" })),
+    );
+    await act(async () =>
+      user.click(getByRole(document.body, "menuitemcheckbox", { name: "Judges" })),
+    );
+    await act(async () => user.keyboard("{Escape}"));
     await act(async () =>
       user.click(getByRole(document.body, "button", { name: "Remove Audience: Staff" })),
     );
-    expect(queryByRole(document.body, "button", { name: "Remove Audience: Staff" })).toBeNull();
-    expect(getByRole(document.body, "button", { name: "Remove Audience: Judges" })).toBeDefined();
+    expect(dom.container.querySelectorAll('[data-slot="filter-chip"]')).toHaveLength(1);
     expect(getByRole(document.body, "button", { name: "Remove Status: Confirmed" })).toBeDefined();
-    expect(document.activeElement).toBe(getByRole(document.body, "button", { name: "Filters 2" }));
+    expect(document.activeElement).toBe(getByRole(document.body, "button", { name: "Filters" }));
+  });
+
+  it("reads each option's match count with its name", async () => {
+    act(() =>
+      dom.root.render(
+        <FilterMenu
+          filters={[
+            {
+              id: "status",
+              label: "Status",
+              icon: UsersIcon,
+              type: "multiple",
+              value: [],
+              onChange: () => {},
+              options: [{ value: "pending", label: "Pending", count: 12 }],
+            },
+          ]}
+        />,
+      ),
+    );
+    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
+    await act(async () => user.click(getByRole(document.body, "menuitem", { name: "Status" })));
+    expect(
+      getByRole(document.body, "menuitemcheckbox", { name: /^Pending\s*, 12 results$/ }),
+    ).toBeTruthy();
   });
 
   it("clears all categories together, including single and multiple selections", async () => {
     act(() => dom.root.render(<FilteredList initiallyFiltered />));
-    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters 3" })));
+    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: "Clear filters" })),
     );
-    expect(dom.container.querySelectorAll('button[aria-label^="Remove"]')).toHaveLength(0);
+    expect(dom.container.querySelectorAll('[data-slot="filter-chip"]')).toHaveLength(0);
     expect(getByRole(document.body, "button", { name: "Filters" })).toBeDefined();
   });
 
@@ -174,7 +208,8 @@ describe("FilterMenu", () => {
     expect(queryByRole(document.body, "menuitemcheckbox")).toBeNull();
     expect(document.activeElement).toBe(getByRole(document.body, "menuitem", { name: "Status" }));
     await act(async () => user.keyboard("{Escape}"));
-    expect(getByRole(document.body, "button", { name: "Remove Audience: Staff" })).toBeDefined();
-    expect(getByRole(document.body, "button", { name: "Remove Audience: Judges" })).toBeDefined();
+    expect(
+      getByRole(document.body, "button", { name: "Remove Audience: Staff, Judges" }),
+    ).toBeDefined();
   });
 });

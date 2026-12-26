@@ -1,10 +1,10 @@
 /** Production entrypoint (`node dist/worker.js`), no HTTP listener. */
 import { config } from "./config.js";
 import { pool } from "./db/pool.js";
-import { captureProcessCrashes } from "./lib/logging.js";
 import { startMetricsServer } from "./lib/metrics-server.js";
 import { startWorkers, stopQueues } from "./lib/queues.js";
 import { closeValkey } from "./lib/valkey.js";
+import { captureProcessCrashes } from "./runtime/logging.js";
 
 // Importing the module registry has the side effect of registering
 // processors. Modules must call registerWorker() at import time.

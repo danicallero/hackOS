@@ -522,7 +522,7 @@ describe("<SocialSharing />", () => {
     await mount();
     await openShareMenu();
     const linkedin = menuItem(/LinkedIn/) as HTMLAnchorElement;
-    const x = menuItem(/^X$/) as HTMLAnchorElement;
+    const x = menuItem(/^X opens/) as HTMLAnchorElement;
     for (const a of [linkedin, x]) {
       expect(a.target).toBe("_blank");
       expect(a.rel).toContain("noopener");
@@ -581,7 +581,7 @@ describe("<SocialSharing />", () => {
 
   it.each([
     ["LinkedIn", /LinkedIn/, "linkedin.com", "Pégalo en LinkedIn."],
-    ["X", /^X$/, "x.com", "Pégalo en X."],
+    ["X", /^X opens/, "x.com", "Pégalo en X."],
   ])("downloads the image and copies the text before opening %s", async (_name, label, host, tail) => {
     const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
     await mount();

@@ -108,9 +108,7 @@ describe("ScheduleCalendar", () => {
     expect(toasts.success).toHaveBeenCalledTimes(undo ? 1 : 0);
     if (undo) {
       expect(toasts.success.mock.calls[0][1].position).toBe("bottom-center");
-      const action = toasts.success.mock.calls[0][1].action;
-      expect(action.label).toBe("undo");
-      await act(async () => action.onClick());
+      await act(async () => toasts.success.mock.calls[0][1].undo());
       expect(api.updateSchedule).toHaveBeenLastCalledWith(1, {
         startsAt: original.startsAt,
         endsAt: original.endsAt,

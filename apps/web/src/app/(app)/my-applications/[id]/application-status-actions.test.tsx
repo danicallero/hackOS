@@ -26,7 +26,7 @@ function render(status: string, response: Partial<MyResponseDetail> = {}) {
       onConfirm={noop}
       onOpenRelease={noop}
       onOpenWithdraw={noop}
-      onRetry={noop}
+      onRetry={async () => {}}
     />,
   );
 }

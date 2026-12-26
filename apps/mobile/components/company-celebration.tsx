@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AccessibilityInfo, Modal, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Modal, Text, View } from "react-native";
 import Animated, {
   Easing,
   type SharedValue,
@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Logo } from "@/components/company-logo";
+import { TapSurface } from "@/components/pressable-feedback";
 import { useColorScheme } from "@/components/useColorScheme";
 import type { DiarySponsor } from "@/lib/diary";
 import { haptic } from "@/lib/haptics";
@@ -51,7 +52,7 @@ export function CompanyCelebration({
   if (inline) {
     return target ? (
       <View style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}>
-        <Celebration key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
+        <CompanyScene key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
       </View>
     ) : null;
   }
@@ -64,7 +65,7 @@ export function CompanyCelebration({
       onRequestClose={onDone}
     >
       {target ? (
-        <Celebration key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
+        <CompanyScene key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
       ) : null}
     </Modal>
   );
@@ -77,7 +78,7 @@ function rgb(color: string | null): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function Celebration({
+function CompanyScene({
   target,
   onDone,
   onCovered,
@@ -171,7 +172,7 @@ function Celebration({
   }));
 
   return (
-    <Pressable
+    <TapSurface
       testID="company-celebration"
       accessibilityRole="button"
       accessibilityLabel={message}
@@ -212,6 +213,7 @@ function Celebration({
             style={[{ alignItems: "center", gap: 6, paddingHorizontal: 32 }, labelStyle]}
           >
             <Text
+              dynamicTypeRamp="title2"
               style={{
                 color: colors.label,
                 fontSize: type.title2.fontSize,
@@ -227,7 +229,7 @@ function Celebration({
           </Animated.View>
         </View>
       </Animated.View>
-    </Pressable>
+    </TapSurface>
   );
 }
 

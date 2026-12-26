@@ -28,14 +28,14 @@ import {
 import {
   Modal,
   Platform,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -148,6 +148,10 @@ export function useMenuPopover() {
     setVisible(false);
     setAnchor(null);
   }, []);
+  const { width, height } = useWindowDimensions();
+  // A resize, rotation or fold moves the trigger away from the open menu.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
+  useEffect(close, [width, height]);
   return { trigger, visible, anchor, open, close };
 }
 
@@ -208,7 +212,7 @@ export function MenuPopover({
 
   return (
     <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={onClose}>
-      <Pressable
+      <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
         onPress={onClose}
@@ -261,7 +265,7 @@ export function MenuPopover({
                 <View
                   style={{
                     backgroundColor: first.groupStart ? colors.hover : colors.separator,
-                    height: first.groupStart ? space.sm : 0.5,
+                    height: first.groupStart ? space.sm : StyleSheet.hairlineWidth,
                     marginLeft: first.groupStart ? 0 : structured ? labelInset : space.lg,
                   }}
                 />
@@ -385,7 +389,7 @@ export function MenuPopover({
                       numberOfLines={2}
                       style={{
                         ...type.body,
-                        color: item.destructive ? colors.destructive : colors.label,
+                        color: item.destructive ? colors.destructiveText : colors.label,
                         fontWeight: item.back ? "600" : undefined,
                       }}
                     >
@@ -415,7 +419,7 @@ export function MenuPopover({
                       accessible={false}
                       name={item.icon as never}
                       size={17}
-                      tintColor={item.destructive ? colors.destructive : colors.label}
+                      tintColor={item.destructive ? colors.destructiveText : colors.label}
                     />
                   ) : null}
                   {item.opens ? (
@@ -485,7 +489,7 @@ function AndroidMenu({
 
   return (
     <>
-      <Pressable
+      <PressableFeedback
         ref={trigger}
         onLongPress={shouldOpenOnLongPress ? show : undefined}
         onPress={shouldOpenOnLongPress ? undefined : show}
@@ -493,7 +497,7 @@ function AndroidMenu({
         testID={testID}
       >
         {children as ReactNode}
-      </Pressable>
+      </PressableFeedback>
       <MenuPopover
         anchor={anchor}
         visible={visible}

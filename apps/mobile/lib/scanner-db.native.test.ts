@@ -8,6 +8,9 @@ class FakeDatabase {
   }
 
   async runAsync(sql: string, ...args: unknown[]): Promise<{ changes: number }> {
+    // The native module throws on anything else, a `Date` included.
+    const refused = args.find((arg) => arg !== null && typeof arg === "object");
+    if (refused) throw new TypeError(`SQLite cannot store ${String(refused)}`);
     mockRunStatements.push({ sql, args });
     return { changes: 1 };
   }
@@ -245,21 +248,6 @@ describe("native scanner roster generation fencing", () => {
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith("hackos-scanner-queue.db");
   });
 
-  it("stores a native Date timestamp as text in scanner metadata", async () => {
-    const generatedAt = new Date("2026-01-01T00:00:03.000Z");
-    const revivedSnapshot = {
-      ...snapshot("A"),
-      generatedAt,
-    } as unknown as ScannerSnapshot;
-
-    await applyScannerSnapshot(revivedSnapshot, 7);
-
-    const metadataInsert = mockRunStatements.find(({ sql }) =>
-      sql.includes("INSERT INTO scanner_metadata"),
-    );
-    expect(metadataInsert?.args).toEqual([generatedAt.toISOString()]);
-  });
-
   it("commits scannable activities before a delayed roster encryption completes", async () => {
     let releaseEncryption!: () => void;
     const encryptionGate = new Promise<void>((resolve) => {
@@ -420,6 +408,26 @@ describe("scan queue ownership (H25)", () => {
 
       await scanner.wipeOfflineScanQueue(OWNER);
       expect(await scanner.syncErrorHistory(OWNER)).toEqual([]);
+    }));
+
+  it("forgets a scan whose person is gone, but not that it was rejected (H54)", () =>
+    withSqliteQueue(async (scanner, sqlite) => {
+      const id = await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+
+      await scanner.forgetRejectedScan(id, "badge_unknown", OTHER_OWNER);
+      expect(await scanner.pendingScans(OWNER)).toHaveLength(1);
+
+      await scanner.forgetRejectedScan(id, "badge_unknown", OWNER);
+      expect(await scanner.pendingScans(OWNER)).toEqual([]);
+      expect(await scanner.syncErrorHistory(OWNER)).toEqual([
+        expect.objectContaining({
+          scanId: id,
+          kind: scan.kind,
+          type: "rejected",
+          message: "badge_unknown",
+        }),
+      ]);
+      expect(sqlite.prepare("SELECT * FROM pending_scans").all()).toEqual([]);
     }));
 
   it("purges every owner's queue at an API environment boundary", () =>

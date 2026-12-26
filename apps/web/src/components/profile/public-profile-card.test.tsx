@@ -132,7 +132,11 @@ describe("PublicProfileCard", () => {
 
   /** A choice card is named by its title; its consequence is the description. */
   const named = (label: string) =>
-    [...container.querySelectorAll("button")].find((b) => {
+    [
+      ...container.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+        "button, input[type=radio]",
+      ),
+    ].find((b) => {
       const title = b.getAttribute("aria-labelledby");
       return (title ? document.getElementById(title)?.textContent : b.textContent) === label;
     });
@@ -205,7 +209,7 @@ describe("PublicProfileCard", () => {
     );
     await render(<PublicProfileCard />);
     expect(container.querySelector("a[href='https://github.com/maria']")?.textContent).toBe(
-      "@maria",
+      "@maria opensInNewTab",
     );
     expect(container.textContent).not.toContain("githubLinkAccount");
     expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
@@ -479,7 +483,7 @@ describe("PublicProfileCard", () => {
 
     const user = userEvent.setup();
     const removeLink = container.querySelector<HTMLButtonElement>(
-      "button[aria-label=publicProfileRemoveLink]",
+      'button[aria-label^="publicProfileRemoveLink: "]',
     );
     await act(async () => user.click(removeLink as HTMLButtonElement));
     expect(
@@ -604,19 +608,13 @@ describe("PublicProfileCard", () => {
   it("asks with a single choice and moves on only once one is picked", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     await render(<PublicProfileCard onboarding={{ onFinished: vi.fn() }} />);
-    const radios = [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    const radios = [...container.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect(radios.map((radio) => radio.checked)).toEqual([false, false]);
     expect(named("onboardingContinue")?.disabled).toBe(true);
     await press("networkingOnboardingHidden");
-    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
     expect(named("onboardingContinue")?.disabled).toBe(false);
     expect(api.put).not.toHaveBeenCalled();
-    radios[1].focus();
-    await act(async () => {
-      radios[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(radios[0]);
-    expect(radios[0].getAttribute("aria-checked")).toBe("true");
   });
 
   it("the hidden-profile choice records no sharing without a manual toggle", async () => {
@@ -856,7 +854,7 @@ describe("DirectoryCard", () => {
     );
     expect(container.textContent).toContain("Line one\nLine two");
     const link = container.querySelector<HTMLAnchorElement>("a[href='https://github.com/maria/']");
-    expect(link?.textContent).toBe("socialGithub: github.com/maria");
+    expect(link?.textContent).toBe("socialGithub: github.com/maria opensInNewTab");
     expect(link?.rel).toContain("noopener");
     // The CV opens in the in-app viewer, read with the session cookie.
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));

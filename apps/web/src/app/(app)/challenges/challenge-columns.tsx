@@ -1,6 +1,6 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ROW_META } from "@/components/common/data-table";
 import type { SheetColumn, SheetRow } from "@/components/common/sponsor-sheet/types";
+import { PrizeList } from "@/components/public/challenge-view";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
@@ -35,7 +35,7 @@ export function challengeColumns({
 }): SheetColumn<ChallengeRow, ChallengeDraft>[] {
   const description = (row: ChallengeRow) => textForDisplay(row.description, language);
   const title = (row: ChallengeRow) => (
-    <span className="block truncate font-medium">{challengeTitle(row, language)}</span>
+    <span className="block truncate type-row-title">{challengeTitle(row, language)}</span>
   );
 
   return [
@@ -56,13 +56,14 @@ export function challengeColumns({
           {description(row) && <p className="whitespace-pre-wrap">{description(row)}</p>}
         </div>
       ),
-      draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
+      draft: ({ draft, patch, onKeyDown, autoFocusId, nameProps }) => (
         <Input
+          {...nameProps}
           autoFocus
           id={autoFocusId}
           maxLength={500}
           aria-label={t("colChallenge")}
-          placeholder={t("colChallenge")}
+          placeholder={`${t("colChallenge")} *`}
           value={draft.title}
           onKeyDown={onKeyDown}
           onChange={(event) => patch({ title: event.target.value })}
@@ -78,26 +79,9 @@ export function challengeColumns({
       ),
       detail: (row) =>
         row.prizes?.length ? (
-          <ul className="py-1">
-            {row.prizes.map((prize, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
-              <li key={index}>
-                {prize.link ? (
-                  <a
-                    href={prize.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="row-link inline-flex items-center gap-(--space-related)"
-                  >
-                    {prize.name}
-                    <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />
-                  </a>
-                ) : (
-                  prize.name
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="py-1">
+            <PrizeList prizes={row.prizes} compact />
+          </div>
         ) : null,
     },
     {

@@ -7,6 +7,7 @@ import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-n
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
@@ -35,6 +36,7 @@ export function PresenceExportPanel({
   return (
     <SidePanelEditor
       open={open}
+      dirty={false}
       onOpenChange={onOpenChange}
       trigger={
         onOpenChange
@@ -47,7 +49,6 @@ export function PresenceExportPanel({
             ))
       }
       title={t("presenceExportTitle")}
-      footer={null}
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-32 space-y-(--space-related)">
@@ -66,32 +67,38 @@ export function PresenceExportPanel({
       <div className="border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0">
           <span className="type-label">{t("presenceHoursSummary")}</span>
-          <Button asChild variant="outline">
-            <a href={hoursUrl("reduced")}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {t("export")}
-            </a>
-          </Button>
+          <LinkButton
+            variant="outline"
+            aria-label={t("exportNamed", { name: t("presenceHoursSummary") })}
+            href={hoursUrl("reduced")}
+          >
+            <DownloadSimpleIcon aria-hidden="true" />
+            {t("export")}
+          </LinkButton>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3">
           <span className="type-label">{t("presenceHoursDetailed")}</span>
-          <Button asChild variant="outline">
-            <a href={hoursUrl("full")}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {t("export")}
-            </a>
-          </Button>
+          <LinkButton
+            variant="outline"
+            aria-label={t("exportNamed", { name: t("presenceHoursDetailed") })}
+            href={hoursUrl("full")}
+          >
+            <DownloadSimpleIcon aria-hidden="true" />
+            {t("export")}
+          </LinkButton>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
           <span className="flex min-w-0 flex-wrap items-center gap-2 type-label">
             {t("exportPresenceRegister")} <ExportSensitivityNote />
           </span>
-          <Button asChild variant="outline">
-            <a href={`${API_URL}/api/exports/presence-log.csv`}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {t("export")}
-            </a>
-          </Button>
+          <LinkButton
+            variant="outline"
+            aria-label={t("exportPresenceRegister")}
+            href={`${API_URL}/api/exports/presence-log.csv`}
+          >
+            <DownloadSimpleIcon aria-hidden="true" />
+            {t("export")}
+          </LinkButton>
         </div>
       </div>
     </SidePanelEditor>
