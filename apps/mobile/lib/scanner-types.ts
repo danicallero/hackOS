@@ -15,12 +15,8 @@ export interface ScannerPerson {
   userId: number;
   email: string;
   /**
-   * The person's actual highest-visible role NAME (H8 — `badge_category`
-   * retired), or null when they have no visible role. Not a closed union any
-   * more: role names are admin-editable free text, so "admin"/"staff" no
-   * longer have a fixed spelling — use `hasCapabilities`/`isEnterpriseJudge`
-   * below for the scanner's own operational grouping instead of matching on
-   * this string.
+   * H8: the person's highest visible role, or null. Admins edit the name, so never match on it:
+   * use `hasCapabilities` or `isEnterpriseJudge`.
    */
   role: string | null;
   /** Real capability holder (admin/staff-equivalent), computed by the API. */
@@ -109,7 +105,14 @@ export type ScanPayload =
       assignedAt?: string;
     }
   | { kind: "badge_removal"; userId: number; currentBadgeId: string; reason: string }
-  | { kind: "presence"; badgeId: string; direction: "in" | "out"; scannedAt: string }
+  | {
+      kind: "presence";
+      badgeId: string;
+      /** The person on screen: the API rejects the scan if the badge ends up with someone else. Absent on scans an older app stored. */
+      expectedUserId?: number;
+      direction: "in" | "out";
+      scannedAt: string;
+    }
   | {
       kind: "activity";
       activityId: number;

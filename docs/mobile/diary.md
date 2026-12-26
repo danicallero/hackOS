@@ -24,29 +24,30 @@ without a connection the screen shows the offline state (`RequestFeedback`:
 reached the server is queued on the device (`lib/diary-pending.ts`, one entry
 per code, cleared with the account's other caches), "Waiting for connection: n"
 shows above the scan button, and the queue is sent on reconnect, on focus and
-on launch; a code the server answers (accepted or refused) leaves the queue.
+on launch. A code the server accepts or refuses leaves the queue; with no connection, too many
+requests, a server fault or an expired session it stays. One alert lists what was refused, each with
+the time of its scan and the reason, since the code names nobody.
 Removing a person asks for confirmation with a body saying the other person
 keeps the contact and the connection can stay on public event screens while they do.
 
 ### Header
 
-The diary uses the system header, laid out like Activities. On iOS 26
-(`isRealLiquidGlassAvailable`) it is the transparent native bar: the list
-scrolls under it with the system scroll-edge effect. iOS has no left-aligned title on the bar row, so the
-navigation title is empty and "Contacts" (`tabDiary`) is a leading `Stack.Toolbar.View` with
-`hidesSharedBackground` (`type.title`, `title2` on narrow phones, weight 700, `accessibilityRole="header"`). That title uses a fixed black or white from the color scheme, not the dynamic label color, because iOS 26 flips a bar item's appearance with what scrolls behind it (Activities does the same). The native search
-(`headerSearchBarOptions`, `integratedButton` placement) and the favorites
-star, a native `Stack.Toolbar.Button` (`star` / `star.fill`) drawn as the same
-circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
+Contacts is a [`TitledPage`](./ui.md#page-titles): "Contacts" (`tabDiary`) stands in the
+row of the bar's buttons, and under them where it does not fit. On iOS 26 (`isRealLiquidGlassAvailable`) the bar is the transparent native one, with
+the system's scroll-edge effect. The native search
+(`headerSearchBarOptions`, `integratedButton` placement) and the filter button
+that Schedule and Gallery have, with Favorites in it, share a capsule on the right. "How Contacts works" (the tutorial) is the last row of the scan
+button's options menu. Before them stands a wallet button (`wallet.pass`) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
-badge, and each card's slide follows from its own index. iOS 26 folds bar items that do not fit into a "…" menu, so the title
-is `title2` below 400pt and follows the text setting only from 440pt. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-`LegacyScreenHeader`: the title, the (?), the wallet button, and the star and search button that
-expands into the field. Search and the star apply to People only, and only
-once it has someone to search; on Companies the native search and the star are
-removed (`LegacyScreenHeader`'s `searchEnabled` hides its search button) and leaving People clears the query.
-Below the header, the scroll content starts with the shared scan pill
+badge, and each card's slide follows from its own index. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
+the same page with drawn buttons: one circle each for the wallet, the filter and the search, which
+expands into the field. The bar holds the same buttons from the first frame, in
+both segments and with nobody saved: adding the search once the contacts load
+makes UIKit leave the list scrolled under the bar. Search and Favorites filter
+the segment on screen; Companies match by name and
+by the note on them.
+Below the title, the scroll content starts with the shared scan pill
 (`BadgeLinkActions`, as on the scanner screens), then the People | Companies
 control, then the list.
 
@@ -72,8 +73,8 @@ siblings so they never also open it. A profile hidden after it was saved keeps
 only the menu (no star). The diary's header owns the status-bar area on both
 platforms; on Android the profile hides the status bar while it is in front.
 
-Contacts orders the actions Ticket, Favorites, Search from left to right,
-groups Favorites and Search together, and keeps the wallet/ticket button
+Contacts orders the actions Ticket, Filter, Search from left to right,
+groups Filter and Search together, and keeps the wallet/ticket button
 on a separate native background (`separateBackground`). Search is the native `integratedButton` search and toolbar actions stay mounted while searching. Legacy headers use the same
 grouping with their existing search field. People/Companies switching, saved
 contacts, favorites and wallet actions retain their existing behavior.
@@ -141,9 +142,7 @@ Scanning a stand (QR, NFC or a `/s/<code>` link) plays `components/company-celeb
 the logo springs in over a wash of its own color (`useImageTint`) with pulsing rings and a rising
 haptic beat (about 3 s), and the company page opens underneath as it fades. Tap to skip.
 
-`apiFetch` returns API timestamps as `Date` objects (Better Auth's client JSON
-parser revives ISO strings), so diary ordering goes through `timestampOf`
-rather than string comparison. Menus use `MenuTriggerIcon` (`native-ui.tsx`)
+Menus use `MenuTriggerIcon` (`native-ui.tsx`)
 as their visible trigger: a `Pressable` inside `MenuView` takes the touch
 before the menu on Android, so the menu never opened.
 
@@ -170,19 +169,10 @@ serial number, and printed QR codes. Staff with `sponsors:manage`
 page) open Account → Staff → Company tags (`components/stands-screen.tsx`,
 routed as `app/others/stands.tsx`). The screen lists
 `GET /api/enterprises/stands` alphabetically with a name search (accent- and
-case-insensitive). Search is the native header search
-(`headerSearchBarOptions`, `integratedButton`) on iOS 26 Liquid Glass and the
-shared `LegacyScreenHeader` search on older iOS and Android, as on People.
+case-insensitive), with the search every [`TitledPage`](./ui.md#page-titles) has.
 Each row shows the logo, the name, the NFC and QR counts (with "Not
 scannable" for a company attendees cannot collect yet), a round NFC button
 that links a tag directly and a chevron.
-
-Both Company tags screens keep the `ScrollView` (with
-`contentInsetAdjustmentBehavior="automatic"`) as the screen's root element so
-the native large title collapses into the inline title as it scrolls; a
-wrapping `View` hides the scroll view from the native header and the first
-card draws under the title. The NFC modal lives inside the scroll view, and
-only the legacy header (no Liquid Glass) wraps it.
 
 ### Company detail
 

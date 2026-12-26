@@ -1,53 +1,40 @@
 import { SSE_TOPICS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, useColorScheme, View } from "react-native";
 import { useChallengeCompanies } from "@/components/challenge-rows";
-import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EntryBackToolbar } from "@/components/header-back-button";
-import {
-  ActionButton,
-  EmptyState,
-  LegacyBackButton,
-  LegacyScreenHeader,
-  Separator,
-} from "@/components/native-ui";
-import { safeBack } from "@/components/navigation";
+import type { HeaderFilter } from "@/components/header-actions";
+import { ImageStrip } from "@/components/image-strip";
+import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { ProjectCover } from "@/components/project-cover";
+import { PaneNativeStack } from "@/components/pane-native-stack";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
-import {
-  firstPhotoUri,
-  ProjectRow,
-  ProjectRowsSkeleton,
-  ProjectThumb,
-} from "@/components/project-ui";
+import { ProjectRow, ProjectRowsSkeleton, ProjectThumb } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
+import { useScrollBleed } from "@/components/side-bleed";
+import { TitledPage } from "@/components/titled-page";
+import { TwoPane, useTwoPane } from "@/components/two-pane";
+import { useWinnerCardWidth, WinnerCard } from "@/components/winner-card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { filterMenuBarItem } from "@/lib/pane-header-items";
 import {
   fetchChallengeCatalogue,
   type GalleryPage,
   mergeProjects,
   type NativeProject,
+  winsOf,
 } from "@/lib/projects";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { toError } from "@/lib/to-error";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, space, type } from "@/theme";
-import { useBookCrease } from "@/theme/fold-region";
-import { useParticipantLayout } from "@/theme/layout-participant";
-import { resolveListPaneWidth } from "@/theme/pane-width";
-import { listDetailLayout } from "@/theme/window-size";
+import { space } from "@/theme";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
 
 /** H18: not open yet is a date, not a permission error. */
 export function galleryClosedNotice(
@@ -72,47 +59,6 @@ interface GallerySnapshot {
   at: number;
 }
 
-function FeaturedCard({
-  project,
-  onOpen,
-}: {
-  project: NativeProject;
-  onOpen: (id: number) => void;
-}) {
-  const win = project.winners?.[0];
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={[project.name, win?.challengeTitle].filter(Boolean).join(", ")}
-      onPress={() => onOpen(project.id)}
-      style={{ gap: space.xs, width: 220 }}
-    >
-      <ProjectCover
-        name={project.name}
-        seed={project.challenges[0]?.title}
-        uri={firstPhotoUri(project.files)}
-        width={220}
-        height={132}
-      />
-      <Text numberOfLines={1} style={[type.headline, { color: colors.label }]}>
-        {project.name}
-      </Text>
-      {win?.challengeTitle ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-          <SymbolView name="trophy.fill" size={12} tintColor={colors.accent} accessible={false} />
-          <Text
-            numberOfLines={1}
-            style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}
-          >
-            {win.challengeTitle}
-          </Text>
-        </View>
-      ) : null}
-    </PressableFeedback>
-  );
-}
-
 const GalleryRow = memo(function GalleryRow({
   project,
   sponsor,
@@ -124,7 +70,13 @@ const GalleryRow = memo(function GalleryRow({
   separated: boolean;
   onOpen: (id: number) => void;
 }) {
+  useColorScheme();
   const { t } = useLocale();
+  const wins = winsOf(project);
+  const won = wins.length > 0;
+  const titles = won
+    ? wins.map((item) => item.challengeTitle)
+    : project.challenges.map((challenge) => challenge.title);
   return (
     <View>
       {separated ? <Separator inset={72 + space.md} /> : null}
@@ -136,12 +88,12 @@ const GalleryRow = memo(function GalleryRow({
             challengeTitle={project.challenges[0]?.title}
             files={project.files}
             sponsor={sponsor}
-            badge={
-              project.winners?.length ? { label: t("projectShortWon"), tone: "accent" } : undefined
-            }
+            won={won}
           />
         }
-        subtitle={project.challenges.map((challenge) => challenge.title).join(", ") || undefined}
+        label={won ? t("projectWinner") : undefined}
+        subtitle={titles.filter(Boolean).join(", ") || undefined}
+        subtitleTone={won ? "gold" : undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>
@@ -166,10 +118,7 @@ export function ProjectGalleryScreen() {
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const router = useRouter();
-  const navigation = useNavigation();
   const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const androidTopInset = useAndroidTopInset();
   const params = useLocalSearchParams<{ challengeId?: string }>();
   const [challengeIds, setChallengeIds] = useState<number[]>(
     params.challengeId ? [Number(params.challengeId)] : [],
@@ -185,69 +134,36 @@ export function ProjectGalleryScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const generation = useRef(0);
-  const glassAvailable = isRealLiquidGlassAvailable();
-  const filterItems: FilterMenuProps["items"] = [
-    ...(challengeIds.length > 0
-      ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
-      : []),
-    ...challenges.map((item) => ({
-      id: String(item.id),
-      label: item.title,
-      selected: challengeIds.includes(item.id),
-    })),
-  ];
-  const selectChallenge = (id: string) =>
-    setChallengeIds((current) =>
-      id === "all"
-        ? []
-        : current.includes(Number(id))
-          ? current.filter((value) => value !== Number(id))
-          : [...current, Number(id)],
-    );
-  const filter = (
-    <FilterMenu
-      accessibilityLabel={t("projectChallenges")}
-      active={challengeIds.length > 0}
-      items={filterItems}
-      onSelect={selectChallenge}
-    />
+  const filter = useMemo<HeaderFilter["filter"]>(
+    () => ({
+      accessibilityLabel: t("projectChallenges"),
+      active: challengeIds.length > 0,
+      items: [
+        ...(challengeIds.length > 0
+          ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
+          : []),
+        ...challenges.map((item) => ({
+          id: String(item.id),
+          label: item.title,
+          selected: challengeIds.includes(item.id),
+        })),
+      ],
+      onSelect: (id) =>
+        setChallengeIds((current) =>
+          id === "all"
+            ? []
+            : current.includes(Number(id))
+              ? current.filter((value) => value !== Number(id))
+              : [...current, Number(id)],
+        ),
+    }),
+    [challengeIds, challenges, t],
   );
+  const listOptions = useMemo(() => fixedScrollHeaderOptions(t("gallery")), [t]);
+  const paneItems = useMemo(() => [filterMenuBarItem(filter)], [filter]);
 
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const crease = useBookCrease();
-  const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
-  const twoPane = paneLayout.enabled;
-  const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
-  const listPaneStyle = useAnimatedPaneWidth(listWidth);
-  const readable = useParticipantLayout("list");
-  useLayoutEffect(() => {
-    if (Platform.OS === "android") {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      // The soft scroll edge lets the list pass under the bar with UIKit's blur instead of a hard cut.
-      title: t("gallery"),
-      headerShown: true,
-      headerLargeTitle: Platform.OS === "ios",
-      headerBlurEffect: "none",
-      // Android has no large-title bar or content inset: a transparent header there floats over the list.
-      headerTransparent: Platform.OS === "ios",
-      headerStyle: Platform.OS === "ios" ? undefined : { backgroundColor: colors.background },
-      scrollEdgeEffects: { top: "soft" },
-      headerLargeTitleShadowVisible: false,
-      headerShadowVisible: false,
-      headerRight: glassAvailable ? undefined : () => filter,
-      headerSearchBarOptions: {
-        placeholder: t("projectSearch"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearch),
-      },
-    });
-  });
+  const panes = useTwoPane({ nativeBars: isRealLiquidGlassAvailable() && !isIPadAppOnMac() });
+  const twoPane = panes.enabled;
   const load = useCallback(
     async (nextPage = 1, quiet = false) => {
       const request = ++generation.current;
@@ -306,7 +222,7 @@ export function ProjectGalleryScreen() {
         setTotal(latestTotal);
       } catch (cause) {
         if (request !== generation.current) return;
-        setError(cause as Error);
+        setError(toError(cause));
         // A policy change withdraws data; transport failures keep the rendered pages.
         if (cause instanceof ApiError && cause.status === 403) {
           setProjects([]);
@@ -366,158 +282,125 @@ export function ProjectGalleryScreen() {
     [router, twoPane],
   );
   const closed = galleryClosedNotice(error, t, language);
+  const winnerWidth = useWinnerCardWidth();
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
-  const showDetailPane = twoPane && projects.length > 0;
+  const filtered = !unfiltered;
+  // A search that finds nothing keeps both panes: its field stands in the bar of the list.
+  const showDetailPane = twoPane && (projects.length > 0 || filtered);
+  const nativePane = showDetailPane && panes.native;
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    // Options merge: what the page set on the route must not stay over the bar of its pane.
+    if (nativePane)
+      navigation.setOptions({ headerSearchBarOptions: undefined, headerShown: false });
+  }, [navigation, nativePane]);
+  const bleed = useScrollBleed();
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
   const empty = !loading && projects.length === 0;
   return (
-    <>
-      <EntryBackToolbar fallback="/(tabs)/queue" />
-      {Platform.OS === "android" ? (
-        <LegacyScreenHeader
-          actions={filter}
-          cancelLabel={t("cancel")}
-          leading={<LegacyBackButton onPress={() => safeBack(router, "/(tabs)/queue")} />}
-          onCloseSearch={() => {
-            setSearchOpen(false);
-            setSearch("");
-          }}
-          onOpenSearch={() => setSearchOpen(true)}
-          onSearchQueryChange={setSearch}
-          searchLabel={t("projectSearch")}
-          searchOpen={searchOpen}
-          searchPlaceholder={t("projectSearch")}
-          searchQuery={search}
+    <TwoPane
+      layout={{ ...panes, enabled: showDetailPane }}
+      placeholder={{ icon: "hammer", art: "build", title: t("galleryChooseProject") }}
+      detail={
+        selectedId !== null ? (
+          <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
+        ) : null
+      }
+    >
+      <PaneNativeStack enabled={nativePane} rootOptions={listOptions}>
+        <TitledPage
           title={t("gallery")}
-          topInset={androidTopInset}
-        />
-      ) : null}
-      {glassAvailable ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.View hidesSharedBackground>{filter}</Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Animated.View
-          style={[{ flex: showDetailPane ? 0 : 1 }, showDetailPane ? listPaneStyle : null]}
+          back="/(tabs)/queue"
+          pane={showDetailPane ? panes.pane : undefined}
+          paneItems={paneItems}
+          onRefresh={() => Promise.all([load(1, true), catalogue.retry()])}
+          actions={[{ filter }]}
+          search={{
+            label: t("projectSearch"),
+            placeholder: t("projectSearch"),
+            query: search,
+            onChange: setSearch,
+          }}
         >
-          <ScrollView
-            testID="gallery-list"
-            scrollEnabled={!empty}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              paddingVertical: 16,
-              ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
-              gap: 20,
-              paddingBottom: empty ? 288 : 32,
-              flexGrow: 1,
-              justifyContent: empty && (!error || closed) ? "center" : undefined,
-            }}
-          >
-            {catalogue.error ? (
-              <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
-            ) : null}
-            {error && !closed ? (
-              <RequestFeedback error={error} onRetry={() => void load()} />
-            ) : null}
-            {closed || (!loading && !error && projects.length === 0) ? (
-              <View style={{ alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>
-                <SymbolView
-                  accessible={false}
-                  name={
-                    closed
-                      ? "clock"
-                      : search.trim() || challengeIds.length > 0
-                        ? "magnifyingglass"
-                        : "hammer"
-                  }
-                  size={36}
-                  tintColor={colors.secondaryLabel}
+          {({ column, contentStyle, scroll, title }) => (
+            <ScrollView
+              testID="gallery-list"
+              {...scroll}
+              style={[scroll.style, showDetailPane ? null : bleed.scroll]}
+              contentContainerStyle={{
+                ...contentStyle,
+                ...(showDetailPane ? null : bleed.column(column.content)),
+                gap: space.xl,
+              }}
+            >
+              {title}
+              {catalogue.error ? (
+                <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
+              ) : null}
+              {error && !closed ? (
+                <RequestFeedback error={error} onRetry={() => void load()} />
+              ) : null}
+              {closed ? <EmptyState icon="clock" art="clock" title={closed} /> : null}
+              {closed || error || !empty ? null : filtered ? (
+                <NoResultsState
+                  onClear={challengeIds.length > 0 ? () => setChallengeIds([]) : undefined}
                 />
-                <Text
-                  accessibilityRole="header"
-                  style={[type.title3, { color: colors.label, textAlign: "center" }]}
-                >
-                  {closed ??
-                    t(
-                      search.trim() || challengeIds.length > 0
-                        ? "scannerNoResults"
-                        : "projectNoGallery",
-                    )}
-                </Text>
-                {!closed && challengeIds.length > 0 ? (
-                  <ActionButton
-                    label={t("scheduleFilterClear")}
-                    onPress={() => setChallengeIds([])}
-                  />
-                ) : null}
-              </View>
-            ) : null}
-            {winners.length > 0 ? (
-              <View style={{ gap: space.sm }}>
-                <SectionTitle>{t("galleryWinners")}</SectionTitle>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: space.md }}
-                >
-                  {winners.map((project) => (
-                    <FeaturedCard key={project.id} project={project} onOpen={openProject} />
+              ) : (
+                <EmptyState icon="hammer" art="folder" title={t("projectNoProjects")} />
+              )}
+              {winners.length > 0 ? (
+                <View style={{ gap: space.sm }}>
+                  <SectionTitle>{t("galleryWinners")}</SectionTitle>
+                  <ImageStrip
+                    tileWidth={winnerWidth}
+                    gap={space.md}
+                    edge={showDetailPane ? column.content.paddingHorizontal : undefined}
+                  >
+                    {winners.map((project, index) => (
+                      <WinnerCard
+                        key={project.id}
+                        project={project}
+                        index={index}
+                        onOpen={openProject}
+                      />
+                    ))}
+                  </ImageStrip>
+                </View>
+              ) : null}
+              {projects.length > 0 ? (
+                <View>
+                  {projects.map((project, index) => (
+                    <GalleryRow
+                      key={project.id}
+                      project={project}
+                      sponsor={
+                        project.challenges[0] ? companies.get(project.challenges[0].id) : null
+                      }
+                      separated={index > 0}
+                      onOpen={openProject}
+                    />
                   ))}
-                </ScrollView>
-              </View>
-            ) : null}
-            {projects.length > 0 ? (
-              <View>
-                {projects.map((project, index) => (
-                  <GalleryRow
-                    key={project.id}
-                    project={project}
-                    sponsor={project.challenges[0] ? companies.get(project.challenges[0].id) : null}
-                    separated={index > 0}
-                    onOpen={openProject}
-                  />
-                ))}
-              </View>
-            ) : null}
-            {loading && projects.length === 0 && !error ? (
-              <ProjectRowsSkeleton />
-            ) : loading ? (
-              <RequestFeedback loading compact />
-            ) : null}
-            {loaded < total ? (
-              <ActionButton
-                label={t("projectMore")}
-                disabled={loading}
-                onPress={() => void load(page + 1)}
-              />
-            ) : null}
-          </ScrollView>
-        </Animated.View>
-        {showDetailPane ? (
-          <View
-            style={{
-              borderLeftColor: colors.separator,
-              borderLeftWidth: StyleSheet.hairlineWidth,
-              flex: 1,
-              // The crease stays page colour; the hairline and the detail start after it.
-              marginLeft: paneLayout.gutter,
-            }}
-          >
-            {selectedId !== null ? (
-              <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
-            ) : (
-              <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
-                <EmptyState icon="hammer" title={t("gallery")} />
-              </View>
-            )}
-          </View>
-        ) : null}
-      </View>
-    </>
+                </View>
+              ) : null}
+              {loading && projects.length === 0 && !error ? (
+                <ProjectRowsSkeleton />
+              ) : loading ? (
+                <RequestFeedback loading compact />
+              ) : null}
+              {loaded < total ? (
+                <ActionButton
+                  label={t("projectMore")}
+                  disabled={loading}
+                  onPress={() => void load(page + 1)}
+                />
+              ) : null}
+            </ScrollView>
+          )}
+        </TitledPage>
+      </PaneNativeStack>
+    </TwoPane>
   );
 }

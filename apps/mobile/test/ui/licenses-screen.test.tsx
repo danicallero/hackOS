@@ -11,13 +11,17 @@ const mockOpenBrowser = jest.fn();
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: (url: string) => mockOpenBrowser(url) }));
 jest.mock("expo-router", () => ({
   ...jest.requireActual("expo-router"),
+  useIsFocused: () => true,
   Stack: { Screen: () => null },
   useRouter: () => ({ push: mockPush }),
   useNavigation: () => ({ setOptions: jest.fn() }),
   useScrollToTop: jest.fn(),
 }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/assets/licenses.json", () => [
   {
     name: "@scope/kit",

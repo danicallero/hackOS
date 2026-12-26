@@ -11,7 +11,6 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
-import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PageRow, RowList } from "@/components/common/page-section";
@@ -328,9 +327,6 @@ export function EditCard({
                       />
                       <MultilingualInput
                         label={t("publicCriteria")}
-                        hint={
-                          <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
-                        }
                         textarea
                         value={criteria.value}
                         onChange={criteria.set}
@@ -339,7 +335,7 @@ export function EditCard({
                     {notes}
                   </EditorSection>
 
-                  <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
+                  <EditorSection title={t("prizesLabel")}>
                     <PrizeBuilder value={prizes.value} onChange={prizes.set} />
                   </EditorSection>
                 </>
@@ -533,7 +529,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     try {
       await api.put(`/api/challenges/${challengeId}/winners/${rank}`, { repoId });
       toast.success(t("winnerSaved"), { compactTitle: t("toastAddWinner") });
-      load();
+      void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveWinner")), t("toastAddWinner"));
     } finally {
@@ -547,7 +543,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     try {
       await api.delete(`/api/challenges/${challengeId}/winners/${rank}`);
       toast.success(t("winnerRemoved"), { compactTitle: t("toastRemoveWinner") });
-      load();
+      void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveWinner")), t("toastRemoveWinner"));
     } finally {

@@ -30,11 +30,7 @@ export interface Me {
       }
     | null;
   createdAt: string;
-  /**
-   * The user's actual highest-visible role name, or null when none (H8 —
-   * badge_category retired). This preserves the canonical GET /api/me field
-   * name rather than creating a mobile-only identity alias.
-   */
+  /** H8: the highest visible role, or null when there is none. */
   visibleRoleName: string | null;
   /** True when the account has at least one assigned role with event_access. */
   hasEventAccess: boolean;
@@ -52,16 +48,11 @@ export interface Me {
   isSponsorRep?: boolean;
   /** How the person attends the viewed edition; participant confirmation wins over mentor, sponsor and staff. */
   attendanceKind?: "participant" | "mentor" | "sponsor" | "staff" | null;
-  /** #933: profile data to ask for on next entry. */
-  pendingProfileTasks?: ProfileTask[];
-  pendingRsvps?: boolean;
   /** H51: first-run prompt to choose notification channels (people with event access). */
   notificationOnboardingRequired?: boolean;
   /** The edition this profile was read in (multi-edition); absent on older servers. */
   edition?: { eventKey: string; name: string; status: EditionStatus; isCurrent: boolean };
 }
-
-export type ProfileTask = "dietary" | "meal_plan" | "rsvp";
 
 export interface PublicEvent {
   name: string | null;

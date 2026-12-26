@@ -9,9 +9,9 @@ import {
   type LayoutChangeEvent,
   PixelRatio,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
+  type TextLayoutEvent,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -33,6 +33,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -55,9 +56,11 @@ import {
   PROFILE_PULL_COLLAPSE,
   PROFILE_PULL_EXPAND,
   PROFILE_PULL_GALLERY,
+  PROFILE_STATUS_LINE,
   PROFILE_STATUS_SIZE,
   PROFILE_TITLE_NAME_SIZE,
   type ProfileRect,
+  type ProfileTextBox,
   type ProfileTitleRoom,
   profileBand,
   profileOpenPhotoRect,
@@ -76,11 +79,13 @@ import {
   PROFILE_PHOTO_RELEASE_SPRING,
   profileScreenCornerRadius,
 } from "@/lib/profile-photo-expansion";
+import { useBarInSideColumn } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOcclusionRegion } from "@/theme/fold-region";
 import { motion, space, zIndex } from "@/theme/tokens";
 
@@ -168,14 +173,12 @@ export function useProfilePage({
   drop = 0,
   barCentreY,
   hasStatus = true,
-  expandable: allowExpand = true,
   onExpand,
 }: {
   avatarSize: number;
   drop?: number;
   barCentreY?: number;
   hasStatus?: boolean;
-  expandable?: boolean;
   onExpand?: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -188,8 +191,11 @@ export function useProfilePage({
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const rootRef = useRef<View>(null);
   const [contentBottom, setContentBottom] = useState(0);
-  // H55: a narrow band wraps the name, so the header grows.
-  const [nameLines, setNameLines] = useState(1);
+  // H55: a narrow band wraps the name and larger text raises its lines, so the header grows.
+  const [titleHeights, setTitleHeights] = useState({
+    nameHeight: PROFILE_NAME_LINE,
+    statusHeight: PROFILE_STATUS_LINE,
+  });
   const { bandLeft, bandWidth } = profileBand({
     originX: origin.x,
     pageWidth: viewport.width,
@@ -206,11 +212,11 @@ export function useProfilePage({
         pageWidth: viewport.width,
         avatarSize,
         rowCentreY,
-        nameLines,
+        ...titleHeights,
         drop,
         hasStatus,
       }),
-    [bandLeft, bandWidth, viewport.width, avatarSize, rowCentreY, nameLines, drop, hasStatus],
+    [bandLeft, bandWidth, viewport.width, avatarSize, rowCentreY, titleHeights, drop, hasStatus],
   );
   // H55: a foldable's camera stands in its side column, off the page's axis, or nowhere above the
   // page at all, folded or open: the avatar drains straight up into the display's top edge instead.
@@ -238,8 +244,7 @@ export function useProfilePage({
     profilePageContentHeight(contentBottom, viewport.height, layout) - viewport.height,
   );
   // The photo opens only where it is larger than the avatar and leaves room below it (portrait).
-  const expandable =
-    allowExpand && viewport.height > viewport.width && bandWidth >= avatarSize * 1.5;
+  const expandable = viewport.height > viewport.width && bandWidth >= avatarSize * 1.5;
   const screenCornerRadius = profileScreenCornerRadius(Platform.OS, insets.top);
 
   const offset = useSharedValue(0);
@@ -266,9 +271,10 @@ export function useProfilePage({
     "worklet";
     if (expanded.value === next) return;
     expanded.value = next;
+    const target = next ? 1 : 0;
     expand.value = reduceMotion
-      ? withTiming(next ? 1 : 0, { duration: motion.duration.base })
-      : withSpring(next ? 1 : 0, next ? PROFILE_PHOTO_OPEN_SPRING : PROFILE_PHOTO_CLOSE_SPRING);
+      ? target
+      : withSpring(target, next ? PROFILE_PHOTO_OPEN_SPRING : PROFILE_PHOTO_CLOSE_SPRING);
     runOnJS(committed)(next);
   };
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
@@ -417,7 +423,7 @@ export function useProfilePage({
         if (x !== origin.x || y !== origin.y) setOrigin({ x, y });
       });
     },
-    setNameLines,
+    setTitleHeights,
     onContentLayout: ({ nativeEvent }: LayoutChangeEvent) =>
       setContentBottom(nativeEvent.layout.height),
     viewportHeight: viewport.height,
@@ -526,6 +532,7 @@ export function ProfilePage({
     return Math.min(1, Math.max(0, (scroll - layout.collapsedScroll) / BAR_BLUR_FADE));
   });
   const systemEdge = nativeBar && hasNativeScrollEdge();
+  const barInColumn = useBarInSideColumn();
   const [underBar, setUnderBar] = useState(false);
   useAnimatedReaction(
     () => barBlur.value > 0,
@@ -601,7 +608,7 @@ export function ProfilePage({
         </GestureDetector>
       </ScrollEdge>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, overScroll]}>
-        {systemEdge ? null : (
+        {systemEdge && !barInColumn ? null : (
           <View style={StyleSheet.absoluteFill}>
             <TopEdgeBlur
               height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
@@ -1039,7 +1046,7 @@ function ProfileHeader({
               scrim,
             ]}
           />
-          <Pressable
+          <TapSurface
             testID="profile-photo-press"
             accessible={false}
             onPress={() => {
@@ -1083,6 +1090,28 @@ function ProfileHeader({
   );
 }
 
+function useTextBox(line: number) {
+  const [box, setBox] = useState<ProfileTextBox>({ width: 0, height: line, lines: 1 });
+  const events = useMemo(
+    () => ({
+      onLayout: ({ nativeEvent }: LayoutChangeEvent) => {
+        const { width, height } = nativeEvent.layout;
+        setBox((current) =>
+          current.width === width && current.height === height
+            ? current
+            : { ...current, width, height },
+        );
+      },
+      onTextLayout: ({ nativeEvent }: TextLayoutEvent) => {
+        const lines = Math.max(1, nativeEvent.lines.length);
+        setBox((current) => (current.lines === lines ? current : { ...current, lines }));
+      },
+    }),
+    [],
+  );
+  return [box, events] as const;
+}
+
 function ProfileTitles({
   controller,
   pose,
@@ -1099,28 +1128,33 @@ function ProfileTitles({
   room: ProfileTitleRoom;
 }) {
   const { layout, offset, expand } = controller;
-  const [nameSize, setNameSize] = useState({ width: 0, height: PROFILE_NAME_LINE });
-  const [statusWidth, setStatusWidth] = useState(0);
-  const lines = nameSize.height > PROFILE_NAME_LINE * 1.5 ? 2 : 1;
-  const { setNameLines } = controller;
-  useEffect(() => setNameLines(lines), [setNameLines, lines]);
+  const { fontScale } = useWindowDimensions();
+  const largeText = isAccessibilityTextSize(fontScale);
+  const barScale = Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
+  const [nameBox, nameEvents] = useTextBox(PROFILE_NAME_LINE);
+  const [statusBox, statusEvents] = useTextBox(PROFILE_STATUS_LINE);
+  const { setTitleHeights } = controller;
+  useEffect(
+    () => setTitleHeights({ nameHeight: nameBox.height, statusHeight: statusBox.height }),
+    [setTitleHeights, nameBox.height, statusBox.height],
+  );
   const titles = useDerivedValue(() =>
     profileTitlePose(
       offset.value,
       expand.value,
       pose.value.contentShift,
       layout,
-      nameSize.width,
-      lines,
-      statusWidth,
+      nameBox,
+      statusBox,
       room,
+      barScale,
     ),
   );
   const nameStyle = useAnimatedStyle(() => ({
     opacity: titles.value.nameAlpha,
     transform: [
       { translateX: titles.value.nameX },
-      { translateY: titles.value.nameY - nameSize.height / 2 },
+      { translateY: titles.value.nameY - nameBox.height / 2 },
       { scale: titles.value.nameScale },
     ],
   }));
@@ -1128,17 +1162,17 @@ function ProfileTitles({
     opacity: titles.value.statusAlpha,
     transform: [
       { translateX: titles.value.statusX },
-      { translateY: titles.value.statusY - PROFILE_STATUS_SIZE * 0.65 },
+      { translateY: titles.value.statusY - statusBox.height / 2 },
       { scale: titles.value.statusScale },
     ],
   }));
   const lineStyle = useAnimatedStyle(() => ({
     opacity: titles.value.lineAlpha,
-    transform: [{ translateY: titles.value.nameY - 11 }],
+    transform: [{ translateY: titles.value.nameY - 11 * barScale }],
   }));
   const statusLineStyle = useAnimatedStyle(() => ({
     opacity: titles.value.statusLineAlpha,
-    transform: [{ translateY: titles.value.statusY - 8 }],
+    transform: [{ translateY: titles.value.statusY - 8 * barScale }],
   }));
   const rest = useAnimatedStyle(() => ({ opacity: 1 - titles.value.onPhoto }));
   const white = useAnimatedStyle(() => ({ opacity: titles.value.onPhoto }));
@@ -1156,12 +1190,9 @@ function ProfileTitles({
         <View style={{ maxWidth: layout.bandWidth - 48 }}>
           <Animated.Text
             accessibilityRole="header"
-            numberOfLines={2}
-            onLayout={({ nativeEvent }) => {
-              const { width, height } = nativeEvent.layout;
-              if (width !== nameSize.width || height !== nameSize.height)
-                setNameSize({ width, height });
-            }}
+            dynamicTypeRamp="title1"
+            numberOfLines={largeText ? undefined : 2}
+            {...nameEvents}
             style={[
               {
                 color: ink,
@@ -1177,7 +1208,8 @@ function ProfileTitles({
           </Animated.Text>
           <Animated.Text
             {...DRAWN_COPY}
-            numberOfLines={2}
+            dynamicTypeRamp="title1"
+            numberOfLines={largeText ? undefined : 2}
             style={[
               {
                 color: colors.onStage,
@@ -1200,21 +1232,31 @@ function ProfileTitles({
         <Animated.View pointerEvents="none" style={[band, { alignItems: "center" }, statusStyle]}>
           <View style={{ maxWidth: layout.bandWidth - 48 }}>
             <Animated.Text
-              numberOfLines={1}
-              onLayout={({ nativeEvent }) => setStatusWidth(nativeEvent.layout.width)}
-              style={[{ color: colors.secondaryLabel, fontSize: PROFILE_STATUS_SIZE }, rest]}
+              numberOfLines={largeText ? undefined : 1}
+              {...statusEvents}
+              style={[
+                {
+                  color: colors.washSecondaryLabel,
+                  fontSize: PROFILE_STATUS_SIZE,
+                  lineHeight: PROFILE_STATUS_LINE,
+                  textAlign: "center",
+                },
+                rest,
+              ]}
             >
               {status}
             </Animated.Text>
             <Animated.Text
               {...DRAWN_COPY}
-              numberOfLines={1}
+              numberOfLines={largeText ? undefined : 1}
               style={[
                 {
                   color: ON_PHOTO_STATUS,
                   fontSize: PROFILE_STATUS_SIZE,
                   left: 0,
+                  lineHeight: PROFILE_STATUS_LINE,
                   position: "absolute",
+                  right: 0,
                 },
                 white,
               ]}
@@ -1234,9 +1276,10 @@ function ProfileTitles({
         >
           <Text
             {...DRAWN_COPY}
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
             numberOfLines={1}
             style={{
-              color: colors.secondaryLabel,
+              color: colors.washSecondaryLabel,
               fontSize: PROFILE_DOCKED_STATUS_SIZE,
               lineHeight: 16,
               textAlign: "left",
@@ -1260,6 +1303,7 @@ function ProfileTitles({
       >
         <Text
           {...DRAWN_COPY}
+          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
           numberOfLines={1}
           style={{
             color: ink,

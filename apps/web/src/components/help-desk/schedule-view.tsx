@@ -60,7 +60,7 @@ export function ScheduleDays({
       .filter((day) => !withRanges.some((entry) => entry.day === day))
       .map((day) => ({ day, intervals: [] as DayInterval[] })),
   ].sort((a, b) => a.day.localeCompare(b.day));
-  if (!days.length) return <EmptyState art="calendar" inline title={t("helpDeskNoSchedule")} />;
+  if (!days.length) return <EmptyState art="schedule" inline title={t("helpDeskNoSchedule")} />;
   return (
     <div className="divide-y divide-border border-y border-border">
       {days.map(({ day, intervals: list }, index) => (

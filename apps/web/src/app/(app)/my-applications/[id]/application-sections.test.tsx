@@ -63,7 +63,7 @@ describe("applicant application read view (H12, H15)", () => {
       ["Q motivation", "Build things"],
       ["Q size", "Medium"],
       ["Q rules", "yesLabel"],
-      ["Q github", "https://github.com/example"],
+      ["Q github", "https://github.com/example opensInNewTab"],
     ]);
     expect(container.querySelector("a")?.getAttribute("href")).toBe("https://github.com/example");
   });

@@ -161,9 +161,13 @@ export function InlineTextForm({
         close();
       }}
     >
-      <div className={cn("min-w-0 flex-1 space-y-1", date && "basis-full")}>
+      <div className={cn("min-w-0 flex-1 space-y-1", date && "basis-60")}>
         {date ? (
-          <DateTimeInput {...control} onChange={setDraft} />
+          <DateTimeInput
+            {...control}
+            onChange={setDraft}
+            className="h-8 pr-0.5 pl-[5px] shadow-none has-[input:focus-visible]:ring-1 pointer-coarse:h-control"
+          />
         ) : multiline ? (
           <Textarea {...control} {...typed} rows={1} className={cn(VALUE_FIELD, "resize-none")} />
         ) : (

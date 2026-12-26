@@ -197,8 +197,8 @@ pnpm schema:check                     # compare a migrated DB with the checked-i
 pnpm infra:down                       # stop local infrastructure
 ```
 
-API tests run against real Postgres, Valkey, MinIO and Mailpit, in six shards
-with their own databases. How the runner works, and how to point it at
+API tests run against real Postgres, Valkey, MinIO and Mailpit, in eight
+shards with their own databases. How the runner works, and how to point it at
 isolated services, is in [`docs/testing.md`](docs/testing.md). Load tests and
 the pre-event qualification run are in
 [`docs/big-event-readiness.md`](docs/big-event-readiness.md).

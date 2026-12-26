@@ -236,6 +236,7 @@ interface UserRow {
   photo_key: string | null;
   dni: string | null;
   badge_id: string | null;
+  badge_current: boolean | null;
   language: string;
   food_intolerances: number[];
   food_intolerance_notes: string | null;
@@ -251,6 +252,9 @@ interface UserRow {
   removal_expires_at: Date | null;
   created_at: Date;
 }
+
+/** H22: the row plus whether its badge belongs to the viewed edition. */
+const USER_COLUMNS = "*, badge_event_key = current_edition() AS badge_current";
 
 function serializeUser(row: UserRow, removalStatus?: PendingAccountRemovalStatus) {
   const removal =
@@ -279,7 +283,7 @@ function serializeUser(row: UserRow, removalStatus?: PendingAccountRemovalStatus
     surname: row.surname,
     image: photoUrl(row.id, row.photo_key),
     dni: row.dni,
-    badgeId: row.badge_id,
+    badgeId: row.badge_current ? row.badge_id : null,
     language: row.language,
     foodIntolerances: row.food_intolerances,
     foodIntoleranceNotes: row.food_intolerance_notes,
@@ -296,7 +300,7 @@ function serializeUser(row: UserRow, removalStatus?: PendingAccountRemovalStatus
 
 async function fetchUser(db: Queryable, userId: number, allowPending = false): Promise<UserRow> {
   const { rows } = await db.query(
-    `SELECT * FROM users
+    `SELECT ${USER_COLUMNS} FROM users
       WHERE id = $1
         AND ${allowPending ? "account_state IN ('active', 'removal_pending')" : "account_state = 'active'"}
         AND anonymized_at IS NULL`,
@@ -438,7 +442,7 @@ async function applyUserPatch(
     }
     values.push(targetId);
     let { rows: afterRows } = await client.query(
-      `UPDATE users SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING *`,
+      `UPDATE users SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING ${USER_COLUMNS}`,
       values,
     );
     if (
@@ -456,7 +460,7 @@ async function applyUserPatch(
                 -- one; a staff edit is not their confirmation.
                 dietary_confirmed_at = CASE WHEN $2 THEN now() ELSE dietary_confirmed_at END
           WHERE id = $1
-          RETURNING *`,
+          RETURNING ${USER_COLUMNS}`,
         [targetId, actorId === targetId],
       ));
     }
@@ -562,7 +566,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           "the single highest-visible `visibleRoleName` shown elsewhere. Everything edition-dependent (roles, capabilities, event access, project/queue facts, `attendanceKind`) is resolved for the viewed edition (`X-Edition`, else the current one): a person with no role there looks like someone who has not applied, while profile and preferences stay global. `edition` is that edition (`eventKey`, `name`, `status`, `isCurrent`). `attendanceKind` is derived from the viewed edition's evidence, with participant confirmation taking precedence over mentor, sponsor and staff. `pendingProfileTasks` " +
           "(#933) lists what to ask for on next entry: `dietary` when the caller has event access " +
           "but never gave an explicit dietary answer and the profile is not locked (H7), `meal_plan` when a sponsor representative " +
-          "has an open offered meal without an answer. `pendingRsvps` is true for any unanswered, unlocked offered activity or meal and drives the general RSVP prompt on current clients. `eventTimezone` (H45/H47) is the event's IANA timezone: web and mobile show and accept every date and time in that zone, not the device's. All derived fields come from one repeatable-read database snapshot; event access is true only for an active, non-anonymized account with an assigned non-deleted event-bearing role.",
+          "has an open offered meal without an answer. `pendingRsvps` is true for any unanswered, unlocked offered activity or meal; released app versions prompt with it, current ones ask through the onboarding. `eventTimezone` (H45/H47) is the event's IANA timezone: web and mobile show and accept every date and time in that zone, not the device's. All derived fields come from one repeatable-read database snapshot; event access is true only for an active, non-anonymized account with an assigned non-deleted event-bearing role.",
         summary: "Get my profile",
         response: {
           200: userResponseSchema.extend({
@@ -871,7 +875,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List and search users",
         description:
-          '`q` matches name, surname, "name surname"/"surname name", email, badge id, or DNI as a case-insensitive, accent-insensitive substring. `image` is the authenticated account-photo route (#934), or null without a photo. `users:read` gets every field. A scanning volunteer (`accredit:scan` or `activity:scan`) without `users:read` gets only what finding someone at a desk needs: id, name, surname, image, badge id, visible role name and confirmed-spot flag; email, language, shirt size, diet, application status, test-account flag and join date are left out.',
+          '`q` matches name, surname, "name surname"/"surname name", email, badge id, or DNI as a case-insensitive, accent-insensitive substring. Application status, confirmed spot and badge are those of the viewed edition. `image` is the authenticated account-photo route (#934), or null without a photo. `users:read` gets every field. A scanning volunteer (`accredit:scan` or `activity:scan`) without `users:read` gets only what finding someone at a desk needs: id, name, surname, image, badge id, visible role name and confirmed-spot flag; email, language, shirt size, diet, application status, test-account flag and join date are left out.',
         querystring: z.object({
           q: z.string().optional(),
           limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -915,14 +919,15 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const where = filter
         ? `WHERE account_state = 'active' AND anonymized_at IS NULL
              AND is_test_account = false
-             AND (${matchesAllTokens("concat_ws(' ', name, surname, email, badge_id, dni)", "$1")}
+             AND (${matchesAllTokens("concat_ws(' ', name, surname, email, CASE WHEN badge_event_key = current_edition() THEN badge_id END, dni)", "$1")}
               OR ${matchesAllTokens("concat_ws(' ', surname, name)", "$1")})`
         : `WHERE account_state = 'active' AND anonymized_at IS NULL
              AND is_test_account = false`;
       const args = filter ? [filter, limit, offset] : [limit, offset];
       const p = filter ? 2 : 1;
       const { rows } = await pool.query<UserRow & { role: string | null }>(
-        `SELECT u.id, u.email, u.email_verified, u.name, u.surname, u.photo_key, u.badge_id, u.language,
+        `SELECT u.id, u.email, u.email_verified, u.name, u.surname, u.photo_key, u.language,
+                CASE WHEN u.badge_event_key = current_edition() THEN u.badge_id END AS badge_id,
                 u.shirt_size, u.food_intolerances, u.food_intolerance_notes,
                 u.is_test_account, u.created_at,
                 uern.role_name AS role
@@ -940,11 +945,12 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const { rows: statusRows } =
         ids.length > 0
           ? await pool.query(
-              `SELECT DISTINCT ON (user_id) user_id, status
-                 FROM application_responses
-                WHERE user_id = ANY($1::int[])
-                ORDER BY user_id,
-                  CASE status
+              `SELECT DISTINCT ON (r.user_id) r.user_id, r.status
+                 FROM application_responses r
+                 JOIN applications a ON a.id = r.application_id
+                WHERE r.user_id = ANY($1::int[]) AND a.event_key = current_edition()
+                ORDER BY r.user_id,
+                  CASE r.status
                     WHEN 'confirmed' THEN 1
                     WHEN 'accepted' THEN 2
                     WHEN 'accepted_internal' THEN 3
@@ -957,7 +963,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
                     WHEN 'waitlist_internal' THEN 9
                     ELSE 10
                   END,
-                  id DESC`,
+                  r.id DESC`,
               [ids],
             )
           : { rows: [] };
@@ -1070,7 +1076,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read a person's desk card",
         description:
-          "One row of GET /api/users as a scanning volunteer sees it (H8, H22, H25): id, name, surname, photo route, badge id, visible role name and confirmed-spot flag. It opens the person record for `accredit:scan` and `activity:scan` holders without `users:read`; email, DNI, diet and every other field stay out for every caller. 404 for an unknown, removed or out-of-scope account.",
+          "One row of GET /api/users as a scanning volunteer sees it (H8, H22, H25): id, name, surname, photo route, badge id, visible role name and confirmed-spot flag, the last three in the viewed edition. It opens the person record for `accredit:scan` and `activity:scan` holders without `users:read`; email, DNI, diet and every other field stay out for every caller. 404 for an unknown, removed or out-of-scope account.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: z.object({
@@ -1091,7 +1097,9 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const [visibleRoleName, confirmed] = await Promise.all([
         getHighestVisibleRoleName(pool, row.id),
         pool.query(
-          `SELECT 1 FROM application_responses WHERE user_id = $1 AND status = 'confirmed' LIMIT 1`,
+          `SELECT 1 FROM application_responses r JOIN applications a ON a.id = r.application_id
+            WHERE r.user_id = $1 AND r.status = 'confirmed' AND a.event_key = current_edition()
+            LIMIT 1`,
           [row.id],
         ),
       ]);
@@ -1100,7 +1108,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         name: row.name,
         surname: row.surname,
         image: photoUrl(row.id, row.photo_key),
-        badgeId: row.badge_id,
+        badgeId: row.badge_current ? row.badge_id : null,
         visibleRoleName,
         confirmedSpot: (confirmed.rowCount ?? 0) > 0,
       };
@@ -1302,7 +1310,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         }
         // An admin-asserted address counts as verified (H7).
         const { rows: afterRows } = await client.query(
-          `UPDATE users SET email = $2, email_verified = true WHERE id = $1 RETURNING *`,
+          `UPDATE users SET email = $2, email_verified = true WHERE id = $1 RETURNING ${USER_COLUMNS}`,
           [targetId, email],
         );
         await client.query(
@@ -1360,13 +1368,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read a user's activity history",
         description:
-          "Staff read (USERS_READ) of the user's activity and meal passes, badge check-ins and door scans (H24-H26).",
+          "Staff read (USERS_READ) of the user's activity and meal passes, badge check-ins and door scans (H24-H26). Each pass carries the `activityId` that RSVPs and the schedule use.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: z.object({
             passes: z.array(
               z.object({
                 id: z.number(),
+                activityId: z.number(),
                 activityName: z.string(),
                 category: z.string(),
                 loggedAt: z.string(),
@@ -1399,7 +1408,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const [passes, checkIns, doorScans] = await Promise.all([
         pool
           .query(
-            `SELECT al.id, a.name AS activity_name, a.category, al.logged_at, al.notes
+            `SELECT al.id, al.activity_id, a.name AS activity_name, a.category, al.logged_at, al.notes
                FROM activity_logs al JOIN activities a ON a.id = al.activity_id
               WHERE al.user_id = $1 ORDER BY al.logged_at DESC LIMIT 500`,
             [id],
@@ -1408,12 +1417,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             r.rows.map(
               (x: {
                 id: number;
+                activity_id: number;
                 activity_name: string;
                 category: string;
                 logged_at: Date;
                 notes: string | null;
               }) => ({
                 id: x.id,
+                activityId: x.activity_id,
                 activityName: x.activity_name,
                 category: x.category,
                 loggedAt: x.logged_at.toISOString(),

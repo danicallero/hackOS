@@ -1,12 +1,8 @@
-import { Children, type ReactElement } from "react";
+import type { ReactElement } from "react";
+import { drawnButtons } from "./header-options";
 
 /** H50, H51: shared by the notification inbox suites. Import it before the screen. */
 type HeaderSide = "headerLeft" | "headerRight";
-type HeaderButton = ReactElement<{
-  accessibilityLabel: string;
-  icon?: string;
-  onPress: () => void;
-}>;
 const mockNavOptions: Partial<Record<HeaderSide, () => ReactElement>> = {};
 export const mockRouter = { dismiss: jest.fn(), navigate: jest.fn(), push: jest.fn() };
 export const mockApiFetch = jest.fn();
@@ -14,15 +10,12 @@ export const mockSwipeable = jest.fn(({ children }: { children: unknown }) => ch
 const mockChangeListeners = new Set<() => void>();
 
 /** Header actions are captured to press them like the native header would. */
-export function headerButtons(side: HeaderSide): HeaderButton[] {
-  const element = mockNavOptions[side]?.() as ReactElement<{ children?: HeaderButton[] }>;
-  return element.props.children
-    ? (Children.toArray(element.props.children) as HeaderButton[])
-    : [element as HeaderButton];
+export function headerButtons(side: HeaderSide) {
+  return drawnButtons(mockNavOptions[side]);
 }
 
 export function headerButton(side: HeaderSide, label: string) {
-  const button = headerButtons(side).find((item) => item.props.accessibilityLabel === label);
+  const button = headerButtons(side).find((item) => item.label === label);
   if (!button) throw new Error(`No ${label} header button`);
   return button;
 }
@@ -117,18 +110,6 @@ jest.mock("@/components/native-ui", () => {
     Section: ({ children }: { children: unknown }) =>
       ReactLib.createElement(Native.View, null, children),
     Separator: () => ReactLib.createElement(Native.View),
-    LegacyHeaderIconButton: ({
-      accessibilityLabel,
-      onPress,
-    }: {
-      accessibilityLabel: string;
-      onPress: () => void;
-    }) =>
-      ReactLib.createElement(Native.Pressable, {
-        accessibilityLabel,
-        accessibilityRole: "button",
-        onPress,
-      }),
   };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
@@ -138,11 +119,10 @@ jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => {
   const copy: Record<string, string> = {
     close: "Close",
-    notificationsEmptyHint: "Nothing here",
     notificationsMessages: "Messages",
     notificationsNoUnread: "No unread notifications",
     notificationsPreferences: "Preferences",

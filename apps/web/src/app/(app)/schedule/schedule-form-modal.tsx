@@ -880,7 +880,6 @@ export function ScheduleFormModal({
           action={content.languageMenu}
           value={content.description}
           onChange={(value) => content.write("description", value)}
-          placeholder={t("visibleInPublicAgenda")}
         />,
       )}
 
@@ -1002,7 +1001,7 @@ export function ScheduleFormModal({
                 )}
               </RowGroup>
               {rsvpEnabled && isMeal && (
-                <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
+                <EmptyState art="contacts" inline title={t("rsvpMealsNoParticipants")} />
               )}
               {rsvpEnabled && rsvpInvalid && <FieldError>{t("rsvpKindsRequired")}</FieldError>}
             </>

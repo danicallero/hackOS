@@ -1,8 +1,9 @@
 import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/social-links";
 import { useRef } from "react";
-import { Linking, Text, TextInput, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { type AppMenuAction, MenuView } from "@/components/app-menu";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { VisibilityToggle } from "@/components/profile-parts";
@@ -47,7 +48,6 @@ function typedHandle(text: string): string {
 function KindMenu({
   link,
   index,
-  disabled,
   label,
   onKind,
   onLinkGithub,
@@ -55,7 +55,6 @@ function KindMenu({
 }: {
   link: Link;
   index: number;
-  disabled: boolean;
   label: (kind: SocialKind) => string;
   onKind: (kind: Kind) => void;
   /** GitHub is an account link, not a typed address. */
@@ -66,6 +65,7 @@ function KindMenu({
   const ink = useInk();
   return (
     <MenuView
+      accessibilityLabel={`${t("networkingLinkType")} ${index + 1}, ${label(link.kind)}`}
       shouldOpenOnLongPress={false}
       actions={[
         {
@@ -81,7 +81,6 @@ function KindMenu({
                 assetImage: socialGlyphAsset(kind),
                 glyph: <SocialGlyph kind={kind} size={20} color={ink.label as string} />,
                 state: kind === link.kind ? "on" : "off",
-                attributes: { disabled },
               }),
             ),
             ...(onLinkGithub
@@ -91,7 +90,6 @@ function KindMenu({
                     title: "GitHub",
                     assetImage: socialGlyphAsset("github"),
                     glyph: <SocialGlyph kind="github" size={20} color={ink.label as string} />,
-                    attributes: { disabled },
                   },
                 ]
               : []),
@@ -101,11 +99,10 @@ function KindMenu({
           id: REMOVE,
           title: t("remove"),
           image: "trash",
-          attributes: { destructive: true, disabled },
+          attributes: { destructive: true },
         },
       ]}
       onPressAction={({ nativeEvent }) => {
-        if (disabled) return;
         if (nativeEvent.event === REMOVE) return onRemove();
         if (nativeEvent.event === LINK_GITHUB) return onLinkGithub?.();
         const kind = KINDS.find((value) => value === nativeEvent.event);
@@ -116,7 +113,6 @@ function KindMenu({
         accessible
         accessibilityRole="button"
         accessibilityLabel={`${t("networkingLinkType")} ${index + 1}`}
-        accessibilityState={{ disabled }}
         style={{ alignItems: "center", flexDirection: "row", gap: space.md, minHeight: MIN_TARGET }}
       >
         <SocialTile kind={link.kind} />
@@ -161,15 +157,7 @@ export interface GithubProps {
 }
 
 /** #934, #935 */
-function GithubRow({
-  github,
-  disabled,
-  rowStyle,
-}: {
-  github: GithubProps;
-  disabled: boolean;
-  rowStyle: object;
-}) {
+function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object }) {
   const { t } = useLocale();
   const ink = useInk();
   const { login } = github;
@@ -177,43 +165,42 @@ function GithubRow({
     return (
       <PressableFeedback
         accessibilityRole="button"
-        disabled={disabled || github.linking}
+        disabled={github.linking}
         onPress={() => github.onLink(false)}
         style={rowStyle}
       >
         <SocialTile kind="github" />
-        <Text style={{ ...type.body, color: ink.scheme === "dark" ? ink.label : colors.accent }}>
-          {t("networkingGithubLink")}
-        </Text>
+        <Text style={{ ...type.body, color: ink.action }}>{t("networkingGithubLink")}</Text>
       </PressableFeedback>
     );
   }
   return (
     <View style={rowStyle}>
       <MenuView
+        accessibilityLabel={`GitHub, ${login}`}
         shouldOpenOnLongPress={false}
         actions={[
           {
             id: OPEN,
             title: t("networkingGithubOpen"),
             image: "arrow.up.right",
-            attributes: { disabled: disabled || github.linking },
+            attributes: { disabled: github.linking },
           },
           {
             id: VISIBILITY,
             title: t(github.shown ? "networkingGithubHide" : "networkingGithubShow"),
             image: github.shown ? "eye.slash" : "eye",
-            attributes: { disabled: disabled || github.linking },
+            attributes: { disabled: github.linking },
           },
           {
             id: RELINK,
-            title: t("networkingGithubRelink"),
+            title: t("githubLinkAnother"),
             image: "arrow.triangle.2.circlepath",
-            attributes: { disabled: disabled || github.linking },
+            attributes: { disabled: github.linking },
           },
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (disabled || github.linking) return;
+          if (github.linking) return;
           if (nativeEvent.event === OPEN) void Linking.openURL(`https://github.com/${login}`);
           else if (nativeEvent.event === VISIBILITY) github.onShown(!github.shown);
           else if (nativeEvent.event === RELINK) github.onLink(true);
@@ -257,12 +244,13 @@ function GithubRow({
 /** #934, #935 */
 export function SocialLinksEditor({
   links,
-  disabled,
+  invalid,
   github,
   onChange,
 }: {
   links: NetworkingDraft["socials"];
-  disabled: boolean;
+  /** Rows whose address cannot be saved as it is. */
+  invalid: string[];
   github?: GithubProps;
   onChange: (links: NetworkingDraft["socials"]) => void;
 }) {
@@ -290,7 +278,6 @@ export function SocialLinksEditor({
               <KindMenu
                 link={link}
                 index={index}
-                disabled={disabled}
                 label={label}
                 onKind={(kind) =>
                   onChange(links.map((row, i) => (i === index ? retype(row, kind) : row)))
@@ -306,7 +293,7 @@ export function SocialLinksEditor({
                 }
                 onRemove={() => onChange(links.filter((_, i) => i !== index))}
               />
-              <TextInput
+              <InkTextInput
                 accessibilityLabel={`${t("networkingLinkUrl")} ${index + 1}`}
                 value={prefix ? handleOf(link.url, prefix) : link.url}
                 onChangeText={(text) =>
@@ -322,15 +309,12 @@ export function SocialLinksEditor({
                   )
                 }
                 autoFocus={link.url === "" && index === links.length - 1 && addedRef.current}
-                editable={!disabled}
                 maxLength={prefix ? 150 : 200}
                 keyboardType={prefix ? "default" : "url"}
                 autoCapitalize="none"
                 autoCorrect={false}
                 numberOfLines={1}
                 placeholder={prefix ? t("networkingLinkHandle") : "https://"}
-                keyboardAppearance={ink.scheme}
-                placeholderTextColor={ink.tertiaryLabel}
                 style={{
                   ...type.body,
                   color: ink.label,
@@ -340,13 +324,27 @@ export function SocialLinksEditor({
                 }}
               />
             </View>
+            {invalid.includes(link.id) ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{
+                  ...type.footnote,
+                  color: ink.destructive,
+                  paddingBottom: space.md,
+                  paddingLeft: ROW_TEXT_INSET,
+                  paddingRight: space.lg,
+                }}
+              >
+                {t("networkingLinkInvalid")}
+              </Text>
+            ) : null}
           </View>
         );
       })}
       {github?.login || github?.configured ? (
         <>
           {links.length > 0 ? <Separator inset={ROW_TEXT_INSET} /> : null}
-          <GithubRow github={github} disabled={disabled} rowStyle={rowStyle} />
+          <GithubRow github={github} rowStyle={rowStyle} />
         </>
       ) : null}
       {links.length < SOCIALS_MAX ? (
@@ -356,7 +354,6 @@ export function SocialLinksEditor({
           ) : null}
           <PressableFeedback
             accessibilityRole="button"
-            disabled={disabled}
             onPress={() => {
               addedRef.current = true;
               onChange([...links, { id: createIdempotencyKey(), kind: nextKind(links), url: "" }]);
@@ -367,7 +364,7 @@ export function SocialLinksEditor({
               <SymbolView
                 name="plus.circle.fill"
                 size={24}
-                tintColor={ink.scheme === "dark" ? colors.successOnBackdrop : colors.success}
+                tintColor={ink.scheme === "dark" ? ink.label : colors.success}
               />
             </View>
             <Text style={{ ...type.body, color: ink.label }}>{t("networkingLinkAdd")}</Text>

@@ -1,7 +1,6 @@
 import type { HelpRequest } from "@hackos/shared/help-desk";
-import * as SecureStore from "expo-secure-store";
-import { useEffect, useReducer } from "react";
 import type { RequestSort } from "./help-list-prefs-types";
+import { createPersistedPrefs } from "./persisted-prefs";
 
 export type HelpListView = "mine" | "help";
 
@@ -25,15 +24,6 @@ export function defaultHelpListPrefs(view: HelpListView): HelpListPrefs {
   };
 }
 
-const STORAGE_KEY = "hackos.help-list-prefs";
-const VIEWS: HelpListView[] = ["mine", "help"];
-
-// Module scope serves reads synchronously; SecureStore keeps the choice across launches.
-const session = new Map<HelpListView, HelpListPrefs>();
-const listeners = new Set<() => void>();
-let hydration: Promise<void> | null = null;
-let writeQueue: Promise<void> = Promise.resolve();
-
 function validPrefs(view: HelpListView, value: unknown): HelpListPrefs {
   const base = defaultHelpListPrefs(view);
   if (typeof value !== "object" || value === null) return base;
@@ -52,79 +42,37 @@ function validPrefs(view: HelpListView, value: unknown): HelpListPrefs {
   };
 }
 
-function persist() {
-  const snapshot = JSON.stringify(Object.fromEntries(session));
-  writeQueue = writeQueue
-    .catch(() => {})
-    .then(() => SecureStore.setItemAsync(STORAGE_KEY, snapshot));
-}
+const defaults = { mine: defaultHelpListPrefs("mine"), help: defaultHelpListPrefs("help") };
 
-/** Loads the saved choices once; views already changed this session keep their newer value. */
-export function hydrateHelpListPrefs(): Promise<void> {
-  hydration ??= (async () => {
-    try {
-      const stored = await SecureStore.getItemAsync(STORAGE_KEY);
-      if (!stored) return;
-      const parsed: Record<string, unknown> = JSON.parse(stored);
-      for (const view of VIEWS) {
-        if (!session.has(view) && parsed[view] !== undefined) {
-          session.set(view, validPrefs(view, parsed[view]));
-        }
-      }
-    } catch (error) {
-      console.warn("Could not read saved help list choices", error);
-    }
-    for (const listener of listeners) listener();
-  })();
-  return hydration;
-}
+const store = createPersistedPrefs<Record<HelpListView, HelpListPrefs>>({
+  defaults,
+  key: "hackos.help-list-prefs",
+  parse: (value) => {
+    const stored = (typeof value === "object" && value !== null ? value : {}) as Partial<
+      Record<HelpListView, unknown>
+    >;
+    return { mine: validPrefs("mine", stored.mine), help: validPrefs("help", stored.help) };
+  },
+});
+
+export const hydrateHelpListPrefs = store.hydrate;
+export const resetHelpListPrefs = store.reset;
+export const clearHelpListPrefs = store.clear;
 
 export function readHelpListPrefs(view: HelpListView): HelpListPrefs {
-  return session.get(view) ?? defaultHelpListPrefs(view);
+  return store.read()[view];
 }
 
 export function writeHelpListPrefs(view: HelpListView, patch: Partial<HelpListPrefs>) {
-  session.set(view, { ...readHelpListPrefs(view), ...patch });
-  persist();
-  for (const listener of listeners) listener();
-}
-
-export function resetHelpListPrefs(view?: HelpListView) {
-  if (view) session.delete(view);
-  else session.clear();
-  persist();
-  for (const listener of listeners) listener();
-}
-
-/** Signing out forgets the device's choices, like the other per-person hints. */
-export async function clearHelpListPrefs(): Promise<void> {
-  session.clear();
-  hydration = null;
-  await writeQueue.catch(() => {});
-  await SecureStore.deleteItemAsync(STORAGE_KEY);
+  store.write({ [view]: { ...readHelpListPrefs(view), ...patch } });
 }
 
 export function useHelpListPrefs(view: HelpListView | undefined) {
-  const [, refresh] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => {
-    listeners.add(refresh);
-    void hydrateHelpListPrefs();
-    return () => {
-      listeners.delete(refresh);
-    };
-  }, []);
-  const prefs = view ? readHelpListPrefs(view) : defaultHelpListPrefs("mine");
+  const { prefs } = store.usePrefs();
   return {
-    prefs,
+    prefs: view ? prefs[view] : defaults.mine,
     update: (patch: Partial<HelpListPrefs>) => {
-      if (!view) return;
-      writeHelpListPrefs(view, patch);
-      refresh();
-    },
-    reset: () => {
-      if (!view) return;
-      resetHelpListPrefs(view);
-      refresh();
+      if (view) writeHelpListPrefs(view, patch);
     },
   };
 }

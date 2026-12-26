@@ -260,7 +260,7 @@ function DatesForm({
     try {
       onSaved(await api.patch<EventDatesConfig>("/api/event/dates", changes));
       setEditing(UNEDITED);
-      reloadEventConfig();
+      void reloadEventConfig();
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("datesSettingsTitle") });
     } catch (err) {

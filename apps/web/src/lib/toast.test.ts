@@ -185,7 +185,7 @@ describe("toast adapter", () => {
 
     expect(sileoMock.error).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "La acción ha fallado.",
+        title: "No se ha podido completar. Inténtalo de nuevo.",
         description: longMessage,
       }),
     );
@@ -258,7 +258,10 @@ describe("toast adapter", () => {
     toast.error(serverMessage);
 
     expect(sileoMock.error).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "La acción ha fallado.", description: serverMessage }),
+      expect.objectContaining({
+        title: "No se ha podido completar. Inténtalo de nuevo.",
+        description: serverMessage,
+      }),
     );
   });
 
@@ -417,7 +420,7 @@ describe("toast adapter", () => {
   });
 
   it("opens actionable promise outcomes without requiring hover", () => {
-    toast.promise(Promise.resolve("done"), {
+    void toast.promise(Promise.resolve("done"), {
       loading: { title: "Working" },
       success: {
         title: "Done",

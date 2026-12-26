@@ -63,6 +63,49 @@ describe("enterprise by-id routes per edition", () => {
     expect((await call("PUT", "/stand-scannable", { scannable: true }, "e2")).statusCode).toBe(200);
   });
 
+  it("serves a company's tag QR only in the company's edition (#935)", async () => {
+    const { admin } = await setup();
+    const app = await getApp();
+    const other = await enterprise("Second Co", "e2");
+    const { rows } = await pool.query(
+      `INSERT INTO sponsor_stand_tags (enterprise_id, kind, code)
+       VALUES ($1, 'qr', 'STAND-0123456789ABCDEF') RETURNING id`,
+      [other],
+    );
+    const qr = (edition?: string) =>
+      app.inject({
+        method: "GET",
+        url: `/api/enterprises/${other}/stand-tags/${rows[0].id}/qr.svg`,
+        headers: scoped(admin, edition),
+      });
+    expect((await qr()).statusCode).toBe(404);
+    expect((await qr("e2")).statusCode).toBe(200);
+  });
+
+  it("does not let invitations, rooms or challenges take a company of another edition", async () => {
+    const { admin } = await setup();
+    const app = await getApp();
+    const other = await enterprise("Second Co", "e2");
+    const { rows: rooms } = await pool.query(`INSERT INTO rooms (name) VALUES ('R1') RETURNING id`);
+    const post = (url: string, payload: Record<string, unknown>) =>
+      app.inject({ method: "POST", url, headers: headers(admin), payload });
+
+    const attempts = [
+      await post("/api/invites", {
+        email: "rep@example.com",
+        kind: "sponsor",
+        enterpriseId: other,
+      }),
+      await post("/api/invites/user-links", { kind: "sponsor", enterpriseId: other }),
+      await post(`/api/queue/rooms/${rooms[0].id}/enterprise`, { enterpriseId: other }),
+      await post("/api/challenges", { enterpriseId: other, title: "Theirs" }),
+    ];
+    expect(attempts.map((res) => res.statusCode)).toEqual([404, 404, 404, 404]);
+    expect(attempts.map((res) => res.json().error.message)).toEqual(
+      attempts.map(() => "Company not found"),
+    );
+  });
+
   it("keeps another edition's enterprises out of bulk visibility and reorder", async () => {
     const { admin } = await setup();
     const app = await getApp();

@@ -28,7 +28,3 @@ const FINISHED_STATUSES = new Set(["completed", "cancelled", "disqualified"]);
 export function hasOpenQueueEntry(entries: { status: string }[]): boolean {
   return entries.some((entry) => !FINISHED_STATUSES.has(entry.status));
 }
-
-export function shouldShowCoachMark(input: { hasTarget: boolean; seen: boolean | null }): boolean {
-  return input.hasTarget && input.seen === false;
-}

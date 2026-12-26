@@ -6,6 +6,7 @@ import type { I18nText } from "@hackos/shared/questions";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { currentEventKey } from "../../lib/event-context.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { broadcast } from "../../lib/sse.js";
 import {
   BadRequestError,
@@ -37,7 +38,12 @@ export interface RsvpItem {
   isMeal: boolean;
 }
 
-export interface OfferedRsvp extends RsvpItem {
+/** What staff read about somebody. */
+export interface StaffRsvpItem extends RsvpItem {
+  passDue: boolean;
+}
+
+export interface OfferedRsvp extends StaffRsvpItem {
   nameI18n: Record<string, string> | null;
   startsAt: string;
   endsAt: string;
@@ -109,6 +115,7 @@ interface OfferedRow {
   answered: boolean;
   is_meal: boolean;
   locked: boolean;
+  pass_due: boolean;
 }
 
 /** A null `kind` is offered nothing. */
@@ -146,7 +153,8 @@ export async function offeredRsvpsByUser(
             COALESCE(st.closes_at, s.starts_at - make_interval(hours => ${CUTOFF_HOURS_SQL})) AS closes_at,
             r.attending, (r.user_id IS NOT NULL) AS answered,
             (a.category = ANY($3::text[])) AS is_meal,
-            now() >= COALESCE(st.closes_at, s.starts_at - make_interval(hours => ${CUTOFF_HOURS_SQL})) AS locked
+            now() >= COALESCE(st.closes_at, s.starts_at - make_interval(hours => ${CUTOFF_HOURS_SQL})) AS locked,
+            (now() >= s.ends_at AND ${scannableActivitySql("a", 5)}) AS pass_due
        FROM activity_rsvp_settings st
        JOIN activities a ON a.id = st.activity_id
        JOIN schedule s ON s.id = a.schedule_id
@@ -170,6 +178,7 @@ export async function offeredRsvpsByUser(
       eventKey,
       mealKinds(),
       options.mealsOnly ?? false,
+      scannableCategoriesParam(),
     ],
   );
   for (const row of rows) {
@@ -198,6 +207,7 @@ function toOfferedRsvp(row: OfferedRow, language: Language): OfferedRsvp {
     answer: answerOf(row.attending, row.answered),
     locked: row.locked,
     isMeal: row.is_meal,
+    passDue: row.pass_due,
     nameI18n: row.name_i18n,
     startsAt: row.starts_at.toISOString(),
     endsAt: row.ends_at.toISOString(),
@@ -206,6 +216,11 @@ function toOfferedRsvp(row: OfferedRow, language: Language): OfferedRsvp {
 }
 
 export function toRsvpItem(entry: OfferedRsvp): RsvpItem {
+  const { passDue: _p, ...item } = toStaffRsvpItem(entry);
+  return item;
+}
+
+export function toStaffRsvpItem(entry: OfferedRsvp): StaffRsvpItem {
   const { nameI18n: _n, startsAt: _s, endsAt: _e, answered: _a, ...item } = entry;
   return item;
 }
@@ -218,18 +233,30 @@ async function userLanguage(db: Queryable, userId: number): Promise<Language> {
   return rows[0]?.language ?? "en";
 }
 
-/** `readerId` is whoever reads the names, when it is not the person asked. */
-export async function getRsvps(
+/** `readerId` is whoever reads the names. */
+async function currentRsvps(
   db: Queryable,
   userId: number,
-  readerId = userId,
-): Promise<RsvpItem[]> {
+  readerId: number,
+): Promise<OfferedRsvp[]> {
   const [eventKey, kind, language] = await Promise.all([
     currentEventKey(db),
     attendanceKind(db, userId),
     userLanguage(db, readerId),
   ]);
-  return (await offeredRsvps(db, userId, kind, eventKey, language)).map(toRsvpItem);
+  return offeredRsvps(db, userId, kind, eventKey, language);
+}
+
+export async function getRsvps(db: Queryable, userId: number): Promise<RsvpItem[]> {
+  return (await currentRsvps(db, userId, userId)).map(toRsvpItem);
+}
+
+export async function getRsvpsForStaff(
+  db: Queryable,
+  userId: number,
+  readerId: number,
+): Promise<StaffRsvpItem[]> {
+  return (await currentRsvps(db, userId, readerId)).map(toStaffRsvpItem);
 }
 
 export interface RsvpAnswerInput {

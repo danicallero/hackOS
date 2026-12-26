@@ -1,134 +1,330 @@
-import { ALL_CAPABILITIES, CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
+import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import type { MessageKey, Translate } from "@/lib/i18n";
+import type { PermissionState } from "@/lib/types";
 import { normalizeSearchText } from "./search-text";
 
-/** H8: capability keys never reach the UI (docs/DESIGN.md §10). */
-const CAPABILITY_DESCRIPTION_KEYS: Record<Capability, MessageKey> = {
-  [CAPABILITIES.HELPDESK_OFFER]: "capabilityDescriptionHelpdeskOffer",
-  [CAPABILITIES.HELPDESK_REQUEST]: "capabilityDescriptionHelpdeskRequest",
-  [CAPABILITIES.HELPDESK_COVERAGE]: "capabilityDescriptionHelpdeskCoverage",
-  [CAPABILITIES.HELPDESK_MANAGE]: "capabilityDescriptionHelpdeskManage",
-  [CAPABILITIES.ADMIN_ALL]: "capabilityDescriptionAdminAll",
-  [CAPABILITIES.USERS_READ]: "capabilityDescriptionUsersRead",
-  [CAPABILITIES.USERS_WRITE]: "capabilityDescriptionUsersWrite",
-  [CAPABILITIES.PERMISSIONS_MANAGE]: "capabilityDescriptionPermissionsManage",
-  [CAPABILITIES.INVITES_MANAGE]: "capabilityDescriptionInvitesManage",
-  [CAPABILITIES.APPLICATIONS_MANAGE]: "capabilityDescriptionApplicationsManage",
-  [CAPABILITIES.APPLICATIONS_REVIEW]: "capabilityDescriptionApplicationsReview",
-  [CAPABILITIES.APPLICATIONS_DECIDE]: "capabilityDescriptionApplicationsDecide",
-  [CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE]: "capabilityDescriptionApplicationsConfirmOverride",
-  [CAPABILITIES.APPLICATIONS_EDIT_RESPONSE]: "capabilityDescriptionApplicationsEditResponse",
-  [CAPABILITIES.STATISTICS_MANAGE]: "capabilityDescriptionStatisticsManage",
-  [CAPABILITIES.PROJECTS_READ]: "capabilityDescriptionProjectsRead",
-  [CAPABILITIES.PROJECTS_EDIT]: "capabilityDescriptionProjectsEdit",
-  [CAPABILITIES.ACCREDIT_SCAN]: "capabilityDescriptionAccreditScan",
-  [CAPABILITIES.PRESENCE_SCAN]: "capabilityDescriptionPresenceScan",
-  [CAPABILITIES.ACTIVITY_SCAN]: "capabilityDescriptionActivityScan",
-  [CAPABILITIES.LOGISTICS_STATS]: "capabilityDescriptionLogisticsStats",
-  [CAPABILITIES.INTOLERANCES_MANAGE]: "capabilityDescriptionIntolerancesManage",
-  [CAPABILITIES.MEAL_PLANS_EXPORT]: "capabilityDescriptionMealPlansExport",
-  [CAPABILITIES.MEAL_PLANS_MANAGE]: "capabilityDescriptionMealPlansManage",
-  [CAPABILITIES.QUEUE_STATUS]: "capabilityDescriptionQueueStatus",
-  [CAPABILITIES.QUEUE_OPERATE]: "capabilityDescriptionQueueOperate",
-  [CAPABILITIES.QUEUE_ADMIN]: "capabilityDescriptionQueueAdmin",
-  [CAPABILITIES.JUDGE_PANEL]: "capabilityDescriptionJudgePanel",
-  [CAPABILITIES.JUDGING_EXPORT]: "capabilityDescriptionJudgingExport",
-  [CAPABILITIES.SPONSORS_MANAGE]: "capabilityDescriptionSponsorsManage",
-  [CAPABILITIES.CHALLENGES_MANAGE]: "capabilityDescriptionChallengesManage",
-  [CAPABILITIES.SCHEDULE_READ]: "capabilityDescriptionScheduleRead",
-  [CAPABILITIES.SCHEDULE_MANAGE]: "capabilityDescriptionScheduleManage",
-  [CAPABILITIES.ANNOUNCEMENTS_MANAGE]: "capabilityDescriptionAnnouncementsManage",
-  [CAPABILITIES.TV_CONTROL]: "capabilityDescriptionTvControl",
-  [CAPABILITIES.CAMPAIGNS_READ]: "capabilityDescriptionCampaignsRead",
-  [CAPABILITIES.CAMPAIGNS_WRITE]: "capabilityDescriptionCampaignsWrite",
-  [CAPABILITIES.EVENT_MANAGE]: "capabilityDescriptionEventManage",
-  [CAPABILITIES.VENUE_MANAGE]: "capabilityDescriptionVenueManage",
-  [CAPABILITIES.WALLET_MANAGE]: "capabilityDescriptionWalletManage",
-  [CAPABILITIES.PRESENCE_MANAGE]: "capabilityDescriptionPresenceManage",
-  [CAPABILITIES.NOTIFICATIONS_SEND]: "capabilityDescriptionNotificationsSend",
-  [CAPABILITIES.AUDIT_READ]: "capabilityDescriptionAuditRead",
-  [CAPABILITIES.EXPORTS_RUN]: "capabilityDescriptionExportsRun",
+/**
+ * H8: capability keys never reach the UI (docs/DESIGN.md §10). `title` explains the permission;
+ * `name` is short enough to join in a sentence with others.
+ */
+const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey }> = {
+  [CAPABILITIES.HELPDESK_OFFER]: {
+    title: "capabilityDescriptionHelpdeskOffer",
+    name: "capabilityNameHelpdeskOffer",
+  },
+  [CAPABILITIES.HELPDESK_REQUEST]: {
+    title: "capabilityDescriptionHelpdeskRequest",
+    name: "capabilityNameHelpdeskRequest",
+  },
+  [CAPABILITIES.HELPDESK_COVERAGE]: {
+    title: "capabilityDescriptionHelpdeskCoverage",
+    name: "capabilityNameHelpdeskCoverage",
+  },
+  [CAPABILITIES.HELPDESK_MANAGE]: {
+    title: "capabilityDescriptionHelpdeskManage",
+    name: "capabilityNameHelpdeskManage",
+  },
+  [CAPABILITIES.ADMIN_ALL]: { title: "capabilityDescriptionAdminAll", name: "roleCanDoEverything" },
+  [CAPABILITIES.USERS_READ]: {
+    title: "capabilityDescriptionUsersRead",
+    name: "capabilityNameUsersRead",
+  },
+  [CAPABILITIES.USERS_WRITE]: {
+    title: "capabilityDescriptionUsersWrite",
+    name: "capabilityNameUsersWrite",
+  },
+  [CAPABILITIES.PERMISSIONS_MANAGE]: {
+    title: "capabilityDescriptionPermissionsManage",
+    name: "capabilityNamePermissionsManage",
+  },
+  [CAPABILITIES.INVITES_MANAGE]: {
+    title: "capabilityDescriptionInvitesManage",
+    name: "capabilityNameInvitesManage",
+  },
+  [CAPABILITIES.APPLICATIONS_MANAGE]: {
+    title: "capabilityDescriptionApplicationsManage",
+    name: "capabilityNameApplicationsManage",
+  },
+  [CAPABILITIES.APPLICATIONS_REVIEW]: {
+    title: "capabilityDescriptionApplicationsReview",
+    name: "capabilityNameApplicationsReview",
+  },
+  [CAPABILITIES.APPLICATIONS_DECIDE]: {
+    title: "capabilityDescriptionApplicationsDecide",
+    name: "capabilityNameApplicationsDecide",
+  },
+  [CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE]: {
+    title: "capabilityDescriptionApplicationsConfirmOverride",
+    name: "capabilityNameApplicationsConfirmOverride",
+  },
+  [CAPABILITIES.APPLICATIONS_EDIT_RESPONSE]: {
+    title: "capabilityDescriptionApplicationsEditResponse",
+    name: "capabilityNameApplicationsEditResponse",
+  },
+  [CAPABILITIES.STATISTICS_MANAGE]: {
+    title: "capabilityDescriptionStatisticsManage",
+    name: "capabilityNameStatisticsManage",
+  },
+  [CAPABILITIES.PROJECTS_READ]: {
+    title: "capabilityDescriptionProjectsRead",
+    name: "capabilityNameProjectsRead",
+  },
+  [CAPABILITIES.PROJECTS_EDIT]: {
+    title: "capabilityDescriptionProjectsEdit",
+    name: "capabilityNameProjectsEdit",
+  },
+  [CAPABILITIES.ACCREDIT_SCAN]: {
+    title: "capabilityDescriptionAccreditScan",
+    name: "capabilityNameAccreditScan",
+  },
+  [CAPABILITIES.PRESENCE_SCAN]: {
+    title: "capabilityDescriptionPresenceScan",
+    name: "capabilityNamePresenceScan",
+  },
+  [CAPABILITIES.ACTIVITY_SCAN]: {
+    title: "capabilityDescriptionActivityScan",
+    name: "capabilityNameActivityScan",
+  },
+  [CAPABILITIES.LOGISTICS_STATS]: {
+    title: "capabilityDescriptionLogisticsStats",
+    name: "capabilityNameLogisticsStats",
+  },
+  [CAPABILITIES.INTOLERANCES_MANAGE]: {
+    title: "capabilityDescriptionIntolerancesManage",
+    name: "capabilityNameIntolerancesManage",
+  },
+  [CAPABILITIES.MEAL_PLANS_EXPORT]: {
+    title: "capabilityDescriptionMealPlansExport",
+    name: "capabilityNameMealPlansExport",
+  },
+  [CAPABILITIES.MEAL_PLANS_MANAGE]: {
+    title: "capabilityDescriptionMealPlansManage",
+    name: "capabilityNameMealPlansManage",
+  },
+  [CAPABILITIES.QUEUE_STATUS]: {
+    title: "capabilityDescriptionQueueStatus",
+    name: "capabilityNameQueueStatus",
+  },
+  [CAPABILITIES.QUEUE_OPERATE]: {
+    title: "capabilityDescriptionQueueOperate",
+    name: "capabilityNameQueueOperate",
+  },
+  [CAPABILITIES.QUEUE_ADMIN]: {
+    title: "capabilityDescriptionQueueAdmin",
+    name: "capabilityNameQueueAdmin",
+  },
+  [CAPABILITIES.JUDGE_PANEL]: {
+    title: "capabilityDescriptionJudgePanel",
+    name: "capabilityNameJudgePanel",
+  },
+  [CAPABILITIES.JUDGING_EXPORT]: {
+    title: "capabilityDescriptionJudgingExport",
+    name: "capabilityNameJudgingExport",
+  },
+  [CAPABILITIES.SPONSORS_MANAGE]: {
+    title: "capabilityDescriptionSponsorsManage",
+    name: "capabilityNameSponsorsManage",
+  },
+  [CAPABILITIES.CHALLENGES_MANAGE]: {
+    title: "capabilityDescriptionChallengesManage",
+    name: "capabilityNameChallengesManage",
+  },
+  [CAPABILITIES.SCHEDULE_READ]: {
+    title: "capabilityDescriptionScheduleRead",
+    name: "capabilityNameScheduleRead",
+  },
+  [CAPABILITIES.SCHEDULE_MANAGE]: {
+    title: "capabilityDescriptionScheduleManage",
+    name: "capabilityNameScheduleManage",
+  },
+  [CAPABILITIES.ANNOUNCEMENTS_MANAGE]: {
+    title: "capabilityDescriptionAnnouncementsManage",
+    name: "capabilityNameAnnouncementsManage",
+  },
+  [CAPABILITIES.TV_CONTROL]: {
+    title: "capabilityDescriptionTvControl",
+    name: "capabilityNameTvControl",
+  },
+  [CAPABILITIES.CAMPAIGNS_READ]: {
+    title: "capabilityDescriptionCampaignsRead",
+    name: "capabilityNameCampaignsRead",
+  },
+  [CAPABILITIES.CAMPAIGNS_WRITE]: {
+    title: "capabilityDescriptionCampaignsWrite",
+    name: "capabilityNameCampaignsWrite",
+  },
+  [CAPABILITIES.EVENT_MANAGE]: {
+    title: "capabilityDescriptionEventManage",
+    name: "capabilityNameEventManage",
+  },
+  [CAPABILITIES.VENUE_MANAGE]: {
+    title: "capabilityDescriptionVenueManage",
+    name: "capabilityNameVenueManage",
+  },
+  [CAPABILITIES.WALLET_MANAGE]: {
+    title: "capabilityDescriptionWalletManage",
+    name: "capabilityNameWalletManage",
+  },
+  [CAPABILITIES.PRESENCE_MANAGE]: {
+    title: "capabilityDescriptionPresenceManage",
+    name: "capabilityNamePresenceManage",
+  },
+  [CAPABILITIES.NOTIFICATIONS_SEND]: {
+    title: "capabilityDescriptionNotificationsSend",
+    name: "capabilityNameNotificationsSend",
+  },
+  [CAPABILITIES.AUDIT_READ]: {
+    title: "capabilityDescriptionAuditRead",
+    name: "capabilityNameAuditRead",
+  },
+  [CAPABILITIES.EXPORTS_RUN]: {
+    title: "capabilityDescriptionExportsRun",
+    name: "capabilityNameExportsRun",
+  },
 };
 
-/** In menu order. */
-const GROUP_LABEL_KEYS = [
-  "helpDeskTitle",
-  "workspaceApplications",
-  "workspaceProjects",
-  "workspaceLiveJudging",
-  "workspaceLogistics",
-  "schedule",
-  "workspaceSponsors",
-  "workspaceEventSetup",
-  "workspaceAccessAudit",
-] as const satisfies readonly MessageKey[];
-
-const CAPABILITY_GROUPS: Record<Capability, (typeof GROUP_LABEL_KEYS)[number]> = {
-  [CAPABILITIES.HELPDESK_OFFER]: "helpDeskTitle",
-  [CAPABILITIES.HELPDESK_REQUEST]: "helpDeskTitle",
-  [CAPABILITIES.HELPDESK_COVERAGE]: "helpDeskTitle",
-  [CAPABILITIES.HELPDESK_MANAGE]: "helpDeskTitle",
-  [CAPABILITIES.APPLICATIONS_MANAGE]: "workspaceApplications",
-  [CAPABILITIES.APPLICATIONS_REVIEW]: "workspaceApplications",
-  [CAPABILITIES.APPLICATIONS_DECIDE]: "workspaceApplications",
-  [CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE]: "workspaceApplications",
-  [CAPABILITIES.APPLICATIONS_EDIT_RESPONSE]: "workspaceApplications",
-  [CAPABILITIES.PROJECTS_READ]: "workspaceProjects",
-  [CAPABILITIES.PROJECTS_EDIT]: "workspaceProjects",
-  [CAPABILITIES.QUEUE_STATUS]: "workspaceLiveJudging",
-  [CAPABILITIES.QUEUE_OPERATE]: "workspaceLiveJudging",
-  [CAPABILITIES.QUEUE_ADMIN]: "workspaceLiveJudging",
-  [CAPABILITIES.JUDGE_PANEL]: "workspaceLiveJudging",
-  [CAPABILITIES.JUDGING_EXPORT]: "workspaceLiveJudging",
-  [CAPABILITIES.ACCREDIT_SCAN]: "workspaceLogistics",
-  [CAPABILITIES.PRESENCE_SCAN]: "workspaceLogistics",
-  [CAPABILITIES.ACTIVITY_SCAN]: "workspaceLogistics",
-  [CAPABILITIES.LOGISTICS_STATS]: "workspaceLogistics",
-  [CAPABILITIES.STATISTICS_MANAGE]: "workspaceLogistics",
-  [CAPABILITIES.MEAL_PLANS_EXPORT]: "workspaceLogistics",
-  [CAPABILITIES.MEAL_PLANS_MANAGE]: "workspaceLogistics",
-  [CAPABILITIES.SCHEDULE_READ]: "schedule",
-  [CAPABILITIES.SCHEDULE_MANAGE]: "schedule",
-  [CAPABILITIES.ANNOUNCEMENTS_MANAGE]: "schedule",
-  [CAPABILITIES.TV_CONTROL]: "schedule",
-  [CAPABILITIES.CAMPAIGNS_READ]: "schedule",
-  [CAPABILITIES.CAMPAIGNS_WRITE]: "schedule",
-  [CAPABILITIES.SPONSORS_MANAGE]: "workspaceSponsors",
-  [CAPABILITIES.CHALLENGES_MANAGE]: "workspaceSponsors",
-  [CAPABILITIES.EVENT_MANAGE]: "workspaceEventSetup",
-  [CAPABILITIES.VENUE_MANAGE]: "workspaceEventSetup",
-  [CAPABILITIES.WALLET_MANAGE]: "workspaceEventSetup",
-  [CAPABILITIES.PRESENCE_MANAGE]: "workspaceEventSetup",
-  [CAPABILITIES.INVITES_MANAGE]: "workspaceEventSetup",
-  [CAPABILITIES.INTOLERANCES_MANAGE]: "workspaceEventSetup",
-  [CAPABILITIES.ADMIN_ALL]: "workspaceAccessAudit",
-  [CAPABILITIES.USERS_READ]: "workspaceAccessAudit",
-  [CAPABILITIES.USERS_WRITE]: "workspaceAccessAudit",
-  [CAPABILITIES.PERMISSIONS_MANAGE]: "workspaceAccessAudit",
-  [CAPABILITIES.NOTIFICATIONS_SEND]: "workspaceAccessAudit",
-  [CAPABILITIES.AUDIT_READ]: "workspaceAccessAudit",
-  [CAPABILITIES.EXPORTS_RUN]: "workspaceAccessAudit",
-};
+/**
+ * H8: one group per area, the same split the default teams follow, so a role reads as "this area".
+ * Everyday permissions come first in each group and the areas only a director needs come last.
+ */
+const CAPABILITY_GROUPS = [
+  {
+    label: "workspaceApplications",
+    capabilities: [
+      CAPABILITIES.APPLICATIONS_REVIEW,
+      CAPABILITIES.APPLICATIONS_DECIDE,
+      CAPABILITIES.APPLICATIONS_EDIT_RESPONSE,
+      CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE,
+      CAPABILITIES.APPLICATIONS_MANAGE,
+    ],
+  },
+  {
+    label: "capabilityGroupJudging",
+    capabilities: [
+      CAPABILITIES.PROJECTS_READ,
+      CAPABILITIES.PROJECTS_EDIT,
+      CAPABILITIES.JUDGE_PANEL,
+      CAPABILITIES.QUEUE_STATUS,
+      CAPABILITIES.QUEUE_OPERATE,
+      CAPABILITIES.QUEUE_ADMIN,
+      CAPABILITIES.JUDGING_EXPORT,
+    ],
+  },
+  {
+    label: "workspaceLogistics",
+    capabilities: [
+      CAPABILITIES.ACCREDIT_SCAN,
+      CAPABILITIES.PRESENCE_SCAN,
+      CAPABILITIES.ACTIVITY_SCAN,
+      CAPABILITIES.LOGISTICS_STATS,
+      CAPABILITIES.MEAL_PLANS_EXPORT,
+      CAPABILITIES.MEAL_PLANS_MANAGE,
+      CAPABILITIES.INTOLERANCES_MANAGE,
+      CAPABILITIES.PRESENCE_MANAGE,
+      CAPABILITIES.VENUE_MANAGE,
+    ],
+  },
+  {
+    label: "capabilityGroupProgramme",
+    capabilities: [
+      CAPABILITIES.SCHEDULE_READ,
+      CAPABILITIES.SCHEDULE_MANAGE,
+      CAPABILITIES.ANNOUNCEMENTS_MANAGE,
+      CAPABILITIES.TV_CONTROL,
+      CAPABILITIES.CAMPAIGNS_READ,
+      CAPABILITIES.CAMPAIGNS_WRITE,
+    ],
+  },
+  {
+    label: "workspaceSponsors",
+    capabilities: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE],
+  },
+  {
+    label: "helpDeskTitle",
+    capabilities: [
+      CAPABILITIES.HELPDESK_REQUEST,
+      CAPABILITIES.HELPDESK_OFFER,
+      CAPABILITIES.HELPDESK_COVERAGE,
+      CAPABILITIES.HELPDESK_MANAGE,
+    ],
+  },
+  {
+    label: "workspaceEventSetup",
+    capabilities: [
+      CAPABILITIES.EVENT_MANAGE,
+      CAPABILITIES.WALLET_MANAGE,
+      CAPABILITIES.STATISTICS_MANAGE,
+    ],
+  },
+  {
+    label: "workspaceAccessAudit",
+    capabilities: [
+      CAPABILITIES.USERS_READ,
+      CAPABILITIES.USERS_WRITE,
+      CAPABILITIES.INVITES_MANAGE,
+      CAPABILITIES.PERMISSIONS_MANAGE,
+      CAPABILITIES.NOTIFICATIONS_SEND,
+      CAPABILITIES.EXPORTS_RUN,
+      CAPABILITIES.AUDIT_READ,
+      CAPABILITIES.ADMIN_ALL,
+    ],
+  },
+] as const satisfies readonly CapabilityGroupEntry[];
 
 /** "" for a capability no longer in the catalog. */
 export function capabilityTitle(cap: string, t: Translate): string {
-  const key = (CAPABILITY_DESCRIPTION_KEYS as Partial<Record<string, MessageKey>>)[cap];
-  return key ? t(key) : "";
+  const text = (CAPABILITY_TEXTS as Partial<Record<string, { title: MessageKey }>>)[cap];
+  return text ? t(text.title) : "";
 }
 
 export interface CapabilityGroupEntry {
   label: MessageKey;
-  capabilities: Capability[];
+  capabilities: readonly Capability[];
 }
 
-export function capabilityGroups(): CapabilityGroupEntry[] {
-  return GROUP_LABEL_KEYS.map((label) => ({
-    label,
-    capabilities: ALL_CAPABILITIES.filter((cap) => CAPABILITY_GROUPS[cap] === label),
-  }));
+export function capabilityGroups(): readonly CapabilityGroupEntry[] {
+  return CAPABILITY_GROUPS;
 }
 
-export function filterCapabilityGroups(query: string, t: Translate): CapabilityGroupEntry[] {
+/** A role that lacks this few is told by what it lacks. */
+const FEW_EXCEPTIONS = 4;
+
+/** H8: what a role can do, read from its real permissions so an edited role is never misdescribed. */
+export function roleSummary(
+  capabilities: readonly { capability: string; state: PermissionState }[],
+  t: Translate,
+): string {
+  const having = (state: PermissionState) =>
+    new Set(capabilities.filter((c) => c.state === state).map((c) => c.capability));
+  const named = (included: (capability: Capability) => boolean) =>
+    CAPABILITY_GROUPS.flatMap((group): readonly Capability[] => group.capabilities).flatMap(
+      (capability) =>
+        capability !== CAPABILITIES.ADMIN_ALL && included(capability)
+          ? [t(CAPABILITY_TEXTS[capability].name)]
+          : [],
+    );
+  const allowed = having("allow");
+  const denied = having("deny");
+  const can = named((capability) => allowed.has(capability));
+  const cannot = named((capability) => !allowed.has(capability));
+  const blocks = named((capability) => denied.has(capability));
+
+  if (allowed.has(CAPABILITIES.ADMIN_ALL) || cannot.length === 0) return t("roleCanDoEverything");
+  if (cannot.length <= FEW_EXCEPTIONS)
+    return t("roleCanDoAlmostEverything", { exceptions: cannot.join(", ") });
+  const parts = [
+    capitalize(can.join(", ")),
+    blocks.length > 0 ? t("roleBlocks", { capabilities: blocks.join(", ") }) : "",
+  ].filter(Boolean);
+  return parts.join(". ") || t("roleCanDoNothing");
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export function filterCapabilityGroups(
+  query: string,
+  t: Translate,
+): readonly CapabilityGroupEntry[] {
   const needle = normalizeSearchText(query);
   if (!needle) return capabilityGroups();
   const matches = (value: string) => normalizeSearchText(value).includes(needle);

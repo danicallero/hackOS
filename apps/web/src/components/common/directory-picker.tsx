@@ -153,12 +153,16 @@ export function DirectoryPicker({
   const asyncLabel = resolvedLabel?.id === value ? resolvedLabel.name : null;
   const label = value ? (knownLabel ?? asyncLabel ?? t(copy.numberFallback, { id: value })) : null;
 
+  const unlisted = result && !trimmedQuery && value && label && !knownLabel;
+  const listed = unlisted ? [{ id: Number(value), name: label }, ...options] : options;
+
   return (
     <ComboboxShell
       open={open}
       onOpenChange={setOpen}
       onBlur={onBlur}
       label={label}
+      current={value || null}
       placeholder={t(copy.placeholder)}
       searchPlaceholder={t(copy.search)}
       query={query}
@@ -174,13 +178,8 @@ export function DirectoryPicker({
       {...aria}
     >
       <CommandGroup>
-        {options.map((o) => (
-          <ComboboxItem
-            key={o.id}
-            selected={String(o.id) === value}
-            value={String(o.id)}
-            onSelect={() => select(o)}
-          >
+        {listed.map((o) => (
+          <ComboboxItem key={o.id} value={String(o.id)} onSelect={() => select(o)}>
             <span className="min-w-0 whitespace-normal wrap-anywhere">{o.name}</span>
           </ComboboxItem>
         ))}

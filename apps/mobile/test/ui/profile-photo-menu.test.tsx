@@ -19,7 +19,8 @@ jest.mock("expo-file-system", () => ({
     }
   },
 }));
-jest.mock("@expo/ui/community/menu", () => ({
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
   MenuView: (props: { children: unknown } & NonNullable<typeof mockMenu>) => {
     mockMenu = props;
     return props.children;

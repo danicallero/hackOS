@@ -1,4 +1,5 @@
 import ReactMarkdown from "react-markdown";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { cn } from "@/lib/utils";
 
 /** H45: line breaks stay as typed. */
@@ -17,8 +18,11 @@ export function Markdown({ children, className }: { children: string; className?
     >
       <ReactMarkdown
         components={{
-          a: ({ node: _node, ...props }) => (
-            <a {...props} target="_blank" rel="noopener noreferrer nofollow" />
+          a: ({ node: _node, children: text, ...props }) => (
+            <a {...props} target="_blank" rel="noopener noreferrer nofollow">
+              {text}
+              <NewTabNote />
+            </a>
           ),
         }}
       >

@@ -1,7 +1,10 @@
+import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
+  FadeInDown,
+  FadeOutDown,
   interpolate,
   runOnJS,
   useAnimatedReaction,
@@ -11,17 +14,25 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { ErrorToast, type FormError } from "@/components/error-toast";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { KeyboardRoomView } from "@/components/keyboard-room-view";
+import { ACTION_HEIGHT } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
+import { PageTitle } from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
-import { SideBleed } from "@/components/side-bleed";
+import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { colors, space, type } from "@/theme";
+import { nativeBarHeight } from "@/lib/native-bar-height";
+import {
+  useRouterTabBarBottomInset,
+  useRouterTabBarScrollBottomInset,
+} from "@/lib/router-tabs-inset";
+import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
+import { colors, motion, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-const BAR_HEIGHT = 44;
 
 /** H51, H59 */
 export function WashPage({
@@ -31,21 +42,38 @@ export function WashPage({
   lead,
   refreshControl,
   scrollEnabled,
+  dock,
+  error,
+  onDismissError,
+  testID,
   children,
 }: {
   wash: string;
-  symbol: SymbolViewProps["name"];
+  /** None over a field, which it would sit behind. */
+  symbol?: SymbolViewProps["name"];
   title: string;
   lead?: string;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
+  /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
+  dock?: ReactNode;
+  error?: FormError | null;
+  onDismissError?: () => void;
+  testID?: string;
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
+  // The page stays mounted under the one opened from it, which has a clock of its own color.
+  const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
+  const bleed = useScrollBleed();
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
-  const band = insets.top + BAR_HEIGHT;
+  const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
+  const scroll = useRef<Animated.ScrollView>(null);
+  const onLayout = useEndAboveKeyboard(scroll);
+  const [dockHeight, setDockHeight] = useState(2 * space.sm + ACTION_HEIGHT);
+  const band = insets.top + nativeBarHeight();
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -62,41 +90,68 @@ export function WashPage({
   );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
+      {focused ? <StatusBar style="light" /> : null}
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
       <InkContext.Provider value={BACKDROP_INK}>
-        <ScrollEdge enabled={nativeEdge} active={underBar}>
-          <Animated.ScrollView
-            contentInsetAdjustmentBehavior="never"
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            refreshControl={refreshControl}
-            scrollEnabled={scrollEnabled}
-            contentContainerStyle={{
-              ...readable.content,
-              gap: space.xxl,
-              paddingTop: band + space.sm,
-              paddingBottom: Math.max(space.xl, bottomInset + space.lg),
-            }}
-          >
-            <DriftingSymbol name={symbol} top={insets.top + space.sm} />
-            <Text
-              accessibilityRole="header"
-              selectable
-              style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
-            >
-              {title}
-            </Text>
-            {lead ? (
-              <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
-                {lead}
-              </Text>
+        <KeyboardRoomView rest={dock ? dockInset - space.sm : 0} style={{ flex: 1 }}>
+          {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
+          <View style={{ flex: 1 }}>
+            <ScrollEdge enabled={nativeEdge} active={underBar}>
+              <Animated.ScrollView
+                ref={scroll}
+                onLayout={onLayout}
+                testID={testID}
+                keyboardDismissMode="interactive"
+                keyboardShouldPersistTaps="handled"
+                contentInsetAdjustmentBehavior="never"
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                refreshControl={refreshControl}
+                scrollEnabled={scrollEnabled}
+                style={bleed.scroll}
+                contentContainerStyle={{
+                  ...bleed.column(readable.content),
+                  gap: space.xxl,
+                  paddingTop: band + space.sm,
+                  paddingBottom:
+                    dock === undefined
+                      ? Math.max(space.xl, bottomInset + space.lg)
+                      : dockClearance(dockHeight),
+                }}
+              >
+                {symbol ? <DriftingSymbol name={symbol} top={insets.top + space.sm} /> : null}
+                <PageTitle title={title} color={colors.onBackdrop} />
+                {lead ? (
+                  <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
+                    {lead}
+                  </Text>
+                ) : null}
+                {children}
+              </Animated.ScrollView>
+            </ScrollEdge>
+            {dock ? (
+              <FloatingDock
+                wash={wash}
+                height={dockHeight}
+                onHeight={setDockHeight}
+                style={{
+                  ...readable.content,
+                  paddingBottom: space.sm,
+                  paddingTop: space.sm,
+                }}
+              >
+                <Animated.View
+                  entering={FadeInDown.duration(motion.duration.slow)}
+                  exiting={FadeOutDown.duration(motion.duration.fast)}
+                >
+                  {dock}
+                </Animated.View>
+              </FloatingDock>
             ) : null}
-            {children}
-          </Animated.ScrollView>
-        </ScrollEdge>
+          </View>
+        </KeyboardRoomView>
       </InkContext.Provider>
       {nativeEdge ? null : (
         <TopEdgeBlur
@@ -106,6 +161,13 @@ export function WashPage({
           backdrop={<ActivityBackdrop dark type={wash} vivid />}
         />
       )}
+      {error ? (
+        <ErrorToast
+          error={error}
+          onDismiss={onDismissError ?? (() => undefined)}
+          top={band + space.sm}
+        />
+      ) : null}
     </View>
   );
 }

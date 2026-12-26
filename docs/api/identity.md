@@ -28,11 +28,17 @@ invitation listing retains terminal expired, used, and withdrawn records, includ
 the redeemed account and timestamp for used invitations (`GET /api/invites`
 returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`;
 `GET /api/invites/directory` pages emails and reusable links together with
-`status`, `q`, `sort`/`dir` and per-status `counts`), and the
+`status`, `q`, `sort`/`dir` and per-status `counts`). Every invitation list leaves out the
+claim token and link of an invitation whose roles the reader could not have assigned
+(`rolesOutsideInviteAuthority`); only its creator's create, edit or regenerate answer carries it. The
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
-(`role-authority.ts`). Role catalog reads
+(`role-authority.ts`). Default roles carry a `seed_key`; code finds them by it,
+never by name, because an admin can rename them. Their split is one role per area
+on top of Organizer, and a lead holds everything its team holds (migration
+`1025_role_separation`; `capability-presentation.ts` groups the permissions the
+same way). Role catalog reads
 load capabilities and members in batches while keeping edition and active-account
 filters. Account removal (H54) branches to hard
 delete or irreversible migration to a random `anonymous_participants` subject
@@ -83,7 +89,7 @@ meal without an answer. The meal plan is a facade over per-activity RSVPs ([`cat
 its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `event_config.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
 starts; responses carry it as `cutoffHours`. `PUT` ignores meals that ended or stopped being offered since the list
-was loaded, and locked meals that were never answered. Staff read a person's plan, with every RSVP offered to them in `rsvps`, through `GET
+was loaded, and locked meals that were never answered. Staff read a person's plan through `GET
 /api/users/:id/meal-plan` (`users:read`) and correct it through `PUT
 /api/users/:id/meal-plan` (`meal-plans:manage`, same rules but partial: meals left out stay
 unanswered and the sponsor's `confirmedAt` is not set; always audited as

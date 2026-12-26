@@ -196,6 +196,17 @@ number, and cannot place a team ahead of the called ones
 (`firstWaitingPosition`). A team sent back from the room goes last at the
 door. Pausing the room returns its door to the top of the queue, in the same order.
 
+The next call takes the waiting team with the lowest number and passes over only
+those that cannot be called now (H30: a member busy elsewhere, or an ineligible
+project). A no-show costs the team its place, because it is sent to the end, and
+`call_count` records it for a manual disqualification (H34); it does not affect the
+call order. A team that staff move up afterwards, or that a pause returns to the
+top, is therefore called at the number it shows.
+
+`queue_entries.priority` is **deprecated**. Nothing writes it, so it is always 0, and
+the call order ignores it. It remains only in the table, in the raw entry rows the API
+returns and in the queue CSV. Do not use it in new code; to call a team earlier, move it.
+
 The estimate is the time until the **call**, so it counts only the teams still to
 be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,
 `queue_group_pace()`: the group's learned cycle divided by the number of

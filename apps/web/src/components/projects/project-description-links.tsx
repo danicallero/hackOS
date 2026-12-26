@@ -2,6 +2,7 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { EmptyState } from "@/components/common/empty-state";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import { ProjectDescription } from "./project-description";
 
@@ -12,9 +13,11 @@ type ProjectLinks = {
 
 /** H20 */
 export function ProjectDescriptionLinks({
+  projectName,
   description,
   links,
 }: {
+  projectName: string;
   description?: string | null;
   links: ProjectLinks;
 }) {
@@ -28,7 +31,7 @@ export function ProjectDescriptionLinks({
     <div className="space-y-3">
       {description && (
         <div className="max-w-prose">
-          <ProjectDescription text={description} />
+          <ProjectDescription text={description} projectName={projectName} />
         </div>
       )}
       {externalLinks.length > 0 ? (
@@ -43,11 +46,12 @@ export function ProjectDescriptionLinks({
             >
               {link.label}
               <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+              <NewTabNote />
             </a>
           ))}
         </div>
       ) : (
-        <EmptyState art="link" inline title={t("noLinksProject")} />
+        <EmptyState art="folder" inline title={t("noLinksProject")} />
       )}
     </div>
   );

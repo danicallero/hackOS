@@ -8,7 +8,11 @@ const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
+  Calendar: "opens inside DateTimeInput",
+  TimeList: "opens inside DateTimeInput",
+  SelectionBar: "ListToolbar shows it while rows are selected; its page draws that state",
   SelectionStatus: "announces the count of ListToolbar's selection bar; shown inside it",
+  NewTabNote: "text only screen readers get; the LinkButton page tells when to use it",
   FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
   AuthFrame: "owns the window with its header and footer; the sign-in pattern shows it in a frame",
   FooterMascot: "stands on the AuthFrame footer; the sign-in pattern shows it",

@@ -7,6 +7,7 @@ contract first).
 ## Copy from
 
 - Content page: `components/company-profile-screen.tsx`
+- Its frame (wash, title, bar title): `components/detail-page.tsx`
 - Sections and rows: `components/page-section.tsx`
 - Tokens: `@/theme`
 

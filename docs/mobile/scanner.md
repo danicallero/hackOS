@@ -1,6 +1,6 @@
 # Mobile scanners and offline data (H22-H27)
 
-Story map: H22 accreditation, H23 badge replacement (offline first, deferred revocation sync), H24 presence, H25 meals, H26 activities. NFC details are in [nfc](./nfc.md), activity list in [operator](./operator.md#activities-h26).
+Story map: H22 accreditation, H23 badge replacement (offline first, deferred revocation sync), H24 presence, H25 meals, H26 activities. NFC details are in [nfc](./nfc.md), the activity scanner's route in [operator](./operator.md#activities-h26).
 
 ## Scanner
 
@@ -13,24 +13,15 @@ scanner routes follow the system light/dark appearance: backgrounds, native
 headers, glass controls, status/navigation bars and tab icons all use the same
 scheme. Only the explicit camera preview retains its dark surface.
 
-Scanner toolbar actions use `AdaptiveToolbarButton`: real Liquid Glass runtimes promote
-navigation actions into UIKit's top toolbar; iOS <26 and Android use the same
+On Liquid Glass the scanners put their navigation actions in UIKit's top toolbar;
+iOS <26 and Android draw them (`LegacyBackButton`, `ScannerQueueButton`) as
 44-point opaque glass buttons inline on the camera surface. The camera preview
 is non-interactive so it cannot steal those hit targets on older iOS. Activity
 scanning keeps queue status and statistics above the input actions; the general
-scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. Both screens reserve the same header height above the statistics. Scanner and activity
-people-directory actions use the same person-with-magnifier symbol. On iOS
-26+, People Finder keeps the native large-title contract: its title starts
-left-aligned, collapses to the centered compact title while scrolling, and uses
-UIKit's automatic list inset with a transparent header so the title is not
-painted over by a separate opaque layer. On older iOS and Android it uses the
-shared fallback header with a custom back button, filter menu, and search
-transition. Because `react-native-screens` can attach an
-asynchronously populated iPad `FlatList` at its compact scroll edge, the two
-people directories and Queue operations render their regular-width heading
-as the list's first item while keeping back, filter, and search in native
-toolbar chrome. This guarantees the heading is visible on initial entry;
-compact-width iPhone keeps the native large-title presentation.
+scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. "Scanner" stands in the row of the buttons and the name of an activity under them, both in the column of the statistics and actions ([page titles](./ui.md#page-titles)). Scanner and activity
+people-directory actions use the same person-with-magnifier symbol. People Finder is a
+[`TitledPage`](./ui.md#page-titles). Grouped by role and scrolled past the first
+group, the bar carries the current role and its count under the small title.
 Camera-owned torch/manual-entry buttons and modal-owned close/save actions
 remain attached to their surfaces rather than moving into navigation chrome.
 
@@ -54,6 +45,10 @@ manual entry at bottom-left and the torch at bottom-right. Devices without a
 torch (including supported iPads and the iPad app running on Mac) omit the
 non-functional torch action and place manual entry in its bottom-right slot,
 directly below the People action.
+
+A code typed or pasted by hand goes through `lib/typed-code.ts` on both platforms. Badges, hardware
+UIDs (with or without separators) and `STAND-` tags are sent in upper case, as the server stores
+them. Ticket codes and company tag links keep their case, because the server compares them exactly.
 
 ## QR scan gating
 
@@ -105,6 +100,11 @@ written to the encrypted offline queue, preserving the same persisted scan id
 as `Idempotency-Key` for replay in creation order. The latest server
 snapshot/revocation set is rendered even when its best-effort SQLite cache
 write fails; SQLite is the fallback for offline directory/activity reads.
+A sync waits 1.5 seconds for that write and then returns with the write as
+`pendingSave`. A slow write is not a failed one: the "can't save scans" warning
+follows only its outcome, so it appears if the write fails late and goes away by
+itself when it finishes (#2004). One write runs per operator, and only the newest
+snapshot that arrived meanwhile is written after it.
 The small plaintext scannable-activity index is committed before the
 event-sized encrypted people portion, so force-quitting during a newly received
 snapshot cannot leave an otherwise intact offline roster without its activity
@@ -143,21 +143,34 @@ tie to the person, such as a badge accredited on this device and not yet synced.
 A scan rejected as "timestamp must be in the past" (device clock running
 ahead of the server's) is corrected once by the measured clock skew — read
 from the API's `Date` response header in `lib/api.ts` — and retried before
-being failed permanently; the "Device queue" sheet (`ScannerQueueStatus` in
-`components/scanner-transaction-status.tsx`) shows a clock-skew warning
-banner when this is happening. A permanently rejected scan expands into a
-`ManualLogDetails` block with every field (person/badge/user IDs, method,
+being failed permanently; the sync queue shows a clock-skew warning banner
+while the clock is off.
+
+There is one queue: `/scan/sync-queue` (`components/sync-queue-screen.tsx`). The
+status button of both scanners opens it with one tap (`ScannerQueueButton`, or
+`queueStatusBarItem` in the native iPad pane), on top of the scanner, so Back
+returns to the scanner it came from. It counts and filters scans by the same
+three states as the button's badge (`scannerQueueHealth`: rejected, waiting,
+confirmed), lists the rejected ones first, and links to the full scan history.
+When this device cannot write its database (`localError` in
+`lib/use-scanner.ts`), the button shows `!` and the screen says not to scan
+offline with it: online scans still reach the server, but the next one without
+connection would be lost. A permanently rejected scan shows a `ManualLogDetails` block
+(`components/scan-details.tsx`) with every field (person/badge/user IDs, method,
 reason, timestamp, activity, etc., resolved against the local
 `scanner_people`/`scanner_activities` cache where possible) an operator
-needs to log the transaction by hand in the web admin panel; swiping that
-row left (`react-native-gesture-handler`'s `Swipeable`, OS notification
-center-style — the row's `GestureHandlerRootView` wrapper lives in
-`app/_layout.tsx`) reveals a delete action that discards it (`deleteScan`
-in `lib/scanner-db.ts`) on the follow-up tap — always a manual, per-scan
-gesture, never automatic or triggered by attempt count alone.
+needs to log the transaction by hand in the web admin panel, with Retry and
+Discard under it. Discard (`deleteScan` in `lib/scanner-db.ts`) asks first, and
+is always a manual, per-scan action, never automatic or triggered by attempt
+count alone.
 
-The dedicated sync-queue screen reconciles waiting, confirmed, and
-attention-needed scans and exposes the complete local replay-error journal.
+One case leaves the queue on its own (H54): the server says that the person or
+their badge no longer exists. `forgetRejectedScan` deletes the scan, with its
+encrypted payload, and leaves in the error history only its kind, the time and
+the reason, so the operator still learns that it did not count.
+
+The same screen shows the local error history. Attempts of one scan that failed the
+same way are one line.
 Retryable errors remain attached to their queue item until the next attempt;
 permanently rejected errors remain visible until an operator explicitly
 discards that scan, so a transient or business failure is never silently lost.
@@ -187,7 +200,9 @@ accreditation replays first with its own `assignedAt` (the API bounds it: not in
 the future, not before the previous assignment, at most 72 h old) so the scan's
 timestamp is not "before the assignment". If the badge went to someone else the
 accreditation is refused (409) and the dependent scan is rejected too
-(`badge_owner_mismatch`) instead of crediting the real owner.
+(`badge_owner_mismatch`) instead of crediting the real owner. A repeat the
+operator confirms carries `expectedUserId` too, and so does every door scan
+registered from a person's page (H24).
 
 A scan is inserted in SQLite before any network
 request: `pending -> acknowledged` only after a 2xx response (including an

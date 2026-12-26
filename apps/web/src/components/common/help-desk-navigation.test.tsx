@@ -89,7 +89,6 @@ it("shows helping, own requests and the team as one row of views (H63-H66)", asy
   env.search = "";
   await act(async () => root.render(<HelpDeskSectionHeader />));
   expect(current()).toContain("helpDeskHelpers");
-  expect(queryByRole(container, "link", { name: "helpDeskInbox" })).toBeNull();
 });
 it("names the only request view plainly for someone who cannot help (H64)", async () => {
   env.caps = [CAPABILITIES.HELPDESK_REQUEST];

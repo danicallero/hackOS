@@ -83,7 +83,7 @@ const travelled = (drag: Drag, event: Point) =>
   Math.abs(event.clientX - drag.x) >= CLICK_SLOP_PX ||
   Math.abs(event.clientY - drag.y) >= CLICK_SLOP_PX;
 
-function usePublicEvent() {
+export function usePublicEvent() {
   const [event, setEvent] = useState<PublicEvent | null>(null);
   useEffect(() => {
     let live = true;
@@ -373,7 +373,7 @@ export function ScheduleCalendar({
         </p>
       )}
       {rowDays.length === 0 ? (
-        <EmptyState art="calendar" inline title={t("noScheduleItemsYet")} />
+        <EmptyState art="schedule" inline title={t("noScheduleItemsYet")} />
       ) : (
         <fieldset
           ref={pickUp.surface}

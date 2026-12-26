@@ -241,7 +241,7 @@ export function InvitationsScreen({
       held.hold({ ...selected, status: selected.source === "email" ? "expired" : "withdrawn" });
       setSelected(null);
       setConfirmingExpire(null);
-      reload();
+      void reload();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotWithdrawLink")), t("toastWithdrawInvite"));
     } finally {
@@ -261,6 +261,8 @@ export function InvitationsScreen({
       setResending(false);
     }
   }
+
+  const canWithdrawLink = !sponsorOnly || Boolean(selected?.token);
 
   const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
 
@@ -456,7 +458,7 @@ export function InvitationsScreen({
                   </DropdownMenuItem>
                 </MoreMenu>
               )}
-              {selected.source === "email" && selected.status === "active" && (
+              {selected.source === "email" && selected.status === "active" && selected.token && (
                 <Button
                   variant="outline"
                   disabled={resending}
@@ -477,7 +479,7 @@ export function InvitationsScreen({
                   {t("copyInviteLink")}
                 </Button>
               )}
-              {selected.source !== "email" && selected.status === "active" && (
+              {selected.source !== "email" && selected.status === "active" && canWithdrawLink && (
                 <Button variant="outline" onClick={() => setConfirmingExpire(rowKey(selected))}>
                   <ProhibitIcon aria-hidden="true" />
                   {withdrawLabel(selected, t)}

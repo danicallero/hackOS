@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
+import { ExpandableText } from "@/components/expandable-text";
 import { AvatarStack } from "@/components/help-desk/avatar-stack";
-import { MarkdownText } from "@/components/help-desk/markdown-text";
 
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("@/theme", () => ({
@@ -10,9 +10,9 @@ jest.mock("@/theme", () => ({
 }));
 
 it("renders bullets and drops markdown markers from the text (H64)", async () => {
-  await render(<MarkdownText text={"## Need\n**Stuck** on build\n- first\n* second"} />);
-  expect(screen.getByText(/Need/)).toBeTruthy();
-  expect(screen.getByText(/first/)).toBeTruthy();
+  await render(<ExpandableText markdown text={"## Need\n**Stuck** on build\n- first\n* second"} />);
+  expect(screen.getAllByText(/Need/)[0]).toBeTruthy();
+  expect(screen.getAllByText(/first/)[0]).toBeTruthy();
   expect(screen.queryByText(/\*\*/)).toBeNull();
   expect(screen.queryByText(/##/)).toBeNull();
 });
