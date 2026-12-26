@@ -145,8 +145,7 @@ topics and the shared read cache: [realtime and caching](./api/realtime.md).
 Background work uses two patterns. Repeatable BullMQ ticks drain durable
 Postgres tables such as `notification_outbox`, due confirmations, scheduled
 reveals, room queues, and schedule reminders. Event-driven BullMQ jobs carry
-explicit payloads for account-removal retries, data-subject requests, meal-scan
-batches, wallet sync, and queue participant invalidations. Each processor
+explicit payloads for account-removal retries, data-subject requests, wallet sync, and queue participant invalidations. Each processor
 defines its own idempotency/retry behavior; see
 [`background-workers.md`](./background-workers.md) for the complete map.
 
