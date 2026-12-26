@@ -31,7 +31,7 @@ The rest of this page describes what exists today.
 
 ## Campaign
 
-Table `campaigns` (migration `1009_campaigns.sql`).
+Table `campaigns` (migration `1030_campaigns.sql`).
 
 | Field | Rule |
 |---|---|
@@ -71,7 +71,7 @@ Request and response shapes are in `/documentation`.
 ## Permissions (H8)
 
 `campaigns:write` does not include `campaigns:read`; a role that edits
-campaigns needs both. The seeded Event Director and Media / Comms roles have
+campaigns needs both. The seeded Event Director and Hacker Experience roles have
 both. Neither capability approves or sends anything.
 
 ## Concurrency and retries
