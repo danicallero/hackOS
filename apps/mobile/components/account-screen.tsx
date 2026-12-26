@@ -405,7 +405,7 @@ export default function AccountScreen() {
               <>
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
-                  label={t("profileRsvpTitle")}
+                  label={t("onboardingStepRsvp")}
                   icon="calendar.badge.checkmark"
                   iconColor={colors.success}
                   onPress={() => router.push("/others/rsvps")}
@@ -492,7 +492,7 @@ export default function AccountScreen() {
           </Section>
 
           {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
-          <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
+          <Section title={t("sessionTitle")}>
             <ActionButton
               label={t("signOut")}
               icon="rectangle.portrait.and.arrow.right"

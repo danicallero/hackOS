@@ -611,7 +611,7 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText("No nuts")).toBeTruthy();
-    expect(screen.queryByText(/contact the organization/)).toBeNull();
+    expect(screen.queryByText(/tell the organization/)).toBeNull();
     await fireEvent.press(screen.getByLabelText("Change"));
     expect((await screen.findByLabelText("Dietary notes")).props.value).toBe("No nuts");
   });
@@ -626,7 +626,7 @@ describe("OnboardingJourneyScreen", () => {
     onlyOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText(/contact the organization/)).toBeTruthy();
+    expect(await screen.findByText(/tell the organization/)).toBeTruthy();
     expect(screen.queryByLabelText("Change")).toBeNull();
   });
 

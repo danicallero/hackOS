@@ -88,7 +88,7 @@ export function StandDetailScreen() {
     } catch (err) {
       setStand((current) => (current ? { ...current, scannable: previous } : current));
       void haptic("error");
-      showFailure(err, apiErrorText(err, t, t("standsScannableFailed")));
+      showFailure(err, apiErrorText(err, t, t("standCouldNotUpdateScannable")));
     } finally {
       setScanBusy(false);
     }
@@ -114,7 +114,7 @@ export function StandDetailScreen() {
       );
     } catch (err) {
       void haptic("error");
-      showFailure(err, apiErrorText(err, t, t("standsRemoveTagFailed")), () => void remove(tag));
+      showFailure(err, apiErrorText(err, t, t("standTagCouldNotRemove")), () => void remove(tag));
     } finally {
       setRemoving((current) => {
         const next = new Set(current);
@@ -128,7 +128,7 @@ export function StandDetailScreen() {
     alert(
       t("standsRemoveTagConfirm"),
       // Only a QR has a consequence beyond this screen: its printed copies.
-      tag.kind === "qr" ? t("standsRemoveQrDetail") : undefined,
+      tag.kind === "qr" ? t("standTagRemoveQrDesc") : undefined,
       [
         { text: t("cancel"), style: "cancel" },
         { text: t("remove"), style: "destructive", onPress: () => void remove(tag) },

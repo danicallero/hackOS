@@ -45,7 +45,7 @@ export function HelpCoverageScreen() {
               />
               <CoverageStat
                 icon="person.crop.circle.badge.checkmark"
-                label={t("helpInside")}
+                label={t("insideVenue")}
                 value={report.now.available}
               />
             </View>

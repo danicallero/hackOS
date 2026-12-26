@@ -137,7 +137,7 @@ export function HelpRequestList({
           <EmptyState
             icon="hand.raised"
             art="help"
-            title={t("helpNoRequests")}
+            title={t("helpDeskNoRequests")}
             action={own && onRequest ? { label: t("helpRequest"), onPress: onRequest } : undefined}
           />
         )
@@ -335,7 +335,7 @@ export function NewHelpRequestScreen() {
                 />
                 <Separator inset={space.lg} />
                 <FormField
-                  label={t("helpLocation")}
+                  label={t("helpDeskLocation")}
                   value={location}
                   onChange={setLocation}
                   maxLength={120}
@@ -365,7 +365,7 @@ export function NewHelpRequestScreen() {
                 <Section>
                   <SwitchRow
                     icon="building.2"
-                    label={t("helpPreferSponsor")}
+                    label={t("helpDeskPreferSponsor")}
                     value={preferSponsor && !!challenge}
                     disabled={busy || !challenge}
                     onChange={setPreferSponsor}

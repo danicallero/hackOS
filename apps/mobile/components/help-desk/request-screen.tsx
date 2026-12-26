@@ -170,7 +170,9 @@ export function HelpRequestScreen() {
         ...(request.queuePosition
           ? [{ label: t("helpPosition"), value: `#${request.queuePosition}`, numeric: true }]
           : []),
-        ...(request.preferSponsor ? [{ label: t("helpPreferSponsor"), value: t("yesLabel") }] : []),
+        ...(request.preferSponsor
+          ? [{ label: t("helpDeskPreferSponsor"), value: t("yesLabel") }]
+          : []),
         ...(request.topics.length
           ? [
               {

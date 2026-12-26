@@ -932,7 +932,7 @@ function ActivityStatistics({
           label: meal ? t("scannerExtraServings") : t("scannerExtraScans"),
           value: stats?.repeats ?? pending,
         },
-        { label: t("scannerInside"), value: inside ?? pending, divider: true },
+        { label: t("insideVenue"), value: inside ?? pending, divider: true },
       ]}
     />
   );

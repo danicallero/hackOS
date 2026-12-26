@@ -29,7 +29,7 @@ for (const width of [390, 1440]) {
       expect(await dialogElement?.evaluate((node) => node.scrollLeft)).toBe(0);
       const after = await triggerElement?.boundingBox();
       expect(after?.x).toBeCloseTo(before?.x ?? 0, 0);
-      if (label === "Trigger")
+      if (label === "Change")
         await page.screenshot({ path: info.outputPath("grant-rule-trigger.png") });
       expect(
         await option.evaluate((node) => {
@@ -44,12 +44,12 @@ for (const width of [390, 1440]) {
       await expect(trigger).toContainText(name);
       await expect(trigger).toBeFocused();
     }
-    await choose("Trigger type", "Domain event", true);
-    await choose("Trigger", "Sponsor linked to a company");
+    await choose("Applies when", "Something changes in a company", true);
+    await choose("Change", "Sponsor linked to a company");
     await choose("Action", "Revoke");
     await choose("Company", "Sponsor");
-    await choose("Trigger type", "Role assigned");
-    await choose("Source role", "Participant");
+    await choose("Applies when", "A role is assigned");
+    await choose("Assigned role", "Participant");
     await expect(dialog.getByRole("combobox", { name: "Company", exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("grant-rule-role.png") });
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();

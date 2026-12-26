@@ -65,7 +65,6 @@ function categoryChannels(category: NotificationCategory, channels: Notification
 const CATEGORY_HINT: Partial<Record<NotificationCategory, MessageKey>> = {
   queue: "notificationsQueueCallsHint",
   challenge: "notificationsChallengesHint",
-  "queue.staff": "notificationsQueueStaffHint",
 };
 
 function channelShort(channel: NotificationChannel, t: Translate) {

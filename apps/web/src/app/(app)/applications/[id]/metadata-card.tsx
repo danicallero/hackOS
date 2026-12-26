@@ -93,12 +93,7 @@ export function ApplicationDangerZone({ onDelete }: { onDelete: () => void }) {
   return (
     <PageSection prominent namedBy="index" title={t("dangerZone")}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h3 className="type-subheading text-foreground">{t("deleteApplicationForm")}</h3>
-          <p className="text-muted-foreground text-pretty text-sm">
-            {t("deleteApplicationFormDesc")}
-          </p>
-        </div>
+        <h3 className="type-subheading text-foreground min-w-0">{t("deleteApplicationForm")}</h3>
         <Button
           type="button"
           variant="outline"

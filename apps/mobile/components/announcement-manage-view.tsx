@@ -127,7 +127,7 @@ export function ManageAnnouncementsView() {
 
   function confirmDelete(item: AdminAnnouncement) {
     void haptic("warning");
-    alert(t("announcementDeleteConfirmTitle"), t("announcementDeleteConfirmMessage"), [
+    alert(t("announcementDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("announcementDelete"),

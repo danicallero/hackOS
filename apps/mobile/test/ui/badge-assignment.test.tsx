@@ -388,12 +388,9 @@ it("offers QR in the native iOS replacement dialog and retains the badge being r
   const alert = jest.spyOn(Alert, "alert");
   await renderMobile(<PersonOperationsScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "personReplaceBadge" }));
-  expect(alert).toHaveBeenCalledWith(
-    "personReplaceBadge",
-    "personReplaceBadgeMethod",
-    expect.any(Array),
-    { cancelable: true },
-  );
+  expect(alert).toHaveBeenCalledWith("personReplaceBadge", undefined, expect.any(Array), {
+    cancelable: true,
+  });
   const methods = alert.mock.calls[0][2];
   expect(methods?.map((method) => method.text)).toEqual([
     "personScanBadgeCode",

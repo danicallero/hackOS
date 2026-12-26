@@ -97,7 +97,7 @@ function HelperChallengePickerScreenBody() {
             )
           }
           exclusive={{
-            label: t("helpAlertsAll"),
+            label: t("helpDeskAlertAll"),
             selected: selected.length === 0,
             onPress: () => choose([]),
           }}

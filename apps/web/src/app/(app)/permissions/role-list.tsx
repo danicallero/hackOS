@@ -134,7 +134,7 @@ function RolePreview({
           {people.length > 0 ? (
             <AvatarStack people={people} label={t("membersTitle")} max={8} className="-my-1" />
           ) : (
-            t("noMembers")
+            t("noMembersYetPeriod")
           )}
         </Property>
         <Property label={t("eventAccessProperty")}>{yesNo(role.eventAccess)}</Property>
