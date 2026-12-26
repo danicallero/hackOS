@@ -4,6 +4,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { ApiError, apiFetch, getCurrentSessionCookie } from "./api";
 import { clearPersistedPhotos } from "./directory";
 import { getViewedEdition } from "./edition";
+import { clearImageTints } from "./image-tint";
 import {
   clearCachedValue,
   clearCachedValues,
@@ -98,6 +99,7 @@ export function useMe(enabled = true) {
       void clearCachedValues(`user:${previousMe.id}:`);
       clearPersistedPhotos();
       clearProfileSeeds();
+      clearImageTints();
     }
   }, []);
 
@@ -230,6 +232,7 @@ export function useMe(enabled = true) {
             void clearCachedValues(`user:${invalidatedMe.id}:`);
             clearPersistedPhotos();
             clearProfileSeeds();
+            clearImageTints();
           }
           return null;
         } else if (
