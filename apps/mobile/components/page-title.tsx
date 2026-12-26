@@ -72,6 +72,12 @@ const TITLE_KIND = {
   name: { ramp: "title1", style: type.title },
 } as const;
 
+/**
+ * H55: beside a list, how much lower the smaller name of what it opened starts, so it and the list's
+ * title stand on one line: San Francisco's ascent is 0.95 of its size.
+ */
+export const PANE_NAME_DROP = Math.round((type.largeTitle.fontSize - type.title.fontSize) * 0.95);
+
 const ITEM_GAP = { native: 14, drawn: space.sm };
 
 /**

@@ -569,6 +569,7 @@ export default function ScheduleScreen() {
                 label: t("scheduleAdd"),
                 accessibilityLabel: t("scheduleAdd"),
                 icon: { type: "sfSymbol" as const, name: "plus" as const },
+                variant: "prominent" as const,
                 onPress: () => setFormTarget("create"),
               },
             ]

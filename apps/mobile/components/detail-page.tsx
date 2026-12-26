@@ -184,6 +184,7 @@ export function DetailPage({
           // A pane has no back circle to stand clear of.
           column={pane ? column : undefined}
           solid={pane?.nativeBar}
+          besideList={Boolean(pane)}
           end={barEnd + (pane ? pane.paddingRight - pane.bleedRight : 0)}
           padded={padded}
           backdrop={backdrop}

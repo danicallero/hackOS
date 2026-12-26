@@ -117,8 +117,16 @@ jest.mock("@/lib/api", () => ({
 }));
 jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 let mockGlass = false;
+let mockNativePanes = false;
+jest.mock("@/components/pane-native-stack", () => ({
+  get NATIVE_PANE_STACK() {
+    return mockNativePanes;
+  },
+  PaneNativeStack: ({ children }: { children: unknown }) => children,
+}));
 afterEach(() => {
   mockGlass = false;
+  mockNativePanes = false;
 });
 jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => mockGlass,
@@ -1005,6 +1013,32 @@ it("gives the gallery the page title every tab has, with a soft scroll edge, not
   expect(screen.getByTestId("page-title")).toBeTruthy();
   expect(options.scrollEdgeEffects).toEqual({ top: "soft" });
   expect(screen.getByLabelText("projectChallenges")).toBeTruthy();
+});
+
+it("keeps the filter and the search over the list they act on, beside a project (H18, H55)", async () => {
+  settle({
+    "/api/public/projects?page=1&pageSize=20&search=": {
+      items: [project],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    },
+  });
+  mockGlass = true;
+  mockNativePanes = true;
+  const restore = windowWidth(1180);
+  await renderMobile(<ProjectGalleryScreen />);
+  await screen.findByText("Rover");
+  expect(screen.getByTestId("detail-pane")).toBeTruthy();
+  const sent = mockSetOptions.mock.calls.map(([options]) => options);
+  expect(sent).toContainEqual({ headerSearchBarOptions: undefined, headerShown: false });
+  const bar = sent.findLast((options) => options.unstable_headerRightItems);
+  expect(bar.headerSearchBarOptions).toBeTruthy();
+  expect(bar.unstable_headerRightItems()).toHaveLength(1);
+  // The pane's stack has nothing below it, so Back is the page's own.
+  await act(async () => bar.unstable_headerLeftItems()[0].onPress());
+  expect(mockBack).toHaveBeenCalledTimes(1);
+  await act(async () => restore());
 });
 
 it("hides gallery retry when the audience is denied (H18)", async () => {

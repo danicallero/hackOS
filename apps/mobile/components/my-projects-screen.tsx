@@ -212,20 +212,19 @@ export function MyProjectsScreen() {
           {
             icon: "photo.on.rectangle",
             label: t("gallery"),
-            separate: true,
             onPress: openGallery,
           },
           {
             icon: "list.number",
             label: t("projectQueue"),
-            separate: true,
             anchor: queueReveal.anchor,
             onPress: openQueue,
           },
+          canCreate && "gap",
           canCreate && {
             icon: "plus",
             label: t("createProject"),
-            separate: true,
+            prominent: true,
             onPress: openNew,
           },
         ]}

@@ -33,16 +33,16 @@ keeps the contact and the connection can stay on public event screens while they
 Contacts is a [`TitledPage`](./ui.md#page-titles): "Contacts" (`tabDiary`) stands in the
 row of the bar's buttons, and under them where it does not fit. On iOS 26 (`isRealLiquidGlassAvailable`) the bar is the transparent native one, with
 the system's scroll-edge effect. The native search
-(`headerSearchBarOptions`, `integratedButton` placement) and the favorites
-star, a native bar button (`star` / `star.fill`) drawn as the same
-circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
+(`headerSearchBarOptions`, `integratedButton` placement) and the filter button
+that Schedule and Gallery have, with Favorites in it, share a capsule on the right. "How Contacts works" (the tutorial) is the last row of the scan
+button's options menu. Before them stands a wallet button (`wallet.pass`) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
 badge, and each card's slide follows from its own index. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-the same page with drawn buttons: one circle each for the (?), the wallet, the star and the search, which
+the same page with drawn buttons: one circle each for the wallet, the filter and the search, which
 expands into the field. The bar holds the same buttons from the first frame, in
 both segments and with nobody saved: adding the search once the contacts load
-makes UIKit leave the list scrolled under the bar. Search and the star filter
+makes UIKit leave the list scrolled under the bar. Search and Favorites filter
 the segment on screen; Companies match by name and
 by the note on them.
 Below the title, the scroll content starts with the shared scan pill
@@ -71,8 +71,8 @@ siblings so they never also open it. A profile hidden after it was saved keeps
 only the menu (no star). The diary's header owns the status-bar area on both
 platforms; on Android the profile hides the status bar while it is in front.
 
-Contacts orders the actions Ticket, Favorites, Search from left to right,
-groups Favorites and Search together, and keeps the wallet/ticket button
+Contacts orders the actions Ticket, Filter, Search from left to right,
+groups Filter and Search together, and keeps the wallet/ticket button
 on a separate native background (`separateBackground`). Search is the native `integratedButton` search and toolbar actions stay mounted while searching. Legacy headers use the same
 grouping with their existing search field. People/Companies switching, saved
 contacts, favorites and wallet actions retain their existing behavior.

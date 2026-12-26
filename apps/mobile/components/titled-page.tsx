@@ -5,6 +5,7 @@ import {
   type RefObject,
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -193,6 +194,15 @@ export function TitledPage({
   const end = useEndReached(onEndReached);
   const refreshControl = usePullRefresh(onRefresh ?? nothing, undefined, inset ? 0 : top);
 
+  const goBack = useMemo(
+    () =>
+      back === undefined
+        ? undefined
+        : typeof back === "function"
+          ? back
+          : () => safeBack(router, back),
+    [back, router],
+  );
   useLayoutEffect(() => {
     navigation.setOptions(
       nativeBar
@@ -202,6 +212,20 @@ export function TitledPage({
             ...(nativePane
               ? {
                   headerBackButtonDisplayMode: "minimal",
+                  // The pane's own stack has nothing below it: Back leaves the route that holds it.
+                  ...(goBack
+                    ? {
+                        unstable_headerLeftItems: () => [
+                          {
+                            type: "button" as const,
+                            label: t("back"),
+                            accessibilityLabel: t("back"),
+                            icon: { type: "sfSymbol" as const, name: "chevron.left" as const },
+                            onPress: goBack,
+                          },
+                        ],
+                      }
+                    : null),
                   unstable_headerRightItems: () =>
                     withBarGaps([
                       ...paneItems,
@@ -241,6 +265,8 @@ export function TitledPage({
     toggleIcon,
     toggleLabel,
     toggleSearch,
+    goBack,
+    t,
   ]);
 
   const list: PageList = {
@@ -345,13 +371,7 @@ export function TitledPage({
             />
           ) : (
             <>
-              {back ? (
-                <LegacyBackButton
-                  onPress={typeof back === "function" ? back : () => safeBack(router, back)}
-                />
-              ) : (
-                <View />
-              )}
+              {goBack ? <LegacyBackButton onPress={goBack} /> : <View />}
               <DrawnHeaderActions
                 actions={[
                   ...actions,

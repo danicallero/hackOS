@@ -181,6 +181,16 @@ A target's place on screen is only true when it is read: a neighbour that arrive
 
 `HeaderActions` (`components/header-actions.tsx`) writes the buttons of a native header once, as data: `left` and `right` lists of buttons, menus, a screen's own `control` and `"gap"`. Where the system draws Liquid Glass they are native toolbar items; elsewhere each is a glass circle in the bar. A button may be `prominent`, `selected`, `disabled`, carry a `badge`, stand in its own circle (`separate`) and give its `anchor` to a hint or a card that opens from it. A side left out keeps the navigator's own back button. The X that closes a sheet is always on the left.
 
+Which buttons a bar holds follows Apple's [toolbar guidance](https://developer.apple.com/design/human-interface-guidelines/toolbars) (`test/bar-guidance.test.ts`):
+
+- At most three groups. Buttons that do related things share a capsule; `separate` is for one that does not belong with its neighbours.
+- One `prominent` button at most, for what the page is for: adding, asking, saving. A + is always prominent.
+- What narrows a list, favorites included, is a choice of the one filter button (`filter`), which takes the accent while it is on.
+- What people rarely need, such as how a page works, goes in a More menu (`ellipsis`), and a screen has only one: if the page already draws it, the bar adds none.
+- A button stands over what it acts on. Beside a detail, the list's filter and search are in the list's own bar (`PaneNativeStack` with `pane` and `paneItems`), never over the detail.
+- A symbol has no outline of its own (`questionmark`, not `questionmark.circle`): the capsule is its outline. Inside a menu either works.
+- A button with a text stands apart from the ones with a symbol.
+
 `pnpm lint` rejects `<Stack.Toolbar` anywhere else, except in the scanners, whose bar carries the state of the sync queue.
 
 ## Android parity with iOS chrome

@@ -516,6 +516,7 @@ export function DiaryScreen() {
         disabled={scanning || inputOpen}
         onNfc={() => setInput("nfc")}
         onAlternative={setInput}
+        help={{ label: t("diaryHowItWorks"), onPress: tutorial.show }}
       />
       <SegmentedControl
         label={t("diaryViews")}
@@ -599,7 +600,7 @@ export function DiaryScreen() {
       <WalletReveal
         wallet={wallet}
         initialPurpose="badge"
-        // The star and search capsule sit between the wallet item and the edge.
+        // The More and search capsule sit between the wallet item and the edge.
         toolbar={glassAvailable ? { edge: "right", trailing: 120 } : undefined}
       />
       <NfcReader
@@ -649,12 +650,6 @@ export function DiaryScreen() {
         onRefresh={refresh}
         actions={[
           {
-            icon: "questionmark.circle",
-            label: t("diaryHowItWorks"),
-            separate: true,
-            onPress: tutorial.show,
-          },
-          {
             icon: "wallet.pass",
             label: t("tabWallet"),
             separate: true,
@@ -662,11 +657,14 @@ export function DiaryScreen() {
             onPress: wallet.show,
           },
           {
-            icon: favouritesOnly ? "star.fill" : "star",
-            label: t("diaryShowFavourites"),
-            selected: favouritesOnly,
-            tint: favouritesOnly ? colors.warning : undefined,
-            onPress: toggleFavourites,
+            filter: {
+              accessibilityLabel: t("scheduleFilter"),
+              active: favouritesOnly,
+              items: [
+                { id: "favourites", label: t("diaryShowFavourites"), selected: favouritesOnly },
+              ],
+              onSelect: toggleFavourites,
+            },
           },
         ]}
         search={{

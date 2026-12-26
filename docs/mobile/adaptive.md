@@ -67,6 +67,9 @@ The Schedule, the Scanner and the project gallery are one `TwoPane` (`components
 keep clear. `TwoPane` draws the list, the hairline and the detail, or the placeholder while nothing
 is chosen; the list keeps its place in the tree at every width. A screen passes `nativeBars: false`
 where it has no native bar to give its panes (no Liquid Glass, iPad app on Mac).
+The list's title, Back, filter and search are in the list's bar, and the window's controls stand over the list
+only, so the detail's bar title starts on the line of its own content. While the detail scrolls, its bar
+is painted with its own wash and ends at the hairline.
 `scripts/check-patterns.mjs` rejects `listDetailLayout` in any other screen or component.
 
 #### Scanner list/detail
@@ -161,7 +164,8 @@ menu in the window's top corner. It is used only while the system reports a vert
 bar edge. Android, older systems and binaries without the module use the JS
 `VerticalTabBar` (symbol only, overflow circle underneath); the number of direct tabs
 follows the height left below the indicators (`routerTabBarVerticalBudget`).
-iPad and the iPad app on Mac keep bottom tabs as the window changes size. The
+iPad and the iPad app on Mac keep bottom tabs as the window changes size, and have no side column
+(`theme/fold-region.ts`), although a resized iPad window reports a bar edge. The
 Mac path ignores UIKit’s vertical-bar trait because it can promote the side-bar
 controller to a top tab bar that overlaps the screen header.
 Other iOS landscape windows at least 600 pt tall without a system column keep a 64 pt

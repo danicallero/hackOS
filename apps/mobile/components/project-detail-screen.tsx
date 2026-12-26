@@ -15,7 +15,7 @@ import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/componen
 import { DynamicForm } from "@/components/dynamic-form";
 import { EmptyArt } from "@/components/empty-art";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
-import { usePageTop } from "@/components/page-title";
+import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
@@ -119,7 +119,7 @@ export function ProjectDetailScreen({
       return () => clearInterval(timer);
     }, [gallery, refresh]),
   );
-  const pane = { top: usePageTop(), paddingRight: 0, bleedRight: 0 };
+  const pane = { top: usePageTop() + PANE_NAME_DROP, paddingRight: 0, bleedRight: 0 };
   // A refusal answers the same on every retry.
   const final = error !== null && !isTransientError(error);
   const notice = error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null;
@@ -210,7 +210,7 @@ export function ProjectReadView({
         pane={
           titleHeader
             ? {
-                top: pageTop,
+                top: pageTop + PANE_NAME_DROP,
                 paddingRight: side.right,
                 bleedRight: side.right,
               }

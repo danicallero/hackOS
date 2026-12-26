@@ -145,7 +145,12 @@ export function ManageAnnouncementsView() {
         onEndReached={list.onEndReached}
         back="/others/notification-settings"
         actions={[
-          { icon: "plus", label: t("announcementAdd"), onPress: () => setFormOpen("create") },
+          {
+            icon: "plus",
+            label: t("announcementAdd"),
+            prominent: true,
+            onPress: () => setFormOpen("create"),
+          },
         ]}
       >
         <StaleDataBanner updatedAt={staleSince} />

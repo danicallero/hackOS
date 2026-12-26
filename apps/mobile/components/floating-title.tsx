@@ -148,6 +148,7 @@ export function ScrollBarTitle({
   back = false,
   solid = false,
   announced = true,
+  besideList = false,
 }: {
   title?: string;
   subtitle?: string;
@@ -161,6 +162,8 @@ export function ScrollBarTitle({
   solid?: boolean;
   /** False while the page's own title is still the one a screen reader finds. */
   announced?: boolean;
+  /** The page is what a list opened, on its right: the window's leading edge is the list's. */
+  besideList?: boolean;
   backdrop: ReactNode;
   /** The wash that scrolls with the content, and the offset it scrolls by. */
   hero?: ReactNode;
@@ -179,8 +182,9 @@ export function ScrollBarTitle({
     padded ? NO_INSETS : side,
     barInColumn && !floatingBack,
   );
-  const bleed = padded ? side : NO_INSETS;
-  const windowControls = useWindowControlsRoom();
+  const bleed = padded ? { left: besideList ? 0 : side.left, right: side.right } : NO_INSETS;
+  const controlsRoom = useWindowControlsRoom();
+  const windowControls = besideList ? 0 : controlsRoom;
   const reduceMotion = useReducedMotion();
   const height = top + BAR_ROW_HEIGHT + space.xxl;
   const band = useAnimatedStyle(() => ({ opacity: progress.value }));
@@ -226,7 +230,7 @@ export function ScrollBarTitle({
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
-      ) : barInColumn ? (
+      ) : barInColumn || (besideList && backdrop) ? (
         <View
           pointerEvents="none"
           style={{
