@@ -102,7 +102,7 @@ describe("automatic calls respect the rest (H29, H30)", () => {
     for (const step of ["bring-in", "start", "complete"]) {
       expect((await post(`/api/queue/entries/${elsewhere}/${step}`)).statusCode).toBe(200);
     }
-    await sql(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [second.roomId]);
+    await sql(`UPDATE rooms SET is_paused = false WHERE id = $1`, [second.roomId]);
     await pump();
 
     expect(await statusOf(rested)).toBe("called");
@@ -191,13 +191,11 @@ describe("automatic calls respect the rest (H29, H30)", () => {
     const outNext = await enqueueRepo(second.challengeId, out, 2);
     await post(`/api/queue/entries/${outEntry}/disqualify`, { reason: "Repeated no-show" });
     await callNext(first.roomId);
-    await sql(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [first.roomId]);
+    await sql(`UPDATE rooms SET is_paused = true WHERE id = $1`, [first.roomId]);
     expect((await post(`/api/queue/entries/${absentEntry}/no-show`)).statusCode).toBe(200);
 
-    await sql(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [second.roomId]);
-    await sql(`UPDATE room_queue_groups SET max_in_waiting_area = 2 WHERE room_id = $1`, [
-      second.roomId,
-    ]);
+    await sql(`UPDATE rooms SET is_paused = false WHERE id = $1`, [second.roomId]);
+    await sql(`UPDATE rooms SET max_in_waiting_area = 2 WHERE id = $1`, [second.roomId]);
     await pump();
 
     expect(await statusOf(absentNext)).toBe("called");
@@ -365,8 +363,8 @@ describe("what each screen says (H38, H41)", () => {
     });
 
     // A full door: the team stays waiting whatever its rest, so only the warning is at stake.
-    await sql(`UPDATE room_queue_state SET is_paused = false WHERE room_id = $1`, [roomId]);
-    await sql(`UPDATE room_queue_groups SET max_in_waiting_area = 0 WHERE room_id = $1`, [roomId]);
+    await sql(`UPDATE rooms SET is_paused = false WHERE id = $1`, [roomId]);
+    await sql(`UPDATE rooms SET max_in_waiting_area = 0 WHERE id = $1`, [roomId]);
     await pump();
     expect((await getEntry(entryId)).precalled_at).toBeNull();
     await setRest(0);

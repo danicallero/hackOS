@@ -39,38 +39,29 @@ import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./orderi
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
 import { notRestingSql } from "./rest.js";
+import { lockRoom } from "./room-lock.js";
 import type { QueueEntryRow } from "./types.js";
-import { DEFAULT_WAITING_CAPACITY, ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
+import { DEFAULT_WAITING_CAPACITY, QUEUE_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
 // H29, H30
 
 async function lockRoomForCall(client: PoolClient, roomId: number) {
-  // Queue-group lock before the room-state lock, the order room assignment uses.
-  const { rows: servingRows } = await client.query<{ max_in_waiting_area: number }>(
-    `SELECT ${ROOM_WAITING_CAPACITY_SQL} AS max_in_waiting_area
-       FROM room_queue_groups rqg
-       JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-      WHERE rqg.room_id = $1
-      FOR SHARE OF qg, rqg`,
+  // Queue-group lock before the room lock, the order room assignment uses.
+  const { rows: serving } = await client.query<{ id: number; max_in_waiting_area: number }>(
+    `SELECT qg.id, ${QUEUE_WAITING_CAPACITY_SQL} AS max_in_waiting_area
+       FROM queue_groups qg
+      WHERE qg.id = (SELECT queue_group_id FROM rooms WHERE id = $1)
+      FOR SHARE`,
     [roomId],
   );
-  const stateRes = await client.query(
-    `SELECT * FROM room_queue_state WHERE room_id = $1 FOR UPDATE`,
-    [roomId],
-  );
-  if (stateRes.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
-  const roomRes = await client.query(
-    `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition()`,
-    [roomId],
-  );
-  const room = roomRes.rows[0];
-  if (!room) throw new NotFoundError("Room not found", { roomId });
+  const room = await lockRoom(client, roomId);
+  if (room.queue_group_id !== (serving[0]?.id ?? null)) {
+    throw new ConflictError("The room now serves another queue", { roomId });
+  }
   return {
-    state: {
-      ...stateRes.rows[0],
-      max_in_waiting_area: servingRows[0]?.max_in_waiting_area ?? DEFAULT_WAITING_CAPACITY,
-    },
-    room,
+    ...room,
+    max_in_waiting_area:
+      room.max_in_waiting_area ?? serving[0]?.max_in_waiting_area ?? DEFAULT_WAITING_CAPACITY,
   };
 }
 
@@ -95,8 +86,7 @@ async function callFixtureMarker(
 /** An automatic call is silently skipped where a manual one throws. */
 async function roomMayCall(
   client: PoolClient,
-  state: { is_paused: boolean; max_in_waiting_area: number },
-  roomId: number,
+  room: { id: number; is_paused: boolean; max_in_waiting_area: number },
   fixtureMarker: boolean,
   opts: { force?: boolean; automatic?: boolean },
 ): Promise<boolean> {
@@ -106,11 +96,11 @@ async function roomMayCall(
               AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
          FROM queue_settings WHERE id = 1`,
     );
-    // H29, H35, #544: re-checked under the room-state lock against a racing pause or window
+    // H29, H35, #544: re-checked under the room lock against a racing pause or window
     // close.
-    if (state.is_paused || !settingsRows[0]?.window_open) return false;
-  } else if (state.is_paused) {
-    throw new ConflictError("Room is paused", { roomId });
+    if (room.is_paused || !settingsRows[0]?.window_open) return false;
+  } else if (room.is_paused) {
+    throw new ConflictError("Room is paused", { roomId: room.id });
   }
   if (opts.force) return true;
   const { rows: countRows } = await client.query(
@@ -119,12 +109,12 @@ async function roomMayCall(
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
       WHERE qe.assigned_room_id = $1 AND qe.status = 'called'`,
-    [roomId, fixtureMarker],
+    [room.id, fixtureMarker],
   );
-  if (countRows[0].n >= state.max_in_waiting_area) {
+  if (countRows[0].n >= room.max_in_waiting_area) {
     throw new ConflictError("Waiting area is full", {
-      roomId,
-      maxInWaitingArea: state.max_in_waiting_area,
+      roomId: room.id,
+      maxInWaitingArea: room.max_in_waiting_area,
     });
   }
   return true;
@@ -241,9 +231,9 @@ export async function callNextForRoom(
 ): Promise<QueueEntryRow | null> {
   let publishCalled: (() => Promise<void>) | null = null;
   const entry = await withTransaction(async (client): Promise<QueueEntryRow | null> => {
-    const { state, room } = await lockRoomForCall(client, roomId);
+    const room = await lockRoomForCall(client, roomId);
     const fixtureMarker = await callFixtureMarker(client, actorId, roomId);
-    if (!(await roomMayCall(client, state, roomId, fixtureMarker, opts))) return null;
+    if (!(await roomMayCall(client, room, fixtureMarker, opts))) return null;
 
     // H46: every challenge of the served queue group.
     const challengeIds = await roomChallengeIds(client, roomId, fixtureMarker);

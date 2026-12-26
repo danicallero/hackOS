@@ -108,3 +108,17 @@ test("H8 rejects finding a default role by name", () => {
     assert.equal(check().status, 0);
   });
 });
+
+test("H29 rejects the tables that became columns of rooms, outside their migration", () => {
+  for (const table of ["room_queue_state", "room_enterprises", "room_queue_groups"]) {
+    fixture((write, check) => {
+      write("apps/api/test/rooms-one-row-migration.test.ts", `const sql = "FROM ${table}";`);
+      write("apps/api/src/fine.ts", "const constraint = 'rooms_queue_group_fkey';");
+      assert.equal(check().status, 0, table);
+      write("apps/api/src/new.ts", `const sql = "SELECT 1 FROM ${table}";`);
+      const result = check();
+      assert.equal(result.status, 1, table);
+      assert.match(result.stderr, /names the retired table/);
+    });
+  }
+});

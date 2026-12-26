@@ -1507,39 +1507,6 @@ Table roles {
   Note: 'H8: the authorization truth. is_visible marks a role eligible to be shown as a user\'s public role; is_protected is the enforced (not informational) lockout — every HTTP mutation route refuses a role with is_protected = true outright (role-authority.ts assertNotProtectedRole), regardless of the actor\'s own capabilities; it is never settable via POST/PATCH /api/roles, only by direct DB/CLI action (only system:superadmin carries it today, see scripts/grant-superadmin.mjs and create-superadmin.ts); is_seeded marks a role that came from a seed migration rather than being created by an admin.'
 }
 
-Table room_enterprises {
-  assigned_at "timestamp with time zone" [not null, default: `now()`]
-  assigned_by integer
-  enterprise_id integer [not null]
-  room_id integer [pk, not null]
-
-  Note: 'Unused: a copy of rooms.enterprise_id for the previous release.'
-}
-
-Table room_queue_groups {
-  assigned_at "timestamp with time zone" [not null, default: `now()`]
-  assigned_by integer
-  max_in_waiting_area integer [note: 'This room\'s own capacity while it serves this queue (H46); NULL uses the queue\'s.']
-  queue_group_id integer [not null]
-  room_id integer [unique, not null]
-
-  indexes {
-  (room_id, queue_group_id) [pk]
-  }
-
-  Note: 'Unused: a copy of rooms.queue_group_id for the previous release.'
-}
-
-Table room_queue_state {
-  is_paused boolean [not null, default: `true`]
-  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups and room_queue_groups.']
-  room_id integer [pk, not null]
-  started_at "timestamp with time zone"
-  updated_at "timestamp with time zone" [not null, default: `now()`]
-
-  Note: 'Unused: a copy of rooms.is_paused for the previous release.'
-}
-
 Table rooms {
   created_at "timestamp with time zone" [not null, default: `now()`]
   enterprise_assigned_at "timestamp with time zone"
@@ -1556,7 +1523,6 @@ Table rooms {
   queue_assigned_at "timestamp with time zone"
   queue_assigned_by integer
   queue_group_id integer [note: 'H46: the queue the room serves now, always one of its company.']
-  status text [not null, default: `'paused'::text`, note: 'H35: unused. is_paused says whether a room is paused; the API derives the status from it.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -2275,13 +2241,6 @@ Ref: role_grant_rules.enterprise_id > enterprises.id
 Ref: role_grant_rules.role_id > roles.id
 Ref: role_grant_rules.source_role_id > roles.id
 Ref: role_seed_defaults.role_id > roles.id
-Ref: room_enterprises.assigned_by > users.id
-Ref: room_enterprises.enterprise_id > enterprises.id
-Ref: room_enterprises.room_id > rooms.id
-Ref: room_queue_groups.assigned_by > users.id
-Ref: room_queue_groups.queue_group_id > queue_groups.id
-Ref: room_queue_groups.room_id > rooms.id
-Ref: room_queue_state.room_id > rooms.id
 Ref: rooms.enterprise_assigned_by > users.id
 Ref: rooms.enterprise_id > enterprises.id
 Ref: rooms.enterprise_id > queue_groups.enterprise_id

@@ -358,9 +358,13 @@ export async function scrubRelationships(
   await client.query(`UPDATE application_late_grants SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
-  await client.query(`UPDATE room_queue_groups SET assigned_by = NULL WHERE assigned_by = $1`, [
-    userId,
-  ]);
+  await client.query(
+    `UPDATE rooms
+        SET queue_assigned_by = NULLIF(queue_assigned_by, $1),
+            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1)
+      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by)`,
+    [userId],
+  );
   await client.query(`UPDATE queue_groups SET created_by = NULL WHERE created_by = $1`, [userId]);
   await client.query(`UPDATE queue_history SET actor_id = NULL WHERE actor_id = $1`, [userId]);
   await client.query(`UPDATE attempt_review_versions SET author_id = NULL WHERE author_id = $1`, [
@@ -385,9 +389,6 @@ export async function scrubRelationships(
     userId,
   ]);
   await client.query(`UPDATE challenge_winners SET set_by = NULL WHERE set_by = $1`, [userId]);
-  await client.query(`UPDATE room_enterprises SET assigned_by = NULL WHERE assigned_by = $1`, [
-    userId,
-  ]);
   // schedule_owners has a CHECK requiring either user_id or free_text_name.
   // A departing account cannot be replaced with its real name, so remove
   // ownership rows for that account and only detach authorship from rows that

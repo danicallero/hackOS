@@ -789,10 +789,10 @@ export async function notifyRoomQueueChanged(
   if (fixtureMarker === null) return;
   const { rows } = await client.query<{ challenge_id: number; queue_group_id: number }>(
     `SELECT qgc.challenge_id, qgc.queue_group_id
-       FROM room_queue_groups rqg
-       JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+       FROM rooms rm
+       JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
        JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $2
-      WHERE rqg.room_id = $1 ORDER BY qgc.challenge_id`,
+      WHERE rm.id = $1 ORDER BY qgc.challenge_id`,
     [roomId, fixtureMarker],
   );
   await Promise.all(

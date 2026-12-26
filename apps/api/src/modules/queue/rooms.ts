@@ -3,22 +3,22 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import { NotFoundError } from "../../runtime/errors.js";
 import { broadcastQueueEventWithMarker, queueRoomFixtureMarkers } from "./broadcast.js";
 import { assertQueueRoomScope } from "./fixture-scope.js";
 import { writeQueueHistories } from "./history.js";
 import { notifyRoomQueueChanged } from "./notify.js";
 import { placeGroupsOnTop } from "./ordering.js";
+import { lockRoom } from "./room-lock.js";
 import type { QueueEntryRow } from "./types.js";
 
-/** The caller holds the room-state locks and passes only rooms whose state changes. */
+/** The caller holds the room locks and passes only rooms whose state changes. */
 async function setPaused(
   client: Queryable,
   actorId: number,
   roomIds: number[],
   isPaused: boolean,
 ): Promise<void> {
-  await client.query(`UPDATE room_queue_state SET is_paused = $2 WHERE room_id = ANY($1::int[])`, [
+  await client.query(`UPDATE rooms SET is_paused = $2 WHERE id = ANY($1::int[])`, [
     roomIds,
     isPaused,
   ]);
@@ -126,13 +126,9 @@ async function announceRooms(
 
 async function switchRoom(roomId: number, actorId: number, isPaused: boolean): Promise<void> {
   const marker = await withTransaction(async (client) => {
-    const { rows } = await client.query<{ is_paused: boolean }>(
-      `SELECT is_paused FROM room_queue_state WHERE room_id = $1 FOR UPDATE`,
-      [roomId],
-    );
-    if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
+    const room = await lockRoom(client, roomId);
     const fixtureMarker = await assertQueueRoomScope(client, actorId, roomId);
-    if (rows[0].is_paused !== isPaused) {
+    if (room.is_paused !== isPaused) {
       await setPaused(client, actorId, [roomId], isPaused);
       if (isPaused) await returnDoorToQueue(client, actorId, [roomId], fixtureMarker);
     }
@@ -145,7 +141,7 @@ export const pauseRoom = (roomId: number, actorId: number) => switchRoom(roomId,
 export const resumeRoom = (roomId: number, actorId: number) => switchRoom(roomId, actorId, false);
 
 /**
- * H35: every room of the edition in one transaction. Locks queue groups, then room states, then
+ * H35: every room of the edition in one transaction. Locks queue groups, then rooms, then
  * entries (docs/background-workers.md), each in id order. Returns the rooms that changed.
  */
 export async function switchAllRooms(actorId: number, isPaused: boolean): Promise<number[]> {
@@ -154,16 +150,14 @@ export async function switchAllRooms(actorId: number, isPaused: boolean): Promis
     await client.query(
       `SELECT id FROM queue_groups WHERE event_key = current_edition() ORDER BY id FOR UPDATE`,
     );
-    const { rows } = await client.query<{ room_id: number }>(
-      `SELECT rqs.room_id
-         FROM room_queue_state rqs
-         JOIN rooms r ON r.id = rqs.room_id
-        WHERE r.event_key = current_edition() AND rqs.is_paused <> $1
-        ORDER BY rqs.room_id
-        FOR UPDATE OF rqs`,
+    const { rows } = await client.query<{ id: number }>(
+      `SELECT id FROM rooms
+        WHERE event_key = current_edition() AND is_paused <> $1
+        ORDER BY id
+        FOR NO KEY UPDATE`,
       [isPaused],
     );
-    const candidates = rows.map((row) => Number(row.room_id));
+    const candidates = rows.map((row) => row.id);
     const markers = await queueRoomFixtureMarkers(client, candidates);
     const changing = candidates.filter((id) => markers.get(id) === fixtureMarker);
     if (changing.length > 0) {

@@ -491,19 +491,11 @@ async function prepareFixture(options: Options): Promise<Fixture> {
       ]!;
     });
     await client.query(
-      `INSERT INTO room_queue_state (room_id, is_paused) SELECT unnest($1::int[]), false`,
-      [rooms],
-    );
-    await client.query(
-      `INSERT INTO room_enterprises (room_id, enterprise_id)
-       SELECT unnest($1::int[]), $2`,
-      [rooms, enterpriseId],
-    );
-    await client.query(
-      `INSERT INTO room_queue_groups (room_id, queue_group_id)
-       SELECT assignment.room_id, assignment.queue_group_id
-         FROM unnest($1::int[], $2::int[]) AS assignment(room_id, queue_group_id)`,
-      [rooms, roomQueueGroupIds],
+      `UPDATE rooms SET is_paused = false, enterprise_id = $2, enterprise_assigned_at = now(),
+              queue_group_id = assignment.queue_group_id, queue_assigned_at = now()
+         FROM unnest($1::int[], $3::int[]) AS assignment(room_id, queue_group_id)
+        WHERE rooms.id = assignment.room_id`,
+      [rooms, enterpriseId, roomQueueGroupIds],
     );
     await client.query(
       `UPDATE queue_settings
