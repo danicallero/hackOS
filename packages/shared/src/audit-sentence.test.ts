@@ -196,7 +196,20 @@ describe("audit sentences (H53)", () => {
     const row = { action: "update", before: { name: "A" }, after: { name: "A" } };
     expect(say(row, names)).toBe("Ana López editó el rol Volunteer sin cambiar nada");
     const hidden = { ...row, before: { notes: "[private]" }, after: { notes: "[private]" } };
-    expect(say({ ...hidden, changed_fields: ["notes"] }, names)).not.toContain("sin cambiar");
+    const role = "Ana López editó el rol Volunteer";
+    const changed = entry({ ...hidden, changed_fields: ["notes"] });
+    expect(say(changed, names)).toBe(`${role}: notas (contenido privado)`);
+    expect(auditShownChanges(changed).map(({ key, after }) => [key, after])).toEqual([
+      ["notes", "[private]"],
+    ]);
+    expect(say({ ...hidden, changed_fields: ["q_12"] }, names)).toBe(`${role}: contenido privado`);
+    const mixed = {
+      ...row,
+      before: { name: "A", isVisible: true, notes: "[private]" },
+      after: { name: "B", isVisible: false, notes: "[private]" },
+      changed_fields: ["name", "isVisible", "notes"],
+    };
+    expect(say(mixed, names)).toMatch(/: nombre y .+; notas \(contenido privado\)$/);
   });
 
   it("follows an edit with the value it changed, or the fields", () => {

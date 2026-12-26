@@ -298,7 +298,9 @@ export function auditChanges(row: AuditFacts): AuditChange[] {
   for (const name of new Set((row.changed_fields ?? []).map(auditFieldName))) {
     const field = name.replace(/I18n$/, "");
     if (!edit && (before.size > 0 || after.size > 0) && !isListed(row, name)) continue;
-    if (!isField(field) || shown.has(field) || before.has(field) || after.has(field)) continue;
+    if (!isField(field) || shown.has(field)) continue;
+    const sides = [before.get(field), after.get(field)].filter((side) => side !== undefined);
+    if (!sides.every((side) => isPrivateValue(side.value))) continue;
     if (field === "capabilities" || field === "steps") continue;
     shown.add(field);
     changes.push({
