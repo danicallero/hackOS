@@ -1,8 +1,12 @@
 import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  initialWindowMetrics,
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -43,6 +47,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import {
   type PersonSeed,
@@ -57,6 +62,7 @@ import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
@@ -102,11 +108,24 @@ type State =
   | { status: "error"; error: Error };
 
 /**
+ * `ProfilePage` hides Android's status bar and the top inset drops to 0 with it. The page keeps
+ * the bar's room, so its controls never touch the edge.
+ */
+export function PersonProfileScreen(props: ComponentProps<typeof PersonProfile>) {
+  const insets = useSafeAreaInsets();
+  const barRoom = process.env.EXPO_OS === "android" ? (initialWindowMetrics?.insets.top ?? 0) : 0;
+  return (
+    <SafeAreaInsetsContext.Provider value={{ ...insets, top: Math.max(insets.top, barRoom) }}>
+      <PersonProfile {...props} />
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
+/**
  * #934, #935: no Save here, people enter the diary only by a badge scan. The API answers 404 for
  * both a hidden and a forbidden profile.
  */
-
-export function PersonProfileScreen({
+function PersonProfile({
   source = "diary",
   preview,
 }: {
@@ -160,7 +179,7 @@ export function PersonProfileScreen({
     setLoadError(null);
     const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch((cause) => {
       if (request === requestId.current) {
-        setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+        setLoadError(toError(cause));
       }
       return null;
     });
@@ -172,7 +191,7 @@ export function PersonProfileScreen({
       apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${id}`).catch((cause) => {
         const refused = cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
         if (!refused && request === requestId.current) {
-          setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+          setLoadError(toError(cause));
         }
         return null;
       });
@@ -214,7 +233,7 @@ export function PersonProfileScreen({
             : { status: "missing" },
         );
       } else {
-        const error = cause instanceof Error ? cause : new Error(String(cause));
+        const error = toError(cause);
         setLoadError(error);
         setState((current) => (current.status === "ready" ? current : { status: "error", error }));
       }
@@ -265,8 +284,7 @@ export function PersonProfileScreen({
     void run(kind, async () => {
       const updated = await apiFetch<DiaryEntry>(`/api/me/diary/${entry.id}`, {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        ...jsonBody(body),
       });
       setEntry(updated);
       void haptic("selection");
@@ -338,7 +356,7 @@ export function PersonProfileScreen({
   }, [person]);
 
   const content = (
-    <View style={{ gap: space.lg, ...readable.content }}>
+    <View style={{ gap: space.xl, ...readable.content }}>
       {loadError && state.status === "ready" ? (
         <RequestFeedback error={loadError} onRetry={() => load()} />
       ) : null}
@@ -527,7 +545,14 @@ export function PersonProfileScreen({
 
           {person ? (
             <RevealView>
-              <View>
+              <View
+                style={{
+                  columnGap: space.xxl,
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                }}
+              >
                 {entry ? (
                   <QuietAction
                     label={t("diaryRemoveFromDiary")}

@@ -75,6 +75,7 @@ import {
 } from "@/lib/applications";
 import { openCompanionWindow, useCompanionWindowPreference } from "@/lib/companion-window";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { readLocal, writeLocal } from "@/lib/local-storage";
 import { useCan, useMe } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Intolerance, Language } from "@/lib/types";
@@ -216,6 +217,10 @@ export function ReviewModal({
   const lang = (me?.language ?? "es") as Language;
   const onChangedRef = useRef(onChanged);
   onChangedRef.current = onChanged;
+  // The reviewer can move to the next applicant while a save is on its way (H13).
+  const shownIdRef = useRef(response.id);
+  shownIdRef.current = response.id;
+  const stillShown = () => shownIdRef.current === response.id;
 
   const [staffNotes, setStaffNotes] = useState(response.staff_notes ?? "");
   const [savingNotes, setSavingNotes] = useState(false);
@@ -311,7 +316,7 @@ export function ReviewModal({
   }, [open]);
 
   useEffect(() => {
-    const savedSide = window.localStorage.getItem(FILE_VIEWER_SIDE_STORAGE_KEY);
+    const savedSide = readLocal(FILE_VIEWER_SIDE_STORAGE_KEY);
     if (savedSide === "left" || savedSide === "right") {
       // Read after mount to avoid a hydration mismatch.
       setFileViewerSide(savedSide);
@@ -378,13 +383,13 @@ export function ReviewModal({
   }, [response.id, me?.id, canReview]);
 
   function updateModalStatus(status: ResponseRow["status"]) {
-    setModalStatus(status);
+    if (stillShown()) setModalStatus(status);
     onDecisionStatusChange?.(status);
   }
 
   function changeFileViewerSide(side: FileViewerSide) {
     setFileViewerSide(side);
-    window.localStorage.setItem(FILE_VIEWER_SIDE_STORAGE_KEY, side);
+    writeLocal(FILE_VIEWER_SIDE_STORAGE_KEY, side);
   }
 
   // The popup autosaves on its own; this tab only mirrors it, so the two never PUT the same row.
@@ -464,12 +469,12 @@ export function ReviewModal({
     try {
       await api.put(`/api/responses/${response.id}`, { responses: editValues });
       await onChanged();
-      setEditing(false);
+      if (stillShown()) setEditing(false);
       toast.success(t("answersUpdated"), { compactTitle: t("saveAnswers") });
     } catch (err) {
       const nextErrors = fieldErrorsFromApi(err, t, answerFields, lang);
-      setEditErrors(nextErrors);
-      const firstInvalid = answerFields.find((field) => nextErrors[field.key]);
+      if (stillShown()) setEditErrors(nextErrors);
+      const firstInvalid = stillShown() && answerFields.find((field) => nextErrors[field.key]);
       if (firstInvalid) {
         requestAnimationFrame(() => {
           document.getElementById(templateFieldId(firstInvalid.key, applicationId))?.focus();
@@ -501,12 +506,12 @@ export function ReviewModal({
       await fn();
       if (options.nextStatus) {
         updateModalStatus(options.nextStatus);
-        setReturnOnSend(options.nextReturnOnSend ?? false);
+        if (stillShown()) setReturnOnSend(options.nextReturnOnSend ?? false);
       }
       if (options.refresh !== false) await onChanged();
       if (options.notify) options.notify();
       else toast.success(label, { compactTitle: t("toastDecisions") });
-      return true;
+      return stillShown();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailed")), t("toastDecisions"));
       return false;
@@ -535,7 +540,7 @@ export function ReviewModal({
     try {
       const reason = value.trim() || null;
       await api.patch(`/api/responses/${response.id}/rejection-reason`, { reason });
-      setRejectionReason(reason);
+      if (stillShown()) setRejectionReason(reason);
       await onChanged();
       toast.success(t("rejectionReasonSaved"), { compactTitle: t("toastDecisions") });
     } catch (err) {
@@ -997,6 +1002,7 @@ export function ReviewModal({
               {(st === "rejected_internal" || st === "rejected") &&
                 (rejectionReason || (canDecide && st === "rejected_internal")) && (
                   <RejectionReasonCard
+                    key={response.id}
                     reason={rejectionReason ?? ""}
                     editable={canDecide && st === "rejected_internal"}
                     language={response.user_language}

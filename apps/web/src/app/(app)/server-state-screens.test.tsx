@@ -8,16 +8,20 @@ import { api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import type { UserDetail } from "@/lib/types";
 import { RequestForm } from "./help-desk/requests/request-form";
+import { CompanyCollection } from "./people/company-collection";
 import { GrantRulesPanel } from "./permissions/grant-rules-panel";
 import { ProjectFormSection } from "./projects/settings/project-form-section";
 import { EventConfigProvider } from "./settings/event/event-config-context";
+import { NotificationsTab } from "./settings/event/notifications-tab";
 import { WalletRuntimeEditor } from "./settings/event/wallet-runtime-editor";
 import { ShirtSizesManager } from "./settings/libraries/shirt-sizes-manager";
+import { ActiveDevices } from "./settings/profile/active-devices";
 import { DangerZone } from "./settings/profile/danger-zone";
 import { PermissionsTab } from "./users/[id]/permissions-tab";
 import { PresenceSection } from "./users/[id]/presence-tab";
 import { ProfileHeader } from "./users/[id]/profile-header";
 import { QrTab } from "./users/[id]/qr-tab";
+import { RsvpSection } from "./users/[id]/rsvp-section";
 import { InvitationsScreen } from "./users/invitations-tab";
 import ReviewAccountsPage from "./users/review-accounts/page";
 
@@ -100,6 +104,28 @@ beforeEach(() => {
         return { topics: [] };
       case "/api/helpdesk/challenges":
         return { challenges: [] };
+      case "/api/users/2/rsvps":
+        return { items: [] };
+      case "/api/me/diary/sponsors":
+        return { total: 0, collected: 0, items: [] };
+      case "/api/notifications/automation":
+        return { scheduleRemindersEnabled: true, scheduleReminderLeadMinutes: 15 };
+      case "/api/live-activities/settings": {
+        const timing = { value: 60, default: 60, custom: false };
+        return {
+          maxConcurrent: 2,
+          leadMinutes: 15,
+          defaultLeadMinutes: 15,
+          timings: {
+            deadlineLead: timing,
+            deadlineClosing: timing,
+            accreditationLead: timing,
+            accreditationTail: timing,
+          },
+          roles: [],
+          kinds: [],
+        };
+      }
       case "/api/admin/review-fixtures":
         return { generation: 1, accounts: [] };
       default:
@@ -148,6 +174,14 @@ describe("settled requests across screen remounts (#1503)", () => {
       ),
       ["/api/event/wallet"],
     ],
+    ["active devices", () => <ActiveDevices />, ["/api/auth/list-sessions"]],
+    [
+      "event notifications",
+      () => <NotificationsTab onDirtyChange={noop} />,
+      ["/api/notifications/automation", "/api/live-activities/settings"],
+    ],
+    ["staff attendance answers", () => <RsvpSection userId={2} />, ["/api/users/2/rsvps"]],
+    ["company collection", () => <CompanyCollection />, ["/api/me/diary/sponsors"]],
     ["profile removal", () => <DangerZone />, ["/api/me/removal-eligibility"]],
     [
       "staff removal",

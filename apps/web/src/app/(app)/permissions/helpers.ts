@@ -151,3 +151,14 @@ export function userDisplayName(
   const full = [user.name, user.surname].filter(Boolean).join(" ").trim();
   return full || user.email || t("userNumberFallback", { id: user.id });
 }
+
+/** For an `AvatarStack`; someone missing from the directory is told by number. */
+export function rolePerson(id: number, users: Map<number, UserListItem>, t: Translate) {
+  const user = users.get(id);
+  return {
+    key: id,
+    userId: id,
+    name: user ? userDisplayName(user, t) : t("userNumberFallback", { id }),
+    image: user?.image ?? null,
+  };
+}

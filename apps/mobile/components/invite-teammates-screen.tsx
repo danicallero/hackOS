@@ -13,10 +13,12 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
+import { apiMutation } from "@/lib/api-mutation";
 import type { DiaryEntry, DiaryPerson } from "@/lib/diary";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { type NativeProject, projectMutation } from "@/lib/projects";
+import type { NativeProject } from "@/lib/projects";
+import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
@@ -110,13 +112,12 @@ export function InviteTeammatesScreen() {
     const failed: Recipient[] = [];
     for (const item of pending) {
       try {
-        await projectMutation(
+        await apiMutation(
           `/api/me/projects/${id}/invites`,
-          "POST",
           item.contact ? { userId: item.contact.userId } : { email: item.email },
         );
       } catch (cause) {
-        failed.push({ ...item, error: cause as Error });
+        failed.push({ ...item, error: toError(cause) });
       }
     }
     setBusy(false);

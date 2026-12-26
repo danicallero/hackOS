@@ -36,19 +36,26 @@ export function createPersistedPrefs<T extends object>({
       } catch (error) {
         console.warn("Could not read saved preferences", error);
       }
-      for (const listener of listeners) listener();
+      announce();
     })();
     return hydration;
   }
 
+  function announce() {
+    for (const listener of listeners) listener();
+  }
+
+  /** Every screen that shows these choices follows, not only the one that changed them. */
   function write(patch: Partial<T>) {
     session = { ...read(), ...patch };
     persist();
+    announce();
   }
 
   function reset() {
     session = null;
     persist();
+    announce();
   }
 
   /** Signing out forgets the device's choices, like the other per-person hints. */
@@ -70,10 +77,7 @@ export function createPersistedPrefs<T extends object>({
     }, []);
     return {
       prefs: read(),
-      update: (patch: Partial<T>) => {
-        write(patch);
-        refresh();
-      },
+      update: write,
     };
   }
 

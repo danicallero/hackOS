@@ -42,7 +42,10 @@ defines. Code: `apps/api/src/modules/sponsors/sponsor-*.ts`, web
   which replaces the edition limit for that company; null goes back to it. Lowering it keeps existing claims.
   Staff edit both in one side panel from the programme's ⋯ menu, saved together.
 - Staff can assign or reassign a slot without consuming or respecting the company cap, optionally placing an existing activity belonging to the selected company. Reassignment releases the previous activity to its owner.
-- `sponsor_activity_versions` stores a snapshot after every change (H74).
+- Every change is in the audit log (H53): creating, editing, translating and
+  deleting an activity under `sponsor_activity`; placing and releasing it under
+  the schedule item, with the activity's id. There is no version history to
+  restore from.
 
 - An activity can carry its slot: `scheduleId` on create claims and places in
   one transaction, and on edit swaps the slot it had for the new one. A swap

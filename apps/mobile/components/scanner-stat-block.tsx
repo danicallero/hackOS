@@ -41,7 +41,6 @@ export function ScannerStatBlock({
         flexDirection: row ? "row" : "column",
         gap: compact ? 12 : row ? 16 : 24,
         paddingBottom: compact ? 8 : 24,
-        paddingTop: compact ? 8 : 20,
       }}
     >
       <View style={{ ...rowShare(row), gap: 4 }}>

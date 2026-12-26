@@ -6,13 +6,9 @@
 `queue:operate`, `queue:admin`, and `*`. It loads the room views of
 every room the caller may list in one request (`GET /api/queue/rooms/views`). Each card keeps the
 presenting team, teams called to the door, and the first waiting team easy
-to scan. `operations/_layout.tsx` and `others/operations/_layout.tsx` wrap
-it in its own `Stack` so it can use the same native
-`headerLargeTitle`/`headerSearchBarOptions` search bar as
-`people-directory-screen.tsx`; both use iOS 26's `integratedButton`
-placement with toolbar integration disabled, so the inactive search control
-stays a compact native button in the header on regular-width iPads instead of
-moving into the custom bottom bar or expanding into a full trailing field. Queue
+to scan. It is a [`TitledPage`](./ui.md#page-titles) whose room cards add columns
+(`grid`). `operations/_layout.tsx` and `others/operations/_layout.tsx` wrap
+it in its own `Stack`, which gives it the native bar with iOS 26's integrated search button. Queue
 operations also pairs that search action with the same native filter pattern
 as People Finder, offering all, live, and paused rooms.
 

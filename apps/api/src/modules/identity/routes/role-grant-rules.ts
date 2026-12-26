@@ -111,7 +111,10 @@ async function assertEnterpriseExists(
   enterpriseId: number | null | undefined,
 ): Promise<void> {
   if (enterpriseId == null) return;
-  const { rows } = await client.query(`SELECT 1 FROM enterprises WHERE id = $1`, [enterpriseId]);
+  const { rows } = await client.query(
+    `SELECT 1 FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
+    [enterpriseId],
+  );
   if (!rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
@@ -316,7 +319,9 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
         const roleId = req.body.roleId ?? before.roleId;
         if (roleId !== before.roleId) await assertActorCanConfigureRule(client, actorId, roleId);
         const enterpriseId = patched(req.body, "enterpriseId", before.enterpriseId);
-        await assertEnterpriseExists(client, enterpriseId);
+        // A rule left from another edition can still be switched off.
+        if (enterpriseId !== before.enterpriseId)
+          await assertEnterpriseExists(client, enterpriseId);
 
         const { triggerEvent, sourceRoleId } = mergeTriggerPatch(req.body, before, enterpriseId);
         if (sourceRoleId !== null) {

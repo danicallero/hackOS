@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { Dimensions } from "react-native";
+import { Dimensions, Platform } from "react-native";
 import FoldRegion, { type DivisionRegion, type FoldRegionPose } from "@/modules/fold-region";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
 
@@ -22,10 +22,18 @@ let pose: Pose = { region: null, barEdge: null, occlusion: null };
 let revision = 0;
 let stopWatching: (() => void) | null = null;
 
+/**
+ * H55: an iPad window that is half the display or resized reports a vertical bar edge, but its bars
+ * stay along the top and the bottom. On a Mac they do too.
+ */
+function hasSideColumn(): boolean {
+  return !(Platform.OS === "ios" && Platform.isPad) && !isIPadAppOnMac();
+}
+
 function normalizedPose(next: FoldRegionPose): Pose {
   return {
     region: next.region ?? null,
-    barEdge: isIPadAppOnMac() ? null : (next.barEdge ?? null),
+    barEdge: hasSideColumn() ? (next.barEdge ?? null) : null,
     occlusion: next.occlusion ?? null,
   };
 }

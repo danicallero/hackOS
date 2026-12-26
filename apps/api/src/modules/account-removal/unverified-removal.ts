@@ -64,8 +64,7 @@ async function resolveTarget(token: string): Promise<RemovalTarget> {
         AND t.type = 'unverified_account_removal'
         AND t.used_at IS NULL
         AND t.expires_at > now()
-        AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
     [token],
   );
   const row = rows[0];

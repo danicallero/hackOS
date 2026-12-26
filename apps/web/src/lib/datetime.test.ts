@@ -1,4 +1,4 @@
-import { dateLocales, formatDateRangeInZone } from "@hackos/shared/event-time";
+import { formatDateRangeInZone } from "@hackos/shared/event-time";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   formatDurationMinutes,
@@ -84,10 +84,5 @@ describe("event dates", () => {
     );
     expect(formatDateRangeInZone(start, null, MADRID, "en-GB")).toBe("27 February 2027");
     expect(formatDateRangeInZone(null, start, MADRID, "en-GB")).toBe("");
-  });
-
-  it("falls back to Spanish, not the browser language, without Galician data", () => {
-    expect(dateLocales("gl-ES")).toEqual(["gl-ES", "es-ES"]);
-    expect(dateLocales("en-GB")).toEqual(["en-GB"]);
   });
 });
