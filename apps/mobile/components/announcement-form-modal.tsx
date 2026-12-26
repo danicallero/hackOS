@@ -261,7 +261,8 @@ export function AnnouncementFormModal({
         written.gl !== (before.translations.gl?.[key] ?? "") ||
         written.en !== (before.translations.en?.[key] ?? ""),
     );
-    if (translateAvailable && isWritten && reviewTexts.some(lacksTranslation)) setOffering(true);
+    if (translateAvailable && isWritten && reviewTexts.some((text) => lacksTranslation(text)))
+      setOffering(true);
     else void send(input);
   }
 
