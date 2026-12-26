@@ -6,8 +6,12 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { SortableArea } from "@/components/common/sortable-area";
+import { useServerResource } from "@/hooks/use-server-resource";
+import { api } from "@/lib/api";
+import { roleSummary } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
-import type { RoleSummary } from "@/lib/types";
+import { grantRulesKey } from "@/lib/permissions-resources";
+import type { RoleGrantRule, RoleSummary } from "@/lib/types";
 
 /** H8: protected roles are pinned on top and never move. */
 export function RoleList({
@@ -18,6 +22,15 @@ export function RoleList({
   onReorder: (roleId: number, newPosition: number) => void;
 }) {
   const { t } = useLocale();
+  // A failed read only leaves out the "also gives" line; the Rules view reports it.
+  const { data: rules } = useServerResource(grantRulesKey(), (signal) =>
+    api.get<RoleGrantRule[]>("/api/role-grant-rules", { signal }),
+  );
+  const alsoGives = (roleId: number) =>
+    (rules ?? [])
+      .filter((r) => r.sourceRoleId === roleId && r.enabled && r.action === "grant")
+      .filter((r) => r.enterpriseId === null)
+      .map((r) => r.roleName);
   const protectedRoles = useMemo(() => roles.filter((r) => r.isProtected), [roles]);
   const sortable = useMemo(
     () => [...roles].filter((r) => !r.isProtected).sort((a, b) => b.position - a.position),
@@ -40,11 +53,12 @@ export function RoleList({
     <div className="divide-border divide-y">
       <div className="list-row text-muted-foreground flex h-8 items-center gap-1 type-label">
         <span className="w-8 shrink-0" />
-        <span className="w-80 min-w-0 shrink">{t("name")}</span>
+        <span className="min-w-0 flex-1 md:w-56 md:flex-none">{t("name")}</span>
+        <span className="hidden min-w-0 flex-1 md:block">{t("roleCanDoLabel")}</span>
         <span className="w-20 shrink-0 text-right">{t("membersTitle")}</span>
       </div>
       {protectedRoles.map((role) => (
-        <RoleRow key={role.id} role={role} locked />
+        <RoleRow key={role.id} role={role} alsoGives={alsoGives(role.id)} locked />
       ))}
       <SortableArea onDragEnd={handleDragEnd}>
         <SortableContext
@@ -56,6 +70,7 @@ export function RoleList({
               {({ attributes, listeners }) => (
                 <RoleRow
                   role={role}
+                  alsoGives={alsoGives(role.id)}
                   dragHandle={
                     <DragHandle
                       attributes={attributes}
@@ -75,10 +90,12 @@ export function RoleList({
 
 function RoleRow({
   role,
+  alsoGives,
   dragHandle,
   locked,
 }: {
   role: RoleSummary;
+  alsoGives: string[];
   dragHandle?: React.ReactNode;
   locked?: boolean;
 }) {
@@ -88,11 +105,19 @@ function RoleRow({
       <span className="flex w-8 shrink-0 justify-center">{dragHandle}</span>
       <Link
         href={`/permissions/${role.id}`}
-        className="row-target flex min-h-10 min-w-0 flex-1 items-center gap-1"
+        className="row-target flex min-h-10 min-w-0 flex-1 items-center gap-1 py-2"
       >
-        <span className="flex w-80 min-w-0 shrink items-center gap-2">
-          <span className="type-label wrap-anywhere">{role.name}</span>
-          {locked && <span className="shrink-0 type-meta">{t("systemRoleBadge")}</span>}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-1">
+          <span className="flex items-center gap-2 md:w-56 md:shrink-0">
+            <span className="type-label wrap-anywhere">{role.name}</span>
+            {locked && <span className="shrink-0 type-meta">{t("systemRoleBadge")}</span>}
+          </span>
+          <span className="min-w-0 flex-1 type-meta text-pretty">
+            {roleSummary(role.capabilities, t)}
+            {alsoGives.length > 0 && (
+              <span className="block">{t("roleAlsoGives", { roles: alsoGives.join(", ") })}</span>
+            )}
+          </span>
         </span>
         <span className="text-muted-foreground w-20 shrink-0 text-right text-sm tabular-nums">
           {role.memberIds.length}

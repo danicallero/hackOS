@@ -102,6 +102,9 @@ function randomRolePosition(): number {
   return 1_000_000 + Math.floor(Math.random() * 1_000_000_000);
 }
 
+type SeedKey = "mentor" | "participant" | "sponsor";
+const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
+
 export async function createRole(
   capabilities: string[] = [],
   overrides: Partial<{
@@ -110,19 +113,21 @@ export async function createRole(
     eventAccess: boolean;
     isProtected: boolean;
     isSeeded: boolean;
+    seedKey: SeedKey;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `test-role-${crypto.randomUUID()}`;
   const { rows } = await pool.query(
-    `INSERT INTO roles (name, position, is_visible, event_access, is_protected, is_seeded)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    `INSERT INTO roles (name, position, is_visible, event_access, is_protected, is_seeded, seed_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [
       name,
       randomRolePosition(),
       overrides.isVisible ?? true,
       overrides.eventAccess ?? true,
       overrides.isProtected ?? false,
-      overrides.isSeeded ?? false,
+      overrides.isSeeded ?? overrides.seedKey !== undefined,
+      overrides.seedKey ?? null,
     ],
   );
   const roleId = rows[0].id;
@@ -162,21 +167,18 @@ export async function assignRole(
   );
 }
 
-const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
-
 /**
- * H8: assignAttendeeRole and review fixtures look these roles up by name and fail if truncateAll
+ * H8: assignAttendeeRole and review fixtures look these roles up by seed key and fail if truncateAll
  * left none.
  */
 export async function seedAttendeeRoles(): Promise<void> {
   for (const category of ["mentor", "participant"] as const) {
-    const roleName = ATTENDEE_ROLE_NAMES[category];
     const { rows } = await pool.query(
-      `SELECT 1 FROM roles WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL LIMIT 1`,
-      [roleName],
+      `SELECT 1 FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
+      [category],
     );
     if (rows.length === 0) {
-      await createRole([], { name: roleName, isSeeded: true });
+      await createRole([], { name: ATTENDEE_ROLE_NAMES[category], seedKey: category });
     }
   }
 }
@@ -188,8 +190,8 @@ export async function grantAttendeeRole(
 ): Promise<void> {
   await seedAttendeeRoles();
   const { rows } = await pool.query(
-    `SELECT id FROM roles WHERE name = $1 AND is_seeded = true AND deleted_at IS NULL LIMIT 1`,
-    [ATTENDEE_ROLE_NAMES[category]],
+    `SELECT id FROM roles WHERE seed_key = $1 AND deleted_at IS NULL`,
+    [category],
   );
   await assignRole(userId, rows[0].id, assignedBy);
 }

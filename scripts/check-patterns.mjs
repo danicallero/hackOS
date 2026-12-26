@@ -1464,6 +1464,15 @@ for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/li
     for (const match of source.matchAll(/["']content-type["']:\s*["']application\/json["']/gi))
       violations.push(`${at(match.index)}: own JSON request (use apiMutation or jsonBody)`);
   }
+// H8: admins rename the default roles, so the API finds them by `seed_key`.
+for (const root of ["apps/api/src", "apps/api/scripts"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.(?:ts|mjs)$/.test(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/\bname = '(?:Mentor|Participant|Hacker|Sponsor|Organizer|Volunteer)'/.test(line))
+        violations.push(`${file}:${index + 1}: default role looked up by name (use seed_key)`);
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

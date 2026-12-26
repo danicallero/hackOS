@@ -1404,7 +1404,6 @@ describe("H8 default seeded role set", () => {
       "Event Director": eventDirectorCaps,
       Organizer: [
         CAPABILITIES.USERS_READ,
-        CAPABILITIES.APPLICATIONS_REVIEW,
         CAPABILITIES.PROJECTS_READ,
         CAPABILITIES.ACCREDIT_SCAN,
         CAPABILITIES.PRESENCE_SCAN,
@@ -1413,20 +1412,33 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.HELPDESK_OFFER,
         CAPABILITIES.HELPDESK_COVERAGE,
       ],
-      "Day Staff": [
+      Volunteer: [
         CAPABILITIES.ACCREDIT_SCAN,
         CAPABILITIES.PRESENCE_SCAN,
         CAPABILITIES.ACTIVITY_SCAN,
-        CAPABILITIES.LOGISTICS_STATS,
         CAPABILITIES.HELPDESK_OFFER,
       ],
-      "Applications Team": [CAPABILITIES.APPLICATIONS_MANAGE, CAPABILITIES.APPLICATIONS_REVIEW],
+      "Applications Team": [CAPABILITIES.APPLICATIONS_REVIEW],
       "Applications Lead": [
+        CAPABILITIES.APPLICATIONS_MANAGE,
+        CAPABILITIES.APPLICATIONS_REVIEW,
         CAPABILITIES.APPLICATIONS_DECIDE,
         CAPABILITIES.APPLICATIONS_EDIT_RESPONSE,
-        CAPABILITIES.STATISTICS_MANAGE,
       ],
-      "Operations Team": [
+      "Judging Team": [
+        CAPABILITIES.PROJECTS_READ,
+        CAPABILITIES.QUEUE_OPERATE,
+        CAPABILITIES.JUDGE_PANEL,
+      ],
+      "Judging Coordinator": [
+        CAPABILITIES.PROJECTS_READ,
+        CAPABILITIES.PROJECTS_EDIT,
+        CAPABILITIES.QUEUE_OPERATE,
+        CAPABILITIES.QUEUE_ADMIN,
+        CAPABILITIES.JUDGE_PANEL,
+        CAPABILITIES.JUDGING_EXPORT,
+      ],
+      "Logistics Team": [
         CAPABILITIES.ACCREDIT_SCAN,
         CAPABILITIES.PRESENCE_SCAN,
         CAPABILITIES.ACTIVITY_SCAN,
@@ -1438,32 +1450,16 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.PRESENCE_MANAGE,
       ],
       "Hacker Experience": [
-        CAPABILITIES.PROJECTS_READ,
-        CAPABILITIES.ACTIVITY_SCAN,
-        CAPABILITIES.SCHEDULE_MANAGE,
-        CAPABILITIES.TV_CONTROL,
-        CAPABILITIES.CHALLENGES_MANAGE,
-      ],
-      "Sponsors Team": [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE],
-      "Judging Team": [
-        CAPABILITIES.PROJECTS_READ,
-        CAPABILITIES.PROJECTS_EDIT,
-        CAPABILITIES.QUEUE_OPERATE,
-        CAPABILITIES.JUDGE_PANEL,
-      ],
-      "Judging Coordinator": [CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.JUDGING_EXPORT],
-      "Media / Comms": [
         CAPABILITIES.SCHEDULE_MANAGE,
         CAPABILITIES.ANNOUNCEMENTS_MANAGE,
         CAPABILITIES.TV_CONTROL,
+        CAPABILITIES.HELPDESK_COVERAGE,
+        CAPABILITIES.HELPDESK_MANAGE,
       ],
-      "Technical Team": [
-        CAPABILITIES.USERS_READ,
-        CAPABILITIES.USERS_WRITE,
-        CAPABILITIES.AUDIT_READ,
-      ],
+      "Sponsors Team": [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE],
       Mentor: [CAPABILITIES.HELPDESK_OFFER],
-      Participant: [CAPABILITIES.QUEUE_STATUS, CAPABILITIES.HELPDESK_REQUEST],
+      Sponsor: [CAPABILITIES.HELPDESK_OFFER],
+      Hacker: [CAPABILITIES.QUEUE_STATUS, CAPABILITIES.HELPDESK_REQUEST],
     };
     for (const [name, caps] of Object.entries(expected)) {
       const { rows: roleRows } = await pool.query(
@@ -1483,20 +1479,18 @@ describe("H8 default seeded role set", () => {
     }
   });
 
-  it("marks only the public-facing default roles is_visible: Organizer/Day Staff/Mentor/Sponsor/Participant true, the ten internal functional/team roles false", async () => {
+  it("marks only the public-facing default roles is_visible: Organizer/Volunteer/Mentor/Sponsor/Hacker true, the eight internal functional/team roles false", async () => {
     const pool = await seededRoles();
-    const visible = ["Organizer", "Day Staff", "Mentor", "Sponsor", "Participant"];
+    const visible = ["Organizer", "Volunteer", "Mentor", "Sponsor", "Hacker"];
     const notVisible = [
       "Event Director",
       "Judging Coordinator",
       "Applications Lead",
       "Judging Team",
       "Applications Team",
-      "Operations Team",
+      "Logistics Team",
       "Hacker Experience",
       "Sponsors Team",
-      "Media / Comms",
-      "Technical Team",
     ];
     const { rows } = await pool.query(
       `SELECT name, is_visible FROM roles WHERE name = ANY($1::text[])`,
@@ -1535,7 +1529,7 @@ describe("H8 default seeded role set", () => {
     }
     // The shared holders are deliberate composable-role design.
     expect([...byRole.keys()].sort()).toEqual(
-      ["Applications Lead", "Event Director", "Media / Comms"].sort(),
+      ["Applications Lead", "Event Director", "Hacker Experience"].sort(),
     );
     expect(byRole.get("Event Director")?.sort()).toEqual(
       [
@@ -1546,7 +1540,7 @@ describe("H8 default seeded role set", () => {
       ].sort(),
     );
     expect(byRole.get("Applications Lead")).toEqual([CAPABILITIES.APPLICATIONS_DECIDE]);
-    expect(byRole.get("Media / Comms")).toEqual([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
+    expect(byRole.get("Hacker Experience")).toEqual([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
 
     const { rows: overrideHolders } = await pool.query(
       `SELECT r.name FROM role_capabilities rc
@@ -1600,18 +1594,16 @@ describe("H8 default seeded role set", () => {
       [
         "Event Director",
         "Organizer",
-        "Day Staff",
+        "Volunteer",
         "Applications Team",
         "Applications Lead",
-        "Operations Team",
+        "Logistics Team",
         "Hacker Experience",
         "Sponsors Team",
         "Judging Team",
         "Judging Coordinator",
-        "Media / Comms",
-        "Technical Team",
         "Mentor",
-        "Participant",
+        "Hacker",
         "Sponsor",
       ].sort(),
     );
@@ -1629,9 +1621,29 @@ describe("H8 default seeded role set", () => {
       CAPABILITIES.HELPDESK_OFFER,
     ]);
     const { rows: dayStaffRows } = await pool.query(
-      `SELECT position FROM roles WHERE name = 'Day Staff'`,
+      `SELECT position FROM roles WHERE name = 'Volunteer'`,
     );
     expect(rows[0].position).toBeLessThan(dayStaffRows[0].position);
+  });
+
+  it("lets each lead do everything its team does", async () => {
+    const pool = await seededRoles();
+    const capabilitiesOf = async (seedKey: string) => {
+      const { rows } = await pool.query(
+        `SELECT rc.capability FROM role_capabilities rc JOIN roles r ON r.id = rc.role_id
+          WHERE r.seed_key = $1 AND rc.state = 'allow'`,
+        [seedKey],
+      );
+      return rows.map((r: { capability: string }) => r.capability);
+    };
+    for (const [lead, team] of [
+      ["applications-lead", "applications-team"],
+      ["judging-coordinator", "judging-team"],
+    ] as const) {
+      const teamCapabilities = await capabilitiesOf(team);
+      expect(teamCapabilities).not.toHaveLength(0);
+      expect(await capabilitiesOf(lead)).toEqual(expect.arrayContaining(teamCapabilities));
+    }
   });
 
   it("orders Applications Lead above Applications Team and Judging Coordinator above Judging Team", async () => {
@@ -1689,7 +1701,7 @@ describe("H8 default seeded role set", () => {
       `SELECT rsd.capabilities
          FROM roles r
          JOIN role_seed_defaults rsd ON rsd.role_id = r.id
-        WHERE r.name = 'Participant'`,
+        WHERE r.name = 'Hacker'`,
     );
     expect(participant).toHaveLength(1);
     expect(participant[0].capabilities).toEqual({
@@ -1698,7 +1710,7 @@ describe("H8 default seeded role set", () => {
     });
   });
 
-  it("seeds ten role-assignment-triggered rules that all imply Organizer, and one fires end-to-end", async () => {
+  it("seeds eight role-assignment-triggered rules that all imply Organizer, and one fires end-to-end", async () => {
     const pool = await seededRoles();
     const { rows: organizerRows } = await pool.query(
       `SELECT id FROM roles WHERE name = 'Organizer'`,
@@ -1721,10 +1733,8 @@ describe("H8 default seeded role set", () => {
         "Hacker Experience",
         "Judging Coordinator",
         "Judging Team",
-        "Media / Comms",
-        "Operations Team",
+        "Logistics Team",
         "Sponsors Team",
-        "Technical Team",
       ].sort(),
     );
     for (const row of implicationRows as { action: string; enabled: boolean }[]) {
