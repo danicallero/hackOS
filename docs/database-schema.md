@@ -171,7 +171,7 @@ erDiagram
 | `user_effective_capabilities` | What each person may do in the edition in scope |
 | `user_event_access` | Who may enter in the edition in scope |
 | `user_effective_role_name` | The role shown next to a name: the highest visible one |
-| `event_attendance_kinds` | Participant, mentor, sponsor or staff, per edition. Participant wins. It still finds the Participant and Mentor roles by name, so a renamed one counts as staff |
+| `event_attendance_kinds` | Participant, mentor, sponsor or staff, per edition. Participant wins. The Participant and Mentor roles count by `seed_key`, whatever their name |
 | `edition_participation` | Which editions a person took part in, by role, application or company |
 
 Deep dives: [access](./api/access.md), [identity](./api/identity.md),

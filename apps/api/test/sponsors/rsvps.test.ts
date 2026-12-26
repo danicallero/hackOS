@@ -8,7 +8,6 @@ import {
   createRole,
   createUser,
   createUserWithCapabilities,
-  seedAttendeeRoles,
   useTestApp,
 } from "../helpers.js";
 import { seedEventConfig } from "../rsvp-helpers.js";
@@ -98,14 +97,9 @@ describe("company members' RSVPs (H43, H55)", () => {
     expect(Object.keys(first).sort()).toEqual(["items", "name", "photoUrl", "surname", "userId"]);
   });
 
-  it("includes a member who is also a participant, without meals", async () => {
+  it("includes a member who is also a participant, without meals, whatever the role is called", async () => {
     const { viewer, colleague, talk, get } = await scenario();
-    await seedAttendeeRoles();
-    await pool.query(
-      `INSERT INTO user_roles (user_id, role_id, event_key)
-       SELECT $1, id, 'default' FROM roles WHERE name = 'Participant'`,
-      [colleague],
-    );
+    await assignRole(colleague, await createRole([], { name: "Hacker", seedKey: "participant" }));
     const members: Member[] = (await get(viewer)).json().members;
     expect(members.find((m) => m.userId === colleague)?.items).toMatchObject([
       { activityId: talk, answer: "yes" },
@@ -241,6 +235,31 @@ describe("everyone asked an RSVP, for the organization (H43, H55)", () => {
     expect(find(outsider)?.enterprises).toEqual([{ id: other, name: "Other" }]);
     const ownCompany: Member[] = (await get(viewer)).json().members;
     expect(find(colleague)?.items).toEqual(ownCompany.find((m) => m.userId === colleague)?.items);
+  });
+
+  it("asks a renamed participant or mentor as such, also when they hold a staff role", async () => {
+    const { talk } = await scenario();
+    const mentoring = await activity(120, "talk", ["mentor"]);
+    const crew = await activity(144, "talk", ["staff"]);
+    const staffRole = await createRole([], { name: "Hacker Experience" });
+    const hackerRole = await createRole([], { name: "Hacker", seedKey: "participant" });
+    const guideRole = await createRole([], { name: "Guide", seedKey: "mentor" });
+    const [hacker, hackerInStaff, guide, staff] = await Promise.all(
+      [[hackerRole], [hackerRole, staffRole], [guideRole], [staffRole]].map(async (roles) => {
+        const userId = await createUser();
+        for (const role of roles) await assignRole(userId, role);
+        return userId;
+      }),
+    );
+    const people: Array<Asked & { kind: string }> = (await getAll(await organizer())).json().people;
+    const asked = (id?: number) => {
+      const person = people.find((p) => p.userId === id);
+      return [person?.kind, person?.items.map((item) => item.activityId)];
+    };
+    expect(asked(hacker)).toEqual(["participant", [talk]]);
+    expect(asked(hackerInStaff)).toEqual(["participant", [talk]]);
+    expect(asked(guide)).toEqual(["mentor", [mentoring]]);
+    expect(asked(staff)).toEqual(["staff", [crew]]);
   });
 
   it("never names a role that is not publicly visible", async () => {

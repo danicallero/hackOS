@@ -1849,6 +1849,7 @@ describe("H8 trash/restore panel scoped to seeded roles", () => {
     });
     expect(created.statusCode).toBe(201);
     expect(created.json().isSeeded).toBe(false);
+    expect(created.json().seedKey).toBeNull();
   });
 });
 
