@@ -9,7 +9,6 @@ import { PageSection } from "@/components/page-section";
 import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts";
 import {
   DetailRow,
-  HeadlineField,
   PROFILE_ROW_INSET,
   ProfileFieldRow,
   VisibilityToggle,
@@ -223,14 +222,7 @@ export function ProfileCard({
             ) : null}
           </View>
         )}
-        {edit ? (
-          <HeadlineField
-            name={t("publicProfileHeadlineWork")}
-            value={edit.headline}
-            maxLength={edit.headlineMax}
-            onChangeText={edit.onHeadline}
-          />
-        ) : headline && !pageHeader ? (
+        {!edit && headline && !pageHeader ? (
           <Text
             selectable
             style={{
@@ -291,7 +283,15 @@ export function ProfileCard({
       {edit ? (
         <Section>
           <ProfileFieldRow
-            icon="pencil"
+            icon="briefcase"
+            name={t("publicProfileHeadlineWork")}
+            value={edit.headline}
+            maxLength={edit.headlineMax}
+            onChangeText={edit.onHeadline}
+          />
+          <Separator inset={PROFILE_ROW_INSET} />
+          <ProfileFieldRow
+            icon="text.alignleft"
             name={t("networkingBio")}
             prompt={t("networkingBioPrompt")}
             value={edit.bio}

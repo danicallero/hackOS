@@ -476,7 +476,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   even while a step loads or fails; a step supplies only its primary. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
-  a glass card and turning it on confirms it); "View", at the header's trailing end (`FormCard`'s `action`), opens the pending card in the same screen a scan opens,
+  a glass card and turning it on confirms it); "Preview", at the header's trailing end (`FormCard`'s `action`), opens the pending card in the same screen a scan opens,
   translucent cards, white
   text and actions (the accent blue does not read on it) and the drifting
   symbol. The system appearance is never overridden: a washed screen paints
@@ -493,8 +493,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   cursor to its field before its window can take input, and that first request
   is lost.
 - **Fields without a label (H55).** A profile edited in place draws no label over a value
-  (`HeadlineField`, `ProfileFieldRow` in `profile-parts`). Empty, the field asks for the value beside a plus,
-  never with an example, which reads as an answer. Written, it is the value, and in a row its icon.
+  (`ProfileFieldRow` in `profile-parts`). Empty, the field asks for the value beside a plus,
+  never with an example, which reads as an answer. Written, it is the value with a small dim pencil after it, and in a row its icon.
   The name stays for screen readers. Ordinary forms keep their labels.
 - **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
   iOS insets the content by itself; on Android the scroll view shrinks by what the

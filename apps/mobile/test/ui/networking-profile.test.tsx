@@ -522,8 +522,6 @@ describe("NetworkingProfileScreen", () => {
       await renderMobile(<NetworkingProfileScreen />);
       const headline = await screen.findByLabelText("publicProfileHeadlineWork");
       expect(headline.props.placeholder).toBe("publicProfileHeadlineWork");
-      // Centred, the cursor would stand in the middle of the prompt.
-      expect(StyleSheet.flatten(headline.props.style).textAlign).toBe("left");
       expect(screen.getByLabelText("publicProfileLocation").props.placeholder).toBe(
         "publicProfileLocation",
       );
@@ -543,7 +541,6 @@ describe("NetworkingProfileScreen", () => {
       await renderMobile(<NetworkingProfileScreen />);
       const headline = await screen.findByLabelText("publicProfileHeadlineWork");
       expect(headline.props.value).toBe("Robots");
-      expect(StyleSheet.flatten(headline.props.style).textAlign).toBe("center");
       expect(screen.getByLabelText("networkingBio").props.value).toBe("Rovers");
       expect(screen.getByLabelText("publicProfileLocation").props.value).toBe("Table 12");
     });
@@ -703,7 +700,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
   test("previews the pending card in the scanned profile screen, without saving it", async () => {
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     await renderMobile(<NetworkingProfileRoute />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingPreviewOpen" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "networkingPreview" }));
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   });
@@ -711,7 +708,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     await renderMobile(<NetworkingProfileRoute />);
     await fireEvent.changeText(await screen.findByLabelText("publicProfileHeadlineWork"), "Rovers");
-    await fireEvent.press(screen.getByRole("button", { name: "networkingPreviewOpen" }));
+    await fireEvent.press(screen.getByRole("button", { name: "networkingPreview" }));
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "networkingPreviewExit" }));
     await waitFor(() => expect(screen.queryByTestId("scanned-profile")).toBeNull());

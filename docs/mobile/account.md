@@ -80,7 +80,7 @@ holding back the rest. While a CV or photo uploads, saving and closing wait for 
 "Share my profile" switch with its state (Shared or Not shared) right beside it, also part of
 the switch's name, and "More info" (a glass card: wristband scanning, being a
 dot in the connections graph on public screens, which can be photographed, and
-turning sharing off). "View", opposite the close button,
+turning sharing off). "Preview", opposite the close button,
 opens the pending card in the very screen a scan opens
 (`PersonProfileScreen` with `preview`; nothing there writes), shared or not. The switch is the only
 decision and applies at once: turning it on first asks for confirmation with the full notice
@@ -88,8 +88,8 @@ decision and applies at once: turning it on first asks for confirmation with the
 screen: closing it shared completes the step, and closing it unshared comes back with "Opt out"
 chosen, so Continue goes on.
 
-The card keeps its layout and is edited in place, with no visible labels: headline under the
-name, bio and where-to-find-you ([`design-mobile.md`](../design-mobile.md), "Fields without a
+The card keeps its layout and is edited in place, with no visible labels: headline, bio and
+where-to-find-you ([`design-mobile.md`](../design-mobile.md), "Fields without a
 label"), the account photo through
 `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
 stored by the upload itself (`?showOnProfile=true`), while the other edits stay

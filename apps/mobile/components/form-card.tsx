@@ -58,6 +58,7 @@ export function ImmersiveHeader({
   const backdrop = useContext(HeaderBackdropContext);
   const grabberDrawn = useContext(SheetGrabberDrawnContext);
   const frame = immersiveHeaderFrame(side, titleClearance);
+  const crowded = (titleClearance ?? 0) > TITLE_CONTROL_CLEARANCE;
   return (
     <>
       <StatusBar style="light" />
@@ -86,26 +87,27 @@ export function ImmersiveHeader({
               }}
             />
           ) : null}
-          <Text
-            accessibilityRole="header"
-            // Beside a second control there is no room to grow, and a native bar's title does not.
-            maxFontSizeMultiplier={
-              (titleClearance ?? 0) > TITLE_CONTROL_CLEARANCE ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
-            }
-            numberOfLines={1}
+          <View
             style={{
-              ...type.headline,
-              color: ink.label,
+              height: 44,
+              justifyContent: "center",
               left: frame.title.left,
-              lineHeight: 44,
               position: "absolute",
               right: frame.title.right,
-              textAlign: "center",
               top,
             }}
           >
-            {title}
-          </Text>
+            {/* Beside a second control a narrow phone breaks the title in two lines. It keeps its
+                size there, as a native bar's title does. */}
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={crowded ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={crowded ? 2 : 1}
+              style={{ ...type.headline, color: ink.label, textAlign: "center" }}
+            >
+              {title}
+            </Text>
+          </View>
         </View>
       </CardDragArea>
     </>
@@ -118,8 +120,6 @@ const NOTICE_GAP = 12;
 /** A word at the header's trailing end, for what no symbol says by itself (H55). */
 export interface FormCardAction {
   label: string;
-  /** Contains `label`, so it can also be pressed by voice. */
-  accessibilityLabel: string;
   onPress: () => void;
 }
 
@@ -230,7 +230,6 @@ export function FormCard({
                 }}
               >
                 <ActionButton
-                  accessibilityLabel={action.accessibilityLabel}
                   glass
                   label={action.label}
                   maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}

@@ -6,7 +6,7 @@ import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SOCIAL_TILE_SIZE } from "@/components/social-glyph";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 export function VisibilityToggle({
   visible,
@@ -56,6 +56,7 @@ export function VisibilityToggle({
 const VALUE_LINE_HEIGHT = 22;
 const ROW_HEIGHT = 56;
 const EMPTY_ICON = "plus.circle.fill";
+const EDIT_MARK_SIZE = 13;
 /** Where a row's text starts, the same as in the links beside it. */
 export const PROFILE_ROW_INSET = space.lg + SOCIAL_TILE_SIZE + space.md;
 
@@ -137,6 +138,20 @@ export function DetailRow({
   );
 }
 
+/** After a written value: it can be edited. The field's name already says so to a screen reader. */
+function EditMark({ height }: { height?: number }) {
+  return (
+    <View style={{ height, justifyContent: "center" }}>
+      <SymbolView
+        accessible={false}
+        name="pencil"
+        size={EDIT_MARK_SIZE}
+        tintColor={useInk().tertiaryLabel}
+      />
+    </View>
+  );
+}
+
 interface ProfileFieldProps {
   /** Read by assistive technology: no label is drawn. */
   name: string;
@@ -159,61 +174,6 @@ function withoutLineBreaks(text: string) {
   return text.replace(/\n+/g, " ");
 }
 
-/** H55: the line under the name. Empty, a field to fill in; written, only the value. */
-export function HeadlineField({
-  name,
-  prompt = name,
-  value,
-  onChangeText,
-  ...field
-}: ProfileFieldProps) {
-  const ink = useInk();
-  const input = useRef<InkTextInputRef>(null);
-  const empty = value === "";
-  return (
-    <TapSurface
-      accessible={false}
-      onPress={() => input.current?.focus()}
-      style={{
-        alignItems: "center",
-        backgroundColor: empty ? ink.card : "transparent",
-        borderColor: empty ? ink.secondaryLabel : "transparent",
-        borderCurve: "continuous",
-        borderRadius: MIN_TARGET / 2,
-        borderWidth: 1,
-        flexDirection: "row",
-        gap: space.sm,
-        maxWidth: "100%",
-        minHeight: MIN_TARGET,
-        paddingHorizontal: space.md,
-      }}
-    >
-      {empty ? (
-        <SymbolView accessible={false} name={EMPTY_ICON} size={20} tintColor={ink.action} />
-      ) : null}
-      <InkTextInput
-        {...ONE_PARAGRAPH}
-        {...field}
-        ref={input}
-        accessibilityLabel={name}
-        onChangeText={(text) => onChangeText(withoutLineBreaks(text))}
-        placeholder={prompt}
-        style={{
-          color: ink.label,
-          flexShrink: 1,
-          fontSize: type.callout.fontSize,
-          lineHeight: type.callout.lineHeight,
-          minWidth: empty ? undefined : 160,
-          padding: 0,
-          // Centred, the cursor of an empty field would stand in the middle of its prompt.
-          textAlign: empty ? "left" : "center",
-        }}
-        value={value}
-      />
-    </TapSurface>
-  );
-}
-
 /** H55: a value written on its own row. The plus marks what is still to be filled in. */
 export function ProfileFieldRow({
   icon,
@@ -229,12 +189,18 @@ export function ProfileFieldRow({
   paragraphs?: boolean;
 }) {
   const ink = useInk();
+  const { fontScale } = useWindowDimensions();
   const input = useRef<InkTextInputRef>(null);
   return (
     <TapSurface accessible={false} onPress={() => input.current?.focus()}>
       <DetailRow
         icon={value === "" ? EMPTY_ICON : icon}
         iconOnFirstLine={paragraphs}
+        trailing={
+          value === "" ? undefined : (
+            <EditMark height={paragraphs ? VALUE_LINE_HEIGHT * fontScale : undefined} />
+          )
+        }
         value={value}
         valueNode={
           <InkTextInput
