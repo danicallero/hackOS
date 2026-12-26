@@ -715,12 +715,6 @@ export function registerAdminRoutes(app: FastifyInstance): void {
           await client.query(`DELETE FROM applicant_reviews WHERE response_id = ANY($1::int[])`, [
             responseIds,
           ]);
-          // A referral can point at a response from this form; clear it before
-          // removing the target response without touching the other form.
-          await client.query(
-            `UPDATE application_responses SET referrer_application_id = NULL WHERE referrer_application_id = ANY($1::int[])`,
-            [responseIds],
-          );
           await client.query(`DELETE FROM application_responses WHERE id = ANY($1::int[])`, [
             responseIds,
           ]);
