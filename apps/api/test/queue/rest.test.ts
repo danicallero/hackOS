@@ -34,7 +34,7 @@ beforeEach(async () => {
   ]);
   await sql(
     `UPDATE queue_settings
-        SET handoff_buffer_minutes = 5, schedule_start_at = NULL, schedule_end_at = NULL,
+        SET handoff_buffer_minutes = 5, schedule_start_at = now() - interval '1 hour', schedule_end_at = NULL,
             pre_call_notification_eta_minutes = 10
       WHERE id = 1`,
   );

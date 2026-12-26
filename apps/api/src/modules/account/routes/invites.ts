@@ -359,7 +359,7 @@ async function grantInviteRoles(
 }
 
 function acceptedEntity({ invite, userLink }: RedeemableInvite): {
-  entityType: string;
+  entityType: "invite" | "user_invite_link";
   entityId: number;
 } {
   if (userLink) return { entityType: "user_invite_link", entityId: userLink.id };

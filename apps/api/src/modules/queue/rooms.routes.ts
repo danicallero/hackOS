@@ -590,7 +590,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           entityType: "room",
           entityId: roomId,
           action: "delete",
-          before: { room, enterprise, queueGroup: serving },
+          // H53: flat, so the name outlives the room.
+          before: {
+            ...room,
+            enterpriseId: enterprise?.enterprise_id,
+            queueGroupId: serving?.queue_group_id,
+          },
           ...auditRequest(req),
         });
         return { marker, beforeTopology };

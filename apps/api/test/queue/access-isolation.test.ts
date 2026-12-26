@@ -14,6 +14,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
 } from "./fixtures.js";
 
 /** H29-H46 */
@@ -505,6 +506,7 @@ describe("queue contextual isolation", () => {
   });
 
   it("omits ungrouped and cross-marker entries from the public room snapshot", async () => {
+    await judgingStartsIn(-60);
     const challengeId = await createChallenge();
     const roomId = await createRoom();
     await assignChallengeToRoom(roomId, challengeId);

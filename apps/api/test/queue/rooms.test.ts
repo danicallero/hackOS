@@ -66,7 +66,7 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
       )
     ).rows;
     expect(auditRows).toHaveLength(1);
-    expect(auditRows[0].before.room.id).toBe(roomId);
+    expect(auditRows[0].before.id).toBe(roomId);
     expect((await app.inject({ ...request, headers: asUser(adminId) })).statusCode).toBe(404);
   });
 
