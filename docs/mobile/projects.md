@@ -153,8 +153,9 @@ a newer filter result. The gallery listens to the `domain:projects`, `domain:dir
 those streams is disconnected (`useStreamRefresh`, also used by the schedule, reminders
 and challenge brief screens). A refresh merges by project id, so unchanged rows are not repainted. Only returned member photos and published winner fields
 are rendered. The gallery photo follows the networking-profile photo toggle,
-which is the only photo control; My Projects has none. Members appear by name
-per H18.
+which is the only photo control; My Projects has none. A member without a public
+profile has no name: the avatars under the title keep them and write only the names
+there are, and the Team section lists only named members and hides when there is none.
 
 Challenge rows on the project page and editor open the challenge brief
 (`/projects/challenge?challengeId=`, `components/challenge-detail.tsx`): the

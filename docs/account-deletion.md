@@ -152,7 +152,7 @@ application response; consolidation is required instead (H12/H54).
 ## 2. Where identity hides
 
 Important indirect paths are `application_responses.responses` (including
-file keys and demographic answers), `project_files` originals/thumbnails and gallery consent, invite
+file keys and demographic answers), `project_files` originals/thumbnails, invite
 redemption snapshots, `audit_log.before/after/reason/entity_id`, notification
 payloads, DSR `storage_key`, meal inbox `badge_id/result/error`, object-store
 keys, wallet device identifiers, and offline scanner queues.  A foreign key

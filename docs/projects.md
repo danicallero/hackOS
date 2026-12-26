@@ -94,7 +94,7 @@ pagination when either changes. Published winners show a gold trophy with
 the word and the challenge (`WinnerBadge`) on both the list and record, never their place. Every card is one link to its project and all cards
 have the same height: one line for the name, two for the summary, one for the first prize
 or challenge with a count of the others, and the team's photos with up to four whole first
-names and a count for the rest (members who hide their name go last). When some project
+names and a count for the rest (members without a public profile have no name and go last). When some project
 on the page has a photo, the others keep its place. The project record has the rest. Records include challenges, all authorized
 files for each field, choice labels and the visible team. Gallery navigation,
 challenge links and external files/demos use shared Button variants with
@@ -103,9 +103,13 @@ Phosphor icons; record sections are open `PageSection`s.
 A member's photo on project data follows their public profile (#934): it is
 shown exactly when the profile is visible (`directory_visible` with consent)
 and shares its photo (`show_photo`); there is no separate gallery photo
-consent. Names default to visible (`users.gallery_show_name`); nonmember list
-and detail projections return a null name when it is off, including after
-submission; active teammates retain their private roster names. Team reads
+consent. The name and surname follow it too: a member without a public profile
+has a null name in the gallery list and detail, whoever reads them, and in any
+project read by someone with no work on it. The team itself, judges and sponsor
+representatives in scope and staff keep every name on their own project screens
+(`/api/me/projects`, `/api/repos`, the queue and reviews). The gallery card keeps
+the avatar of an unnamed member and lists only the names there are; the record
+lists only named members and has no team section when there is none. Team reads
 retain private member names and invitation statuses; nonmembers receive only
 active display information. Photo reads recheck the public profile and project
 visibility on each request.
