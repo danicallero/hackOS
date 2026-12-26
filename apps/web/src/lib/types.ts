@@ -296,44 +296,6 @@ export interface InviteLookup {
   requireDietary: boolean;
 }
 
-interface ReusableInviteLink {
-  id: number;
-  token: string;
-  url: string;
-  maxRedeems: number | null;
-  redeemedCount: number;
-  remainingRedeems: number | null;
-  expiresAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-  createdByName: string | null;
-  status: "active" | "expired" | "exhausted" | "withdrawn";
-  redemptions: Array<{
-    id: number;
-    userId: number | null;
-    email: string;
-    name: string | null;
-    redeemedAt: string;
-    redeemedIp: string | null;
-    redeemedUserAgent: string | null;
-  }>;
-}
-
-export interface EnterpriseInviteLink extends ReusableInviteLink {
-  enterpriseId: number;
-  enterpriseName: string;
-}
-
-// H10
-export interface UserInviteLink extends ReusableInviteLink {
-  kind: InviteKind;
-  enterpriseId: number | null;
-  enterpriseName: string | null;
-  applicationId: number | null;
-  applicationName: string | null;
-  roleIds: number[];
-}
-
 export interface EnterpriseSummary {
   id: number;
   name: string;
