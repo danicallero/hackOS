@@ -260,12 +260,54 @@ it. Completed presentation duration and setup averages are pooled across the
 shared queue's rooms, with at most 20 recent clean samples and a five-team prior.
 Merged challenges use the strictest target and largest setup allowance.
 
-`queue_group_timing()` owns the learned cycle estimate. `queue_group_pace()`
-wraps it and is the only minutes-per-slot formula: the cycle divided by the
-group's active (unpaused) serving rooms. Project status, participant queue
-status, operator room pace and the pre-call pump all read it. With no active
-room, one slot takes the full cycle — a track with no target and no samples
-estimates 10 minutes (8-minute target plus 2-minute setup). A shortened advisory judge goal due to closing-time
+`queue_group_timing()` owns the learned cycle: a track with no target and no
+samples takes 10 minutes per team (8-minute target plus 2-minute setup).
+`packages/shared/src/queue-estimate.ts` owns every estimate made from it, and
+`queue/estimates.ts` reads its inputs in one query for any number of queues.
+Project status, participant queue status, room views, TV, Live Activities,
+operator room pace, the pre-call pump and the judging demo all use them; never
+write the arithmetic again. `queue_group_pace()` is no longer read and stays only
+for the release that may be rolled back to.
+
+**What the wait means.** The minutes until the team is *called*, when a place
+frees at a room's door ([capacity](./queue-groups.md#waiting-room-capacity)), not
+until it enters. The calls are laid out room by room and handed out in queue order:
+
+1. A room calls as many teams as it has free places at once.
+2. The next call comes when the team inside finishes: its presentation and setup
+   time less what it has used, never below zero. A talk that runs over holds the
+   estimates still.
+3. One more call follows every cycle. Teams at the door above the capacity (one
+   called by hand, for example) delay the first by a cycle each.
+4. A [resting](./queue-groups.md#rest-between-rooms) team waits at least until its
+   rest ends (H30).
+
+The room's estimated finish lays out the same rooms until the last team is done.
+
+| Moment | Rooms counted | Counts from |
+|---|---|---|
+| Before the start time | all that serve the queue | the start time |
+| After it, nobody called yet | all | now |
+| No start time, nobody called today | all; a paused room makes its first call a full cycle from now | now |
+| A team has been called | the unpaused ones | now |
+| A team has been called, all paused | one, a full cycle after its team finishes | now |
+
+A queue *has started* when `queue_history` holds a call after
+`schedule_start_at` or, with none set, today in the event's time zone. The history
+is read because a team that a pause returns to the queue loses its `called_at`.
+Before the start time a call by hand does not count: automatic calls still wait
+for it.
+
+**Pre-call notice.** It goes out once per call cycle, when the wait is at most
+`pre_call_notification_eta_minutes`, and only inside the judging window with a
+room open. Teams called as judging opens therefore get the call without a notice.
+
+**Changes with the clock are not changes.** The wait falls every minute, which
+broadcasts nothing. The Live Activity worker compares `queueStep` instead, which
+moves only when the queue or its rooms do
+([live activities](./live-activities.md#queue-h38)).
+
+A shortened advisory judge goal due to closing-time
 pressure does not shorten this estimate. The judge sees the actual estimated
 finish, scheduled judging close and an overrun warning. Nothing automatically
 ends a presentation when its target expires. No new worker or cadence is added.

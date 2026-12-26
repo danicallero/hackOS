@@ -280,7 +280,6 @@
   "queueTeamQueues": "Queues",
   "queueTeamNoQueues": "This team isn't in any active queue",
   "queueTeamPosition": "Position {position}",
-  "queueTeamApproxCall": "Approx. call in {minutes} min",
   "queueTeamNoEstimate": "Call time unavailable",
   "queueTeamMoved": "Team position updated.",
   "queueTeamMoveFailed": "Could not update the team position.",

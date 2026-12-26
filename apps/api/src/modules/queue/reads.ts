@@ -1,8 +1,10 @@
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
+import { paceFigures, roomsInUseCount } from "@hackos/shared/queue-estimate";
 import { pool, type Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { queueRoomFixtureMarkers } from "./broadcast.js";
+import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
@@ -315,21 +317,25 @@ async function queueByRoom(roomIds: number[]) {
     rows.length > 0
       ? await queueViewsByGroup([...new Set(rows.map((row) => Number(row.queue_group_id)))])
       : new Map<number, RankedQueueEntry[]>();
-  const waiting = await withEtaMinutes(
-    [...entriesByGroup.values()].flat().filter((entry) => entry.status === "waiting"),
-  );
-  const etaById = new Map(waiting.map((entry) => [entry.id, entry]));
+  const estimates = await readQueueEstimates(pool, [...entriesByGroup.keys()]);
   return new Map(
     rows.map((row) => {
       const roomId = Number(row.room_id);
-      const entries = entriesByGroup.get(Number(row.queue_group_id)) ?? [];
+      const groupId = Number(row.queue_group_id);
+      const entries = entriesByGroup.get(groupId) ?? [];
+      const estimate = estimates.get(groupId);
       return [
         roomId,
         {
           called: entries.filter(
             (entry) => entry.status === "called" && Number(entry.assigned_room_id) === roomId,
           ),
-          next: entries.flatMap((entry) => etaById.get(entry.id) ?? []),
+          next: entries
+            .filter((entry) => entry.status === "waiting")
+            .map((entry) => ({
+              ...entry,
+              eta_minutes: estimate?.etaMinutes(entry.call_rank, entry.rest_ends_at) ?? null,
+            })),
           firstWaitingPosition: firstWaitingPosition(entries),
         },
       ] as const;
@@ -624,52 +630,6 @@ export async function publicRoomViews() {
   }));
 }
 
-/** #997, H38: a challenge outside any group gets queue_group_pace()'s defaults. */
-export async function minutesPerSlotByChallenge(
-  challengeIds: number[],
-  db: Queryable = pool,
-): Promise<Map<number, number>> {
-  if (challengeIds.length === 0) return new Map();
-  const { rows } = await db.query(
-    `SELECT ids.challenge_id, p.minutes_per_slot
-       FROM unnest($1::int[]) AS ids(challenge_id)
-       LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = ids.challenge_id
-       CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) p`,
-    [challengeIds],
-  );
-  return new Map(rows.map((row) => [Number(row.challenge_id), Number(row.minutes_per_slot)]));
-}
-
-/**
- * H38: the time until the team is called, so it counts the teams still to be called before it. A
- * resting team is not called before its rest ends, whatever its turn (H30).
- */
-function callEtaMinutes(
-  callRank: number | null,
-  minutesPerSlot: number,
-  restEndsAt: Date | null,
-): number | null {
-  if (callRank === null) return null;
-  const restMinutes = restEndsAt ? Math.ceil((restEndsAt.getTime() - Date.now()) / 60_000) : 0;
-  return Math.max(Math.round(callRank * minutesPerSlot), restMinutes);
-}
-
-async function withEtaMinutes<
-  T extends { challenge_id: number; call_rank: number | null; rest_ends_at: Date | null },
->(entries: T[]): Promise<(T & { eta_minutes: number | null })[]> {
-  const perSlotByChallengeId = await minutesPerSlotByChallenge([
-    ...new Set(entries.map((entry) => entry.challenge_id)),
-  ]);
-  return entries.map((entry) => ({
-    ...entry,
-    eta_minutes: callEtaMinutes(
-      entry.call_rank,
-      perSlotByChallengeId.get(entry.challenge_id)!,
-      entry.rest_ends_at,
-    ),
-  }));
-}
-
 /**
  * H38, H54, H55: a queue group is usable only when every challenge in it carries the
  * user's fixture marker, so a mixed graph never crosses the real/synthetic boundary.
@@ -831,11 +791,6 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
        ${queuePositionsSql("SELECT queue_key FROM my_entries")}
      ), resting AS (
        ${RESTING_TEAMS_SQL}
-     ), queue_pace AS (
-       SELECT mine.challenge_id, pace.minutes_per_slot
-         FROM (SELECT DISTINCT challenge_id FROM my_entries) mine
-         LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = mine.challenge_id
-         CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) pace
      )
      SELECT qe.*, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title, r.name AS repo_name,
             ar.id AS called_room_id, ar.name AS called_room_name, ar.location AS called_room_location,
@@ -867,7 +822,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
                  AND orp.is_test_account = v.is_test_account
                  AND oc.is_test_account = v.is_test_account
             ) END::int AS called_ahead,
-            qp.minutes_per_slot,
+            mine.queue_key AS queue_group_id,
             COALESCE(
               (SELECT jsonb_agg(
                         jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n,
@@ -894,7 +849,6 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
       LEFT JOIN visible_rooms called_vr ON called_vr.room_id = called_rqg.room_id
       LEFT JOIN rooms ar ON ar.id = called_vr.room_id
       LEFT JOIN positions p ON p.entry_id = qe.id
-      LEFT JOIN queue_pace qp ON qp.challenge_id = qe.challenge_id
       LEFT JOIN resting rest ON rest.repo_id = qe.repo_id
       WHERE qe.status NOT IN ('cancelled', 'disqualified')
         AND c.is_test_account = v.is_test_account
@@ -925,10 +879,11 @@ type QueueStatusSqlRow = {
   possible_rooms: QueueRoom[];
   queue_total: number | null;
   called_ahead: number | null;
-  minutes_per_slot: string | number;
+  queue_group_id: number;
 };
 
-function queueStatusRow(e: QueueStatusSqlRow) {
+/** `queueStep` is for the Live Activity worker only; participants get `etaMinutes`. */
+function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefined) {
   return {
     entryId: e.id,
     challengeId: e.challenge_id,
@@ -937,7 +892,8 @@ function queueStatusRow(e: QueueStatusSqlRow) {
     repoName: e.repo_name,
     status: e.status,
     position: e.queue_position,
-    etaMinutes: callEtaMinutes(e.call_rank, Number(e.minutes_per_slot), e.rest_ends_at),
+    etaMinutes: estimate?.etaMinutes(e.call_rank, e.rest_ends_at) ?? null,
+    queueStep: estimate?.step(e.call_rank) ?? null,
     // #966
     queueTotal: e.status === "waiting" ? e.queue_total : null,
     // #966
@@ -956,16 +912,17 @@ function queueStatusRow(e: QueueStatusSqlRow) {
   };
 }
 
+export type ParticipantQueueStatus = ReturnType<typeof queueStatusRow>;
+
 /** H38 */
 export async function myQueueStatus(userId: number) {
-  return (await myQueueStatusMany([userId])).get(userId) ?? [];
+  const rows = (await myQueueStatusMany([userId])).get(userId) ?? [];
+  return rows.map(({ queueStep: _internal, ...row }) => row);
 }
 
 /** LATERAL over `userIds` so each user keeps their own marker, scope and order. */
 export async function myQueueStatusMany(userIds: number[]) {
-  const byUser = new Map<number, ReturnType<typeof queueStatusRow>[]>(
-    userIds.map((id) => [id, []]),
-  );
+  const byUser = new Map<number, ParticipantQueueStatus[]>(userIds.map((id) => [id, []]));
   if (byUser.size > 0) {
     const { rows } = await pool.query<QueueStatusSqlRow & { batch_user_id: number }>(
       `SELECT u.user_id AS batch_user_id, q.*
@@ -973,7 +930,13 @@ export async function myQueueStatusMany(userIds: number[]) {
         CROSS JOIN LATERAL (${queueStatusSql("u.user_id")}) q`,
       [[...byUser.keys()]],
     );
-    for (const row of rows) byUser.get(row.batch_user_id)?.push(queueStatusRow(row));
+    const estimates = await readQueueEstimates(
+      pool,
+      rows.map((row) => row.queue_group_id),
+    );
+    for (const row of rows) {
+      byUser.get(row.batch_user_id)?.push(queueStatusRow(row, estimates.get(row.queue_group_id)));
+    }
   }
   return byUser;
 }
@@ -986,81 +949,56 @@ export async function participantQueueStatusesMany(userIds: number[], db: Querya
   return new Map(userIds.map((id) => [id, withItems.get(id) ?? []]));
 }
 
-/** H39: N rooms sharing a queue means N times the throughput for the remaining time. */
+/** H39: a room's pace is its queue's, because every room that serves it takes teams from it. */
 export async function roomPace(
   roomId: number,
   requestedChallengeId?: number,
   fixtureMarker = false,
   startingEntryId?: number,
 ) {
-  const { settings, primaryChallengeId, challengeIds } = await loadRoomTrack(
+  const { settings, queueGroupId, challengeIds } = await loadRoomTrack(
     roomId,
     requestedChallengeId,
     fixtureMarker,
   );
-  const inputs = await loadPaceInputs(pool, challengeIds, primaryChallengeId, fixtureMarker);
-  const { timing } = inputs;
-  const roomCount = Math.max(1, Number(timing.active_rooms));
-  const targetMinutes = Number(timing.target_minutes);
-  const estimatedCycleMinutes = Number(timing.estimated_cycle_minutes);
-  const samples = Number(timing.sample_count);
-  const estimatedPresentationMinutes =
-    (5 * targetMinutes + samples * Number(timing.observed_presentation_minutes ?? targetMinutes)) /
-    (5 + samples);
-  const preparationMinutes = estimatedCycleMinutes - estimatedPresentationMinutes;
+  const [inputs, estimates] = await Promise.all([
+    loadPaceInputs(pool, challengeIds, fixtureMarker),
+    readQueueEstimates(pool, [queueGroupId], startingEntryId),
+  ]);
+  const { queue, timing } = estimates.get(queueGroupId) as QueueEstimate;
   const now = Date.now();
-  const activeMinutes = inputs.activeEntries.map((entry) =>
-    activeEntryMinutes(entry, {
-      now,
-      estimatedPresentationMinutes,
-      preparationMinutes,
-      startingEntryId,
-    }),
-  );
   const remainingMinutes = settings.schedule_end_at
     ? Math.max(0, (new Date(settings.schedule_end_at).getTime() - now) / 60_000)
     : null;
-  const pace = paceFigures({
-    pendingCount: inputs.pendingCount,
-    activeMinutes,
-    estimatedCycleMinutes,
-    preparationMinutes,
-    roomCount,
+  const pace = paceFigures(queue, {
+    pendingTeams: inputs.pendingCount,
     remainingMinutes,
-    targetMinutes,
+    targetMinutes: timing.targetMinutes,
   });
 
   return {
     roomId,
-    desiredMinutesPerTeam: targetMinutes,
+    desiredMinutesPerTeam: timing.targetMinutes,
     judgingClosesAt: settings.schedule_end_at,
     estimatedFinishAt:
-      inputs.pendingCount > 0 || inputs.activeEntries.length > 0
+      inputs.pendingCount > 0 || queue.rooms.some((room) => room.team)
         ? new Date(now + pace.requiredMinutes * 60000).toISOString()
         : null,
     exceedsJudgingClose: pace.insufficientTime,
-    estimatedCycleMinutes,
-    preparationMinutes,
+    estimatedCycleMinutes: timing.estimatedCycleMinutes,
+    preparationMinutes: queue.preparationMinutes,
     configuredPreparationSeconds: inputs.configuredPreparationSeconds,
     configuredPresentationSeconds: inputs.configuredPresentationSeconds,
-    timingSampleCount: samples,
-    observedPresentationMinutes: nullableNumber(timing.observed_presentation_minutes),
-    observedPreparationMinutes: nullableNumber(timing.observed_preparation_minutes),
-    roomCount,
+    timingSampleCount: timing.sampleCount,
+    observedPresentationMinutes: timing.observedPresentationMinutes,
+    observedPreparationMinutes: timing.observedPreparationMinutes,
+    roomCount: roomsInUseCount(queue),
     pendingCount: inputs.pendingCount,
     remainingMinutes,
-    requiredMinutes: pace.requiredMinutes,
-    insufficientTime: pace.insufficientTime,
-    suggestedMinutesPerTeam: pace.suggestedMinutesPerTeam,
-    effectiveMinutesPerTeam: pace.effectiveMinutesPerTeam,
-    autoAdjusted: pace.autoAdjusted,
+    ...pace,
     // H34, #203
     calledTooLongThresholdMinutes: settings.called_too_long_threshold_minutes,
   };
-}
-
-function nullableNumber(value: unknown): number | null {
-  return value == null ? null : Number(value);
 }
 
 async function loadRoomTrack(
@@ -1072,166 +1010,52 @@ async function loadRoomTrack(
     pool.query(`SELECT 1 FROM room_queue_state WHERE room_id = $1`, [roomId]),
     pool.query(`SELECT * FROM queue_settings WHERE id = 1`),
     // H29, H46
-    pool.query(
-      `SELECT qgc.challenge_id::int AS id
+    pool.query<{ queue_group_id: number }>(
+      `SELECT rqg.queue_group_id
          FROM room_queue_groups rqg
          JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
          JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $3
-         WHERE rqg.room_id = $1 AND ($2::int IS NULL OR qgc.challenge_id=$2)
-         ORDER BY EXISTS(SELECT 1 FROM queue_entries active JOIN queue_group_challenges ag ON ag.challenge_id=active.challenge_id WHERE ag.queue_group_id=rqg.queue_group_id AND active.assigned_room_id=$1 AND active.status IN ('in_room','presenting')) DESC,qgc.challenge_id ASC
-         LIMIT 1`,
+        WHERE rqg.room_id = $1 AND ($2::int IS NULL OR qgc.challenge_id = $2)
+        LIMIT 1`,
       [roomId, requestedChallengeId ?? null, fixtureMarker],
     ),
   ]);
   if (!roomState.rowCount) throw new NotFoundError("Room not found", { roomId });
-  const primaryChallengeId = (primaryRes.rows[0] as { id: number } | undefined)?.id;
-  if (requestedChallengeId && primaryChallengeId === undefined)
+  const queueGroupId = primaryRes.rows[0]?.queue_group_id ?? null;
+  if (requestedChallengeId && queueGroupId === null)
     throw new NotFoundError("This room does not judge the requested track");
-  const challengeIds =
-    primaryChallengeId === undefined
-      ? []
-      : (
-          await pool.query(
-            `SELECT sibling.challenge_id FROM queue_group_challenges anchor JOIN queue_group_challenges sibling ON sibling.queue_group_id=anchor.queue_group_id WHERE anchor.challenge_id=$1`,
-            [primaryChallengeId],
-          )
-        ).rows.map((r) => Number(r.challenge_id));
-  return { settings: settingsRes.rows[0], primaryChallengeId, challengeIds };
-}
-
-/**
- * #997, H38: queue_group_pace() is the one pace source. pendingCount counts distinct teams,
- * not rows.
- */
-async function loadPaceInputs(
-  db: Queryable,
-  challengeIds: number[],
-  primaryChallengeId: number | undefined,
-  fixtureMarker: boolean,
-) {
-  const hasChallenges = challengeIds.length > 0;
-  const [pendingRes, timingRes, challengeSettingsRes, activeRes] = await Promise.all([
-    hasChallenges
-      ? db.query(
-          `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
-            WHERE challenge_id = ANY($1) AND status IN ('waiting', 'called')
-              AND repo_id IN (SELECT pe.repo_id FROM project_eligibility pe JOIN repos project ON project.id=pe.repo_id WHERE project.is_test_account = $2 AND pe.eligible)`,
-          [challengeIds, fixtureMarker],
-        )
-      : null,
-    db.query(
-      `SELECT p.* FROM (SELECT $1::int AS challenge_id) anchor
-         LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = anchor.challenge_id
-         CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) p`,
-      [primaryChallengeId ?? null],
-    ),
-    // H32: same max-over-group rule as queue_group_pace.
-    hasChallenges
-      ? db.query(
-          `SELECT COALESCE(max(preparation_seconds), 120) AS preparation_seconds,
-                  min(target_seconds_per_team)::int AS presentation_seconds
-             FROM challenges WHERE id = ANY($1)`,
-          [challengeIds],
-        )
-      : null,
-    hasChallenges
-      ? db.query(
-          `SELECT DISTINCT ON(repo_id) id,status,presentation_started_at,presentation_paused_at,presentation_paused_seconds,room_entered_at,called_at FROM queue_entries WHERE challenge_id=ANY($1::int[]) AND status IN ('in_room','presenting') ORDER BY repo_id,presentation_started_at DESC NULLS LAST`,
-          [challengeIds],
-        )
-      : null,
-  ]);
+  const { rows } = await pool.query<{ challenge_id: number }>(
+    `SELECT challenge_id FROM queue_group_challenges WHERE queue_group_id = $1`,
+    [queueGroupId],
+  );
   return {
-    pendingCount: pendingRes ? (pendingRes.rows[0].n as number) : 0,
-    timing: timingRes.rows[0],
-    configuredPreparationSeconds: challengeSettingsRes
-      ? Number(challengeSettingsRes.rows[0].preparation_seconds)
-      : 120,
-    configuredPresentationSeconds: challengeSettingsRes
-      ? (challengeSettingsRes.rows[0]?.presentation_seconds ?? null)
-      : null,
-    activeEntries: (activeRes ? activeRes.rows : []) as ActivePaceEntry[],
+    settings: settingsRes.rows[0],
+    queueGroupId,
+    challengeIds: rows.map((row) => row.challenge_id),
   };
 }
 
-interface ActivePaceEntry {
-  id: number;
-  status: string;
-  presentation_started_at: Date | null;
-  presentation_paused_at: Date | null;
-  presentation_paused_seconds: number | string;
-  room_entered_at: Date | null;
-  called_at: Date | null;
-}
-
-function activeEntryMinutes(
-  entry: ActivePaceEntry,
-  ctx: {
-    now: number;
-    estimatedPresentationMinutes: number;
-    preparationMinutes: number;
-    startingEntryId?: number;
-  },
-): number {
-  // #926: the entry being started has finished preparing.
-  if (entry.id === ctx.startingEntryId) return ctx.estimatedPresentationMinutes;
-  if (entry.status === "presenting") {
-    const elapsed = entry.presentation_started_at
-      ? Math.max(
-          0,
-          ((entry.presentation_paused_at
-            ? new Date(entry.presentation_paused_at).getTime()
-            : ctx.now) -
-            new Date(entry.presentation_started_at).getTime() -
-            Number(entry.presentation_paused_seconds) * 1000) /
-            60000,
-        )
-      : 0;
-    return Math.max(0, ctx.estimatedPresentationMinutes - elapsed);
-  }
-  const entered = entry.room_entered_at ?? entry.called_at;
-  const elapsed = entered ? Math.max(0, (ctx.now - new Date(entered).getTime()) / 60000) : 0;
-  return ctx.estimatedPresentationMinutes + Math.max(0, ctx.preparationMinutes - elapsed);
-}
-
-/**
- * H39: squeezes time per team to fit before schedule_end_at, never stretching beyond the
- * configured time. ADVISORY ONLY: nothing ends a judging session on a clock.
- */
-function paceFigures(input: {
-  pendingCount: number;
-  activeMinutes: number[];
-  estimatedCycleMinutes: number;
-  preparationMinutes: number;
-  roomCount: number;
-  remainingMinutes: number | null;
-  targetMinutes: number;
-}) {
-  const { pendingCount, activeMinutes, roomCount, remainingMinutes } = input;
-  const activeWork = activeMinutes.reduce((total, minutes) => total + minutes, 0);
-  const requiredMinutes = Math.max(
-    (pendingCount * input.estimatedCycleMinutes + activeWork) / roomCount,
-    ...activeMinutes,
-    0,
-  );
-  const insufficientTime = remainingMinutes !== null && requiredMinutes > remainingMinutes;
-  const suggestedMinutesPerTeam =
-    remainingMinutes !== null && pendingCount > 0
-      ? Math.max(
-          0,
-          (remainingMinutes * roomCount - activeWork) / pendingCount - input.preparationMinutes,
-        )
-      : null;
-  const autoAdjusted = insufficientTime && suggestedMinutesPerTeam !== null;
-  const effectiveMinutesPerTeam = autoAdjusted
-    ? Math.min(input.targetMinutes, suggestedMinutesPerTeam as number)
-    : input.targetMinutes;
+/** pendingCount counts distinct teams, not rows. */
+async function loadPaceInputs(db: Queryable, challengeIds: number[], fixtureMarker: boolean) {
+  const [pendingRes, challengeSettingsRes] = await Promise.all([
+    db.query<{ n: number }>(
+      `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
+        WHERE challenge_id = ANY($1) AND status IN ('waiting', 'called')
+          AND repo_id IN (SELECT pe.repo_id FROM project_eligibility pe JOIN repos project ON project.id=pe.repo_id WHERE project.is_test_account = $2 AND pe.eligible)`,
+      [challengeIds, fixtureMarker],
+    ),
+    // H32: same max-over-group rule as queue_group_timing.
+    db.query<{ preparation_seconds: number; presentation_seconds: number | null }>(
+      `SELECT COALESCE(max(preparation_seconds), 120)::int AS preparation_seconds,
+              min(target_seconds_per_team)::int AS presentation_seconds
+         FROM challenges WHERE id = ANY($1)`,
+      [challengeIds],
+    ),
+  ]);
   return {
-    requiredMinutes,
-    insufficientTime,
-    suggestedMinutesPerTeam,
-    autoAdjusted,
-    effectiveMinutesPerTeam,
+    pendingCount: pendingRes.rows[0]?.n ?? 0,
+    configuredPreparationSeconds: challengeSettingsRes.rows[0]?.preparation_seconds ?? 120,
+    configuredPresentationSeconds: challengeSettingsRes.rows[0]?.presentation_seconds ?? null,
   };
 }
 
@@ -1273,13 +1097,11 @@ export async function repoChallenges(repoId: number) {
             busy.room_id AS busy_room_id, busy.room_name AS busy_room_name, busy.room_name_i18n AS busy_room_name_i18n,
             busy.status AS busy_status,
             -- H30/H38: an ineligible project is never called (#931).
-            COALESCE(prs.eligible, true) AS eligible,
-            pace.minutes_per_slot
+            COALESCE(prs.eligible, true) AS eligible
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
        JOIN repos repo ON repo.id = qe.repo_id AND repo.is_test_account = false
        LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
-       CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) pace
        LEFT JOIN queue_groups qg ON qg.id = qgc.queue_group_id
        LEFT JOIN positions p ON p.queue_group_id = qgc.queue_group_id
        LEFT JOIN rooms r ON r.id = qe.assigned_room_id
@@ -1305,9 +1127,12 @@ export async function repoChallenges(repoId: number) {
       ORDER BY qg.display_name ASC NULLS LAST, c.title ASC`,
     [repoId],
   );
+  const estimates = await readQueueEstimates(
+    pool,
+    rows.map((row) => row.queue_group_id),
+  );
   return rows.map(
     ({
-      minutes_per_slot,
       call_rank,
       ...row
     }: {
@@ -1321,10 +1146,11 @@ export async function repoChallenges(repoId: number) {
       call_count: number;
       call_rank: number | null;
       rest_ends_at: Date | null;
-      minutes_per_slot: string;
+      queue_group_id: number | null;
     }) => ({
       ...row,
-      eta_minutes: callEtaMinutes(call_rank, Number(minutes_per_slot), row.rest_ends_at),
+      eta_minutes:
+        estimates.get(row.queue_group_id)?.etaMinutes(call_rank, row.rest_ends_at) ?? null,
     }),
   );
 }

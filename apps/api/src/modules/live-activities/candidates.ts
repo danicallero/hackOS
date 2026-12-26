@@ -22,7 +22,7 @@ import { pool, type Queryable } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { occupancyEstimate } from "../logistics/presence.js";
 import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
-import { type myQueueStatus, participantQueueStatusesMany } from "../queue/reads.js";
+import { type ParticipantQueueStatus, participantQueueStatusesMany } from "../queue/reads.js";
 import {
   type AccreditationCounts,
   buildAccreditationLiveProps,
@@ -52,12 +52,12 @@ import {
 
 /** #966: `maxConcurrent` is applied per device in `selectForDevice`, after per-user gates. */
 
-type QueueStatus = Awaited<ReturnType<typeof myQueueStatus>>[number];
-
 export interface Candidate {
   kind: LiveActivityKind;
   subject: string;
   props: LiveActivityProps;
+  /** Queue only (state.ts `liveStateHash`). */
+  queueStep?: number | null;
   priority: number;
 }
 
@@ -77,7 +77,7 @@ export interface LiveActivityContext {
   priority: Map<LiveActivityConfigKind, number>;
   users: Map<number, UserFacts>;
   judgingWindow: JudgingWindow;
-  queueStatuses: Map<number, QueueStatus[]>;
+  queueStatuses: Map<number, ParticipantQueueStatus[]>;
   activities: LiveScannableActivity[];
   scannedCounts: Map<string, number>;
   attendeeItems: LiveAttendeeItem[];
@@ -373,8 +373,8 @@ function queueCandidates(
 ): Found[] {
   const statuses = ctx.queueStatuses.get(userId);
   if (!user.kinds.has("queue") || !statuses) return [];
-  const props = selectQueueLiveProps(statuses, language, ctx.now);
-  return props ? [{ kind: "queue", subject: QUEUE_LIVE_ACTIVITY_SUBJECT, props }] : [];
+  const selected = selectQueueLiveProps(statuses, language, ctx.now);
+  return selected ? [{ kind: "queue", subject: QUEUE_LIVE_ACTIVITY_SUBJECT, ...selected }] : [];
 }
 
 function accreditationCandidates(

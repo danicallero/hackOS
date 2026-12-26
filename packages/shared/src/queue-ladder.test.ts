@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareQueueEntries,
+  formatEtaLine,
   formatEtaMinutes,
   nextToCall,
   QUEUE_STATUSES,
@@ -93,6 +94,13 @@ describe("formatEtaMinutes (H29)", () => {
     expect(eta(80)).toBe('queueEtaHoursMinutes{"hours":"1","minutes":"20"}');
     expect(eta(180)).toBe('queueEtaHours{"hours":"3"}');
     expect(eta(181)).toBe('queueEtaHours{"hours":"+3"}');
+  });
+  it("introduces a wait on its own line, but not a call that can come at any moment", () => {
+    // biome-ignore lint/suspicious/noExplicitAny: a key-echoing translator
+    const line = (minutes: number | null) => formatEtaLine(minutes, t as any);
+    expect(line(null)).toBeNull();
+    expect(line(0)).toBe("queueAnyMoment");
+    expect(line(60)).toBe(`queueEtaLine${JSON.stringify({ eta: eta(60) })}`);
   });
 });
 

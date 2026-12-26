@@ -192,20 +192,25 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     await assignChallengeToRoom(activeRoom, challengeId);
     await assignChallengeToRoom(pausedRoom, challengeId);
 
-    const firstMember = await createUser();
-    const secondMember = await createUser();
-    const first = await createRepoWithTeam([firstMember]);
-    const second = await createRepoWithTeam([secondMember]);
-    const firstEntryId = await enqueueRepo(challengeId, first.repoId, 1);
-    const secondEntryId = await enqueueRepo(challengeId, second.repoId, 2);
+    const { pool } = await import("../../src/db/pool.js");
+    const entries: number[] = [];
+    for (let i = 1; i <= 4; i++) {
+      const { repoId } = await createRepoWithTeam();
+      entries.push(await enqueueRepo(challengeId, repoId, i));
+    }
+    // Judging is under way: before the first call every room of the queue counts.
+    await pool.query(`UPDATE queue_entries SET status = 'completed' WHERE id = $1`, [entries[0]]);
+    await pool.query(
+      `INSERT INTO queue_history (queue_entry_id, previous_status, new_status, action)
+       VALUES ($1, 'waiting', 'called', 'call_next')`,
+      [entries[0]],
+    );
 
-    // With only the active 8-minute room contributing throughput, rank 2 is
-    // 16 minutes away and must remain above the 10-minute warning threshold.
-    // Counting the paused 2-minute room would incorrectly produce 10 minutes.
+    // One room calls them in 0, 10 and 20 minutes; with the paused one it would be 0, 0 and 10.
     await pump();
 
-    expect((await getEntry(firstEntryId)).precalled_at).not.toBeNull();
-    expect((await getEntry(secondEntryId)).precalled_at).toBeNull();
+    expect((await getEntry(entries[2]!)).precalled_at).not.toBeNull();
+    expect((await getEntry(entries[3]!)).precalled_at).toBeNull();
   });
 
   it("honors the H30 member-busy guard and retries the team on a later tick", async () => {
@@ -244,7 +249,7 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     await assignChallengeToRoom(roomId, challengeId);
     const member = await createUser();
     const { repoId } = await createRepoWithTeam([member]);
-    const entryId = await enqueueRepo(challengeId, repoId, 1); // rank 1 -> ETA 5min
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
 
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
@@ -280,9 +285,9 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
     const { pool } = await import("../../src/db/pool.js");
-    // Pace 10 min/slot, threshold 40: the first four teams are due, the fifth is not.
+    // Calls in 0, 10, 20, 30 and 40 minutes: the first four teams are due, the fifth is not.
     await pool.query(
-      `UPDATE queue_settings SET pre_call_notification_eta_minutes = 40 WHERE id = 1`,
+      `UPDATE queue_settings SET pre_call_notification_eta_minutes = 30 WHERE id = 1`,
     );
     const members: number[] = [];
     const entries: number[] = [];
@@ -315,10 +320,12 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
-    const { repoId } = await createRepoWithTeam();
-    await enqueueRepo(challengeId, repoId, 1);
+    for (const position of [1, 2]) {
+      const { repoId } = await createRepoWithTeam();
+      await enqueueRepo(challengeId, repoId, position);
+    }
     const { repoId: rFar } = await createRepoWithTeam();
-    const farId = await enqueueRepo(challengeId, rFar, 5); // rank 2 -> ETA 20min > 10
+    const farId = await enqueueRepo(challengeId, rFar, 5); // rank 3 -> ETA 20min > 10
 
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
