@@ -16,12 +16,13 @@ import { colors } from "@/theme";
 
 const MARK_WIDTH = 376;
 const MARK_OVERHANG = 100;
+export const MARK_OPACITY = { day: 0.07, dim: 0.06 };
 
-const DAY = ["rgb(32, 86, 164)", "rgb(48, 64, 138)", "rgb(48, 48, 112)"];
+export const AUTH_DAY = ["rgb(26, 69, 133)", "rgb(48, 64, 138)", "rgb(48, 48, 112)"];
 
 export function useAuthStops() {
   const dim = useColorScheme() === "dark";
-  return dim ? backdropStops("talk", true) : DAY;
+  return dim ? backdropStops("talk", true) : AUTH_DAY;
 }
 
 export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
@@ -71,7 +72,11 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
           accessible={false}
           contentFit="contain"
           source={require("@/assets/images/iso.svg")}
-          style={{ height: 330, opacity: dim ? 0.06 : 0.09, width: MARK_WIDTH }}
+          style={{
+            height: 330,
+            opacity: dim ? MARK_OPACITY.dim : MARK_OPACITY.day,
+            width: MARK_WIDTH,
+          }}
           tintColor={colors.onBackdrop as string}
         />
       </Animated.View>

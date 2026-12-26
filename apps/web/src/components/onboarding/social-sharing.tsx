@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { saveBlob } from "@/lib/download";
@@ -974,11 +975,19 @@ export function SocialSharing({
     (target: string, network: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
       event.preventDefault();
       // The text is copied while this page still has focus, then the image is saved.
-      void navigator.clipboard?.writeText(caption).catch(() => undefined);
+      const copying = navigator.clipboard?.writeText(caption).then(
+        () => true,
+        () => false,
+      );
       const saved = saveAsFile();
       setActed(true);
-      toast.success(saved ? text("networkReady", { network }) : copy.copied, {
-        compactTitle: network,
+      void Promise.resolve(copying ?? false).then((copied) => {
+        if (saved && copied) {
+          toast.success(text("networkReady", { network }), { compactTitle: network });
+          return;
+        }
+        const failures = [!saved && copy.downloadFailed, !copied && copy.copyFailed];
+        toast.error(failures.filter(Boolean).join(" "), network);
       });
       // The tab is opened inside the click so a pop-up blocker allows it.
       if (!window.open(target, "_blank", "noopener,noreferrer")) window.location.assign(target);
@@ -1092,6 +1101,7 @@ export function SocialSharing({
           >
             <LinkedinLogoIcon aria-hidden />
             {copy.linkedin}
+            <NewTabNote />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -1103,6 +1113,7 @@ export function SocialSharing({
           >
             <XLogoIcon aria-hidden />
             {copy.x}
+            <NewTabNote />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void copyCaption()}>

@@ -545,6 +545,32 @@ describe("self-service account removal (H54)", () => {
     ).toBe(0);
   });
 
+  it("refuses an expired security PIN and does not let it be used afterwards", async () => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const user = await createUser({ emailVerified: true });
+    const pin = await requestRemovalPin(a, user);
+    await pool.query(
+      `UPDATE account_removal_pin_challenges SET expires_at = now() - interval '1 second'
+        WHERE user_id = $1`,
+      [user],
+    );
+    const remove = (key: string) =>
+      a.inject({
+        method: "DELETE",
+        url: "/api/me",
+        headers: { ...asUser(user), "idempotency-key": key },
+        payload: { securityPin: pin },
+      });
+    const expired = await remove("expired-pin-first");
+    expect(expired.statusCode).toBe(400);
+    expect(expired.json().error.details.code).toBe("removal_pin_expired");
+    const again = await remove("expired-pin-second");
+    expect(again.json().error.details.code).toBe("removal_pin_required");
+    const { rows } = await pool.query(`SELECT account_state FROM users WHERE id = $1`, [user]);
+    expect(rows).toEqual([{ account_state: "active" }]);
+  });
+
   it("requires the current password when an unverified account cannot receive an email PIN", async () => {
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");

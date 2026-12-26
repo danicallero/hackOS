@@ -248,10 +248,8 @@ export const QueueActivityLayout = withLiveActivityKit(
     };
 
     // Caption above a large value. On the Lock Screen numbers keep their full
-    // width (`fixed`); a room name can be long, so it shrinks and then
-    // truncates. Beside the camera nothing is fixed (#1171): a 28 pt
-    // `~12 min` can be wider than that region. `place` sits on the value's
-    // baseline, before it, and gives way first.
+    // width (`fixed`). Beside the camera nothing is fixed (#1171): a 28 pt
+    // `~12 min` can be wider than that region.
     const metric = (
       label: string | null,
       value: string,
@@ -259,7 +257,6 @@ export const QueueActivityLayout = withLiveActivityKit(
       color: string | null,
       size: number,
       fixed = true,
-      place: string | null = null,
     ) => {
       const text = (
         <Text
@@ -284,16 +281,7 @@ export const QueueActivityLayout = withLiveActivityKit(
               {label}
             </Text>
           ) : null}
-          {place ? (
-            <HStack alignment="firstTextBaseline" spacing={6}>
-              <Text modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-                {place}
-              </Text>
-              {text}
-            </HStack>
-          ) : (
-            text
-          )}
+          {text}
         </VStack>
       );
     };
@@ -310,6 +298,26 @@ export const QueueActivityLayout = withLiveActivityKit(
         : etaLong
           ? metric(labels.wait, etaLong, align, color, size, fixed)
           : metric(labels.wait, etaOrEstimating, align, color, Math.round(size * 0.62), false);
+
+    // #1885: the room is the one thing a called team needs, so it is never cut: a long name takes a
+    // second line at a smaller size, which keeps both surfaces under their 160 pt height.
+    const longRoom = room.length > 24;
+    const roomText = (color: string | null) => (
+      <Text
+        modifiers={[
+          font({ size: longRoom ? 20 : 28, weight: "bold" }),
+          lineLimit(longRoom ? 2 : 1),
+          allowsTightening(true),
+          minimumScaleFactor(0.6),
+          multilineTextAlignment("trailing"),
+          layoutPriority(1),
+          ...colorMods(color),
+        ]}
+      >
+        {room || "–"}
+      </Text>
+    );
+    const roomCaption = kit.caption(called ? labels.goTo : labels.inRoom);
 
     const symbol = inRoom
       ? "person.2.fill"
@@ -415,69 +423,80 @@ export const QueueActivityLayout = withLiveActivityKit(
         </ZStack>
       );
 
+    const calledSince = calledTimer(17, "medium", 72, "leading");
     const expandedLeading =
       called || inRoom
-        ? islandSide(<Image systemName={symbol} color={symbolColor} size={24} />, "leading", 6)
+        ? islandSide(
+            <HStack spacing={8}>
+              <Image systemName={symbol} color={symbolColor} size={24} />
+              {called && calledSince ? (
+                <VStack alignment="leading" spacing={0}>
+                  {kit.caption(labels.called)}
+                  {calledSince}
+                </VStack>
+              ) : null}
+            </HStack>,
+            "leading",
+            6,
+          )
         : islandSide(
             metric(labels.position, position ?? "–", "leading", null, 17, false),
             "leading",
           );
 
-    const expandedTrailing = islandSide(
+    // The region beside the camera is about 110 pt wide, too narrow for a room name: only its
+    // caption and location sit there, and the name takes the full width right below (#1885).
+    const expandedTrailing =
       called || inRoom
-        ? metric(
-            called ? labels.goTo : labels.inRoom,
-            room || "–",
+        ? islandSide(
+            <VStack alignment="trailing" spacing={0}>
+              {props.roomLocation ? null : <Text modifiers={[font({ size: 13 })]}> </Text>}
+              {roomCaption}
+              {props.roomLocation ? (
+                <Text
+                  modifiers={[
+                    font({ size: 13, weight: "medium" }),
+                    secondary,
+                    lineLimit(1),
+                    minimumScaleFactor(0.9),
+                  ]}
+                >
+                  {props.roomLocation}
+                </Text>
+              ) : null}
+            </VStack>,
             "trailing",
-            islandColor,
-            28,
-            false,
+            6,
           )
-        : etaMetric("trailing", islandColor, 28, false),
-      "trailing",
-    );
+        : islandSide(etaMetric("trailing", islandColor, 28, false), "trailing");
 
-    const calledSince = calledTimer(17, "medium", 72);
     const expandedBottom = (
-      <VStack alignment="leading" spacing={8} modifiers={kit.bottomMods(8)}>
-        <HStack spacing={8}>
-          <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>
-            {props.challengeTitle}
-          </Text>
-          <Spacer />
-          {labels.moreQueues ? (
-            <Text
-              modifiers={[
-                font({ size: 13, weight: "medium" }),
-                secondary,
-                lineLimit(1),
-                layoutPriority(1),
-              ]}
-            >
-              {labels.moreQueues}
-            </Text>
+      <VStack alignment="leading" spacing={8} modifiers={kit.bottomMods(called || inRoom ? 4 : 8)}>
+        <VStack alignment="leading" spacing={4}>
+          {called || inRoom ? (
+            <VStack modifiers={[frame({ maxWidth: 10000, alignment: "trailing" })]}>
+              {roomText(islandColor)}
+            </VStack>
           ) : null}
-        </HStack>
-        {called || inRoom ? (
           <HStack spacing={8}>
-            {props.roomLocation ? (
-              <Text modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-                {props.roomLocation}
+            <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>
+              {props.challengeTitle}
+            </Text>
+            <Spacer />
+            {labels.moreQueues ? (
+              <Text
+                modifiers={[
+                  font({ size: 13, weight: "medium" }),
+                  secondary,
+                  lineLimit(1),
+                  layoutPriority(1),
+                ]}
+              >
+                {labels.moreQueues}
               </Text>
             ) : null}
-            <Spacer />
-            {called && calledSince ? (
-              <HStack spacing={4} modifiers={[secondary]}>
-                {labels.called ? (
-                  <Text modifiers={[font({ size: 12, weight: "medium" }), lineLimit(1)]}>
-                    {labels.called}
-                  </Text>
-                ) : null}
-                {calledSince}
-              </HStack>
-            ) : null}
           </HStack>
-        ) : null}
+        </VStack>
         {track(islandColor, false)}
       </VStack>
     );
@@ -521,15 +540,10 @@ export const QueueActivityLayout = withLiveActivityKit(
             </VStack>
           ) : null}
           <Spacer />
-          {metric(
-            called ? labels.goTo : labels.inRoom,
-            room || "–",
-            "trailing",
-            bannerColor,
-            28,
-            false,
-            null,
-          )}
+          <VStack alignment="trailing" spacing={0}>
+            {roomCaption}
+            {roomText(bannerColor)}
+          </VStack>
         </HStack>
       ) : (
         <HStack alignment="bottom" spacing={12}>
@@ -551,12 +565,12 @@ export const QueueActivityLayout = withLiveActivityKit(
     // title in secondary, one hero value, at most one status line. The accent
     // tints the glyph only; Always-On drops it.
     const watchGlyph = reduced ? null : islandColor;
-    const watchHero = (text: string) => (
+    const watchHero = (text: string, long: boolean) => (
       <Text
         modifiers={[
-          font({ size: 26, weight: "bold" }),
+          font({ size: long ? 20 : 26, weight: "bold" }),
           monospacedDigit(),
-          lineLimit(1),
+          lineLimit(long ? 2 : 1),
           minimumScaleFactor(0.6),
         ]}
       >
@@ -574,6 +588,8 @@ export const QueueActivityLayout = withLiveActivityKit(
       : inRoom
         ? room || labels.inRoom
         : (position ?? etaOrEstimating ?? "");
+    // A long room takes the status line's place instead of being cut (#1885).
+    const watchLong = watchHeroText.length > 14;
     const watchLineText = called
       ? props.roomLocation
       : inRoom
@@ -586,8 +602,8 @@ export const QueueActivityLayout = withLiveActivityKit(
     const bannerSmall = (
       <VStack alignment="leading" spacing={2} modifiers={kit.watchMods}>
         {kit.watchHeader(symbol, watchGlyph, props.challengeTitle)}
-        {watchHero(watchHeroText)}
-        {watchLine(watchLineText)}
+        {watchHero(watchHeroText, watchLong)}
+        {watchLong ? null : watchLine(watchLineText)}
       </VStack>
     );
 

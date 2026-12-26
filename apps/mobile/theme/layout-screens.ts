@@ -7,16 +7,12 @@
 import { useWindowDimensions } from "react-native";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { readableContentWidth, screenGutter } from "@/theme/layout";
-import { windowSizeClass } from "@/theme/window-size";
-
-/** Wider windows center the column. */
-export const OPERATOR_COLUMN_MAX = { compact: 440, medium: 520, expanded: 720 } as const;
 
 /** The column holds the stat block on one row from this width (primary + two equal columns). */
 export const STAT_ROW_MIN_WIDTH = 440;
 
-/** Three labeled actions sit side by side from this column width (three 220pt buttons + gaps), so "Enter code manually" never wraps. */
-export const ACTION_ROW_MIN_WIDTH = 680;
+/** Three labeled actions sit side by side from this column width (three 212 pt buttons and two gaps), so also on an iPad in portrait. A longer label wraps and the row grows with it. */
+export const ACTION_ROW_MIN_WIDTH = 660;
 
 export const OPERATOR_SHORT_HEIGHT = 520;
 
@@ -37,32 +33,21 @@ export interface OperatorLayoutInput {
 
 export interface OperatorLayout {
   gutter: number;
-  columnMaxWidth: number;
   stats: StatBlockLayout;
   actions: ActionLayout;
   shortWindow: boolean;
   symbolSize: number;
 }
 
-export function operatorColumnMaxWidth(windowWidth: number): number {
-  const sizeClass = windowSizeClass(windowWidth);
-  return sizeClass === "expanded"
-    ? OPERATOR_COLUMN_MAX.expanded
-    : sizeClass === "medium"
-      ? OPERATOR_COLUMN_MAX.medium
-      : OPERATOR_COLUMN_MAX.compact;
-}
-
 export function operatorLayout(input: OperatorLayoutInput): OperatorLayout {
   const { windowWidth, windowHeight, fontScale } = input;
   const accessibility = isAccessibilityTextSize(fontScale);
-  const columnMaxWidth = operatorColumnMaxWidth(windowWidth);
   const gutter = screenGutter(windowWidth);
-  const inner = input.columnWidth ?? Math.min(windowWidth - 2 * gutter, columnMaxWidth);
+  const inner =
+    input.columnWidth ?? Math.min(windowWidth, readableContentWidth(windowWidth)) - 2 * gutter;
   const shortWindow = windowHeight < OPERATOR_SHORT_HEIGHT;
   return {
     gutter,
-    columnMaxWidth,
     stats: accessibility ? "list" : inner >= STAT_ROW_MIN_WIDTH ? "row" : "stacked",
     actions: !accessibility && inner >= ACTION_ROW_MIN_WIDTH ? "row" : "column",
     shortWindow,
@@ -93,40 +78,12 @@ export function scanFrameSize(viewportWidth: number, viewportHeight: number): nu
   return Math.round(Math.max(SCAN_FRAME.min, Math.min(cap, short * 0.7)));
 }
 
-export interface ListColumnStyle {
-  alignSelf: "center";
-  maxWidth: number;
-  paddingHorizontal: number;
-  width: "100%";
-}
-
-/**
- * Content-container style for an operator list or form: the same gutter on both edges and a
- * reading column that stays centered; expanded windows use their full width.
- */
-export function operatorListColumn(
-  windowWidth: number,
-  gutter = screenGutter(windowWidth),
-): ListColumnStyle {
-  return {
-    alignSelf: "center",
-    maxWidth:
-      windowSizeClass(windowWidth) === "expanded" ? windowWidth : readableContentWidth(windowWidth),
-    paddingHorizontal: gutter,
-    width: "100%",
-  };
-}
-
-export function useOperatorListColumn(): ListColumnStyle {
-  return operatorListColumn(useWindowDimensions().width);
-}
-
 export const STAT_PRIMARY_TYPE = { fontSize: 44, fontWeight: "700" } as const;
 export const STAT_PRIMARY_COMPACT_TYPE = { fontSize: 28, fontWeight: "700" } as const;
 
 /** Natural heights of a scanner surface's parts (regular type), used to decide what fits. */
 export const SURFACE_STATS_HEIGHT = { row: 120, stacked: 190, list: 330, compact: 76 } as const;
-export const SURFACE_ACTIONS_HEIGHT = { column: 192, row: 56, compact: 56 } as const;
+export const SURFACE_ACTIONS_HEIGHT = { column: 192, row: 56, compact: 74 } as const;
 /** Least the reader area keeps for its symbol, caption and padding before anything else gives. */
 export const SURFACE_READER_MIN_HEIGHT = 112;
 /** Chrome around the reader symbol (touch padding, gap, caption, vertical padding). */
@@ -139,27 +96,37 @@ export interface SurfaceFit {
   stats: StatBlockLayout;
   actions: ActionLayout;
   dense: boolean;
+  /** Every part keeps its natural height and the surface scrolls (`FixedLayout`). */
+  scrolls: boolean;
 }
 
 /**
  * What a scanner surface shows in the height it was given (the surface's own measured height,
  * never the window): the regular stat block and actions while they fit with a reader area, a
- * dense stats line and one row of icon-over-label actions otherwise. The surface never scrolls.
- * Accessibility text sizes keep the stacked layouts: the reader area gives way first.
+ * dense stats line and one row of icon-over-label actions otherwise. Accessibility text sizes keep
+ * the stacked layouts and scroll: that text fits no window (#1906).
  */
 export function surfaceFit(
   layout: Pick<OperatorLayout, "stats" | "actions">,
   surfaceHeight: number | null,
   fontScale: number,
 ): SurfaceFit {
-  const regular: SurfaceFit = { stats: layout.stats, actions: layout.actions, dense: false };
-  if (surfaceHeight === null || isAccessibilityTextSize(fontScale)) return regular;
+  const scrolls = isAccessibilityTextSize(fontScale);
+  const regular: SurfaceFit = {
+    stats: layout.stats,
+    actions: layout.actions,
+    dense: false,
+    scrolls,
+  };
+  if (surfaceHeight === null || scrolls) return regular;
   const textScale = Math.max(1, fontScale);
   const needed =
     SURFACE_STATS_HEIGHT[layout.stats] * textScale +
     SURFACE_ACTIONS_HEIGHT[layout.actions] +
     SURFACE_READER_MIN_HEIGHT;
-  return surfaceHeight >= needed ? regular : { stats: "compact", actions: "compact", dense: true };
+  return surfaceHeight >= needed
+    ? regular
+    : { stats: "compact", actions: "compact", dense: true, scrolls };
 }
 
 /**

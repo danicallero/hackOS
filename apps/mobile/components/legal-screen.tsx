@@ -3,11 +3,11 @@ import { useState } from "react";
 import { Linking } from "react-native";
 
 import { InfoRow, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { WashPage } from "@/components/wash-page";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 
 export default function LegalScreen() {
   const { t } = useLocale();
@@ -24,7 +24,7 @@ export default function LegalScreen() {
       await Linking.openURL(url);
       setLinkError(null);
     } catch (cause) {
-      setLinkError(cause instanceof Error ? cause : new Error(String(cause)));
+      setLinkError(toError(cause));
     } finally {
       setOpening(false);
     }
@@ -39,46 +39,20 @@ export default function LegalScreen() {
         />
       ) : null}
       <Section>
-        <LinkRow
+        <InfoRow
           label={t("accountPrivacyPolicy")}
           external
           onPress={() => void open(`${EVENT_WEBSITE_URL}/privacy`)}
         />
         <Separator />
-        <LinkRow
-          label={t("accountTerms")}
+        <InfoRow
+          label={t("termsAndConditions")}
           external
           onPress={() => void open(`${EVENT_WEBSITE_URL}/terms`)}
         />
         <Separator />
-        <LinkRow label={t("legalLicenses")} onPress={() => router.push("/others/licenses")} />
+        <InfoRow label={t("legalLicenses")} onPress={() => router.push("/others/licenses")} />
       </Section>
     </WashPage>
-  );
-}
-
-/** A page of the website leaves the app, marked as such; the licenses stay in it. */
-function LinkRow({
-  label,
-  external = false,
-  onPress,
-}: {
-  label: string;
-  external?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={label}
-      accessibilityRole={external ? "link" : "button"}
-      onPress={onPress}
-    >
-      <InfoRow
-        label={label}
-        value=""
-        accessoryIcon={external ? "arrow.up.right" : "chevron.right"}
-      />
-    </PressableFeedback>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
 import { readCachedValue, writeCachedValue } from "./offline-cache";
+import { toError } from "./to-error";
 import { useRetryOnReconnect } from "./use-retry-on-reconnect";
 
 /** When each cache key last completed a network read in this session, shared by every screen using it. */
@@ -135,7 +136,7 @@ export function useCachedApi<T>(
           setDataState(cached.data);
           setStaleSince(cached.updatedAt);
         } else if (dataCacheKey.current !== cacheKey || dataRef.current === null) {
-          setError(cause instanceof Error ? cause : new Error("Failed to load data"));
+          setError(toError(cause));
         } else {
           // Rendered data whose persisted copy is gone (a failed cache write) is
           // still stale after a failed revalidation: say so instead of failing silently.
@@ -223,9 +224,6 @@ export function useCachedApi<T>(
     return () => clearInterval(interval);
   }, [enabled, load, pollMs, pollWhen]);
 
-  // A hard error (no cache to fall back to) recovers on its own once
-  // connectivity returns, instead of leaving the screen stuck behind a
-  // manual Retry tap.
   useRetryOnReconnect(enabled && error !== null, load);
 
   return {

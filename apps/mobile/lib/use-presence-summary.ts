@@ -7,6 +7,7 @@ import {
   type PresenceDivergence,
 } from "@/lib/presence-timeline";
 import type { PresenceTimeline } from "@/lib/presence-types";
+import { toError } from "@/lib/to-error";
 
 /**
  * Loads the presence timeline for the profile screen's register (H24): the
@@ -52,7 +53,7 @@ export function usePresenceSummary({
       );
     } catch (cause) {
       if (request !== requestRef.current) return;
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     }
   }, [enabled, onDoorState, onDivergence, userId]);
 

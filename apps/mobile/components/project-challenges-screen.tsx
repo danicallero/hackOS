@@ -5,8 +5,12 @@ import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { useLocale } from "@/lib/i18n";
-import { fetchChallengeCatalogue, type NativeProject, projectMutation } from "@/lib/projects";
+import { fetchChallengeCatalogue, type NativeProject } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 
 type Chosen = NativeProject["challenges"];
 
@@ -33,7 +37,7 @@ export function ProjectChallengesScreen() {
       setEditable(project.canEdit === true);
       setError(null);
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -45,24 +49,26 @@ export function ProjectChallengesScreen() {
     if (saving || !editable) return;
     setSaving(true);
     const before = chosen;
-    setError(null);
     setChosen(
       selected
         ? chosen.filter((item) => item.id !== challenge.id)
         : [...chosen, { id: challenge.id, title: challenge.title }],
     );
     try {
-      await projectMutation(
+      await apiMutation(
         `/api/me/projects/${id}/challenges/${challenge.id}`,
+        undefined,
         selected ? "DELETE" : "PUT",
       );
       const fresh = await apiFetch<NativeProject>(`/api/me/projects/${id}`);
       setChosen(fresh.challenges);
     } catch (cause) {
       setChosen(before);
-      // The server list is the truth (phase closed, already chosen); keep the reason visible.
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => {
+        void toggle(challenge, selected);
+      });
+      // The server list is the truth (phase closed, already chosen).
       await load();
-      setError(cause as Error);
     } finally {
       setSaving(false);
     }
@@ -98,7 +104,11 @@ export function ProjectChallengesScreen() {
         failed={error !== null}
         disabled={!editable}
         onToggle={({ key, name }, selected) => toggle({ id: Number(key), title: name }, selected)}
-        empty={<EmptyState icon="magnifyingglass" title={t("projectNoGallery")} />}
+        empty={
+          query.trim() ? undefined : (
+            <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />
+          )
+        }
       />
     </SearchablePickerSheet>
   );

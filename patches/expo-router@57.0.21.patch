@@ -80,3 +80,78 @@ index 876060a7d68ff3f7620edf101421701f491ba7eb..b7b43d1ed6520c3706101f025ca0924f
  };
  function NativeStackView({ state, navigation, descriptors, describe, unstable_nativeProps, }) {
      const { colors } = (0, native_1.useTheme)();
+diff --git a/build/react-navigation/native-stack/views/useHeaderConfigProps.js b/build/react-navigation/native-stack/views/useHeaderConfigProps.js
+index 578fa67..d48a414 100644
+--- a/build/react-navigation/native-stack/views/useHeaderConfigProps.js
++++ b/build/react-navigation/native-stack/views/useHeaderConfigProps.js
+@@ -3,6 +3,7 @@
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.useHeaderConfigProps = useHeaderConfigProps;
+ const jsx_runtime_1 = require("react/jsx-runtime");
++const React = require("react");
+ const react_native_1 = require("react-native");
+ const react_native_screens_1 = require("react-native-screens");
+ const FontProcessor_1 = require("./FontProcessor");
+@@ -79,6 +80,53 @@ const processBarButtonItems = (items, colors, fonts) => {
+     })
+         .filter((item) => item != null);
+ };
++// hackOS #1989: iOS 27 keeps the search button as wide as at the largest text size used, which leaves
++// other items in the overflow menu. Only a new search controller clears it, so it waits for an idle search.
++const HeaderSearchBar = ({ options: { getInitialText, ...options } }) => {
++    const { fontScale } = (0, react_native_1.useWindowDimensions)();
++    const [focused, setFocused] = React.useState(false);
++    const [typed, setTyped] = React.useState(false);
++    const [builtFor, setBuiltFor] = React.useState(fontScale);
++    if (react_native_1.Platform.OS === 'ios' && builtFor !== fontScale && !focused && !typed) {
++        setBuiltFor(fontScale);
++    }
++    // hackOS #1908: a new search controller starts empty, also when it takes over from another header
++    // mid-search. UIKit only opens it on screen, so a stack that is still appearing opens it once it has.
++    const bar = React.useRef(null);
++    const opened = React.useRef(false);
++    const navigation = React.useContext(native_1.NavigationContext);
++    React.useEffect(() => {
++        const open = () => {
++            const text = getInitialText?.();
++            if (!text || opened.current)
++                return;
++            bar.current?.focus();
++            bar.current?.setText(text);
++            setTyped(true);
++        };
++        open();
++        const unsubscribe = navigation?.addListener('transitionEnd', () => {
++            unsubscribe();
++            open();
++        });
++        return unsubscribe;
++        // eslint-disable-next-line react-hooks/exhaustive-deps
++    }, []);
++    return ((0, jsx_runtime_1.jsx)(react_native_screens_1.ScreenStackHeaderSearchBarView, { children: (0, jsx_runtime_1.jsx)(react_native_screens_1.SearchBar, { ...options, ref: bar, onFocus: (event) => {
++                opened.current = true;
++                setFocused(true);
++                options.onFocus?.(event);
++            }, onBlur: (event) => {
++                setFocused(false);
++                options.onBlur?.(event);
++            }, onChangeText: (event) => {
++                setTyped(event.nativeEvent.text.length > 0);
++                options.onChangeText?.(event);
++            }, onCancelButtonPress: (event) => {
++                setTyped(false);
++                options.onCancelButtonPress?.(event);
++            } }) }, builtFor));
++};
+ const transformIcon = (icon) => {
+     if (icon?.type === 'image') {
+         return icon.tinted === false
+@@ -232,7 +280,7 @@ function useHeaderConfigProps({ headerBackIcon, headerBackImageSource, headerBac
+                     return ((0, jsx_runtime_1.jsx)(react_native_screens_1.ScreenStackHeaderRightView, { hidesSharedBackground: item.hidesSharedBackground, children: item.element }, index));
+                 }
+                 return null;
+-            })) : headerRightElement != null ? ((0, jsx_runtime_1.jsx)(react_native_screens_1.ScreenStackHeaderRightView, { children: headerRightElement })) : null, hasHeaderSearchBar ? ((0, jsx_runtime_1.jsx)(react_native_screens_1.ScreenStackHeaderSearchBarView, { children: (0, jsx_runtime_1.jsx)(react_native_screens_1.SearchBar, { ...headerSearchBarOptions }) })) : null] }));
++            })) : headerRightElement != null ? ((0, jsx_runtime_1.jsx)(react_native_screens_1.ScreenStackHeaderRightView, { children: headerRightElement })) : null, hasHeaderSearchBar ? ((0, jsx_runtime_1.jsx)(HeaderSearchBar, { options: headerSearchBarOptions })) : null] }));
+     return {
+         backButtonInCustomView,
+         backgroundColor: headerBackgroundColor,

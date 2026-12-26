@@ -1,10 +1,11 @@
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 import { Dimensions, SectionList } from "react-native";
 
 const mockSetOptions = jest.fn();
 const mockNotificationLoad = jest.fn();
 let mockRunFocus = false;
 let mockHeaderMeasured = true;
+let mockBarHeight = 96;
 let mockBarEdge: "left" | "right" | null = null;
 let mockListProps: Record<string, unknown> = {};
 let mockScrollMarkers = 0;
@@ -35,7 +36,10 @@ jest.mock("@/lib/use-schedule-notifications", () => ({
   useScheduleNotifications: () => ({ ready: false, error: null, load: mockNotificationLoad }),
 }));
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
-jest.mock("@/theme/fold-region", () => ({ useBookCrease: () => null }));
+jest.mock("@/theme/fold-region", () => ({
+  ...jest.requireActual("@/theme/fold-region"),
+  useBookCrease: () => null,
+}));
 jest.mock("@/lib/vertical-bar-edge", () => ({
   ...jest.requireActual("@/lib/vertical-bar-edge"),
   useVerticalBarEdge: () => mockBarEdge,
@@ -76,7 +80,7 @@ jest.mock("@/components/pane-native-stack", () => ({
     return createElement(
       NativeHeaderHeightMeasuredContext.Provider,
       { value: mockHeaderMeasured },
-      createElement(HeaderHeightContext.Provider, { value: 96 }, props.children),
+      createElement(HeaderHeightContext.Provider, { value: mockBarHeight }, props.children),
     );
   },
 }));
@@ -100,6 +104,7 @@ jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 })
 
 import ScheduleScreen from "@/app/(tabs)/schedule";
 import { apiFetch } from "@/lib/api";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 function setWindow(width: number, height: number) {
@@ -111,6 +116,7 @@ beforeEach(() => {
   mockSetOptions.mockClear();
   mockRunFocus = false;
   mockHeaderMeasured = true;
+  mockBarHeight = 96;
   mockListProps = {};
   mockPanes = [];
   mockScrollMarkers = 0;
@@ -134,45 +140,83 @@ afterEach(() => {
 });
 
 describe("schedule list pane as a native stack (H4, H55)", () => {
-  it("hides the route header and gives the list pane the title, filter and native search", async () => {
+  // The mocked navigation is one for the route and for the pane, so the route's options are the
+  // ones that hide its header.
+  const routeOptions = () =>
+    mockSetOptions.mock.calls.map(([options]) => options).filter((o) => o.headerShown === false);
+  const listOptions = () =>
+    mockSetOptions.mock.calls.map(([options]) => options).findLast((o) => o.headerSearchBarOptions);
+  const detailItems = () => {
+    const detail = mockPanes.findLast((pane) => "unstable_headerRightItems" in pane.rootOptions);
+    return (
+      detail?.rootOptions as { unstable_headerRightItems: () => unknown[] }
+    ).unstable_headerRightItems();
+  };
+
+  it("hides the route header and gives the list pane its name, filter and native search", async () => {
     await renderMobile(<ScheduleScreen />);
 
-    expect(mockSetOptions).toHaveBeenLastCalledWith({
+    expect(routeOptions().at(-1)).toEqual({
       headerSearchBarOptions: undefined,
       headerShown: false,
     });
-    const list = mockPanes.find((pane) => "headerSearchBarOptions" in pane.rootOptions);
-    expect(list?.enabled).toBe(true);
-    const options = list?.rootOptions as {
-      headerSearchBarOptions: { placement: string };
-      unstable_headerRightItems: () => { type: string }[];
+    expect(mockPanes.some((pane) => pane.enabled)).toBe(true);
+    expect(listOptions().title).toBe("Schedule");
+    expect(listOptions().headerSearchBarOptions.placement).toBe("integratedButton");
+    expect(
+      listOptions()
+        .unstable_headerRightItems()
+        .map((item: { type: string }) => item.type),
+    ).toEqual(["menu"]);
+  });
+
+  it("starts the title on the line of the dates and the cards", async () => {
+    await renderMobile(<ScheduleScreen />);
+    const title = paintedSpan("page-title", 420).left;
+    const header = mockListProps.renderSectionHeader as (info: { section: { title: string } }) => {
+      props: { horizontalInset: number };
     };
-    expect(options.headerSearchBarOptions.placement).toBe("integratedButton");
-    expect(options.unstable_headerRightItems().map((item) => item.type)).toEqual(["menu"]);
+    expect(header({ section: { title: "Today" } }).props.horizontalInset).toBe(title);
+  });
+
+  it("hands the open search to the other header when the window changes (#1908)", async () => {
+    type Search = {
+      onChangeText: (event: { nativeEvent: { text: string } }) => void;
+      getInitialText: () => string;
+    };
+    setWindow(390, 844);
+    await renderMobile(<ScheduleScreen />);
+    // Cleared each time, so what is read is the search of the header that has just appeared.
+    const search = () => {
+      const last = mockSetOptions.mock.calls
+        .map(([options]) => options)
+        .findLast((options) => options.headerSearchBarOptions);
+      mockSetOptions.mockClear();
+      return last.headerSearchBarOptions as Search;
+    };
+    const route = search();
+    expect(route.getInitialText()).toBe("");
+    await act(async () => route.onChangeText({ nativeEvent: { text: "comida" } }));
+
+    await act(async () => setWindow(1180, 820));
+    const pane = search();
+    expect(pane.getInitialText()).toBe("comida");
+    await act(async () => pane.onChangeText({ nativeEvent: { text: "sábado" } }));
+
+    await act(async () => setWindow(390, 844));
+    expect(search().getInitialText()).toBe("sábado");
   });
 
   it("keeps the alerts and add items in the detail pane bar", async () => {
     await renderMobile(<ScheduleScreen />);
-
-    const detail = mockPanes.find((pane) => !("headerSearchBarOptions" in pane.rootOptions));
-    const items = (
-      detail?.rootOptions as { unstable_headerRightItems: () => unknown[] }
-    ).unstable_headerRightItems();
-    expect(items.length).toBeGreaterThan(0);
+    expect(detailItems().length).toBeGreaterThan(0);
   });
 
   it("keeps the route header hidden and the detail bar items with a system column", async () => {
     mockBarEdge = "right";
     await renderMobile(<ScheduleScreen />);
-
-    expect(mockSetOptions).toHaveBeenLastCalledWith(
-      expect.objectContaining({ headerShown: false }),
-    );
-    const detail = mockPanes.find((pane) => !("headerSearchBarOptions" in pane.rootOptions));
-    const items = (
-      detail?.rootOptions as { unstable_headerRightItems: () => unknown[] }
-    ).unstable_headerRightItems();
-    expect(items.length).toBeGreaterThan(0);
+    expect(routeOptions().length).toBeGreaterThan(0);
+    expect(detailItems().length).toBeGreaterThan(0);
   });
 
   it("waits for the native pane bar measurement before mounting the list", async () => {
@@ -198,6 +242,67 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
 
     expect(mockListProps.topInset).toBe(96);
     expect(mockListProps.stickySectionHeadersEnabled).toBe(true);
+  });
+
+  describe("when the bar grows after the list has opened (#1886)", () => {
+    async function openUnderShortBar() {
+      const now = Date.now();
+      (apiFetch as jest.Mock).mockResolvedValue({
+        items: [
+          {
+            id: 1,
+            title: "Current activity",
+            audiences: [],
+            type: "meal",
+            startsAt: new Date(now - 60_000).toISOString(),
+            endsAt: new Date(now + 60_000).toISOString(),
+          },
+        ],
+      });
+      mockRunFocus = true;
+      mockBarHeight = 54;
+      const scroll = jest
+        .spyOn(SectionList.prototype, "scrollToLocation")
+        .mockImplementation(() => {});
+      let update = () => {};
+      function Screen() {
+        const [, setVersion] = require("react").useState(0);
+        update = () => setVersion((value: number) => value + 1);
+        return <ScheduleScreen />;
+      }
+      await renderMobile(<Screen />);
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+      expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ viewOffset: 62 }));
+      const grow = async () => {
+        mockBarHeight = 116;
+        await act(async () => update());
+      };
+      return { grow, scroll };
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it("opens on the active card again, below the taller bar", async () => {
+      const { grow, scroll } = await openUnderShortBar();
+      await grow();
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+      expect(scroll).toHaveBeenLastCalledWith(
+        expect.objectContaining({ animated: false, viewOffset: 124 }),
+      );
+    });
+
+    it.each([
+      "onScrollBeginDrag",
+      "onScrollToTop",
+    ])("leaves the list alone after %s", async (moved) => {
+      const { grow, scroll } = await openUnderShortBar();
+      await act(async () => (mockListProps[moved] as () => void)());
+      await grow();
+      // Longer than the two frames the initial scroll waits for.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(mockListProps.topInset).toBe(116);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("reveals the initial activity only after an unmeasured target has been positioned", async () => {
@@ -230,9 +335,17 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
         });
       })
       .mockImplementation(() => {});
+    // UIKit ignores for good a date pinned while its list is transparent (#1989).
+    const dateSeesTheList = () => {
+      const renderHeader = mockListProps.renderSectionHeader as (info: {
+        section: { title: string };
+      }) => { props: { listShown: boolean } };
+      return renderHeader({ section: { title: "Today" } }).props.listShown;
+    };
     try {
       await renderMobile(<ScheduleScreen />);
       expect(mockListProps.style).toEqual({ opacity: 0 });
+      expect(dateSeesTheList()).toBe(false);
       await act(async () => {
         jest.advanceTimersByTime(60);
       });
@@ -243,6 +356,7 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
       });
       expect(scroll).toHaveBeenCalledTimes(2);
       expect(mockListProps.style).toEqual({ opacity: 1 });
+      expect(dateSeesTheList()).toBe(true);
     } finally {
       scroll.mockRestore();
       jest.useRealTimers();

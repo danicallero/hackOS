@@ -1,4 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+/** Read in the page: on a slow machine the celebration can end before another call arrives. */
+async function elapsedAfter(page: Page, click: () => Promise<void>) {
+  await page.evaluate(() => {
+    const elapsed = new Promise<number>((resolve) => {
+      const read = () =>
+        resolve(
+          Number(document.querySelector(".celebration")?.getAnimations()[0]?.currentTime ?? 0),
+        );
+      window.addEventListener("click", () => setTimeout(read), { once: true });
+    });
+    Object.assign(window, { elapsed: { value: elapsed } });
+  });
+  await click();
+  return page.evaluate(() => Reflect.get(window, "elapsed").value as Promise<number>);
+}
 
 // H20: the click that opens it must not count as the click that skips it.
 test("a celebration holds, then leaves by itself or on a click", async ({ page }) => {
@@ -8,17 +24,13 @@ test("a celebration holds, then leaves by itself or on a click", async ({ page }
   const celebration = page
     .getByRole("status")
     .filter({ hasText: /Project shipped|Pro[yx]ecto entregado/ });
-  const elapsed = () =>
-    celebration.evaluate((node) => Number(node.getAnimations()[0]?.currentTime));
 
-  await open.click();
+  expect(await elapsedAfter(page, () => open.click())).toBeLessThan(2000);
   await expect(celebration).toBeVisible();
-  expect(await elapsed()).toBeLessThan(2000);
   await expect(celebration).toHaveCount(0);
 
   await open.click();
   await expect(celebration).toHaveCSS("opacity", "1");
-  await page.mouse.click(5, 5);
-  expect(await elapsed()).toBeGreaterThan(2300);
+  expect(await elapsedAfter(page, () => page.mouse.click(5, 5))).toBeGreaterThan(2300);
   await expect(celebration).toHaveCount(0);
 });

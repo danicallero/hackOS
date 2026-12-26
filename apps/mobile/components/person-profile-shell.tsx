@@ -1,27 +1,8 @@
-import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
-import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
-import { PersonAvatar } from "@/components/person-avatar";
-import { SideBleed } from "@/components/side-bleed";
-import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/components/skeleton";
-import { useColorScheme } from "@/components/useColorScheme";
-import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
+import { useWindowDimensions } from "react-native";
+import { PersonHeroPage } from "@/components/person-hero-page";
+import { SkeletonGroup, SkeletonSection } from "@/components/skeleton";
 import { personSeed } from "@/lib/profile-seed";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { isPadIdiom } from "@/lib/tabs";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, type } from "@/theme";
-import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
-import { useOperatorListColumn } from "@/theme/layout-screens";
-import { zIndex } from "@/theme/tokens";
-
-export const PROFILE_CONTENT_PADDING = 16;
-const ANDROID_HEADER_CLEARANCE = 68;
-
-/** Keeps the hero from re-measuring between shell and loaded profile. */
-export const profileWidths = { header: 0, viewport: 0 };
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 /** H22, H55: light enough to be the route's first render, so the push transition starts at once. */
 export function PersonProfileShell({
@@ -33,151 +14,21 @@ export function PersonProfileShell({
   embedded?: boolean;
   topInset?: number;
 }) {
-  const dark = useColorScheme() === "dark";
-  const insets = useSafeAreaInsets();
-  const side = useSideInsets();
-  const listColumn = useOperatorListColumn();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
-  const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
   const seed = personSeed(userId);
-  const noPhotoTint = mascotBackgroundRgb(userId);
-  const nameColor = useImageHeroForeground(seed?.photoUrl, dark, noPhotoTint);
-  const avatarSize = isPadIdiom() ? 144 : 112;
-  const contentSideInsets = embedded ? { left: 0, right: 0 } : side;
-  const contentRightBleed = embedded ? side.right + 48 : 0;
-  const paddingTop = embedded
-    ? topInset + SCAN_DETAIL_TOP_GAP
-    : process.env.EXPO_OS === "ios"
-      ? 0
-      : insets.top + ANDROID_HEADER_CLEARANCE;
   return (
-    <View
-      onLayout={(event) => {
-        profileWidths.viewport = event.nativeEvent.layout.width;
-        setViewportWidth(profileWidths.viewport);
-      }}
-      style={{ backgroundColor: "transparent", flex: 1 }}
+    <PersonHeroPage
+      userId={userId}
+      identity={
+        seed ? { name: seed.displayName, email: seed.email, photoUrl: seed.photoUrl } : null
+      }
+      embedded={embedded}
+      topInset={topInset}
+      wholeName={isAccessibilityTextSize(useWindowDimensions().fontScale)}
     >
-      <SideBleed edge={embedded ? "right" : "both"} reach={embedded ? "column" : "window"}>
-        <ActivityBackdrop dark={dark} type="activity" vivid />
-      </SideBleed>
-      <ScrollView
-        contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
-        contentContainerStyle={{
-          alignSelf: embedded ? "stretch" : listColumn.alignSelf,
-          gap: 22,
-          maxWidth: embedded ? undefined : listColumn.maxWidth,
-          paddingBottom: Math.max(40, tabBarBottomInset + 16),
-          paddingLeft: PROFILE_CONTENT_PADDING + contentSideInsets.left,
-          paddingRight:
-            PROFILE_CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
-          width: listColumn.width,
-          paddingTop,
-        }}
-        style={{
-          backgroundColor: "transparent",
-          flex: 1,
-          marginRight: embedded ? -contentRightBleed : undefined,
-        }}
-      >
-        <ActivityHero dark={dark} type="activity" showSymbol={false} />
-        {embedded ? (
-          <View
-            pointerEvents="none"
-            style={{
-              height: 0,
-              left: -PROFILE_CONTENT_PADDING,
-              position: "absolute",
-              right: -(PROFILE_CONTENT_PADDING + contentRightBleed),
-              top: 0,
-            }}
-          >
-            <ImageHero
-              uri={seed?.photoUrl}
-              dark={dark}
-              fallback={noPhotoTint}
-              transition={0}
-              testID="person-hero"
-            />
-          </View>
-        ) : null}
-        <View
-          onLayout={(event) => {
-            profileWidths.header = event.nativeEvent.layout.width;
-            setHeaderWidth(profileWidths.header);
-          }}
-          style={{ gap: 2, zIndex: zIndex.raised }}
-        >
-          {!embedded ? (
-            <View
-              pointerEvents="none"
-              style={{
-                height: 0,
-                ...profileHeroMargins(
-                  viewportWidth,
-                  headerWidth,
-                  PROFILE_CONTENT_PADDING,
-                  false,
-                  side,
-                ),
-              }}
-            >
-              <ImageHero
-                uri={seed?.photoUrl}
-                dark={dark}
-                fallback={noPhotoTint}
-                transition={0}
-                testID="person-hero"
-              />
-            </View>
-          ) : null}
-          <View style={{ alignItems: "center", gap: 14 }}>
-            {seed ? (
-              <PersonAvatar
-                userId={userId}
-                name={seed.displayName}
-                uri={seed.photoUrl}
-                size={avatarSize}
-              />
-            ) : (
-              <SkeletonProfileHeader size={avatarSize} />
-            )}
-            {seed ? (
-              <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-                <Text
-                  accessibilityRole="header"
-                  numberOfLines={2}
-                  style={{
-                    ...type.title,
-                    color: nameColor ?? colors.label,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {seed.displayName}
-                </Text>
-                {seed.email ? (
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      ...type.callout,
-                      color: seed.photoUrl ? colors.label : colors.secondaryLabel,
-                      textAlign: "center",
-                    }}
-                  >
-                    {seed.email}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        </View>
-        <SkeletonGroup>
-          <SkeletonSection rows={3} />
-          <SkeletonSection title />
-        </SkeletonGroup>
-      </ScrollView>
-    </View>
+      <SkeletonGroup>
+        <SkeletonSection rows={2} title />
+        <SkeletonSection title />
+      </SkeletonGroup>
+    </PersonHeroPage>
   );
 }

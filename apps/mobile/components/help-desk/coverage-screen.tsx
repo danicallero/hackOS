@@ -11,7 +11,7 @@ import { has } from "@/lib/tabs";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { CoverageDayStrip } from "./coverage-chart";
-import { HelpPage, HelpText } from "./primitives";
+import { HelpPage } from "./primitives";
 import { GroupHeader, HelpGroup } from "./rows";
 
 /** H67, H24. */
@@ -26,8 +26,8 @@ export function HelpCoverageScreen() {
   const peak = report ? Math.max(0, ...report.slots.map((slot) => slot.scheduled)) : 0;
   const days = report ? coverageDays(report.slots, (iso) => eventDayKey(iso)) : [];
   return (
-    <HelpPage title={t("helpCoverage")} fixedTitle refresh={() => result.load()}>
-      {allowed ? null : <HelpText>{t("helpNoAccess")}</HelpText>}
+    <HelpPage title={t("helpCoverage")} refresh={() => result.load()}>
+      {allowed ? null : <EmptyState icon="lock.fill" art="locked" title={t("noAccessTitle")} />}
       <RequestFeedback
         loading={result.loading && !report}
         error={result.error}
@@ -45,7 +45,7 @@ export function HelpCoverageScreen() {
               />
               <CoverageStat
                 icon="person.crop.circle.badge.checkmark"
-                label={t("helpInside")}
+                label={t("insideVenue")}
                 value={report.now.available}
               />
             </View>
@@ -58,7 +58,7 @@ export function HelpCoverageScreen() {
                   icon="exclamationmark.triangle"
                   label={topic.name}
                   value={t("helpNobodyAvailable")}
-                  valueStyle={{ color: colors.warning }}
+                  valueStyle={{ color: colors.warningText }}
                 />
               ))}
             </HelpGroup>
@@ -75,7 +75,11 @@ export function HelpCoverageScreen() {
             </HelpGroup>
           ) : null}
           {days.length === 0 ? (
-            <EmptyState icon="calendar.badge.clock" title={t("mobileStatesCoverageEmpty")} />
+            <EmptyState
+              icon="calendar.badge.clock"
+              art="schedule"
+              title={t("mobileStatesCoverageEmpty")}
+            />
           ) : null}
           {days.map((day) => (
             <View key={day.key}>
@@ -96,7 +100,7 @@ export function HelpCoverageScreen() {
                             ...run.topics.map((topic) => topic.name),
                           ].join(", ")
                     }
-                    valueStyle={run.scheduled === 0 ? { color: colors.warning } : undefined}
+                    valueStyle={run.scheduled === 0 ? { color: colors.warningText } : undefined}
                   />
                 ))}
               </HelpGroup>
@@ -125,6 +129,7 @@ function CoverageStat({
     >
       <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
       <Text
+        dynamicTypeRamp="title1"
         style={{
           ...type.title,
           color: colors.label,

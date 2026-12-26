@@ -1,12 +1,11 @@
 "use client";
 
-import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
-import { StatusBadge } from "@/components/common/status-badge";
+import { WinnerBadge } from "@/components/common/winner-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
@@ -94,6 +93,7 @@ export function ProjectRecord({
   if (gallery) omitted.push(gallery.fieldKey);
   return (
     <RecordLayout
+      startsWithText
       wide
       backdrop={{ ambient }}
       header={header}
@@ -119,13 +119,7 @@ export function ProjectRecord({
       {project.winners?.length ? (
         <div className="flex flex-wrap gap-2">
           {project.winners.map((winner) => (
-            <StatusBadge
-              key={winner.challengeId}
-              tone="success"
-              icon={<TrophyIcon aria-hidden="true" />}
-            >
-              {winner.challengeTitle}, {t("rankLabel", { rank: winner.rank })}
-            </StatusBadge>
+            <WinnerBadge key={winner.challengeId} challenge={winner.challengeTitle} />
           ))}
         </div>
       ) : null}

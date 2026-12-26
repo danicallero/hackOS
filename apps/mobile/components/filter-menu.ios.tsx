@@ -2,22 +2,15 @@ import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@e
 import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
-import { GlassView } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
+import { MIN_TARGET } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
 
-export function FilterMenu({
-  items,
-  accessibilityLabel,
-  active,
-  onSelect,
-  colorScheme = "auto",
-  embedded = false,
-}: FilterMenuProps) {
+export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const sections = items.reduce<
     Array<{ title: string | undefined; items: FilterMenuProps["items"] }>
   >((groups, item) => {
@@ -91,13 +84,8 @@ export function FilterMenu({
     );
   };
   const content = (
-    <View style={{ width: 48, height: 48 }}>
-      <Host
-        colorScheme={colorScheme === "auto" ? undefined : colorScheme}
-        matchContents
-        style={{ width: 48, height: 48 }}
-        ignoreSafeArea="all"
-      >
+    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
+      <Host matchContents style={{ width: MIN_TARGET, height: MIN_TARGET }} ignoreSafeArea="all">
         <Menu
           modifiers={[menuActionDismissBehavior("disabled")]}
           label={
@@ -107,15 +95,19 @@ export function FilterMenu({
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 accessibilityState={{ selected: active }}
-                style={{ width: 48, height: 48, justifyContent: "center", alignItems: "center" }}
+                style={{
+                  width: MIN_TARGET,
+                  height: MIN_TARGET,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
               >
                 <SymbolView
                   accessible={false}
                   name="line.3.horizontal.decrease"
                   size={19}
-                  tintColor={
-                    active ? colors.accent : colorScheme === "dark" ? "white" : colors.label
-                  }
+                  weight="semibold"
+                  tintColor={active ? colors.accent : colors.label}
                 />
               </View>
             </RNHostView>
@@ -126,16 +118,5 @@ export function FilterMenu({
       </Host>
     </View>
   );
-  return embedded ? (
-    content
-  ) : (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ width: 48, height: 48, borderRadius: radius.full }}
-    >
-      {content}
-    </GlassView>
-  );
+  return <GlassCircle>{content}</GlassCircle>;
 }

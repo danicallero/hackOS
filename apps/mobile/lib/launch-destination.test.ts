@@ -43,7 +43,7 @@ describe("openedAtDestination", () => {
   it("remembers a system link until sign-out", () => {
     redirectSystemPath({ path: "hackos://queue", initial: true });
     expect(openedAtDestination()).toBe(true);
-    notifySignOut();
+    void notifySignOut();
     expect(openedAtDestination()).toBe(false);
   });
 

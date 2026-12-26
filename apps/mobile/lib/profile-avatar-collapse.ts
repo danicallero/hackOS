@@ -4,12 +4,6 @@
  * neck of two cubic curves joins it to the cutout, and the photo darkens and blurs on its way in.
  */
 
-const SUCTION_MIN_DISTANCE = 135;
-/**
- * The avatar's travel per point of scroll at the shortest scroll. A lower avatar gets a longer scroll at the same pace, so it never outruns the text.
- */
-const SUCTION_PACE = 0.77;
-const SUCTION_RADIUS_EXPONENT = 0.85;
 /** The soft copy: the avatar blurred this much, with 45% black over it. */
 export const PROFILE_SUCTION_SOFT_BLUR = 12;
 export const PROFILE_SUCTION_SOFT_DIM = 0.45;
@@ -17,17 +11,6 @@ export const PROFILE_SUCTION_SOFT_DIM = 0.45;
 function clamp01(value: number) {
   "worklet";
   return Math.max(0, Math.min(1, value));
-}
-
-function ramp(value: number, from: number, to: number) {
-  "worklet";
-  return clamp01((value - from) / (to - from));
-}
-
-function smooth(value: number) {
-  "worklet";
-  const t = clamp01(value);
-  return t * t * (3 - 2 * t);
 }
 
 function mix(from: number, to: number, progress: number) {
@@ -43,48 +26,6 @@ export type ProfileCameraCutoutFrame = {
 };
 
 type ProfileAvatarFrame = ProfileCameraCutoutFrame;
-
-export function profileSuctionDistance(rest: ProfileAvatarFrame, island: ProfileAvatarFrame) {
-  const travel = rest.top + rest.height / 2 - (island.top + island.height / 2);
-  return Math.max(SUCTION_MIN_DISTANCE, travel / SUCTION_PACE);
-}
-
-export type ProfileSuctionPose = {
-  /** 0…1: the avatar drawn into the island. */
-  suction: number;
-  centerX: number;
-  centerY: number;
-  radius: number;
-  /** The overlay's own alpha: in over the first 8 pt of scroll, out as the avatar disappears. */
-  alpha: number;
-  /** Black over the photo, the island's shade over it, and the blurred copy's alpha. */
-  darkening: number;
-  islandShade: number;
-  softCopy: number;
-};
-
-/** The avatar at scroll `offset` past the true top, in the coordinates of `rest` and `island`. */
-export function profileSuctionPose(
-  offset: number,
-  rest: ProfileAvatarFrame,
-  island: ProfileAvatarFrame,
-  distance: number,
-): ProfileSuctionPose {
-  "worklet";
-  const scroll = Math.max(0, offset);
-  const suction = ramp(scroll, 0, distance);
-  const restRadius = rest.width / 2;
-  return {
-    suction,
-    centerX: mix(rest.left + restRadius, island.left + island.width / 2, suction),
-    centerY: mix(rest.top + rest.height / 2, island.top + island.height / 2, suction),
-    radius: restRadius * (1 - suction) ** SUCTION_RADIUS_EXPONENT,
-    alpha: smooth(ramp(scroll, 0.5, 8)) * (1 - smooth(ramp(suction, 0.96, 1))),
-    darkening: smooth(ramp(suction, 0.35, 0.95)),
-    islandShade: smooth(ramp(suction, 0, 0.3)),
-    softCopy: smooth(ramp(suction, 0.2, 0.7)),
-  };
-}
 
 /**
  * The neck between the island and the avatar, in avatar radii: each side runs from a foot

@@ -12,11 +12,14 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
-jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
-jest.mock("@/lib/help-desk", () => ({
-  helpMutation: (...args: unknown[]) => mockHelpMutation(...args),
-  planDays: () => [],
+jest.mock("@/lib/api", () => ({
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  ApiError: class extends Error {},
 }));
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockHelpMutation(...args),
+}));
+jest.mock("@/lib/help-desk", () => ({ planDays: () => [] }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -93,6 +96,7 @@ jest.mock("@/components/native-ui", () => ({
 }));
 
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
+import { currentError } from "@/lib/error-toast";
 import { renderMobile } from "./render";
 
 const profile = {
@@ -108,7 +112,7 @@ const profile = {
   ownChallengesOnly: false,
 };
 const SCOPE = "helpAlertScope";
-const OWN = "helpAlertOwn Acme";
+const OWN = "helpDeskAlertOwn Acme";
 
 beforeEach(() => {
   mockHelpMutation.mockReset();
@@ -119,7 +123,7 @@ beforeEach(() => {
 // H66: one stored pair; none of the two is every request.
 it("shows the stored choice as the select's value", async () => {
   await renderMobile(<HelperProfileSection />);
-  expect(await screen.findByLabelText(`${SCOPE}, helpAlertSome`)).toBeTruthy();
+  expect(await screen.findByLabelText(`${SCOPE}, helpDeskAlertSome`)).toBeTruthy();
   expect(screen.getByLabelText("helpChallengeAlerts")).toBeTruthy();
 });
 
@@ -140,7 +144,7 @@ it("clears both limits for every challenge", async () => {
   mockApiFetch.mockResolvedValue({ ...profile, ownChallengesOnly: true });
   mockHelpMutation.mockResolvedValue({ ...profile, challengeIds: [], challenges: [] });
   await renderMobile(<HelperProfileSection />);
-  await act(async () => fireEvent.press(await screen.findByLabelText("helpAlertsAll")));
+  await act(async () => fireEvent.press(await screen.findByLabelText("helpDeskAlertAll")));
   expect(mockHelpMutation).toHaveBeenCalledWith(
     "/api/me/helper-profile",
     { published: true, topicIds: [4], ownChallengesOnly: false, challengeIds: [] },
@@ -151,7 +155,7 @@ it("clears both limits for every challenge", async () => {
 it("opens the challenge picker for some challenges", async () => {
   mockApiFetch.mockResolvedValue({ ...profile, challengeIds: [], challenges: [] });
   await renderMobile(<HelperProfileSection />);
-  await act(async () => fireEvent.press(await screen.findByLabelText("helpAlertSome")));
+  await act(async () => fireEvent.press(await screen.findByLabelText("helpDeskAlertSome")));
   expect(mockPush).toHaveBeenCalledWith("/help-helper-challenges");
   expect(mockHelpMutation).not.toHaveBeenCalled();
 });
@@ -160,19 +164,20 @@ it("puts the choice back when saving fails", async () => {
   mockHelpMutation.mockRejectedValue(new Error("down"));
   await renderMobile(<HelperProfileSection />);
   await act(async () => fireEvent.press(await screen.findByLabelText(OWN)));
-  expect(screen.getByLabelText(`${SCOPE}, helpAlertSome`)).toBeTruthy();
+  expect(screen.getByLabelText(`${SCOPE}, helpDeskAlertSome`)).toBeTruthy();
+  expect(currentError()?.message).toBe("changesNotSaved");
 });
 
 it("is offered to a company without challenges yet", async () => {
   mockApiFetch.mockResolvedValue({ ...profile, challengeOptions: [], challenges: [] });
   await renderMobile(<HelperProfileSection />);
   expect(await screen.findByLabelText(OWN)).toBeTruthy();
-  expect(screen.queryByLabelText("helpAlertSome")).toBeNull();
+  expect(screen.queryByLabelText("helpDeskAlertSome")).toBeNull();
 });
 
 it("offers no company option to someone who represents no company", async () => {
   mockApiFetch.mockResolvedValue({ ...profile, company: null });
   await renderMobile(<HelperProfileSection />);
-  expect(await screen.findByLabelText("helpAlertSome")).toBeTruthy();
-  expect(screen.queryByLabelText(/helpAlertOwn/)).toBeNull();
+  expect(await screen.findByLabelText("helpDeskAlertSome")).toBeTruthy();
+  expect(screen.queryByLabelText(/helpDeskAlertOwn/)).toBeNull();
 });

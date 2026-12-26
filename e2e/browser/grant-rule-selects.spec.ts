@@ -1,43 +1,13 @@
-import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { stubRolesPage } from "./roles-page";
 
 // H8
 for (const width of [390, 1440]) {
   test(`grant rule dropdowns stay usable at ${width}px`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 1000 });
-    await page.addInitScript(() => {
-      localStorage.setItem("hackos-language", "en");
-      localStorage.setItem("hackos.cookie-notice.dismissed", "true");
-    });
-    const roles = ["Coordinator", "Participant"].map((name, i) => ({
-      id: i + 1,
-      name,
-      position: 10 - i,
-      isVisible: true,
-      isProtected: false,
-      isSeeded: false,
-      eventAccess: false,
-      deletedAt: null,
-      memberIds: [],
-      capabilities: [],
-    }));
-    await page.route("**/api/**", (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === "/api/me/public-profile") return route.fallback();
-      if (path === "/api/me")
-        return route.fulfill({
-          json: { ...shellUser, capabilities: [CAPABILITIES.PERMISSIONS_MANAGE] },
-        });
-      if (path === "/api/roles") return route.fulfill({ json: roles });
-      if (path === "/api/role-templates" || path === "/api/role-grant-rules")
-        return route.fulfill({ json: [] });
-      if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
-      if (path === "/api/enterprises")
-        return route.fulfill({ json: { enterprises: [{ id: 1, name: "Sponsor" }] } });
-      if (path === "/api/events/stream")
-        return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
-      return route.fulfill({ json: {} });
+    await stubRolesPage(page, ["Coordinator", "Participant"], {
+      enterprises: [{ id: 1, name: "Sponsor" }],
     });
     await page.goto("/permissions?role=1&tab=grantRules");
     await page.getByRole("button", { name: "Create rule", exact: true }).click();
@@ -59,7 +29,7 @@ for (const width of [390, 1440]) {
       expect(await dialogElement?.evaluate((node) => node.scrollLeft)).toBe(0);
       const after = await triggerElement?.boundingBox();
       expect(after?.x).toBeCloseTo(before?.x ?? 0, 0);
-      if (label === "Trigger")
+      if (label === "Change")
         await page.screenshot({ path: info.outputPath("grant-rule-trigger.png") });
       expect(
         await option.evaluate((node) => {
@@ -74,12 +44,12 @@ for (const width of [390, 1440]) {
       await expect(trigger).toContainText(name);
       await expect(trigger).toBeFocused();
     }
-    await choose("Trigger type", "Domain event", true);
-    await choose("Trigger", "Sponsor linked to a company");
+    await choose("Applies when", "Something changes in a company", true);
+    await choose("Change", "Sponsor linked to a company");
     await choose("Action", "Revoke");
     await choose("Company", "Sponsor");
-    await choose("Trigger type", "Role assigned");
-    await choose("Source role", "Participant");
+    await choose("Applies when", "A role is assigned");
+    await choose("Assigned role", "Participant");
     await expect(dialog.getByRole("combobox", { name: "Company", exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("grant-rule-role.png") });
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();

@@ -194,11 +194,7 @@ export default function ApplicationDetailPage() {
 
   async function newDecisionWave(activeWave: number) {
     try {
-      await api.post(
-        `/api/applications/${id}/decision-waves`,
-        { active_wave: activeWave },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      await api.post(`/api/applications/${id}/decision-waves`, { active_wave: activeWave });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("decisionWaveCreateFailed")), t("newDecisionWave"));
     } finally {
@@ -219,7 +215,7 @@ export default function ApplicationDetailPage() {
   if (!Number.isFinite(id) || (formError && !form)) {
     return (
       <PageState
-        art={formError && canRetry(formError) ? "warning" : "lost"}
+        art={formError && canRetry(formError) ? "unplugged" : "lost"}
         title={t(formError && canRetry(formError) ? "couldNotLoadForm" : "formNotFound")}
         description={
           formError ? apiErrorText(formError, t, t("couldNotLoadForm")) : t("formCouldNotBeLoaded")

@@ -12,6 +12,9 @@ let mockParams: { id: string; manualBadge?: string; manualNonce?: string } = {
   manualNonce: "1",
 };
 let mockFocused = true;
+let mockCanGoBack = true;
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
 let mockNfcSupport = "supported";
 let mockReaderProps: {
   showAndroidOverlay: boolean;
@@ -34,7 +37,8 @@ jest.mock("@/lib/server-events", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused,
-  useRouter: () => ({ back: jest.fn() }),
+  useNavigation: () => ({ setOptions: jest.fn() }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
 }));
 jest.mock("expo-router/stack", () => ({ Stack: { Screen: () => null } }));
 jest.mock("@/components/glass-view", () => ({
@@ -42,8 +46,13 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
-  AdaptiveBackButton: () => null,
-  AdaptiveToolbarButton: () => null,
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
+  LegacyBackButton: ({ onPress }: { onPress: () => void }) =>
+    require("react").createElement(require("react-native").Pressable, {
+      accessibilityLabel: "back",
+      accessibilityRole: "button",
+      onPress,
+    }),
 }));
 jest.mock("@/components/QrCamera", () => ({ QrCamera: (props: unknown) => mockCamera(props) }));
 jest.mock("@/components/scanner-code-entry", () => ({ ScannerCodeEntry: () => null }));
@@ -54,7 +63,7 @@ jest.mock("@/components/nfc-reader", () => ({
   },
 }));
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupportStatus: () => mockNfcSupport }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: jest.fn().mockResolvedValue({ items: [], byRole: [] }),
@@ -65,7 +74,7 @@ jest.mock("@/lib/live-activities/sync", () => ({ bumpActivityScanned: jest.fn() 
 jest.mock("@/lib/live-activities/store", () => ({
   liveActivityDeviceId: jest.fn().mockResolvedValue("device-a"),
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -354,27 +363,55 @@ it("accepts a ticket QR and preserves it in the offline activity payload", async
   );
 });
 
-it("accepts a badge accredited offline on this device and ties the scan to that person", async () => {
-  const known = (await findPersonByBadge("BADGE-1")).person!;
-  jest.mocked(findPersonByBadge).mockResolvedValueOnce({ person: null, revoked: false });
-  jest.mocked(findPersonById).mockResolvedValueOnce({ ...known, userId: 42, badgeId: null });
-  mockQueue = [
-    {
-      id: "acc-1",
-      status: "pending",
-      payload: { kind: "accreditation_user", userId: 42, badgeId: "BADGE-1", method: "manual" },
-    },
-  ] as never;
-  jest.mocked(enqueueLocalScan).mockClear();
-  await renderMobile(<ActivityScannerScreen />);
-  await waitFor(() =>
-    expect(enqueueLocalScan).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "activity", badgeId: "BADGE-1", expectedUserId: 42 }),
-      11,
-    ),
-  );
-  expect(screen.queryByRole("button", { name: "scannerBadgeUnknown" })).toBeNull();
-  mockQueue = [{ id: "scan-1", status: "acknowledged" }];
+describe("a badge accredited offline on this device (H25, H54)", () => {
+  const accreditation = {
+    id: "acc-1",
+    status: "pending",
+    payload: { kind: "accreditation_user", userId: 42, badgeId: "BADGE-1", method: "manual" },
+  };
+  beforeEach(async () => {
+    const known = (await findPersonByBadge("BADGE-1")).person!;
+    jest.mocked(findPersonByBadge).mockResolvedValueOnce({ person: null, revoked: false });
+    jest.mocked(findPersonById).mockResolvedValueOnce({ ...known, userId: 42, badgeId: null });
+    jest.mocked(enqueueLocalScan).mockClear();
+  });
+
+  it("is accepted, and the scan is tied to that person", async () => {
+    mockQueue = [accreditation];
+    await renderMobile(<ActivityScannerScreen />);
+    await waitFor(() =>
+      expect(enqueueLocalScan).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "activity", badgeId: "BADGE-1", expectedUserId: 42 }),
+        11,
+      ),
+    );
+    expect(screen.queryByRole("button", { name: "scannerBadgeUnknown" })).toBeNull();
+  });
+
+  it.each([
+    [
+      "the server refused as a repeat",
+      { id: "scan-1", status: "failed", lastError: "scan_repeat_unconfirmed" },
+    ],
+    [
+      "this device already had in its queue",
+      {
+        id: "queued-1",
+        status: "pending",
+        payload: { kind: "activity", activityId: 7, badgeId: "BADGE-1", allowRepeat: false },
+      },
+    ],
+  ])("ties the repeat to that person too, when it is one %s", async (_name, scan) => {
+    mockQueue = [accreditation, scan];
+    await renderMobile(<ActivityScannerScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add another" }));
+    await waitFor(() =>
+      expect(enqueueLocalScan).toHaveBeenLastCalledWith(
+        expect.objectContaining({ allowRepeat: true, badgeId: "BADGE-1", expectedUserId: 42 }),
+        11,
+      ),
+    );
+  });
 });
 
 it("gives an unrecognized badge the error haptic", async () => {
@@ -557,19 +594,17 @@ it("starts Android activity NFC on entry without a session button or overlay", a
   }
 });
 
-describe("embedded scanner pane (H22, H55)", () => {
-  it("scans the activity it is given, ignoring route parameters, and keeps the result in the pane", async () => {
-    const originalParams = mockParams;
-    mockParams = { id: "99", manualBadge: "IGNORED", manualNonce: "9" };
-    try {
-      await renderMobile(<ActivityScannerScreen embedded activityId={7} topInset={72} />);
-      expect(await screen.findByText("Workshop")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
-      expect(jest.mocked(findPersonByBadge)).not.toHaveBeenCalledWith("IGNORED");
-    } finally {
-      mockParams = originalParams;
-    }
-  });
+it("goes back to where it was opened, or to Schedule from a cold link (H55)", async () => {
+  mockCanGoBack = true;
+  const { unmount } = await renderMobile(<ActivityScannerScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "back" }));
+  expect(mockBack).toHaveBeenCalledTimes(1);
+  mockCanGoBack = false;
+  await unmount();
+  await renderMobile(<ActivityScannerScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "back" }));
+  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/schedule");
+  mockCanGoBack = true;
 });
 
 it("releases input and publishes local work while the server never responds (H25)", async () => {

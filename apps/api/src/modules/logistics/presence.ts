@@ -20,11 +20,11 @@ import {
   fixtureReadFilter,
   isSyntheticOperator,
 } from "../../lib/fixture-subject-scope.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { type AccountRemovalAction, runAccountRemoval } from "../account-removal/removal.js";
-import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
+import { assertBadgeScanTimestamp, assertExpectedOwner, resolveByBadge } from "./badge.js";
 import { loadPersonCard } from "./cards.js";
-import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 const MS_PER_HOUR = 3_600_000;
 // -1 cannot collide with an activityId (the per-(user, activity) locks).
@@ -234,11 +234,12 @@ function assertSessionAllowsScan(
  */
 export async function presenceScan(
   actorId: number,
-  input: { badgeId: string; kind: "in" | "out"; scannedAt?: Date },
+  input: { badgeId: string; expectedUserId?: number; kind: "in" | "out"; scannedAt?: Date },
 ) {
   const userId = await resolveByBadge(pool, input.badgeId, {
     allowPendingExit: input.kind === "out",
   });
+  assertExpectedOwner(userId, input.expectedUserId);
   const manual = input.scannedAt != null;
 
   const result = await withTransaction(async (client) => {

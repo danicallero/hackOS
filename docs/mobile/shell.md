@@ -57,20 +57,12 @@ the wallet and folds back into it, and the QR modules spread from the center
 stage down shrinks it with the finger and, far or fast enough, closes it. Native toolbar
 buttons cannot be measured, so their position is computed
 (`lib/wallet-reveal.ts`). The pass is shown on a dark stage
-(`components/wallet-immersive.tsx`): the close control on the left, the holder's
-role on the right, the Ticket/Badge control, a white card
+(`components/wallet-immersive.tsx`): the holder's role and the close
+control on the right, the Ticket/Badge control, a white card
 with the code, the app mark and the holder's name, the platform wallet button,
-and the holder's role opposite the close button. While an accepted spot awaits
-an answer, the modal shows the ordinary wallet page instead. Android's system
+and the holder's role opposite the close button. Android's system
 back also closes it.
-`app/(tabs)/others/wallet.tsx` remains for deep links, without a top bar and with an
-explicit close action that returns through available stack history or falls
-back to Account when opened directly. On iOS with native glass, the close
-action is a real toolbar symbol on a transparent, title-less header, so UIKit
-aligns it with other navigation controls and moves it into Duo's side column.
-Scroll content clears the native toolbar once; it does not reserve an extra
-floating-button row. Earlier iOS and Android retain the shared floating close
-control; Android also protects the status bar with the existing scrim.
+The wallet has no route: this modal is the only way in, from Account or Contacts.
 
 ### Account photo
 
@@ -111,8 +103,8 @@ mounted while the profile revalidates. Every route stays registered in the
 hidden `TabList`; only the direct buttons and, when needed, the separate
 Others circle are capability-driven. The fetch refetches on app foreground, so a
 capability change made elsewhere (web admin) shows up without a reinstall
-(H55's explicit acceptance bar). `useMe` only surfaces `loading: true` for
-the *first* fetch (no cached profile yet, e.g. after sign-in); a foreground
+(H55's explicit acceptance bar). `useMe` only surfaces `loading: true` while
+it is unknown whether someone is signed in (`docs/mobile/auth.md`); a foreground
 revalidation of an already-loaded profile — including the `inactive ->
 active` blip iOS sends when Control Center, Notification Center, or the app
 switcher briefly covers the app — refreshes quietly instead. The tab layout
@@ -191,7 +183,7 @@ twice.
 
 ## Back navigation (H55, H18-H20)
 
-The Schedule, Scanner, Activities,
+The Schedule, Scanner,
 My Projects and Account stacks declare a route anchor, so opening a child
 from a notification or cold deep link retains its owning screen underneath.
 Top-level tabs keep their normal tab navigation. Selecting Account (by a
@@ -206,6 +198,11 @@ Live Activities preferences also render an entry back toolbar for direct opening
 bar; when stack history exists the native back item remains in charge. Entry
 toolbar actions replace with the owning page rather than popping unrelated
 parent-tab history.
+
+UIKit gives the back button it draws in iPhone Duo's side bar no accessibility
+label, so our `react-native-screens` patch sets one on the previous page's back
+item: its title. Every page therefore needs a title even when the header shows
+none (#1974).
 
 The root iOS back recognizer covers side navigation and the bottom dock outside child stacks; native stacks retain their content gesture. A dock back swipe never starts inside the direct tab group: the group's gesture activates on touch-down and blocks it, so drags there always scrub; outside the group the dock still accepts the back swipe. It rejects vertical drags and short horizontal movements. 
 
@@ -226,3 +223,23 @@ true top from the offsets seen before the first drag, scrolls there on
 re-press, sets `scrollToOverflowEnabled`, and moves a page iOS restored to
 y 0 back to its true top. Android rests at 0 and is unchanged. A guard test
 fails when a screen with the automatic inset calls `useScrollToTop` directly.
+
+## A modal over a pending push
+
+UIKit starts a push or replace on the next layout, not when it is asked to. A full-screen modal
+presented in between (the onboarding, right after the tabs replace the session screen) takes the
+stack off the window: the transition never starts, and UIKit hands its leftover swipe-back
+interactor to the next push. With `Link.AppleZoom` that push crashes in
+`_startInterruptibleTransition:` (#1948). `patches/react-native-screens@4.31.0.patch` lays the stack
+out before presenting, so the transition starts first; keep it when upgrading until upstream does.
+`test/zoom-push-after-modal.test.ts` fails if it is lost.
+
+## A page entering the window
+
+While UIKit puts a page in a window it walks the page's child controllers and lays each one out. `react-native-screens`
+sends sizes and safe areas from that layout as immediate state updates, and an immediate update applies every pending
+React change on the spot. When one of those unmounted or mounted the stack of an iPad pane, the list UIKit was walking
+changed and the app closed while it opened (#1987). `patches/react-native-screens@4.31.0.patch` adds
+`RNSPageAttachment`: immediate updates wait between a page's `willMoveToWindow:` and `didMoveToWindow`, then run in the
+same frame. Keep it when upgrading until upstream does the same. `test/page-attachment.test.ts` fails if it is lost or
+if a new immediate update skips it.

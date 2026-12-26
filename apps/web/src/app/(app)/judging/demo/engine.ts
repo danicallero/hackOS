@@ -805,9 +805,7 @@ export class JudgingDemoEngine {
   /** H29, H30: busy teams are skipped in place. */
   private topUp(): void {
     while (!this.paused && this.withStatus("called").length < this.waitingQuota) {
-      const next = this.waiting()
-        .sort((a, b) => b.priority - a.priority || a.call_count - b.call_count || byPosition(a, b))
-        .find((entry) => !this.isBusy(entry));
+      const next = this.waiting().find((entry) => !this.isBusy(entry));
       if (!next) return;
       next.status = "called";
       next.assigned_room_id = DEMO_ROOM_ID;

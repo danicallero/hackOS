@@ -71,14 +71,14 @@ export function HomeOverview({
               ))}
             </div>
           ) : (
-            <EmptyState art="challenges" inline title={t("challengesPending")} />
+            <EmptyState art="challenges" inline title={t("noChallengesYetTitle")} />
           )}
         </PageSection>
         <PageSection prominent title={t("sponsors")}>
           {sponsors.length ? (
             <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-2" />
           ) : (
-            <EmptyState art="shop" inline title={t("sponsorsPending")} />
+            <EmptyState art="stand" inline title={t("sponsorsPending")} />
           )}
         </PageSection>
       </div>

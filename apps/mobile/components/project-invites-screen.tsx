@@ -1,20 +1,22 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { EmptyState, Separator } from "@/components/native-ui";
-import { GlassButton } from "@/components/project-ui";
+import { Text, View } from "react-native";
+import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { TitledPage } from "@/components/titled-page";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { type ProjectInvite, projectMutation } from "@/lib/projects";
+import type { ProjectInvite } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { colors, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H19 */
 export function ProjectInvitesScreen() {
   const { t } = useLocale();
-  const readable = useParticipantLayout("list");
   const [invites, setInvites] = useState<ProjectInvite[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,7 +28,7 @@ export function ProjectInvitesScreen() {
       setInvites(result.invites);
       setError(null);
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -39,14 +41,15 @@ export function ProjectInvitesScreen() {
   async function answer(invite: ProjectInvite, action: "accept" | "decline") {
     if (answering !== null) return;
     setAnswering(invite.id);
-    setError(null);
     const before = invites;
     setInvites((current) => current?.filter((item) => item.id !== invite.id) ?? current);
     try {
-      await projectMutation(`/api/me/projects/${invite.projectId}/invites/${action}`, "POST");
+      await apiMutation(`/api/me/projects/${invite.projectId}/invites/${action}`);
       void haptic(action === "accept" ? "success" : "light");
     } catch (cause) {
-      setError(cause as Error);
+      showFailure(cause, apiErrorText(cause, t, t("projectInviteAnswerError")), () => {
+        void answer(invite, action);
+      });
       // Team full, phase closed or already a member: the server list is the truth.
       setInvites(before);
     } finally {
@@ -54,25 +57,12 @@ export function ProjectInvitesScreen() {
     }
   }
   return (
-    <ScrollView
-      scrollEnabled={invites?.length !== 0 || Boolean(error) || answering !== null}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        flexGrow: 1,
-        gap: 16,
-        paddingVertical: 16,
-        ...readable.content,
-        ...(invites?.length === 0 && !error
-          ? { justifyContent: "center", paddingBottom: 192 }
-          : null),
-      }}
-      style={{ backgroundColor: colors.background }}
-    >
+    <TitledPage title={t("projectInvitations")} back="/(tabs)/queue" onRefresh={load}>
       {answering !== null ? <RequestFeedback loading compact /> : null}
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       {invites === null && loading && !error ? <RequestFeedback loading /> : null}
       {invites?.length === 0 && !error && answering === null ? (
-        <EmptyState bare icon="envelope" title={t("projectNoInvites")} />
+        <EmptyState bare icon="envelope" art="envelope" title={t("projectNoInvites")} />
       ) : null}
       {invites && invites.length > 0 ? (
         <View>
@@ -97,18 +87,19 @@ export function ProjectInvitesScreen() {
                   ) : null}
                 </View>
                 <View style={{ flexDirection: "row", gap: 12 }}>
-                  <GlassButton
+                  <ActionButton
+                    variant="quiet"
                     disabled={answering !== null}
                     busy={answering === invite.id}
                     style={{ flex: 1 }}
                     label={t("projectDeclineShort")}
                     onPress={() => void answer(invite, "decline")}
                   />
-                  <GlassButton
+                  <ActionButton
+                    variant="filled"
                     disabled={answering !== null}
                     busy={answering === invite.id}
                     style={{ flex: 1 }}
-                    prominent
                     label={t("projectAcceptShort")}
                     onPress={() => void answer(invite, "accept")}
                   />
@@ -118,6 +109,6 @@ export function ProjectInvitesScreen() {
           ))}
         </View>
       ) : null}
-    </ScrollView>
+    </TitledPage>
   );
 }

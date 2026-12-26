@@ -10,11 +10,16 @@ export type HapticIntent =
   | "warning"
   | "error";
 
+let played = 0;
+let muted = false;
+
 /**
  * H22-H26/H51: a device without a haptic engine must never fail the interaction. The OS drops the
  * call when touch feedback is off (#1170); nothing here overrides that.
  */
 export async function haptic(intent: HapticIntent): Promise<void> {
+  if (muted) return;
+  played += 1;
   try {
     switch (intent) {
       case "selection":
@@ -44,5 +49,22 @@ export async function haptic(intent: HapticIntent): Promise<void> {
     }
   } catch {
     // H22-H26/H51: haptics are supplemental; visual and accessibility cues remain primary.
+  }
+}
+
+/** H55: one press, one haptic. What the action plays says more than the control's own tap. */
+export function pressWithHaptic(intent: HapticIntent, action: () => void): void {
+  const before = played;
+  action();
+  if (played === before) void haptic(intent);
+}
+
+/** H55: for a system control, which already gives its own haptic. */
+export function withSystemHaptic(action: () => void): void {
+  muted = true;
+  try {
+    action();
+  } finally {
+    muted = false;
   }
 }

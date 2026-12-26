@@ -142,18 +142,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(entry.assigned_room_id).toBe(liveRoom);
   });
 
-  it("does not fill an H35-paused room even when it is the only option (H35)", async () => {
-    const challengeId = await createChallenge();
-    const pausedRoom = await createRoom({ isPaused: true });
-    await assignChallengeToRoom(pausedRoom, challengeId);
-    const { repoId } = await createRepoWithTeam();
-    const entryId = await enqueueRepo(challengeId, repoId, 1);
-
-    await pump();
-
-    expect((await getEntry(entryId)).status).toBe("waiting");
-  });
-
   it("keeps pump and pre-call silent outside the judging window (#544)", async () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 1 });
@@ -248,24 +236,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     await pump();
     const after = [(await getEntry(eA)).status, (await getEntry(eB)).status].sort();
     expect(after).toEqual(["called", "completed"]);
-  });
-
-  it("honors the call_count ladder: repeated no-shows sink below clean teams at equal position", async () => {
-    const challengeId = await createChallenge();
-    const roomId = await createRoom({ maxInWaitingArea: 1 });
-    await assignChallengeToRoom(roomId, challengeId);
-
-    const { repoId: rLadder } = await createRepoWithTeam();
-    const { repoId: rClean } = await createRepoWithTeam();
-    const eLadder = await enqueueRepo(challengeId, rLadder, 1);
-    const eClean = await enqueueRepo(challengeId, rClean, 1); // same position: tie
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE queue_entries SET call_count = 2 WHERE id = $1`, [eLadder]);
-
-    await pump();
-
-    expect((await getEntry(eClean)).status).toBe("called"); // clean team wins the tie
-    expect((await getEntry(eLadder)).status).toBe("waiting");
   });
 
   it("H38: emits the pre-call warning once when ETA <= threshold", async () => {

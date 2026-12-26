@@ -2,10 +2,8 @@ import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { Link, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { NativeHeaderHeightMeasuredContext } from "expo-router/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
 import {
   createContext,
-  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -16,39 +14,24 @@ import {
 } from "react";
 import {
   type GestureResponderEvent,
-  Platform,
-  Pressable,
   type SectionList,
-  StyleSheet,
   Text,
   useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
-import {
-  GestureDetector,
-  type NativeGesture,
-  useNativeGesture,
-} from "react-native-gesture-handler";
-import Animated from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ScrollViewMarker } from "react-native-screens/experimental";
-import { AppRefreshControl } from "@/components/app-refresh-control";
-import { FilterMenu } from "@/components/filter-menu";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { useNativeGesture } from "react-native-gesture-handler";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import type { HeaderAction } from "@/components/header-actions";
 import { HeaderInsetSectionList } from "@/components/header-inset-section-list";
-import {
-  EmptyState,
-  LegacyHeaderIconButton,
-  LegacyScreenHeader,
-  StatusPill,
-} from "@/components/native-ui";
+import { EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
-import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
+import { PaneNativeStack } from "@/components/pane-native-stack";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
-import { useScheduleFilterMenu } from "@/components/schedule-filter-button";
+import { useScheduleFilterMenu } from "@/components/schedule-filter-menu";
 import {
   ScheduleFormModal,
   scheduleItemToForm,
@@ -59,25 +42,24 @@ import {
   COMPACT_TIMELINE_NODE,
   TIMELINE_NODE,
   TIMELINE_NODE_TOP,
+  TimelineNode,
   TimelineRail,
 } from "@/components/schedule-timeline";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
-import { SearchField } from "@/components/searchable-picker";
+import { ScrollGestureBoundary } from "@/components/scroll-gesture-boundary";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { useSwipeRowActions } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { TitledPage } from "@/components/titled-page";
+import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
-import { deviceUses24Hour } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { filterMenuBarItem, type PaneBarItem, withBarGaps } from "@/lib/pane-header-items";
-import {
-  useRouterTabBarBottomInset,
-  useRouterTabBarScrollBottomInset,
-} from "@/lib/router-tabs-inset";
+import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import {
   type AdminScheduleItem,
   addScheduleOwner,
@@ -94,32 +76,25 @@ import {
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { useScheduleListPrefs } from "@/lib/schedule-list-prefs";
-import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { showFailure } from "@/lib/show-failure";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
 import { canManageSchedule, canScanActivities } from "@/lib/tabs";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
+import { timeColumnWidth } from "@/lib/time-column";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useUnreadNotificationCount } from "@/lib/use-unread-notifications";
-import { useVerticalBarEdge } from "@/lib/vertical-bar-edge";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { useBookCrease } from "@/theme/fold-region";
-import { badgeFitsBesideTitle, resolveListPaneWidth } from "@/theme/pane-width";
-import {
-  SCREEN_TITLE,
-  SCREEN_TITLE_CENTER,
-  TWO_PANE_BAND,
-  twoPaneBandHeight,
-} from "@/theme/screen-title";
+import { useReadingColumn } from "@/theme/layout-participant";
+import { badgeFitsBesideTitle } from "@/theme/pane-width";
+import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
-import { listDetailLayout, maxContentWidth, windowSizeClass } from "@/theme/window-size";
+import { maxContentWidth, windowSizeClass } from "@/theme/window-size";
 
 type NowMarker = { kind: "now"; id: string };
 type ItemRow = ScheduleItem & { kind: "item"; active: boolean };
@@ -131,9 +106,6 @@ interface ScheduleSection {
   data: SectionRow[];
 }
 
-const DETAIL_MAX_WIDTH = 760;
-const DETAIL_TITLE_INSET = 20;
-const NATIVE_ACTIONS_WIDTH = 280;
 const SECTION_HEADER_HEIGHT = 34;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Size + placement of the floating "add" button — the list's own bottom
@@ -144,33 +116,6 @@ const FAB_MARGIN = 24;
 // making it float far up into the schedule content.
 const FAB_BOTTOM_OFFSET = 4;
 
-/**
- * `hidden`: the banded two-pane list stops at its own solid band, so UIKit's edge blur would only
- * smear the pinned date. `soft`: a pane's native bar blurs what scrolls under it, which the wrapper
- * around the list would otherwise hide from UIKit.
- */
-function ScrollEdges({
-  mode,
-  children,
-}: {
-  mode: "hidden" | "soft" | null;
-  children: NonNullable<ReactNode>;
-}) {
-  if (!mode || process.env.EXPO_OS !== "ios") return <>{children}</>;
-  return (
-    <ScrollViewMarker
-      style={{ flex: 1 }}
-      scrollEdgeEffects={
-        mode === "soft"
-          ? { top: "soft" }
-          : { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }
-      }
-    >
-      {children}
-    </ScrollViewMarker>
-  );
-}
-
 /** `HeaderHeightContext` is only provided inside the pane's own screen. */
 function PaneBarHeight({ onChange }: { onChange: (height: number) => void }) {
   const height = useContext(HeaderHeightContext) ?? 0;
@@ -179,19 +124,6 @@ function PaneBarHeight({ onChange }: { onChange: (height: number) => void }) {
     if (measured) onChange(height);
   }, [height, measured, onChange]);
   return null;
-}
-
-function ScheduleScrollGestureBoundary({
-  enabled,
-  gesture,
-  children,
-}: {
-  enabled: boolean;
-  gesture: NativeGesture;
-  children: ReactNode;
-}) {
-  if (!enabled) return <>{children}</>;
-  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
 /** `query` is already trimmed and lowercased by the caller. */
@@ -204,15 +136,15 @@ function scheduleItemMatchesQuery(item: ScheduleItem, query: string): boolean {
 }
 
 export default function ScheduleScreen() {
-  useColorScheme();
+  const scheme = useColorScheme();
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
   const nativeHeaderMeasured = useContext(NativeHeaderHeightMeasuredContext);
   const listRef = useRef<SectionList<SectionRow, ScheduleSection>>(null);
-  const scrolledOnLoad = useRef(false);
+  const positionedAtOffset = useRef<number | null>(null);
+  const userScrolled = useRef(false);
   const initialScrollPending = useRef(false);
   const [initialPositioned, setInitialPositioned] = useState(false);
   const scrollRetries = useRef(0);
@@ -221,9 +153,7 @@ export default function ScheduleScreen() {
   const navigation = useNavigation();
   const router = useRouter();
   const tabNavigation = navigation.getParent?.();
-  const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
-  const tabBarScrollBottomInset = useRouterTabBarScrollBottomInset();
   const canManage = canManageSchedule(me?.capabilities ?? []);
   const scheduleScrollGuardEnabled = process.env.EXPO_OS === "android" && canManage;
   const scheduleScrollGesture = useNativeGesture({ enabled: scheduleScrollGuardEnabled });
@@ -254,7 +184,6 @@ export default function ScheduleScreen() {
   const { kinds: selectedKinds, scannableOnly } = listPrefs;
   const canScan = canScanActivities(me?.capabilities ?? []);
   const [searchQuery, setSearchQuery] = useState("");
-  const [legacySearchOpen, setLegacySearchOpen] = useState(false);
   const unreadCount = useUnreadNotificationCount();
   const bellIcon = unreadCount > 0 ? "bell.badge" : "bell";
   const bellLabel =
@@ -267,62 +196,31 @@ export default function ScheduleScreen() {
   const inlineMacSearch = isIPadAppOnMac();
   // An expanded window (an unfolded inner display in landscape) has room for the list and
   // an item side by side; narrower windows keep the pushed detail route.
-  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
-  const detailBand = twoPaneBandHeight(fontScale);
-  const crease = useBookCrease();
-  // The vertical bar stacks the toolbar into the system's side column, where the pencil (the detail's Edit action) would touch its tabs.
-  const barEdge = useVerticalBarEdge();
-  const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
-  const twoPane = paneLayout.enabled;
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const panes = useTwoPane({ nativeBars: glassAvailable && !inlineMacSearch });
+  const { enabled: twoPane, native: nativePane, listWidth } = panes;
+  const { content: column } = useReadingColumn({ pane: panes.pane });
+  const gutter = column.paddingHorizontal;
+  // Nothing insets the content for the pinned dates there, so the list starts under a solid bar.
+  const banded = !glassAvailable || (inlineMacSearch && !nativePane);
   const compactTimeline = !twoPane && windowSizeClass(windowWidth) === "compact";
-  const timeWidth =
-    (deviceUses24Hour() === true ? 54 : TIME_WIDTH) *
-    Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
-  const nativePane = twoPane && glassAvailable && NATIVE_PANE_STACK && !inlineMacSearch;
+  const timeWidth = timeColumnWidth(
+    type.footnote.fontSize,
+    Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER),
+    MIN_TIME_WIDTH,
+  );
   // The pane's own bar reports its height from inside the pane, which is where sticky dates pin.
   const [paneBarHeight, setPaneBarHeight] = useState(0);
-  const insetListForNativeHeader = glassAvailable && (nativePane || (!twoPane && !inlineMacSearch));
   const listHeaderHeight = nativePane ? paneBarHeight : nativeHeaderHeight;
-  const listReady =
-    !insetListForNativeHeader || (listHeaderHeight > 0 && (nativePane || nativeHeaderMeasured));
-  const listInsetAdjustment = twoPane || glassAvailable ? "never" : "automatic";
-  const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
-  const listPaneStyle = useAnimatedPaneWidth(listWidth);
-  const [detailPaneWidth, setDetailPaneWidth] = useState(0);
-  const spaceAfterDetail = Math.max(0, detailPaneWidth - DETAIL_MAX_WIDTH);
-  const titleTrailingPadding = glassAvailable
-    ? Math.max(DETAIL_TITLE_INSET, NATIVE_ACTIONS_WIDTH - spaceAfterDetail)
-    : DETAIL_TITLE_INSET;
-  const listRowPadding = scheduleRowPadding(twoPane ? listWidth : windowWidth);
-  const androidTopInset = useAndroidTopInset();
-  const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
-
+  const listReady = banded || (listHeaderHeight > 0 && (nativePane || nativeHeaderMeasured));
+  const activeViewOffset = !banded ? listHeaderHeight + 8 : 80;
+  const latestActiveViewOffset = useRef(activeViewOffset);
+  latestActiveViewOffset.current = activeViewOffset;
   useLayoutEffect(() => {
-    if (!glassAvailable || nativePane) {
-      // Options merge: a search bar set while the window was still single-pane must not survive.
+    // Options merge: what the single-pane page set must not survive over the panes' own bars.
+    if (nativePane)
       navigation.setOptions({ headerSearchBarOptions: undefined, headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      ...fixedScrollHeaderOptions(twoPane ? "" : t("tabSchedule")),
-      ...(twoPane
-        ? ({
-            scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
-          } as const)
-        : {}),
-      // H47: activating integrated UIKit search crashes the iPad app on macOS.
-      headerSearchBarOptions: inlineMacSearch
-        ? undefined
-        : {
-            placeholder: t("scheduleSearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-            ...searchBarTextHandlers(setSearchQuery),
-          },
-    });
-  }, [navigation, t, glassAvailable, twoPane, inlineMacSearch, nativePane]);
+  }, [navigation, nativePane]);
 
   useFocusEffect(
     useCallback(() => {
@@ -420,6 +318,8 @@ export default function ScheduleScreen() {
     });
   }, [filteredItems, language, listPrefs, now, todayKey, eventZone, t]);
 
+  const listShown = loading || sections.length === 0 || initialPositioned;
+
   // Also runs on tab (re)selection. Unanimated on mount so the list simply opens on the active
   // card; animated on a tab press so the user can follow where it travels.
   const scrollToActive = useCallback(
@@ -453,7 +353,7 @@ export default function ScheduleScreen() {
             // so the row at data index N lives at itemIndex N + 1. Passing the raw
             // data index lands one card above the active one.
             itemIndex: rowIndex + 1,
-            viewOffset: insetListForNativeHeader ? listHeaderHeight + 8 : 80,
+            viewOffset: latestActiveViewOffset.current,
             animated,
           });
           if (initialScrollPending.current && scrollRetries.current === retriesBeforeScroll) {
@@ -465,7 +365,7 @@ export default function ScheduleScreen() {
         }),
       );
     },
-    [sections, todayKey, insetListForNativeHeader, listHeaderHeight],
+    [sections, todayKey],
   );
 
   // scrollToLocation is a silent no-op whenever the target sits past the list's
@@ -501,12 +401,16 @@ export default function ScheduleScreen() {
   );
 
   useEffect(() => {
-    if (scrolledOnLoad.current || !listReady || loading || sections.length === 0) return;
-    scrolledOnLoad.current = true;
+    if (!listReady || loading || sections.length === 0) return;
+    // H47: UIKit first reports the bar without the status bar above it, so the opening position is
+    // taken again when the height settles, until the person scrolls.
+    const opened = positionedAtOffset.current !== null;
+    if (opened && (userScrolled.current || positionedAtOffset.current === activeViewOffset)) return;
+    positionedAtOffset.current = activeViewOffset;
     initialScrollPending.current = true;
     scrollRetries.current = 0;
     scrollToActive();
-  }, [sections, scrollToActive, loading, listReady]);
+  }, [sections, scrollToActive, loading, listReady, activeViewOffset]);
 
   // Mirrors expo-router's own bundled `useScrollToTop`. The tab navigator emits
   // "tabPress" from the parent tab navigation, so the listener belongs there
@@ -529,12 +433,6 @@ export default function ScheduleScreen() {
     });
   }, [navigation, scrollToActive, tabNavigation]);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
-
   async function deleteEntry(item: ScheduleItem) {
     try {
       await deleteScheduleItem(item.id);
@@ -550,7 +448,7 @@ export default function ScheduleScreen() {
   }, [router]);
 
   function confirmDelete(item: ScheduleItem) {
-    alert(t("scheduleDeleteConfirmTitle"), t("scheduleDeleteConfirmMessage"), [
+    alert(t("scheduleDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("scheduleDelete"),
@@ -596,8 +494,6 @@ export default function ScheduleScreen() {
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editSignal, setEditSignal] = useState(0);
-  const [detailOffset, setDetailOffset] = useState(0);
-  const selectedTitle = filteredItems.find((entry) => entry.id === selectedId)?.title ?? null;
   // A two-pane window opens on the first activity, like Mail or Notes, instead of an empty pane;
   // a selection that a filter or an edit removed falls back to the first one too.
   const firstItemId = filteredItems[0]?.id ?? null;
@@ -614,40 +510,23 @@ export default function ScheduleScreen() {
     if (twoPane && !selectedVisible && firstItemId !== null && !selectNonce)
       setSelectedId(firstItemId);
   }, [twoPane, selectedVisible, firstItemId, selectNonce]);
-  const listOptions = useMemo(
-    () => ({
-      ...fixedScrollHeaderOptions(t("tabSchedule")),
-      unstable_headerLeftItems: () => [
-        {
-          type: "custom" as const,
-          element: screenTitleElement(t("tabSchedule")),
-          hidesSharedBackground: true,
-        },
-      ],
-      unstable_headerRightItems: () =>
-        withBarGaps([
-          filterMenuBarItem({
-            accessibilityLabel: scheduleFilter.accessibilityLabel,
-            active: scheduleFilter.active,
-            onSelect: scheduleFilter.onSelect,
-            rows: scheduleFilter.items.map((row) => ({
-              id: row.id,
-              label: row.label,
-              selected: row.selected,
-            })),
-          }),
-        ]),
-      headerSearchBarOptions: {
-        placeholder: t("scheduleSearchPlaceholder"),
-        autoCapitalize: "none" as const,
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearchQuery),
-      },
-    }),
-    [scheduleFilter, t],
+  const listOptions = useMemo(() => fixedScrollHeaderOptions(t("tabSchedule")), [t]);
+  const listItems = useMemo(
+    () => [
+      filterMenuBarItem({
+        accessibilityLabel: scheduleFilter.accessibilityLabel,
+        active: scheduleFilter.active,
+        onSelect: scheduleFilter.onSelect,
+        items: scheduleFilter.items.map((row) => ({
+          id: row.id,
+          label: row.label,
+          selected: row.selected,
+        })),
+      }),
+    ],
+    [scheduleFilter],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneBarItems = useMemo<PaneBarItem[]>(
     () =>
       withBarGaps([
@@ -660,7 +539,7 @@ export default function ScheduleScreen() {
             ? {
                 badge: {
                   value: unreadCount > 99 ? "99+" : String(unreadCount),
-                  style: { backgroundColor: colors.destructive, color: colors.onBadge },
+                  style: { backgroundColor: colors.destructiveFill, color: colors.onBadge },
                 },
               }
             : {}),
@@ -673,12 +552,13 @@ export default function ScheduleScreen() {
                 label: t("scheduleAdd"),
                 accessibilityLabel: t("scheduleAdd"),
                 icon: { type: "sfSymbol" as const, name: "plus" as const },
+                variant: "prominent" as const,
                 onPress: () => setFormTarget("create"),
               },
             ]
           : []),
       ]),
-    [bellIcon, bellLabel, canManage, openAlerts, t, unreadCount],
+    [bellIcon, bellLabel, canManage, openAlerts, scheme, t, unreadCount],
   );
   const emptyDetailOptions = useMemo(
     () => ({
@@ -696,183 +576,147 @@ export default function ScheduleScreen() {
     [selectedId, listWidth],
   );
 
+  const barActions: HeaderAction[] = glassAvailable
+    ? [
+        {
+          icon: bellIcon,
+          label: bellLabel,
+          separate: true,
+          badge: unreadCount > 0 ? (unreadCount > 99 ? "99+" : String(unreadCount)) : undefined,
+          onPress: openAlerts,
+        },
+        "gap",
+        canManage && {
+          icon: "plus",
+          label: t("scheduleAdd"),
+          prominent: true,
+          onPress: () => setFormTarget("create"),
+        },
+        canManage &&
+          twoPane &&
+          selectedVisible && {
+            icon: "pencil",
+            label: t("scheduleEdit"),
+            onPress: () => setEditSignal((count) => count + 1),
+          },
+        (canManage || (twoPane && selectedId !== null)) && "gap",
+        { filter: scheduleFilter },
+      ]
+    : [
+        {
+          icon: bellIcon,
+          label: bellLabel,
+          tint: unreadCount > 0 ? colors.accent : undefined,
+          onPress: openAlerts,
+        },
+        { filter: scheduleFilter },
+      ];
+
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      {!glassAvailable ? (
-        <LegacyScreenHeader
-          actions={
-            <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.full,
-                  flexDirection: "row",
-                  height: 44,
-                }}
-              >
-                <LegacyHeaderIconButton
-                  icon={bellIcon}
-                  accessibilityLabel={bellLabel}
-                  tintColor={unreadCount > 0 ? colors.accent : colors.label}
-                  onPress={openAlerts}
-                />
-              </GlassView>
-              <FilterMenu {...scheduleFilter} />
-            </View>
-          }
-          cancelLabel={t("cancel")}
-          onCloseSearch={() => {
-            setLegacySearchOpen(false);
-            setSearchQuery("");
-          }}
-          onOpenSearch={() => setLegacySearchOpen(true)}
-          onSearchQueryChange={setSearchQuery}
-          searchLabel={t("scheduleSearch")}
-          searchOpen={legacySearchOpen}
-          searchPlaceholder={t("scheduleSearchPlaceholder")}
-          searchQuery={searchQuery}
-          // Two panes draw their own titles in each column's band.
-          title={twoPane ? "" : t("tabSchedule")}
-          topInset={legacyTopInset}
-        />
-      ) : null}
       {canManage && !glassAvailable ? (
-        <GlassView
-          colorScheme="auto"
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="plus"
+          accessibilityLabel={t("scheduleAdd")}
+          size={FAB_SIZE}
+          onPress={() => setFormTarget("create")}
           style={{
-            borderRadius: radius.full,
             bottom: tabBarBottomInset + FAB_BOTTOM_OFFSET,
-            height: FAB_SIZE,
             position: "absolute",
             right: FAB_MARGIN,
-            width: FAB_SIZE,
             zIndex: zIndex.control,
           }}
-        >
-          <Pressable
-            accessibilityLabel={t("scheduleAdd")}
-            accessibilityRole="button"
-            onPress={() => setFormTarget("create")}
-            style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
-          >
-            <SymbolView name="plus" tintColor={colors.label} size={20} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       <ScheduleSelectionContext.Provider value={twoPane ? selectionValue : null}>
         {/* The visible route bar insets the nested stacks: cancel it so both panes keep one top line. */}
-        <View style={{ flex: 1, flexDirection: "row" }}>
-          <Animated.View
-            style={[
-              {
-                flex: twoPane ? 0 : 1,
-                paddingTop: glassAvailable && inlineMacSearch && !twoPane ? nativeHeaderHeight : 0,
-              },
-              twoPane ? listPaneStyle : null,
-            ]}
-          >
-            {twoPane && !nativePane ? (
-              // The list's own top band, in the page color: the dates and cards stop at its
-              // bottom edge, the way they stop under the bar on a phone.
-              <View
-                pointerEvents="none"
-                style={{
-                  backgroundColor: colors.background,
-                  minHeight: TWO_PANE_BAND,
-                  paddingBottom: 7.5,
-                  paddingHorizontal: listRowPadding,
-                  paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
-                }}
-              >
-                <Text accessibilityRole="header" style={{ color: colors.label, ...SCREEN_TITLE }}>
-                  {t("tabSchedule")}
-                </Text>
-              </View>
-            ) : null}
-            {glassAvailable && inlineMacSearch && legacySearchOpen ? (
-              <View style={{ paddingHorizontal: listRowPadding, paddingVertical: 8 }}>
-                <SearchField
-                  autoFocus
-                  placeholder={t("scheduleSearchPlaceholder")}
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                />
-              </View>
-            ) : null}
-            <PaneNativeStack enabled={nativePane} rootOptions={listOptions}>
-              {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}
-              {/* UIKit's marker aborts the app when it has no scroll view below it (H4, H55). */}
-              <ScrollEdges
-                mode={!listReady ? null : nativePane ? "soft" : twoPane ? "hidden" : null}
-              >
-                <ScheduleScrollGestureBoundary
-                  enabled={scheduleScrollGuardEnabled}
-                  gesture={scheduleScrollGesture}
-                >
-                  {listReady ? (
+        <TwoPane
+          layout={panes}
+          placeholder={{ icon: "calendar", art: "schedule", title: t("presenceChooseActivity") }}
+          placeholderBar={emptyDetailOptions}
+          detail={
+            selectedId !== null && selectedVisible ? (
+              <ScheduleDetailScreen
+                barItems={nativePane ? paneBarItems : undefined}
+                editSignal={editSignal}
+                embedded
+                id={String(selectedId)}
+                nativePane={nativePane}
+              />
+            ) : null
+          }
+        >
+          <PaneNativeStack enabled={nativePane} rootOptions={listOptions}>
+            {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}
+            <TitledPage
+              title={t("tabSchedule")}
+              actions={barActions}
+              paneItems={listItems}
+              pane={panes.pane}
+              pinned={banded ? "band" : listHeaderHeight}
+              search={{
+                label: t("scheduleSearch"),
+                placeholder: t("scheduleSearchPlaceholder"),
+                query: searchQuery,
+                onChange: setSearchQuery,
+              }}
+              onRefresh={load}
+            >
+              {(page) =>
+                listReady ? (
+                  <ScrollGestureBoundary
+                    enabled={scheduleScrollGuardEnabled}
+                    gesture={scheduleScrollGesture}
+                  >
                     <HeaderInsetSectionList
                       // A filtered list starts over: kept, its sticky date stays where the old content put it.
                       key={`${selectedKinds.join()}:${scannableOnly}:${listPrefs.sort}`}
                       ref={listRef}
-                      style={{
-                        opacity: loading || sections.length === 0 || initialPositioned ? 1 : 0,
-                      }}
-                      pointerEvents={
-                        loading || sections.length === 0 || initialPositioned ? "auto" : "none"
-                      }
+                      {...page.scroll}
+                      style={{ opacity: listShown ? 1 : 0 }}
+                      pointerEvents={listShown ? "auto" : "none"}
                       sections={sections}
                       keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
-                      contentInsetAdjustmentBehavior={listInsetAdjustment}
-                      topInset={insetListForNativeHeader ? listHeaderHeight : 0}
+                      topInset={!banded ? listHeaderHeight : 0}
                       contentContainerStyle={{
-                        // H45: flexGrow sizes content to the whole scroll view, header inset included,
-                        // so a filled list would scroll its first cards under the title. Only the empty
-                        // states need it, to center.
-                        flexGrow: sections.length === 0 ? 1 : 0,
-                        // UIKit adds the bottom safe area only under automatic adjustment.
+                        alignSelf: column.alignSelf,
+                        maxWidth: column.maxWidth,
+                        width: column.width,
                         paddingBottom:
                           canManage && !glassAvailable
-                            ? tabBarScrollBottomInset + FAB_BOTTOM_OFFSET + FAB_SIZE + 16
-                            : listInsetAdjustment === "never"
-                              ? // The pane ends at the display's rounded corner: its last card clears it.
-                                tabBarBottomInset + (nativePane ? space.xl : 0)
-                              : // Android ignores automatic adjustment, so nothing else clears the bar.
-                                process.env.EXPO_OS === "android"
-                                ? tabBarBottomInset + space.sm
-                                : tabBarScrollBottomInset - space.lg,
+                            ? tabBarBottomInset + FAB_BOTTOM_OFFSET + FAB_SIZE + space.lg
+                            : // A pane ends at the display's rounded corner: its last card clears it.
+                              tabBarBottomInset + (nativePane ? space.xl : space.sm),
                       }}
-                      refreshControl={
-                        <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-                      }
                       stickySectionHeadersEnabled
+                      onScrollBeginDrag={() => {
+                        userScrolled.current = true;
+                      }}
+                      onScrollToTop={() => {
+                        userScrolled.current = true;
+                      }}
                       onScrollToIndexFailed={(info) => retryScrollToActive(info)}
                       ListHeaderComponent={
-                        <View style={{ gap: 8 }}>
+                        <View style={{ gap: space.sm }}>
+                          {page.title}
                           <StaleDataBanner updatedAt={staleSince} />
                           {notifications.error ? (
                             <RequestFeedback
                               error={notifications.error}
-                              message={t("scheduleReminderError")}
                               onRetry={notifications.retry}
                             />
                           ) : null}
                         </View>
                       }
                       ListHeaderComponentStyle={{
-                        paddingHorizontal: listRowPadding,
-                        paddingTop: 8,
+                        paddingBottom:
+                          page.title || staleSince || notifications.error ? space.sm : 0,
+                        paddingHorizontal: gutter,
+                        paddingTop: page.top,
                       }}
                       ListEmptyComponent={
                         loading ? (
-                          <ScheduleSkeleton
-                            paddingHorizontal={listRowPadding}
-                            timeWidth={timeWidth}
-                          />
+                          <ScheduleSkeleton paddingHorizontal={gutter} timeWidth={timeWidth} />
                         ) : error ? (
                           <RequestFeedback error={error} onRetry={() => void load()} />
                         ) : items.length > 0 ? (
@@ -886,8 +730,8 @@ export default function ScheduleScreen() {
                         ) : (
                           <EmptyState
                             icon="calendar.badge.clock"
+                            art="schedule"
                             title={t("scheduleEmptyTitle")}
-                            description={t("scheduleEmpty")}
                           />
                         )
                       }
@@ -900,29 +744,29 @@ export default function ScheduleScreen() {
                               color: colors.secondaryLabel,
                               fontSize: type.footnote.fontSize,
                               fontWeight: "600",
-                              paddingHorizontal: listRowPadding,
+                              paddingHorizontal: gutter,
                             }}
                           >
                             {section.title}
                           </Text>
                         );
                         const headerStyle = {
-                          height: SECTION_HEADER_HEIGHT,
+                          minHeight: Math.max(
+                            SECTION_HEADER_HEIGHT,
+                            type.footnote.lineHeight * fontScale,
+                          ),
                           justifyContent: "center",
                         } as const;
-                        // Only the native soft scroll-edge blur sits behind a pinned date; the banded
-                        // layouts (no native bar) keep their own solid band.
-                        const blurBehind = glassAvailable && (nativePane || !twoPane);
-                        const background = blurBehind ? colors.transparent : colors.background;
-                        return twoPane && !nativePane ? (
-                          <View style={{ ...headerStyle, backgroundColor: background }}>
+                        return banded ? (
+                          <View style={{ ...headerStyle, backgroundColor: colors.background }}>
                             {title}
                           </View>
                         ) : (
                           <ScrollEdgeContainer
                             title={section.title}
-                            horizontalInset={listRowPadding}
-                            style={{ ...headerStyle, backgroundColor: background }}
+                            listShown={listShown}
+                            horizontalInset={gutter}
+                            style={{ ...headerStyle, backgroundColor: colors.transparent }}
                           >
                             {title}
                           </ScrollEdgeContainer>
@@ -935,8 +779,8 @@ export default function ScheduleScreen() {
                               alignItems: "center",
                               flexDirection: "row",
                               gap: compactTimeline ? space.xxs : space.sm,
-                              paddingLeft: space.sm,
-                              paddingRight: listRowPadding,
+                              paddingLeft: gutter - space.sm,
+                              paddingRight: gutter,
                               paddingBottom: space.sm,
                             }}
                           >
@@ -946,7 +790,7 @@ export default function ScheduleScreen() {
                               style={[
                                 type.footnote,
                                 {
-                                  color: colors.accent,
+                                  color: colors.interactiveText,
                                   fontVariant: ["tabular-nums"],
                                   fontWeight: "700",
                                   textAlign: "right",
@@ -975,6 +819,7 @@ export default function ScheduleScreen() {
                           </View>
                         ) : (
                           <ScheduleSwipeRow
+                            interactive
                             enabled={canManage}
                             editLabel={t("scheduleEdit")}
                             deleteLabel={t("scheduleDelete")}
@@ -990,6 +835,7 @@ export default function ScheduleScreen() {
                               item={item}
                               compact={compactTimeline}
                               timeWidth={timeWidth}
+                              gutter={gutter}
                               now={now}
                               language={language}
                               first={index === 0}
@@ -1004,137 +850,13 @@ export default function ScheduleScreen() {
                         )
                       }
                     />
-                  ) : null}
-                </ScheduleScrollGestureBoundary>
-              </ScrollEdges>
-            </PaneNativeStack>
-          </Animated.View>
-          {twoPane ? (
-            <View
-              onLayout={({ nativeEvent }) => setDetailPaneWidth(nativeEvent.layout.width)}
-              style={{
-                borderLeftColor: colors.separator,
-                borderLeftWidth: StyleSheet.hairlineWidth,
-                flex: 1,
-                // The crease stays page colour; the hairline and the detail start after it.
-                marginLeft: paneLayout.gutter,
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                {selectedId !== null && selectedVisible ? (
-                  <ScheduleDetailScreen
-                    barItems={nativePane ? paneBarItems : undefined}
-                    columnMaxWidth={DETAIL_MAX_WIDTH}
-                    editSignal={editSignal}
-                    embedded
-                    id={String(selectedId)}
-                    nativePane={nativePane}
-                    onScrollOffset={setDetailOffset}
-                    topInset={detailBand}
-                  />
-                ) : (
-                  <PaneNativeStack enabled={nativePane} rootOptions={emptyDetailOptions}>
-                    <EmptyState icon="calendar" title={t("scheduleDetails")} />
-                  </PaneNativeStack>
-                )}
-                {nativePane ? null : (
-                  <>
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        ...(StyleSheet.absoluteFill as object),
-                        opacity: Math.min(1, Math.max(0, detailOffset / 16)),
-                      }}
-                    >
-                      <TopEdgeBlur height={detailBand + space.lg} />
-                    </View>
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        height: detailBand,
-                        left: 0,
-                        maxWidth: DETAIL_MAX_WIDTH,
-                        paddingLeft: DETAIL_TITLE_INSET,
-                        paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
-                        paddingRight: titleTrailingPadding,
-                        position: "absolute",
-                        right: 0,
-                        top: 0,
-                      }}
-                    >
-                      <Text
-                        accessibilityRole="header"
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                        style={{ color: colors.label, ...SCREEN_TITLE }}
-                      >
-                        {selectedTitle ?? ""}
-                      </Text>
-                    </View>
-                  </>
-                )}
-              </View>
-            </View>
-          ) : null}
-        </View>
+                  </ScrollGestureBoundary>
+                ) : null
+              }
+            </TitledPage>
+          </PaneNativeStack>
+        </TwoPane>
       </ScheduleSelectionContext.Provider>
-      {glassAvailable && !twoPane ? (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.View hidesSharedBackground>
-            {screenTitleElement(t("tabSchedule"), { inPane: false })}
-          </Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
-      {glassAvailable && !nativePane ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon={bellIcon}
-            separateBackground
-            accessibilityLabel={bellLabel}
-            onPress={openAlerts}
-          >
-            {unreadCount > 0 ? (
-              <Stack.Toolbar.Badge>
-                {unreadCount > 99 ? "99+" : String(unreadCount)}
-              </Stack.Toolbar.Badge>
-            ) : null}
-          </Stack.Toolbar.Button>
-          <Stack.Toolbar.Spacer width={8} />
-          {canManage ? (
-            <Stack.Toolbar.Button
-              icon="plus"
-              variant="prominent"
-              accessibilityLabel={t("scheduleAdd")}
-              onPress={() => setFormTarget("create")}
-            />
-          ) : null}
-          {canManage && twoPane && selectedVisible && barEdge === null ? (
-            <Stack.Toolbar.Button
-              icon="pencil"
-              accessibilityLabel={t("scheduleEdit")}
-              onPress={() => setEditSignal((count) => count + 1)}
-            />
-          ) : null}
-          {canManage || (twoPane && selectedId !== null) ? (
-            <Stack.Toolbar.Spacer width={8} />
-          ) : null}
-          {/* H59: the filter shares the search item's surface, and its menu stays open. */}
-          <Stack.Toolbar.View>
-            <FilterMenu {...scheduleFilter} embedded />
-          </Stack.Toolbar.View>
-          {inlineMacSearch ? (
-            <Stack.Toolbar.Button
-              icon={legacySearchOpen ? "xmark" : "magnifyingglass"}
-              accessibilityLabel={t(legacySearchOpen ? "cancel" : "scheduleSearch")}
-              onPress={() => {
-                if (legacySearchOpen) setSearchQuery("");
-                setLegacySearchOpen(!legacySearchOpen);
-              }}
-            />
-          ) : null}
-        </Stack.Toolbar>
-      ) : null}
-
       {formTarget === "create" ? (
         <ScheduleFormModal
           visible
@@ -1193,7 +915,7 @@ function AdminScheduleFormLoader({
         if (!cancelled) setItem(match);
       })
       .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (!cancelled) setError(toError(cause));
       });
     return () => {
       cancelled = true;
@@ -1247,8 +969,8 @@ const ScheduleSelectionContext = createContext<{
   paneWidth: number;
 } | null>(null);
 
-/** Keeps localized 12-hour labels and their meridiem on one line. */
-const TIME_WIDTH = 62;
+/** Leaves the short 24-hour labels some air before the timeline. */
+const MIN_TIME_WIDTH = 54;
 
 function ScheduleSkeleton({
   paddingHorizontal,
@@ -1276,17 +998,13 @@ function ScheduleSkeleton({
   );
 }
 const BELL_SIZE = 44;
-const ROW_CHROME_WIDTH = TIME_WIDTH + TIMELINE_NODE + 2 * space.sm + 2 * space.md + BELL_SIZE;
-
-/** Narrow list panes tighten the row's outer padding so the title keeps its room. */
-function scheduleRowPadding(paneWidth: number): number {
-  return paneWidth < 400 ? 12 : 16;
-}
+const ROW_CHROME_WIDTH = TIMELINE_NODE + 2 * space.sm + 2 * space.md + BELL_SIZE;
 
 function ScheduleRow({
   item,
   compact,
   timeWidth,
+  gutter,
   now,
   language,
   first,
@@ -1298,6 +1016,7 @@ function ScheduleRow({
   item: ScheduleItem;
   compact: boolean;
   timeWidth: number;
+  gutter: number;
   now: number;
   language: string;
   first: boolean;
@@ -1308,22 +1027,22 @@ function ScheduleRow({
 }) {
   const { t } = useLocale();
   const { me } = useMeContext();
+  const rowActions = useSwipeRowActions();
   const selection = useContext(ScheduleSelectionContext);
   const beginNavigation = useNavigationOnce();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const paneWidth = selection?.paneWidth ?? Math.min(windowWidth, maxContentWidth(windowWidth));
-  const rowPadding = scheduleRowPadding(paneWidth);
+  const accessibilityText = isAccessibilityTextSize(fontScale);
   const badgeInline = badgeFitsBesideTitle(
     paneWidth -
-      rowPadding -
+      2 * gutter +
       space.sm -
-      ROW_CHROME_WIDTH +
-      TIME_WIDTH -
+      ROW_CHROME_WIDTH -
       timeWidth +
       (compact
         ? TIMELINE_NODE - COMPACT_TIMELINE_NODE + 2 * (space.sm - space.xxs) + space.lg - space.md
         : 0),
-    isAccessibilityTextSize(fontScale),
+    accessibilityText,
   );
   useEventTimeZone();
   const clock = { hour: "2-digit", minute: "2-digit" } as const;
@@ -1352,20 +1071,95 @@ function ScheduleRow({
       <StatusPill tone="warning">{t("scheduleDraftBadge")}</StatusPill>
     ) : null;
 
+  const actions =
+    reminderOn !== null || scannable ? (
+      <View
+        style={{
+          alignItems: accessibilityText ? "center" : "flex-end",
+          flexDirection: accessibilityText ? "row-reverse" : "column",
+          gap: space.sm,
+        }}
+      >
+        {reminderOn !== null ? (
+          <PressableFeedback
+            feedback="opacity"
+            accessibilityLabel={reminderLabel ?? undefined}
+            accessibilityRole="button"
+            accessibilityState={{ selected: reminderOn, busy: reminderBusy }}
+            onPress={(event: GestureResponderEvent) => {
+              event.stopPropagation();
+              onToggleReminder();
+            }}
+            hitSlop={space.sm}
+            style={{
+              alignItems: "flex-end",
+              height: BELL_SIZE - space.md,
+              justifyContent: accessibilityText ? "center" : undefined,
+              width: BELL_SIZE - space.md,
+            }}
+          >
+            <SymbolView
+              name={reminderOn ? "bell.fill" : "bell"}
+              tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
+              size={19}
+            />
+          </PressableFeedback>
+        ) : null}
+        {scannable ? (
+          <SymbolView
+            name="wave.3.right"
+            tintColor={colors.tertiaryLabel}
+            size={19}
+            accessible={false}
+          />
+        ) : null}
+      </View>
+    ) : null;
+  const timeColor =
+    progress !== null ? colors.interactiveText : past ? colors.secondaryLabel : colors.label;
+
   const card = (
     <View
       style={{
         backgroundColor: selected ? colors.accentSurface : colors.surface,
         borderCurve: "continuous",
         borderRadius: radius.container,
-        flexDirection: "row",
+        flexDirection: accessibilityText ? "column" : "row",
         gap: space.sm,
         minHeight: SWIPE_ROW_MIN_HEIGHT,
         padding: space.md,
         paddingLeft: compact ? space.md : space.lg,
       }}
     >
-      <View style={{ flex: 1, gap: space.xxs }}>
+      {accessibilityText ? (
+        <View
+          style={{ alignItems: "center", flexDirection: "row", justifyContent: "space-between" }}
+        >
+          <TimelineNode type={item.type} live={progress !== null} past={past} />
+          {actions}
+        </View>
+      ) : null}
+      <View style={{ ...rowShare(!accessibilityText), flexShrink: 1, gap: space.xxs }}>
+        {accessibilityText ? (
+          <View style={{ columnGap: space.xs, flexDirection: "row", flexWrap: "wrap" }}>
+            <Text
+              style={[
+                type.footnote,
+                { color: timeColor, fontVariant: ["tabular-nums"], fontWeight: "600" },
+              ]}
+            >
+              {time}
+            </Text>
+            <Text
+              style={[
+                type.footnote,
+                { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+              ]}
+            >
+              {`– ${end}`}
+            </Text>
+          </View>
+        ) : null}
         <View
           style={{
             alignItems: "flex-start",
@@ -1374,12 +1168,13 @@ function ScheduleRow({
           }}
         >
           <Text
-            numberOfLines={2}
+            dynamicTypeRamp="headline"
+            numberOfLines={accessibilityText ? undefined : 2}
             style={[
               type.headline,
               {
                 color: past ? colors.secondaryLabel : colors.label,
-                flex: badgeInline ? 1 : undefined,
+                ...rowShare(badgeInline),
                 flexShrink: 1,
               },
             ]}
@@ -1389,52 +1184,23 @@ function ScheduleRow({
           {badge}
         </View>
         {meta ? (
-          <Text numberOfLines={2} style={[type.subhead, { color: colors.secondaryLabel }]}>
+          <Text
+            numberOfLines={accessibilityText ? undefined : 2}
+            style={[type.subhead, { color: colors.secondaryLabel }]}
+          >
             {meta}
           </Text>
         ) : null}
         {hosts ? (
-          <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
+          <Text
+            numberOfLines={accessibilityText ? undefined : 1}
+            style={[type.footnote, { color: colors.secondaryLabel }]}
+          >
             {hosts}
           </Text>
         ) : null}
       </View>
-      {reminderOn !== null || scannable ? (
-        <View style={{ alignItems: "flex-end", gap: space.sm }}>
-          {reminderOn !== null ? (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityLabel={reminderLabel ?? undefined}
-              accessibilityRole="button"
-              accessibilityState={{ selected: reminderOn, busy: reminderBusy }}
-              onPress={(event: GestureResponderEvent) => {
-                event.stopPropagation();
-                onToggleReminder();
-              }}
-              hitSlop={space.sm}
-              style={{
-                alignItems: "flex-end",
-                height: BELL_SIZE - space.md,
-                width: BELL_SIZE - space.md,
-              }}
-            >
-              <SymbolView
-                name={reminderOn ? "bell.fill" : "bell"}
-                tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
-                size={19}
-              />
-            </PressableFeedback>
-          ) : null}
-          {scannable ? (
-            <SymbolView
-              name="wave.3.right"
-              tintColor={colors.tertiaryLabel}
-              size={19}
-              accessible={false}
-            />
-          ) : null}
-        </View>
-      ) : null}
+      {accessibilityText ? null : actions}
     </View>
   );
 
@@ -1451,6 +1217,7 @@ function ScheduleRow({
       .join(", "),
     accessibilityRole: "button" as const,
     accessibilityState: { selected },
+    ...rowActions,
     style: { flex: 1, paddingBottom: space.sm },
   };
 
@@ -1459,46 +1226,52 @@ function ScheduleRow({
       style={{
         flexDirection: "row",
         gap: compact ? space.xxs : space.sm,
-        paddingLeft: space.sm,
-        paddingRight: rowPadding,
+        paddingLeft: gutter - space.sm,
+        paddingRight: gutter,
       }}
     >
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ alignItems: "flex-end", paddingTop: TIMELINE_NODE_TOP, width: timeWidth }}
-      >
-        <Text
-          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-          numberOfLines={1}
-          style={[
-            type.footnote,
-            {
-              color:
-                progress !== null ? colors.accent : past ? colors.secondaryLabel : colors.label,
-              fontVariant: ["tabular-nums"],
-              fontWeight: "600",
-            },
-          ]}
-        >
-          {time}
-        </Text>
-        <Text
-          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-          numberOfLines={1}
-          style={[type.caption, { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] }]}
-        >
-          {end}
-        </Text>
-      </View>
-      <TimelineRail
-        type={item.type}
-        first={first}
-        last={last}
-        past={past}
-        progress={progress}
-        compact={compact}
-      />
+      {accessibilityText ? null : (
+        <>
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ alignItems: "flex-end", paddingTop: TIMELINE_NODE_TOP, width: timeWidth }}
+          >
+            <Text
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={[
+                type.footnote,
+                {
+                  color: timeColor,
+                  fontVariant: ["tabular-nums"],
+                  fontWeight: "600",
+                },
+              ]}
+            >
+              {time}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={[
+                type.caption,
+                { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+              ]}
+            >
+              {end}
+            </Text>
+          </View>
+          <TimelineRail
+            type={item.type}
+            first={first}
+            last={last}
+            past={past}
+            progress={progress}
+            compact={compact}
+          />
+        </>
+      )}
       {selection ? (
         <PressableFeedback {...press} feedback="scale" onPress={() => selection.select(item.id)}>
           {card}

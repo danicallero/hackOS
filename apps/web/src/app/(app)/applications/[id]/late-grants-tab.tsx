@@ -35,8 +35,6 @@ interface LateGrant {
   has_draft: boolean;
 }
 
-const mutation = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } });
-
 export function LateGrantsTab({ id }: { id: number }) {
   const { t, language } = useLocale();
   const userFieldId = useId();
@@ -72,11 +70,10 @@ export function LateGrantsTab({ id }: { id: number }) {
     }
     setSaving(true);
     try {
-      await api.put(
-        `/api/applications/${id}/late-grants/${user.id}`,
-        { auto_accept: autoAccept, expires_at: fromLocalInput(expiresAt) },
-        mutation(),
-      );
+      await api.put(`/api/applications/${id}/late-grants/${user.id}`, {
+        auto_accept: autoAccept,
+        expires_at: fromLocalInput(expiresAt),
+      });
       close();
       toast.success(t("saved"), { compactTitle: t("lateGrantsTab") });
       await refetch();
@@ -98,7 +95,7 @@ export function LateGrantsTab({ id }: { id: number }) {
   async function revoke(userId: number) {
     setRevoking(userId);
     try {
-      await api.delete(`/api/applications/${id}/late-grants/${userId}`, mutation());
+      await api.delete(`/api/applications/${id}/late-grants/${userId}`);
       await refetch();
     } catch (err) {
       showErrorToast(err, t("lateGrantRevoke"));
@@ -257,7 +254,7 @@ export function LateGrantsTab({ id }: { id: number }) {
               }
             : undefined
         }
-        empty={{ title: t("lateGrantNone"), art: "people" }}
+        empty={{ title: t("lateGrantNone"), art: "contacts" }}
         pageSize={25}
       />
     </PageSection>

@@ -1,89 +1,11 @@
 import type { ReactNode } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-export function QuickAction({
-  icon,
-  iconTint,
-  title,
-  label,
-  selected,
-  busy,
-  onPress,
-  iconNode,
-  dimmed = false,
-  accessory,
-}: {
-  icon: SymbolViewProps["name"];
-  iconTint?: SymbolViewProps["tintColor"];
-  iconNode?: ReactNode;
-  title: string;
-  /** May differ from the caption. */
-  label: string;
-  selected?: boolean;
-  busy: boolean;
-  onPress: () => void;
-  /** #934 */
-  dimmed?: boolean;
-  /** Sits outside the dimming. */
-  accessory?: ReactNode;
-}) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const ink = useInk();
-  // The accent blue is unreadable on a wash.
-  const tint = ink.scheme === "dark" ? ink.label : colors.accent;
-  return (
-    <View style={{ flex: 1 }}>
-      <PressableFeedback
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ busy, disabled: busy, selected }}
-        disabled={busy}
-        feedback="row"
-        focusRadius={radius.container}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          backgroundColor: ink.card,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          flex: 1,
-          gap: 6,
-          justifyContent: "center",
-          minHeight: 64,
-          opacity: dimmed ? 0.4 : 1,
-          paddingHorizontal: 8,
-          paddingVertical: 10,
-        }}
-      >
-        {busy ? (
-          <AppActivityIndicator color={tint} />
-        ) : (
-          (iconNode ?? (
-            <SymbolView accessible={false} name={icon} size={22} tintColor={iconTint ?? tint} />
-          ))
-        )}
-        <Text
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{ color: tint, fontSize: type.footnote.fontSize, fontWeight: "600" }}
-        >
-          {title}
-        </Text>
-      </PressableFeedback>
-      {accessory ? (
-        <View style={{ position: "absolute", right: 4, top: 4 }}>{accessory}</View>
-      ) : null}
-    </View>
-  );
-}
-
-/** #934 */
 export function VisibilityToggle({
   visible,
   label,
@@ -129,56 +51,17 @@ export function VisibilityToggle({
   );
 }
 
-/** #935 */
-export function NoteRow({
-  note,
-  hint,
-  onPress,
-}: {
-  note: string;
-  hint: string;
-  onPress: () => void;
-}) {
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="button"
-      accessibilityHint={hint}
-      onPress={onPress}
-      style={{
-        justifyContent: "center",
-        minHeight: 56,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-      }}
-    >
-      <Text
-        selectable
-        style={{ color: ink.label, fontSize: type.callout.fontSize, lineHeight: 22 }}
-      >
-        {note}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
 export function DetailRow({
   icon,
   label,
   value,
-  onPress,
   valueNode,
   trailing,
   dimmed = false,
-  leading,
 }: {
   icon: SymbolViewProps["name"];
-  /** #934, #935 */
-  leading?: ReactNode;
   label?: string;
   value: string;
-  onPress?: () => void;
   /** #934 */
   valueNode?: ReactNode;
   trailing?: ReactNode;
@@ -187,14 +70,7 @@ export function DetailRow({
   const ink = useInk();
   const content = (
     <>
-      {leading ?? (
-        <SymbolView
-          accessible={false}
-          name={icon}
-          size={20}
-          tintColor={ink.scheme === "dark" ? ink.label : colors.accent}
-        />
-      )}
+      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.action} />
       <View style={{ flex: 1, gap: 2, opacity: dimmed ? 0.4 : 1 }}>
         {label ? (
           <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
@@ -203,9 +79,9 @@ export function DetailRow({
         ) : null}
         {valueNode ?? (
           <Text
-            selectable={!onPress}
+            selectable
             style={{
-              color: onPress && ink.scheme !== "dark" ? colors.interactiveText : ink.label,
+              color: ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
             }}
@@ -215,14 +91,6 @@ export function DetailRow({
         )}
       </View>
       {trailing}
-      {onPress ? (
-        <SymbolView
-          accessible={false}
-          name="arrow.up.right"
-          size={13}
-          tintColor={ink.tertiaryLabel}
-        />
-      ) : null}
     </>
   );
   const style = {
@@ -236,22 +104,9 @@ export function DetailRow({
   if (valueNode || trailing) {
     return <View style={style}>{content}</View>;
   }
-  if (!onPress) {
-    return (
-      <View accessible accessibilityLabel={label ? `${label}, ${value}` : value} style={style}>
-        {content}
-      </View>
-    );
-  }
   return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="link"
-      accessibilityLabel={label ? `${label}, ${value}` : value}
-      onPress={onPress}
-      style={style}
-    >
+    <View accessible accessibilityLabel={label ? `${label}, ${value}` : value} style={style}>
       {content}
-    </PressableFeedback>
+    </View>
   );
 }

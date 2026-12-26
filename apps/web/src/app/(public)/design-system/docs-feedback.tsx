@@ -166,7 +166,7 @@ function ContainedStaleData({ blank }: { blank?: boolean }) {
   return (
     <WindowFrame className="min-h-64 pb-28">
       {blank ? (
-        <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
+        <EmptyState inline art="contacts" title={t("designSystemSampleEmpty")} />
       ) : (
         <>
           <TeamRows />
@@ -385,7 +385,7 @@ function RecoveringList() {
     <Preview className="block space-y-3">
       {failed ? (
         <LoadFailure
-          title={t("couldNotLoadPeople")}
+          title={t("couldNotLoadDirectory")}
           error={UNAVAILABLE}
           onRetry={() => load(() => setFailed(false))}
         />
@@ -406,10 +406,14 @@ function LoadFailureVariants() {
   return (
     <Preview className="block space-y-6">
       <MatrixRow label="ApiError 403">
-        <LoadFailure title={t("couldNotLoadPeople")} error={FORBIDDEN} onRetry={async () => {}} />
+        <LoadFailure
+          title={t("couldNotLoadDirectory")}
+          error={FORBIDDEN}
+          onRetry={async () => {}}
+        />
       </MatrixRow>
       <MatrixRow label="title">
-        <LoadFailure title={t("couldNotLoadPeople")} />
+        <LoadFailure title={t("couldNotLoadDirectory")} />
       </MatrixRow>
     </Preview>
   );
@@ -418,9 +422,9 @@ function LoadFailureVariants() {
 function FailedList({ hidden }: { hidden?: boolean }) {
   const { t } = useLocale();
   return hidden ? (
-    <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
+    <EmptyState inline art="contacts" title={t("designSystemSampleEmpty")} />
   ) : (
-    <LoadFailure title={t("couldNotLoadPeople")} error={UNAVAILABLE} />
+    <LoadFailure title={t("couldNotLoadDirectory")} error={UNAVAILABLE} />
   );
 }
 
@@ -527,6 +531,7 @@ export const SAVE_STATUS_DOC: ComponentDoc = {
       values: SAVE_STATES,
     },
     prop("showIcon", "boolean", "dsPropSaveStatusIcon", "true"),
+    prop("labelClassName", "string", "dsPropSaveStatusLabelClass"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
@@ -581,8 +586,8 @@ function ToastMethods() {
     ["error", t("couldNotSaveRoom"), () => toast.error(t("couldNotSaveRoom"))],
     [
       "showErrorToast",
-      t("couldNotLoadPeople"),
-      () => showErrorToast(FORBIDDEN, t("couldNotLoadPeople")),
+      t("couldNotLoadDirectory"),
+      () => showErrorToast(FORBIDDEN, t("couldNotLoadDirectory")),
     ],
     [
       "promise",

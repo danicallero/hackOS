@@ -21,7 +21,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | Template | Use for | Anatomy |
 | --- | --- | --- |
 | **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
-| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
+| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters. When people compare records before opening one (roles), `ListPreview`: the list takes half the page, the row under the pointer is summed up beside it, and pressing it opens the record |
 | **T2 Record** | One person, company, project, challenge, role, form | way back + title → its status right after it → the key facts on the line under it → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
@@ -44,8 +44,10 @@ Common to all:
   hairline.
 - Tables, lists, inboxes and workspaces take the whole width (`PageLayout
   width="workspace"`); forms and prose keep their maximum. `check:patterns`
-  rejects a `DataTable`, `ListToolbar` or `SplitView` under a `PageLayout`
-  without a `width`.
+  rejects a `DataTable`, `ListToolbar`, `SplitView` or a page of `RowList`s under a
+  `PageLayout` without a `width` or with `reading`. A person's own short lists
+  (My companies, My applications) are no exception; a `RowList` that is a section
+  of a record keeps the record's width.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
@@ -185,7 +187,7 @@ that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
   A `selectionMenu` sits beside Select all: in the header on a table, in a row
   above the list on phones, never in the toolbar.
 - Creating in an editable table (merchandising, catalogues) happens in the
-  table: a "+" under it, shown on hover, and the header's create action append
+  table: a "+" under it, always in view and with a box only on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
 - Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", "Page 1 of N"
@@ -238,7 +240,8 @@ Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.
 
 **Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
-rows 32; `compact` for read-only facts inside a list row or panel); main column
+rows 32; `heading` shows its title level with the toolbar beside it, so the first
+property meets the first row; `compact` for read-only facts inside a list row or panel); main column
 sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
@@ -291,7 +294,8 @@ entry, so the phone's back button returns to the list.
   tone. Callers do not choose. Everywhere else it is icon and text.
 - In a table the status has its own left-aligned column, one per cell. In rows
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
-  in a table's phone rows it joins the facts under the name.
+  in a table's phone rows, and in a `PageRow` with `actions` on a phone, it joins
+  the facts under the name.
 - The neutral tone has no icon and muted text, unless its domain gives one. A state
   somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two

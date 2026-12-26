@@ -8,9 +8,9 @@ import {
   acknowledgeScan,
   amendRejectedScan,
   applyScannerSnapshot,
-  deleteScan,
   enqueueLocalScan,
   failScan,
+  forgetRejectedScan,
   markScanAttempt,
   noteRetryableError,
   pendingScans,
@@ -18,12 +18,15 @@ import {
 import { requestForPendingScan, requestForScanPayload } from "./scanner-model";
 import { scannerFetch } from "./scanner-request";
 import {
+  expectSnapshot,
   forgetSnapshot,
-  rememberSnapshot,
+  isExpectedSnapshot,
+  type SnapshotMemo,
   snapshotFingerprint,
   unchangedSnapshot,
 } from "./scanner-snapshot-memo";
 import type { PendingScan, ScannerSnapshot, ScanPayload } from "./scanner-types";
+import { toError } from "./to-error";
 
 interface SyncState {
   active: Promise<ScannerSyncResult> | null;
@@ -31,16 +34,24 @@ interface SyncState {
   sessionCookie: string;
 }
 
-// A native SQLite problem must not hold the online directory hostage. The write keeps its error
-// handler attached and may finish later.
-const LOCAL_CACHE_TIMEOUT_MS = 1_500;
-const activeLocalSnapshotWrites = new Map<number, Promise<void>>();
+// A slow save must not hold the online directory hostage. Passing the limit says nothing about
+// whether the save works: only its own outcome does (#2004).
+const LOCAL_SAVE_GRACE_MS = 1_500;
+
+interface LocalSave {
+  memo: SnapshotMemo;
+  outcome: Promise<Error | null>;
+}
+
+const activeLocalSaves = new Map<number, LocalSave>();
 
 export interface ScannerSyncResult {
   /** The server response is authoritative, even when the local cache fails. */
   snapshot: ScannerSnapshot;
   /** A local queue/roster problem that callers may surface while using snapshot. */
   localError: Error | null;
+  /** Set while the snapshot is still being saved; resolves with the failure, or null once saved. */
+  pendingSave: Promise<Error | null> | null;
 }
 
 // A shared device can switch staff accounts while a network request is still
@@ -87,34 +98,57 @@ export async function submitScannerMutation(
   }
 }
 
-function startLocalSnapshotWrite(snapshot: ScannerSnapshot, ownerUserId: number): Promise<void> {
-  const activeWrite = activeLocalSnapshotWrites.get(ownerUserId);
-  if (activeWrite) return activeWrite;
-  const write = applyScannerSnapshot(snapshot, ownerUserId);
-  const tracked = write.finally(() => {
-    if (activeLocalSnapshotWrites.get(ownerUserId) === tracked) {
-      activeLocalSnapshotWrites.delete(ownerUserId);
-    }
-  });
-  activeLocalSnapshotWrites.set(ownerUserId, tracked);
-  return tracked;
+async function saveSnapshot(
+  memo: SnapshotMemo,
+  ownerUserId: number,
+  previous: LocalSave | undefined,
+): Promise<Error | null> {
+  if (previous) {
+    await previous.outcome;
+    // Replaced by a newer snapshot or wiped by a sign-out while it waited its turn.
+    if (!isExpectedSnapshot(ownerUserId, memo)) return null;
+  }
+  try {
+    await applyScannerSnapshot(memo.snapshot, ownerUserId);
+    memo.saved = true;
+    return null;
+  } catch (cause) {
+    if (isExpectedSnapshot(ownerUserId, memo)) forgetSnapshot(ownerUserId);
+    return toError(cause);
+  }
 }
 
-async function waitForLocalSnapshotWrite(write: Promise<void>): Promise<Error | null> {
+function startLocalSave(
+  snapshot: ScannerSnapshot,
+  json: string,
+  ownerUserId: number,
+): Promise<Error | null> {
+  const active = activeLocalSaves.get(ownerUserId);
+  if (active?.memo.json === json && isExpectedSnapshot(ownerUserId, active.memo)) {
+    return active.outcome;
+  }
+  const memo = expectSnapshot(ownerUserId, json, snapshot);
+  const outcome = saveSnapshot(memo, ownerUserId, active).finally(() => {
+    if (activeLocalSaves.get(ownerUserId)?.memo === memo) activeLocalSaves.delete(ownerUserId);
+  });
+  activeLocalSaves.set(ownerUserId, { memo, outcome });
+  return outcome;
+}
+
+async function waitForLocalSave(
+  save: Promise<Error | null>,
+): Promise<Pick<ScannerSyncResult, "localError" | "pendingSave">> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
-  const result = await Promise.race<Error | null>([
-    write.then(
-      () => null,
-      (cause) => (cause instanceof Error ? cause : new Error("Local scanner storage failed")),
-    ),
-    new Promise<Error>((resolve) => {
+  const result = await Promise.race([
+    save.then((localError) => ({ localError, pendingSave: null })),
+    new Promise<{ localError: null; pendingSave: typeof save }>((resolve) => {
       timeout = setTimeout(
-        () => resolve(new Error("Local scanner storage timed out")),
-        LOCAL_CACHE_TIMEOUT_MS,
+        () => resolve({ localError: null, pendingSave: save }),
+        LOCAL_SAVE_GRACE_MS,
       );
     }),
   ]);
-  if (timeout !== undefined) clearTimeout(timeout);
+  clearTimeout(timeout);
   return result;
 }
 
@@ -243,10 +277,8 @@ async function deliverScan(
         await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
         return false;
       }
-      // The participant or the badge is gone (H54): drop the encrypted payload
-      // instead of retaining it forever in a failed queue entry.
       if (isStaleCredentialRejection(error)) {
-        await deleteScan(scan.id, ownerUserId);
+        await forgetRejectedScan(scan.id, scanFailureCode(error), ownerUserId);
         return true;
       }
       const amended = amendedScan(scan, error);
@@ -295,21 +327,21 @@ async function doSync(ownerUserId: number, sessionCookie: string): Promise<Scann
     // A broken offline queue must not prevent a connected scanner from
     // receiving the server's current directory. Keep the local failure for
     // the UI, but continue with the authoritative read below.
-    localError = cause instanceof Error ? cause : new Error("Local scanner storage failed");
+    localError = toError(cause);
   }
   const snapshot = await scannerFetch<ScannerSnapshot>("/api/scanner/snapshot", {
     sessionCookie,
   });
   const json = snapshotFingerprint(snapshot);
+  if (localError !== null) {
+    forgetSnapshot(ownerUserId);
+    return { snapshot, localError, pendingSave: null };
+  }
   const unchanged = unchangedSnapshot(ownerUserId, json);
-  if (unchanged && localError === null) return { snapshot: unchanged, localError: null };
-  // Do not make the server response depend on SQLite. A broken or locked
-  // cache is reported to callers after a short grace period, while the
-  // authoritative snapshot is still returned and rendered online.
-  localError ??= await waitForLocalSnapshotWrite(startLocalSnapshotWrite(snapshot, ownerUserId));
-  if (localError === null) rememberSnapshot(ownerUserId, json, snapshot);
-  else forgetSnapshot(ownerUserId);
-  return { snapshot, localError };
+  if (unchanged) return { snapshot: unchanged, localError: null, pendingSave: null };
+  // Do not make the server response depend on SQLite: past the grace period the authoritative
+  // snapshot is rendered and the save reports its own outcome later.
+  return { snapshot, ...(await waitForLocalSave(startLocalSave(snapshot, json, ownerUserId))) };
 }
 
 /**
