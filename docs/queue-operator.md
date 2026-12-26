@@ -176,8 +176,10 @@ once there are as many or submissions close. A typed number wins until **Back to
 guess**.
 
 The years are in **More options**. Earlier editions of this installation are already
-there. For a year on Devpost, choose its projects export (CSV): it is read in the browser,
-and only totals are kept, in that browser. Say which one was the general challenge and which prizes were judged with
+there. For any other year, add a CSV with one row per project and a column with its
+challenges, separated by commas. If no title says which column that is, choose it. State,
+date and e-mails are used when they are there. The file is read in the browser, and only
+totals are kept, in that browser. Say which one was the general challenge and which prizes were judged with
 it, because tick boxes do not show that everybody presents to it.
 
 Nothing changes in the event until **Apply to the event**. It lists every change before

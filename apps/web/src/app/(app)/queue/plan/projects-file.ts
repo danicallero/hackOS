@@ -2,11 +2,11 @@ import { countEach, type PastYear } from "@hackos/shared/judging-guess";
 import { parseCsv } from "@/lib/csv";
 
 /**
- * H29: reads the project export of Devpost in the browser. Names, e-mails and titles are only
+ * H29: reads the file of projects of a past year in the browser. Names, e-mails and titles are only
  * looked at here to count; what comes out are totals.
  */
 
-export interface DevpostTotals {
+export interface FileTotals {
   /** When most of its projects were created. */
   year: number | null;
   prizes: { name: string; teams: number }[];
@@ -55,17 +55,40 @@ function countEachText(values: string[]): [string, number][] {
   return [...counts];
 }
 
-/** Null when it is not that export. */
-export function readDevpostFile(text: string): DevpostTotals | null {
+/** The file as it is, only in memory while the organiser confirms it. */
+export interface ProjectsTable {
+  header: string[];
+  rows: string[][];
+}
+
+/** Null when it has no rows under a header. */
+export function readProjectsTable(text: string): ProjectsTable | null {
   const [header = [], ...rows] = parseCsv(text);
-  const column = (name: RegExp) => header.findIndex((title) => name.test(title));
-  const prizeColumn = column(/opt.?in.*prize|prize|premio/i);
-  if (prizeColumn === -1) return null;
-  const statusColumn = column(/project status|^status$|estado/i);
-  const createdColumn = column(/created|creado/i);
-  const emailColumns = header.flatMap((title, at) => (/e-?mail|correo/i.test(title) ? [at] : []));
-  const projects = rows.filter((row) => !/draft|borrador/i.test(row[statusColumn] ?? ""));
-  if (projects.length === 0) return null;
+  return header.length > 1 && rows.length > 0 ? { header, rows } : null;
+}
+
+/** Null when no title says it, and then the organiser chooses. */
+export function challengesColumn({ header }: ProjectsTable): number | null {
+  const at = header.findIndex((title) => /prize|challenge|premio|\bretos?\b/i.test(title));
+  return at === -1 ? null : at;
+}
+
+const DRAFT = /^(draft|borrador)/i;
+const SENT = /^(submitted|sent|entregad|enviad|presentad)/i;
+
+/** The columns whose filled cells all look the same. */
+const columnsLike = ({ header, rows }: ProjectsTable, looks: (cell: string) => boolean) =>
+  header.flatMap((_, at) => {
+    const filled = rows.flatMap((row) => row[at]?.trim() || []);
+    return filled.length > 0 && filled.every(looks) ? [at] : [];
+  });
+
+/** What the projects of the file add up to. The other columns are found by what they hold. */
+export function totalsOf(table: ProjectsTable, prizeColumn: number): FileTotals {
+  const [statusColumn = -1] = columnsLike(table, (cell) => DRAFT.test(cell) || SENT.test(cell));
+  const emailColumns = columnsLike(table, (cell) => /^\S+@\S+/.test(cell));
+  const createdColumn = table.header.findIndex((title) => /created|date|creado|fecha/i.test(title));
+  const projects = table.rows.filter((row) => !DRAFT.test(row[statusColumn]?.trim() ?? ""));
 
   const lists = prizesOf(projects.map((row) => row[prizeColumn] ?? ""));
   const prizes = countEachText(lists.flat())
@@ -103,7 +126,7 @@ export function readDevpostFile(text: string): DevpostTotals | null {
 
 /** `general`: the prizes judged with every project, ticked or not. */
 export function yearOfFile(
-  { prizes, peoplePerTeam, sharedProjects, entries }: DevpostTotals,
+  { prizes, peoplePerTeam, sharedProjects, entries }: FileTotals,
   year: number,
   general: ReadonlySet<number>,
 ): PastYear {

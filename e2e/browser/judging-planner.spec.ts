@@ -193,7 +193,7 @@ for (const theme of ["light", "dark"] as const)
     await check();
   });
 
-test("guesses the projects from a Devpost file that never leaves the browser", async ({ page }) => {
+test("guesses the projects from a file that never leaves the browser", async ({ page }) => {
   const [general, hardware] = planner().queues;
   if (!general || !hardware) throw new Error("no queues");
   await openPlan(page, {
@@ -211,19 +211,20 @@ test("guesses the projects from a Devpost file that never leaves the browser", a
   const sent: string[] = [];
   page.on("request", (request) => sent.push(request.postData() ?? ""));
   await page.getByRole("button", { name: "More options" }).click();
-  await page.getByLabel("Add a year from Devpost").setInputFiles({
+  await page.getByLabel("Add a CSV from another year").setInputFiles({
     name: "projects.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from(
-      [
-        "Project Title,Project Status,Project Created At,Opt-In Prizes,Submitter Email",
-        ...rows,
-      ].join("\n"),
-    ),
+    buffer: Buffer.from(["Project,Status,Created,Entered,Contact", ...rows].join("\n")),
   });
   const confirm = page.getByRole("dialog", { name: "Add year" });
+  // No title says which column has the challenges.
+  await expect(confirm.getByRole("button", { name: "Add year" })).toBeDisabled();
+  await confirm.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Entered" }).click();
   await expect(confirm.getByLabel("Year")).toHaveValue("2025");
-  await expect(confirm.getByRole("combobox")).toContainText("Best overall");
+  await expect(
+    confirm.getByRole("combobox", { name: "Which one was the general challenge?" }),
+  ).toContainText("Best overall");
   await confirm.getByRole("button", { name: "Add year" }).click();
 
   const projects = page.getByLabel("Projects", { exact: true });

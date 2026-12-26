@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/csv";
-import { readDevpostFile, yearOfFile } from "./devpost-file";
+import { challengesColumn, readProjectsTable, totalsOf, yearOfFile } from "./projects-file";
+
+const read = (text: string, column?: number) => {
+  const table = readProjectsTable(text);
+  const at = column ?? (table && challengesColumn(table));
+  return table && at !== null && at !== undefined ? totalsOf(table, at) : null;
+};
 
 /** H29: an invented export, with the kind of columns and mess a real one has. */
 const HEADER =
@@ -27,8 +33,8 @@ describe("parseCsv", () => {
   });
 });
 
-describe("readDevpostFile (H29)", () => {
-  const totals = readDevpostFile(EXPORT);
+describe("the projects of another year (H29)", () => {
+  const totals = read(EXPORT);
 
   it("counts submitted projects, prizes with commas, people and shared projects", () => {
     expect(totals).toMatchObject({
@@ -65,9 +71,23 @@ describe("readDevpostFile (H29)", () => {
     expect(JSON.stringify([totals, year])).not.toMatch(/example|ann|Three|Never/i);
   });
 
-  it("refuses any other file", () => {
-    expect(readDevpostFile("name,age\nx,3")).toBeNull();
-    expect(readDevpostFile("")).toBeNull();
-    expect(readDevpostFile(HEADER)).toBeNull();
+  it("lets the organiser say which column has the challenges", () => {
+    const text = "Equipo;Categorías;Estado\nA;Sol, Mar;Entregado\nB;Mar;Entregado\nC;Sol;Borrador";
+    const table = readProjectsTable(text);
+    expect(table && challengesColumn(table)).toBeNull();
+    expect(read(text, 1)).toMatchObject({
+      year: null,
+      peoplePerTeam: null,
+      sharedProjects: 0,
+      prizes: [
+        { name: "Mar", teams: 2 },
+        { name: "Sol", teams: 1 },
+      ],
+    });
+  });
+
+  it("refuses a file without rows", () => {
+    expect(readProjectsTable("")).toBeNull();
+    expect(readProjectsTable(HEADER)).toBeNull();
   });
 });
