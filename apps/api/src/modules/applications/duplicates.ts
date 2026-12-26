@@ -142,7 +142,7 @@ export async function getDuplicateOverview(applicationId: number): Promise<Dupli
             u.dni, r.responses
        FROM application_responses r
        JOIN users u ON u.id = r.user_id
-      WHERE r.application_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE r.application_id = $1 AND u.account_state = 'active'
       ORDER BY r.id`,
     [applicationId],
   );
@@ -252,7 +252,7 @@ async function lockPair(
   const userIds = [...new Set(owners.map((row) => row.user_id))].sort((a, b) => a - b);
   const { rows: users } = await client.query(
     `SELECT id FROM users
-      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = ANY($1::int[]) AND account_state = 'active'
       ORDER BY id FOR UPDATE`,
     [userIds],
   );
@@ -848,11 +848,6 @@ async function deleteDiscardedResponse(
   actorId: number,
 ): Promise<void> {
   const { kept, discarded } = sides;
-  await client.query(
-    `UPDATE application_responses SET referrer_application_id = NULL
-      WHERE referrer_application_id = $1`,
-    [discarded.id],
-  );
   await client.query(`DELETE FROM applicant_reviews WHERE response_id = $1`, [discarded.id]);
   await client.query(`DELETE FROM application_responses WHERE id = $1`, [discarded.id]);
   await client.query(

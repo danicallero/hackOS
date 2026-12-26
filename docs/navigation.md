@@ -312,7 +312,8 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
   stays directly reachable.
 - On phones the control that opens the sheet starts the page's title row, below
   any shell notice; `PageHeader` always reserves its width
-  (`--shell-trigger-room`), so no title starts under it. A header built without
+  (`--shell-trigger-room`), so no title starts under it. The public shell has no
+  such control and sets that room to 0. A header built without
   `PageHeader` (a person's profile) puts the way back in `BackRow`, or the
   control covers the arrow and takes its taps.
 - The account row in the sidebar footer shows the full name and email as a

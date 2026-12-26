@@ -23,12 +23,6 @@ import {
 beforeEach(async () => {
   await truncateAll();
   await resetJudgingWindow();
-  const { pool } = await import("../../src/db/pool.js");
-  await pool.query(
-    `INSERT INTO event_config (id) VALUES (1) ON CONFLICT (id) DO UPDATE
-       SET hacking_starts_at = NULL, hacking_ends_at = NULL,
-           event_starts_at = NULL, event_ends_at = NULL`,
-  );
 });
 
 afterAll(async () => {
@@ -232,8 +226,8 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
     const userId = await participant();
     await allowLiveActivities();
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = NULL,
-              hacking_ends_at = now() + interval '400 minutes' WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = NULL,
+              hacking_ends_at = now() + interval '400 minutes' WHERE is_current`,
     );
     expect((await mine(userId)).deadline).toBeNull();
     await setTimings({ deadline_lead_minutes: 500 });
@@ -256,7 +250,7 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
     await allowLiveActivities();
     const now = Date.now();
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE is_current`,
       [new Date(now - 3_600_000), new Date(now + 40 * 60_000)],
     );
     expect((await mine(drafter)).deadline?.phase).toBe("open");
@@ -271,8 +265,8 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
     const desk = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     await allowLiveActivities();
     await pool.query(
-      `UPDATE event_config SET event_starts_at = now() + interval '3 hours',
-              hacking_starts_at = now() + interval '4 hours' WHERE id = 1`,
+      `UPDATE editions SET starts_at = now() + interval '3 hours',
+              hacking_starts_at = now() + interval '4 hours' WHERE is_current`,
     );
     expect((await mine(desk)).accreditation).toBeNull();
     await setTimings({ accreditation_lead_minutes: 240 });
@@ -280,8 +274,8 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
 
     await setTimings({ accreditation_lead_minutes: null });
     await pool.query(
-      `UPDATE event_config SET event_starts_at = now() - interval '3 hours',
-              hacking_starts_at = now() - interval '90 minutes' WHERE id = 1`,
+      `UPDATE editions SET starts_at = now() - interval '3 hours',
+              hacking_starts_at = now() - interval '90 minutes' WHERE is_current`,
     );
     expect((await mine(desk)).accreditation).toBeNull();
     await setTimings({ accreditation_tail_minutes: 120 });
@@ -295,7 +289,7 @@ describe("submission deadline (H19, H20)", () => {
     // #966: the API clock, not PostgreSQL's possibly skewed one.
     const now = Date.now();
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE is_current`,
       [new Date(now - 20 * 60 * 60_000), new Date(now + minutes * 60_000)],
     );
   }
@@ -311,8 +305,8 @@ describe("submission deadline (H19, H20)", () => {
     await allowLiveActivities();
 
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = now() + interval '1 minute',
-              hacking_ends_at = now() + interval '2 hours' WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = now() + interval '1 minute',
+              hacking_ends_at = now() + interval '2 hours' WHERE is_current`,
     );
     expect((await mine(userId)).deadline).toBeNull();
 
@@ -320,12 +314,12 @@ describe("submission deadline (H19, H20)", () => {
     expect((await mine(userId)).deadline).toMatchObject({ kind: "deadline", phase: "open" });
 
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = NULL,
-              hacking_ends_at = now() + interval '400 minutes' WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = NULL,
+              hacking_ends_at = now() + interval '400 minutes' WHERE is_current`,
     );
     expect((await mine(userId)).deadline).toBeNull();
     await pool.query(
-      `UPDATE event_config SET hacking_ends_at = now() + interval '120 minutes' WHERE id = 1`,
+      `UPDATE editions SET hacking_ends_at = now() + interval '120 minutes' WHERE is_current`,
     );
     expect((await mine(userId)).deadline).toMatchObject({ kind: "deadline", startsAt: null });
 
@@ -430,8 +424,8 @@ describe("accreditation desk (H22, H24)", () => {
 
     expect((await mine(desk)).accreditation).toBeNull();
     await pool.query(
-      `UPDATE event_config SET event_starts_at = now() + interval '30 minutes',
-              hacking_starts_at = now() + interval '2 hours' WHERE id = 1`,
+      `UPDATE editions SET starts_at = now() + interval '30 minutes',
+              hacking_starts_at = now() + interval '2 hours' WHERE is_current`,
     );
     const result = await mine(desk);
     expect(result.accreditation).toMatchObject({

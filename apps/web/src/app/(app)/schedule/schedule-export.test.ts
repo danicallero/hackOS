@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Translate } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
+import type { Language } from "@/lib/types";
 import {
   buildScheduleCsv,
   defaultExportColumns,
   scheduleCsvFilename,
-  scheduleExportTitle,
   scheduleExportValue,
 } from "./schedule-export";
 import {
@@ -103,15 +103,15 @@ describe("scheduleExportValue", () => {
   });
 });
 
-describe("scheduleExportTitle", () => {
+describe("the exported title", () => {
+  const title = (from: PublicScheduleItem, language: Language) =>
+    scheduleExportValue(from, "item", { ...ctx, language });
   it("uses the viewer's language, then English, then the authored text", () => {
     const i = item({ title: "Taller", titleI18n: { en: "Workshop", gl: "Obradoiro" } });
-    expect(scheduleExportTitle(i, "es")).toBe("Taller");
-    expect(scheduleExportTitle(i, "gl")).toBe("Obradoiro");
-    expect(
-      scheduleExportTitle(item({ title: "Taller", titleI18n: { en: "Workshop" } }), "gl"),
-    ).toBe("Workshop");
-    expect(scheduleExportTitle(item({ title: "Taller" }), "gl")).toBe("Taller");
+    expect(title(i, "es")).toBe("Taller");
+    expect(title(i, "gl")).toBe("Obradoiro");
+    expect(title(item({ title: "Taller", titleI18n: { en: "Workshop" } }), "gl")).toBe("Workshop");
+    expect(title(item({ title: "Taller" }), "gl")).toBe("Taller");
   });
 });
 
