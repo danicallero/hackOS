@@ -32,7 +32,12 @@ import { rsvpTexts } from "../rsvps/settings.js";
 import { sponsorPageTexts } from "../sponsor-access/pages.js";
 import { enterpriseTexts, sponsorFaqTexts } from "../sponsors/service.js";
 import { sponsorActivityTexts } from "../sponsors/sponsor-slots.js";
-import { analyzeTexts, rememberPairs } from "../translations/memory.js";
+import {
+  analyzeTexts,
+  type MemoryPair,
+  recordReview,
+  rememberPairs,
+} from "../translations/memory.js";
 
 const SOURCES: readonly LocalizedContentSource[] = [
   announcementTexts,
@@ -133,11 +138,20 @@ export async function approveTranslations(
   if (!source || !inViewedEdition(source)) throw new NotFoundError("Content not found");
   if (!(await mayEdit(context, source))) throw new ForbiddenError();
   const textChanges = changes.some((change) => !same(change.previousText, change.targetText));
+  const pairs: MemoryPair[] = changes.map((change) => ({
+    source: change.source,
+    sourceText: change.sourceText,
+    target: change.target,
+    targetText: change.targetText,
+    origin: "staff",
+    isWhole: true,
+  }));
   // Confirming that a translation still fits its edited original changes no record.
   if (!textChanges) {
     const record = (await source.list(pool, actorId)).find((item) => item.id === id);
     if (!record) throw new NotFoundError("Content not found");
     applyChanges(record.content, changes);
+    await recordReview(actorId, pairs, { type, id });
   } else {
     await source.edit(actorId, id, (content) => {
       const next = applyChanges(content, changes);
@@ -145,16 +159,6 @@ export async function approveTranslations(
         throw new ConflictError("Nothing to save", { code: ERROR_REASONS.TRANSLATION_CHANGED });
       return next;
     });
+    await rememberPairs(pool, pairs);
   }
-  await rememberPairs(
-    pool,
-    changes.map((change) => ({
-      source: change.source,
-      sourceText: change.sourceText,
-      target: change.target,
-      targetText: change.targetText,
-      origin: "staff",
-      isWhole: true,
-    })),
-  );
 }
