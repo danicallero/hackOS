@@ -47,10 +47,11 @@ export async function expectIdempotentReplay(
   return first;
 }
 
-/** Keeps the schema and the queue_settings singleton. */
+/** Keeps the schema; the queue_settings singleton goes back to its defaults. */
 export async function truncateAll(): Promise<void> {
   resetStatement ??= await buildResetStatement();
   await pool.query(resetStatement);
+  await pool.query(`DELETE FROM queue_settings; INSERT INTO queue_settings (id) VALUES (1)`);
   // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
   // written (docs/multi-edition-plan.md).
   await pool.query(
