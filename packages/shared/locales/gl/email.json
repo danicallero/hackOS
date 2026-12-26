@@ -24,14 +24,14 @@
       },
       "accountRemovalPin": {
         "subject": "Confirma a eliminación da túa conta de hackOS",
-        "body": "Ola {{name}},\n\nO teu PIN de seguridade para eliminar a túa conta de hackOS é:\n\n{{pin}}\n\nEste PIN caduca en {{expiresMinutes}} minutos. Se non o pediches ti, podes ignorar este correo."
+        "body": "Ola {{name}},\n\nEste é o teu código para eliminar a túa conta de hackOS:\n\n{{pin}}\n\nCaduca en {{expiresMinutes}} minutos. Se non o pediches ti, podes ignorar este correo."
       },
       "invite": {
         "subject": "Configura a túa conta de hackOS",
-        "body": "Ola,\n\n{{inviterName}} habilitou unha conta para ti en hackOS, o sistema de xestión de {{eventName}}.\n\nSeguintes pasos\n\nSegue esta ligazón para rematar de crear a túa conta e completar os teus datos:\n\n[Configurar a miña conta]({{claimUrl}})\n\n{{accountAccess}}",
+        "body": "Ola,\n\n{{inviterName}} deuche unha conta en hackOS, a aplicación de {{eventName}}.\n\nRemata de creala e completa os teus datos:\n\n[Configurar a miña conta]({{claimUrl}})\n\n{{accountAccess}}",
         "organizers": "A organización",
-        "role": "Ao rematar de crear a túa conta, asignarase automaticamente o rol: {{roleNames}}.",
-        "roles": "Ao rematar de crear a túa conta, asignaranse automaticamente os roles: {{roleNames}}.",
+        "role": "A túa conta terá o rol {{roleNames}}.",
+        "roles": "A túa conta terá estes roles: {{roleNames}}.",
         "enterprise": "A túa conta quedará vinculada a {{enterpriseName}}."
       },
       "verifyReminder1": {
@@ -39,11 +39,11 @@
         "body": "Ola {{name}}:\n\nCreaches unha conta de hackOS con este enderezo, pero aínda non a verificaches. Ata que o fagas, non poderás enviar solicitudes, consultar información nin tomar decisións na plataforma.\n\n[Confirmar correo]({{verifyUrl}})\n\nA ligazón funciona durante tres días. Se caducou, podes pedir unha nova desde hackOS.\n\nNon creaches ti esta conta? Podes borrala:\n\n[Borrar esta conta]({{deleteUrl}})\n\nSe a conta ten contrasinal, terás que introducilo para confirmalo."
       },
       "verifyReminder2": {
-        "subject": "Verificación pendente do teu correo de hackOS",
+        "subject": "Aínda non verificaches o teu correo de hackOS",
         "body": "Ola {{name}}:\n\nEscribímosche de novo porque a túa conta de hackOS segue co correo sen verificar. Sen verificalo non podes enviar solicitudes, consultar información nin usar a plataforma.\n\n[Confirmar correo]({{verifyUrl}})\n\nA ligazón funciona durante tres días. Se caducou, podes pedir unha nova desde hackOS.\n\nNon creaches ti esta conta? Podes borrala:\n\n[Borrar esta conta]({{deleteUrl}})\n\nSe a conta ten contrasinal, terás que introducilo para confirmalo."
       },
       "verifyReminder3": {
-        "subject": "Verificación do correo de hackOS: último recordatorio",
+        "subject": "Último recordatorio: verifica o teu correo de hackOS",
         "body": "Ola {{name}}:\n\nEste é o último lembrete que che enviamos. A túa conta de hackOS segue sen verificar, así que non podes enviar solicitudes, consultar información nin usar a plataforma.\n\nSe queres conservala, verifícaa agora:\n\n[Confirmar correo]({{verifyUrl}})\n\nA ligazón funciona durante tres días. Se caducou, podes pedir unha nova desde hackOS.\n\nNon creaches ti esta conta? Podes borrala:\n\n[Borrar esta conta]({{deleteUrl}})\n\nSe a conta ten contrasinal, terás que introducilo para confirmalo."
       }
     },
@@ -55,29 +55,29 @@
     },
     "queue": {
       "called": {
-        "subject": "Chamaron ao teu equipo",
+        "subject": "Chamaron ao voso equipo",
         "body": "Ola {{name}},\n\nChamaron ao voso equipo {{teamName}} para {{challengeName}}. Ide á porta da sala {{roomName}} e agardade fóra. Aínda non entredes."
       },
       "precall": {
-        "subject": "Prepárate: chamarémosvos axiña",
-        "body": "Ola {{name}},\n\nChamarémosvos axiña ao voso equipo {{teamName}} para {{challengeName}}. Preparádevos, pero aínda non vaiades á sala. Tempo aproximado: {{etaMinutes}} minutos."
+        "subject": "Preparádevos: chamarémosvos axiña",
+        "body": "Ola {{name}},\n\nChamaremos axiña ao voso equipo {{teamName}} para {{challengeName}}. Preparádevos, pero aínda non vaiades á sala. Tempo aproximado: {{etaMinutes}} minutos."
       },
       "enter": {
-        "subject": "Xa podes entrar",
+        "subject": "Xa podedes entrar",
         "body": "Ola {{name}},\n\nEntrade agora na sala {{roomName}}. É a quenda do voso equipo para {{challengeName}}."
       },
       "message": {
         "subject": "Mensaxe sobre {{challengeName}}",
-        "body": "Ola {{name}},\n\n{{senderName}} enviou unha mensaxe ao teu equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
+        "body": "Ola {{name}},\n\n{{senderName}} enviou unha mensaxe ao voso equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
       },
       "staff": {
         "enter": {
           "subject": "Equipo entrando en {{roomName}}",
-          "body": "Indicóuselle a {{teamName}} que entre na sala {{roomName}} para {{challengeName}}."
+          "body": "Avisamos a {{teamName}} para que entre na sala {{roomName}}. Reto: {{challengeName}}."
         },
         "called": {
           "subject": "Equipo chamado para {{roomName}}",
-          "body": "Chamouse a {{teamName}} para esperar na porta da sala {{roomName}} para {{challengeName}}."
+          "body": "Avisamos a {{teamName}} para que agarde na porta da sala {{roomName}}. Reto: {{challengeName}}."
         }
       }
     },
@@ -88,7 +88,7 @@
         "accepted": {
           "subject": "A túa solicitude para {{eventName}} foi aceptada",
           "heading": "Confirma a túa praza en {{eventName}}",
-          "body": "Ola {{name}},\n\nA túa solicitude de {{applicationName}} para {{eventName}} foi aceptada. Reservámosche unha praza pendente de confirmar a túa asistencia.{{decisionDetails}}\n\nO equipo de {{eventName}}"
+          "body": "Ola {{name}},\n\nA túa solicitude de {{applicationName}} para {{eventName}} foi aceptada. Reservámosche unha praza, pero falta que confirmes que vés.{{decisionDetails}}\n\nO equipo de {{eventName}}"
         },
         "rejected": {
           "subject": "Sobre a túa solicitude de {{applicationName}} para {{eventName}}",
@@ -108,7 +108,7 @@
       },
       "draftReminder3": {
         "subject": "A túa solicitude de {{applicationName}} segue sen presentar",
-        "body": "Ola {{name}}:\n\nEsta é a última vez que che escribimos sobre isto. A túa solicitude para {{applicationName}} en {{eventName}} segue como borrador e non avaliamos borradores.\n\nSe aínda queres participar, podes presentala cando queiras:\n\n[Presentar a miña solicitude]({{applicationUrl}})\n\nNon che enviaremos máis lembretes.\n\nO equipo de {{eventName}}"
+        "body": "Ola {{name}}:\n\nEsta é a última vez que che escribimos sobre isto. A túa solicitude para {{applicationName}} en {{eventName}} segue como borrador e non avaliamos borradores.\n\nSe aínda queres participar, preséntaa xa:\n\n[Presentar a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
       },
       "returned": {
         "subject": "A túa solicitude de {{applicationName}} precisa cambios",
@@ -119,11 +119,11 @@
         "body": "Ola {{name}}:\n\nMoitísimas grazas por apuntarte a {{applicationName}} para {{eventName}}! De verdade, témonos moita ilusión de que tanta xente queira ser parte disto.\n\nContámosllo sen rodeos: as prazas xa están todas ocupadas e, por desgraza, fisicamente non podemos acoller a máis xente este ano. Por iso a túa solicitude quedou en lista de reserva.\n\nSe se liberase algunha praza, é posible que che avisemos, pero non contes con iso: o máis probable é que esta vez non poida ser.\n\nEso si, o ano que vén agardámoste cos brazos abertos. Apúntate canto antes e cóntanos ben quen es e que queres facer: canto mellor te vendas, máis opcións terás.\n\nGrazas outra vez polo teu interese. Vémonos pronto!\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
       },
       "confirmationReminder": {
-        "subject": "Confirmación pendente para {{eventName}}",
+        "subject": "Confirma a túa praza en {{eventName}}",
         "body": "Ola {{name}},\n\nA túa praza en {{eventName}} segue pendente de confirmación.{{confirmationDetails}}\n\nO equipo de {{eventName}}"
       },
       "confirmationLastChance": {
-        "subject": "Confirmación de praza en {{eventName}}: quedan menos de 24 horas",
+        "subject": "Quedan menos de 24 horas para confirmar a túa praza en {{eventName}}",
         "body": "Ola {{name}},\n\nQuedan menos de 24 horas para confirmar a túa praza en {{eventName}}. Este é o último recordatorio.{{confirmationDetails}}\n\nO equipo de {{eventName}}"
       },
       "duplicate": {
@@ -149,23 +149,23 @@
     "helpdesk": {
       "request": {
         "subject": "Piden axuda: {{topics}}",
-        "body": "Alguén necesita axuda con {{topics}} en {{location}}. Abre o punto de axuda para atendela."
+        "body": "Alguén necesita axuda con {{topics}} en {{location}}. Abre o punto de axuda para atender a solicitude."
       },
       "requestOther": {
         "subject": "Piden axuda",
-        "body": "Alguén necesita axuda en {{location}}. Abre o punto de axuda para atendela."
+        "body": "Alguén necesita axuda en {{location}}. Abre o punto de axuda para atender a solicitude."
       },
       "onMyWay": {
         "subject": "{{helperName}} vai de camiño",
-        "body": "{{helperName}} atendeu a túa solicitude de axuda e vai cara a {{location}}."
+        "body": "{{helperName}} encárgase da túa solicitude de axuda e vai cara a {{location}}."
       },
       "meetAt": {
         "subject": "Atópate con {{helperName}} en {{meetingLocation}}",
-        "body": "{{helperName}} atendeu a túa solicitude de axuda e agárdate en {{meetingLocation}}."
+        "body": "{{helperName}} encárgase da túa solicitude de axuda e agárdate en {{meetingLocation}}."
       },
       "released": {
         "subject": "A túa solicitude de axuda volve estar aberta",
-        "body": "A persoa que a atendeu xa non pode ir. Outras persoas aínda poden atendela."
+        "body": "A persoa que ía axudarche xa non pode ir. Outras persoas aínda poden atender a túa solicitude."
       },
       "cancelled": {
         "subject": "Solicitude de axuda cancelada",
@@ -178,8 +178,8 @@
     },
     "rsvp": {
       "reminder": {
-        "subject": "RSVP pendente",
-        "body": "Por favor, avísanos se vas vir ás seguintes actividades. A data límite de cada resposta aparece entre parénteses.\n\n{{items}}\n\nResponder: {{url}}"
+        "subject": "Dinos se vés",
+        "body": "Dinos se vés a estas actividades. O prazo para responder vai entre parénteses.\n\n{{items}}\n\nResponder: {{url}}"
       }
     }
   },
@@ -204,12 +204,12 @@
         "body": "{{message}}"
       },
       "called": {
-        "title": "Vai á porta de {{roomName}}",
+        "title": "Ide á porta de {{roomName}}",
         "body": "Agardade fóra para {{challengeName}}. Non entredes ata recibir o aviso."
       },
       "enter": {
-        "title": "Entra agora na sala {{roomName}}",
-        "body": "É a quenda do teu equipo para {{challengeName}}."
+        "title": "Entrade agora na sala {{roomName}}",
+        "body": "É a quenda do voso equipo para {{challengeName}}."
       }
     },
     "schedule": {
@@ -221,11 +221,11 @@
     "helpdesk": {
       "request": {
         "title": "Piden axuda: {{topics}}",
-        "body": "En {{location}}. Abre o punto de axuda para atendela."
+        "body": "En {{location}}. Abre o punto de axuda para atender a solicitude."
       },
       "requestOther": {
         "title": "Piden axuda",
-        "body": "En {{location}}. Abre o punto de axuda para atendela."
+        "body": "En {{location}}. Abre o punto de axuda para atender a solicitude."
       },
       "onMyWay": {
         "title": "{{helperName}} vai de camiño",
@@ -233,11 +233,11 @@
       },
       "meetAt": {
         "title": "Atópate con {{helperName}} en {{meetingLocation}}",
-        "body": "Atendeu a túa solicitude de axuda."
+        "body": "Encárgase da túa solicitude de axuda."
       },
       "released": {
         "title": "Solicitude de axuda aberta de novo",
-        "body": "A persoa que a atendeu xa non pode ir."
+        "body": "A persoa que ía axudarche xa non pode ir."
       },
       "cancelled": {
         "title": "Solicitude de axuda cancelada",
@@ -250,8 +250,8 @@
     },
     "rsvp": {
       "reminder": {
-        "title": "RSVP pendente",
-        "body": "Responde ás túas actividades"
+        "title": "Dinos se vés",
+        "body": "Tes actividades sen responder."
       }
     }
   }

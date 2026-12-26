@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -165,7 +166,7 @@ test("RSVP states every answer and saves only the one chosen (#933)", async ({ p
   const sent = await openPerson(page, { ticketToken: TICKET, badgeId: null });
   const answers = page.getByRole("region", { name: webEn.profileRsvpTitle });
   await expect(answers.getByRole("checkbox")).toHaveCount(0);
-  await expect(answers.getByRole("button", { name: webEn.saveChanges })).toHaveCount(0);
+  await expect(answers.getByRole("button", { name: commonEn.saveChanges })).toHaveCount(0);
   await expect(answers.getByText(webEn.rsvpWillAttend, { exact: true })).toBeVisible();
   await expect(answers.getByText(webEn.rsvpWillNotAttend, { exact: true })).toBeVisible();
   const sunday = answers.getByRole("combobox", { name: /Sunday lunch/ });
@@ -174,7 +175,7 @@ test("RSVP states every answer and saves only the one chosen (#933)", async ({ p
   await expect(page.getByRole("option")).toHaveText([
     webEn.rsvpWillAttend,
     webEn.rsvpWillNotAttend,
-    webEn.rsvpUnsure,
+    commonEn.rsvpUnsure,
   ]);
   await page.getByRole("option", { name: webEn.rsvpWillAttend, exact: true }).click();
   await expect.poll(() => sent).toEqual([{ answers: [{ activityId: 4, answer: "yes" }] }]);

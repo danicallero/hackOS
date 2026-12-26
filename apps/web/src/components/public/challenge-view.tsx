@@ -57,6 +57,7 @@ export function ChallengeRecordHeader({
           name={enterprise.name}
           logoUrl={enterprise.logoUrl}
           logoNegativeUrl={enterprise.logoNegativeUrl}
+          size="header"
         />
       }
       title={title}

@@ -9,7 +9,7 @@ import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { isScannableActivity } from "../../lib/scannable.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { resolveByTicket } from "./accreditation.js";
-import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
+import { assertBadgeScanTimestamp, assertExpectedOwner, resolveByBadge } from "./badge.js";
 import type { PersonCard } from "./cards.js";
 
 interface ScanResult {
@@ -66,13 +66,7 @@ async function resolveScanSubject(input: ScanInput): Promise<number> {
   const userId = input.ticketToken
     ? await resolveByTicket(pool, input.ticketToken)
     : await resolveByBadge(pool, input.badgeId!);
-  if (input.expectedUserId != null && input.expectedUserId !== userId) {
-    // The offline accreditation this scan relied on did not hold (the badge went to
-    // someone else), so the entry is rejected instead of crediting its real owner.
-    throw new AppError(409, "badge_owner_mismatch", "This badge belongs to someone else", {
-      code: ERROR_REASONS.BADGE_OWNER_MISMATCH,
-    });
-  }
+  assertExpectedOwner(userId, input.expectedUserId);
   if (input.scannedAt && isImplausiblyFuture(input.scannedAt)) {
     throw new BadRequestError("Offline scan timestamp must be in the past", {
       code: ERROR_REASONS.SCAN_TIMESTAMP_IN_FUTURE,
@@ -100,7 +94,7 @@ async function lockScannedUser(client: Db, userId: number, input: ScanInput): Pr
     `SELECT id, name, surname, food_intolerances, food_intolerance_notes, notes,
             CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
             badge_assigned_at FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -176,7 +170,7 @@ function scanSourceMismatch(): ConflictError {
 
 async function insertScanLog(
   client: Db,
-  actorId: number | null,
+  actorId: number,
   userId: number,
   activityId: number,
   input: ScanInput,
@@ -206,7 +200,7 @@ async function insertScanLog(
  * recorded on purpose: the log is an event log, not a one-serving entitlement (#775).
  */
 export async function activityScan(
-  actorId: number | null,
+  actorId: number,
   activityId: number,
   input: ScanInput,
 ): Promise<ScanResult> {
@@ -217,7 +211,7 @@ export async function activityScan(
     // H25
     await client.query(`SELECT pg_advisory_xact_lock($1, $2)`, [userId, activityId]);
     const lockedUser = await lockScannedUser(client, userId, input);
-    if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
+    await assertFixtureSubjectScope(client, actorId, userId);
 
     const card = await cardOf(client, lockedUser);
     const { replayed, count: timesBefore } = await scanState(client, input, userId, activityId);

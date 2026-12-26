@@ -1,22 +1,13 @@
-import { useLocalSearchParams, useNavigation } from "expo-router";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ScrollView, Text } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { usePullRefresh } from "@/components/app-refresh-control";
-import { transparentDetailHeaderOptions, useBackMenuTitle } from "@/components/navigation";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
   PresenceManagement,
   type PresenceManagementHandle,
 } from "@/components/presence-management";
+import { TitledPage } from "@/components/titled-page";
 import { useLocale } from "@/lib/i18n";
 import { findPersonById } from "@/lib/scanner-db";
-import { type } from "@/theme";
-import { colors } from "@/theme/colors";
-
-const CONTENT_PADDING = 16;
-// Android has no automatic content inset for a transparent native header, so
-// the title has to clear the status bar and native header on its own.
-const ANDROID_HEADER_CLEARANCE = 68;
+import { space } from "@/theme";
 
 export function PresenceScreen() {
   const { id, draftKind, draftAt, focusLogId, focusSource } = useLocalSearchParams<{
@@ -27,10 +18,8 @@ export function PresenceScreen() {
     focusSource?: string;
   }>();
   const userId = Number(id);
-  const navigation = useNavigation();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
-  const [personName, setPersonName] = useState<string | null>(null);
+  const [personName, setPersonName] = useState("");
   const [personBadgeId, setPersonBadgeId] = useState<string | null>(null);
   const draftKindValid: "in" | "out" | null =
     draftKind === "in" || draftKind === "out" ? draftKind : null;
@@ -48,12 +37,6 @@ export function PresenceScreen() {
       : undefined;
 
   const timeline = useRef<PresenceManagementHandle>(null);
-  const refreshControl = usePullRefresh(() => timeline.current?.reload());
-
-  useLayoutEffect(() => {
-    navigation.setOptions(transparentDetailHeaderOptions);
-  }, [navigation]);
-  useBackMenuTitle(t("personPresenceTitle"));
 
   useEffect(() => {
     let active = true;
@@ -72,30 +55,14 @@ export function PresenceScreen() {
   }, [userId]);
 
   return (
-    <ScrollView
-      refreshControl={refreshControl}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        gap: 22,
-        paddingBottom: 40,
-        paddingHorizontal: CONTENT_PADDING,
-        // On iOS the transparent native header is handled by `automatic`;
-        // adding `insets.top` again would double-count the safe area.
-        paddingTop: process.env.EXPO_OS === "ios" ? 0 : insets.top + ANDROID_HEADER_CLEARANCE,
-      }}
-      style={{ backgroundColor: colors.background }}
+    <TitledPage
+      title={personName}
+      backTitle={t("personPresenceTitle")}
+      kind="name"
+      back="/(tabs)/scan"
+      gap={space.xxl}
+      onRefresh={() => timeline.current?.reload()}
     >
-      {personName ? (
-        <Text
-          selectable
-          accessibilityRole="header"
-          dynamicTypeRamp="title1"
-          style={{ ...type.title, color: colors.label, fontWeight: "700" }}
-        >
-          {personName}
-        </Text>
-      ) : null}
-
       {/* Unlike the profile's compact link, shown even for an unaccredited person with no signals. */}
       <PresenceManagement
         ref={timeline}
@@ -105,6 +72,6 @@ export function PresenceScreen() {
         initialDraft={initialDraft}
         userId={userId}
       />
-    </ScrollView>
+    </TitledPage>
   );
 }

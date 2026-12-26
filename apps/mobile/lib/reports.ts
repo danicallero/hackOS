@@ -1,8 +1,8 @@
 import { alert, chooseAction } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import type { MessageKey } from "@/lib/i18n";
-import { projectMutation } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
 
 export type ReportReason = "inappropriate" | "harassment" | "spam" | "other";
@@ -26,7 +26,7 @@ type Translate = (key: MessageKey) => string;
 export function reportContent(target: ReportTarget, t: Translate): void {
   const send = async (reason: ReportReason) => {
     try {
-      await projectMutation("/api/reports", "POST", { ...target, reason });
+      await apiMutation("/api/reports", { ...target, reason });
       alert(t("reportSent"), t("reportSentBody"));
     } catch (cause) {
       const limited =

@@ -282,8 +282,8 @@ describe("schedule detail staff fields (H59)", () => {
       ?.rootOptions as Record<string, unknown>;
     expect(options.headerTransparent).toBe(true);
     // The bar keeps only the host's actions: Edit and Reminder stay on their tiles, so it cannot overflow.
-    // Nothing has scrolled yet: no compact title is mounted, so none can ghost over the large one.
-    expect((options.unstable_headerLeftItems as () => unknown[])()).toEqual([]);
+    // Nothing has scrolled yet: no small title is mounted, so none can ghost over the large one.
+    expect(screen.queryByTestId("bar-title", { includeHiddenElements: true })).toBeNull();
     // No manager capability in this render, so only the host's items remain (none here).
     expect((options.unstable_headerRightItems as () => unknown[])()).toEqual([]);
   });
@@ -300,14 +300,7 @@ describe("schedule detail staff fields (H59)", () => {
     await fireEvent.scroll(screen.getByTestId("schedule-detail-scroll"), {
       nativeEvent: { contentOffset: { x: 0, y: 400 } },
     });
-    const options = (mockPaneProps as { rootOptions: Record<string, unknown> } | null)
-      ?.rootOptions as Record<string, unknown>;
-    const items = (
-      options.unstable_headerLeftItems as () => {
-        element: { props: { style: { fontSize: number } } };
-      }[]
-    )();
-    expect(items).toHaveLength(1);
+    const small = screen.getByTestId("bar-title", { includeHiddenElements: true });
     // Further scroll events past the threshold change no state, so the bar items are not rebuilt.
     const paneProps = () => mockPaneProps as { rootOptions: Record<string, unknown> } | null;
     const before = paneProps()?.rootOptions;
@@ -316,7 +309,7 @@ describe("schedule detail staff fields (H59)", () => {
     });
     expect(paneProps()?.rootOptions).toBe(before);
     // The compact title is the navigation-title size, never the 26 pt screen title.
-    expect(items[0].element.props.style.fontSize).toBeLessThan(20);
+    expect(small.props.style.fontSize).toBeLessThan(20);
   });
 
   it("hops to the two-pane Schedule only while focused, once (H4)", async () => {

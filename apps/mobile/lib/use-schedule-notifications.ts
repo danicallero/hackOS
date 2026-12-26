@@ -1,17 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { apiErrorText } from "@/lib/api-error-reason";
-import { useLocale } from "@/lib/i18n";
-import { showFailure } from "@/lib/show-failure";
-
-import { apiFetch } from "./api";
-import { haptic } from "./haptics";
-import { useMeContext } from "./me-context";
+import { useCallback } from "react";
 import {
-  emitNotificationPreferenceChange,
-  subscribeToNotificationPreferenceChanges,
-} from "./notification-events";
-import {
-  type NotificationPreferences,
   type NotificationPreferenceUpdate,
   withNotificationOverrides,
 } from "./notification-preferences";
@@ -23,26 +11,11 @@ import {
   kindCategory,
   preferenceFor,
 } from "./schedule-subscriptions";
-import { useCachedApi } from "./use-cached-api";
+import { usePreferenceWrites } from "./use-preference-writes";
 
 export { isEntrySubscribedFrom, itemCategory, kindCategory };
 
 export type CategoryState = "on" | "off" | "partial";
-
-function savePreferences(preferences: NotificationPreferenceUpdate[]) {
-  return apiFetch<NotificationPreferences>("/api/me/notification-preferences", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ preferences }),
-  });
-}
-
-interface PendingWrite {
-  key: string;
-  updates: NotificationPreferenceUpdate[];
-  previous: NotificationPreferences;
-  retry: () => Promise<void>;
-}
 
 /**
  * H59 per-category schedule notification model. Storage is the existing H51
@@ -54,57 +27,9 @@ interface PendingWrite {
  * win over the category one, so muting an entry here actually suppresses it.
  */
 export function useScheduleNotifications(items: ScheduleItem[]) {
-  const { me } = useMeContext();
-  const fetchPreferences = useCallback(
-    () => apiFetch<NotificationPreferences>("/api/me/notification-preferences"),
-    [],
-  );
-  const {
-    data: prefs,
-    load,
-    setData,
-    error: loadError,
-  } = useCachedApi(
-    `user:${me?.id ?? "unknown"}:schedule-notification-preferences`,
-    fetchPreferences,
-    { enabled: me !== null },
-  );
-  const [savingKey, setSavingKey] = useState<string | null>(null);
-  const { t } = useLocale();
-  const prefsRef = useRef<NotificationPreferences | null>(null);
-  const pendingWritesRef = useRef<PendingWrite[]>([]);
-  const processingWritesRef = useRef(false);
-
-  const setLocalPreferences = useCallback(
-    (next: NotificationPreferences) => {
-      prefsRef.current = next;
-      setData(next);
-    },
-    [setData],
-  );
-
-  // The cache hook can receive a stale reload while a write is in flight.
-  // Keep the optimistic projection authoritative until the queued writes have
-  // all settled, then allow normal cache updates again.
-  useEffect(() => {
-    if (!prefs) return;
-    if (pendingWritesRef.current.length === 0 && !processingWritesRef.current) {
-      prefsRef.current = prefs;
-    } else if (prefsRef.current && prefs !== prefsRef.current) {
-      setData(prefsRef.current);
-    }
-  }, [prefs, setData]);
-
-  // Preference changes are local cache synchronization only. Inbox/unread
-  // listeners intentionally continue to receive `emitNotificationChange` for
-  // message mutations, but not for a reminder switch (H51, issue #626).
-  useEffect(
-    () =>
-      subscribeToNotificationPreferenceChanges((next) => {
-        if (pendingWritesRef.current.length > 0 || processingWritesRef.current) return;
-        setLocalPreferences(next);
-      }),
-    [setLocalPreferences],
+  const { prefs, load, error, current, save, savingKey } = usePreferenceWrites(
+    "schedule-notification-preferences",
+    "scheduleReminderError",
   );
 
   const itemRow = useCallback(
@@ -142,63 +67,12 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
     [items, itemRow, kindRow],
   );
 
-  const drainWrites = useCallback(async () => {
-    if (processingWritesRef.current) return;
-    processingWritesRef.current = true;
-    try {
-      while (pendingWritesRef.current.length > 0) {
-        const pending = pendingWritesRef.current[0];
-        setSavingKey(pending.key);
-        try {
-          const serverPreferences = await savePreferences(pending.updates);
-          pendingWritesRef.current.shift();
-          let next = serverPreferences;
-          // A rapid second tap is already reflected locally. Reapply those
-          // queued intent updates over the committed response so the visible
-          // state remains deterministic while requests are serialized.
-          for (const queued of pendingWritesRef.current) {
-            next = withNotificationOverrides(next, queued.updates);
-          }
-          setLocalPreferences(next);
-          emitNotificationPreferenceChange(next);
-        } catch (cause) {
-          pendingWritesRef.current.shift();
-          let next = pending.previous;
-          for (const queued of pendingWritesRef.current) {
-            next = withNotificationOverrides(next, queued.updates);
-          }
-          setLocalPreferences(next);
-          emitNotificationPreferenceChange(next);
-          showFailure(cause, apiErrorText(cause, t, t("scheduleReminderError")), () => {
-            void pending.retry();
-          });
-        }
-      }
-    } finally {
-      processingWritesRef.current = false;
-      setSavingKey(null);
-    }
-  }, [setLocalPreferences, t]);
-
-  const enqueueWrite = useCallback(
-    (key: string, updates: NotificationPreferenceUpdate[], retry: () => Promise<void>) => {
-      const current = prefsRef.current ?? prefs;
-      if (!current) return;
-      pendingWritesRef.current.push({ key, updates, previous: current, retry });
-      setLocalPreferences(withNotificationOverrides(current, updates));
-      setSavingKey(key);
-      void drainWrites();
-    },
-    [drainWrites, prefs, setLocalPreferences],
-  );
-
   const toggleEntry = useCallback(
     (item: ScheduleItem) => {
-      const current = prefsRef.current ?? prefs;
-      if (!current) return;
-      const key = itemCategory(item.id);
+      const shown = current();
+      if (!shown) return;
       const category = itemCategory(item.id);
-      const currentlySubscribed = isEntrySubscribedFrom(current, item);
+      const currentlySubscribed = isEntrySubscribedFrom(shown, item);
       const updates: NotificationPreferenceUpdate[] = [
         { category, channel: CHANNEL, enabled: !currentlySubscribed },
       ];
@@ -209,9 +83,9 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
       if (
         !currentlySubscribed &&
         item.type &&
-        preferenceFor(current, kindCategory(item.type))?.enabled !== true
+        preferenceFor(shown, kindCategory(item.type))?.enabled !== true
       ) {
-        const projected = withNotificationOverrides(current, updates);
+        const projected = withNotificationOverrides(shown, updates);
         const kindItems = items.filter((candidate) => candidate.type === item.type);
         const allSubscribed = kindItems.every((candidate) =>
           isEntrySubscribedFrom(projected, candidate),
@@ -221,16 +95,15 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
         }
       }
 
-      void haptic("selection");
-      enqueueWrite(key, updates, () => Promise.resolve(toggleEntry(item)));
+      void save(category, updates);
     },
-    [enqueueWrite, items, prefs],
+    [current, items, save],
   );
 
   const toggleCategory = useCallback(
     (kind: string, enabled: boolean) => {
-      const current = prefsRef.current ?? prefs;
-      if (!current) return;
+      const shown = current();
+      if (!shown) return;
       const key = kindCategory(kind);
       const kindItems = items.filter((item) => item.type === kind);
       const preferences: NotificationPreferenceUpdate[] = [
@@ -238,13 +111,12 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
         // Clearing the muted (off) or stray individually-subscribed (on)
         // per-item rows keeps a later toggle starting from a clean slate.
         ...kindItems
-          .filter((item) => preferenceFor(current, itemCategory(item.id)) !== undefined)
+          .filter((item) => preferenceFor(shown, itemCategory(item.id)) !== undefined)
           .map((item) => ({ category: itemCategory(item.id), channel: CHANNEL, enabled })),
       ];
-      void haptic("selection");
-      enqueueWrite(key, preferences, () => Promise.resolve(toggleCategory(kind, enabled)));
+      void save(key, preferences);
     },
-    [enqueueWrite, items, prefs],
+    [current, items, save],
   );
 
   const retry = useCallback(() => void load(), [load]);
@@ -257,7 +129,7 @@ export function useScheduleNotifications(items: ScheduleItem[]) {
     toggleEntry,
     toggleCategory,
     savingKey,
-    error: loadError,
+    error,
     retry,
   };
 }
