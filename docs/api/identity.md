@@ -34,7 +34,11 @@ claim token and link of an invitation whose roles the reader could not have assi
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
-(`role-authority.ts`). Role catalog reads
+(`role-authority.ts`). Default roles carry a `seed_key`; code finds them by it,
+never by name, because an admin can rename them. Their split is one role per area
+on top of Organizer, and a lead holds everything its team holds (migration
+`1025_role_separation`; `capability-presentation.ts` groups the permissions the
+same way). Role catalog reads
 load capabilities and members in batches while keeping edition and active-account
 filters. Account removal (H54) branches to hard
 delete or irreversible migration to a random `anonymous_participants` subject
