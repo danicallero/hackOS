@@ -3,9 +3,13 @@ import {
   collectLocalizedTexts,
   editedLanguages,
   filledLanguages,
+  missingLanguages,
+  postponeTranslations,
   recordEdit,
   reviewedPairSchema,
+  shouldOfferTranslations,
   TranslationDrafts,
+  translateAllPlan,
   translationPlan,
   withLocalizedText,
 } from "./translation";
@@ -99,5 +103,58 @@ describe("TranslationDrafts (H50)", () => {
     await drafts.load([text], async () => [translation]);
     expect(drafts.approve([{ key: "title", target: "gl", text: "Ola" }])).toEqual([]);
     expect(drafts.approve([{ key: "title", target: "en", text: "Hi" }])).toEqual(["title"]);
+  });
+});
+
+describe("missing translations of a saved record (H50, #2089)", () => {
+  const title = { key: "title", values: { es: "Uno", gl: "", en: "One" } };
+  const place = { key: "location", values: { es: "", gl: "", en: "" } };
+
+  it("counts only the blanks of a text that someone wrote", () => {
+    expect(missingLanguages(title.values)).toEqual(["gl"]);
+    expect(missingLanguages(place.values)).toEqual([]);
+  });
+
+  it("offers them until they are postponed, and again once one changes", () => {
+    expect(shouldOfferTranslations(null, "1", [title, place])).toBe(true);
+    const stored = postponeTranslations(null, "1", [title, place]);
+    expect(shouldOfferTranslations(stored, "1", [title, place])).toBe(false);
+    expect(shouldOfferTranslations(stored, "2", [title])).toBe(true);
+    const written = { ...place, values: { ...place.values, es: "Sala" } };
+    expect(shouldOfferTranslations(stored, "1", [title, written])).toBe(true);
+    const complete = { ...title, values: { ...title.values, gl: "Un" } };
+    expect(shouldOfferTranslations(null, "1", [complete, place])).toBe(false);
+  });
+
+  it("remembers a limited number of records and survives a damaged value", () => {
+    let stored: string | null = "{broken";
+    for (let id = 0; id < 60; id += 1) stored = postponeTranslations(stored, String(id), [title]);
+    expect(shouldOfferTranslations(stored, "0", [title])).toBe(true);
+    expect(shouldOfferTranslations(stored, "59", [title])).toBe(false);
+  });
+
+  it("leaves complete texts alone while another one needs work", () => {
+    const complete = { key: "description", values: { es: "Dos", gl: "Dous", en: "Two" } };
+    const plan = translateAllPlan([title, complete], () => []);
+    expect(plan.map((text) => text.retranslate)).toEqual([[], undefined]);
+    expect(translateAllPlan([complete], () => [])[0]?.retranslate).toEqual(["es", "gl", "en"]);
+  });
+
+  it("keeps the texts that did arrive when another request fails", async () => {
+    const drafts = new TranslationDrafts();
+    const failure = new Error("down");
+    const answer = {
+      key: "title",
+      source: "es",
+      missing: [],
+      outdated: [],
+      suggestions: {},
+    } as const;
+    const { translations, error } = await drafts.loadEach([title, place], async ([text]) => {
+      if (text?.key === "location") throw failure;
+      return [{ ...answer, missing: [], outdated: [] }];
+    });
+    expect(translations.map((item) => item.key)).toEqual(["title"]);
+    expect(error).toBe(failure);
   });
 });
