@@ -8,6 +8,7 @@ jest.mock("@/lib/api-mutation", () => ({
 jest.mock("@/lib/show-failure", () => ({
   showFailure: (...args: unknown[]) => mockFailure(...args),
 }));
+jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/components/app-menu", () => {
   const React = jest.requireActual("react");
