@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useRef } from "react";
 import {
   AccessibilityInfo,
   Modal,
-  Pressable,
   Text,
   useWindowDimensions,
   View,
@@ -19,6 +18,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { TapSurface } from "@/components/pressable-feedback";
 import { UserAvatar } from "@/components/user-avatar";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -70,7 +70,7 @@ export function ConnectionCelebration({
   if (inline) {
     return target ? (
       <View style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}>
-        <Celebration
+        <ConnectionScene
           key={target.key}
           target={target}
           self={self}
@@ -89,7 +89,7 @@ export function ConnectionCelebration({
       onRequestClose={onDone}
     >
       {target ? (
-        <Celebration
+        <ConnectionScene
           key={target.key}
           target={target}
           self={self}
@@ -101,7 +101,7 @@ export function ConnectionCelebration({
   );
 }
 
-function Celebration({
+function ConnectionScene({
   target,
   self,
   onDone,
@@ -196,7 +196,7 @@ function Celebration({
   }));
 
   return (
-    <Pressable
+    <TapSurface
       testID="connection-celebration"
       accessibilityRole="button"
       accessibilityLabel={message}
@@ -244,7 +244,7 @@ function Celebration({
           {message}
         </Text>
       </Animated.View>
-    </Pressable>
+    </TapSurface>
   );
 }
 

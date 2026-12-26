@@ -67,7 +67,7 @@ async function assertEnterpriseExists(db: Queryable, actorId: number, enterprise
     `SELECT 1 FROM enterprises WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
     [enterpriseId],
   );
-  if (!rows[0]) throw new NotFoundError("Enterprise not found");
+  if (!rows[0]) throw new NotFoundError("Company not found");
   await assertFixtureEnterpriseScope(db, actorId, enterpriseId);
 }
 
@@ -76,7 +76,7 @@ export async function listStandTags(actorId: number, enterpriseId: number): Prom
     `SELECT 1 FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
     [enterpriseId],
   );
-  if (!exists[0]) throw new NotFoundError("Enterprise not found");
+  if (!exists[0]) throw new NotFoundError("Company not found");
   await assertFixtureEnterpriseScope(pool, actorId, enterpriseId);
   const { rows } = await pool.query(
     `SELECT ${TAG_COLUMNS} FROM sponsor_stand_tags
@@ -397,7 +397,7 @@ export async function setStandScannable(
         WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
       [enterpriseId],
     );
-    if (!rows[0]) throw new NotFoundError("Enterprise not found");
+    if (!rows[0]) throw new NotFoundError("Company not found");
     await assertFixtureEnterpriseScope(db, actorId, enterpriseId);
     const before = rows[0].stand_scannable;
     if (before === scannable) return { enterpriseId, scannable, changed: false };
@@ -546,7 +546,8 @@ export async function standQrTag(
 ): Promise<{ name: string; code: string }> {
   const { rows } = await pool.query(
     `SELECT e.name, t.code FROM sponsor_stand_tags t JOIN enterprises e ON e.id = t.enterprise_id
-      WHERE t.id = $1 AND t.enterprise_id = $2 AND t.kind = 'qr'`,
+      WHERE t.id = $1 AND t.enterprise_id = $2 AND t.kind = 'qr'
+        AND e.event_key = current_edition()`,
     [tagId, enterpriseId],
   );
   if (!rows[0]) throw new NotFoundError("Stand QR not found");

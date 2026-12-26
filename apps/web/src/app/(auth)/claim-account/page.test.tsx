@@ -134,7 +134,7 @@ describe("claim-account page with an existing account", () => {
     state.post.mockResolvedValue({ kind: "sponsor", enterpriseId: 14 });
     await render();
     expect(container.textContent).toContain("me@example.org");
-    expect(container.textContent).toContain("inviteOpenedAs");
+    expect(container.textContent).toContain("inviteJoinEnterprise");
     expect(container.textContent).toContain("inviteLinkAddsRoles");
     expect(container.querySelector('input[type="password"]')).toBeNull();
 
@@ -245,24 +245,27 @@ describe("claim-account page with an existing account", () => {
     });
     await render();
     const user = userEvent.setup();
-    const step = () => container.querySelector('[role="progressbar"]')?.getAttribute("aria-label");
+    const step = () => {
+      const bar = container.querySelector('[role="progressbar"]');
+      return Math.round((Number(bar?.getAttribute("aria-valuenow")) * 3) / 100);
+    };
     const field = (selector: string, index = 0) =>
       container.querySelectorAll<HTMLInputElement>(selector)[index] as HTMLInputElement;
-    expect(container.textContent).toContain("enterpriseInviteJoin");
+    expect(container.textContent).toContain("inviteJoinEnterprise");
     await act(async () => user.type(field('input[autocomplete="given-name"]'), "Ada"));
     await act(async () => user.type(field('input[autocomplete="family-name"]'), "Lovelace"));
     await act(async () => button("continue").click());
-    expect(step()).toBe("2 / 3");
+    expect(step()).toBe(2);
     await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret124!"));
     await act(async () => button("continue").click());
     expect(container.textContent).toContain("passwordsDontMatch");
-    expect(step()).toBe("2 / 3");
+    expect(step()).toBe(2);
 
     await act(async () => user.clear(field('input[autocomplete="new-password"]', 1)));
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
     await act(async () => button("continue").click());
-    expect(step()).toBe("3 / 3");
+    expect(step()).toBe(3);
     expect(state.post).not.toHaveBeenCalled();
 
     await act(async () => button("createAccount").click());
@@ -304,9 +307,18 @@ describe("claim-account page with an existing account", () => {
     await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
     await act(async () => button("createAccount").click());
-    expect(state.post).toHaveBeenCalledWith(
-      "/api/invites/accept",
-      expect.not.objectContaining({ foodIntolerances: expect.anything() }),
-    );
+    expect(state.post.mock.calls).toEqual([
+      [
+        "/api/invites/accept",
+        {
+          token: "invite-token",
+          name: "Ada",
+          surname: "Lovelace",
+          email: "claim@example.com",
+          password: "Secret123!",
+          language: "en",
+        },
+      ],
+    ]);
   });
 });

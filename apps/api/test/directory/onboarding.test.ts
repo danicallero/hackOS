@@ -12,8 +12,7 @@ async function participantOwingDietaryStep() {
   await admitParticipant(user);
   await pool.query("UPDATE users SET surname = 'Participant' WHERE id = $1", [user]);
   await pool.query(
-    `INSERT INTO event_config (id, onboarding_config) VALUES (1, '{"dietary":{"required":true}}')
-     ON CONFLICT (id) DO UPDATE SET onboarding_config = EXCLUDED.onboarding_config`,
+    `UPDATE editions SET onboarding_config = '{"dietary":{"required":true}}' WHERE is_current`,
   );
 
   const decide = (step: string, payload: object) =>

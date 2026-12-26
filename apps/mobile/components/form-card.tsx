@@ -1,17 +1,20 @@
-import { type ReactNode, type Ref, useCallback, useContext, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { type ReactNode, type Ref, useCallback, useContext, useState } from "react";
+import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetGrabberDrawnContext } from "@/components/app-sheet";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { BACKDROP_INK, HeaderBackdropContext, type Ink, InkContext } from "@/components/form-ink";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SheetDismissContext, useSheetDismiss } from "@/components/native-form-sheet";
-import { FloatingGlassButton } from "@/components/native-ui";
+import { ActionButton, FloatingGlassButton } from "@/components/native-ui";
 import { CardDragArea, RisingCard } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { radius, type } from "@/theme";
+import { CONTROL_INSET, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { type ContentKind, useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -22,10 +25,13 @@ export const IMMERSIVE_HEADER_BAND = 72;
  * The grabber and the title share the axis of the area the system's side column leaves, so the
  * grabber is not centred on the whole window while the title sits off to one side.
  */
-export function immersiveHeaderFrame(side: { left: number; right: number }) {
+export function immersiveHeaderFrame(
+  side: { left: number; right: number },
+  titleClearance = TITLE_CONTROL_CLEARANCE,
+) {
   return {
     band: { left: side.left, right: side.right },
-    title: { left: TITLE_CONTROL_CLEARANCE, right: TITLE_CONTROL_CLEARANCE },
+    title: { left: titleClearance, right: titleClearance },
   };
 }
 
@@ -38,22 +44,24 @@ const TITLE_CONTROL_CLEARANCE = 72;
 export function ImmersiveHeader({
   ink,
   title,
+  titleClearance,
   top,
-  grabber = true,
 }: {
   ink: Ink;
   title: string;
+  /** Kept free at both ends, so the title stays centred beside a wide control. */
+  titleClearance?: number;
   top: number;
-  /** False on a full screen that cannot be pulled down. */
-  grabber?: boolean;
 }) {
   const side = useSideInsets();
   const band = top + IMMERSIVE_HEADER_BAND;
   const backdrop = useContext(HeaderBackdropContext);
   const grabberDrawn = useContext(SheetGrabberDrawnContext);
-  const frame = immersiveHeaderFrame(side);
+  const frame = immersiveHeaderFrame(side, titleClearance);
+  const crowded = (titleClearance ?? 0) > TITLE_CONTROL_CLEARANCE;
   return (
     <>
+      <StatusBar style="light" />
       <TopEdgeBlur dark firm height={band} backdrop={backdrop} />
       <CardDragArea>
         <View
@@ -66,7 +74,7 @@ export function ImmersiveHeader({
             ...frame.band,
           }}
         >
-          {grabber && !grabberDrawn ? (
+          {!grabberDrawn ? (
             <View
               style={{
                 alignSelf: "center",
@@ -79,22 +87,27 @@ export function ImmersiveHeader({
               }}
             />
           ) : null}
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
+          <View
             style={{
-              ...type.headline,
-              color: ink.label,
+              height: 44,
+              justifyContent: "center",
               left: frame.title.left,
-              lineHeight: 44,
               position: "absolute",
               right: frame.title.right,
-              textAlign: "center",
               top,
             }}
           >
-            {title}
-          </Text>
+            {/* Beside a second control a narrow phone breaks the title in two lines. It keeps its
+                size there, as a native bar's title does. */}
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={crowded ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={crowded ? 2 : 1}
+              style={{ ...type.headline, color: ink.label, textAlign: "center" }}
+            >
+              {title}
+            </Text>
+          </View>
         </View>
       </CardDragArea>
     </>
@@ -104,8 +117,15 @@ export function ImmersiveHeader({
 /** Gap between the header's controls and a notice floating under them. */
 const NOTICE_GAP = 12;
 
+/** A word at the header's trailing end, for what no symbol says by itself (H55). */
+export interface FormCardAction {
+  label: string;
+  onPress: () => void;
+}
+
 /** H50, H55, H59. Host it in a `RisingFormCard` route or push it through `/form-screen`. */
 export function FormCard({
+  action,
   ambient,
   headerBackdrop = ambient,
   children,
@@ -117,13 +137,15 @@ export function FormCard({
   onClose,
   onSave,
   overlay,
-  saveDisabled,
+  saveDisabled = false,
   saveLabel,
-  saving,
+  saving = false,
   scrollRef,
   scrollTestID,
   title,
 }: {
+  /** Not beside `onSave`, whose checkmark takes the same place. */
+  action?: FormCardAction;
   ambient: ReactNode;
   /** What the header's blur shows through, when it differs from `ambient`. */
   headerBackdrop?: ReactNode;
@@ -134,11 +156,12 @@ export function FormCard({
   ink?: Ink;
   notice?: (top: number) => ReactNode;
   onClose: () => void;
-  onSave: () => void;
+  /** Without it the form saves itself: there is no checkmark, and the X only closes. */
+  onSave?: () => void;
   overlay?: ReactNode;
-  saveDisabled: boolean;
+  saveDisabled?: boolean;
   saveLabel?: string;
-  saving: boolean;
+  saving?: boolean;
   scrollRef?: Ref<ScrollView>;
   scrollTestID?: string;
   title: string;
@@ -150,15 +173,18 @@ export function FormCard({
   const readable = useParticipantLayout(contentKind, true);
   const dismiss = useSheetDismiss();
   const [dragging, setDragging] = useState(false);
+  const [actionWidth, setActionWidth] = useState(0);
+  const titleClearance = action
+    ? Math.max(TITLE_CONTROL_CLEARANCE, CONTROL_INSET + actionWidth + space.sm)
+    : undefined;
   const noticeTop = chromeTop + 44 + NOTICE_GAP;
   return (
     <HeaderBackdropContext.Provider value={headerBackdrop}>
       <View style={{ flex: 1 }}>
         {ambient}
         <View style={StyleSheet.absoluteFill}>
-          <ScrollView
+          <KeyboardScrollView
             alwaysBounceVertical
-            automaticallyAdjustKeyboardInsets
             contentContainerStyle={{
               ...readable.content,
               gap: 22,
@@ -168,8 +194,6 @@ export function FormCard({
               paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
             }}
             contentInsetAdjustmentBehavior="never"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
             ref={scrollRef}
             scrollEnabled={!dragging}
             style={{ flex: 1 }}
@@ -178,30 +202,56 @@ export function FormCard({
             <SortableScrollLock.Provider value={setDragging}>
               <InkContext.Provider value={ink}>{children}</InkContext.Provider>
             </SortableScrollLock.Provider>
-          </ScrollView>
+          </KeyboardScrollView>
           {overlay}
-          <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
-          <FloatingGlassButton
-            accessibilityLabel={t("cancel")}
-            colorScheme={ink.scheme}
-            disabled={closeDisabled}
-            icon="xmark"
-            onPress={dismiss ?? onClose}
-            side="left"
-            tintColor={ink.label}
+          <ImmersiveHeader
+            ink={ink}
+            title={title}
+            titleClearance={titleClearance}
             top={chromeTop}
           />
-          <FloatingGlassButton
-            accessibilityLabel={saveLabel ?? t("save")}
-            accessibilityState={{ busy: saving }}
-            colorScheme={ink.scheme}
-            disabled={saveDisabled}
-            icon="checkmark"
-            onPress={onSave}
-            side="right"
-            tintColor={ink.label}
-            top={chromeTop}
-          />
+          <InkContext.Provider value={ink}>
+            <FloatingGlassButton
+              accessibilityLabel={t(onSave ? "cancel" : "close")}
+              disabled={closeDisabled}
+              icon="xmark"
+              onPress={dismiss ?? onClose}
+              side="left"
+              top={chromeTop}
+            />
+            {action ? (
+              <View
+                onLayout={({ nativeEvent }) => setActionWidth(nativeEvent.layout.width)}
+                style={{
+                  position: "absolute",
+                  right: CONTROL_INSET + side.right,
+                  top: chromeTop,
+                  zIndex: zIndex.viewerControl,
+                }}
+              >
+                <ActionButton
+                  glass
+                  label={action.label}
+                  maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                  onPress={action.onPress}
+                  size="compact"
+                  variant="quiet"
+                />
+              </View>
+            ) : null}
+            {onSave ? (
+              <FloatingGlassButton
+                accessibilityLabel={saveLabel ?? t("save")}
+                accessibilityState={{ busy: saving }}
+                disabled={saveDisabled}
+                icon="checkmark"
+                prominent
+                onPress={onSave}
+                side="right"
+                top={chromeTop}
+              />
+            ) : null}
+          </InkContext.Provider>
           {notice?.(noticeTop)}
           <ErrorToastHost top={noticeTop} />
         </View>
@@ -217,19 +267,14 @@ export function FormCard({
  */
 export function RisingFormCard({
   children,
-  closed = false,
-  dirty,
+  dirty = false,
   onClosed,
 }: {
   children: ReactNode;
-  closed?: boolean;
-  dirty: boolean;
+  dirty?: boolean;
   onClosed: () => void;
 }) {
   const [closing, setClosing] = useState(false);
-  useEffect(() => {
-    if (closed) setClosing(true);
-  }, [closed]);
   const dismiss = useCallback(() => (dirty ? onClosed() : setClosing(true)), [dirty, onClosed]);
   return (
     <RisingCard closing={closing} onClosed={onClosed} onDismiss={dismiss}>

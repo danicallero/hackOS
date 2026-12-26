@@ -1,9 +1,11 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
+import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idParams } from "../../lib/schemas.js";
-import { NotFoundError } from "../../runtime/errors.js";
+import { ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import {
   assertCanManageEnterpriseJudging,
   requireEnterpriseJudgeManager,
@@ -30,6 +32,7 @@ import {
   updateQueueGroupBody,
 } from "./schemas.js";
 import { clearQueueGroup, enqueueQueueGroup } from "./service.js";
+import { roomWaitingCapacity } from "./waiting-capacity.js";
 
 const enterpriseParam = { source: "params", field: "id" } as const;
 const enterpriseIdParam = idParams;
@@ -40,6 +43,25 @@ async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): P
   if (enterpriseId == null) throw new NotFoundError("Queue group not found", { queueGroupId });
   await assertCanManageEnterpriseJudging(req, enterpriseId);
   return fixtureMarker;
+}
+
+/**
+ * H46: whoever may edit the queue may edit the rooms serving it. Returns that queue, which the
+ * caller compares again once it holds the room's lock; null when the room serves none.
+ */
+export async function authorizeRoomCapacity(
+  req: FastifyRequest,
+  roomId: number,
+): Promise<number | null> {
+  const serving = await roomWaitingCapacity(pool, roomId);
+  if (serving) {
+    await authorizeQueueGroup(req, serving.queue_group_id);
+    return serving.queue_group_id;
+  }
+  if (!(await userHasCapability(getRequestAuthorizationContext(req), CAPABILITIES.QUEUE_ADMIN))) {
+    throw new ForbiddenError("Not allowed to edit this room's waiting capacity", { roomId });
+  }
+  return null;
 }
 
 /**
@@ -100,7 +122,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: mergeQueueGroupsBody,
         summary: "Merge challenges into one shared judging queue",
         description:
-          "Moves the named challenges into a single queue group called `displayName`, renumbers their queues into one shared ordering, hands the rooms that served the absorbed queues to the merged one, and stores the de-duplicated union of their judging forms as the group's own. Teams queued for more than one of the merged challenges are called once from then on, not once per challenge. Every challenge must belong to this enterprise, and the merge is refused once judging has started for any of them.",
+          "Moves the named challenges into a single queue group called `displayName`, renumbers their queues into one shared ordering, hands the rooms that served the absorbed queues to the merged one (without the waiting capacity they had of their own), keeps the highest waiting capacity of the merged queues, and stores the de-duplicated union of their judging forms as the group's own. Teams queued for more than one of the merged challenges are called once from then on, not once per challenge. Every challenge must belong to this enterprise, and the merge is refused once judging has started for any of them.",
       },
     },
     async (req, reply) => {
@@ -125,7 +147,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: enterpriseQueueGroupParam,
         summary: "Split a shared queue back into one queue per challenge",
         description:
-          "Gives every challenge in the group its own queue again, each named after its challenge and scored with its own judging form; the merged form is discarded. Rooms keep serving the group that remains. Refused once judging has started for any of the group's challenges.",
+          "Gives every challenge in the group its own queue again, each named after its challenge and scored with its own judging form; the merged form is discarded and every queue keeps the shared waiting capacity. Rooms keep serving the group that remains. Refused once judging has started for any of the group's challenges.",
       },
     },
     async (req) => ({
@@ -152,7 +174,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: queueGroupIdParam,
         summary: "Read a judging queue in order",
         description:
-          "Every team in the queue, in the order it will be called, with the position and status each currently holds and the room it was called into. A team queued for several challenges of a shared queue is one line, at its best position, naming every challenge it is in — the same dedupe the callable queue applies. Unlike a room's view this is keyed by the queue itself, so it also covers a queue no room serves yet and shows a queue served by two rooms once.",
+          "Every team in the queue, with its status, the room it was called into and its position: 1 is the next team to enter, the `called` teams come before the waiting ones, and a team already in a room or judged has none. `firstWaitingPosition` is the first number behind the called teams. A team queued for several challenges of a shared queue is one line, at its best position, naming every challenge it is in — the same dedupe the callable queue applies. Unlike a room's view this is keyed by the queue itself, so it also covers a queue no room serves yet and shows a queue served by two rooms once.",
       },
     },
     async (req) => {
@@ -176,7 +198,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: queueGroupIdParam,
         summary: "Generate one judging queue",
         description:
-          "Adds eligible projects for every challenge in this queue group. On its first population, a linked work group's early, middle or late timing preference is a soft ordering input; existing waiting, called and evaluated teams keep their current positions, and repeated generation only appends projects not already queued.",
+          "Adds the submitted projects of every challenge in this queue, with places drawn as in the draw of every queue (H29): the other queues keep their places, and the draw works around the people who are busy in them. Teams that already have a place here keep it and new ones go after them. `drawId` is null when there was nobody new.",
       },
     },
     async (req) => {
@@ -269,7 +291,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: updateQueueGroupBody,
         summary: "Update a judging queue",
         description:
-          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form and the number of called teams each serving room holds; leaving the room limit empty uses each room's existing setting. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
+          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form. `maxInWaitingArea` is how many called teams each serving room holds at its door, in any queue, shared or not; rooms with their own value keep it, except when the queue has a single room. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
       },
     },
     async (req) => {

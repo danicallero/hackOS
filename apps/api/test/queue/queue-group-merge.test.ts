@@ -130,51 +130,6 @@ describe("merging challenges into a shared queue", () => {
     expect(rows.map((r: { position: number }) => r.position)).toEqual([1, 2, 3]);
   });
 
-  it("configures a shared queue door buffer and preserves it when splitting", async () => {
-    const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2);
-    const group = (await merge(enterpriseId, challengeIds, "Shared")).json();
-    const groupId = Number(group.id);
-
-    const update = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/groups/${groupId}`,
-      headers: asUser(adminId),
-      payload: { maxInWaitingArea: 3 },
-    });
-    expect(update.statusCode).toBe(200);
-    expect(update.json().maxInWaitingArea).toBe(3);
-    const { pool } = await import("../../src/db/pool.js");
-    const { rows } = await pool.query(
-      "SELECT max_in_waiting_area FROM challenges WHERE id = ANY($1::int[])",
-      [challengeIds],
-    );
-    expect(rows.map((row) => row.max_in_waiting_area)).toEqual([3, 3]);
-
-    const split = await app.inject({
-      method: "POST",
-      url: `/api/enterprises/${enterpriseId}/queue-groups/${groupId}/split`,
-      headers: { ...asUser(adminId), "idempotency-key": crypto.randomUUID() },
-      payload: {},
-    });
-    expect(split.statusCode).toBe(200);
-    expect(
-      split.json().groups.map((item: { maxInWaitingArea: number | null }) => item.maxInWaitingArea),
-    ).toEqual([3, 3]);
-  });
-
-  it("only allows a door buffer override on a shared queue", async () => {
-    const { challengeIds } = await createEnterpriseChallenges(1);
-    const groupId = await queueGroupOf(challengeIds[0]!);
-    const update = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/groups/${groupId}`,
-      headers: asUser(adminId),
-      payload: { maxInWaitingArea: 3 },
-    });
-
-    expect(update.statusCode).toBe(400);
-  });
-
   it("hands the absorbed queues' rooms to the merged one instead of unassigning them", async () => {
     const { pool } = await import("../../src/db/pool.js");
     const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2);

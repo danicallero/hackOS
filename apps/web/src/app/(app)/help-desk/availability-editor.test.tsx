@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
+import { saveAvailability } from "@/hooks/use-own-helper-profile";
 import { api } from "@/lib/api";
 import { setEventTimeZone } from "@/lib/event-time";
 import type { MyHelperProfile } from "@/lib/help-desk";
@@ -26,7 +27,8 @@ function Editor({ initial = profile }: { initial?: MyHelperProfile }) {
   return (
     <AvailabilityEditor
       profile={current}
-      onSaved={(next) => {
+      onSave={async (intervals) => {
+        const next = await saveAvailability(intervals);
         saved(next);
         setCurrent(next);
       }}
@@ -52,7 +54,7 @@ describe("availability replacement (H62)", () => {
     await act(async () => userEvent.click(getByRole(dialog(), "button", { name: "saveChanges" })));
     expect(saved).not.toHaveBeenCalled();
     expect(container.textContent).toContain("10:00 AM–12:00 PM");
-    expect((getByLabelText(dialog(), "helpDeskTo") as HTMLInputElement).value).toBe(
+    expect((getByLabelText(dialog(), /^helpDeskTo/) as HTMLInputElement).value).toBe(
       "2027-02-27T13:00",
     );
     const edited = { ...first, endsAt: "2027-02-27T13:00:00.000Z" };
@@ -75,7 +77,7 @@ describe("availability replacement (H62)", () => {
     await act(async () =>
       userEvent.click(getByRole(container, "button", { name: "helpDeskAddInterval" })),
     );
-    expect((getByLabelText(dialog(), "helpDeskTo") as HTMLInputElement).value).toBe(
+    expect((getByLabelText(dialog(), /^helpDeskTo/) as HTMLInputElement).value).toBe(
       "2027-02-28T10:00",
     );
     vi.mocked(api.put).mockResolvedValue(profile);
@@ -97,9 +99,7 @@ describe("availability replacement (H62)", () => {
     );
     await typeInto("helpDeskTo", "2027-02-27T15:00");
     expect(dialog().textContent).toContain("helpDeskIntervalOverlap");
-    expect(getByRole(dialog(), "button", { name: "saveChanges" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    await act(async () => userEvent.click(getByRole(dialog(), "button", { name: "saveChanges" })));
     expect(api.put).not.toHaveBeenCalled();
   });
   it("lists every hacking day and prefills the add dialog on the chosen day", async () => {
@@ -118,7 +118,7 @@ describe("availability replacement (H62)", () => {
     );
     expect(add).toHaveLength(3);
     await act(async () => add[2].click());
-    expect((getByLabelText(dialog(), "helpDeskFrom") as HTMLInputElement).value).toBe(
+    expect((getByLabelText(dialog(), /^helpDeskFrom/) as HTMLInputElement).value).toBe(
       "2027-02-28T09:00",
     );
   });

@@ -61,8 +61,9 @@ editors.
 
 Profile settings, onboarding and moderation reuse the visibility/text field groups
 in `components/profile/public-profile-form.tsx`, with layout classes supplied by
-each surface. Room and schedule text/time cells share `useInlineEditState` for
-draft synchronization and focus; validation and save errors stay with each cell.
+each surface. Text, time and date cells share `useInlineCell` (`editable-cells.tsx`)
+for the draft, focus, errors, Undo and the question before leaving; each caller only
+gives its format and its save.
 
 Move existing tests alongside extracted owners and update every consumer and test
 mock. Keep route-local helpers in place when they are only used by that feature.

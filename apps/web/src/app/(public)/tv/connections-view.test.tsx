@@ -18,7 +18,6 @@ vi.mock("@/lib/i18n", () => ({
 vi.mock("./marquee-text", () => ({
   MarqueeText: ({ text }: { text: string }) => <span>{text}</span>,
 }));
-vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
@@ -76,7 +75,7 @@ describe("ConnectionsView", () => {
   it("shows a loading state until the first snapshot", async () => {
     getTvConnections.mockReturnValue(new Promise(() => undefined));
     await render();
-    expect(container.querySelector("[aria-busy=true]")).not.toBeNull();
+    expect(container.querySelector("[role=status]")?.textContent).toBe("loadingTvDisplay");
   });
 
   it("renders the graph beside the totals", async () => {
@@ -86,7 +85,6 @@ describe("ConnectionsView", () => {
     expect(container.querySelector("[data-testid=graph]")).not.toBeNull();
     expect(container.textContent).toContain("connectionsTotalPeople");
     expect(container.textContent).toContain("connectionsTotalLinks");
-    expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
   it("shows the friendly empty state", async () => {
@@ -96,12 +94,6 @@ describe("ConnectionsView", () => {
     await render();
     expect(container.textContent).toContain("connectionsEmpty");
     expect(container.querySelector("[data-testid=graph]")).toBeNull();
-  });
-
-  it("does not call out a truncated snapshot: the totals already say what exists", async () => {
-    getTvConnections.mockResolvedValue(snapshot({ truncated: true }));
-    await render();
-    expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
   it("shows an error only when nothing was ever loaded", async () => {

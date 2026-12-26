@@ -9,10 +9,10 @@ import { Suspense, useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -24,7 +24,7 @@ type Phase =
   | { kind: "invalid" }
   | { kind: "verified" }
   | { kind: "deleted" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; cause: unknown };
 
 function DeleteAccountInner() {
   const token = useSearchParams().get("token");
@@ -52,18 +52,18 @@ function DeleteAccountInner() {
         const reason = apiErrorReason(err);
         if (reason === "account_already_verified") setPhase({ kind: "verified" });
         else if (reason === "removal_link_invalid") setPhase({ kind: "invalid" });
-        else setPhase({ kind: "error", message: apiErrorText(err, t, t("couldNotRemoveAccount")) });
+        else setPhase({ kind: "error", cause: err });
       });
     return () => {
       cancelled = true;
     };
-  }, [token, t]);
+  }, [token]);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!token || phase.kind !== "ready") return;
     if (phase.passwordRequired && !password) {
-      setPasswordError(t("accountRemovalPasswordRequired"));
+      setPasswordError(t("currentPasswordRequired"));
       return;
     }
     setPending(true);
@@ -76,7 +76,7 @@ function DeleteAccountInner() {
     } catch (err) {
       const reason = apiErrorReason(err);
       if (reason === "removal_reauthentication_invalid") {
-        setPasswordError(t("accountRemovalPasswordInvalid"));
+        setPasswordError(t("currentPasswordIncorrect"));
       } else if (reason === "account_already_verified") {
         setPhase({ kind: "verified" });
       } else if (reason === "removal_link_invalid") {
@@ -113,10 +113,12 @@ function DeleteAccountInner() {
         }
         contentClassName="flex flex-col gap-3"
       >
-        {phase.kind === "error" && <ContextualError message={phase.message} />}
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/login">{t("backToSignIn")}</Link>
-        </Button>
+        {phase.kind === "error" && (
+          <ContextualError message={apiErrorText(phase.cause, t, t("couldNotRemoveAccount"))} />
+        )}
+        <LinkButton variant="outline" className="w-full" href="/login">
+          {t("backToSignIn")}
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -140,9 +142,12 @@ function DeleteAccountInner() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {phase.passwordRequired ? (
           <div className="space-y-2">
-            <Label htmlFor="unverified-removal-password">{t("accountRemovalPasswordLabel")}</Label>
+            <Label htmlFor="unverified-removal-password" required>
+              {t("accountRemovalPasswordLabel")}
+            </Label>
             <Input
               id="unverified-removal-password"
+              aria-required
               type="password"
               autoComplete="current-password"
               autoFocus
@@ -156,9 +161,7 @@ function DeleteAccountInner() {
               }}
             />
             {passwordError ? (
-              <FieldError id="unverified-removal-password-error" className="pb-0">
-                {passwordError}
-              </FieldError>
+              <FieldError id="unverified-removal-password-error">{passwordError}</FieldError>
             ) : null}
           </div>
         ) : null}

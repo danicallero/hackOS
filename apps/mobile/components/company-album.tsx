@@ -47,6 +47,7 @@ export function CompanyAlbum({
     return (
       <EmptyState
         icon="building.2"
+        art="stand"
         title={t("diaryCompaniesEmpty")}
         description={t("diaryCompaniesEmptyDescription")}
       />
@@ -125,9 +126,13 @@ export function AlbumProgress({ collected, total }: { collected: number; total: 
         </Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}>
+        <Text
+          dynamicTypeRamp="title1"
+          style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
+        >
           {collected}
           <Text
+            dynamicTypeRamp="title3"
             style={{
               color: colors.secondaryLabel,
               fontSize: type.title3.fontSize,

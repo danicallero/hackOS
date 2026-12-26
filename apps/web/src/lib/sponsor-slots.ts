@@ -50,21 +50,37 @@ export interface SponsorActivityInput {
   type: string;
   guestSpeakers: string[];
   speakerUserIds: number[];
-  /** Booked with it, or swapped for the hour it had (H68). */
+  /** Booked with it, or swapped for the hour it had; without one it is a draft (H68). */
   scheduleId?: number;
 }
+
+/** H50: a new talk says what it is written in; an edited one keeps its language. */
+export type NewSponsorActivity = SponsorActivityInput & { titleLanguage: Language };
 
 export interface SponsorWorkspace {
   enterpriseId: number;
   representatives: Speaker[];
   claimsLeft: number;
+  talksLeft: number;
   references: SponsorReference[];
   slots: SponsorSlot[];
   activities: SponsorActivity[];
 }
 
+/** A company whose talks the viewer may write (H69). */
+export interface TalkCompany {
+  id: number;
+  name: string;
+  representatives: Speaker[];
+  /** Null when the viewer assigns hours, which the cap does not bind (H68). */
+  claimsLeft: number | null;
+  /** Drafts count: a company has no more talks than hours it can hold (H68). */
+  talksLeft: number;
+}
+
 // H68, H69
 export interface SponsorProgrammeData extends Pick<SponsorWorkspace, "references" | "slots"> {
+  companies: TalkCompany[];
   activities: (SponsorActivity & { enterprise: { id: number; name: string } })[];
 }
 
@@ -89,15 +105,16 @@ export interface SlotContent {
 async function workspaceOf(id: number): Promise<SponsorWorkspace> {
   const base = `/api/enterprises/${id}`;
   const [slots, activities] = await Promise.all([
-    api.get<Pick<SponsorWorkspace, "representatives" | "claimsLeft" | "references" | "slots">>(
-      `${base}/slots`,
-    ),
+    api.get<
+      Pick<
+        SponsorWorkspace,
+        "representatives" | "claimsLeft" | "talksLeft" | "references" | "slots"
+      >
+    >(`${base}/slots`),
     api.get<{ activities: SponsorActivity[] }>(`${base}/activities`),
   ]);
   return { enterpriseId: id, ...slots, ...activities };
 }
-
-const once = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } });
 
 export const sponsorSlotsApi = {
   workspaceOf,
@@ -110,17 +127,13 @@ export const sponsorSlotsApi = {
       { signal },
     ),
   claim: (enterpriseId: number, slotId: number) =>
-    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`, undefined, once()),
+    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`),
   release: (enterpriseId: number, slotId: number) =>
-    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`, undefined, once()),
-  createActivity: (enterpriseId: number, input: SponsorActivityInput) =>
-    api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }, once()),
+    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`),
+  createActivity: (enterpriseId: number, input: NewSponsorActivity) =>
+    api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }),
   updateActivity: (enterpriseId: number, id: number, input: SponsorActivityInput) =>
-    api.patch<{ id: number }>(
-      `/api/enterprises/${enterpriseId}/activities/${id}`,
-      { ...input },
-      once(),
-    ),
+    api.patch<{ id: number }>(`/api/enterprises/${enterpriseId}/activities/${id}`, { ...input }),
   deleteActivity: (enterpriseId: number, id: number) =>
     api.delete(`/api/enterprises/${enterpriseId}/activities/${id}`),
   assignmentOptions: (slotId: number) =>

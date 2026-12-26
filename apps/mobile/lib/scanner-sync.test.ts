@@ -27,7 +27,7 @@ jest.mock("./scanner-db", () => ({
   acknowledgeScan: jest.fn(),
   amendRejectedScan: jest.fn(),
   applyScannerSnapshot: jest.fn(),
-  deleteScan: jest.fn(),
+  forgetRejectedScan: jest.fn(),
   enqueueLocalScan: jest.fn(),
   failScan: jest.fn(),
   markScanAttempt: jest.fn(),
@@ -41,9 +41,10 @@ import {
   acknowledgeScan,
   amendRejectedScan,
   applyScannerSnapshot,
-  deleteScan,
   enqueueLocalScan,
   failScan,
+  forgetRejectedScan,
+  markScanAttempt,
   noteRetryableError,
   pendingScans,
 } from "./scanner-db";
@@ -54,12 +55,13 @@ import type { PendingScan, ScanPayload } from "./scanner-types";
 const mockApiFetch = apiFetch as jest.Mock;
 const mockPendingScans = pendingScans as jest.Mock;
 const mockApplySnapshot = applyScannerSnapshot as jest.Mock;
+const mockMarkAttempt = markScanAttempt as jest.Mock;
 const mockFailScan = failScan as jest.Mock;
 const mockNoteRetryable = noteRetryableError as jest.Mock;
 const mockGetClockSkewMs = getClockSkewMs as jest.Mock;
 const mockAmendRejectedScan = amendRejectedScan as jest.Mock;
 const mockAcknowledgeScan = acknowledgeScan as jest.Mock;
-const mockDeleteScan = deleteScan as jest.Mock;
+const mockForgetScan = forgetRejectedScan as jest.Mock;
 const mockEnqueueLocalScan = enqueueLocalScan as jest.Mock;
 const mockGetCookie = authClient.getCookie as jest.Mock;
 const OWNER_USER_ID = 42;
@@ -155,7 +157,7 @@ describe("synchronizeScanner", () => {
     mockGetClockSkewMs.mockReset().mockReturnValue(null);
     mockAmendRejectedScan.mockReset().mockResolvedValue(undefined);
     mockAcknowledgeScan.mockReset();
-    mockDeleteScan.mockReset();
+    mockForgetScan.mockReset();
     mockEnqueueLocalScan.mockReset();
     mockGetCookie.mockReset().mockReturnValue("session=staff-a");
     jest.spyOn(Date, "now").mockReturnValue(NOW);
@@ -258,6 +260,78 @@ describe("synchronizeScanner", () => {
     await expect(synchronizeScanner(OWNER_USER_ID)).resolves.toEqual({
       snapshot,
       localError: expect.objectContaining({ message: "SQLite unavailable" }),
+      pendingSave: null,
+    });
+  });
+
+  describe("a save slower than the grace period (#2004)", () => {
+    const roster = (userId: number) => ({ ...emptySnapshot, people: [{ userId }] });
+    let saves: { resolve: () => void; reject: (cause: Error) => void }[];
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      saves = [];
+      mockPendingScans.mockResolvedValue([]);
+      mockApplySnapshot.mockImplementation(
+        () => new Promise<void>((resolve, reject) => saves.push({ resolve, reject })),
+      );
+    });
+    afterEach(() => jest.useRealTimers());
+
+    async function syncPastGrace(snapshot: unknown) {
+      mockApiFetch.mockResolvedValueOnce(snapshot);
+      const sync = synchronizeScanner(OWNER_USER_ID);
+      await jest.advanceTimersByTimeAsync(1_500);
+      return sync;
+    }
+
+    it("is pending, not failed, and is not written again once it ends", async () => {
+      const slow = await syncPastGrace(roster(1));
+      expect(slow.localError).toBeNull();
+      expect(slow.pendingSave).not.toBeNull();
+
+      saves[0].resolve();
+      await expect(slow.pendingSave).resolves.toBeNull();
+
+      const next = await syncPastGrace(roster(1));
+      expect(next).toEqual({ snapshot: roster(1), localError: null, pendingSave: null });
+      expect(mockApplySnapshot).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a failure that arrives late and writes the next snapshot", async () => {
+      const slow = await syncPastGrace(roster(1));
+      saves[0].reject(new Error("disk full"));
+      await expect(slow.pendingSave).resolves.toMatchObject({ message: "disk full" });
+
+      await syncPastGrace(roster(1));
+      expect(mockApplySnapshot).toHaveBeenCalledTimes(2);
+      saves[1].resolve();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+
+    it("saves only the newest of the snapshots that arrived meanwhile", async () => {
+      await syncPastGrace(roster(1));
+      await syncPastGrace(roster(2));
+      const newest = await syncPastGrace(roster(3));
+      expect(mockApplySnapshot).toHaveBeenCalledTimes(1);
+
+      saves[0].resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(mockApplySnapshot).toHaveBeenCalledTimes(2);
+      expect(mockApplySnapshot).toHaveBeenLastCalledWith(roster(3), OWNER_USER_ID);
+      saves[1].resolve();
+      await expect(newest.pendingSave).resolves.toBeNull();
+    });
+
+    it("saves again after a sign-out wiped the roster during the save", async () => {
+      await syncPastGrace(roster(1));
+      forgetSnapshot(OWNER_USER_ID);
+      const afterSignIn = await syncPastGrace(roster(1));
+      saves[0].resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(mockApplySnapshot).toHaveBeenCalledTimes(2);
+      saves[1].resolve();
+      await expect(afterSignIn.pendingSave).resolves.toBeNull();
     });
   });
 
@@ -394,6 +468,24 @@ describe("synchronizeScanner", () => {
     );
   });
 
+  it("counts the attempt before sending, so a lost answer is known about next time (H25)", async () => {
+    mockPendingScans.mockResolvedValue([badgeRemoval("scan-1")]);
+    mockApiFetch.mockRejectedValueOnce(new TypeError("Network request failed"));
+    mockApiFetch.mockResolvedValueOnce({
+      generatedAt: "t0",
+      people: [],
+      activities: [],
+      activityStates: [],
+    });
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockMarkAttempt).toHaveBeenCalledWith("scan-1", OWNER_USER_ID);
+    expect(mockMarkAttempt.mock.invocationCallOrder[0]).toBeLessThan(
+      mockApiFetch.mock.invocationCallOrder[0],
+    );
+  });
+
   it("replays a scan at the replay-age limit and fails one past it without sending (#994)", async () => {
     const queuedAt = Date.parse("2026-01-01T00:00:00.000Z");
     const maxAgeMs = SCANNER_REPLAY_MAX_AGE_DAYS * DAY_MS;
@@ -441,7 +533,7 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockDeleteScan).toHaveBeenCalledWith("scan-revoked", OWNER_USER_ID);
+    expect(mockForgetScan).toHaveBeenCalledWith("scan-revoked", "ticket_revoked", OWNER_USER_ID);
     expect(mockFailScan).not.toHaveBeenCalled();
   });
 
@@ -453,7 +545,7 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockDeleteScan).toHaveBeenCalledWith("scan-anonymized", OWNER_USER_ID);
+    expect(mockForgetScan).toHaveBeenCalledWith("scan-anonymized", "badge_unknown", OWNER_USER_ID);
     expect(mockFailScan).not.toHaveBeenCalled();
   });
 
@@ -471,7 +563,11 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockDeleteScan).toHaveBeenCalledWith("scan-before-replacement", OWNER_USER_ID);
+    expect(mockForgetScan).toHaveBeenCalledWith(
+      "scan-before-replacement",
+      "badge_scan_before_assignment",
+      OWNER_USER_ID,
+    );
     expect(mockFailScan).not.toHaveBeenCalled();
   });
 

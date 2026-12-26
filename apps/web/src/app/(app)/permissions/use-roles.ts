@@ -115,12 +115,8 @@ export function useRoles() {
     roleId: number,
     capabilities: { capability: string; state: PermissionState }[],
   ) {
-    try {
-      applyRole(await rolesApi.setCapabilities(roleId, capabilities));
-      toast.success(t("capabilitiesSaved"), { compactTitle: t("toastSavePermissions") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveCapabilities")), t("toastSavePermissions"));
-    }
+    applyRole(await rolesApi.setCapabilities(roleId, capabilities));
+    toast.success(t("capabilitiesSaved"), { compactTitle: t("toastSavePermissions") });
   }
 
   async function addMember(roleId: number, userId: number, user?: UserListItem) {
@@ -134,9 +130,29 @@ export function useRoles() {
     }
   }
 
+  async function addFromRole(roleId: number, sourceRoleId: number) {
+    try {
+      const { role, added } = await rolesApi.addMembersFromRole(roleId, sourceRoleId);
+      applyRole(role);
+      toast.success(
+        added === 0
+          ? t("addFromRoleNobody")
+          : added === 1
+            ? t("membersAddedOne", { count: added })
+            : t("membersAddedOther", { count: added }),
+        { compactTitle: t("toastAssignRole") },
+      );
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotAddMemberRole")), t("toastAssignRole"));
+      return false;
+    }
+  }
+
   async function removeMember(roleId: number, userId: number) {
     try {
       applyRole(await rolesApi.removeMember(roleId, userId));
+      toast.success(t("roleRemoved"), { compactTitle: t("toastRemoveRole") });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveMemberRole")), t("toastRemoveRole"));
     }
@@ -207,6 +223,7 @@ export function useRoles() {
     saveDetails,
     saveCapabilities,
     addMember,
+    addFromRole,
     removeMember,
     removeMembers,
     resetToDefault,

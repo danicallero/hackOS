@@ -1,20 +1,24 @@
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Text, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
+import { IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderLeading } from "@/components/header-leading";
+import { HeaderActions } from "@/components/header-actions";
+import { InkTextInput } from "@/components/ink-text-input";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
-import { CircleButton } from "@/components/project-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
+import { apiMutation } from "@/lib/api-mutation";
 import type { DiaryEntry, DiaryPerson } from "@/lib/diary";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { type NativeProject, projectMutation } from "@/lib/projects";
+import type { NativeProject } from "@/lib/projects";
+import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
@@ -35,7 +39,6 @@ export function InviteTeammatesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useLocale();
   const router = useRouter();
-  const navigation = useNavigation();
   const [draft, setDraft] = useState("");
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [busy, setBusy] = useState(false);
@@ -109,13 +112,12 @@ export function InviteTeammatesScreen() {
     const failed: Recipient[] = [];
     for (const item of pending) {
       try {
-        await projectMutation(
+        await apiMutation(
           `/api/me/projects/${id}/invites`,
-          "POST",
           item.contact ? { userId: item.contact.userId } : { email: item.email },
         );
       } catch (cause) {
-        failed.push({ ...item, error: cause as Error });
+        failed.push({ ...item, error: toError(cause) });
       }
     }
     setBusy(false);
@@ -128,58 +130,23 @@ export function InviteTeammatesScreen() {
   }
   const canConfirm = (recipients.length > 0 || draftValid) && !busy;
   const glass = isRealLiquidGlassAvailable();
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      title: t("projectInvite"),
-      // iOS 26 draws the native toolbar buttons below as perfect glass circles.
-      ...(glass
-        ? { headerLeft: undefined, headerRight: undefined }
-        : {
-            headerLeft: () => (
-              <HeaderLeading>
-                <CircleButton icon="xmark" label={t("cancel")} onPress={() => router.back()} />
-              </HeaderLeading>
-            ),
-            headerRight: () => (
-              <CircleButton
-                icon="checkmark"
-                label={t("projectSend")}
-                prominent
-                disabled={!canConfirm}
-                onPress={() => void confirm()}
-              />
-            ),
-          }),
-    });
-  });
   return (
     <>
-      {glass ? (
-        <>
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button
-              separateBackground
-              icon="xmark"
-              accessibilityLabel={t("cancel")}
-              onPress={() => router.back()}
-            />
-          </Stack.Toolbar>
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
-              separateBackground
-              variant="prominent"
-              icon="checkmark"
-              accessibilityLabel={t("projectSend")}
-              disabled={!canConfirm}
-              onPress={() => void confirm()}
-            />
-          </Stack.Toolbar>
-        </>
-      ) : null}
-      <ScrollView
+      <HeaderActions
+        left={[{ icon: "xmark", label: t("cancel"), onPress: () => router.back() }]}
+        right={[
+          {
+            icon: "checkmark",
+            label: t("projectSend"),
+            prominent: true,
+            disabled: !canConfirm,
+            onPress: () => void confirm(),
+          },
+        ]}
+      />
+      <KeyboardScrollView
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}
         style={{ backgroundColor: glass ? "transparent" : colors.surface }}
       >
@@ -225,8 +192,6 @@ export function InviteTeammatesScreen() {
         <View
           style={{
             alignItems: "center",
-            borderBottomColor: colors.separator,
-            borderBottomWidth: 0.5,
             flexDirection: "row",
             gap: 8,
             minHeight: 56,
@@ -236,7 +201,7 @@ export function InviteTeammatesScreen() {
           <Text
             style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}
           >{`${t("add")}:`}</Text>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={t("projectEmail")}
             autoCapitalize="none"
             autoComplete="email"
@@ -246,7 +211,6 @@ export function InviteTeammatesScreen() {
             onChangeText={setDraft}
             onSubmitEditing={add}
             placeholder="name@example.com"
-            placeholderTextColor={colors.tertiaryLabel}
             returnKeyType="next"
             style={{
               color: colors.label,
@@ -258,15 +222,16 @@ export function InviteTeammatesScreen() {
             textContentType="emailAddress"
             value={draft}
           />
-          <CircleButton
-            icon="plus"
-            label={t("add")}
-            filled
+          <IconButton
+            icon="plus.circle.fill"
+            iconSize={26}
+            tintColor={colors.interactiveText}
+            accessibilityLabel={t("add")}
             disabled={!draftValid || busy}
             onPress={add}
-            size={34}
           />
         </View>
+        <Separator inset={0} />
         {busy ? <RequestFeedback loading compact /> : null}
         {contactsLoading && contacts.length === 0 ? <RequestFeedback loading compact /> : null}
         {contactsError ? (
@@ -291,7 +256,7 @@ export function InviteTeammatesScreen() {
                       <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
                         {recipientLabel(recipient)}
                       </Text>
-                      <Pressable
+                      <PressableFeedback
                         accessibilityRole="button"
                         accessibilityLabel={`${t("remove")} ${recipientLabel(recipient)}`}
                         hitSlop={10}
@@ -310,7 +275,7 @@ export function InviteTeammatesScreen() {
                           size={20}
                           accessible={false}
                         />
-                      </Pressable>
+                      </PressableFeedback>
                     </View>
                     {recipient.error ? <RequestFeedback error={recipient.error} /> : null}
                   </View>
@@ -319,7 +284,7 @@ export function InviteTeammatesScreen() {
             </Section>
           </View>
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CompanyMark } from "@/components/common/company-mark";
 import { PageRow } from "@/components/common/page-section";
 import type { PublicChallenge } from "@/components/public/public-types";
@@ -37,23 +37,16 @@ export function ChallengeRow({
 export function useChallengeCatalogue() {
   const [catalogue, setCatalogue] = useState<ReadonlyMap<number, PublicChallenge>>(new Map());
   const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is the retry trigger.
-  useEffect(() => {
-    let cancelled = false;
-    getPublicChallenges<PublicChallenge>().then(
-      ({ items }) => {
-        if (cancelled) return;
+  const reload = useCallback(
+    () =>
+      getPublicChallenges<PublicChallenge>().then(({ items }) => {
         setCatalogue(new Map(items.map((item) => [item.id, item])));
         setError(null);
-      },
-      (cause) => {
-        if (!cancelled) setError(cause);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-  return { catalogue, error, reload: () => setAttempt((current) => current + 1) };
+      }, setError),
+    [],
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return { catalogue, error, reload };
 }

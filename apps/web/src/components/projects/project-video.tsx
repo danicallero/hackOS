@@ -1,11 +1,10 @@
 "use client";
 
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { useState } from "react";
 import { PlainButton } from "@/components/common/plain-button";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 
 /** H16: an explicit media preview keeps a failed external player from becoming empty space. */
@@ -17,7 +16,7 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
   const id = src.split("/").at(-1);
   return (
     <div className="w-full min-w-0 space-y-2">
-      <div className="aspect-video overflow-hidden rounded-frame border border-border/60 bg-muted">
+      <div className="aspect-video overflow-hidden rounded-frame border border-border bg-muted">
         {loaded ? (
           <iframe
             src={src}
@@ -30,7 +29,7 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
         ) : (
           <PlainButton
             type="button"
-            className="group relative flex size-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="group relative flex size-full items-center justify-center focus-outline"
             onClick={() => setLoaded(true)}
             aria-label={`${t("playVideo")}: ${title}`}
           >
@@ -47,12 +46,9 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
           </PlainButton>
         )}
       </div>
-      <Button asChild variant="link">
-        <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer">
-          {t("watchOnYoutube")}
-          <ArrowSquareOutIcon aria-hidden="true" />
-        </a>
-      </Button>
+      <LinkButton variant="link" href={`https://www.youtube.com/watch?v=${id}`} newTab>
+        {t("youtube")}
+      </LinkButton>
     </div>
   );
 }

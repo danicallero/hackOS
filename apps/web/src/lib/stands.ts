@@ -34,6 +34,11 @@ export const UID_PATTERN = /^[0-9A-F]{14}$/;
 
 export const LABEL_MAX = 40;
 
+export const STAND_TAG_COPY = {
+  title: "standTagCopyCode",
+  failure: "standTagCouldNotCopy",
+} as const satisfies { title: MessageKey; failure: MessageKey };
+
 export function displayCode(tag: Pick<StandTag, "kind" | "code">): string {
   return tag.kind === "qr" ? `STAND-…${tag.code.slice(-4)}` : tag.code;
 }
@@ -45,7 +50,7 @@ export function standQrSvgPath(enterpriseId: number, tagId: number): string {
 export function standTagInUseKey(err: unknown): MessageKey | null {
   if (!(err instanceof ApiError) || err.status !== 409) return null;
   const usedBy = (err.details as { usedBy?: string } | undefined)?.usedBy;
-  if (usedBy === "badge" || usedBy === "ticket") return "standTagInUseBadge";
-  if (usedBy === "stand") return "standTagInUseStand";
+  if (usedBy === "badge" || usedBy === "ticket") return "standTagIsBadge";
+  if (usedBy === "stand") return "standTagIsStand";
   return "standTagInUse";
 }

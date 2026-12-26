@@ -6,6 +6,7 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
+import { StatsChart, type StatsChartType } from "@/components/common/stats-chart";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
 import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
@@ -13,7 +14,6 @@ import { ChartCard, hasData, NoDataYet } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
 import { FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
-import { StatsChart, type StatsChartType } from "./stats-chart";
 import { TopicSections } from "./topic-sections";
 
 interface LiveStatsState {
@@ -204,6 +204,7 @@ export function DuringPanel({
           people: (
             <div className="space-y-4">
               <DataTable
+                label={t("colRole")}
                 columns={roleColumns}
                 data={roles}
                 getRowId={(row) => row.role}
@@ -241,13 +242,14 @@ export function DuringPanel({
           ),
           meals: (
             <DataTable
+              label={t("meals")}
               columns={mealColumns}
               data={data?.meals ?? []}
               getRowId={(row) => String(row.activityId)}
               getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet"), art: "scanQr" }}
+              empty={{ title: t("noMealScansYet"), art: "scan" }}
               renderMobileRow={(row) => (
                 <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
@@ -262,11 +264,12 @@ export function DuringPanel({
           ),
           activities:
             !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
-              <EmptyState inline art="scanQr" title={t("noActivityScansYet")} />
+              <EmptyState inline art="scan" title={t("noActivityScansYet")} />
             ) : (
               <DataTable
+                label={t("activities")}
                 columns={activityColumns}
-                empty={{ title: t("noActivityScansYet"), art: "scanQr" }}
+                empty={{ title: t("noActivityScansYet"), art: "scan" }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}
@@ -287,18 +290,17 @@ export function DuringPanel({
                 )}
               />
             ),
-          projects:
-            challenges.length > 0 ? (
-              <ChartPanel title={t("projectsByChallenge")}>
-                <StatsChart
-                  type="flow"
-                  title={t("projectCount", { count: data?.projects?.total ?? 0 })}
-                  data={challenges}
-                />
-              </ChartPanel>
-            ) : (
-              <NoDataYet />
-            ),
+          projects: hasData({ rows: challenges, chartType: "flow" }) ? (
+            <ChartPanel title={t("projectsByChallenge")}>
+              <StatsChart
+                type="flow"
+                title={t("projectCount", { count: data?.projects?.total ?? 0 })}
+                data={challenges}
+              />
+            </ChartPanel>
+          ) : (
+            <NoDataYet />
+          ),
         }}
       />
     </div>
@@ -309,7 +311,7 @@ function Count({ value, of }: { value: number; of: string }) {
   return (
     <span className="tabular-nums">
       {value}
-      {value > 0 && of && <span className="text-muted-foreground ml-1.5 text-xs">{of}</span>}
+      {value > 0 && of && <span className="ml-1.5 type-meta">{of}</span>}
     </span>
   );
 }

@@ -5,6 +5,8 @@ reviewed and kept up to date.
 
 ## Contents
 
+- [The reader's language](#the-readers-language)
+- [The language of a text](#the-language-of-a-text)
 - [Rules](#rules)
 - [Where it appears](#where-it-appears)
 - [API](#api)
@@ -13,6 +15,55 @@ reviewed and kept up to date.
 - [Translation memory](#translation-memory)
 - [Markdown](#markdown)
 - [Provider](#provider)
+
+## The reader's language
+
+- Signed in, the account decides (`users.language`), on every device and after
+  each load. It also wins over a language picked on the sign-in page.
+- Signed out, the browser decides: the `hackos-language` cookie, local storage,
+  the browser's own language and then Spanish, in that order.
+- On the web `useLanguageChoice` is the only way to change it. It shows the
+  language at once and saves it to the account; with `setLanguage` alone the old
+  one comes back on the next load. The TV follows the venue instead (H41).
+- Keep the record in state and resolve its texts on render, so a change of
+  language needs no new read. An effect that loads or clears a form must not
+  depend on `t`, or the change drops unsaved work.
+- When the API writes names in the account's language, read them with
+  `useServerResource(…, { namedByAccount: true })`.
+- Chrome has no Galician data for `Intl` and would answer in the browser's own
+  language. Write dates with `dateFormat` and lists with `joinNames`
+  (`@hackos/shared/intl`), which fill it in; `formatEventDate` already does.
+  Country names, numbers and relative times take `intlLocales`, which asks for
+  Spanish instead. City answers keep the country in Spanish in every language.
+
+`pnpm check:patterns` rejects a page-only `setLanguage`, translated text kept in
+state and an `Intl` built from the bare language.
+
+## The language of a text
+
+Activities (H48) and company talks (H69) keep one text in its main language
+(`primary_language`) and the others as translations.
+
+- **The client says the language.** Every request with a new title carries
+  `titleLanguage`, the writing language on screen. It is required in the clients'
+  types, so a screen that forgets it does not compile. Only released apps omit
+  it, and then the account's language is assumed.
+- An open form keeps the language it was opened in. Changing the screen's
+  language does not relabel what was typed.
+- A title sent back unchanged never moves an activity to another language.
+- **Moving a misfiled text.** The writing-language menu of the schedule form
+  offers "This text is in English". It moves title and description, and leaves
+  location and the other languages alone. When that language has text, the option
+  swaps the two instead, so nothing is overwritten. It is saved with the form:
+  `PATCH /api/schedule/:id` takes `translations`, where null empties a language.
+- **Finding them.** The Translations page marks activities whose text looks
+  written in another language (`@hackos/shared/misfiled-text`) and links to their
+  form. It needs two different words that only that language has, at least one of
+  them unusual in names, and none of the language it is filed under. Short titles
+  and proper names are never marked, so an unmarked text may still be misfiled.
+  Nothing changes on its own.
+- A company edits its talk in the language it was first written in. Its text
+  can be moved from the schedule form while it has an hour.
 
 ## Rules
 
@@ -49,7 +100,8 @@ reviewed and kept up to date.
 - **Translations page** (`/translations`, Control workspace). Lists stored
   content with missing or outdated languages, filtered by type and state.
   Approving there saves the record at once. A row stays in place after its last
-  approval until the list is filtered again.
+  approval until the list is filtered again. It also lists activities that look
+  filed under the wrong language.
 - **Mobile.** The announcement and schedule forms open
   `components/translation-review-sheet.tsx`, with the same rules. The sparkle
   appears beside the schedule form's language menu. The sheet opens to the top
@@ -103,8 +155,8 @@ per language in `schedule.location_i18n`, `rooms.name_i18n` and
 
 ## Adding a multilingual text
 
-1. Store it as `{es, gl, en}` and edit it with `MultilingualInput` or
-   `LocalizedField`: both already translate.
+1. Store it as `{es, gl, en}` and edit it with `MultilingualInput`,
+   which already translates.
 2. Export a `LocalizedContentSource` (`src/lib/localized-content.ts`) from its
    module: `list` reads the records, `edit` locks one and saves it with audit.
 3. Add its type to `CONTENT_TYPES` and `CONTENT_CAPABILITIES`, the source to

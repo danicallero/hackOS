@@ -17,9 +17,6 @@ facade over it (`account/meal-plan.ts`). Web: `apps/web/src/components/onboardin
   `true` (yes), `false` (no) or `NULL` (**unsure, an explicit answer**); no row
   means unanswered.
 
-The old `options` / `option_key` columns stay in the schema (applied
-migrations are immutable) but the product no longer reads or writes them.
-
 Both tables are keyed by the event key, so an earlier edition's configuration
 and answers stay as history and never leak into the current edition. Changing
 the key starts with nothing offered, nothing answered and nothing counted.
@@ -31,8 +28,8 @@ event key, it is asked to at least one role (`role_ids` non-empty) or legacy kin
 entry is `shown` (an ended entry is still offered), and the person has a **derived attendance kind**
 (`attendanceKind`, participant-first) that is in `kinds` or they hold at least one
 of the roles in `role_ids` or the schedule entry’s explicit `role:<id>`
-audiences. The same offer query drives web onboarding and next-entry mobile
-tasks. The editor picks `role_ids` from the publicly visible
+audiences. The same offer query drives the onboarding
+on web and mobile. The editor picks `role_ids` from the publicly visible
 roles (the same dropdown as the schedule audience; the API refuses others with
 `400 rsvp_role_invalid`). Migration 0805 moved existing `kinds` to the seeded roles
 they stood for (Participant, Mentor, Sponsor, and the seeded roles with event
@@ -56,7 +53,7 @@ someone who could not have answered.
 
 - Every answer is optional: any open item may be skipped, answered yes/no, or
   answered "not sure". There is no required flag and no incomplete-answer error.
-- Closing: `closes_at`, by default `event_config.meal_plan_cutoff_hours` before
+- Closing: `closes_at`, by default `editions.meal_plan_cutoff_hours` before
   the start. Changing a locked answer is `409 rsvp_locked`; echoing it unchanged
   is accepted. Items hidden or switched off since the list
   loaded are ignored; others not offered are `400 rsvp_not_offered`.
@@ -65,6 +62,24 @@ someone who could not have answered.
   answer changed (plus `logistics.meal_plan.updated` for meals).
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
+
+## On the person record
+
+Attendance on `/users/:id` has an RSVP section with every item offered to that
+person, meals or not, in time order. It is hidden when nothing is offered.
+
+- It reads `GET /api/users/:id/rsvps`, open to `users:read` or
+  `meal-plans:manage`, for anybody, participants included.
+- Correcting needs `meal-plans:manage` (`PUT` on the same path), one answer per
+  request. Closed items, and every item without that capability, only read.
+- A status of its own, apart from the answer, says whether the person came:
+  "Served" for a meal and "Attended" for an activity when there is a pass
+  (`activityId` in `GET /api/users/:id/activity`). Repeated servings count once;
+  each one is listed in Activity passes.
+- "No pass" appears only when `passDue` is true: the activity has ended and
+  people are scanned at it (a meal, or `requires_scan`). Otherwise a missing pass
+  says nothing, so the row shows none. `passDue` is only in the staff routes.
+- Names are in the reader's language.
 
 ## Company members
 
@@ -95,7 +110,7 @@ RSVPs offered to each.
 
 `GET /api/logistics/rsvps` (`logistics:stats`) and `GET /api/schedule/:id/rsvp`
 (`schedule:manage`, field `counts`) return per activity `attending`,
-`notAttending`, `unsure`, `unanswered`, `eligible`, `byKind`, `intolerances` and `withNotes`. Counted people are active, non-anonymized,
+`notAttending`, `unsure`, `unanswered`, `eligible`, `byKind`, `intolerances` and `withNotes`. Counted people are active,
 eligible by the rule above, and on the reader's side of the review-fixture
 boundary. The per-person CSV (`/api/logistics/meal-plans/:id/export.csv`,
 `meal-plans:export`) lists eligible people attending, with kind, enterprise,
@@ -105,7 +120,8 @@ intolerances and dietary notes.
 
 `GET`/`PUT /api/me/meal-plan` and `/api/users/:id/meal-plan` keep their yes/no
 shape over the meal RSVPs. `not_sponsor` became `meal_plan_not_eligible` (403:
-participants and unclassified accounts). "Unsure" reads as unanswered.
+participants and unclassified accounts). "Unsure" reads as unanswered in `meals`; the RSVP routes
+keep it apart.
 `meal_plan_incomplete`, `meal_plan_locked` and `meal_not_offered` are unchanged.
 The facade still requires every open meal in a self submission.
 
@@ -164,8 +180,8 @@ and only then appears here.
 - Attendees change their answers in the onboarding RSVP step (listed
   while any of them can still be answered or changed) and in My profile › RSVP
   (always available with event access). Mobile Account uses the same
-  yes/no/unsure API and shows open activities and closed answers; next-entry
-  profile tasks include pending activity RSVPs for every eligible attendee.
+  yes/no/unsure API and shows open activities and closed answers; its
+  onboarding asks for the pending ones, also those offered later, when the app comes back to the front.
   Unchanged or unanswered items are never submitted as implicit No answers.
 
 ## Self-reminders

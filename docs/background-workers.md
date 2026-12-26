@@ -4,7 +4,7 @@ The worker subsystem has two execution patterns. Repeatable BullMQ ticks drain
 durable Postgres tables (the notification outbox, due confirmations, scheduled
 reveals, and room queues). Event-driven BullMQ jobs carry an explicit payload
 for work that starts in a request, such as account-removal retries, data-subject
-requests, meal-scan batches, wallet sync, and participant queue invalidations.
+requests, wallet sync, and participant queue invalidations.
 The API still handles batch decisions and DNI sync synchronously. Each path owns
 its idempotency and retry policy; BullMQ is the dispatcher, not the durable
 source of truth for database state.
@@ -42,8 +42,8 @@ queue no matter how many times scheduling runs (idempotent scheduling).
 | `push-receipts` | `notifications/channels/push-receipts.ts` | on demand, 15 min after a push send | Expo receipts of the accepted tickets → drops `DeviceNotRegistered` tokens; retried while the lookup fails or receipts are pending (three attempts) |
 | `announcements-publisher` | `notifications/announcements-publisher.ts` | **15 s** | announcements whose `publish_at` has passed → reveals their configured screen placement and, when selected, fans out inbox/email/push through each recipient's preferences exactly once |
 | `applications-expirer` | `applications/expirer.ts` | **60 s** | accepted responses whose confirmation window elapsed → `expired` (`expireDueConfirmations`, re-exported by `applications/service.ts` from `applications/expirations.ts`; skipped while the current edition is closed), then H15 confirmation reminders at half the window, 48 h and 24 h before the deadline (`sendDueConfirmationReminders` in `applications/confirmation-reminders.ts`, same edition guard; see [notifications](notifications.md#lifecycle-reminders-h1-h12-h52)), then scoped wallet tokens dead for over a day (`purgeExpiredWalletAccessTokens`, issue #369), then expired `idempotency_keys` rows in 1000-row batches (`purgeExpiredIdempotencyKeys`, issue #994; window in [idempotency-matrix](idempotency-matrix.md#retention)); both purges run regardless of edition status |
-| `queue-pump` | `queue/pump.ts` | repeatable; no-op while the current edition is closed | discovers the rooms that can take a call (not paused, below their waiting-area cap, a waiting team in the queue they serve), tops each up (`fillRoom` → one transactional `callNextForRoom` in `queue/transitions.ts` per slot) and emits pre-call warnings through one locked claim transaction per queue group |
-| `presence-event-end-closer` | `logistics/presence-closer.ts` | **60 s**; no-op while the current edition is closed | once `event_config.event_ends_at` passes, force-closes every still-open door session with an audited `out` at that instant (`scanned_by NULL` = system actor), and finalizes pending account removals after that valid event-end exit or after the latest accrued H24 certainty window expires. An `out` outside the certainty window credits no hours; it restores the in/out invariant while the expiry path preserves only already-guaranteed minutes. |
+| `queue-pump` | `queue/pump.ts` | **5 s**; no-op while the current edition is closed | discovers the rooms that can take a call (not paused, below their waiting-area cap, a waiting team that is not [resting](queue-groups.md#rest-between-rooms) in the queue they serve), tops each up (`fillRoom` → one transactional `callNextForRoom` in `queue/transitions.ts` per slot) and emits pre-call warnings through one locked claim transaction per queue group |
+| `presence-event-end-closer` | `logistics/presence-closer.ts` | **60 s**; no-op while the current edition is closed | once the current edition's `ends_at` passes, force-closes every still-open door session with an audited `out` at that instant (`scanned_by NULL` = system actor), and finalizes pending account removals after that valid event-end exit or after the latest accrued H24 certainty window expires. An `out` outside the certainty window credits no hours; it restores the in/out invariant while the expiry path preserves only already-guaranteed minutes. |
 | `event-email-reminders` | `reminders/event-reminders.ts` | **15 s** | claims the pending pre-event email schedule, fans out to active real event-access holders, then records its queued recipient count; expired events are skipped |
 | `lifecycle-reminders` | `reminders/lifecycle-reminders.ts` | **10 min** | up to 200 unverified accounts and 200 stale draft applications per tick, each claimed `FOR UPDATE SKIP LOCKED`: queues the next of three escalating reminder emails five days after sign-up / last draft edit / previous reminder, and advances the counter in the same transaction (see [notifications](notifications.md#lifecycle-reminders-h1-h12-h52)) |
 | `expired-sessions-purger` | `notifications/expired-sessions.ts` | **24 h** | `sessions` that expired more than seven days ago; deleting a session cascades to the `push_tokens` it registered, so an abandoned app install stops counting as a mobile device (see [notifications](notifications.md)) |
@@ -69,7 +69,6 @@ best-effort and rely on that source record or a later domain sync.
 | --- | --- | --- |
 | `account-removal-retries` | `account-removal/preparation.ts` → `account-removal/worker.ts` | queues provider/storage cleanup retries and processes H54 finalization; the pending account row remains the operator recovery record |
 | `data-subject-requests` | `exports/requests.service.ts` | builds an export or executes an administrator-requested removal for one DSR row |
-| `logistics.meal-scans` | `logistics/offline-meals.ts` | processes one persisted offline meal-scan batch, keyed by `(device_id, client_scan_id)` |
 | `logistics.wallet-sync` | `wallet/wallet-sync.ts` | sends Apple push updates, refreshes Google event classes, or expires Google objects; completes fan-out before surfacing failures, with five attempts and exponential backoff starting at 5 s |
 | `queue-participant-invalidations` | `queue/notify.ts` | debounced H38 read-model refresh fan-out by current queue group; topology changes carry old/new memberships and called/pre-call notifications remain immediate |
 
@@ -163,13 +162,14 @@ the dead-letter queue.
   `callNextForRoom` owns its own `withTransaction` and row/advisory locks; a
   later slot can therefore refill independently if an earlier call loses a
   race. `pumpTick` selects only rooms that can actually take a call (below
-  `max_in_waiting_area` with a waiting team in the queue they serve) in one
+  their waiting room capacity with a waiting team in the queue they serve) in one
   query, so full or idle rooms no longer cost a transaction every tick.
   Pre-call discovery is also deliberately outside a transaction;
   `claimPreCallsForGroup` then opens ONE transaction per queue group that has a
   due team: it locks the group row, the serving room states and every entry (id
-  order), re-validates the fixture marker, recomputes the due set (true rank x
-  pace <= threshold, not yet warned), checks H30 eligibility/occupancy for all
+  order), re-validates the fixture marker, recomputes the due set (teams still to
+  be called up to and including this one, warned ones too, x pace <= threshold,
+  not yet warned), checks H30 eligibility/occupancy for all
   due repos in one pass (`findBusyMemberRepoIds`, repo locks then member locks
   in ascending order), claims every waiting sibling with one set-based UPDATE
   and enqueues all notifications with one `notifyMany`
@@ -260,12 +260,54 @@ it. Completed presentation duration and setup averages are pooled across the
 shared queue's rooms, with at most 20 recent clean samples and a five-team prior.
 Merged challenges use the strictest target and largest setup allowance.
 
-`queue_group_timing()` owns the learned cycle estimate. `queue_group_pace()`
-wraps it and is the only minutes-per-slot formula: the cycle divided by the
-group's active (unpaused) serving rooms. Project status, participant queue
-status, operator room pace and the pre-call pump all read it. With no active
-room, one slot takes the full cycle — a track with no target and no samples
-estimates 10 minutes (8-minute target plus 2-minute setup). A shortened advisory judge goal due to closing-time
+`queue_group_timing()` owns the learned cycle: a track with no target and no
+samples takes 10 minutes per team (8-minute target plus 2-minute setup).
+`packages/shared/src/queue-estimate.ts` owns every estimate made from it, and
+`queue/estimates.ts` reads its inputs in one query for any number of queues.
+Project status, participant queue status, room views, TV, Live Activities,
+operator room pace, the pre-call pump and the judging demo all use them; never
+write the arithmetic again. `queue_group_pace()` is no longer read and stays only
+for the release that may be rolled back to.
+
+**What the wait means.** The minutes until the team is *called*, when a place
+frees at a room's door ([capacity](./queue-groups.md#waiting-room-capacity)), not
+until it enters. The calls are laid out room by room and handed out in queue order:
+
+1. A room calls as many teams as it has free places at once.
+2. The next call comes when the team inside finishes: its presentation and setup
+   time less what it has used, never below zero. A talk that runs over holds the
+   estimates still.
+3. One more call follows every cycle. Teams at the door above the capacity (one
+   called by hand, for example) delay the first by a cycle each.
+4. A [resting](./queue-groups.md#rest-between-rooms) team waits at least until its
+   rest ends (H30).
+
+The room's estimated finish lays out the same rooms until the last team is done.
+
+| Moment | Rooms counted | Counts from |
+|---|---|---|
+| Before the start time | all that serve the queue | the start time |
+| After it, nobody called yet | all | now |
+| No start time, nobody called today | all; a paused room makes its first call a full cycle from now | now |
+| A team has been called | the unpaused ones | now |
+| A team has been called, all paused | one, a full cycle after its team finishes | now |
+
+A queue *has started* when `queue_history` holds a call after
+`schedule_start_at` or, with none set, today in the event's time zone. The history
+is read because a team that a pause returns to the queue loses its `called_at`.
+Before the start time a call by hand does not count: automatic calls still wait
+for it.
+
+**Pre-call notice.** It goes out once per call cycle, when the wait is at most
+`pre_call_notification_eta_minutes`, and only inside the judging window with a
+room open. Teams called as judging opens therefore get the call without a notice.
+
+**Changes with the clock are not changes.** The wait falls every minute, which
+broadcasts nothing. The Live Activity worker compares `queueStep` instead, which
+moves only when the queue or its rooms do
+([live activities](./live-activities.md#queue-h38)).
+
+A shortened advisory judge goal due to closing-time
 pressure does not shorten this estimate. The judge sees the actual estimated
 finish, scheduled judging close and an overrun warning. Nothing automatically
 ends a presentation when its target expires. No new worker or cadence is added.
@@ -300,3 +342,14 @@ The H30 occupancy guard includes the destination room: a separate called,
 in-room or presenting entry sharing a member blocks another call there too.
 Only the entry being transitioned is excluded; member and repo advisory locks
 continue to serialize concurrent calls.
+
+`callNextForRoom` waits for the waiting rows of its queue, in id order, and reads
+the candidates afterwards. It must not use `SKIP LOCKED`: every transition locks
+its whole queue (`lockEntry`), so skipping reports an empty queue while teams are
+waiting. The lock order is queue group, room state, entries, H30 advisory locks;
+edition closing follows it too. Each candidate runs in a savepoint, so a team that
+is passed over releases its advisory locks. The rest between rooms takes no lock: it
+is read with the candidates and again after the H30 check, so a presentation that
+finishes in between is seen by one of the two. Row locks on a join name their table
+(`FOR UPDATE OF qe`): without it the project and challenge rows are locked too,
+which blocks other queues and unrelated work.

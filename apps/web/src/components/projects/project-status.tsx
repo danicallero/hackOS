@@ -26,7 +26,7 @@ export function ProjectStatus({
     <div {...drawing} data-slot="project-status" className="pt-6 pb-2 text-center">
       <EmptyArt kind={shipped ? "ship" : "blocks"} className="mx-auto h-39 w-52" />
       <p className="pt-2 type-page-title">{t(shipped ? "projectShipped" : "dataStatusDraft")}</p>
-      {detail && <p className="text-meta text-muted-foreground tabular-nums">{detail}</p>}
+      {detail && <p className="type-meta tabular-nums">{detail}</p>}
     </div>
   );
 }

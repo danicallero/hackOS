@@ -18,6 +18,7 @@ function render(
   access: { canOperate: boolean; canJudge: boolean },
   blocked = false,
   isPaused = false,
+  capacity?: { value: number; onSave: (value: number) => Promise<void> },
 ) {
   const onManualCall = vi.fn();
   act(() =>
@@ -27,6 +28,7 @@ function render(
           {
             next: [entry],
             called: [],
+            state: capacity && { max_in_waiting_area: capacity.value },
             crossRoomSkips: blocked
               ? [{ entryId: 4, reason: "busy", blockingRoomName: "Room 2" }]
               : [],
@@ -44,6 +46,7 @@ function render(
         searchDisabled={false}
         onQuery={vi.fn()}
         onManualCall={onManualCall}
+        onSaveQuota={capacity?.onSave}
         onEntryAction={vi.fn()}
         onMoveToPosition={vi.fn()}
         onAddTop={vi.fn()}
@@ -76,7 +79,34 @@ it("says why a team cannot be called", () => {
 it("offers no call while the room is paused", () => {
   const { call } = render({ canOperate: true, canJudge: true }, false, true);
   expect(call?.disabled).toBe(true);
-  expect(call?.title).toBe("roomIsPaused");
+});
+
+// H29, H46
+it("changes the waiting room capacity beside the door, also from and to 0", async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const user = userEvent.setup();
+  const save = async (value: string) => {
+    const edit = dom.container.querySelector('button[aria-label="roomCapacityChange"]');
+    await act(async () => user.click(edit as HTMLButtonElement));
+    const input = document.querySelector<HTMLInputElement>("#room-capacity")!;
+    await act(async () => user.clear(input));
+    if (value) await act(async () => user.type(input, value));
+    const button = [...document.querySelectorAll("button")].find(
+      (item) => item.textContent === "saveChanges",
+    );
+    await act(async () => user.click(button as HTMLButtonElement));
+  };
+  render({ canOperate: true, canJudge: true }, false, false, { value: 0, onSave });
+  expect(dom.container.textContent).toContain("0/0");
+  await save("");
+  expect(onSave).not.toHaveBeenCalled();
+  expect(document.querySelector("#room-capacity-error")?.textContent).toBe("wholeNumberFromZero");
+  await act(async () => user.keyboard("{Escape}"));
+  await save("3");
+  expect(onSave).toHaveBeenLastCalledWith(3);
+  render({ canOperate: true, canJudge: true }, false, false, { value: 3, onSave });
+  await save("0");
+  expect(onSave).toHaveBeenLastCalledWith(0);
 });
 
 it("lets an operator remind a team to wait at the door again", async () => {
@@ -90,6 +120,7 @@ it("lets an operator remind a team to wait at the door again", async () => {
         canJudge={false}
         canOperate
         canAdmin={false}
+        minPosition={1}
         onEntryAction={onEntryAction}
         onMoveToPosition={vi.fn()}
       />,

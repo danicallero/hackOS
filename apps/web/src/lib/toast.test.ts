@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sileoMock = vi.hoisted(() => {
@@ -21,7 +23,7 @@ const sileoMock = vi.hoisted(() => {
 
 vi.mock("sileo", () => ({ sileo: sileoMock }));
 
-import { showErrorToast, toast } from "./toast";
+import { runLatestUndo, showErrorToast, toast, toastClosed } from "./toast";
 
 describe("toast adapter", () => {
   beforeEach(() => {
@@ -45,12 +47,10 @@ describe("toast adapter", () => {
   });
 
   it("maps descriptions and actions to Sileo's expandable content", () => {
-    const onUndo = vi.fn();
-
     toast.info("Team called", {
       description: "Head to room 3",
       duration: 10_000,
-      action: { label: "Undo", onClick: onUndo },
+      action: { label: "Undo", onClick: () => {} },
     });
 
     expect(sileoMock.info).toHaveBeenCalledWith(
@@ -58,7 +58,7 @@ describe("toast adapter", () => {
         title: "Team called",
         description: "Head to room 3",
         duration: 10_000,
-        button: { title: "Undo", onClick: onUndo },
+        button: { title: "Undo", onClick: expect.any(Function) },
         autopilot: { expand: 150, collapse: 60_000 },
       }),
     );
@@ -159,12 +159,12 @@ describe("toast adapter", () => {
     );
   });
 
-  it("keeps promise errors contextual and preserves their server detail and timing overrides", async () => {
+  it("keeps promise errors contextual, with their server detail, until they are closed", async () => {
     await toast.promise(Promise.resolve("done"), {
       compactTitle: "Subir archivo",
       loading: { title: "Uploading" },
       success: { title: "Uploaded" },
-      error: { title: "Upload failed", duration: 12_000, autopilot: false },
+      error: { title: "Upload failed", autopilot: false },
     });
     const native = sileoMock.promise.mock.calls[0]?.[1] as unknown as {
       error: (error: Error) => object;
@@ -174,7 +174,7 @@ describe("toast adapter", () => {
     expect(native.error(new Error(message))).toMatchObject({
       title: "Subir archivo",
       description: message,
-      duration: 12_000,
+      duration: null,
       autopilot: false,
     });
   });
@@ -185,7 +185,7 @@ describe("toast adapter", () => {
 
     expect(sileoMock.error).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "La acción ha fallado.",
+        title: "No se ha podido completar. Inténtalo de nuevo.",
         description: longMessage,
       }),
     );
@@ -234,20 +234,18 @@ describe("toast adapter", () => {
     );
   });
 
-  it("preserves descriptions, actions and explicit timing when a title overflows", () => {
+  it("preserves descriptions and actions when a title overflows", () => {
     const message = "Challenges can no longer be changed after judging starts";
-    const onClick = vi.fn();
     toast.error(message, {
       description: "Contact the organizers.",
-      action: { label: "Help", onClick },
-      duration: 12_000,
+      action: { label: "Help", onClick: () => {} },
       autopilot: false,
     });
     expect(sileoMock.error).toHaveBeenCalledWith(
       expect.objectContaining({
         description: `${message}\n\nContact the organizers.`,
-        button: { title: "Help", onClick },
-        duration: 12_000,
+        button: { title: "Help", onClick: expect.any(Function) },
+        duration: null,
         autopilot: false,
       }),
     );
@@ -260,7 +258,10 @@ describe("toast adapter", () => {
     toast.error(serverMessage);
 
     expect(sileoMock.error).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "La acción ha fallado.", description: serverMessage }),
+      expect.objectContaining({
+        title: "No se ha podido completar. Inténtalo de nuevo.",
+        description: serverMessage,
+      }),
     );
   });
 
@@ -274,6 +275,73 @@ describe("toast adapter", () => {
 
     expect(second).toBe(first);
     expect(sileoMock.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the same error again once the first one was closed", () => {
+    const first = toast.error("Couldn't call team");
+    toastClosed(first);
+
+    expect(toast.error("Couldn't call team")).not.toBe(first);
+    expect(sileoMock.error).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a close once, whichever way it happens", () => {
+    const onClose = vi.fn();
+    const id = toast.success("Saved", { onClose });
+    toast.dismiss(id);
+    toastClosed(id);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(sileoMock.success).toHaveBeenCalledWith(
+      expect.not.objectContaining({ onClose: expect.anything() }),
+    );
+  });
+
+  it("closes the toast when its action runs, so it cannot run twice", () => {
+    const onClick = vi.fn();
+    toast.success("Saved", { action: { label: "Undo", onClick } });
+    const options = sileoMock.success.mock.calls[0]?.[0] as {
+      id: string;
+      button: { onClick: () => void };
+    };
+    options.button.onClick();
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(sileoMock.dismiss).toHaveBeenCalledWith(options.id);
+  });
+
+  it("runs the most recent Undo still on screen, once each", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const closed = vi.fn();
+    toast.success("Moved", { undo: first });
+    toast.success("Accepted", { undo: second });
+    toastClosed(toast.success("Removed", { undo: closed }));
+
+    expect(runLatestUndo()).toBe(true);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(runLatestUndo()).toBe(true);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(runLatestUndo()).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("leaves the label, time and shortcut of Undo to the toast library", () => {
+    const src = resolve(process.cwd(), "src");
+    const byHand = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+      .filter((file) =>
+        /action: \{\s*label: t\("undo"\)/.test(readFileSync(join(src, file), "utf8")),
+      );
+    expect(byHand).toEqual([]);
+  });
+
+  it("gives every Undo the same time", () => {
+    toast.success("Moved", { undo: () => {} });
+    toast.action("Accepted", { undo: () => {} });
+    expect(sileoMock.success).toHaveBeenCalledWith(expect.objectContaining({ duration: 6_000 }));
+    expect(sileoMock.action).toHaveBeenCalledWith(expect.objectContaining({ duration: 6_000 }));
   });
 
   it("keeps the top-right stack bounded while preserving persistent work", () => {
@@ -352,7 +420,7 @@ describe("toast adapter", () => {
   });
 
   it("opens actionable promise outcomes without requiring hover", () => {
-    toast.promise(Promise.resolve("done"), {
+    void toast.promise(Promise.resolve("done"), {
       loading: { title: "Working" },
       success: {
         title: "Done",

@@ -57,7 +57,7 @@ export function OverviewTab() {
 
   // H24/H27: separate failure and retry per read, so one outage cannot make other data look empty.
   const loadError = (
-    query: { error: unknown; refetch: () => void },
+    query: { error: unknown; refetch: () => Promise<unknown> },
     fallback = t("attendanceDataUnavailable"),
   ) => queryLoadError(query.error, fallback, query.refetch);
   const sessionsError = loadError(sessions);
@@ -65,8 +65,8 @@ export function OverviewTab() {
   const openSessions = sessions.data ?? [];
   const review = reviewItems(repairs.data ?? [], openSessions);
   const refresh = () => {
-    estimate.refetch();
-    sessions.refetch();
+    void estimate.refetch();
+    void sessions.refetch();
   };
 
   const accreditationError = loadError(accreditation, t("couldNotLoadStatistics"));

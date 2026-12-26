@@ -16,9 +16,9 @@ organizers with `presence:manage`; the issued register is `/certificates`.
 The section owns one Save for automatic/review thresholds, presentation
 requirement and issuer name. **People → Certificates**
 (`/users?view=certificates`, `presence:manage`) provides the review
-queue and university filters; each person opens on their record's Attendance
-view (`/users/{id}?tab=attendance`) with the full evidence timeline and the
-explicit certified-hour award. `presence:manage` alone admits that reduced
+queue and university filters; each person opens on their record's Certificates
+view (`/users/{id}?tab=certificates`) with the explicit certified-hour award and
+the full evidence timeline. `presence:manage` alone admits that reduced
 record. CSV exports require `logistics:stats`.
 
 ## Contents
@@ -146,26 +146,27 @@ return to the public landing.
 
 ### Work workspaces (`WORKSPACES`)
 
-Six capability-gated groups, object first: Overview, People, Companies,
-Judging, Programme and, last, Control (reports, audit and configuration). Every role
+Six capability-gated groups, object first: Overview, Participation, Companies,
+Judging, Event and, last, Control (reports, audit and configuration). Every role
 gets the same tree, trimmed by capability (H8). Each nav item and its page `h1`
-share one name; the first item of a group names what it lists, never the
-group again. A workspace renders only when at least one of its items is
+share one name, and so does every back arrow that leads to it
+(`apps/web/src/lib/back-names.test.ts`). A group never takes the name of one of
+its items. A workspace renders only when at least one of its items is
 visible; each visible item still checks its own capability so a workspace
 never over-grants access.
 
 | Workspace | Items | Visible when |
 | --- | --- | --- |
-| Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
+| Overview | Stats (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
+| Participation | People (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
-| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
+| Event | Schedule (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Schedule: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Translations (`/translations`), Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Translations: any capability that edits multilingual content (`TRANSLATION_CAPABILITIES`), each content type gated by its own; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
 
-People and Activities are objects with views, declared once in
+People and Schedule are objects with views, declared once in
 `apps/web/src/lib/object-views.ts` and rendered with `ObjectViewsNav` beside the
 title. A view the caller may not open, or none named, opens their first one;
 with no view at all the page denies access.
@@ -178,8 +179,8 @@ with no view at all the page denies access.
 | | Certificates (`certificates`) | `presence:manage` |
 | | Helpers (`helpers`) | `helpdesk:manage` or `helpdesk:coverage` |
 | | Invitations (`invites`) | `invites:manage`; `sponsors:manage` sees sponsor links only (#929) |
-| Activities `/schedule` | All (none) | `schedule:read` (view only) or `schedule:manage` |
-| | Attendance (`attendance`) | `activity:scan`, `logistics:stats` or `exports:run` |
+| Schedule `/schedule` | All (none) | `schedule:read` (view only) or `schedule:manage` |
+| | Attendance (`attendance`) | `activity:scan` or `logistics:stats` for the figures and the table; `exports:run` for the export |
 | | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | Reached from the Company portal |
@@ -195,7 +196,7 @@ Old addresses redirect to their view: `/logistics/presence?tab=` overview to
 `tab=diets`); `/users/invites` to `invites`; `/company-tags` to `stands`;
 `/logistics/presence/:userId` to the person's record, `/users/:id?tab=attendance`.
 `/logistics` itself opens the live dashboard (`/logistics/stats?tab=during`) for
-`logistics:stats`, otherwise the first People or Programme view the caller can open.
+`logistics:stats`, otherwise the first People or Schedule view the caller can open.
 The helpers directory also stays in the help desk at `/help-desk/helpers`.
 
 The company portal's settings (`/sponsor-faq`) open from the gear in the
@@ -311,7 +312,8 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
   stays directly reachable.
 - On phones the control that opens the sheet starts the page's title row, below
   any shell notice; `PageHeader` always reserves its width
-  (`--shell-trigger-room`), so no title starts under it. A header built without
+  (`--shell-trigger-room`), so no title starts under it. The public shell has no
+  such control and sets that room to 0. A header built without
   `PageHeader` (a person's profile) puts the way back in `BackRow`, or the
   control covers the arrow and takes its taps.
 - The account row in the sidebar footer shows the full name and email as a
@@ -322,11 +324,9 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
 - Sidebar labels are one or two words in every language. A destination whose
   page title is longer sets `navTitle` (a shorter message key) on its
   `NavItem`; `nav.test.ts` enforces the length for es/gl/en.
-- Single-destination workspaces draw no group header, so their label names
-  the leaf.
 - One name per destination: `nav.ts` and the page `h1` reference the same
-  message key. `/timetable` is **Schedule** (the read-only program every
-  participant uses) and `/schedule` is **Manage schedule** (the editor); no
+  message key. `/timetable` (the read-only one every participant uses) and
+  `/schedule` (the editor) are both **Schedule** (es and gl "Programa"); no
   multi-destination workspace is labeled with one of its own items.
 - `/timetable` (one route for signed-in and signed-out viewers, rendered by
   `PublicScheduleView`; `/horario` redirects to it) get a client-side audience filter (H59 follow-up,
@@ -375,7 +375,7 @@ hidden destinations stay routable:
   directly. Wallet
   is not a tab: every account opens it from the wallet button in Account's
   top-left corner, as an overlay whose close button is that same button (H28);
-  `others/wallet` stays routable for deep links. Notifications are not a tab either: the Schedule header bell (with an unread
+  it has no route. Notifications are not a tab either: the Schedule header bell (with an unread
   badge) presents the inbox as a sheet, and every notification setting lives in
   Account → Notifications (H51, H59); the sheet's gear dismisses it and
   navigates to `/(tabs)/others/account?highlight=notifications`, so the tab bar
@@ -449,7 +449,7 @@ Section classification covers the whole Others stack: `queue`, `diary` and
 `operations` own their route (plus `others/team/*`, opened from queue
 operations), and every other `others/*` page (Wallet, RSVPs, notification settings,
 reminders, announcements, Storage, Statistics, Company tags, Legal, Delete
-account, scan log, sync queue, people and person details) is an Account
+account, scan log, people and person details) is an Account
 subpage. The Others circle therefore stays on Account — and navigating
 programmatically to `/(tabs)/others/account` selects it — for as long as the
 user is anywhere inside Account.
@@ -505,13 +505,9 @@ This guards every new destination without requiring someone to remember an
 extra hand-written navigation case. Keep this registry free of React Native
 runtime imports so its contract tests remain deterministic outside Expo.
 
-On iPad/macOS, overflow pages remain in the parent Others Stack and the
-`operations` and `team` child layouts therefore use a plain `Slot` on that
-idiom instead of introducing another navigator: a nested Stack produces a
-second navigation-bar row and stops iOS from integrating back, status, search,
-and filter controls alongside the custom tab chrome. On compact devices those
-layouts retain their own Stack because overflow destinations are header-less
-pseudo-tabs and still need local navigation chrome.
+The `operations` and `team` child layouts have their own Stack on every device: overflow
+destinations are header-less pseudo-tabs, and the parent Stack hides its header for them, so
+there is one navigation bar.
 
 Every native Stack, including the root one that hosts `schedule/[id]` and
 `people/[id]`, spreads `nativeStackScreenOptions` from `components/navigation.ts`
@@ -520,6 +516,9 @@ is a circular Liquid Glass button; a back title widens it into a capsule.
 The previous route keeps its localized title so pointer hover can reveal where
 Back returns; do not override `headerBackTitle` with an empty string. A route's
 own compact title can stay hidden without erasing that return label.
+A route that sets no title would show its file name, "scan/person/presence/[id]", so the shared
+options start with an empty one (`test/stack-titles.test.ts`); name every pushed page
+with its `title` option or `useBackMenuTitle`.
 The long-press back menu is off (`headerBackButtonMenuEnabled: false`): it
 lists previous screens by title, and a detail pushed over the tab navigator
 would offer the route group's name, "(tabs)". So that name never surfaces,

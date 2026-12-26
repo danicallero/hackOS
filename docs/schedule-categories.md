@@ -31,7 +31,7 @@ declare one on the side.
    | `kindHike` | `packages/shared/locales/{es,gl,en}/web.json` | plural, for reminder preferences, e.g. "Hikes" |
 
 3. **Add the Android alias** for the new SF Symbol in `ANDROID_SYMBOL_NAMES`
-   (`apps/mobile/components/symbol.tsx`). Reusing a symbol another category
+   (`apps/mobile/lib/symbol-names.ts`). Reusing a symbol another category
    already declares needs no additional alias.
 
 That's the whole change: the web schedule filter and form, the inbox reminder
@@ -58,7 +58,7 @@ keep their raw value, and every label helper falls back
 `'meal'` comparison — including the SQL in `stats.ts` and `scanner-sync.ts`,
 which filter with `a.category = ANY($1::text[])`. Marking a second category
 `scan: "meal"` therefore gives it meal behavior end to end (forced
-`requires_scan`, the meals scanner list, offline meal batches, meal stats,
+`requires_scan`, the meals scanner list, meal stats,
 the meal-vs-activity pill on web and mobile) with no further code change.
 
 ## Retiring a category

@@ -1,12 +1,13 @@
 "use client";
 
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
+import { Alert } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -163,7 +164,7 @@ export function SlotAssignment({
 }: {
   assignment: ReturnType<typeof useSlotAssignment>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { claim, companies, enterpriseId, activityId } = assignment;
   // The holder stays selectable while options load or if no longer listed.
   const options = companies ?? [];
@@ -179,7 +180,7 @@ export function SlotAssignment({
         <ContextualError
           message={apiErrorText(assignment.error, t, t("couldNotLoadAssignment"))}
           error={assignment.error}
-          onRetry={() => void assignment.reload()}
+          onRetry={() => assignment.reload()}
         />
       )}
       <RowGroup>
@@ -188,13 +189,14 @@ export function SlotAssignment({
             {t("slotCompanyLabel")}
           </Label>
           <Select
+            bare
             value={enterpriseId === null ? "free" : String(enterpriseId)}
             disabled={companies === null}
             onValueChange={(next) =>
               assignment.chooseCompany(next === "free" ? null : Number(next))
             }
           >
-            <SelectTrigger id="schedule-slot-company" className={`${BARE_FIELD} min-w-0`}>
+            <SelectTrigger id="schedule-slot-company">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -213,20 +215,21 @@ export function SlotAssignment({
               {t("slotActivityLabel")}
             </Label>
             <Select
+              bare
               value={activityId === null ? "none" : String(activityId)}
               disabled={companies === null}
               onValueChange={(next) =>
                 assignment.chooseActivity(next === "none" ? null : Number(next))
               }
             >
-              <SelectTrigger id="schedule-slot-activity" className={`${BARE_FIELD} min-w-0`}>
+              <SelectTrigger id="schedule-slot-activity">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{t("sponsorSlotPending")}</SelectItem>
                 {activities.map((activity) => (
                   <SelectItem key={activity.id} value={String(activity.id)}>
-                    {activity.title}
+                    {resolveScheduleText(activity.content, language).title}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -236,11 +239,9 @@ export function SlotAssignment({
       </RowGroup>
       {assignment.takesSlotAway && claim && (
         <Alert variant="warning" role="status">
-          <AlertDescription>
-            {enterpriseId === null
-              ? t("slotReleaseConsequence")
-              : t("slotReassignConsequence", { name: claim.name })}
-          </AlertDescription>
+          {enterpriseId === null
+            ? t("slotReleaseConsequence")
+            : t("slotReassignConsequence", { name: claim.name })}
         </Alert>
       )}
     </>

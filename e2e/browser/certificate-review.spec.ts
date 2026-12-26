@@ -129,7 +129,7 @@ test("reviews the full timeline and awards certified hours without changing meas
   await page.getByRole("menuitemradio", { name: "Universidade da Coruña" }).click();
   await expect(page.getByRole("link", { name: /^Grace Hopper/ })).toHaveCount(0);
   await page.getByRole("link", { name: /^Ada Lovelace/ }).click();
-  await expect(page).toHaveURL(/\/users\/7\?tab=attendance$/);
+  await expect(page).toHaveURL(/\/users\/7\?tab=certificates$/);
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
   await expect(page.getByText("Midnight workshop", { exact: true })).toBeVisible();
   await page.screenshot({
@@ -148,6 +148,10 @@ test("reviews the full timeline and awards certified hours without changing meas
     const [hoursBox, reasonBox] = await Promise.all([hours.boundingBox(), reason.boundingBox()]);
     expect(hoursBox?.y).toBe(reasonBox?.y);
     expect(hoursBox?.height).toBe(reasonBox?.height);
+    const approve = await page
+      .getByRole("button", { name: webEn.certificateApproveHours })
+      .boundingBox();
+    expect(approve?.y).toBe(hoursBox?.y);
   }
   await hours.fill("27.5");
   await reason.fill("Reviewed dinner and midnight workshop");
@@ -169,7 +173,7 @@ test("reviews the full timeline and awards certified hours without changing meas
     r.url().includes("/api/certificates/participants/export.csv"),
   );
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: webEn.exportCsv, exact: true }).click();
+  await page.getByRole("button", { name: webEn.otherExports, exact: true }).click();
   await page.getByRole("menuitem", { name: webEn.certificateUdcCsv }).click();
   expect(new URL((await request).url()).searchParams.get("universityId")).toBe("1");
   await download;

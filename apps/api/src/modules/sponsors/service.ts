@@ -34,7 +34,7 @@ import type {
 
 const COLUMNS = `id, name, website, logo_url,
   COALESCE(logo_negative_url, logo_url) AS logo_negative_url, description, description_i18n, priority, kind, position,
-  visibility, available_from, director_id, stand_scannable, representative_limit, created_at`;
+  visibility, available_from, stand_scannable, representative_limit, created_at`;
 
 const COLUMN_FOR: Record<string, string> = {
   name: "name",
@@ -123,7 +123,7 @@ export async function getEnterprise(id: number) {
     `SELECT ${COLUMNS} FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
     [id],
   );
-  if (!rows[0]) throw new NotFoundError("Enterprise not found", { id });
+  if (!rows[0]) throw new NotFoundError("Company not found", { id });
   return rows[0];
 }
 
@@ -158,7 +158,7 @@ export async function getEnterpriseProfile(
     [enterpriseId, canManage, viewerId],
   );
   const enterprise = rows[0];
-  if (!enterprise) throw new NotFoundError("Enterprise not found", { id: enterpriseId });
+  if (!enterprise) throw new NotFoundError("Company not found", { id: enterpriseId });
   if (canManage) await assertEnterpriseScope(pool, viewerId, enterpriseId);
 
   const [{ rows: people }, { rows: challengeRows }, activities] = await Promise.all([
@@ -171,7 +171,7 @@ export async function getEnterpriseProfile(
                    THEN u.photo_key END AS photo_key
          FROM sponsors sp
          JOIN users u ON u.id = sp.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
          LEFT JOIN user_public_profiles p ON p.user_id = u.id
         WHERE sp.enterprise_id = $1
         ORDER BY sp.id`,
@@ -231,7 +231,7 @@ export async function listEnterprises(actorId: number) {
 export async function createEnterprise(body: CreateEnterpriseBody, actorId: number | null) {
   const input = withDescriptionMirror(body);
   if (actorId != null && (await isSyntheticOperator(pool, actorId))) {
-    throw new ForbiddenError("Synthetic operators cannot create real sponsor enterprises.", {
+    throw new ForbiddenError("Synthetic operators cannot create real sponsor companies.", {
       code: "review_fixture_scope",
     });
   }
@@ -268,7 +268,7 @@ export async function createEnterprise(body: CreateEnterpriseBody, actorId: numb
   } catch (err) {
     // enterprises_edition_name_key: unique per edition (H43, H44).
     if (isUniqueViolation(err))
-      throw new ConflictError("An enterprise with that name already exists", { name: input.name });
+      throw new ConflictError("A company with that name already exists", { name: input.name });
     throw err;
   }
 }
@@ -298,7 +298,7 @@ export async function updateEnterprise(
           WHERE id = $${i} AND event_key = current_edition() RETURNING ${COLUMNS}`,
         values,
       );
-      if (!rows[0]) throw new NotFoundError("Enterprise not found", { id });
+      if (!rows[0]) throw new NotFoundError("Company not found", { id });
       await audit(client, {
         actorId,
         entityType: "enterprise",
@@ -314,8 +314,7 @@ export async function updateEnterprise(
       return rows[0];
     });
   } catch (err) {
-    if (isUniqueViolation(err))
-      throw new ConflictError("An enterprise with that name already exists");
+    if (isUniqueViolation(err)) throw new ConflictError("A company with that name already exists");
     throw err;
   }
 }
@@ -372,11 +371,11 @@ export async function reorderEnterprises(
         WHERE id = ANY($1::int[]) AND event_key = current_edition() ORDER BY id FOR UPDATE`,
       [ids],
     );
-    if (rows.length !== new Set(ids).size) throw new NotFoundError("Enterprise not found", { ids });
+    if (rows.length !== new Set(ids).size) throw new NotFoundError("Company not found", { ids });
     const [first] = rows;
-    if (!first) throw new NotFoundError("Enterprise not found", { ids });
+    if (!first) throw new NotFoundError("Company not found", { ids });
     if (priority === undefined && rows.some((r) => r.priority !== first.priority))
-      throw new ConflictError("Only enterprises with the same priority can be reordered");
+      throw new ConflictError("Only companies with the same priority can be reordered");
     await assertEnterpriseScopes(
       client,
       actorId,
@@ -413,7 +412,7 @@ export async function setEnterpriseLogo(
         WHERE id = $2 AND event_key = current_edition() RETURNING ${COLUMNS}`,
       [logoUrl, id],
     );
-    if (!rows[0]) throw new NotFoundError("Enterprise not found", { id });
+    if (!rows[0]) throw new NotFoundError("Company not found", { id });
     await audit(client, {
       actorId,
       entityType: "enterprise",
@@ -445,7 +444,7 @@ export async function listEnterpriseMembers(
        FROM sponsors s
        JOIN users u ON u.id = s.user_id
       WHERE s.enterprise_id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.name NULLS LAST, u.email`,
     [enterpriseId],
   );
@@ -489,7 +488,7 @@ async function lockActiveUser(client: Parameters<typeof lockRoleGraph>[0], userI
   await lockRoleGraph(client);
   const { rows } = await client.query(
     `SELECT id, name, surname, email FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -524,7 +523,7 @@ export async function addEnterpriseMember(
       [enterpriseId, userId],
     );
     if (existing[0]) {
-      throw new ConflictError("User is already affiliated with this enterprise", {
+      throw new ConflictError("User is already affiliated with this company", {
         enterpriseId,
         userId,
       });
@@ -584,7 +583,7 @@ export async function removeEnterpriseMember(
       [enterpriseId, userId],
     );
     if (!anchored && !deleted) {
-      throw new NotFoundError("User is not affiliated with this enterprise", {
+      throw new NotFoundError("User is not affiliated with this company", {
         enterpriseId,
         userId,
       });
@@ -663,7 +662,7 @@ export async function listEnterpriseJudges(
        FROM enterprise_judge_links j
        JOIN users u ON u.id = j.user_id
       WHERE j.enterprise_id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.name NULLS LAST, u.surname NULLS LAST, u.email`,
     [enterpriseId],
   );
@@ -689,7 +688,7 @@ export async function addEnterpriseJudge(
       [enterpriseId, userId, actorId],
     );
     if (!rows[0]) {
-      throw new ConflictError("User is already a judge for this enterprise", {
+      throw new ConflictError("User is already a judge for this company", {
         enterpriseId,
         userId,
       });
@@ -713,7 +712,7 @@ export async function addEnterpriseJudge(
          FROM enterprise_judge_links j
          JOIN users u ON u.id = j.user_id
         WHERE j.enterprise_id = $1 AND j.user_id = $2
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+          AND u.account_state = 'active'`,
       [enterpriseId, userId],
     );
     return { judge: judgeRow(judges[0]), ticketAccess };
@@ -755,7 +754,7 @@ export async function removeEnterpriseJudge(
       [enterpriseId, userId],
     );
     if (!rowCount) {
-      throw new NotFoundError("User is not a judge for this enterprise", { enterpriseId, userId });
+      throw new NotFoundError("User is not a judge for this company", { enterpriseId, userId });
     }
     await revokeJudgeRuleIfUnlinked(client, userId, enterpriseId, actorId);
     const ticketAccess = await reconcileTicketAccess(client, userId);
@@ -780,7 +779,7 @@ export async function listJudgeCandidates(
   const syntheticOperator = await isSyntheticOperator(pool, actorId);
   const params: unknown[] = [syntheticOperator, search ? likeTokens(search) : null];
   const filter = `FROM users
-      WHERE account_state = 'active' AND anonymized_at IS NULL
+      WHERE account_state = 'active'
         AND is_test_account = $1
         AND ($2::text IS NULL OR ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$2")})`;
   // Unpaged callers keep the 500-row cap.
@@ -902,7 +901,7 @@ export const enterpriseTexts: LocalizedContentSource = {
           WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
         [id],
       );
-      if (!rows[0]) throw new NotFoundError("Enterprise not found", { id });
+      if (!rows[0]) throw new NotFoundError("Company not found", { id });
       const next = change({ description: rows[0].description_i18n });
       const { description, descriptionI18n } = withDescriptionMirror({
         descriptionI18n: next.description,

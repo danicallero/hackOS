@@ -50,7 +50,6 @@ import {
 } from "./accreditation.js";
 import { activityScan } from "./activities.js";
 import { serveLegacyAudiences, toRoleAudiences } from "./legacy-audiences.js";
-import { enqueueMealScanBatch } from "./offline-meals.js";
 import { listPeople, searchPeople } from "./people.js";
 import {
   allHours,
@@ -102,7 +101,6 @@ import {
   logisticsPeopleQuery,
   lookupBody,
   lookupUserBody,
-  mealScanBatchBody,
   personSearchBody,
   presenceActivityPatchBody,
   presenceListQuery,
@@ -141,6 +139,7 @@ import {
   accreditationCountsByRole,
   logisticsStats,
   scannableActivities,
+  scannableSummary,
   scannerRoleStats,
 } from "./stats.js";
 
@@ -156,14 +155,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   const scanRateLimit = rateLimitGuard(
     "scan",
     { windowSeconds: config.RATE_LIMIT_SCAN_WINDOW_SECONDS, max: config.RATE_LIMIT_SCAN_MAX },
-    keyByUser,
-  );
-  const mealBatchRateLimit = rateLimitGuard(
-    "meal-batch",
-    {
-      windowSeconds: config.RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS,
-      max: config.RATE_LIMIT_MEAL_BATCH_MAX,
-    },
     keyByUser,
   );
   const snapshotRateLimit = rateLimitGuard(
@@ -275,7 +266,9 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => {
       const caller = await callerScheduleAudiences(getRequestAuthorizationContext(req));
       // One query serves every caller with the same audience set.
-      const audienceKey = caller.isStaff ? "staff" : [...caller.audiences].sort().join(",");
+      const audienceKey = caller.isStaff
+        ? "staff"
+        : [...caller.audiences].sort((a, b) => a.localeCompare(b)).join(",");
       return {
         items: await sharedCache("content", `activities:${audienceKey}`, 15, () =>
           listScheduleForAudiences(caller),
@@ -457,12 +450,13 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: presenceScanBody,
         description:
-          "Log a door in/out scan (H24). Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Log a door in/out scan (H24). With expectedUserId, a badge that ended up with another person answers 409 badge_owner_mismatch and records nothing. Rate limited per staff user (#538, docs/rate-limiting.md).",
       },
     },
     async (req) =>
       presenceScan(actor(req.userId), {
         badgeId: req.body.badgeId,
+        expectedUserId: req.body.expectedUserId,
         kind: req.body.kind,
         scannedAt: req.body.scannedAt,
       }),
@@ -684,9 +678,20 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     {
       ...routeAccess(access.scanRead),
       preHandler: scanRead,
-      schema: { querystring: scannableActivitiesQuery },
+      schema: {
+        querystring: scannableActivitiesQuery,
+        summary: "Scannable activities and their attendance",
+        description:
+          "Meals and activities that record scans in the current edition, each with its scans (`count`), distinct people and repeats (H25, H26). `summary` counts people once across all the listed activities, which adding up the items cannot do: `people` with at least one scan, `activityPeople` with at least one scan outside meals, `accredited` (people with a badge in the edition) and `accreditedPeople`, those of them with at least one scan. A scan with an entry ticket counts in `people` without being accredited. `category` narrows both the items and the summary. Test, removed and anonymized accounts are left out.",
+      },
     },
-    async (req) => ({ items: await scannableActivities(req.query.category) }),
+    async (req) => {
+      const [items, summary] = await Promise.all([
+        scannableActivities(req.query.category),
+        scannableSummary(req.query.category),
+      ]);
+      return { items, summary };
+    },
   );
 
   typed.post(
@@ -714,25 +719,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       });
       return reply.code(r.status).send(r.body);
     },
-  );
-
-  typed.post(
-    "/api/activities/:id/meal-scans/batch",
-    {
-      ...routeAccess(access.activity),
-      preHandler: [mealBatchRateLimit, activity, idempotencyGuard],
-      schema: {
-        params: activityIdParam,
-        body: mealScanBatchBody,
-        description:
-          "Enqueue an offline device's batch of meal scans (up to 100 per request) for async processing. Repeats are recorded, and audited as unconfirmed when allowRepeat is false. Rate limited per staff user by request, not scan count, so a large offline-replay burst still fits within a handful of batches (#538, docs/rate-limiting.md).",
-      },
-    },
-    async (req) =>
-      enqueueMealScanBatch(actor(req.userId), req.params.id, {
-        deviceId: req.body.deviceId,
-        scans: req.body.scans,
-      }),
   );
 
   // H27
@@ -917,7 +903,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           "Partial edit: only the fields sent change (H48, H59). `liveActivityAudience` " +
           "turns the attendee Live Activity for the item's audience on or off (#966). " +
           "`speakerUserIds` and `enterpriseIds` replace the whole list when sent; an unknown id " +
-          "answers 400 and nothing changes. Audited.",
+          "answers 400 and nothing changes. A new `title` makes `titleLanguage` the item's main " +
+          "language and keeps the previous text as a translation (H50). Audited.",
       },
     },
     async (req) =>
@@ -937,6 +924,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         notes: req.body.notes,
         liveActivityAudience: req.body.liveActivityAudience,
         titleLanguage: req.body.titleLanguage,
+        translations: req.body.translations,
         speakerUserIds: req.body.speakerUserIds,
         enterpriseIds: req.body.enterpriseIds,
         guestSpeakers: req.body.guestSpeakers,

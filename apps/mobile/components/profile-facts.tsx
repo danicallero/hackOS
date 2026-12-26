@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { type ColorValue, Linking, Text, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ChallengeRow } from "@/components/challenge-rows";
+import { useInk } from "@/components/form-ink";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { Section, Separator } from "@/components/native-ui";
 import {
   PageRow,
@@ -15,7 +16,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const TARGET = 44;
 const CHIP_LIMIT = 4;
@@ -23,7 +24,6 @@ const CHIP_LIMIT = 4;
 const wrap = { flexDirection: "row", flexWrap: "wrap", gap: space.sm } as const;
 const chip = {
   alignItems: "center",
-  backgroundColor: colors.surface,
   borderRadius: radius.full,
   paddingHorizontal: space.md,
   paddingVertical: space.xs,
@@ -32,7 +32,6 @@ const chip = {
 /** Over a person's wash: translucent, so the tint shows through the tags. */
 const prominentChip = {
   alignItems: "center",
-  backgroundColor: colors.glassCard,
   borderCurve: "continuous",
   borderRadius: radius.full,
   flexDirection: "row",
@@ -55,8 +54,9 @@ export function IdentityButtons({
   trailing?: ReactNode;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   if (links.length === 0 && !cv && !trailing) return null;
-  const tint = bare ? colors.secondaryLabel : colors.label;
+  const tint = bare ? colors.washSecondaryLabel : ink.label;
   const Item = bare ? BareAction : RoundAction;
   const items = (
     <>
@@ -129,22 +129,15 @@ export function BareAction({
   children: ReactNode;
 }) {
   return (
-    <PressableFeedback
+    <IconButton
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="opacity"
+      accessibilityState={{ selected }}
+      busy={busy}
       onPress={onPress}
-      style={{
-        alignItems: "center",
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
-      }}
     >
-      {busy ? <AppActivityIndicator color={colors.secondaryLabel} /> : children}
-    </PressableFeedback>
+      {children}
+    </IconButton>
   );
 }
 
@@ -164,24 +157,16 @@ export function RoundAction({
   children: ReactNode;
 }) {
   return (
-    <PressableFeedback
+    <GlassIconButton
+      flat
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="opacity"
+      accessibilityState={{ selected }}
+      busy={busy}
       onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderRadius: radius.full,
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
-      }}
     >
-      {busy ? <AppActivityIndicator color={colors.accent} /> : children}
-    </PressableFeedback>
+      {children}
+    </GlassIconButton>
   );
 }
 
@@ -193,17 +178,20 @@ export function Chips({
   items: { key: string; label: string; onPress?: () => void }[];
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const prominent = useProminentSections();
   const [all, setAll] = useState(false);
   // One tag over the limit shows itself: "+1" would take the same room. A person's page shows
   // every tag: they are its point, and a sheet of plain rows lost their shape (#935).
   const shown = prominent || items.length <= CHIP_LIMIT + 1 ? items : items.slice(0, CHIP_LIMIT);
-  const tagStyle = prominent ? prominentChip : chip;
+  const tagStyle = prominent
+    ? { ...prominentChip, backgroundColor: ink.glass }
+    : { ...chip, backgroundColor: ink.card };
   const hidden = items.length - shown.length;
   const tag = (item: (typeof items)[number]) => {
     const { onPress } = item;
     const label = (
-      <Text style={{ ...type.subhead, color: colors.label, fontWeight: prominent ? "500" : "400" }}>
+      <Text style={{ ...type.subhead, color: ink.label, fontWeight: prominent ? "500" : "400" }}>
         {item.label}
       </Text>
     );
@@ -241,7 +229,7 @@ export function Chips({
             onPress={() => setAll(true)}
             style={{ paddingHorizontal: space.sm, paddingVertical: space.xs }}
           >
-            <Text style={{ ...type.subhead, color: colors.accent, fontWeight: "600" }}>
+            <Text style={{ ...type.subhead, color: ink.action, fontWeight: "600" }}>
               {t("profileMoreCount", { count: String(hidden) })}
             </Text>
           </PressableFeedback>
@@ -265,7 +253,7 @@ export function Chips({
                   <Text
                     style={{
                       ...type.body,
-                      color: colors.label,
+                      color: ink.label,
                       paddingHorizontal: space.lg,
                       paddingVertical: space.md,
                     }}
@@ -283,6 +271,7 @@ export function Chips({
 }
 
 export function EntryRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="row"
@@ -298,13 +287,8 @@ export function EntryRow({ label, onPress }: { label: string; onPress: () => voi
         paddingVertical: space.sm,
       }}
     >
-      <Text style={{ ...type.body, color: colors.label, flex: 1 }}>{label}</Text>
-      <SymbolView
-        accessible={false}
-        name="chevron.right"
-        size={13}
-        tintColor={colors.tertiaryLabel}
-      />
+      <Text style={{ ...type.body, color: ink.label, flex: 1 }}>{label}</Text>
+      <SymbolView accessible={false} name="chevron.right" size={13} tintColor={ink.tertiaryLabel} />
     </PressableFeedback>
   );
 }
@@ -358,6 +342,7 @@ export function QuietAction({
   busy?: boolean;
   disabled?: boolean;
 }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="opacity"
@@ -367,7 +352,22 @@ export function QuietAction({
       onPress={onPress}
       style={{ alignItems: "center", justifyContent: "center", minHeight: TARGET }}
     >
-      <Text style={{ ...type.subhead, color: colors.destructive }}>{label}</Text>
+      <Text style={{ ...type.subhead, color: ink.destructive, textAlign: "center" }}>{label}</Text>
     </PressableFeedback>
+  );
+}
+
+/** H44, H45: a company's site, beside its logo. */
+export function WebsiteAction({ site }: { site: string }) {
+  const ink = useInk();
+  return (
+    <RoundAction
+      role="link"
+      label={displayUrl(site)}
+      busy={false}
+      onPress={() => void Linking.openURL(site)}
+    >
+      <SymbolView accessible={false} name="globe" size={20} tintColor={ink.label} />
+    </RoundAction>
   );
 }

@@ -7,8 +7,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // docs/ui-standard.md §4: a confirmation asks a question, so the person reads what will happen
-// before pressing the button. These two are prompts, not the confirmation of an action.
-const PROMPTS = new Set(["accountRemovalPasswordTitle", "unsavedChanges"]);
+// before pressing the button. This one is a prompt, not the confirmation of an action.
+const PROMPTS = new Set(["unsavedChanges"]);
 const SRC = resolve(process.cwd(), "src");
 
 function sourceFiles(dir: string): string[] {

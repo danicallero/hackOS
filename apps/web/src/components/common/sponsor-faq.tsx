@@ -26,10 +26,10 @@ export interface SponsorFaqResponse {
 export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
   const { t, language } = useLocale();
   if (items.length === 0) {
-    return <EmptyState art="document" inline title={t("noSponsorFaqYet")} />;
+    return <EmptyState art="list" inline title={t("noSponsorFaqYet")} />;
   }
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {items.map((item, index) =>
         item.kind === "text" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
@@ -41,7 +41,7 @@ export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
           </div>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
-          <Accordion key={index} type="multiple">
+          <Accordion key={index}>
             <AccordionItem value={String(index)}>
               <AccordionTrigger>{textForDisplay(item.heading, language)}</AccordionTrigger>
               <AccordionContent>

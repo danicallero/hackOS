@@ -3,37 +3,40 @@
 // H46: a sponsor representative only manages their own enterprises' queues. Grouped by enterprise
 // because sharing a queue is a decision about its challenges.
 
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/csr/ArrowsSplit";
+import { ListPlusIcon } from "@phosphor-icons/react/dist/csr/ListPlus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
+import { MobileFacts, MobileLinkRow } from "@/components/common/mobile-row";
 import { PageSection } from "@/components/common/page-section";
+import { PartOfTotal } from "@/components/common/part-of-total";
+import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
+import { useConfiguredTimes } from "@/components/queue/queue-times";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
 import {
   clearQueue,
   generateQueue,
+  getQueueDraw,
   listQueueGroups,
+  type QueueDraw,
   type QueueGroup,
+  type QueuePlan,
   splitQueueGroup,
 } from "@/lib/queue";
-import { queueSummaryValues } from "@/lib/queue-summary";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { QueueDrawResult } from "./queue-draw-result";
+import { QueueAdvice, useQueuePlan } from "./queue-plan";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
 interface EnterpriseQueues {
@@ -66,23 +69,78 @@ function byEnterprise(groups: QueueGroup[]): EnterpriseQueues[] {
   return [...map.values()];
 }
 
-export function QueuesPanel() {
+const queueHref = (queue: QueueGroup) => `/queue/queues/${queue.id}`;
+const challengeTitles = (queue: QueueGroup) =>
+  queue.challenges.map((challenge) => challenge.title).join(", ");
+
+function SharedQueueIcon() {
+  const { t } = useLocale();
+  return (
+    <StackIcon
+      className="text-muted-foreground size-4 shrink-0"
+      aria-label={t("sharedQueueLabel")}
+    />
+  );
+}
+
+/** H40, H46: the figure of the judging desk, and before it the teams that will be in the queue. */
+function EvaluatedTeams({ queue, planned = 0 }: { queue: QueueGroup; planned?: number }) {
+  const { t } = useLocale();
+  const { evaluatedTeams } = queue;
+  const totalTeams = Math.max(queue.totalTeams, planned);
+  return (
+    <PartOfTotal
+      part={evaluatedTeams}
+      total={totalTeams}
+      label={t("judgingEvaluatedOf", { done: evaluatedTeams, total: totalTeams })}
+    />
+  );
+}
+
+export function QueuesPanel({
+  canAdmin,
+  revision,
+}: {
+  canAdmin: boolean;
+  /** Changes when the queues were generated from outside the panel. */
+  revision: number;
+}) {
   const { t } = useLocale();
   const [groups, setGroups] = useState<QueueGroup[] | null>(null);
+  const [draw, setDraw] = useState<QueueDraw | null>(null);
+  const [plan, setPlan] = useState<QueuePlan | null>(null);
   useScrollRestoration("queue-queues-list:scroll", groups !== null);
 
   const load = useCallback(async () => {
-    try {
-      setGroups(await listQueueGroups());
-    } catch (err) {
-      showErrorToast(err, t("couldNotLoadQueues"), { compactTitle: t("queueTeamQueues") });
-      setGroups([]);
+    const [queues, lastDraw] = await Promise.allSettled([
+      listQueueGroups(),
+      canAdmin ? getQueueDraw() : null,
+    ]);
+    if (queues.status === "rejected")
+      showErrorToast(queues.reason, t("couldNotLoadQueues"), {
+        compactTitle: t("queueTeamQueues"),
+      });
+    if (lastDraw.status === "rejected")
+      showErrorToast(lastDraw.reason, t("queueDrawLoadFailed"), {
+        compactTitle: t("queueDrawTitle"),
+      });
+    setGroups((shown) => (queues.status === "fulfilled" ? queues.value : (shown ?? [])));
+    if (lastDraw.status === "fulfilled") {
+      setDraw(lastDraw.value?.canRedraw ? lastDraw.value.draw : null);
+      setPlan(lastDraw.value?.plan ?? null);
     }
-  }, [t]);
+  }, [canAdmin, t]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision means new queues.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, revision]);
+
+  useLiveReload(
+    REALTIME_SCOPES.QUEUE,
+    [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
+    load,
+  );
 
   const enterprises = useMemo(() => byEnterprise(groups ?? []), [groups]);
 
@@ -102,10 +160,12 @@ export function QueuesPanel() {
 
   return (
     <div className="space-y-(--page-section-gap)">
+      {draw && <QueueDrawResult draw={draw} onChanged={load} />}
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
           enterprise={enterprise}
+          plan={plan}
           onChanged={load}
         />
       ))}
@@ -115,9 +175,11 @@ export function QueuesPanel() {
 
 function EnterpriseQueuesCard({
   enterprise,
+  plan,
   onChanged,
 }: {
   enterprise: EnterpriseQueues;
+  plan: QueuePlan | null;
   onChanged: () => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -127,6 +189,9 @@ function EnterpriseQueuesCard({
   const [splitQueueId, setSplitQueueId] = useState<number | null>(null);
   const [clearQueueId, setClearQueueId] = useState<number | null>(null);
   const [queueActionBusyId, setQueueActionBusyId] = useState<number | null>(null);
+
+  const configured = useConfiguredTimes();
+  const planned = useQueuePlan(plan);
 
   const { enterpriseId } = enterprise;
   const availableChallenges = enterprise.queues
@@ -180,6 +245,93 @@ function EnterpriseQueuesCard({
     }
   };
 
+  const actionsBlocked = busy || queueActionBusyId !== null;
+  const rowActions = (queue: QueueGroup): RowAction[] => [
+    {
+      id: "generate",
+      label: t("generateQueue"),
+      icon: <ListPlusIcon aria-hidden="true" />,
+      disabled: actionsBlocked,
+      onSelect: () => void generateOneQueue(queue.id),
+    },
+    ...(queue.shared && !queue.evaluationStarted
+      ? [
+          {
+            id: "split",
+            label: t("splitSharedQueue"),
+            icon: <ArrowsSplitIcon aria-hidden="true" />,
+            disabled: actionsBlocked,
+            onSelect: () => setSplitQueueId(queue.id),
+          },
+        ]
+      : []),
+    ...(queue.evaluationStarted
+      ? []
+      : [
+          {
+            id: "clear",
+            label: t("clearQueue"),
+            icon: <TrashIcon aria-hidden="true" />,
+            destructive: true,
+            disabled: actionsBlocked,
+            onSelect: () => setClearQueueId(queue.id),
+          },
+        ]),
+  ];
+
+  // Fixed widths: the columns of every company's table line up.
+  const columns: Column<QueueGroup>[] = [
+    {
+      id: "queue",
+      header: t("columnQueue"),
+      cell: (queue) => (
+        <span className="flex min-w-0 items-center gap-2">
+          {queue.shared && <SharedQueueIcon />}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate type-row-title">{queue.displayName}</span>
+            {queue.shared && <span {...ROW_META}>{challengeTitles(queue)}</span>}
+            <QueueAdvice advice={planned?.advice(queue.id) ?? null} />
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: "rooms",
+      header: t("rooms"),
+      width: "w-20",
+      align: "right",
+      cell: (queue) => queue.rooms.length,
+    },
+    {
+      id: "teams",
+      header: t("queueTeams"),
+      width: "w-24",
+      align: "right",
+      cell: (queue) => <EvaluatedTeams queue={queue} planned={planned?.teams(queue.id)} />,
+    },
+    ...(["presentation", "preparation"] as const).map(
+      (time): Column<QueueGroup> => ({
+        id: time,
+        header: t(`${time}Time`),
+        width: "w-48",
+        align: "right",
+        cell: (queue) => configured(queue).find(({ id }) => id === time)?.value,
+      }),
+    ),
+    ...(planned
+      ? [
+          {
+            id: "end",
+            header: planned.label,
+            width: "w-40",
+            align: "right",
+            // Wrapped, so a company without rooms keeps the column and its table lines up.
+            cell: (queue) => <span>{planned.end(queue.id)}</span>,
+          } satisfies Column<QueueGroup>,
+        ]
+      : []),
+  ];
+
   return (
     <PageSection
       prominent
@@ -197,83 +349,47 @@ function EnterpriseQueuesCard({
         ) : undefined
       }
     >
-      <ul className="divide-border/60 divide-y">
-        {enterprise.queues.map((queue) => (
-          <li
-            key={queue.id}
-            className="group/row hover:bg-muted/50 flex min-h-14 items-center gap-3 px-2 transition-colors"
+      <DataTable
+        label={enterprise.enterpriseName}
+        columns={columns}
+        data={enterprise.queues}
+        getRowId={(queue) => String(queue.id)}
+        getRowHref={queueHref}
+        rowName={(queue) => queue.displayName}
+        rowActions={rowActions}
+        empty={{ title: t("noQueuesYet"), art: "list" }}
+        renderMobileRow={(queue) => (
+          <MobileLinkRow
+            href={queueHref(queue)}
+            title={queue.displayName}
+            leading={queue.shared && <SharedQueueIcon />}
+            control={
+              <RowActions
+                menuOnly
+                menuLabel={t("rowActionsAria", { name: queue.displayName })}
+                actions={rowActions(queue)}
+              />
+            }
           >
-            <Link
-              href={`/queue/queues/${queue.id}`}
-              className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-control py-2 outline-none focus-visible:ring-2"
-            >
-              {queue.shared && (
-                <StackIcon
-                  className="text-muted-foreground size-4 shrink-0"
-                  aria-label={t("sharedQueueLabel")}
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate type-label">{queue.displayName}</p>
-                {queue.challenges.length > 1 && (
-                  <p className="text-muted-foreground truncate text-meta">
-                    {queue.challenges.map((challenge) => challenge.title).join(", ")}
-                  </p>
-                )}
-                <p className="text-muted-foreground truncate text-meta tabular-nums">
-                  {t(
-                    queue.challenges.length > 1 ? "queueSummary" : "queueSummaryWithoutChallenges",
-                    queueSummaryValues(t, {
-                      challenges: queue.challenges.length,
-                      rooms: queue.rooms.length,
-                      teams: queue.teams,
-                    }),
-                  )}
-                </p>
-              </div>
-            </Link>
-            <div className="flex shrink-0 items-center gap-1">
-              {queue.shared && (
-                <Button
-                  variant="outline"
-                  disabled={busy || queueActionBusyId !== null || queue.evaluationStarted}
-                  onClick={() => setSplitQueueId(queue.id)}
-                >
-                  {t("splitSharedQueue")}
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton
-                    variant="ghost"
-                    size="icon-xs"
-                    disabled={busy || queueActionBusyId !== null}
-                    label={t("queueActions")}
-                    className="opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
-                  >
-                    <DotsThreeIcon className="size-4" aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
-                    <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
-                    {t("generateQueue")}
-                  </DropdownMenuItem>
-                  {!queue.evaluationStarted && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => setClearQueueId(queue.id)}
-                    >
-                      <TrashIcon className="size-4" aria-hidden="true" />
-                      {t("clearQueue")}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </li>
-        ))}
-      </ul>
+            {queue.shared && <span>{challengeTitles(queue)}</span>}
+            <QueueAdvice advice={planned?.advice(queue.id) ?? null} />
+            <MobileFacts
+              items={[
+                { id: "rooms", label: t("rooms"), value: queue.rooms.length },
+                {
+                  id: "teams",
+                  label: t("queueTeams"),
+                  value: <EvaluatedTeams queue={queue} planned={planned?.teams(queue.id)} />,
+                },
+                ...(planned?.end(queue.id)
+                  ? [{ id: "end", label: planned.label, value: planned.end(queue.id) }]
+                  : []),
+              ]}
+            />
+            <MobileFacts items={configured(queue)} />
+          </MobileLinkRow>
+        )}
+      />
 
       {editorShown && (
         <SharedQueueEditor

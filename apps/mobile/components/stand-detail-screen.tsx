@@ -1,17 +1,7 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
-import { useCallback, useLayoutEffect, useState } from "react";
-import {
-  Platform,
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useState } from "react";
+import { Platform, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import {
@@ -20,42 +10,39 @@ import {
   StandNfcModal,
   useStandTagLink,
 } from "@/components/stand-tag-link";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
+import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { canManageStands } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useParticipantLayout } from "@/theme/layout-participant";
 
 const CODE_FONT = Platform.select({ ios: "Menlo", default: "monospace" });
 const TAG_ICON = 32;
 
 /** #935, R008: reads the staff list, so returning to it shows the same data. */
 export function StandDetailScreen() {
-  const readable = useParticipantLayout("list");
   useColorScheme();
   const { t } = useLocale();
-  const navigation = useNavigation();
   const params = useLocalSearchParams<{ id: string; name?: string }>();
   const enterpriseId = Number(params.id);
   const { me } = useMeContext();
   const allowed = canManageStands(me?.capabilities ?? []);
   const nfcStatus = useNfcSupportStatus();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const [stand, setStand] = useState<StandSummary | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [removing, setRemoving] = useState<Set<number>>(() => new Set());
   const { active, outcome, link, cancel } = useStandTagLink((_stand, tag) =>
@@ -75,7 +62,7 @@ export function StandDetailScreen() {
       setMissing(found === null);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setError(toError(err));
     }
   }, [allowed, enterpriseId]);
 
@@ -87,10 +74,6 @@ export function StandDetailScreen() {
   );
 
   const title = stand?.name ?? params.name ?? "";
-  useLayoutEffect(() => {
-    navigation.setOptions({ title });
-  }, [navigation, title]);
-
   async function setScannable(scannable: boolean) {
     if (!stand || scanBusy) return;
     const previous = stand.scannable;
@@ -99,16 +82,13 @@ export function StandDetailScreen() {
     try {
       await apiFetch(`/api/enterprises/${stand.enterpriseId}/stand-scannable`, {
         method: "PUT",
-        headers: {
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ scannable }),
+        ...jsonBody({ scannable }),
       });
       void haptic("light");
     } catch (err) {
       setStand((current) => (current ? { ...current, scannable: previous } : current));
       void haptic("error");
-      showFailure(err, apiErrorText(err, t, t("standsScannableFailed")));
+      showFailure(err, apiErrorText(err, t, t("standCouldNotUpdateScannable")));
     } finally {
       setScanBusy(false);
     }
@@ -134,7 +114,7 @@ export function StandDetailScreen() {
       );
     } catch (err) {
       void haptic("error");
-      showFailure(err, apiErrorText(err, t, t("standsRemoveTagFailed")), () => void remove(tag));
+      showFailure(err, apiErrorText(err, t, t("standTagCouldNotRemove")), () => void remove(tag));
     } finally {
       setRemoving((current) => {
         const next = new Set(current);
@@ -148,7 +128,7 @@ export function StandDetailScreen() {
     alert(
       t("standsRemoveTagConfirm"),
       // Only a QR has a consequence beyond this screen: its printed copies.
-      tag.kind === "qr" ? t("standsRemoveQrDetail") : undefined,
+      tag.kind === "qr" ? t("standTagRemoveQrDesc") : undefined,
       [
         { text: t("cancel"), style: "cancel" },
         { text: t("remove"), style: "destructive", onPress: () => void remove(tag) },
@@ -156,42 +136,26 @@ export function StandDetailScreen() {
     );
   }
 
+  const back = "/others/stands";
   if (!allowed) {
-    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
+    return (
+      <TitledPage title={title} kind="name" back={back}>
+        <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
+      </TitledPage>
+    );
   }
 
   const nfcTags = stand?.tags.filter((tag) => tag.kind === "nfc") ?? [];
   const qrTags = stand?.tags.filter((tag) => tag.kind === "qr") ?? [];
 
   return (
-    // The ScrollView is the screen's root so the native large title can track
-    // it and collapse; a wrapping View would draw content under the header.
-    <ScrollView
-      style={{ backgroundColor: colors.background, flex: 1 }}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await load();
-            setRefreshing(false);
-          }}
-        />
-      }
-      contentContainerStyle={{
-        gap: 24,
-        paddingVertical: 16,
-        ...readable.content,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-    >
+    <TitledPage title={title} kind="name" back={back} gap={space.xxl} onRefresh={load}>
       <StandNfcModal stand={active} onCancel={cancel} />
       {error && stand ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       {error && !stand ? (
         <RequestFeedback error={error} onRetry={() => void load()} />
       ) : missing ? (
-        <ScreenState icon="building.2" title={t("requestUnavailable")} />
+        <ScreenState icon="building.2" title={t("companyNotFound")} />
       ) : stand === null ? (
         <RequestFeedback loading />
       ) : (
@@ -263,7 +227,7 @@ export function StandDetailScreen() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </TitledPage>
   );
 }
 
@@ -293,107 +257,69 @@ function TagSection({
 function TagRow({ tag, busy, onRemove }: { tag: StandTag; busy: boolean; onRemove: () => void }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const removeLabel = t("standsRemoveTagFor", { code: tag.label ?? tag.code });
   return (
-    <Swipeable
-      {...swipeGestureProps()}
+    <SwipeActionRow
       enabled={!busy}
-      overshootRight={false}
-      rightThreshold={40}
-      renderRightActions={() => (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={removeLabel}
-          onPress={() => {
-            void haptic("light");
-            onRemove();
-          }}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.destructive,
-            gap: 4,
-            justifyContent: "center",
-            width: 88,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name="trash.fill"
-            size={18}
-            tintColor={colors.accentText}
-          />
-          <Text
-            style={{
-              color: colors.accentText,
-              fontSize: type.footnote.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("remove")}
-          </Text>
-        </PressableFeedback>
-      )}
+      accessibilityLabel={tag.label ? `${tag.label}, ${tag.code}` : tag.code}
+      trailing={{
+        icon: "trash.fill",
+        label: t("standsRemoveTagFor", { code: tag.label ?? tag.code }),
+        name: "remove",
+        caption: t("remove"),
+        color: colors.destructive,
+        onPress: onRemove,
+      }}
+      contentStyle={{
+        alignItems: "center",
+        backgroundColor: colors.surface,
+        flexDirection: "row",
+        gap: 12,
+        minHeight: 56,
+        opacity: busy ? 0.45 : 1,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+      }}
     >
       <View
-        accessible
-        accessibilityLabel={tag.label ? `${tag.label}, ${tag.code}` : tag.code}
-        accessibilityActions={[{ name: "remove", label: t("remove") }]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "remove") onRemove();
-        }}
         style={{
           alignItems: "center",
-          backgroundColor: colors.surface,
-          flexDirection: "row",
-          gap: 12,
-          minHeight: 56,
-          opacity: busy ? 0.45 : 1,
-          paddingHorizontal: 16,
-          paddingVertical: 10,
+          backgroundColor: colors.elevatedSurface,
+          borderRadius: TAG_ICON / 2,
+          height: TAG_ICON,
+          justifyContent: "center",
+          width: TAG_ICON,
         }}
       >
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.elevatedSurface,
-            borderRadius: TAG_ICON / 2,
-            height: TAG_ICON,
-            justifyContent: "center",
-            width: TAG_ICON,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name={tag.kind === "nfc" ? "wave.3.right" : "qrcode"}
-            size={15}
-            weight="semibold"
-            tintColor={colors.secondaryLabel}
-          />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          {tag.label ? (
-            <Text
-              numberOfLines={accessibilityText ? undefined : 1}
-              style={{ color: colors.label, fontSize: type.callout.fontSize }}
-            >
-              {tag.label}
-            </Text>
-          ) : null}
+        <SymbolView
+          accessible={false}
+          name={tag.kind === "nfc" ? "wave.3.right" : "qrcode"}
+          size={15}
+          weight="semibold"
+          tintColor={colors.secondaryLabel}
+        />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        {tag.label ? (
           <Text
             numberOfLines={accessibilityText ? undefined : 1}
-            selectable
-            style={{
-              color: tag.label ? colors.secondaryLabel : colors.label,
-              fontFamily: CODE_FONT,
-              fontSize: tag.label ? type.footnote.fontSize : type.subhead.fontSize,
-            }}
+            style={{ color: colors.label, fontSize: type.callout.fontSize }}
           >
-            {tag.code}
+            {tag.label}
           </Text>
-        </View>
+        ) : null}
+        <Text
+          numberOfLines={accessibilityText ? undefined : 1}
+          selectable
+          style={{
+            color: tag.label ? colors.secondaryLabel : colors.label,
+            fontFamily: CODE_FONT,
+            fontSize: tag.label ? type.footnote.fontSize : type.subhead.fontSize,
+          }}
+        >
+          {tag.code}
+        </Text>
       </View>
-    </Swipeable>
+    </SwipeActionRow>
   );
 }
 

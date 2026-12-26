@@ -30,11 +30,6 @@ export function canRetry(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 }
 
-/** The Retry of an error toast, when retrying can help (R038). */
-export function retryAction(error: unknown, t: Translate, onClick: () => void) {
-  return canRetry(error) ? { label: t("retry"), onClick } : undefined;
-}
-
 /** A localized string cannot say whether retrying helps, so it is not a failure to retry (R038). */
 type NotText<E> = unknown extends E
   ? unknown

@@ -40,7 +40,10 @@ export function useNextSteps() {
   );
   const event = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent, { enabled: hasProject });
   const attends = me?.hasEventAccess ?? false;
-  const rsvps = useServerResource(rsvpsKey(me?.id ?? null), fetchRsvps, { enabled: attends });
+  const rsvps = useServerResource(rsvpsKey(me?.id ?? null), fetchRsvps, {
+    enabled: attends,
+    namedByAccount: true,
+  });
   const acceptedForm = applications.data?.responses.find(
     (response) => response.status === "accepted",
   )?.application_id;
@@ -72,14 +75,12 @@ export function useNextSteps() {
     confirmBy: { formId: acceptedForm, at: accepted.data?.confirmation_expires_at ?? null },
     loading: !me || reads.some((read) => read.loading && !read.data && !read.error),
     error: failed?.error ?? null,
-    retry: () => {
-      applications.refetch();
-      if (seeksPlace) forms.reload();
-      if (hasProject) {
-        projects.refetch();
-        event.reload();
-      }
-      if (attends) rsvps.reload();
-    },
+    retry: () =>
+      Promise.all([
+        applications.refetch(),
+        ...(seeksPlace ? [forms.reload()] : []),
+        ...(hasProject ? [projects.refetch(), event.reload()] : []),
+        ...(attends ? [rsvps.reload()] : []),
+      ]),
   };
 }

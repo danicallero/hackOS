@@ -4,6 +4,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { ApiError, apiFetch, getCurrentSessionCookie } from "./api";
 import { clearPersistedPhotos } from "./directory";
 import { getViewedEdition } from "./edition";
+import { clearImageTints } from "./image-tint";
 import {
   clearCachedValue,
   clearCachedValues,
@@ -11,6 +12,7 @@ import {
   writeCachedValue,
 } from "./offline-cache";
 import { clearProfileSeeds } from "./profile-seed";
+import { toError } from "./to-error";
 import type { Me } from "./types";
 
 /** GET /api/me is JSON data, so a value comparison can retain a stable context snapshot. */
@@ -29,21 +31,11 @@ export function profileCacheKeyForSession(sessionCookie: string): string {
 }
 
 /**
- * Loads GET /api/me and refetches on app foreground (H55: "al cambiar los
- * permisos de alguien, sus pestañas cambian sin reinstalar nada" — a
- * capability or role-derived event-access change made by an admin elsewhere
- * must show up here without a reinstall, so we refresh whenever the app comes
- * back to the foreground, plus whatever manual refetch() callers wire to
- * pull-to-refresh).
+ * GET /api/me, read again when the app comes back to the foreground, so a role or capability changed
+ * elsewhere shows without a reinstall (H55).
  *
- * A device with no connectivity must not get stuck on "verifying session"
- * forever: a fetch failure that isn't a confirmed 401 (i.e. the server was
- * never actually reached to rule the session invalid) falls back only to the
- * profile persisted for the exact current Better Auth session, so a staff
- * member can keep scanning offline without restoring another account's data.
- * If no session cookie is available, identity fallback is disabled. Only a
- * real 401 — the server reachable and saying the session is gone — clears the
- * matching cached profile and forces re-authentication.
+ * Only a 401 signs the person out. When the server cannot be reached, the profile saved for this same
+ * session stands in, so staff keep scanning offline and never see another account's data (H54).
  */
 export function useMe(enabled = true) {
   const [me, setMe] = useState<Me | null>(null);
@@ -59,10 +51,13 @@ export function useMe(enabled = true) {
   const activeController = useRef<AbortController | null>(null);
   const cacheKeyRef = useRef<string | null>(null);
   const cacheGeneration = useRef(0);
-  // An unauthenticated foreground revalidation must not toggle the root
-  // navigator into its restoring-session screen. That would unmount the
-  // credential fields while iOS Password AutoFill has them focused (#732).
-  const hasResolved = useRef(!enabled);
+  // Whether it is known if someone is signed in. Once it is, no later check may set `loading` or
+  // `error` without a profile: the root layout would swap the signed-out forms for its session
+  // screen and lose what was typed (H4, #732). A failed check of a possible session leaves it
+  // unknown, so the next one does not open sign-in while it waits.
+  const sessionSettled = useRef(!enabled);
+  // A 401 leaves the cookie in SecureStore, but there is no session left in it to recover.
+  const endedSessionCookie = useRef<string | null>(null);
   // Mirrors `me` synchronously so `refetch` can tell an initial load (no data
   // yet, show a loading state) apart from a background revalidation (data
   // already on screen, refresh quietly). React state alone can't do this
@@ -83,7 +78,7 @@ export function useMe(enabled = true) {
     cacheKeyRef.current = null;
     meRef.current = null;
     hasData.current = false;
-    hasResolved.current = !enabled;
+    sessionSettled.current = true;
     setMe(null);
     setError(null);
     setLoading(false);
@@ -95,8 +90,9 @@ export function useMe(enabled = true) {
       void clearCachedValues(`user:${previousMe.id}:`);
       clearPersistedPhotos();
       clearProfileSeeds();
+      clearImageTints();
     }
-  }, [enabled]);
+  }, []);
 
   // Check only the current Better Auth session namespace. This intentionally
   // does not scan profile caches: a different account's stale profile must
@@ -129,7 +125,7 @@ export function useMe(enabled = true) {
     // accounts while this action was resolving.
     if (!cached || getCurrentSessionCookie() !== sessionCookie) return;
     hasData.current = true;
-    hasResolved.current = true;
+    sessionSettled.current = true;
     cacheKeyRef.current = cacheKey;
     meRef.current = cached.data;
     setMe(cached.data);
@@ -173,7 +169,7 @@ export function useMe(enabled = true) {
       // inactive) must not flip this back to true once `me` is populated —
       // callers like the tab layout unmount their navigator while loading,
       // which would flash the app back to its default tab on every transition.
-      if (!hasData.current && !hasResolved.current) setLoading(true);
+      if (!hasData.current && !sessionSettled.current) setLoading(true);
       try {
         setError(null);
         const data = await apiFetch<Me>("/api/me", {
@@ -182,6 +178,7 @@ export function useMe(enabled = true) {
         });
         if (currentRequest !== requestId.current) return null;
         hasData.current = true;
+        sessionSettled.current = true;
         // A foreground or event-driven revalidation frequently returns the
         // same profile. Preserve the snapshot reference in that case so every
         // context consumer — including live native fields — does not re-render
@@ -213,6 +210,8 @@ export function useMe(enabled = true) {
           const invalidatedMe = meRef.current;
           cacheGeneration.current += 1;
           hasData.current = false;
+          sessionSettled.current = true;
+          endedSessionCookie.current = sessionCookie;
           meRef.current = null;
           setMe(null);
           setError(null);
@@ -224,12 +223,15 @@ export function useMe(enabled = true) {
             void clearCachedValues(`user:${invalidatedMe.id}:`);
             clearPersistedPhotos();
             clearProfileSeeds();
+            clearImageTints();
           }
           return null;
-        } else if (!sessionCookie && !hasData.current) {
-          // Nobody is signed in, so there is no session to recover. Surfacing the
-          // transport failure would swap the auth stack for the session-recovery
-          // screen and wipe what the user is typing into the sign-in form.
+        } else if (
+          !hasData.current &&
+          (!sessionCookie || sessionCookie === endedSessionCookie.current)
+        ) {
+          // Nobody is signed in, so there is no session to recover.
+          sessionSettled.current = true;
           return null;
         } else if (!hasData.current) {
           // The server couldn't be confirmed as rejecting the session (network
@@ -239,20 +241,22 @@ export function useMe(enabled = true) {
           if (currentRequest !== requestId.current) return null;
           if (cached) {
             hasData.current = true;
+            sessionSettled.current = true;
             meRef.current = cached.data;
             setMe(cached.data);
             setOffline(true);
             setStaleSince(cached.updatedAt);
+          } else {
+            sessionSettled.current = false;
           }
         } else {
           setOffline(true);
         }
-        setError(err instanceof Error ? err : new Error("Failed to load profile"));
+        setError(toError(err));
         return meRef.current;
       } finally {
         if (activeController.current === controller) activeController.current = null;
         if (currentRequest === requestId.current) {
-          hasResolved.current = true;
           setLoading(false);
         }
       }
@@ -268,7 +272,7 @@ export function useMe(enabled = true) {
 
   useEffect(() => {
     if (enabled) {
-      hasResolved.current = false;
+      sessionSettled.current = false;
       void refetch();
     } else clear();
   }, [clear, enabled, refetch]);

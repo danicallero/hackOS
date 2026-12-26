@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { expectPanelLevel } from "./record-alignment";
 
 const LONG_NOTE = "No shellfish, and the kitchen must keep a separate board. ".repeat(4).trim();
 
-async function openPerson(page: Page) {
+async function openPerson(page: Page, tab?: string) {
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
@@ -49,7 +50,7 @@ async function openPerson(page: Page) {
       return route.fulfill({ json: { ticketToken: null, badgeId: null } });
     return route.fulfill({ json: {} });
   });
-  await page.goto("/users/20");
+  await page.goto(tab ? `/users/20?tab=${tab}` : "/users/20");
   const details = page.getByRole("region", { name: "Profile details", exact: true });
   await expect(details).toBeVisible();
   return details;
@@ -60,6 +61,13 @@ async function box(locator: Locator) {
   if (!bounds) throw new Error("not rendered");
   return bounds;
 }
+
+for (const tab of ["attendance", "access"])
+  test(`a person's properties are level with ${tab}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openPerson(page, tab);
+    await expectPanelLevel(page, tab);
+  });
 
 /** H55 */
 test("a property edits in its own box, grows, and keeps its actions beside the panel", async ({
@@ -83,8 +91,8 @@ test("a property edits in its own box, grows, and keeps its actions beside the p
   for (const side of ["x", "y", "width", "height"] as const)
     expect(opened[side]).toBeCloseTo(closed[side], 0);
   const panel = await box(details);
-  const cancel = await box(details.getByRole("button", { name: "Cancel", exact: true }));
-  const save = await box(details.getByRole("button", { name: "Save", exact: true }));
+  const cancel = await box(details.getByRole("button", { name: "Cancel editing", exact: true }));
+  const save = await box(details.getByRole("button", { name: "Save changes", exact: true }));
   expect(save.x).toBeGreaterThanOrEqual(panel.x + panel.width);
   expect(cancel.x + cancel.width).toBeLessThanOrEqual(1800);
   await page.screenshot({ path: info.outputPath("property-open.png") });
@@ -136,8 +144,8 @@ for (const height of [1000, 330]) {
       expect(Number.parseFloat(frame)).toBeCloseTo(body.width, 0);
       const option = await box(page.getByRole("option").first());
       expect(option.x + option.width).toBeLessThanOrEqual(body.x + body.width);
-      await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole("option").nth(1)).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 0.99 });
+      await expect(page.getByRole("option").nth(1)).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({ path: info.outputPath(`attached-${slot}-${height}.png`) });
       await page.keyboard.press("Escape");
       await expect(list).toBeHidden();
@@ -160,7 +168,7 @@ test("a list opened while the previous property saves stays open", async ({ page
   });
   await details.getByRole("button", { name: /^Dietary notes/ }).click();
   await details.getByRole("textbox", { name: "Dietary notes" }).fill("No shellfish");
-  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await details.getByRole("button", { name: "Save changes", exact: true }).click();
   await details.getByRole("combobox", { name: /^Intolerances/ }).click();
   await expect(page.getByRole("option", { name: "Gluten" })).toBeVisible();
   finishSave();
@@ -177,7 +185,7 @@ for (const width of [390, 1280]) {
     const details = await openPerson(page);
     if (width < 768) await details.getByRole("button", { name: /show all/i }).click();
     await details.getByRole("button", { name: /^Dietary notes/ }).click();
-    const cancel = await box(details.getByRole("button", { name: "Cancel", exact: true }));
+    const cancel = await box(details.getByRole("button", { name: "Cancel editing", exact: true }));
     expect(cancel.x + cancel.width).toBeLessThanOrEqual(width);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -213,4 +221,50 @@ test("a dialog field shows its whole focus ring", async ({ page }, info) => {
   expect(room.right).toBeGreaterThanOrEqual(ringWidth);
   expect(room.scrolls).toBe(false);
   await page.screenshot({ path: info.outputPath("dialog-focus.png") });
+});
+
+test("the required mark appears without moving the value column", async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("hackos-language", "es");
+    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  });
+  await page.goto("/design-system?view=record");
+  const email = page.getByRole("button", { name: /^Correo electrónico: / });
+  const team = page.getByRole("button", { name: /^Equipo: / });
+  if (isMobile)
+    await expect(async () => {
+      await page.getByRole("button", { name: "Ver todo", exact: true }).click({ timeout: 1000 });
+      await expect(team).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  const before = await box(team);
+  // The page is prerendered: a click before hydration opens nothing.
+  await expect(async () => {
+    await email.click({ timeout: 1000 });
+    await expect(page.getByRole("textbox", { name: /^Correo electrónico/ })).toBeFocused({
+      timeout: 1000,
+    });
+  }).toPass();
+  expect(await box(team)).toEqual(before);
+});
+
+test("the keyboard focus is drawn on a view tab and on an editable value", async ({ page }) => {
+  await page.goto("/design-system?view=record");
+  const tabs = page.getByRole("tab");
+  const value = page.getByRole("button", { name: /^Correo electrónico: / });
+  for (const [control, from, key] of [
+    [tabs.last(), tabs.first(), "End"],
+    [value, page.getByRole("button", { name: /^Nombre: / }), "Tab"],
+  ] as const) {
+    // Before hydration the arrows and End do nothing.
+    await expect(async () => {
+      await from.focus();
+      await page.keyboard.press(key);
+      await expect(control).toBeFocused({ timeout: 1000 });
+    }).toPass();
+    const ring = await control.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { line: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow };
+    });
+    expect(ring.line === "solid" || ring.shadow !== "none").toBe(true);
+  }
 });

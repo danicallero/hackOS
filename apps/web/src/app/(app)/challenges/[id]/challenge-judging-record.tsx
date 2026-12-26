@@ -28,7 +28,7 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
       <LoadFailure
         title={t("couldNotLoadQueues")}
         error={groups.error}
-        onRetry={() => void groups.reload()}
+        onRetry={() => groups.reload()}
       />
     );
   }
@@ -89,6 +89,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
   ];
   return (
     <PageSection
+      namedBy="view"
       title={t("navReviews")}
       action={
         <Link
@@ -100,6 +101,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
       }
     >
       <DataTable
+        label={t("navReviews")}
         columns={columns}
         data={list.data?.reviews ?? []}
         getRowId={(row) => String(row.entryId)}
@@ -114,7 +116,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
               }
             : undefined
         }
-        empty={{ title: t("noReviewsYet"), art: "star" }}
+        empty={{ title: t("noReviewsYet"), art: "favourite" }}
       />
     </PageSection>
   );

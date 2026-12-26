@@ -23,7 +23,7 @@ export default function ChallengesPage() {
   if (status === "loading") return null;
   if (!staff) {
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("challenges", companyId));
-    return <AccessDenied ask={t("challenges")} />;
+    return <AccessDenied ask={t("challengesAccessDeniedDesc")} />;
   }
 
   return (

@@ -23,7 +23,9 @@ place does not. Owners can permanently delete a never-submitted draft from
 operation never deletes submitted responses or drafts returned by staff.
 The list, response read and draft-save endpoints expose `can_delete_draft` from the status and
 audit history (returning a response clears its submission timestamp).
-An actionable draft shows its discard action instead of a duplicate status badge.
+The page has two columns, one below the other under 1280 px: the person's responses, each
+row a link with its status and discarding in its `⋯` menu, and the open forms, each with its
+Apply button. Closed forms go in their own group below.
 The open form also offers discard beside its title on desktop and mobile;
 the global email-verification banner is the only verification notice, and
 submission stays disabled until verification. Discarding stops new autosaves, waits
@@ -35,7 +37,7 @@ even after the form closes; the applicant page renders it read-only unless the
 form is open or that returned draft is allowed to resubmit after close.
 A confirmed response keeps its application-granted role and live ticket access
 only when auto-accept is enabled; otherwise those are revoked until a later
-review and confirmation. The decision-maker can optionally allow that one
+review and confirmation. Reverting a decision takes back a role kept that way too. The decision-maker can optionally allow that one
 response to resubmit after the form window closes and auto-accept that next
 submission with a fresh confirmation email.
 A rejection can instead be decided as **reject and allow resubmission**
@@ -78,7 +80,8 @@ existing account with no response, or only a draft, submit one form outside its
 window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
 `/late-grants/candidates?q=`; web: the form's gear menu). A permit has an optional
 `expires_at` and an `auto_accept` flag (acceptance and confirmation link instead
-of review). It skips the window and the waitlist, applies to that form only, is
+of review). Repeating the `PUT` for the same account keeps whichever of the two it
+leaves out. It skips the window and the waitlist, applies to that form only, is
 consumed on submit and is audited as `application_late_grant`. The public form
 endpoints return `late_grant: true` to its holder. No notification is sent.
 A reusable `participant` invite link (`applicationId` required on create and
@@ -107,7 +110,11 @@ the statistics overview uses to report `left_waitlist` apart from `declined` (a
 place the applicant had been offered) and to keep waitlist exits out of the
 confirmation-rate `sent` count. Form deletion removes its responses, reviews,
 versions, grants and confirmation tokens transactionally; anonymous-retention
-records remain a deliberate deletion boundary. The confirmation-window expirer worker is registered in `applications/expirer.ts`;
+records remain a deliberate deletion boundary. The roles the form granted stay
+with the people who hold them, so confirmed people keep their access: take a role
+away by hand if they should lose it. `GET /api/applications/:id` returns
+`roles_kept_on_delete` (role and number of people), which the delete dialog shows
+when it is not empty. The confirmation-window expirer worker is registered in `applications/expirer.ts`;
 its transition implementation lives in `applications/expirations.ts`, not a
 request path. The public `applications/service.ts` entry point re-exports the
 split form, submission, review, decision, confirmation, response-read and
@@ -177,7 +184,7 @@ Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
 return 409 with `details.reason` and `details.code` set to
 `university_in_use` or `degree_in_use`. Clients show localized guidance
-to consolidate into another catalog value first. Creation and rename
+to merge into another catalog value first. Creation and rename
 trim surrounding whitespace and collapse internal whitespace. Account
 removal detaches degree/university proposal authorship while preserving
 catalog entries used by other applicants.

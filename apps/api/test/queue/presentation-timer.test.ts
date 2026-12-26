@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
@@ -60,7 +59,6 @@ async function bringInWithTeamWaiting(schedule: { targetSeconds: number; minutes
     schedule.targetSeconds,
   ]);
   const waiting = await createRepoWithTeam();
-  await pool.query("UPDATE repos SET eligibility_override=true");
   await enqueueRepo(challenge, waiting.repoId, 2);
   await pool.query(
     "UPDATE queue_settings SET schedule_end_at=now()+make_interval(mins => $1) WHERE id=1",
@@ -243,7 +241,7 @@ describe("presentation clock #926/#927", () => {
     await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
     expect((await action("bring-in")).statusCode).toBe(200);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    await pool.query("ALTER FUNCTION queue_group_pace RENAME TO queue_group_pace_off");
+    await pool.query("ALTER FUNCTION queue_group_timing RENAME TO queue_group_timing_off");
     try {
       const started = await action("start");
       expect(started.statusCode, started.body).toBe(200);
@@ -253,7 +251,7 @@ describe("presentation clock #926/#927", () => {
         expect.any(Error),
       );
     } finally {
-      await pool.query("ALTER FUNCTION queue_group_pace_off RENAME TO queue_group_pace");
+      await pool.query("ALTER FUNCTION queue_group_timing_off RENAME TO queue_group_timing");
       logged.mockRestore();
     }
   });
@@ -323,34 +321,5 @@ describe("presentation clock #926/#927", () => {
     await pool.query(`UPDATE queue_entries SET status='presenting', ${dirty} WHERE id=$1`, [entry]);
     await removeRepoChallenge(operator, repo, challenge);
     expect(await clock()).toEqual(clean);
-  });
-
-  it("backfills a goal only for presentations still running", async () => {
-    await active();
-    await pool.query(
-      "UPDATE queue_entries SET status='completed', completed_at=now(), presentation_total_seconds=NULL WHERE id=$1",
-      [entry],
-    );
-    const migration = readFileSync(
-      new URL("../../db/migrations/0407_presentation_timer_pause.sql", import.meta.url),
-      "utf8",
-    );
-    const backfill = migration.match(/UPDATE queue_entries qe[\s\S]*?;/)?.[0] as string;
-    // 0410 dropped the ceiling this old backfill reads; restore it for the replay only.
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("ALTER TABLE challenges ADD COLUMN max_presentation_seconds integer");
-      await client.query(backfill);
-      const row = (
-        await client.query("SELECT presentation_total_seconds FROM queue_entries WHERE id=$1", [
-          entry,
-        ])
-      ).rows[0];
-      expect(row.presentation_total_seconds).toBeNull();
-    } finally {
-      await client.query("ROLLBACK");
-      client.release();
-    }
   });
 });

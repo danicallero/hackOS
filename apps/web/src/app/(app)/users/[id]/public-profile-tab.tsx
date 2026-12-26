@@ -2,28 +2,37 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { useRef, useState } from "react";
+import { savedSocials } from "@hackos/shared/social-links";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
+import { useId, useRef, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
+import { overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MoreMenu } from "@/components/common/more-menu";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
+import type { MentorProfileHandle } from "@/components/profile/mentor-profile-editor";
 import {
+  BIO_MAX,
   DirectoryCard,
   ProfileTextFields,
   ProfileVisibilityFields,
   type PublicProfile,
+  profileBody,
   type Settings,
-  SwitchRow,
-  savedLinks,
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { UserDetail } from "@/lib/types";
@@ -61,6 +70,7 @@ export function PublicProfileTab({
   const [edits, setEdits] = useState<Settings | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<"sharing" | "photo" | "cv" | null>(null);
   const latest = data && (!saved || data.generation >= saved.generation) ? data : saved;
   const profile = latest?.profile;
   const stored = profile ? settingsFrom(profile) : null;
@@ -68,10 +78,29 @@ export function PublicProfileTab({
   const dirty = Boolean(
     stored &&
       settings &&
-      JSON.stringify({ ...settings, socials: savedLinks(settings.socials) }) !==
-        JSON.stringify({ ...stored, socials: savedLinks(stored.socials) }),
+      JSON.stringify({ ...settings, socials: savedSocials(settings.socials) }) !==
+        JSON.stringify({ ...stored, socials: savedSocials(stored.socials) }),
   );
   useUnsavedChangesGuard(dirty);
+  const formId = useId();
+  const mentoring = useRef<MentorProfileHandle>(null);
+  const [mentoringDirty, setMentoringDirty] = useState(false);
+  const unsaved = dirty || mentoringDirty;
+
+  async function saveAll() {
+    // Each part keeps its own unsaved edits when it fails, so what did save is not sent again.
+    if (dirty) {
+      try {
+        await mutate("save");
+      } catch {
+        return;
+      }
+    }
+    if (!mentoringDirty) return;
+    setPending(true);
+    setError((await mentoring.current?.save()) ?? null);
+    setPending(false);
+  }
 
   function update(patch: Partial<Settings>) {
     setError(null);
@@ -79,13 +108,7 @@ export function PublicProfileTab({
   }
 
   async function write(body: Settings) {
-    return api.put<PublicProfile>(path, {
-      ...body,
-      headline: body.headline.trim() || null,
-      locationNote: body.locationNote.trim() || null,
-      bio: body.bio.trim() || null,
-      socials: savedLinks(body.socials),
-    });
+    return api.put<PublicProfile>(path, profileBody(body));
   }
 
   async function mutate(action: "save" | "sharing" | "photo" | "cv") {
@@ -138,18 +161,23 @@ export function PublicProfileTab({
   return (
     <>
       <form
+        id={formId}
+        noValidate
         className="max-w-4xl"
         onSubmit={(event) => {
           event.preventDefault();
-          // mutate() shows the failure in the form before rethrowing.
-          void mutate("save").catch(() => {});
+          if (overLimit(settings.bio, BIO_MAX)) {
+            focusFirstInvalid(event.currentTarget);
+            return;
+          }
+          void saveAll();
         }}
       >
         <div className="space-y-(--space-within-section) pt-4">
           <p className="text-muted-foreground text-sm">
             {t(profile.directoryVisible ? "publicProfileShared" : "publicProfileNotShared")}
           </p>
-          {error && <ContextualError message={error} />}
+          {error && !unsaved && <ContextualError message={error} />}
           <DirectoryCard entry={profile.preview} />
           {profile.cv && (
             <CvViewer
@@ -164,35 +192,58 @@ export function PublicProfileTab({
           )}
           {canEdit && (
             <>
-              <div className="flex flex-wrap gap-2">
+              <ActionGroup>
                 {profile.directoryVisible && (
-                  <ModerationAction
+                  <ModerationConfirm
+                    open={removing === "sharing"}
+                    onOpenChange={(open) => setRemoving(open ? "sharing" : null)}
                     title={t("publicProfileStopSharingConfirm")}
                     description={t("publicProfileStopSharingDesc")}
                     label={t("publicProfileStopSharing")}
                     pending={pending}
+                    trigger={
+                      <Button type="button" variant="outline" disabled={pending}>
+                        {t("publicProfileStopSharing")}
+                      </Button>
+                    }
                     onConfirm={() => mutate("sharing")}
                   />
                 )}
-                {user.image && (
-                  <ModerationAction
-                    title={t("publicProfileRemovePhotoConfirm")}
-                    description={t("publicProfileRemovePhotoDesc")}
-                    label={t("removePhoto")}
-                    pending={pending}
-                    onConfirm={() => mutate("photo")}
-                  />
+                {(user.image || profile.cv?.source === "upload") && (
+                  <MoreMenu disabled={pending}>
+                    {user.image && (
+                      <DropdownMenuItem variant="destructive" onSelect={() => setRemoving("photo")}>
+                        <TrashIcon aria-hidden="true" />
+                        {t("removePhoto")}
+                      </DropdownMenuItem>
+                    )}
+                    {profile.cv?.source === "upload" && (
+                      <DropdownMenuItem variant="destructive" onSelect={() => setRemoving("cv")}>
+                        <TrashIcon aria-hidden="true" />
+                        {t("removeCv")}
+                      </DropdownMenuItem>
+                    )}
+                  </MoreMenu>
                 )}
-                {profile.cv?.source === "upload" && (
-                  <ModerationAction
-                    title={t("publicProfileRemoveCvConfirm")}
-                    description={t("publicProfileRemoveCvDesc")}
-                    label={t("removeCv")}
-                    pending={pending}
-                    onConfirm={() => mutate("cv")}
-                  />
-                )}
-              </div>
+              </ActionGroup>
+              <ModerationConfirm
+                open={removing === "photo"}
+                onOpenChange={(open) => setRemoving(open ? "photo" : null)}
+                title={t("publicProfileRemovePhotoConfirm")}
+                description={t("publicProfileRemovePhotoDesc")}
+                label={t("removePhoto")}
+                pending={pending}
+                onConfirm={() => mutate("photo")}
+              />
+              <ModerationConfirm
+                open={removing === "cv"}
+                onOpenChange={(open) => setRemoving(open ? "cv" : null)}
+                title={t("publicProfileRemoveCvConfirm")}
+                description={t("publicProfileRemoveCvDesc")}
+                label={t("removeCv")}
+                pending={pending}
+                onConfirm={() => mutate("cv")}
+              />
               <fieldset disabled={pending} className="min-w-0 space-y-4">
                 <ProfileVisibilityFields
                   settings={settings}
@@ -206,8 +257,10 @@ export function PublicProfileTab({
                 />
                 {profile.cv && (
                   <SwitchRow
+                    plain
+                    labelClassName="font-medium"
                     checked={settings.shareCv}
-                    onChange={(shareCv) => update({ shareCv })}
+                    onCheckedChange={(shareCv) => update({ shareCv })}
                     label={t("publicProfileShareCv")}
                   />
                 )}
@@ -215,28 +268,44 @@ export function PublicProfileTab({
             </>
           )}
         </div>
-        {canEdit && (
-          <div className="pt-4">
-            <FormActions
-              pending={pending}
-              disabled={!dirty}
-              state={error ? "error" : dirty ? "unsaved" : "saved"}
-            />
-          </div>
-        )}
       </form>
-      {canEdit && <StaffMentoring userId={user.id} />}
+      {canEdit && (
+        <>
+          <StaffMentoring
+            userId={user.id}
+            controller={mentoring}
+            onDirtyChange={setMentoringDirty}
+          />
+          <ContextualSaveBar
+            form={formId}
+            dirty={unsaved}
+            pending={pending}
+            error={error}
+            onDiscard={() => {
+              setError(null);
+              setEdits(null);
+              mentoring.current?.discard();
+            }}
+          />
+        </>
+      )}
     </>
   );
 }
 
-function ModerationAction({
+function ModerationConfirm({
+  open,
+  onOpenChange,
+  trigger,
   title,
   description,
   label,
   pending,
   onConfirm,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger?: React.ReactNode;
   title: string;
   description: string;
   label: string;
@@ -244,27 +313,22 @@ function ModerationAction({
   onConfirm: () => Promise<void>;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
   return (
     <AlertModal
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       title={title}
       description={description}
       cancelLabel={t("cancel")}
       confirmLabel={label}
       destructive
       pending={pending}
-      trigger={
-        <Button type="button" variant="outline" disabled={pending}>
-          {label}
-        </Button>
-      }
+      trigger={trigger}
       onConfirm={() => {
         void onConfirm()
-          .then(() => setOpen(false))
+          .then(() => onOpenChange(false))
           // The failure shows in the form behind the dialog.
-          .catch(() => setOpen(false));
+          .catch(() => onOpenChange(false));
       }}
     />
   );

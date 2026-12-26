@@ -26,8 +26,7 @@ beforeEach(async () => {
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings SET handoff_buffer_minutes = 5, schedule_start_at = NULL,
-       schedule_end_at = NULL, pre_call_notification_eta_minutes = 10, requeue_prompt_default = 'ask'
-     WHERE id = 1`,
+       schedule_end_at = NULL, pre_call_notification_eta_minutes = 10 WHERE id = 1`,
   );
   adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
@@ -214,6 +213,42 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     ).toBe("called");
   });
 
+  it("reports one room status everywhere: whether its queue is paused (H35)", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/queue/rooms",
+      headers: asUser(adminId),
+      payload: { name: "Sala única" },
+    });
+    expect(created.json().status).toBe("paused");
+    const url = `/api/queue/rooms/${created.json().id}`;
+    const admin = await createUserWithCapabilities([
+      CAPABILITIES.QUEUE_ADMIN,
+      CAPABILITIES.QUEUE_OPERATE,
+    ]);
+    const send = async (method: "GET" | "POST" | "PATCH", path: string, payload?: object) =>
+      (await app.inject({ method, url: path, headers: asUser(admin), payload })).json();
+    const statuses = async () => ({
+      list: (await send("GET", "/api/queue/rooms"))[0].status,
+      read: (await send("GET", url)).status,
+      view: (await send("GET", `${url}/view`)).room.status,
+      assignments: (await send("GET", `${url}/assignments`)).room.status,
+      edit: (await send("PATCH", url, { name: "Sala única", status: "paused" })).status,
+    });
+    const everywhere = (status: string) => ({
+      list: status,
+      read: status,
+      view: status,
+      assignments: status,
+      edit: status,
+    });
+
+    await send("POST", `${url}/resume`);
+    expect(await statuses()).toEqual(everywhere("active"));
+    await send("POST", `${url}/pause`);
+    expect(await statuses()).toEqual(everywhere("paused"));
+  });
+
   it("updates room fields and the room waiting quota; pace is not a room setting (#997)", async () => {
     const created = await app.inject({
       method: "POST",
@@ -227,25 +262,9 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
       method: "PATCH",
       url: `/api/queue/rooms/${roomId}`,
       headers: asUser(adminId),
-      payload: { name: "Sala 2 bis", status: "active" },
+      payload: { name: "Sala 2 bis" },
     });
     expect(patched.json().name).toBe("Sala 2 bis");
-    expect(patched.json().status).toBe("active");
-
-    const state = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/rooms/${roomId}/state`,
-      headers: asUser(adminId),
-      payload: { maxInWaitingArea: 3, desiredMinutesPerTeam: 15 },
-    });
-    expect(state.statusCode).toBe(200);
-    expect(state.json().max_in_waiting_area).toBe(3);
-    expect(state.json()).not.toHaveProperty("desired_minutes_per_team");
-    const { pool } = await import("../../src/db/pool.js");
-    expect(
-      (await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='judging_timing'`))
-        .rows[0].n,
-    ).toBe(0);
   });
 
   it("assigning a room to an enterprise auto-serves its one queue, unassigning clears both", async () => {
@@ -337,6 +356,131 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
         ])
       ).rows,
     ).toEqual([{ queue_group_id: secondGroupId }]);
+  });
+
+  describe("a room and its company in one save (H29, H46)", () => {
+    const save = (method: "POST" | "PATCH", url: string, payload: object, key?: string) =>
+      app.inject({
+        method,
+        url,
+        headers: { ...asUser(adminId), ...(key ? { "idempotency-key": key } : {}) },
+        payload,
+      });
+    const stored = async (roomId: number) => {
+      const { pool } = await import("../../src/db/pool.js");
+      const { rows } = await pool.query(
+        `SELECT rooms.name, re.enterprise_id, rqg.queue_group_id
+           FROM rooms
+           LEFT JOIN room_enterprises re ON re.room_id = rooms.id
+           LEFT JOIN room_queue_groups rqg ON rqg.room_id = rooms.id
+          WHERE rooms.id = $1`,
+        [roomId],
+      );
+      return rows[0];
+    };
+    const audited = async (roomId: number) => {
+      const { pool } = await import("../../src/db/pool.js");
+      const { rows } = await pool.query(
+        `SELECT action FROM audit_log WHERE entity_type = 'room' AND entity_id = $1 ORDER BY id`,
+        [String(roomId)],
+      );
+      return rows.map((row) => row.action);
+    };
+    const company = async () => {
+      const { pool } = await import("../../src/db/pool.js");
+      const queueGroupId = await queueGroupOf(await createChallenge());
+      const { rows } = await pool.query(`SELECT enterprise_id FROM queue_groups WHERE id = $1`, [
+        queueGroupId,
+      ]);
+      return { enterpriseId: Number(rows[0].enterprise_id), queueGroupId: Number(queueGroupId) };
+    };
+
+    it("creates the room with its company once per key, or no room at all", async () => {
+      const { enterpriseId, queueGroupId } = await company();
+      const body = { name: "Together", enterpriseId };
+      const created = await save("POST", "/api/queue/rooms", body, "room-together");
+      expect(created.statusCode).toBe(201);
+      const replayed = await save("POST", "/api/queue/rooms", body, "room-together");
+      expect(replayed.json().id).toBe(created.json().id);
+      expect(await stored(created.json().id)).toEqual({
+        name: "Together",
+        enterprise_id: enterpriseId,
+        queue_group_id: queueGroupId,
+      });
+
+      const refused = await save("POST", "/api/queue/rooms", {
+        name: "Alone",
+        enterpriseId: 99999,
+      });
+      expect(refused.statusCode).toBe(404);
+      const { pool } = await import("../../src/db/pool.js");
+      expect((await pool.query(`SELECT 1 FROM rooms WHERE name = 'Alone'`)).rowCount).toBe(0);
+    });
+
+    it("moves and clears the company with the name, and audits each change", async () => {
+      const first = await company();
+      const second = await company();
+      const room = await save("POST", "/api/queue/rooms", {
+        name: "Before",
+        enterpriseId: first.enterpriseId,
+      });
+      const url = `/api/queue/rooms/${room.json().id}`;
+
+      await save("PATCH", url, { name: "After", enterpriseId: second.enterpriseId });
+      expect(await stored(room.json().id)).toEqual({
+        name: "After",
+        enterprise_id: second.enterpriseId,
+        queue_group_id: second.queueGroupId,
+      });
+
+      await save("PATCH", url, { enterpriseId: null });
+      expect(await stored(room.json().id)).toEqual({
+        name: "After",
+        enterprise_id: null,
+        queue_group_id: null,
+      });
+      expect(await audited(room.json().id)).toEqual([
+        "create",
+        "assign_enterprise",
+        "assign_queue_group",
+        "assign_enterprise",
+        "assign_queue_group",
+        "update",
+        "remove_enterprise",
+        "remove_queue_group",
+        "update",
+      ]);
+    });
+
+    it("saves neither half when the company is refused", async () => {
+      const { enterpriseId, queueGroupId } = await company();
+      const room = await save("POST", "/api/queue/rooms", { name: "Kept", enterpriseId });
+      const refused = await save("PATCH", `/api/queue/rooms/${room.json().id}`, {
+        name: "Lost",
+        enterpriseId: 99999,
+      });
+      expect(refused.statusCode).toBe(404);
+      expect(await stored(room.json().id)).toEqual({
+        name: "Kept",
+        enterprise_id: enterpriseId,
+        queue_group_id: queueGroupId,
+      });
+    });
+
+    it("keeps the queue a room serves when its company does not change", async () => {
+      const { enterpriseId, queueGroupId } = await company();
+      const room = await save("POST", "/api/queue/rooms", { name: "Serving", enterpriseId });
+      const { pool } = await import("../../src/db/pool.js");
+      await pool.query(
+        `INSERT INTO queue_groups (enterprise_id, display_name) VALUES ($1, 'Second queue')`,
+        [enterpriseId],
+      );
+      for (const body of [{ name: "Same" }, { name: "Same", enterpriseId }]) {
+        const saved = await save("PATCH", `/api/queue/rooms/${room.json().id}`, body);
+        expect(saved.statusCode).toBe(200);
+        expect((await stored(room.json().id)).queue_group_id).toBe(queueGroupId);
+      }
+    });
   });
 
   it("does not auto-serve a queue when the enterprise runs zero or several", async () => {

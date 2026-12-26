@@ -84,7 +84,16 @@ function button(label: string) {
 const uidInput = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
 const submit = () =>
   document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!;
-const openLinking = () => act(async () => userEvent.setup().click(button("standTagLinkNfc")));
+const menuItem = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
+    item.textContent?.includes(label),
+  )!;
+const addTag = async (kind: string) => {
+  const user = userEvent.setup();
+  await act(async () => user.click(button("standTagAdd")));
+  await act(async () => user.click(menuItem(kind)));
+};
+const openLinking = () => addTag("standTagLinkNfc");
 
 describe("StandTagsCard (#935)", () => {
   it("shows a single message without tags", async () => {
@@ -117,6 +126,8 @@ describe("StandTagsCard (#935)", () => {
     await render();
     await openLinking();
     const user = userEvent.setup();
+    await act(async () => user.click(submit()));
+    expect(document.body.textContent).toContain("fieldRequired");
     await act(async () => user.type(uidInput(), "04A1"));
     await act(async () => user.click(submit()));
     expect(post).not.toHaveBeenCalled();
@@ -158,26 +169,20 @@ describe("StandTagsCard (#935)", () => {
     del.mockResolvedValue(undefined);
     await render();
     const user = userEvent.setup();
-    await act(async () => user.click(button("standTagGenerateQr")));
+    await addTag("standTagGenerateQr");
     expect(post).toHaveBeenCalledWith("/api/enterprises/5/stand-tags", { kind: "qr" });
     expect(container.querySelector("li svg title")?.textContent).toBe("Acme QR");
-    await act(async () => user.click(button("standTagDownloadQr")));
+    await act(async () => user.click(button("standDownloadQrSvg")));
     expect(download).toHaveBeenCalledWith(
       "/api/enterprises/5/stand-tags/2/qr.svg",
       "STAND-ABCDEFGHJKMNPQRS.svg",
     );
 
-    await act(async () => user.click(button("moreActions")));
-    await act(async () =>
-      user.click(
-        [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
-          item.textContent?.includes("remove"),
-        )!,
-      ),
-    );
+    await act(async () => user.click(button("rowActionsAria")));
+    await act(async () => user.click(menuItem("standTagRemove")));
     expect(document.body.textContent).toContain("standTagRemoveQrDesc");
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
-      (b) => b.textContent === "remove",
+      (b) => b.textContent === "standTagRemove",
     ) as HTMLButtonElement;
     await act(async () => user.click(confirm));
     expect(del).toHaveBeenCalledWith("/api/enterprises/5/stand-tags/2");
@@ -196,12 +201,12 @@ describe("StandTagsCard (#935)", () => {
     const field = () => container.querySelector<HTMLInputElement>("#stand-tag-label-3");
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     await act(async () => user.type(field()!, " Lanyard "));
-    await act(async () => user.click(button("save")));
+    await act(async () => user.click(button("saveChanges")));
     expect(env.toastError).toHaveBeenCalled();
     expect(field()?.value).toBe(" Lanyard ");
 
     patch.mockResolvedValueOnce({ ...tags[0], label: "Lanyard" });
-    await act(async () => user.click(button("save")));
+    await act(async () => user.click(button("saveChanges")));
     expect(patch).toHaveBeenLastCalledWith("/api/enterprises/5/stand-tags/3", { label: "Lanyard" });
     expect(field()).toBeNull();
     expect(container.textContent).toContain("Lanyard");
@@ -230,6 +235,6 @@ describe("StandTagsCard (#935)", () => {
     const user = userEvent.setup();
     await act(async () => user.type(uidInput(), "04A1B2C3D4E5F6"));
     await act(async () => user.click(submit()));
-    expect(document.body.textContent).toContain("standTagInUseBadge");
+    expect(document.body.textContent).toContain("standTagIsBadge");
   });
 });

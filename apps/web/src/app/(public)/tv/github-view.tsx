@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
@@ -193,13 +194,10 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   );
 }
 
-/** GitHub's contribution greens, so the grid reads as a commit graph. */
-const HEAT_GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
-
 function heatColor(value: number, max: number) {
-  if (value <= 0) return HEAT_GREENS[0];
+  if (value <= 0) return "color-mix(in srgb, var(--success) 10%, var(--brand-cream))";
   const level = Math.min(4, Math.max(1, Math.ceil((value / max) * 4)));
-  return HEAT_GREENS[level];
+  return `color-mix(in srgb, var(--success) ${level * 25}%, var(--brand-cream))`;
 }
 
 /** A heatmap survives ties and empty hours, which a rank chart over so few commits does not. */
@@ -270,12 +268,12 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
 const HOUR_MS = 3_600_000;
 
 const clock = (language: string, timezone: string, at: number) =>
-  new Date(at).toLocaleTimeString(language, {
+  dateFormat(language, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
     timeZone: timezone,
-  });
+  }).format(at);
 
 export function HourlyBoard({ pulse, timezone }: { pulse: TvPulse | null; timezone: string }) {
   const { t, language } = useLocale();

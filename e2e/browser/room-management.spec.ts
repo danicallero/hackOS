@@ -135,11 +135,26 @@ test("legacy judging window URL redirects to event settings (H39)", async ({ pag
 
 test("room actions open the side panel and confirm deletion (H29, H46)", async ({ page }) => {
   let deleteRequests = 0;
+  const north = {
+    id: 7,
+    name: "North room",
+    location: "First floor",
+    status: "paused",
+    enterprise_id: null as number | null,
+    enterprise_name: null as string | null,
+  };
+  await page.route("**/api/queue/rooms", (route) => route.fulfill({ json: [north] }));
   await page.route("**/api/queue/rooms/7", async (route) => {
     if (route.request().method() === "PATCH") {
       expect(route.request().postDataJSON()).toEqual({
         nameI18n: { en: "North room", es: "", gl: "" },
         locationI18n: { en: "Second floor", es: "", gl: "" },
+        enterpriseId: 10,
+      });
+      Object.assign(north, {
+        location: "Second floor",
+        enterprise_id: 10,
+        enterprise_name: "Open Innovation Lab",
       });
       return route.fulfill({ json: { location: "Second floor" } });
     }
@@ -156,6 +171,8 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   await expect(panel.getByText("Paused", { exact: true })).toBeVisible();
   const location = panel.getByRole("textbox", { name: "Location — English" });
   await location.fill("Second floor");
+  await panel.getByRole("combobox", { name: "Company", exact: true }).click();
+  await page.getByRole("option", { name: "Open Innovation Lab", exact: true }).click();
   await panel.getByRole("button", { name: "Save room", exact: true }).click();
   await expect(
     page.getByText("Second floor", { exact: true }).filter({ visible: true }),
@@ -175,6 +192,47 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   await confirmation.getByRole("button", { name: "Delete room", exact: true }).click();
   await expect(actions).toHaveCount(0);
   expect(deleteRequests).toBe(1);
+});
+
+test("a save that fails keeps the panel open with what was chosen (H29, H46)", async ({ page }) => {
+  await page.route("**/api/queue/rooms/8", (route) =>
+    route.fulfill({ status: 500, json: { error: "internal", message: "x" } }),
+  );
+  await page.goto("/queue?tab=configuration");
+  await page.getByRole("button", { name: "South workshop room", exact: true }).press("Enter");
+  const panel = page.getByRole("dialog", { name: "South workshop room" });
+  const company = panel.getByRole("combobox", { name: "Company", exact: true });
+  await expect(company).toHaveText("Open Innovation Lab");
+  await company.click();
+  await page.getByRole("option", { name: "No company", exact: true }).click();
+  await panel.getByRole("button", { name: "Save room", exact: true }).click();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(company).toHaveText("No company");
+});
+
+test("the room panel and its table line up (H29, H72)", async ({ page }) => {
+  await page.goto("/queue?tab=configuration");
+  const opener = page.getByRole("button", { name: "North room", exact: true });
+  const nav = await page.getByRole("navigation", { name: "Queue operations" }).boundingBox();
+  if (test.info().project.name !== "mobile-chromium") {
+    const table = await page.getByRole("table").boundingBox();
+    expect(Math.abs(table!.x + table!.width - nav!.x - nav!.width)).toBeLessThan(2);
+  }
+  await opener.press("Enter");
+  const panel = page.getByRole("dialog", { name: "North room" });
+  const ends = await Promise.all(
+    ["Name", "Location"].map(async (label) => {
+      const field = panel.getByRole("textbox", { name: `${label} — English` });
+      // One frame for both: the panel is still sliding in.
+      return field.evaluate((element) => {
+        let group = element.parentElement;
+        while (group && !group.querySelector("[aria-haspopup=menu]")) group = group.parentElement;
+        const code = group!.querySelector("[aria-haspopup=menu] > span:last-child")!;
+        return Math.abs(element.getBoundingClientRect().right - code.getBoundingClientRect().right);
+      });
+    }),
+  );
+  for (const gap of ends) expect(gap).toBeLessThan(2);
 });
 
 test("Judging shows an empty state when the room lookup returns no rooms (H29)", async ({

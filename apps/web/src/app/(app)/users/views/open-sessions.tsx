@@ -35,7 +35,7 @@ export function OpenSessions({
       id: "user",
       header: t("columnUser"),
       sortValue: (row) => `${row.surname ?? ""} ${row.name ?? ""}`.trim().toLowerCase(),
-      className: "font-medium",
+      className: "type-row-title",
       cell: sessionName,
     },
     {
@@ -61,6 +61,7 @@ export function OpenSessions({
         search={{ label: t("filterUsers"), value: search.value, onValueChange: search.setValue }}
       />
       <DataTable
+        label={t("openSessions")}
         columns={columns}
         data={sessions.filter((row) =>
           matchesSearch(`${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`, search.query),

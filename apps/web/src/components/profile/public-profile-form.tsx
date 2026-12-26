@@ -1,16 +1,26 @@
 "use client";
-import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/social-links";
+import { OWN_CV_PATH } from "@hackos/shared/guided-profile";
+import {
+  handleOf,
+  SOCIAL_HANDLE_PREFIX,
+  savedSocials,
+  urlForHandle,
+} from "@hackos/shared/social-links";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { SwitchRow } from "@/components/common/form-rows";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SOCIAL_ICON, SocialLinks } from "@/components/profile/social-links";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import {
   Select,
   SelectContent,
@@ -18,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -30,10 +41,6 @@ import {
 } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-/** #934, #935 */
-
-export const OWN_CV_PATH = "/api/me/public-profile/cv";
 
 /** A link row while editing; `id` only keys the row. */
 export interface EditableLink extends SocialLink {
@@ -74,7 +81,7 @@ export interface PublicProfile {
 
 const HEADLINE_MAX = 80;
 const LOCATION_MAX = 60;
-const BIO_MAX = 500;
+export const BIO_MAX = 500;
 
 export function settingsFrom(profile: PublicProfile): Settings {
   return {
@@ -91,11 +98,18 @@ export function settingsFrom(profile: PublicProfile): Settings {
   };
 }
 
-export function savedLinks(links: EditableLink[]): SocialLink[] {
-  return links
-    .map(({ kind, url }) => ({ kind, url: url.trim() }))
-    .filter((link) => link.url.length > 0);
+/** Everything a save replaces, as the API takes it. */
+export function profileBody(settings: Settings) {
+  return {
+    ...settings,
+    headline: settings.headline.trim() || null,
+    locationNote: settings.locationNote.trim() || null,
+    bio: settings.bio.trim() || null,
+    socials: savedSocials(settings.socials),
+  };
 }
+
+type VisibilityKey = "showSurname" | "showPhoto" | "showProject";
 
 export function ProfileVisibilityFields({
   settings,
@@ -103,29 +117,37 @@ export function ProfileVisibilityFields({
   className,
   rows = false,
   participant = true,
+  without = [],
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
   rows?: boolean;
   participant?: boolean;
+  /** What this person does not have, so there is nothing to show or hide. */
+  without?: readonly VisibilityKey[];
 }) {
   const { t } = useLocale();
-  const items: { key: "showSurname" | "showPhoto" | "showProject"; label: string }[] = [
-    { key: "showSurname", label: t("publicProfileShowSurname") },
-    { key: "showPhoto", label: t("publicProfileShowPhoto") },
+  const every: { key: VisibilityKey; label: string }[] = [
+    { key: "showPhoto", label: t("networkingShowPhoto") },
+    { key: "showSurname", label: t("networkingShowSurname") },
   ];
-  if (participant) items.push({ key: "showProject", label: t("publicProfileShowProject") });
+  if (participant) every.push({ key: "showProject", label: t("publicProfileShowProject") });
+  const items = every.filter(({ key }) => !without.includes(key));
+  if (items.length === 0) return null;
   if (rows) {
     return (
-      <ul className={cn("divide-y divide-border/60 border-y border-border/60", className)}>
+      <ul className={cn("divide-y divide-border border-y border-border", className)}>
         {items.map(({ key, label }) => (
-          <ToggleRow
-            key={key}
-            checked={settings[key]}
-            onChange={(value) => onChange({ [key]: value })}
-            label={label}
-          />
+          <li key={key}>
+            <SwitchRow
+              plain
+              className="min-h-12 py-2"
+              label={label}
+              checked={settings[key]}
+              onCheckedChange={(value) => onChange({ [key]: value })}
+            />
+          </li>
         ))}
       </ul>
     );
@@ -133,7 +155,7 @@ export function ProfileVisibilityFields({
   return (
     <div className={className}>
       {items.map(({ key, label }) => (
-        <SwitchRow
+        <LeadingSwitch
           key={key}
           checked={settings[key]}
           onChange={(value) => onChange({ [key]: value })}
@@ -141,26 +163,6 @@ export function ProfileVisibilityFields({
         />
       ))}
     </div>
-  );
-}
-
-function ToggleRow({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-}) {
-  const id = useId();
-  return (
-    <li className="flex min-h-12 items-center justify-between gap-4 py-2">
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </li>
   );
 }
 
@@ -182,14 +184,8 @@ export function ProfileTextFields({
   return (
     <>
       <div className={className}>
-        <TextField
-          label={t(participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
-          placeholder={t(
-            participant
-              ? "publicProfileHeadlinePlaceholder"
-              : "publicProfileHeadlineWorkPlaceholder",
-          )}
-          max={HEADLINE_MAX}
+        <HeadlineField
+          participant={participant}
           value={settings.headline}
           onChange={(headline) => onChange({ headline })}
         />
@@ -213,113 +209,82 @@ export function ProfileTextFields({
   );
 }
 
-/**
- * The master consent switch: the label with its consequence under it, the
- * switch at the end. Everything it governs follows below.
- */
-export function ShareToggleCard({
-  checked,
+export function HeadlineField({
+  value,
   onChange,
-  label,
-  hint,
-  disabled = false,
+  participant,
+  labelHidden,
 }: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-  hint: string;
-  disabled?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  participant: boolean;
+  labelHidden?: boolean;
 }) {
-  const id = useId();
+  const { t } = useLocale();
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0 space-y-0.5">
-        <Label htmlFor={id} className="font-semibold">
-          {label}
-        </Label>
-        <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
-          {hint}
-        </p>
-      </div>
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-describedby={`${id}-hint`}
-      />
-    </div>
+    <TextField
+      label={t(participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
+      labelHidden={labelHidden}
+      placeholder={t(
+        participant ? "publicProfileHeadlinePlaceholder" : "publicProfileHeadlineWorkPlaceholder",
+      )}
+      max={HEADLINE_MAX}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
-export function SwitchRow({
+/** Switch first, for options that sit side by side. */
+function LeadingSwitch({
   checked,
   onChange,
   label,
-  hint,
-  disabled = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
-  hint?: string;
-  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex items-start gap-3">
-      <Switch
-        id={id}
-        className="mt-0.5"
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-      />
-      <div className="min-w-0">
-        <Label htmlFor={id}>{label}</Label>
-        {hint && (
-          <p id={`${id}-hint`} className="text-muted-foreground text-sm">
-            {hint}
-          </p>
-        )}
-      </div>
+      <Switch id={id} className="mt-0.5" checked={checked} onCheckedChange={onChange} />
+      <Label htmlFor={id} className="min-w-0">
+        {label}
+      </Label>
     </div>
   );
 }
 
 function TextField({
   label,
+  labelHidden = false,
   max,
   placeholder,
-  hint,
   value,
   onChange,
 }: {
   label: string;
+  /** The page's own title already asks for it. */
+  labelHidden?: boolean;
   max: number;
   placeholder?: string;
-  hint?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        {label}
+      </Label>
       <Input
         id={id}
         maxLength={max}
         placeholder={placeholder}
-        aria-describedby={hint ? `${id}-hint` : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      {hint && (
-        <p id={`${id}-hint`} className="text-muted-foreground text-sm">
-          {hint}
-        </p>
-      )}
     </div>
   );
 }
@@ -327,27 +292,28 @@ function TextField({
 export function BioField({
   value,
   onChange,
+  labelHidden = false,
 }: {
   value: string;
   onChange: (value: string) => void;
+  labelHidden?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <Label htmlFor={id}>{t("publicProfileBio")}</Label>
-        <span className="text-muted-foreground text-xs tabular-nums" aria-hidden="true">
-          {value.length}/{BIO_MAX}
-        </span>
-      </div>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        {t("publicProfileBio")}
+      </Label>
       <Textarea
         id={id}
         rows={4}
-        maxLength={BIO_MAX}
+        aria-invalid={overLimit(value, BIO_MAX) || undefined}
+        aria-describedby={`${id}-count`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
+      <CharacterCount id={`${id}-count`} value={value} max={BIO_MAX} />
     </div>
   );
 }
@@ -383,7 +349,7 @@ function GithubAccountRow({
   const visibilityId = useId();
   const login = status.login;
   return (
-    <div className="rounded-surface flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border px-4 py-2">
+    <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-y py-2">
       <SOCIAL_ICON.github aria-hidden="true" className="size-5 shrink-0" />
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-medium">{t("socialGithub")}</p>
@@ -392,9 +358,10 @@ function GithubAccountRow({
             href={`https://github.com/${login}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground block truncate underline-offset-4 hover:underline"
+            className="relative text-muted-foreground block truncate underline-offset-4 hover:underline"
           >
             @{login}
+            <NewTabNote />
           </a>
         )}
       </div>
@@ -425,15 +392,23 @@ export function blankLink(): EditableLink {
   return { id: "blank", kind: nextKind([]), url: "" };
 }
 
-function LinksEditor({
+export function LinksEditor({
   links,
   onChange,
+  maximum = SOCIALS_MAX,
+  invalid = [],
+  labelHidden = false,
   github,
   showGithub,
   onShowGithubChange,
 }: {
   links: EditableLink[];
   onChange: (links: EditableLink[]) => void;
+  /** How many this place offers to add; the ones already there stay. */
+  maximum?: number;
+  /** Rows the server would refuse. */
+  invalid?: readonly string[];
+  labelHidden?: boolean;
   github?: GithubLink;
   showGithub: boolean;
   onShowGithubChange: (showGithub: boolean) => void;
@@ -444,11 +419,11 @@ function LinksEditor({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)));
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className={cn("flex items-baseline justify-between gap-3", labelHidden && "sr-only")}>
         <span id={headingId} className="block type-label">
           {t("publicProfileLinks")}
         </span>
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="type-meta tabular-nums">
           {links.length}/{SOCIALS_MAX}
         </span>
       </div>
@@ -465,6 +440,7 @@ function LinksEditor({
         <ul className="space-y-2">
           {links.map((link) => {
             const Icon = SOCIAL_ICON[link.kind];
+            const error = invalid.includes(link.id) ? `${headingId}-${link.id}` : undefined;
             return (
               <li
                 key={link.id}
@@ -488,6 +464,7 @@ function LinksEditor({
                 </Select>
                 {SOCIAL_HANDLE_PREFIX[link.kind] ? (
                   <HandleInput
+                    error={error}
                     prefix={SOCIAL_HANDLE_PREFIX[link.kind] as string}
                     url={link.url}
                     label={t("publicProfileLinkUrl")}
@@ -500,6 +477,8 @@ function LinksEditor({
                     autoComplete="url"
                     maxLength={200}
                     placeholder="https://"
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error}
                     aria-label={t("publicProfileLinkUrl")}
                     value={link.url}
                     onChange={(e) => replace(link.id, { url: e.target.value })}
@@ -507,17 +486,22 @@ function LinksEditor({
                 )}
                 <IconButton
                   variant="ghost"
-                  label={t("publicProfileRemoveLink")}
+                  label={`${t("publicProfileRemoveLink")}: ${t(SOCIAL_LABEL[link.kind])}`}
                   onClick={() => onChange(links.filter((other) => other.id !== link.id))}
                 >
-                  <XIcon aria-hidden="true" className="size-4" />
+                  <TrashIcon aria-hidden="true" />
                 </IconButton>
+                {error && (
+                  <FieldError id={error} className="col-span-full">
+                    {t("networkingLinkInvalid")}
+                  </FieldError>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {links.length < SOCIALS_MAX && (
+      {links.length < maximum && (
         <Button
           type="button"
           variant="outline"
@@ -537,8 +521,11 @@ function HandleInput({
   prefix,
   url,
   label,
+  error,
   onChange,
 }: {
+  /** The id of the message that says what is wrong. */
+  error?: string;
   prefix: string;
   url: string;
   label: string;
@@ -554,6 +541,8 @@ function HandleInput({
         autoComplete="off"
         maxLength={150}
         aria-label={label}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error}
         value={handleOf(url, prefix)}
         onChange={(e) => onChange(urlForHandle(e.target.value, prefix))}
       />
@@ -570,7 +559,7 @@ function nextKind(links: EditableLink[]): SocialKind {
 export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
   const { t } = useLocale();
   return (
-    <article className="flex min-w-0 gap-3 rounded-surface border border-border/60 p-4">
+    <Surface as="article" className="flex min-w-0 gap-3">
       <UserAvatar
         userId={entry.userId}
         name={entry.displayName}
@@ -601,7 +590,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
         )}
         {entry.locationNote && (
           <p className="text-muted-foreground text-sm wrap-anywhere">
-            <span className="sr-only">{t("colLocation")}: </span>
+            <span className="sr-only">{t("directoryLocation")}: </span>
             {entry.locationNote}
           </p>
         )}
@@ -616,14 +605,14 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
             name={entry.displayName}
             notFoundTitle={entry.cvUrl === OWN_CV_PATH ? t("noFileUploadedPeriod") : undefined}
             trigger={
-              <Button type="button" variant="link" className="-ml-3 text-foreground">
-                <FilePdfIcon aria-hidden="true" className="text-muted-foreground" />
+              <Button type="button" variant="outline">
+                <FilePdfIcon aria-hidden="true" />
                 {t("viewCv")}
               </Button>
             }
           />
         )}
       </div>
-    </article>
+    </Surface>
   );
 }

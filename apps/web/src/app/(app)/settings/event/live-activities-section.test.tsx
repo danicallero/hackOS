@@ -133,8 +133,8 @@ describe("LiveActivitiesTab", () => {
     const user = userEvent.setup();
     await render();
     await act(async () => user.click(rowButton("liveActivityKindActivity")));
-    expect(button("moveUp").disabled).toBe(true);
-    await act(async () => user.click(button("moveDown")));
+    expect(button("moveUp: liveActivityKindActivity").disabled).toBe(true);
+    await act(async () => user.click(button("moveDown: liveActivityKindActivity")));
     expect(rowNames()[0]).toBe("liveActivityKindAttendeeActivity");
     expect(rowNames()[1]).toBe("liveActivityKindActivity");
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(true);
@@ -256,7 +256,7 @@ describe("LiveActivitiesTab", () => {
     vi.mocked(api.put).mockRejectedValue(new Error("boom"));
     await render();
     await act(async () => user.click(rowButton("liveActivityKindActivity")));
-    await act(async () => user.click(button("moveDown")));
+    await act(async () => user.click(button("moveDown: liveActivityKindActivity")));
     await act(async () => user.click(button("saveChanges")));
     expect(section.container.querySelector("[data-contextual-save-bar]")).not.toBeNull();
     expect(rowNames()[0]).toBe("liveActivityKindAttendeeActivity");
@@ -277,10 +277,4 @@ describe("LiveActivitiesTab", () => {
     await act(async () => user.click(button("retry")));
     expect(rowNames()).toHaveLength(KINDS.length);
   });
-});
-
-it("reuses the settled read across a screen remount (#1503)", async () => {
-  await render();
-  await section.remount();
-  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
 });

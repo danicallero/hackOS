@@ -1,4 +1,4 @@
-import type { StatsChartDatum } from "./stats-chart";
+import type { StatsChartDatum } from "@/components/common/stats-chart";
 
 // H27
 export function cumulativeDailyRows(

@@ -2,7 +2,7 @@
 
 // H48, H59: participants use /timetable; never fall back to its public feed here.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
@@ -10,7 +10,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
 import { redirect, useSearchParams } from "next/navigation";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
@@ -19,7 +19,7 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { ObjectViewsNav } from "@/components/common/object-views-nav";
 import { PageLayout } from "@/components/common/page-layout";
 import { SkeletonCell } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -30,6 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
@@ -51,7 +52,7 @@ import {
   useScheduleView,
 } from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
-import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
+import { cleanScheduleForm, emptyScheduleForm } from "./schedule-form-modal";
 import { ScheduleHeader } from "./schedule-header";
 import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
@@ -77,6 +78,7 @@ import {
   sheetFrame,
   useScheduleTableConfig,
 } from "./schedule-table-config";
+import { useBulkVisibility } from "./use-bulk-visibility";
 import { useScheduleList } from "./use-schedule-list";
 import { useScheduleLoader } from "./use-schedule-loader";
 
@@ -90,7 +92,7 @@ export default function SchedulePage() {
   if (!current) {
     // H68
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("schedule"));
-    return <AccessDenied ask={t("workspaceProgramme")} />;
+    return <AccessDenied ask={t("scheduleAccessDeniedDesc")} />;
   }
   const nav = (
     <ObjectViewsNav views={PROGRAMME_VIEWS} current={current.id} label={t("programmeViews")} />
@@ -129,7 +131,6 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     () => ({ ...tableConfig.widths, ...liveWidths }),
     [tableConfig.widths, liveWidths],
   );
-  const rowDragSensors = useSortableSensors();
 
   const handleColumnResize = useCallback((id: ColumnId, width: number) => {
     setLiveWidths((prev) => ({ ...prev, [id]: width }));
@@ -146,6 +147,16 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     [tableConfig, setTableConfig],
   );
 
+  // The Translations page links to the editor of one activity (H50).
+  const linked = Number(useSearchParams().get("edit"));
+  useEffect(() => {
+    if (!linked || !items || !canEdit) return;
+    setEditingItem(items.find((item) => item.id === linked) ?? null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("edit");
+    window.history.replaceState(null, "", url);
+  }, [linked, items, canEdit]);
+
   const load = useScheduleLoader({
     canRead: true,
     setItems,
@@ -153,6 +164,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     setSelectedIds,
     setEditingItem,
   });
+  const { changing, bulkVisibility } = useBulkVisibility({ items, selectedIds, load, setBusy });
 
   const updateItem = useCallback((id: number, patch: Partial<PublicScheduleItem>) => {
     setItems((prev) => prev?.map((it) => (it.id === id ? { ...it, ...patch } : it)) ?? prev);
@@ -216,6 +228,11 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   // Counted over the whole programme: a filtered-out item still runs at that time.
 
   const groups = useMemo(() => groupByDay(listed, language), [listed, language]);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const shownRows = groups.flatMap((group) =>
+    collapsedDays.has(group.date) ? [] : group.items.map((item) => String(item.id)),
+  );
+  useRowFocusRecovery(sheetRef, shownRows, items !== null);
   const visibleColumns = tableConfig.order.filter(
     (id) => REQUIRED_COLUMNS.includes(id) || !tableConfig.hidden.includes(id),
   );
@@ -250,7 +267,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
       try {
         await logisticsApi.createSchedule(
           cleanScheduleForm({
-            ...EMPTY_SCHEDULE_FORM,
+            ...emptyScheduleForm(language),
             title,
             startsAt: draft.startsAt,
             endsAt: draft.endsAt,
@@ -265,7 +282,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         setBusy(false);
       }
     },
-    [draft, load, t],
+    [draft, language, load, t],
   );
 
   function renderInsertSlot(group: DayGroup, index: number) {
@@ -298,25 +315,6 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
       load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotDeleteScheduleItem")), t("toastDeleteActivity"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function bulkVisibility(visibility: "shown" | "hidden") {
-    if (selectedIds.size === 0) return;
-    setBusy(true);
-    try {
-      await logisticsApi.setScheduleVisibility([...selectedIds], visibility);
-      toast.success(visibility === "shown" ? t("itemsShown") : t("itemsHidden"), {
-        compactTitle: t("toastActivityVisibility"),
-      });
-      load();
-    } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotUpdateVisibility")),
-        t("toastActivityVisibility"),
-      );
     } finally {
       setBusy(false);
     }
@@ -383,7 +381,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           scope={
             <div className="flex min-w-0 items-center gap-2 sm:gap-4">
               {view === "calendar" && canEdit && (
-                <ScheduleAddDay value={extraDay} onChange={setExtraDay} />
+                <ScheduleAddDay items={items ?? []} value={extraDay} onChange={setExtraDay} />
               )}
               <ScheduleViewSwitch view={view} onChange={chooseView} />
             </div>
@@ -396,42 +394,41 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           }}
           filters={[...filters, sponsorshipFilter]}
           scrollFilterChips
+          selection={{
+            count: canEdit ? selectedIds.size : 0,
+            onClear: () => setSelectedIds(new Set()),
+            actions: (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => bulkVisibility("shown")}
+                  disabled={busy}
+                  loading={changing === "shown"}
+                >
+                  <EyeIcon aria-hidden="true" className="size-4" />
+                  {t("scheduleShowItems")}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => bulkVisibility("hidden")}
+                  disabled={busy}
+                  loading={changing === "hidden"}
+                >
+                  <EyeSlashIcon aria-hidden="true" className="size-4" />
+                  {t("scheduleHideItems")}
+                </Button>
+                <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
+              </>
+            ),
+          }}
           actions={
-            (view === "list" || (canEdit && selectedIds.size > 0)) && (
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                {canEdit && selectedIds.size > 0 && (
-                  <>
-                    <span className="text-muted-foreground text-sm">
-                      {t("selectedCount", { count: selectedIds.size })}
-                    </span>
-                    <Button
-                      variant="outline"
-                      onClick={() => bulkVisibility("shown")}
-                      loading={busy}
-                    >
-                      <EyeIcon aria-hidden="true" className="size-4" />
-                      {t("show")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => bulkVisibility("hidden")}
-                      loading={busy}
-                    >
-                      <EyeSlashIcon aria-hidden="true" className="size-4" />
-                      {t("hide")}
-                    </Button>
-                    <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
-                  </>
-                )}
-                {view === "list" && (
-                  <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
-                )}
-              </div>
+            view === "list" && (
+              <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
             )
           }
         />
 
-        <div className="space-y-4">
+        <div ref={sheetRef} className="space-y-4">
           {view === "calendar" && !error && items !== null && (
             <ScheduleCalendar
               items={listed}
@@ -453,16 +450,12 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             {...sheetFrame(visibleColumns, columnWidths, canEdit ? 64 : 0)}
           >
             {error ? (
-              <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={load} />
+              <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => load()} />
             ) : items !== null && groups.length === 0 ? (
-              <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
+              <EmptyState art="schedule" title={t("noScheduleItemsYet")} />
             ) : (
-              <DndContext
-                sensors={rowDragSensors}
-                collisionDetection={closestCenter}
-                onDragEnd={onRowDragEnd}
-              >
-                <Table className="table-fixed" style={{ minWidth }}>
+              <SortableArea onDragEnd={onRowDragEnd}>
+                <Table aria-label={t("schedule")} className="table-fixed" style={{ minWidth }}>
                   <colgroup>
                     {canEdit && <col style={{ width: 64 }} />}
                     {visibleColumns.map((id) => (
@@ -475,7 +468,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                       {canEdit && (
                         <TableHead>
                           <Checkbox
-                            checked={allSelected}
+                            checked={allSelected || (selectedIds.size > 0 && "indeterminate")}
                             aria-label={t("selectAllAria")}
                             onCheckedChange={(checked) =>
                               setSelectedIds(
@@ -501,7 +494,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                       )}
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody data-rows="">
                     {items === null
                       ? Array.from({ length: 6 }, (_, i) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder rows.
@@ -594,7 +587,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                     )}
                   </TableBody>
                 </Table>
-              </DndContext>
+              </SortableArea>
             )}
           </div>
         </div>

@@ -3,15 +3,9 @@
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
+import { LibraryDuplicates } from "@/components/common/library-duplicates";
+import { MergeDialog } from "@/components/common/merge-dialog";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { api } from "@/lib/api";
@@ -23,12 +17,14 @@ import { toast } from "@/lib/toast";
 import { libraryRowActions } from "./library-row-actions";
 import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
+import { useLibraryMerge } from "./use-library-merge";
 
 interface Area {
   id: number;
   name: string;
   helpers: number;
   requests: number;
+  usage: number;
 }
 
 const RESOURCE_KEY = ["libraries", "categories"];
@@ -45,10 +41,10 @@ export function CategoryManager() {
     stale,
     staleError,
     refetch: load,
-  } = useLibraryList(
-    RESOURCE_KEY,
-    async (signal) =>
-      (await api.get<{ topics: Area[] }>("/api/helpdesk/topics/manage", { signal })).topics,
+  } = useLibraryList(RESOURCE_KEY, async (signal) =>
+    (
+      await api.get<{ topics: Omit<Area, "usage">[] }>("/api/helpdesk/topics/manage", { signal })
+    ).topics.map((topic): Area => ({ ...topic, usage: topic.helpers + topic.requests })),
   );
   const all = data ?? [];
   const entries = useMemo(() => {
@@ -59,8 +55,6 @@ export function CategoryManager() {
   const held = useHeldList(entries, (area) => area.id, { scope: search, source: all });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Area | null>(null);
-  const [merging, setMerging] = useState<Area | null>(null);
-  const [target, setTarget] = useState("");
   const toastTitle = t("toastCategories");
 
   async function run(action: () => Promise<unknown>, success: string, failure: string) {
@@ -69,7 +63,7 @@ export function CategoryManager() {
       await action();
       expireServerStatePrefix(["helpdesk", "topics"]);
       toast.success(success, { compactTitle: toastTitle });
-      load();
+      void load();
       return true;
     } catch (cause) {
       toast.error(apiErrorText(cause, t, failure), toastTitle);
@@ -97,18 +91,21 @@ export function CategoryManager() {
     )
       setDeleting(null);
   }
-  async function merge() {
-    if (!merging || !target) return;
-    const done = await run(
-      () => api.post(`/api/helpdesk/topics/${merging.id}/merge`, { targetId: Number(target) }),
-      t("categoriesMerged"),
-      t("couldNotSaveCategory"),
-    );
-    if (done) {
-      setMerging(null);
-      setTarget("");
-    }
-  }
+  const merge = useLibraryMerge(
+    "/api/helpdesk/topics",
+    data,
+    async (targetId, sourceIds) => {
+      await api.post(`/api/helpdesk/topics/${targetId}/merge`, { sourceIds });
+      expireServerStatePrefix(["helpdesk", "topics"]);
+      toast.success(t("categoriesMerged"), { compactTitle: toastTitle });
+    },
+    load,
+  );
+  const amounts = (helpers: number, requests: number) => ({
+    helpers: t("categoryHelpers", { count: helpers }),
+    requests: t("categoryRequests", { count: requests }),
+  });
+  const usage = (row: Area) => t("categoryUsage", amounts(row.helpers, row.requests));
 
   const columns: Column<Area>[] = [
     libraryNameColumn(t, {
@@ -120,10 +117,10 @@ export function CategoryManager() {
     {
       id: "usage",
       header: t("categoryUsageColumn"),
-      sortValue: (row) => row.helpers + row.requests,
+      sortValue: (row) => row.usage,
       width: "w-[40%]",
       className: "text-muted-foreground whitespace-normal tabular-nums",
-      cell: (row) => t("categoryUsage", { helpers: row.helpers, requests: row.requests }),
+      cell: usage,
     },
   ];
   return (
@@ -134,12 +131,16 @@ export function CategoryManager() {
         onSearchChange={setSearch}
         searchLabel={t("searchCategoriesPlaceholder")}
         count={held.items.length}
+        selection={merge.toolbar}
       />
+      <LibraryDuplicates duplicates={merge.duplicates} listed={!loading && !error} />
       <LibraryTable
+        label={t("categoriesTab")}
         columns={columns}
+        selection={merge.table}
         entries={held.items}
         getName={(row) => row.name}
-        loading={loading}
+        loading={loading || merge.duplicates.loading}
         search={search}
         onClearSearch={() => setSearch("")}
         error={error}
@@ -148,14 +149,8 @@ export function CategoryManager() {
         emptyTitle={t("noCategoriesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
-            merge: {
-              label: t("mergeCategory"),
-              onSelect: () => {
-                setMerging(row);
-                setTarget("");
-              },
-            },
-            onDelete: row.helpers + row.requests === 0 ? () => setDeleting(row) : undefined,
+            onMerge: () => merge.open([row.id]),
+            onDelete: row.usage === 0 ? () => setDeleting(row) : undefined,
           })
         }
       />
@@ -170,40 +165,19 @@ export function CategoryManager() {
         pending={saving}
         onConfirm={remove}
       />
-      <AlertModal
-        open={merging !== null}
-        onOpenChange={(open) => {
-          if (!open && !saving) {
-            setMerging(null);
-            setTarget("");
-          }
+      <MergeDialog
+        {...merge.dialog}
+        title={(count) => t("mergeCategoriesTitle", { count })}
+        usageLabel={usage}
+        moveLabel={(sources, target) => {
+          const helpers = sources.reduce((sum, area) => sum + area.helpers, 0);
+          const requests = sources.reduce((sum, area) => sum + area.requests, 0);
+          return helpers + requests === 0
+            ? t("mergeNothingMoves")
+            : t("mergeCategoriesMove", { ...amounts(helpers, requests), name: target.name });
         }}
-        title={t("mergeCategoryQuestion", { name: merging?.name ?? "" })}
-        description={t("mergeCategoryDesc")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("mergeCategory")}
-        destructive
-        pending={saving}
-        onConfirm={merge}
-      >
-        <div className="space-y-2">
-          <Label htmlFor="category-target">{t("categoryToKeep")}</Label>
-          <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger id="category-target" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {all
-                .filter((area) => area.id !== merging?.id)
-                .map((area) => (
-                  <SelectItem key={area.id} value={String(area.id)}>
-                    {area.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </AlertModal>
+        errorMessage={t("couldNotSaveCategory")}
+      />
     </div>
   );
 }

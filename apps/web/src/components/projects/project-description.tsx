@@ -1,7 +1,5 @@
 "use client";
 
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
@@ -9,7 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import { normalizeProjectMarkdown } from "@/lib/project-text";
 import { cn } from "@/lib/utils";
 
-export function ProjectDescription({ text, projectName }: { text: string; projectName?: string }) {
+export function ProjectDescription({ text, projectName }: { text: string; projectName: string }) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -40,18 +38,8 @@ export function ProjectDescription({ text, projectName }: { text: string; projec
         <ReactMarkdown>{normalizeProjectMarkdown(text, projectName)}</ReactMarkdown>
       </div>
       {(overflowing || expanded) && (
-        <Button variant="ghost" className="mt-1 text-xs" onClick={() => setExpanded((v) => !v)}>
-          {expanded ? (
-            <>
-              <CaretUpIcon aria-hidden="true" className="size-4" />
-              {t("showLess")}
-            </>
-          ) : (
-            <>
-              <CaretDownIcon aria-hidden="true" className="size-4" />
-              {t("showMore")}
-            </>
-          )}
+        <Button variant="link" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          {t(expanded ? "showLess" : "showMore")}
         </Button>
       )}
     </div>
