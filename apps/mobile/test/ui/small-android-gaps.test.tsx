@@ -57,7 +57,12 @@ it("offers every reason to report and a way out (H18)", async () => {
 
 it.each([true, false])("tells TalkBack whether a filter is on: %s (H55)", async (active) => {
   await renderMobile(
-    <FilterMenu accessibilityLabel="Filter" active={active} items={[]} onSelect={jest.fn()} />,
+    <FilterMenu
+      accessibilityLabel="Filter"
+      active={active}
+      items={["Meals", "Talks"].map((id) => ({ id, label: id, selected: active }))}
+      onSelect={jest.fn()}
+    />,
   );
   expect(screen.getByRole("button", { name: "Filter" }).props.accessibilityState.selected).toBe(
     active,

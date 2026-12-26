@@ -19,7 +19,7 @@ import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { filterMenuBarItem, queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
+import { filterBarItems, queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
 import {
   ROLE_FILTER_ALL_ICON,
   type RoleFilterOption,
@@ -335,7 +335,7 @@ export function GeneralScannerScreen() {
           onSelect={selectFromFinder}
           open={peopleOpen}
           rootHeaderRight={[
-            filterMenuBarItem(roleFilter),
+            ...filterBarItems(roleFilter),
             queueStatusBarItem({
               health: queueHealth,
               label: queueHealth.needsAttention
@@ -354,8 +354,10 @@ export function GeneralScannerScreen() {
                 column,
                 barEnd:
                   drawnItems ??
-                  barItemsRoom(2, glassAvailable ? "native" : "drawn") +
-                    (nativePane && statusLabelled ? STATUS_LABEL_ROOM : 0),
+                  barItemsRoom(
+                    1 + filterBarItems(roleFilter).length,
+                    glassAvailable ? "native" : "drawn",
+                  ) + (nativePane && statusLabelled ? STATUS_LABEL_ROOM : 0),
                 header: (layout) => (
                   <>
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}

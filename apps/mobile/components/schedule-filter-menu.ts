@@ -1,4 +1,4 @@
-import type { FilterMenuProps } from "@/components/filter-menu";
+import type { FilterMenuProps } from "@/components/filter-menu-props";
 import { useLocale } from "@/lib/i18n";
 import { activityKindSymbol, scheduleTypeLabel } from "@/lib/schedule";
 import type { ScheduleListPrefs, ScheduleSort } from "@/lib/schedule-list-prefs";

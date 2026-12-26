@@ -15,7 +15,7 @@ import { TitledPage } from "@/components/titled-page";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
-import { filterMenuBarItem } from "@/lib/pane-header-items";
+import { filterBarItems } from "@/lib/pane-header-items";
 import { type PeopleSort, usePeopleListPrefs } from "@/lib/people-list-prefs";
 import { seedPeople } from "@/lib/profile-seed";
 import {
@@ -178,7 +178,7 @@ export function PeopleDirectoryScreen({
     [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
   // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
-  const paneItems = useMemo(() => [filterMenuBarItem(filter)], [filter]);
+  const paneItems = useMemo(() => filterBarItems(filter), [filter]);
 
   const load = useCallback(async () => {
     setLoading(true);

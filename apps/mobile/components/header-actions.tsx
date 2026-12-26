@@ -3,17 +3,19 @@ import Stack from "expo-router/stack";
 import { type ReactElement, type RefObject, useLayoutEffect } from "react";
 import { type ColorValue, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
-import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
+import { FilterMenu } from "@/components/filter-menu";
+import type { FilterMenuProps } from "@/components/filter-menu-props";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import type { SymbolViewProps } from "@/components/symbol";
+import { FILTER_SYMBOL, filterShape, singleFilterLabel } from "@/lib/filter-shape";
 import {
   filterMenuBarItem,
   type PaneBarMenuAction,
   type PaneBarSubmenu,
   type QueueBadge,
 } from "@/lib/pane-header-items";
-import { space } from "@/theme";
+import { colors, space } from "@/theme";
 
 export type HeaderIcon = Extract<SymbolViewProps["name"], string>;
 
@@ -67,8 +69,27 @@ export type HeaderAction =
 
 type ShownAction = Exclude<HeaderAction, false | null | undefined>;
 
+/** H55: a filter with a single option is that option's button, and with none it is not there. */
+function filterAction(action: HeaderFilter): HeaderFilter | HeaderButton | null {
+  const { filter } = action;
+  const shape = filterShape(filter);
+  if (shape === "none") return null;
+  if (shape === "menu") return action;
+  return {
+    icon: FILTER_SYMBOL,
+    label: singleFilterLabel(filter, shape),
+    selected: shape.selected,
+    tint: shape.selected ? colors.accent : undefined,
+    onPress: () => filter.onSelect(shape.id),
+  };
+}
+
 export function shownActions(actions: HeaderAction[] = []): ShownAction[] {
-  return actions.filter((action): action is ShownAction => Boolean(action));
+  return actions
+    .map((action) =>
+      action && typeof action === "object" && "filter" in action ? filterAction(action) : action,
+    )
+    .filter((action): action is ShownAction => Boolean(action));
 }
 
 function filterRow(row: PaneBarMenuAction | PaneBarSubmenu, index: number): ReactElement {

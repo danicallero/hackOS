@@ -1,16 +1,17 @@
 import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
 import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
-import type { FilterMenuProps } from "@/components/filter-menu";
+import type { FilterMenuProps } from "@/components/filter-menu-props";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { SymbolView } from "@/components/symbol";
+import { FILTER_SYMBOL } from "@/lib/filter-shape";
 import { colors } from "@/theme/colors";
 import { MIN_TARGET } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
 
-export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
+export function NativeFilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const sections = items.reduce<
     Array<{ title: string | undefined; items: FilterMenuProps["items"] }>
   >((groups, item) => {
@@ -104,7 +105,7 @@ export function FilterMenu({ items, accessibilityLabel, active, onSelect }: Filt
               >
                 <SymbolView
                   accessible={false}
-                  name="line.3.horizontal.decrease"
+                  name={FILTER_SYMBOL}
                   size={19}
                   weight="semibold"
                   tintColor={active ? colors.accent : colors.label}

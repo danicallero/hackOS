@@ -88,7 +88,9 @@ Announcement management, the helpers directory and the helper inbox load 50 rows
 
 ## Filters
 
-In a header a filter is `{ filter }` in `HeaderActions` (or `filterMenuBarItem` where a screen sets the bar items of another navigator, as Queue Operations). On glass that is a native menu that stays open between choices, elsewhere `FilterMenu`, which owns its circular glass surface. Never put a `FilterMenu` in a native bar: iOS 27 folds what does not fit into its own "More" menu, and a view of ours is not listed there, so on a narrow iPhone the filter was gone (#1989). Every item of a native bar also needs its `Stack.Toolbar.Label`, the name that menu shows. `test/bar-items-fold.test.ts` checks both for every screen (#1997).
+In a header a filter is `{ filter }` in `HeaderActions` (or `...filterBarItems(filter)` where a screen sets the bar items of another navigator, as Queue Operations). On glass that is a native menu that stays open between choices, elsewhere `FilterMenu`, which owns its circular glass surface. Never put a `FilterMenu` in a native bar: iOS 27 folds what does not fit into its own "More" menu, and a view of ours is not listed there, so on a narrow iPhone the filter was gone (#1989). Every item of a native bar also needs its `Stack.Toolbar.Label`, the name that menu shows. `test/bar-items-fold.test.ts` checks both for every screen (#1997).
+
+A menu is for choosing between things, so it needs at least two. `filterShape` (`lib/filter-shape.ts`) decides it for every bar and every `FilterMenu`, from the options that are there at that moment: with one option the button turns it on and off by itself, named "Filter, Staff" and with its selected state; with none there is no button, unless a choice is still on. The row that clears the filter has the id `"all"` (`FILTER_ALL`) and is not an option. Screens never draw the menu by themselves (`test/filter-menu.test.tsx`).
 
 `react-native-screens` builds new bar items on every change, and UIKit closes an open menu when its item leaves the bar. `patches/react-native-screens@4.31.0.patch` keeps the item when only its menu or tint changed, and refreshes the open menu (also the open submenu, also inside "More") with `updateVisibleMenu`. This only applies to a menu with rows that keep it presented.
 
@@ -162,7 +164,7 @@ Beside a side column (iPhone Duo, H55) iOS stands the bar's buttons in the colum
 
 Never switch `ScrollEdge`'s `enabled` with the column: it remounts the scroll view and a fold would lose the scroll position. `test/ui/bar-title-band.test.tsx` covers the band.
 
-The Contacts and queue help buttons share one circled question mark at the system bar's size.
+The help of Contacts and My queue is a question mark at the system bar's size; the capsule is its outline.
 
 ## First-visit tutorials (H38, #934, #935)
 
@@ -185,8 +187,8 @@ Which buttons a bar holds follows Apple's [toolbar guidance](https://developer.a
 
 - At most three groups. Buttons that do related things share a capsule; `separate` is for one that does not belong with its neighbours.
 - One `prominent` button at most, for what the page is for: adding, asking, saving. A + is always prominent.
-- What narrows a list, favorites included, is a choice of the one filter button (`filter`), which takes the accent while it is on.
-- What people rarely need, such as how a page works, goes in a More menu (`ellipsis`), and a screen has only one: if the page already draws it, the bar adds none.
+- What narrows a list is a choice of the one filter button (`filter`), which takes the accent while it is on. A filter with one choice is that choice: one press, never a menu (see Filters above).
+- How a page works is a visible question mark (`questionmark`), not a row of a menu. What people rarely need goes in a More menu (`ellipsis`), and a screen has only one: if the page already draws it, the bar adds none.
 - A button stands over what it acts on. Beside a detail, the list's filter and search are in the list's own bar (`PaneNativeStack` with `pane` and `paneItems`), never over the detail.
 - A symbol has no outline of its own (`questionmark`, not `questionmark.circle`): the capsule is its outline. Inside a menu either works.
 - A button with a text stands apart from the ones with a symbol.

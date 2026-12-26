@@ -28,6 +28,9 @@ export const CONTACT_SCAN_LABELS: ScanActionLabels = {
   options: "diaryScanOptions",
 };
 
+/** The circle beside the scan button. */
+export const SCAN_OPTIONS_SIZE = 50;
+
 /**
  * R008: NFC is the direct primary action where supported; without it QR is. Shared by H22/H23 and
  * #935.
@@ -37,15 +40,12 @@ export function BadgeLinkActions({
   onAlternative,
   disabled,
   labels = BADGE_LABELS,
-  help,
   testID = UI_TEST_IDS.scanner.linkBadge,
 }: {
   onNfc: () => void;
   onAlternative: (method: "manual" | "qr") => void;
   disabled: boolean;
   labels?: ScanActionLabels;
-  /** How the page works, which few people look for: last in the menu, not in the bar. */
-  help?: { label: string; onPress: () => void };
   testID?: string;
 }) {
   const { t } = useLocale();
@@ -78,22 +78,18 @@ export function BadgeLinkActions({
             image: "keyboard",
             attributes: { disabled },
           },
-          ...(help
-            ? [{ id: "help", title: help.label, image: "questionmark.circle" as const }]
-            : []),
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (nativeEvent.event === "help") help?.onPress();
           if (!disabled && (nativeEvent.event === "manual" || nativeEvent.event === "qr"))
             onAlternative(nativeEvent.event);
         }}
       >
-        <GlassCircle isInteractive={!disabled} size={50}>
+        <GlassCircle isInteractive={!disabled} size={SCAN_OPTIONS_SIZE}>
           <MenuTriggerIcon
             icon="ellipsis"
             accessibilityLabel={t(labels.options)}
             disabled={disabled}
-            size={50}
+            size={SCAN_OPTIONS_SIZE}
           />
         </GlassCircle>
       </MenuView>

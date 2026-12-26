@@ -2,7 +2,11 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, type ScrollView, Text, View } from "react-native";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
+import {
+  BadgeLinkActions,
+  CONTACT_SCAN_LABELS,
+  SCAN_OPTIONS_SIZE,
+} from "@/components/badge-link-actions";
 import { CompanyAlbum } from "@/components/company-album";
 import {
   CompanyCelebration,
@@ -15,6 +19,8 @@ import {
 import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
+import { FavouriteStar } from "@/components/favourite-star";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
@@ -23,7 +29,7 @@ import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
-import { SegmentedControl } from "@/components/segmented-control";
+import { SEGMENTED_HEIGHT, SegmentedControl } from "@/components/segmented-control";
 import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -54,7 +60,7 @@ import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 type ScanInput = "nfc" | "qr" | "manual";
 type DiarySection = "people" | "companies";
@@ -474,11 +480,6 @@ export function DiaryScreen() {
     );
   }
 
-  function toggleFavourites() {
-    void haptic("selection");
-    setFavouritesOnly((value) => !value);
-  }
-
   const matchingCompanies = useMemo(
     () => filterCompanies(collection?.items ?? [], { query, favouritesOnly }),
     [collection, query, favouritesOnly],
@@ -487,12 +488,22 @@ export function DiaryScreen() {
     scope: JSON.stringify([query, favouritesOnly]),
     source: collection?.items ?? [],
   });
+  const showEveryone = () => setFavouritesOnly(false);
   const nothingFound =
     favouritesOnly && !query.trim() ? (
-      <EmptyState icon="star" art="favourite" title={t("diaryNoFavourites")} />
+      <EmptyState
+        icon="star"
+        art="favourite"
+        title={t("diaryNoFavourites")}
+        action={{ label: t("scheduleFilterClear"), onPress: showEveryone }}
+      />
     ) : (
-      <NoResultsState />
+      <NoResultsState onClear={favouritesOnly ? showEveryone : undefined} />
     );
+  const anyoneSaved =
+    section === "people"
+      ? Boolean(entries?.length)
+      : Boolean(collection?.items.some((item) => item.entry));
 
   const noteInitial = noteTarget?.entry.note ?? null;
 
@@ -521,14 +532,33 @@ export function DiaryScreen() {
         disabled={scanning || inputOpen}
         onNfc={() => setInput("nfc")}
         onAlternative={setInput}
-        help={{ label: t("diaryHowItWorks"), onPress: tutorial.show }}
       />
-      <SegmentedControl
-        label={t("diaryViews")}
-        values={SECTIONS.map((key) => sectionLabels[key])}
-        selectedIndex={Math.max(0, SECTIONS.indexOf(section))}
-        onChange={(index) => setSection(SECTIONS[index] ?? "people")}
-      />
+      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+        <View style={{ flex: 1 }}>
+          <SegmentedControl
+            label={t("diaryViews")}
+            values={SECTIONS.map((key) => sectionLabels[key])}
+            selectedIndex={Math.max(0, SECTIONS.indexOf(section))}
+            onChange={(index) => setSection(SECTIONS[index] ?? "people")}
+          />
+        </View>
+        <GlassIconButton
+          flat
+          testID="diary-favourites"
+          accessibilityLabel={t("diaryShowFavourites")}
+          accessibilityState={{ selected: favouritesOnly }}
+          disabled={!favouritesOnly && !anyoneSaved}
+          onPress={() => setFavouritesOnly((value) => !value)}
+          size={SEGMENTED_HEIGHT}
+          // As wide as the circle above it, so the two columns share their edges.
+          style={{ width: SCAN_OPTIONS_SIZE }}
+        >
+          <FavouriteStar
+            on={favouritesOnly}
+            tintColor={favouritesOnly ? colors.accent : colors.label}
+          />
+        </GlassIconButton>
+      </View>
       {section === "companies" && collection && collectionError ? (
         <RequestFeedback error={collectionError} onRetry={() => void loadCollection()} />
       ) : null}
@@ -605,7 +635,7 @@ export function DiaryScreen() {
       <WalletReveal
         wallet={wallet}
         initialPurpose="badge"
-        // The More and search capsule sit between the wallet item and the edge.
+        // The help and search capsule sit between the wallet item and the edge.
         toolbar={glassAvailable ? { edge: "right", trailing: 120 } : undefined}
       />
       <NfcReader
@@ -661,16 +691,7 @@ export function DiaryScreen() {
             anchor: wallet.anchor,
             onPress: wallet.show,
           },
-          {
-            filter: {
-              accessibilityLabel: t("scheduleFilter"),
-              active: favouritesOnly,
-              items: [
-                { id: "favourites", label: t("diaryShowFavourites"), selected: favouritesOnly },
-              ],
-              onSelect: toggleFavourites,
-            },
-          },
+          { icon: "questionmark", label: t("diaryHowItWorks"), onPress: tutorial.show },
         ]}
         search={{
           label: t("scheduleSearch"),
