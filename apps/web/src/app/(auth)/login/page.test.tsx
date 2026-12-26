@@ -82,6 +82,7 @@ describe("signing in (H4, H8)", () => {
     const error = { code: "forbidden", details: { code: "account_removal_pending" } };
     await submit(() => json({ error }, 403));
     await screen.shows(text("accountBeingRemoved"));
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("asks for the password before sending anything", async () => {
