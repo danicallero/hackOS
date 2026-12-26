@@ -171,10 +171,11 @@ export async function getResponseDetail(
 export async function editResponse(
   actorId: number,
   responseId: number,
-  responses: Record<string, unknown>,
+  edited?: Record<string, unknown>,
 ): Promise<ResponseRow> {
   return withTransaction(async (client) => {
     const response = await lockResponse(client, responseId, actorId);
+    const responses = edited ?? response.responses;
     const { rows: applicationRows } = await client.query<{ template: TemplateField[] }>(
       `SELECT template
          FROM applications

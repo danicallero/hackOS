@@ -5,7 +5,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import type pg from "pg";
 import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
-import { audit } from "../../../lib/audit.js";
+import { audit, auditMany } from "../../../lib/audit.js";
 import {
   assertKnownCapabilities,
   getRequestAuthorizationContext,
@@ -31,6 +31,7 @@ import {
 } from "../../access/role-authority.js";
 import {
   applyRoleAssignmentGrantRules,
+  applyRoleAssignmentGrantRulesMany,
   applyRoleAssignmentRevokeRules,
 } from "../../access/role-grants.js";
 import { reconcileTicketAccess, reconcileTicketAccessMany } from "../../wallet/tickets.js";
@@ -76,6 +77,7 @@ const roleResponse = z.object({
   eventAccess: z.boolean(),
   isProtected: z.boolean(),
   isSeeded: z.boolean(),
+  seedKey: z.string().nullable(),
   capabilities: z.array(z.object({ capability: z.string(), state: permissionState })),
   memberIds: z.array(z.number()),
   deletedAt: z.string().nullable(),
@@ -141,6 +143,7 @@ async function loadRoles(db: pg.Pool | pg.PoolClient, roleIds: number[]) {
       eventAccess: role.event_access as boolean,
       isProtected: role.is_protected as boolean,
       isSeeded: role.is_seeded as boolean,
+      seedKey: role.seed_key as string | null,
       capabilities: capsByRole.get(roleId) ?? [],
       memberIds: membersByRole.get(roleId) ?? [],
       deletedAt: role.deleted_at ? new Date(role.deleted_at).toISOString() : null,
@@ -258,7 +261,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List roles by position",
         description:
-          "Lists non-deleted roles highest-position first (H8), excluding the dedicated internal Store-review operator roles from both active and deleted catalogs. Each role's memberIds contains active, non-anonymized real accounts only; synthetic Store-review fixtures are excluded. Invitation managers get this same read access to choose deferred role pre-assignments; only PERMISSIONS_MANAGE can mutate. Pass includeDeleted=true (PERMISSIONS_MANAGE only) to ALSO list soft-deleted roles, scoped to is_seeded=true ones only — the trash/restore panel only ever offers back roles from the seeded default catalog, never a custom role an admin created and later deleted. Non-deleted roles in the response are unaffected by this scoping.",
+          "Lists non-deleted roles highest-position first (H8), excluding the dedicated internal Store-review operator roles from both active and deleted catalogs. seedKey identifies a default role whatever its name, and is null for any other. Each role's memberIds contains active, non-anonymized real accounts only; synthetic Store-review fixtures are excluded. Invitation managers get this same read access to choose deferred role pre-assignments; only PERMISSIONS_MANAGE can mutate. Pass includeDeleted=true (PERMISSIONS_MANAGE only) to ALSO list soft-deleted roles, scoped to is_seeded=true ones only — the trash/restore panel only ever offers back roles from the seeded default catalog, never a custom role an admin created and later deleted. Non-deleted roles in the response are unaffected by this scoping.",
         querystring: z.object({ includeDeleted: z.coerce.boolean().default(false) }),
         response: { 200: z.array(roleResponse) },
       },
@@ -848,6 +851,72 @@ export function registerRoleRoutes(app: FastifyInstance): void {
     },
   );
 
+  api.post(
+    "/api/roles/:roleId/members-from-role",
+    {
+      preHandler: manageWithIdempotency,
+      config: manageCatalogueAccess,
+      schema: {
+        description:
+          "Assigns the role to every current member of sourceRoleId in the current edition, under the same authority rules as assigning it to one person (H8). Whoever gets sourceRoleId later is not affected. People who already have the role are left as they are. Audited per person in the same transaction (H53).",
+        summary: "Assign a role to everyone who has another role",
+        params: roleIdParams,
+        body: z.object({ sourceRoleId: z.number().int() }),
+        response: { 200: z.object({ role: roleResponse, added: z.number().int() }) },
+      },
+    },
+    async (req) => {
+      const { roleId } = req.params;
+      const { sourceRoleId } = req.body;
+      const result = await withTransaction(async (client) => {
+        await lockRoleGraph(client);
+        const actorId = req.userId as number;
+        const role = await loadRole(client, roleId);
+        if (role.deletedAt) throw new NotFoundError("Role not found", { roleId });
+        assertNotProtectedRole(role);
+        await requireRoleMutationAuthority(client, actorId, role.position);
+        await requireCapabilityPossessionForAssignment(client, actorId, roleId);
+        const source = await loadRole(client, sourceRoleId);
+        if (source.deletedAt) throw new NotFoundError("Source role not found", { sourceRoleId });
+        if (sourceRoleId === roleId)
+          throw new BadRequestError("A role cannot take its members from itself", { roleId });
+        const { rows } = await client.query<{ user_id: number }>(
+          `INSERT INTO user_roles (user_id, role_id, assigned_by)
+           SELECT id, $2::int, $3::int FROM users
+            WHERE id = ANY($1::int[]) AND NOT EXISTS (
+              SELECT 1 FROM user_roles held
+               WHERE held.user_id = users.id AND held.role_id = $2
+                 AND (held.event_key IS NULL OR held.event_key = current_edition())
+            )
+           ON CONFLICT DO NOTHING
+           RETURNING user_id`,
+          [source.memberIds, roleId, actorId],
+        );
+        const userIds = rows.map((row) => row.user_id).sort((a, b) => a - b);
+        await applyRoleAssignmentGrantRulesMany(client, userIds, roleId, actorId);
+        const voidedPassIds = await reconcileTicketAccessMany(client, userIds);
+        await auditMany(
+          client,
+          userIds.map((userId) => ({
+            actorId,
+            entityType: "role",
+            entityId: roleId,
+            action: "assign_user",
+            source: "admin",
+            after: { userId, sourceRoleId },
+          })),
+        );
+        return {
+          role: await loadRole(client, roleId),
+          ticketChanges: { userIds, voidedPassIds },
+        };
+      });
+      await publishTicketChanges(result.ticketChanges);
+      await announceRoleChange(roleId, result.ticketChanges.userIds);
+      return { role: result.role, added: result.ticketChanges.userIds.length };
+    },
+  );
+
   api.delete(
     "/api/roles/:roleId/users/:userId",
     {
@@ -855,7 +924,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       config: manageAccess,
       schema: {
         description:
-          "Removes the role from the user in the viewed edition only, enforcing role-authority rules. An already absent assignment has no side effects. Changes are audited in the same transaction (H8/H53).",
+          "Removes the role from the user in the viewed edition only, enforcing role-authority rules. Automatic grants do not give it back; assigning it by hand does. An already absent assignment has no side effects. Changes are audited in the same transaction (H8/H53).",
         summary: "Remove a role from a user",
         params: roleUserParams,
         response: { 200: roleResponse },
@@ -883,6 +952,11 @@ export function registerRoleRoutes(app: FastifyInstance): void {
           [userId, roleId],
         );
         if (!rowCount) return { role, ticketChanges: null };
+        await client.query(
+          `INSERT INTO user_role_removals (user_id, role_id, removed_by) VALUES ($1, $2, $3)
+           ON CONFLICT DO NOTHING`,
+          [userId, roleId, actorId],
+        );
         // H8
         await applyRoleAssignmentRevokeRules(client, userId, roleId, actorId);
         const ticketAccess = await reconcileTicketAccess(client, userId);

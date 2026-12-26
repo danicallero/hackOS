@@ -367,8 +367,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Export the challenge queue as CSV",
-        description:
-          "CSV download of the challenge's queue entries (H40). The `priority` column is deprecated: it is always 0 and does not affect the call order.",
+        description: "CSV download of the challenge's queue entries (H40).",
         params: challengeIdParam,
       },
     },

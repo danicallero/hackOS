@@ -1,6 +1,7 @@
 "use client";
 
 import type { I18nText } from "@hackos/shared/questions";
+import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -38,11 +39,13 @@ export function ChallengeProperties({
   challenge,
   canAdmin,
   canEditTiming,
+  canOpenQueue,
   onSaved,
 }: {
   challenge: Challenge;
   canAdmin: boolean;
   canEditTiming: boolean;
+  canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
@@ -89,13 +92,45 @@ export function ChallengeProperties({
           {presentation.value}
         </Property>
       )}
-      <NumberProperty
-        label={t("waitingRoomCapacity")}
-        hint={t("hintWaitingCapacity")}
-        value={challenge.max_in_waiting_area ?? null}
-        onSave={(maxInWaitingArea) => patch({ maxInWaitingArea })}
-      />
+      <WaitingCapacityProperty challenge={challenge} canOpenQueue={canOpenQueue} onSave={patch} />
     </PropertyList>
+  );
+}
+
+/** H46: a shared queue has one value for all its challenges, so it is only edited there. */
+function WaitingCapacityProperty({
+  challenge,
+  canOpenQueue,
+  onSave,
+}: {
+  challenge: Challenge;
+  canOpenQueue: boolean;
+  onSave: Patch;
+}) {
+  const { t } = useLocale();
+  const { max_in_waiting_area: capacity, queue } = challenge;
+  const label = t("waitingRoomCapacity");
+  if (queue?.shared) {
+    return (
+      <Property label={label} hint={t("hintWaitingCapacityShared")}>
+        <span>{capacity}</span>
+        {canOpenQueue && (
+          <Link href={`/queue/queues/${queue.id}`} className="underline underline-offset-2">
+            {t("waitingCapacityChangeInQueue")}
+          </Link>
+        )}
+      </Property>
+    );
+  }
+  return (
+    <NumberProperty
+      label={label}
+      hint={t("hintWaitingCapacity")}
+      value={capacity}
+      min={0}
+      required
+      onSave={(maxInWaitingArea) => onSave({ maxInWaitingArea })}
+    />
   );
 }
 

@@ -84,14 +84,11 @@ export async function grantLateSubmission(
   actorId: number,
   applicationId: number,
   userId: number,
-  input: { auto_accept: boolean; expires_at: string | null },
+  input: { auto_accept?: boolean; expires_at?: string | null },
 ): Promise<void> {
   await withTransaction(async (client) => {
     await lockSubject(client, actorId, userId);
     await requireApplication(client, applicationId);
-    if (input.expires_at && new Date(input.expires_at) <= new Date()) {
-      throw new BadRequestError("The expiry date must be in the future", { code: "expiry_past" });
-    }
     const { rows: responses } = await client.query<{ status: string }>(
       `SELECT status FROM application_responses
         WHERE application_id = $1 AND user_id = $2 FOR UPDATE`,
@@ -102,18 +99,28 @@ export async function grantLateSubmission(
         code: "already_submitted",
       });
     }
-    const { rows: before } = await client.query(
+    const { rows: before } = await client.query<{ auto_accept: boolean; expires_at: Date | null }>(
       `SELECT auto_accept, expires_at FROM application_late_grants
-        WHERE application_id = $1 AND user_id = $2`,
+        WHERE application_id = $1 AND user_id = $2 FOR UPDATE`,
       [applicationId, userId],
     );
+    const terms = {
+      auto_accept: input.auto_accept ?? before[0]?.auto_accept ?? false,
+      expires_at:
+        input.expires_at === undefined
+          ? (before[0]?.expires_at?.toISOString() ?? null)
+          : input.expires_at,
+    };
+    if (terms.expires_at && new Date(terms.expires_at) <= new Date()) {
+      throw new BadRequestError("The expiry date must be in the future", { code: "expiry_past" });
+    }
     await client.query(
       `INSERT INTO application_late_grants
          (application_id, user_id, auto_accept, expires_at, created_by)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (application_id, user_id)
        DO UPDATE SET auto_accept = $3, expires_at = $4, created_by = $5`,
-      [applicationId, userId, input.auto_accept, input.expires_at, actorId],
+      [applicationId, userId, terms.auto_accept, terms.expires_at, actorId],
     );
     await audit(client, {
       actorId,
@@ -121,7 +128,7 @@ export async function grantLateSubmission(
       entityId: `${applicationId}:${userId}`,
       action: "granted",
       before: before[0],
-      after: { applicationId, userId, ...input },
+      after: { applicationId, userId, ...terms },
     });
   });
 }

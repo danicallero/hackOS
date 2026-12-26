@@ -47,7 +47,6 @@ export const createRoomBody = z
 
 export const updateRoomBody = z.object({
   ...roomTexts,
-  status: z.enum(["active", "paused"]).optional(),
   enterpriseId: roomEnterprise,
 });
 
@@ -70,11 +69,14 @@ export const mergeQueueGroupsBody = z.object({
   challengeIds: z.array(positiveInt).min(2),
   displayName: z.string().min(1).max(120),
 });
+/** H46. Not coerced: a null must never become 0, which stops the calls. */
+const waitingCapacity = z.number().int().min(0);
+
 export const updateQueueGroupBody = z
   .object({
     displayName: z.string().min(1).max(120).optional(),
     criteria: questionnaireSchema.optional(),
-    maxInWaitingArea: z.coerce.number().int().min(1).nullable().optional(),
+    maxInWaitingArea: waitingCapacity.optional(),
   })
   .refine(
     (body) =>
@@ -91,7 +93,8 @@ export const queueGroupRoomsBody = z.object({
 });
 
 export const roomQueueStateBody = z.object({
-  maxInWaitingArea: z.coerce.number().int().min(1).optional(),
+  /** null: the queue's value. */
+  maxInWaitingArea: waitingCapacity.nullable(),
 });
 
 export const queueSettingsBody = z.object({
@@ -99,7 +102,6 @@ export const queueSettingsBody = z.object({
   scheduleStartAt: z.coerce.date().optional().nullable(),
   scheduleEndAt: z.coerce.date().optional().nullable(),
   preCallNotificationEtaMinutes: z.coerce.number().int().min(0).max(240).optional(),
-  requeuePromptDefault: z.enum(["top", "bottom", "ask"]).optional(),
   // H34, #203
   calledTooLongThresholdMinutes: z.coerce.number().int().min(1).max(240).optional(),
 });

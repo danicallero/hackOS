@@ -324,24 +324,23 @@ async function seedEnterprises(): Promise<void> {
   const companies = SPONSOR_COMPANIES.map((company, i) => ({
     ...company,
     priority: i + 1,
-    directorId: sponsorUsers.rows[i % sponsorUsers.rows.length].id as number,
+    representativeId: sponsorUsers.rows[i % sponsorUsers.rows.length].id as number,
   }));
   const enterprises = await client.query<{ id: number; name: string }>(
-    `INSERT INTO enterprises (name, website, priority, director_id)
-     SELECT * FROM unnest($1::text[], $2::text[], $3::int[], $4::int[])
+    `INSERT INTO enterprises (name, website, priority)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::int[])
      ON CONFLICT (event_key, name) DO UPDATE SET priority = EXCLUDED.priority, website = EXCLUDED.website
      RETURNING id, name`,
     [
       companies.map((c) => c.name),
       companies.map((c) => c.website),
       companies.map((c) => c.priority),
-      companies.map((c) => c.directorId),
     ],
   );
   const enterpriseIds = new Map(enterprises.rows.map((row) => [row.name, row.id]));
   const links = companies.map((c) => ({
     enterpriseId: enterpriseIds.get(c.name) as number,
-    userId: c.directorId,
+    userId: c.representativeId,
   }));
   const linked = await client.query(
     `INSERT INTO sponsors (enterprise_id, user_id)
@@ -495,7 +494,10 @@ async function ensureCurrentApplicationFormVersion(
 }
 
 async function seedApplications(): Promise<void> {
-  const participantRoleId = await ensureRole("Participant", []);
+  const seeded = await client.query<{ id: number }>(
+    `SELECT id FROM roles WHERE seed_key = 'participant' AND deleted_at IS NULL`,
+  );
+  const participantRoleId = seeded.rows[0]?.id ?? (await ensureRole("Hacker", []));
   const existing = await client.query(
     `SELECT a.id, a.name, a.template FROM applications a
      JOIN application_grants_roles agr ON agr.application_id = a.id
@@ -659,8 +661,8 @@ async function seedProjects(): Promise<void> {
   const missingRooms = roomNames.filter((name) => !roomIdByName.has(name));
   if (missingRooms.length > 0) {
     const created = await client.query<{ id: number; name: string }>(
-      `INSERT INTO rooms (name, location, status)
-       SELECT name, 'CITIC Building, Ground Floor', 'active' FROM unnest($1::text[]) AS t(name)
+      `INSERT INTO rooms (name, location)
+       SELECT name, 'CITIC Building, Ground Floor' FROM unnest($1::text[]) AS t(name)
        RETURNING id, name`,
       [missingRooms],
     );

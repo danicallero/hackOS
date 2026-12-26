@@ -1404,7 +1404,6 @@ describe("H8 default seeded role set", () => {
       "Event Director": eventDirectorCaps,
       Organizer: [
         CAPABILITIES.USERS_READ,
-        CAPABILITIES.APPLICATIONS_REVIEW,
         CAPABILITIES.PROJECTS_READ,
         CAPABILITIES.ACCREDIT_SCAN,
         CAPABILITIES.PRESENCE_SCAN,
@@ -1413,20 +1412,33 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.HELPDESK_OFFER,
         CAPABILITIES.HELPDESK_COVERAGE,
       ],
-      "Day Staff": [
+      Volunteer: [
         CAPABILITIES.ACCREDIT_SCAN,
         CAPABILITIES.PRESENCE_SCAN,
         CAPABILITIES.ACTIVITY_SCAN,
-        CAPABILITIES.LOGISTICS_STATS,
         CAPABILITIES.HELPDESK_OFFER,
       ],
-      "Applications Team": [CAPABILITIES.APPLICATIONS_MANAGE, CAPABILITIES.APPLICATIONS_REVIEW],
+      "Applications Team": [CAPABILITIES.APPLICATIONS_REVIEW],
       "Applications Lead": [
+        CAPABILITIES.APPLICATIONS_MANAGE,
+        CAPABILITIES.APPLICATIONS_REVIEW,
         CAPABILITIES.APPLICATIONS_DECIDE,
         CAPABILITIES.APPLICATIONS_EDIT_RESPONSE,
-        CAPABILITIES.STATISTICS_MANAGE,
       ],
-      "Operations Team": [
+      "Judging Team": [
+        CAPABILITIES.PROJECTS_READ,
+        CAPABILITIES.QUEUE_OPERATE,
+        CAPABILITIES.JUDGE_PANEL,
+      ],
+      "Judging Coordinator": [
+        CAPABILITIES.PROJECTS_READ,
+        CAPABILITIES.PROJECTS_EDIT,
+        CAPABILITIES.QUEUE_OPERATE,
+        CAPABILITIES.QUEUE_ADMIN,
+        CAPABILITIES.JUDGE_PANEL,
+        CAPABILITIES.JUDGING_EXPORT,
+      ],
+      "Logistics Team": [
         CAPABILITIES.ACCREDIT_SCAN,
         CAPABILITIES.PRESENCE_SCAN,
         CAPABILITIES.ACTIVITY_SCAN,
@@ -1438,32 +1450,16 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.PRESENCE_MANAGE,
       ],
       "Hacker Experience": [
-        CAPABILITIES.PROJECTS_READ,
-        CAPABILITIES.ACTIVITY_SCAN,
-        CAPABILITIES.SCHEDULE_MANAGE,
-        CAPABILITIES.TV_CONTROL,
-        CAPABILITIES.CHALLENGES_MANAGE,
-      ],
-      "Sponsors Team": [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE],
-      "Judging Team": [
-        CAPABILITIES.PROJECTS_READ,
-        CAPABILITIES.PROJECTS_EDIT,
-        CAPABILITIES.QUEUE_OPERATE,
-        CAPABILITIES.JUDGE_PANEL,
-      ],
-      "Judging Coordinator": [CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.JUDGING_EXPORT],
-      "Media / Comms": [
         CAPABILITIES.SCHEDULE_MANAGE,
         CAPABILITIES.ANNOUNCEMENTS_MANAGE,
         CAPABILITIES.TV_CONTROL,
+        CAPABILITIES.HELPDESK_COVERAGE,
+        CAPABILITIES.HELPDESK_MANAGE,
       ],
-      "Technical Team": [
-        CAPABILITIES.USERS_READ,
-        CAPABILITIES.USERS_WRITE,
-        CAPABILITIES.AUDIT_READ,
-      ],
+      "Sponsors Team": [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE],
       Mentor: [CAPABILITIES.HELPDESK_OFFER],
-      Participant: [CAPABILITIES.QUEUE_STATUS, CAPABILITIES.HELPDESK_REQUEST],
+      Sponsor: [CAPABILITIES.HELPDESK_OFFER],
+      Hacker: [CAPABILITIES.QUEUE_STATUS, CAPABILITIES.HELPDESK_REQUEST],
     };
     for (const [name, caps] of Object.entries(expected)) {
       const { rows: roleRows } = await pool.query(
@@ -1483,20 +1479,18 @@ describe("H8 default seeded role set", () => {
     }
   });
 
-  it("marks only the public-facing default roles is_visible: Organizer/Day Staff/Mentor/Sponsor/Participant true, the ten internal functional/team roles false", async () => {
+  it("marks only the public-facing default roles is_visible: Organizer/Volunteer/Mentor/Sponsor/Hacker true, the eight internal functional/team roles false", async () => {
     const pool = await seededRoles();
-    const visible = ["Organizer", "Day Staff", "Mentor", "Sponsor", "Participant"];
+    const visible = ["Organizer", "Volunteer", "Mentor", "Sponsor", "Hacker"];
     const notVisible = [
       "Event Director",
       "Judging Coordinator",
       "Applications Lead",
       "Judging Team",
       "Applications Team",
-      "Operations Team",
+      "Logistics Team",
       "Hacker Experience",
       "Sponsors Team",
-      "Media / Comms",
-      "Technical Team",
     ];
     const { rows } = await pool.query(
       `SELECT name, is_visible FROM roles WHERE name = ANY($1::text[])`,
@@ -1535,7 +1529,7 @@ describe("H8 default seeded role set", () => {
     }
     // The shared holders are deliberate composable-role design.
     expect([...byRole.keys()].sort()).toEqual(
-      ["Applications Lead", "Event Director", "Media / Comms"].sort(),
+      ["Applications Lead", "Event Director", "Hacker Experience"].sort(),
     );
     expect(byRole.get("Event Director")?.sort()).toEqual(
       [
@@ -1546,7 +1540,7 @@ describe("H8 default seeded role set", () => {
       ].sort(),
     );
     expect(byRole.get("Applications Lead")).toEqual([CAPABILITIES.APPLICATIONS_DECIDE]);
-    expect(byRole.get("Media / Comms")).toEqual([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
+    expect(byRole.get("Hacker Experience")).toEqual([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
 
     const { rows: overrideHolders } = await pool.query(
       `SELECT r.name FROM role_capabilities rc
@@ -1600,18 +1594,16 @@ describe("H8 default seeded role set", () => {
       [
         "Event Director",
         "Organizer",
-        "Day Staff",
+        "Volunteer",
         "Applications Team",
         "Applications Lead",
-        "Operations Team",
+        "Logistics Team",
         "Hacker Experience",
         "Sponsors Team",
         "Judging Team",
         "Judging Coordinator",
-        "Media / Comms",
-        "Technical Team",
         "Mentor",
-        "Participant",
+        "Hacker",
         "Sponsor",
       ].sort(),
     );
@@ -1629,9 +1621,29 @@ describe("H8 default seeded role set", () => {
       CAPABILITIES.HELPDESK_OFFER,
     ]);
     const { rows: dayStaffRows } = await pool.query(
-      `SELECT position FROM roles WHERE name = 'Day Staff'`,
+      `SELECT position FROM roles WHERE name = 'Volunteer'`,
     );
     expect(rows[0].position).toBeLessThan(dayStaffRows[0].position);
+  });
+
+  it("lets each lead do everything its team does", async () => {
+    const pool = await seededRoles();
+    const capabilitiesOf = async (seedKey: string) => {
+      const { rows } = await pool.query(
+        `SELECT rc.capability FROM role_capabilities rc JOIN roles r ON r.id = rc.role_id
+          WHERE r.seed_key = $1 AND rc.state = 'allow'`,
+        [seedKey],
+      );
+      return rows.map((r: { capability: string }) => r.capability);
+    };
+    for (const [lead, team] of [
+      ["applications-lead", "applications-team"],
+      ["judging-coordinator", "judging-team"],
+    ] as const) {
+      const teamCapabilities = await capabilitiesOf(team);
+      expect(teamCapabilities).not.toHaveLength(0);
+      expect(await capabilitiesOf(lead)).toEqual(expect.arrayContaining(teamCapabilities));
+    }
   });
 
   it("orders Applications Lead above Applications Team and Judging Coordinator above Judging Team", async () => {
@@ -1689,7 +1701,7 @@ describe("H8 default seeded role set", () => {
       `SELECT rsd.capabilities
          FROM roles r
          JOIN role_seed_defaults rsd ON rsd.role_id = r.id
-        WHERE r.name = 'Participant'`,
+        WHERE r.name = 'Hacker'`,
     );
     expect(participant).toHaveLength(1);
     expect(participant[0].capabilities).toEqual({
@@ -1698,7 +1710,7 @@ describe("H8 default seeded role set", () => {
     });
   });
 
-  it("seeds ten role-assignment-triggered rules that all imply Organizer, and one fires end-to-end", async () => {
+  it("seeds eight role-assignment-triggered rules that all imply Organizer, and one fires end-to-end", async () => {
     const pool = await seededRoles();
     const { rows: organizerRows } = await pool.query(
       `SELECT id FROM roles WHERE name = 'Organizer'`,
@@ -1721,10 +1733,8 @@ describe("H8 default seeded role set", () => {
         "Hacker Experience",
         "Judging Coordinator",
         "Judging Team",
-        "Media / Comms",
-        "Operations Team",
+        "Logistics Team",
         "Sponsors Team",
-        "Technical Team",
       ].sort(),
     );
     for (const row of implicationRows as { action: string; enabled: boolean }[]) {
@@ -1839,6 +1849,7 @@ describe("H8 trash/restore panel scoped to seeded roles", () => {
     });
     expect(created.statusCode).toBe(201);
     expect(created.json().isSeeded).toBe(false);
+    expect(created.json().seedKey).toBeNull();
   });
 });
 
@@ -2223,6 +2234,183 @@ describe("H8 role-grant-rules CRUD API", () => {
   });
 });
 
+describe("H8 giving a role to everyone who has another", () => {
+  async function setUp() {
+    const actor = await highPositionManager();
+    const source = await createRoleAt(20, "from-role-source");
+    const target = await createRoleAt(10, "from-role-target");
+    const [first, second, outsider] = [await createUser(), await createUser(), await createUser()];
+    for (const userId of [first, second]) await assignRole(userId, source);
+    return { actor, source, target, first, second, outsider };
+  }
+
+  async function give(actor: number, roleId: number, payload: object) {
+    const a = await getApp();
+    return a.inject({
+      method: "POST",
+      url: `/api/roles/${roleId}/members-from-role`,
+      headers: asUser(actor),
+      payload,
+    });
+  }
+
+  async function assignTo(actor: number, roleId: number, userId: number) {
+    const a = await getApp();
+    const res = await a.inject({
+      method: "POST",
+      url: `/api/roles/${roleId}/users/${userId}`,
+      headers: asUser(actor),
+    });
+    expect(res.statusCode).toBe(200);
+  }
+
+  async function holds(userId: number, roleId: number) {
+    const { pool } = await import("../../src/db/pool.js");
+    const { rowCount } = await pool.query(
+      `SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`,
+      [userId, roleId],
+    );
+    return rowCount === 1;
+  }
+
+  it("adds only the members missing, with an audit row each and the roles it implies", async () => {
+    const { actor, source, target, first, second, outsider } = await setUp();
+    const implied = await createRoleAt(5, "from-role-implied");
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [implied, target],
+    );
+    await assignRole(first, target);
+
+    const res = await give(actor, target, { sourceRoleId: source });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().added).toBe(1);
+    expect(res.json().role.memberIds).toEqual([first, second].sort((a, b) => a - b));
+    expect(await holds(outsider, target)).toBe(false);
+    expect(await holds(second, implied)).toBe(true);
+    const { rows } = await pool.query(
+      `SELECT actor_id, after FROM audit_log
+        WHERE entity_type = 'role' AND entity_id = $1 AND action = 'assign_user'`,
+      [String(target)],
+    );
+    expect(rows).toEqual([{ actor_id: actor, after: { userId: second, sourceRoleId: source } }]);
+
+    const again = await give(actor, target, { sourceRoleId: source });
+    expect(again.json().added).toBe(0);
+  });
+
+  it("leaves out whoever gets the other role later", async () => {
+    const { actor, source, target, outsider } = await setUp();
+    await give(actor, target, { sourceRoleId: source });
+    await assignTo(actor, source, outsider);
+    expect(await holds(outsider, target)).toBe(false);
+  });
+
+  it("changes nothing when it is refused", async () => {
+    const { actor, source, target, first } = await setUp();
+    const beyond = await createRoleAt(11, "from-role-beyond", [CAPABILITIES.APPLICATIONS_DECIDE]);
+    expect((await give(actor, beyond, { sourceRoleId: source })).statusCode).toBe(403);
+    expect(await holds(first, beyond)).toBe(false);
+    expect((await give(actor, target, { sourceRoleId: target })).statusCode).toBe(400);
+    expect((await give(actor, target, { sourceRoleId: 999_999 })).statusCode).toBe(404);
+    expect((await give(first, target, { sourceRoleId: source })).statusCode).toBe(403);
+  });
+});
+
+describe("H8 a role taken away by hand", () => {
+  async function setUp() {
+    const { pool, withTransaction } = await import("../../src/db/pool.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
+    const actor = await highPositionManager();
+    const roleId = await createRoleAt(10, "taken-away");
+    const [userId, other] = [await createUser(), await createUser()];
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, $2, 'grant')`,
+      [roleId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED],
+    );
+    const link = (id: number) =>
+      withTransaction((client) =>
+        applyRoleGrantRule(client, id, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED),
+      );
+    const change = async (method: "POST" | "DELETE") => {
+      const a = await getApp();
+      const res = await a.inject({
+        method,
+        url: `/api/roles/${roleId}/users/${userId}`,
+        headers: asUser(actor),
+      });
+      expect(res.statusCode).toBe(200);
+    };
+    const holders = async () => {
+      const { rows } = await pool.query<{ user_id: number }>(
+        `SELECT user_id FROM user_roles WHERE role_id = $1 ORDER BY user_id`,
+        [roleId],
+      );
+      return rows.map((row) => row.user_id);
+    };
+    return { pool, actor, roleId, userId, other, link, change, holders };
+  }
+
+  it("is not given back by a rule, and nobody else is affected", async () => {
+    const { userId, other, link, change, holders } = await setUp();
+    await link(userId);
+    expect(await holders()).toEqual([userId]);
+    await change("DELETE");
+    await link(userId);
+    await link(other);
+    expect(await holders()).toEqual([other]);
+  });
+
+  it("is not given back by another role that implies it", async () => {
+    const { pool, actor, roleId, userId, link, change, holders } = await setUp();
+    await link(userId);
+    await change("DELETE");
+    const source = await createRoleAt(9, "taken-away-source");
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [roleId, source],
+    );
+    const a = await getApp();
+    const res = await a.inject({
+      method: "POST",
+      url: `/api/roles/${source}/users/${userId}`,
+      headers: asUser(actor),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(await holders()).toEqual([]);
+  });
+
+  it("comes back when somebody gives it by hand, and rules work again from then on", async () => {
+    const { pool, userId, link, change, holders } = await setUp();
+    await link(userId);
+    await change("DELETE");
+    await change("POST");
+    expect(await holders()).toEqual([userId]);
+    await pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [userId]);
+    await link(userId);
+    expect(await holders()).toEqual([userId]);
+  });
+
+  it("does not count a role that a rule took away", async () => {
+    const { pool, userId, roleId, link, holders } = await setUp();
+    const { withTransaction } = await import("../../src/db/pool.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
+    await link(userId);
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, $2, 'revoke')`,
+      [roleId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_UNLINKED],
+    );
+    await withTransaction((client) =>
+      applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_UNLINKED),
+    );
+    expect(await holders()).toEqual([]);
+    await link(userId);
+    expect(await holders()).toEqual([userId]);
+  });
+});
+
 describe("H8 role-assignment-triggered grant rules", () => {
   it("fires on assignment: assigning the source role also grants the implied role, audited", async () => {
     const a = await getApp();
@@ -2456,6 +2644,43 @@ describe("H8 role-assignment-triggered grant rules", () => {
       [user],
     );
     expect(assignments.rows).toEqual([{ role_id: sourceRole }]);
+  });
+
+  it("takes no company of another edition, and still switches off a rule that has one", async () => {
+    const app = await getApp();
+    const actor = await highPositionManager();
+    const roleId = await createRole([], { name: "old-company-rule-target" });
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('old', 'Old', 'active')`,
+    );
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO enterprises (name, event_key) VALUES ('Old Edition Co', 'old') RETURNING id`,
+    );
+    const enterpriseId = rows[0]?.id;
+    const triggerEvent = TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED;
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/role-grant-rules",
+      headers: asUser(actor),
+      payload: { roleId, action: "grant", enterpriseId, triggerEvent },
+    });
+    expect(create.statusCode).toBe(404);
+
+    const { rows: kept } = await pool.query<{ id: number }>(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action, enabled, enterprise_id)
+       VALUES ($1, $2, 'grant', true, $3) RETURNING id`,
+      [roleId, triggerEvent, enterpriseId],
+    );
+    const off = await app.inject({
+      method: "PATCH",
+      url: `/api/role-grant-rules/${kept[0]?.id}`,
+      headers: asUser(actor),
+      payload: { enabled: false },
+    });
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({ enabled: false, enterpriseId });
   });
 
   it("refuses enterprise scope on a role assignment rule during creation and editing", async () => {

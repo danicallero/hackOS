@@ -158,8 +158,14 @@ export const ERROR_REASONS = {
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
+  /** 409: a shared queue has one waiting room capacity, edited on the queue (H46). */
+  QUEUE_CAPACITY_SHARED: "queue_capacity_shared",
+  /** 409: the room has no queue to hold teams for (H46). */
+  ROOM_WITHOUT_QUEUE: "room_without_queue",
   /** 403: a company cannot change the public content of a visible challenge (H44). */
   CHALLENGE_VISIBLE_LOCKED: "challenge_visible_locked",
+  /** 409: certificates require the challenge, named in `details.certificates` (H44, #1083). */
+  CHALLENGE_REQUIRED_BY_CERTIFICATE: "challenge_required_by_certificate",
   /** 413: an upload is over its limit, given in `details.maxMb` (H12, H16, H28, H44). */
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
@@ -210,8 +216,11 @@ export function errorDetailsReason(details: unknown): string | null {
 }
 
 export function errorDetailsValues(details: unknown): Record<string, string> {
-  const maxMb = (details as { maxMb?: unknown } | null | undefined)?.maxMb;
-  return typeof maxMb === "number" ? { maxMb: String(maxMb) } : {};
+  const { maxMb, certificates } = (details ?? {}) as { maxMb?: unknown; certificates?: unknown };
+  return {
+    ...(typeof maxMb === "number" ? { maxMb: String(maxMb) } : {}),
+    ...(typeof certificates === "string" ? { certificates } : {}),
+  };
 }
 
 /**

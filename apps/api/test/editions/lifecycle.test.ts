@@ -64,7 +64,7 @@ async function seedLiveEdition(key: string) {
     [key],
   );
   const room = await pool.query(
-    "INSERT INTO rooms (name, status, event_key) VALUES ('R1', 'active', $1) RETURNING id",
+    "INSERT INTO rooms (name, event_key) VALUES ('R1', $1) RETURNING id",
     [key],
   );
   await pool.query("INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, false)", [

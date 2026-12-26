@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -33,6 +34,8 @@ import {
 import { listManageableQueueGroups } from "./group-merge.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { scheduleTopUp } from "./pump.js";
+import { roomStates } from "./reads.js";
+import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf, roomTextValues } from "./room-texts.js";
 import {
   assignRoomEnterpriseBody,
@@ -46,6 +49,7 @@ import {
 } from "./schemas.js";
 import { enqueueChallenge, pauseRoom, resumeRoom } from "./service.js";
 import { saveQueueSettings } from "./settings.js";
+import { roomWaitingCapacity, setRoomWaitingCapacity } from "./waiting-capacity.js";
 
 type QueueTopologySnapshot = {
   queueGroupIds: number[];
@@ -105,7 +109,7 @@ async function lockRoomAndServingQueues(client: PoolClient, userId: number, room
     );
   }
   const { rows } = await client.query(
-    `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+    `SELECT ${ROOM_COLUMNS_SQL} FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
     [roomId],
   );
   if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
@@ -369,7 +373,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const { room, move } = await withTransaction(async (client) => {
         const { rows } = await client.query(
           `INSERT INTO rooms (name, name_i18n, location, location_i18n)
-           VALUES ($1, $2, $3, $4) RETURNING *`,
+           VALUES ($1, $2, $3, $4) RETURNING ${ROOM_COLUMNS_SQL}`,
           roomTextValues(req.body),
         );
         // A room auto-fills only after a judge or operator resumes it.
@@ -419,13 +423,11 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const roomIds = await accessibleRoomIds(req);
       if (roomIds === null) {
         const { rows } = await pool.query(
-          `SELECT rooms.*, re.enterprise_id, e.name AS enterprise_name,
+          `SELECT ${ROOM_COLUMNS_SQL}, re.enterprise_id, e.name AS enterprise_name,
                   (SELECT string_agg(qg.display_name, ', ' ORDER BY qg.display_name)
                      FROM room_queue_groups rqg JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-                    WHERE rqg.room_id = rooms.id) AS queue_name,
-                  CASE WHEN rqs.is_paused THEN 'paused' ELSE 'active' END AS status
+                    WHERE rqg.room_id = rooms.id) AS queue_name
              FROM rooms
-             LEFT JOIN room_queue_state rqs ON rqs.room_id = rooms.id
              LEFT JOIN room_enterprises re ON re.room_id = rooms.id
              LEFT JOIN enterprises e ON e.id = re.enterprise_id
             WHERE rooms.event_key = current_edition()
@@ -435,13 +437,11 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       }
 
       const { rows } = await pool.query(
-        `SELECT rooms.*, re.enterprise_id, e.name AS enterprise_name,
+        `SELECT ${ROOM_COLUMNS_SQL}, re.enterprise_id, e.name AS enterprise_name,
                 (SELECT string_agg(qg.display_name, ', ' ORDER BY qg.display_name)
                    FROM room_queue_groups rqg JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-                  WHERE rqg.room_id = rooms.id) AS queue_name,
-                CASE WHEN rqs.is_paused THEN 'paused' ELSE 'active' END AS status
+                  WHERE rqg.room_id = rooms.id) AS queue_name
            FROM rooms
-           LEFT JOIN room_queue_state rqs ON rqs.room_id = rooms.id
            LEFT JOIN room_enterprises re ON re.room_id = rooms.id
            LEFT JOIN enterprises e ON e.id = re.enterprise_id
           WHERE rooms.id = ANY($1) AND rooms.event_key = current_edition()
@@ -474,14 +474,13 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const room = (
-        await pool.query(`SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition()`, [
-          req.params.roomId,
-        ])
+        await pool.query(
+          `SELECT ${ROOM_COLUMNS_SQL} FROM rooms WHERE id = $1 AND event_key = current_edition()`,
+          [req.params.roomId],
+        )
       ).rows[0];
       if (!room) throw new NotFoundError("Room not found");
-      const state = (
-        await pool.query(`SELECT * FROM room_queue_state WHERE room_id = $1`, [req.params.roomId])
-      ).rows[0];
+      const state = (await roomStates([req.params.roomId])).get(req.params.roomId);
       return { ...room, queueState: state };
     },
   );
@@ -496,7 +495,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: updateRoomBody,
         summary: "Update a judging room",
         description:
-          "Updates the room's name and optional location (one text, or one per language in `nameI18n` and `locationI18n`), the enterprise it belongs to, or the legacy status field. Everything is saved in one transaction or not at all. Changing `enterpriseId` works as `POST` and `DELETE /api/queue/rooms/:roomId/enterprise` do: the room stops serving its queue, and serves the new enterprise's only queue when it has exactly one. Sending the current enterprise changes nothing. The numeric room id remains unchanged.",
+          "Updates the room's name and optional location (one text, or one per language in `nameI18n` and `locationI18n`) or the enterprise it belongs to. Pausing and resuming have their own routes. Everything is saved in one transaction or not at all. Changing `enterpriseId` works as `POST` and `DELETE /api/queue/rooms/:roomId/enterprise` do: the room stops serving its queue, and serves the new enterprise's only queue when it has exactly one. Sending the current enterprise changes nothing. The numeric room id remains unchanged.",
       },
     },
     async (req) => {
@@ -524,17 +523,17 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         if (!existing) throw new NotFoundError("Room not found");
         await assertFixtureQueueScope(client, userId, "room", roomId);
         const { rows } = await client.query(
-          `UPDATE rooms SET name = $1, name_i18n = $2, location = $3, location_i18n = $4, status = $5
-            WHERE id = $6 RETURNING *`,
-          [...roomTextValues(fields, existing), fields.status ?? existing.status, roomId],
+          `UPDATE rooms SET name = $1, name_i18n = $2, location = $3, location_i18n = $4
+            WHERE id = $5 RETURNING ${ROOM_COLUMNS_SQL}`,
+          [...roomTextValues(fields, existing), roomId],
         );
         await audit(client, {
           actorId: userId,
           entityType: "room",
           entityId: roomId,
           action: "update",
-          before: { ...roomTextsOf(existing), status: existing.status },
-          after: { ...roomTextsOf(rows[0]), status: rows[0].status },
+          before: roomTextsOf(existing),
+          after: roomTextsOf(rows[0]),
           ...auditRequest(req),
         });
         return { room: rows[0], move };
@@ -693,44 +692,43 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: roomQueueStateBody,
         summary: "Update room waiting quota",
         description:
-          "Sets how many called teams this room holds in its waiting area. Judging pace is the track target, set on the track (H29/H53).",
+          "Sets how many called teams wait at this room's door. When several rooms serve its queue the value is only this room's, and `null` returns it to the queue's; a queue with a single room has one value, so it changes the queue's. Moving the room to another queue clears its own value. Refused with 409 while the room serves no queue. Judging pace is the track target, set on the track (H29, H46, H53).",
       },
     },
     async (req) => {
       const userId = actor(req.userId);
-      return withTransaction(async (client) => {
-        const room = (
-          await client.query(
-            `SELECT id FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [req.params.roomId],
-          )
-        ).rows[0];
-        if (!room) throw new NotFoundError("Room not found");
-        await assertFixtureQueueScope(client, userId, "room", req.params.roomId);
-        const existing = (
-          await client.query(`SELECT * FROM room_queue_state WHERE room_id = $1 FOR UPDATE`, [
-            req.params.roomId,
-          ])
-        ).rows[0];
-        if (!existing) throw new NotFoundError("Room not found");
-        const { rows } = await client.query(
-          `UPDATE room_queue_state
-              SET max_in_waiting_area = $1
-            WHERE room_id = $2
-            RETURNING *`,
-          [req.body.maxInWaitingArea ?? existing.max_in_waiting_area, req.params.roomId],
-        );
+      const { roomId } = req.params;
+      const after = await withTransaction(async (client) => {
+        await lockRoomAndServingQueues(client, userId, roomId);
+        const before = await roomWaitingCapacity(client, roomId);
+        if (!before) {
+          throw new ConflictError("The room serves no queue", {
+            roomId,
+            code: ERROR_REASONS.ROOM_WITHOUT_QUEUE,
+          });
+        }
+        const { queue_group_id: queueGroupId } = before;
+        await setRoomWaitingCapacity(client, { roomId, queueGroupId }, req.body.maxInWaitingArea);
+        const after = await roomWaitingCapacity(client, roomId);
         await audit(client, {
           actorId: userId,
           entityType: "room",
-          entityId: req.params.roomId,
+          entityId: roomId,
           action: "queue_state",
-          before: existing,
-          after: rows[0],
+          before,
+          after,
           source: "admin",
         });
-        return rows[0];
+        return { ...before, ...after };
       });
+      await broadcastQueueEvent(
+        pool,
+        "queueGroup",
+        after.queue_group_id,
+        EVENTS.QUEUE_ROOM_CHANGED,
+        { queueGroupId: after.queue_group_id },
+      );
+      return after;
     },
   );
 

@@ -7,8 +7,10 @@ import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { queuePositionsSql } from "./positions.js";
+import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf } from "./room-texts.js";
 import type { QueueEntryRow } from "./types.js";
+import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
 const QUEUE_ENTRY_SELECT = `qe.*, r.name AS repo_name, r.description AS repo_description,
  r.github_url AS repo_github_url,r.demo_url AS repo_demo_url,
@@ -266,23 +268,17 @@ function groupBy<Row, Value>(rows: Row[], key: (row: Row) => unknown, value: (ro
   return byKey;
 }
 
-async function roomStates(roomIds: number[]) {
+export async function roomStates(roomIds: number[]) {
   const { rows } = await pool.query(
-    `SELECT rqs.*,
-            COALESCE(qg.max_in_waiting_area, rqs.max_in_waiting_area)::int
-              AS effective_max_in_waiting_area
+    `SELECT rqs.room_id, rqs.is_paused, rqs.updated_at,
+            ${ROOM_WAITING_CAPACITY_SQL} AS max_in_waiting_area
        FROM room_queue_state rqs
        LEFT JOIN room_queue_groups rqg ON rqg.room_id = rqs.room_id
        LEFT JOIN queue_groups qg ON qg.id = rqg.queue_group_id
       WHERE rqs.room_id = ANY($1::int[])`,
     [roomIds],
   );
-  return new Map<number, Record<string, unknown>>(
-    rows.map(({ effective_max_in_waiting_area, ...row }) => [
-      Number(row.room_id),
-      { ...row, max_in_waiting_area: effective_max_in_waiting_area },
-    ]),
-  );
+  return new Map<number, Record<string, unknown>>(rows.map((row) => [Number(row.room_id), row]));
 }
 
 async function activeEntryByRoom(roomIds: number[]) {
@@ -340,7 +336,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
   const ids = [...new Set(roomIds)];
   if (ids.length === 0) return [];
   const { rows: roomRows } = await pool.query(
-    `SELECT * FROM rooms WHERE id = ANY($1::int[]) AND event_key = current_edition()`,
+    `SELECT ${ROOM_COLUMNS_SQL} FROM rooms WHERE id = ANY($1::int[]) AND event_key = current_edition()`,
     [ids],
   );
   const roomById = new Map<number, Record<string, unknown>>(
@@ -486,9 +482,10 @@ async function crossRoomSkipReasons(
 /** H46 */
 export async function roomAssignments(roomId: number) {
   const room = (
-    await pool.query(`SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition()`, [
-      roomId,
-    ])
+    await pool.query(
+      `SELECT ${ROOM_COLUMNS_SQL} FROM rooms WHERE id = $1 AND event_key = current_edition()`,
+      [roomId],
+    )
   ).rows[0];
   if (!room) throw new NotFoundError("Room not found", { roomId });
 

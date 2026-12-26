@@ -277,8 +277,8 @@ is an explicit action. A new empty participant draft still starts in the editor.
 Returning to reading waits for answer persistence. An incomplete staff record
 shows its missing/invalid questions alongside the normal overview.
 
-Participant read/edit flags honor organizer locks and approved reopening after
-the normal deadline. A submitted team's working changes remain private until
+A project that staff returned to its team stays editable after the normal
+deadline. A submitted team's working changes remain private until
 resubmission; the workspace says when changes are not yet submitted and offers
 Update submission. Staff corrections instead append a new authoritative admin
 version. Previous participant and administrative snapshots are never rewritten.

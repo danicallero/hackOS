@@ -4,7 +4,7 @@ The worker subsystem has two execution patterns. Repeatable BullMQ ticks drain
 durable Postgres tables (the notification outbox, due confirmations, scheduled
 reveals, and room queues). Event-driven BullMQ jobs carry an explicit payload
 for work that starts in a request, such as account-removal retries, data-subject
-requests, meal-scan batches, wallet sync, and participant queue invalidations.
+requests, wallet sync, and participant queue invalidations.
 The API still handles batch decisions and DNI sync synchronously. Each path owns
 its idempotency and retry policy; BullMQ is the dispatcher, not the durable
 source of truth for database state.
@@ -69,7 +69,6 @@ best-effort and rely on that source record or a later domain sync.
 | --- | --- | --- |
 | `account-removal-retries` | `account-removal/preparation.ts` → `account-removal/worker.ts` | queues provider/storage cleanup retries and processes H54 finalization; the pending account row remains the operator recovery record |
 | `data-subject-requests` | `exports/requests.service.ts` | builds an export or executes an administrator-requested removal for one DSR row |
-| `logistics.meal-scans` | `logistics/offline-meals.ts` | processes one persisted offline meal-scan batch, keyed by `(device_id, client_scan_id)` |
 | `logistics.wallet-sync` | `wallet/wallet-sync.ts` | sends Apple push updates, refreshes Google event classes, or expires Google objects; completes fan-out before surfacing failures, with five attempts and exponential backoff starting at 5 s |
 | `queue-participant-invalidations` | `queue/notify.ts` | debounced H38 read-model refresh fan-out by current queue group; topology changes carry old/new memberships and called/pre-call notifications remain immediate |
 
@@ -163,7 +162,7 @@ the dead-letter queue.
   `callNextForRoom` owns its own `withTransaction` and row/advisory locks; a
   later slot can therefore refill independently if an earlier call loses a
   race. `pumpTick` selects only rooms that can actually take a call (below
-  `max_in_waiting_area` with a waiting team in the queue they serve) in one
+  their waiting room capacity with a waiting team in the queue they serve) in one
   query, so full or idle rooms no longer cost a transaction every tick.
   Pre-call discovery is also deliberately outside a transaction;
   `claimPreCallsForGroup` then opens ONE transaction per queue group that has a

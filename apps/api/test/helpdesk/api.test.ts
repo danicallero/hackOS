@@ -228,7 +228,10 @@ describe("H61 helper profile", () => {
   });
 
   it("lets accepted mentors prepare before confirmation and refuses everyone else", async () => {
-    const mentorRole = await createRole([CAPABILITIES.HELPDESK_OFFER], { name: "Mentor" });
+    const mentorRole = await createRole([CAPABILITIES.HELPDESK_OFFER], {
+      name: "Helpers",
+      seedKey: "mentor",
+    });
     const { rows: app1 } = await pool.query(
       `INSERT INTO applications (name, template) VALUES ('Mentors', '{}'::jsonb) RETURNING id`,
     );
@@ -1058,6 +1061,30 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(off.json().challengeIds).toEqual([]);
     const all = await call("GET", "/api/helpdesk/inbox?scope=open", limited);
     expect(all.json().requests).toHaveLength(2);
+  });
+
+  it("keeps the challenge and sponsor preference an edit leaves out (#2037)", async () => {
+    const t = await topic("Keep1");
+    const c = await challenge(await enterprise());
+    const p = await createUserWithCapabilities(participantCaps);
+    const edit = (payload: object) =>
+      call("PATCH", `/api/helpdesk/requests/${r.id}`, p, { ...base, ...payload });
+    const base = { description: "x", location: "y", topicIds: [t], other: false };
+    const r = (await ask(p, { ...base, challengeId: c, preferSponsor: true })).json();
+    expect((await edit({})).json()).toMatchObject({
+      challenge: { id: c },
+      preferSponsor: true,
+    });
+    expect((await edit({ preferSponsor: false })).json()).toMatchObject({
+      challenge: { id: c },
+      preferSponsor: false,
+    });
+    expect((await edit({ preferSponsor: true })).statusCode).toBe(200);
+    expect((await edit({ challengeId: null })).json()).toMatchObject({
+      challenge: null,
+      preferSponsor: false,
+    });
+    expect((await edit({ preferSponsor: true })).statusCode).toBe(400);
   });
 
   it("routes only to sponsors with preferSponsor, else normally", async () => {

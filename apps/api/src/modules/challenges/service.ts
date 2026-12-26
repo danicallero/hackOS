@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { EVENTS } from "@hackos/shared/events";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -16,14 +17,21 @@ import { translationsOf } from "../../lib/translations.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { notifyMany } from "../notifications/service.js";
 import { announceQueueOutcomes, enrollReposInMandatoryChallenges } from "../projects/service.js";
+import { broadcastQueueEvent } from "../queue/broadcast.js";
 import {
   challengePanelLocked,
   evaluationStarted,
   lockEvaluationEntriesForChallenges,
   lockEvaluationEntriesForGroup,
 } from "../queue/evaluation-lock.js";
+import { challengeQueueGroupId } from "../queue/groups.js";
+import {
+  DEFAULT_WAITING_CAPACITY,
+  QUEUE_WAITING_CAPACITY_SQL,
+  setQueueWaitingCapacity,
+} from "../queue/waiting-capacity.js";
 import type { ChallengeAccess } from "./access.js";
-import { type ChallengePatch, restorePatch } from "./restore.js";
+import { type ChallengePatch, type ChallengeQueue, restorePatch } from "./restore.js";
 import {
   CHALLENGE_GENERAL_FIELDS,
   type ChallengeAlertBody,
@@ -60,22 +68,41 @@ function snapshotOf(row: Record<string, unknown>) {
   };
 }
 
-const DEFAULT_WAITING_AREA_CAP = 2;
+/** The capacity of the waiting room is the queue's (H46). */
+const editableColumns = (challenge: string) =>
+  `${[
+    "id",
+    "title",
+    "title_i18n",
+    "description",
+    "description_i18n",
+    "criteria",
+    "criteria_i18n",
+    "prizes",
+    "observations",
+    "judging_panel_criteria",
+    "target_seconds_per_team",
+    "mandatory",
+    "visibility",
+    "available_from",
+    "created_at",
+    "updated_at",
+  ]
+    .map((column) => `${challenge}.${column}`)
+    .join(", ")},
+  (SELECT ${QUEUE_WAITING_CAPACITY_SQL}
+     FROM queue_group_challenges qgc
+     JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+    WHERE qgc.challenge_id = ${challenge}.id) AS max_in_waiting_area,
+  (SELECT jsonb_build_object('id', qg.id, 'name', qg.display_name, 'shared',
+            (SELECT count(*) > 1 FROM queue_group_challenges member
+              WHERE member.queue_group_id = qg.id))
+     FROM queue_group_challenges qgc
+     JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+    WHERE qgc.challenge_id = ${challenge}.id) AS queue`;
 
-const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
-  criteria_i18n, prizes, observations, judging_panel_criteria,
-  target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from,
-  created_at, updated_at`;
-
-const EDITABLE_COLUMNS_FROM_CHALLENGE = `c.id, c.title, c.title_i18n, c.description,
-  c.description_i18n, c.criteria, c.criteria_i18n, c.prizes,
-  c.observations, c.judging_panel_criteria,
-  c.target_seconds_per_team, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
-  c.created_at, c.updated_at`;
-
-const CREATE_RETURNING_COLUMNS = `id, author, title, title_i18n, description, description_i18n,
-  criteria, criteria_i18n, prizes, observations, judging_panel_criteria,
-  target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
+const EDITABLE_COLUMNS = editableColumns("challenges");
+const EDITABLE_COLUMNS_FROM_CHALLENGE = editableColumns("c");
 
 function challengeReadModel(row: Record<string, unknown>) {
   return {
@@ -99,6 +126,12 @@ export async function judgingStartsAt(): Promise<Date | null> {
  * until commit.
  */
 async function lockPanel(db: Queryable, challengeId: number): Promise<void> {
+  const queueGroupId = await lockQueue(db, challengeId);
+  if (queueGroupId !== null) await lockEvaluationEntriesForGroup(db, queueGroupId);
+  else await lockEvaluationEntriesForChallenges(db, [challengeId]);
+}
+
+async function lockQueue(db: Queryable, challengeId: number): Promise<number | null> {
   const { rows } = await db.query<{ id: number }>(
     `SELECT qg.id
        FROM queue_group_challenges qgc
@@ -107,8 +140,7 @@ async function lockPanel(db: Queryable, challengeId: number): Promise<void> {
       FOR UPDATE OF qg`,
     [challengeId],
   );
-  if (rows[0]) await lockEvaluationEntriesForGroup(db, Number(rows[0].id));
-  else await lockEvaluationEntriesForChallenges(db, [challengeId]);
+  return rows[0] ? Number(rows[0].id) : null;
 }
 
 /** Only meaningful after `lockPanel` in the same transaction. */
@@ -314,7 +346,6 @@ function newChallengeValues(input: CreateChallengeBody) {
     optional(input.prizes),
     optional(input.judgingPanelCriteria),
     input.targetSeconds ?? null,
-    input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
     input.mandatory ?? false,
     input.availableFrom ?? null,
     input.observations ?? "",
@@ -343,15 +374,15 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
     const fixtureMarker = await isSyntheticOperator(client, actorId);
     const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
     const { title, titleI18n } = await newChallengeTitle(client, input);
-    const { rows } = await client.query(
+    const { rows: inserted } = await client.query<{ id: number }>(
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
-          prizes, judging_panel_criteria, target_seconds_per_team, max_in_waiting_area,
+          prizes, judging_panel_criteria, target_seconds_per_team,
           mandatory, visibility, available_from, observations,
           is_test_account)
-       VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11,
-               $12, 'hidden', $13, $14, $15)
-       RETURNING ${CREATE_RETURNING_COLUMNS}`,
+       VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10,
+               $11, 'hidden', $12, $13, $14)
+       RETURNING id`,
       [
         authorId,
         title,
@@ -359,6 +390,16 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
         ...newChallengeValues(input),
         fixtureMarker,
       ],
+    );
+    const challengeId = Number(inserted[0]?.id);
+    if (input.maxInWaitingArea != null) {
+      const queueGroupId = await challengeQueueGroupId(client, challengeId);
+      if (queueGroupId === null) throw new Error("The new challenge has no queue");
+      await setQueueWaitingCapacity(client, queueGroupId, input.maxInWaitingArea);
+    }
+    const { rows } = await client.query(
+      `SELECT author, ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1`,
+      [challengeId],
     );
     const created = rows[0];
 
@@ -577,15 +618,10 @@ function criteriaColumns(patch: ChallengePatch): Column[] {
   return patch.criteria === undefined ? [] : [["criteria", patch.criteria]];
 }
 
-function challengeColumns(
-  patch: ChallengePatch,
-  before: { title: string },
-  waitingAreaCap: number | undefined,
-): Column[] {
+function challengeColumns(patch: ChallengePatch, before: { title: string }): Column[] {
   const plain: Column[] = [
     ["observations", patch.observations],
     ["target_seconds_per_team", patch.targetSeconds],
-    ["max_in_waiting_area", waitingAreaCap],
     ["mandatory", patch.mandatory],
     ["visibility", patch.visibility],
     ["available_from", patch.availableFrom ?? null],
@@ -607,18 +643,22 @@ function challengeColumns(
   ];
 }
 
-// H46: rooms are reached through the queue group, so a shared group's rooms are all covered;
-// capacity stays per room, never pooled.
-async function propagateWaitingAreaCap(client: Queryable, challengeId: number, cap: number) {
-  await client.query(
-    `UPDATE room_queue_state rqs
-        SET max_in_waiting_area = $2
-       FROM room_queue_groups rqg
-       JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
-      WHERE rqg.room_id = rqs.room_id
-        AND qgc.challenge_id = $1`,
-    [challengeId, cap],
-  );
+/** H46: in a shared queue the value is every member challenge's, so it only changes on the queue. */
+async function saveWaitingCapacity(
+  client: Queryable,
+  challengeId: number,
+  queue: ChallengeQueue | null,
+  capacity: number,
+): Promise<void> {
+  if (!queue) throw new NotFoundError("Challenge has no queue group", { challengeId });
+  if (queue.shared) {
+    throw new ConflictError("The waiting room capacity of a shared queue is edited on the queue", {
+      challengeId,
+      queueGroupId: queue.id,
+      code: ERROR_REASONS.QUEUE_CAPACITY_SHARED,
+    });
+  }
+  await setQueueWaitingCapacity(client, queue.id, capacity);
 }
 
 async function newlyMandatoryRepoIds(
@@ -635,6 +675,7 @@ async function newlyMandatoryRepoIds(
 interface ChallengeEdit {
   action: "updated" | "restored";
   locksPanel: boolean;
+  changesCapacity?: boolean;
   /** Runs under the challenge row lock, for patches that depend on the current values. */
   patchFor: (db: Queryable, current: Record<string, unknown>) => Promise<ChallengePatch>;
 }
@@ -652,6 +693,7 @@ async function editChallenge(
     await assertFixtureQueueScope(client, editorId, "challenge", challengeId);
     // Lock order: group and entry locks before the challenge row lock.
     if (edit.locksPanel) await lockPanel(client, challengeId);
+    else if (edit.changesCapacity) await lockQueue(client, challengeId);
     const { rows: currentRows } = await client.query(
       `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 FOR UPDATE`,
       [challengeId],
@@ -663,22 +705,22 @@ async function editChallenge(
     if (patch.judgingPanelCriteria !== undefined) await assertPanelUnlocked(client, challengeId);
     assertOwnerMayEdit(access, before, patch, challengeId);
 
-    const waitingAreaCap =
-      patch.maxInWaitingArea === null ? DEFAULT_WAITING_AREA_CAP : patch.maxInWaitingArea;
-    const columns = challengeColumns(patch, before, waitingAreaCap);
+    // Before the update, whose RETURNING reads the queue's value.
+    if (patch.maxInWaitingArea !== undefined) {
+      const capacity = patch.maxInWaitingArea ?? DEFAULT_WAITING_CAPACITY;
+      await saveWaitingCapacity(client, challengeId, before.queue, capacity);
+    }
+    const columns = challengeColumns(patch, before);
     const sets = columns.map(([column, , cast = ""], index) => `${column} = $${index + 1}${cast}`);
     const values: unknown[] = columns.map(([, value]) => value);
     const i = columns.length + 1;
 
     values.push(challengeId);
     const { rows: updatedRows } = await client.query(
-      `UPDATE challenges SET ${sets.join(", ")} WHERE id = $${i} RETURNING ${EDITABLE_COLUMNS}`,
+      `UPDATE challenges SET ${["updated_at = now()", ...sets].join(", ")} WHERE id = $${i} RETURNING ${EDITABLE_COLUMNS}`,
       values,
     );
     const after = updatedRows[0];
-
-    if (waitingAreaCap !== undefined)
-      await propagateWaitingAreaCap(client, challengeId, waitingAreaCap);
 
     await client.query(
       `INSERT INTO challenge_versions (challenge_id, editor_id, snapshot)
@@ -700,9 +742,15 @@ async function editChallenge(
     const outcomes = await enrollReposInMandatoryChallenges(client, editorId, repoIds, [
       challengeId,
     ]);
-    return { after, outcomes };
+    return { after, outcomes, capacityChanged: patch.maxInWaitingArea !== undefined };
   });
   await announceQueueOutcomes(result.outcomes);
+  if (result.capacityChanged) {
+    const queueGroupId = result.after.queue.id;
+    await broadcastQueueEvent(pool, "queueGroup", queueGroupId, EVENTS.QUEUE_ROOM_CHANGED, {
+      queueGroupId,
+    });
+  }
   return result.after;
 }
 
@@ -715,6 +763,7 @@ export async function updateChallenge(
   return editChallenge(challengeId, editorId, access, {
     action: "updated",
     locksPanel: patch.judgingPanelCriteria !== undefined,
+    changesCapacity: patch.maxInWaitingArea !== undefined,
     patchFor: async () => patch,
   });
 }
@@ -736,15 +785,35 @@ export async function restoreChallengeVersion(
         [versionId, challengeId],
       );
       if (!rows[0]) throw new NotFoundError("Version not found", { challengeId, versionId });
-      const patch = restorePatch(rows[0].snapshot, current, {
-        maxInWaitingArea: DEFAULT_WAITING_AREA_CAP,
-      });
+      const patch = restorePatch(rows[0].snapshot, current);
       if (isDeepStrictEqual(patch, {}))
         throw new ConflictError("This version matches the current content", {
           code: ERROR_REASONS.VERSION_MATCHES_CURRENT,
         });
       return patch;
     },
+  });
+}
+
+/** #1083: without its challenge nobody could earn the certificate again. */
+async function assertNoCertificateRequires(
+  client: Queryable,
+  challengeId: number,
+  actorId: number,
+) {
+  const { rows } = await client.query<{ names: string | null }>(
+    `SELECT string_agg(COALESCE(ct.name_i18n->>u.language, ct.name_i18n->>'en', '#' || ct.id), ', '
+                       ORDER BY ct.id) AS names
+       FROM certificate_types ct LEFT JOIN users u ON u.id = $2
+      WHERE ct.demo_challenge_id = $1`,
+    [challengeId, actorId],
+  );
+  const certificates = rows[0]?.names;
+  if (!certificates) return;
+  throw new ConflictError(`Certificates require this challenge: ${certificates}`, {
+    code: ERROR_REASONS.CHALLENGE_REQUIRED_BY_CERTIFICATE,
+    challengeId,
+    certificates,
   });
 }
 
@@ -790,6 +859,8 @@ export async function deleteChallenge(challengeId: number, actorId: number) {
         assignedToRoom: usage.assigned_to_room,
       });
     }
+
+    await assertNoCertificateRequires(client, challengeId, actorId);
 
     await client.query(`DELETE FROM challenges WHERE id = $1`, [challengeId]);
 
@@ -841,11 +912,7 @@ export async function listVersions(challengeId: number) {
     ...version,
     restorable: Boolean(
       current &&
-        Object.keys(
-          restorePatch(version.snapshot as Record<string, unknown>, current, {
-            maxInWaitingArea: DEFAULT_WAITING_AREA_CAP,
-          }),
-        ).length,
+        Object.keys(restorePatch(version.snapshot as Record<string, unknown>, current)).length,
     ),
   }));
 }

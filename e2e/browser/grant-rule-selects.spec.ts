@@ -1,43 +1,13 @@
-import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { stubRolesPage } from "./roles-page";
 
 // H8
 for (const width of [390, 1440]) {
   test(`grant rule dropdowns stay usable at ${width}px`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 1000 });
-    await page.addInitScript(() => {
-      localStorage.setItem("hackos-language", "en");
-      localStorage.setItem("hackos.cookie-notice.dismissed", "true");
-    });
-    const roles = ["Coordinator", "Participant"].map((name, i) => ({
-      id: i + 1,
-      name,
-      position: 10 - i,
-      isVisible: true,
-      isProtected: false,
-      isSeeded: false,
-      eventAccess: false,
-      deletedAt: null,
-      memberIds: [],
-      capabilities: [],
-    }));
-    await page.route("**/api/**", (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === "/api/me/public-profile") return route.fallback();
-      if (path === "/api/me")
-        return route.fulfill({
-          json: { ...shellUser, capabilities: [CAPABILITIES.PERMISSIONS_MANAGE] },
-        });
-      if (path === "/api/roles") return route.fulfill({ json: roles });
-      if (path === "/api/role-templates" || path === "/api/role-grant-rules")
-        return route.fulfill({ json: [] });
-      if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
-      if (path === "/api/enterprises")
-        return route.fulfill({ json: { enterprises: [{ id: 1, name: "Sponsor" }] } });
-      if (path === "/api/events/stream")
-        return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
-      return route.fulfill({ json: {} });
+    await stubRolesPage(page, ["Coordinator", "Participant"], {
+      enterprises: [{ id: 1, name: "Sponsor" }],
     });
     await page.goto("/permissions?role=1&tab=grantRules");
     await page.getByRole("button", { name: "Create rule", exact: true }).click();

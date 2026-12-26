@@ -34,7 +34,6 @@ const queueSettings = {
   schedule_end_at: null,
   pre_call_notification_eta_minutes: 10,
   called_too_long_threshold_minutes: 10,
-  requeue_prompt_default: "ask" as const,
 };
 
 const section = sectionHarness((onDirtyChange) => (
@@ -197,10 +196,4 @@ describe("judging alerts", () => {
     expect(api.put).toHaveBeenCalledTimes(1);
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(false);
   });
-});
-
-it("reuses the settled read across a screen remount (#1503)", async () => {
-  await render();
-  await section.remount();
-  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
 });

@@ -35,8 +35,7 @@ them stable (gaps are retired sections).
 - `user_roles` is unique on `(user_id, role_id, event_key)` with `NULLS NOT
   DISTINCT`; the `user_roles_edition_scope` trigger nulls the edition of
   protected roles and rejects `NULL` for the rest.
-- `user_role_event_evidence` is a view over `user_roles`.
-  `edition_participation` (view) lists the editions a person took part in: a
+- `edition_participation` (view) lists the editions a person took part in: a
   role, an application or a company membership.
 - Unique per edition: company name, diary pair, ticket (`(user_id, event_key)`),
   certificate approval, helper profile, scanner revocations, live wallet pass

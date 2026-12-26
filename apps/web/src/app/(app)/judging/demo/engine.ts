@@ -25,7 +25,7 @@ export const DEMO_ROOM_ID = 1;
 export const DEMO_CHALLENGE_ID = 1;
 export const DEMO_OTHER_CHALLENGE_ID = 2;
 export const DEMO_QUEUE_GROUP_ID = 1;
-/** Same default as `room_queue_state.max_in_waiting_area`. */
+/** Same default as `queue_groups.max_in_waiting_area`. */
 const MAX_IN_WAITING_AREA = 2;
 const LEASE_SECONDS = 30;
 const CALLED_TOO_LONG_MINUTES = 15;
@@ -199,7 +199,6 @@ export class JudgingDemoEngine {
         room_id: DEMO_ROOM_ID,
         is_paused: this.paused,
         max_in_waiting_area: this.waitingQuota,
-        started_at: this.iso(this.startedAt),
         updated_at: this.iso(),
       },
       challenge: {
@@ -328,7 +327,7 @@ export class JudgingDemoEngine {
 
   // H35
 
-  setWaitingQuota(quota: number): void {
+  setWaitingQuota(quota = MAX_IN_WAITING_AREA): void {
     this.waitingQuota = quota;
     this.topUp();
   }
@@ -623,7 +622,6 @@ export class JudgingDemoEngine {
         assigned_room_id: evaluated ? DEMO_ROOM_ID : null,
         status: evaluated ? "completed" : "waiting",
         position: evaluated ? null : position,
-        priority: 0,
         call_count: team.callCount ?? 0,
         called_at: null,
         room_entered_at: null,

@@ -23,7 +23,6 @@ export interface QueueEntry {
   status: QueueStatus | string;
   position: number | null;
   /** @deprecated Always 0: nothing writes it, and the call order ignores it (H29). Do not use it. */
-  priority: number;
   call_count: number;
   called_at: string | null;
   room_entered_at?: string | null;
@@ -67,7 +66,6 @@ interface RoomQueueState {
   room_id: number;
   is_paused: boolean;
   max_in_waiting_area: number;
-  started_at: string | null;
   updated_at: string;
 }
 
@@ -78,7 +76,6 @@ export interface QueueSettings {
   schedule_end_at: string | null;
   pre_call_notification_eta_minutes: number;
   called_too_long_threshold_minutes: number;
-  requeue_prompt_default: "top" | "bottom" | "ask";
 }
 
 /** H41 */
@@ -168,9 +165,10 @@ export interface QueueGroup {
   enterpriseLogoUrl: string | null;
   enterpriseLogoNegativeUrl: string | null;
   displayName: string;
-  maxInWaitingArea: number | null;
+  /** H46: teams waiting at the door of each room without a value of its own. */
+  maxInWaitingArea: number;
   challenges: Array<{ id: number; title: string }>;
-  rooms: Array<LocalizedRoom & { id: number }>;
+  rooms: Array<LocalizedRoom & { id: number; maxInWaitingArea: number | null }>;
   criteria: Question[] | null;
   /** A team in two of its challenges counts once. */
   teams: number;
@@ -241,7 +239,7 @@ export const splitQueueGroup = (enterpriseId: number, queueGroupId: number) =>
 
 export const updateQueueGroup = (
   queueGroupId: number,
-  body: { displayName?: string; criteria?: Question[]; maxInWaitingArea?: number | null },
+  body: { displayName?: string; criteria?: Question[]; maxInWaitingArea?: number },
 ) => api.patch<QueueGroup>(`/api/queue/groups/${queueGroupId}`, body);
 
 export const getAssignableRooms = (enterpriseId: number) =>
@@ -369,7 +367,8 @@ export const getQueueSettings = () => api.get<QueueSettings>("/api/queue/setting
 // Without a caller key `apiFetch` mints an intent-stable one for every mutation (#995).
 const idem = (key?: string) => (key ? { headers: { "Idempotency-Key": key } } : undefined);
 
-export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number) =>
+/** H46: null returns the room to its queue's value. */
+export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number | null) =>
   api.patch(`/api/queue/rooms/${roomId}/state`, { maxInWaitingArea });
 
 export const pauseRoom = (roomId: number, idempotencyKey?: string) =>
@@ -385,7 +384,7 @@ type RoomBody = RoomTexts & { enterpriseId?: number | null };
 
 export const createRoom = (body: RoomBody, idempotencyKey?: string) =>
   api.post<Room>("/api/queue/rooms", { ...body }, idem(idempotencyKey));
-export const updateRoom = (roomId: number, body: Partial<RoomBody & Pick<Room, "status">>) =>
+export const updateRoom = (roomId: number, body: Partial<RoomBody>) =>
   api.patch<Room>(`/api/queue/rooms/${roomId}`, body);
 export const deleteRoom = (roomId: number) => api.delete(`/api/queue/rooms/${roomId}`);
 export const updateQueueSettings = (body: {
@@ -394,7 +393,6 @@ export const updateQueueSettings = (body: {
   scheduleEndAt?: string | null;
   preCallNotificationEtaMinutes?: number;
   calledTooLongThresholdMinutes?: number;
-  requeuePromptDefault?: QueueSettings["requeue_prompt_default"];
 }) => api.patch<QueueSettings>("/api/queue/settings", body);
 export const listQueueGroups = () =>
   api.get<{ groups: QueueGroup[] }>("/api/queue/groups").then((r) => r.groups);

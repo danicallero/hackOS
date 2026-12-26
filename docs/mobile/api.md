@@ -108,8 +108,7 @@ recomputing from the full roster snapshot on every refresh. The scanner
 home screen (`components/general-scanner-screen.tsx`) also opens the
 logical logistics scope in the shared `/api/realtime/stream` transport
 (`lib/server-events.ts#startLogisticsEventStream`) and refetches on any
-`LOGISTICS_ACCREDITED`/`LOGISTICS_PRESENCE_SCAN`/`LOGISTICS_ACTIVITY_SCAN`/
-`LOGISTICS_MEAL_SCAN_BATCH` event, so one device's scan updates every other
+`LOGISTICS_ACCREDITED`/`LOGISTICS_PRESENCE_SCAN`/`LOGISTICS_ACTIVITY_SCAN` event, so one device's scan updates every other
 device's tiles within about a second without polling. If the request fails,
 the previous server counts are discarded and the screen falls back to
 computing the same three numbers from the local SQLite roster — an approximation, since a stale snapshot's

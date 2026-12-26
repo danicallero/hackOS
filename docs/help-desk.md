@@ -11,10 +11,10 @@ Migration: `0901_help_desk.sql` includes the complete unmerged PR schema, challe
 
 | Capability | Seeded on | Grants |
 | --- | --- | --- |
-| `helpdesk:offer` | Mentor, Sponsor, Organizer, Day Staff, Event Director | Own helper profile and availability, helper inbox, claim/release/resolve |
-| `helpdesk:request` | Participant, Event Director | Browse helpers, open/cancel/resolve own requests |
-| `helpdesk:coverage` | Organizer, Event Director | Coverage view (H67) |
-| `helpdesk:manage` | Event Director | Rename, merge and delete unused catalog categories (Libraries › Categories); set the opening hours (H64) |
+| `helpdesk:offer` | Mentor, Sponsor, Organizer, Volunteer, Event Director | Own helper profile and availability, helper inbox, claim/release/resolve |
+| `helpdesk:request` | Hacker, Event Director | Browse helpers, open/cancel/resolve own requests |
+| `helpdesk:coverage` | Organizer, Hacker Experience, Event Director | Coverage view (H67) |
+| `helpdesk:manage` | Hacker Experience, Event Director | Rename, merge and delete unused catalog categories (Libraries › Categories); set the opening hours (H64) |
 
 **Eligibility.** A helper is eligible while they hold `helpdesk:offer`, or
 have an accepted or confirmed application response to a form whose granted
@@ -31,7 +31,7 @@ helpers and `helpdesk:manage`, so requesters get 403 `helper_not_eligible`.
 
 **Kind** (routing/coverage category only): `sponsor` when the person belongs to an enterprise
 (`sponsors`), else `mentor` when they hold, or were accepted for a form
-granting, the seeded Mentor role, else `staff`.
+granting, the default Mentor role (`seed_key`, whatever its name), else `staff`.
 
 ## Helper profile (H61) and availability (H62)
 
@@ -168,7 +168,9 @@ collapsible sections — **Claimed by you** (`claim.helper.userId === me.id`),
 (1-based among all open requests).
 
 **Editing (H64).** The requester can `PATCH` an open request
-(same fields and validation as creation). The row is locked `FOR UPDATE`, so a
+(same fields and validation as creation; `challengeId` and `preferSponsor` keep
+their stored value when left out, and clearing the challenge also clears the
+sponsor preference). The row is locked `FOR UPDATE`, so a
 simultaneous claim and edit serialize: an edit after a claim answers 409
 `help_request_already_claimed`, a claim after an edit takes the edited request.
 Editing sets `queued_at = now()` (end of the queue; `created_at` is unchanged),

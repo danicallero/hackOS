@@ -50,7 +50,6 @@ import {
 } from "./accreditation.js";
 import { activityScan } from "./activities.js";
 import { serveLegacyAudiences, toRoleAudiences } from "./legacy-audiences.js";
-import { enqueueMealScanBatch } from "./offline-meals.js";
 import { listPeople, searchPeople } from "./people.js";
 import {
   allHours,
@@ -102,7 +101,6 @@ import {
   logisticsPeopleQuery,
   lookupBody,
   lookupUserBody,
-  mealScanBatchBody,
   personSearchBody,
   presenceActivityPatchBody,
   presenceListQuery,
@@ -157,14 +155,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   const scanRateLimit = rateLimitGuard(
     "scan",
     { windowSeconds: config.RATE_LIMIT_SCAN_WINDOW_SECONDS, max: config.RATE_LIMIT_SCAN_MAX },
-    keyByUser,
-  );
-  const mealBatchRateLimit = rateLimitGuard(
-    "meal-batch",
-    {
-      windowSeconds: config.RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS,
-      max: config.RATE_LIMIT_MEAL_BATCH_MAX,
-    },
     keyByUser,
   );
   const snapshotRateLimit = rateLimitGuard(
@@ -729,25 +719,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       });
       return reply.code(r.status).send(r.body);
     },
-  );
-
-  typed.post(
-    "/api/activities/:id/meal-scans/batch",
-    {
-      ...routeAccess(access.activity),
-      preHandler: [mealBatchRateLimit, activity, idempotencyGuard],
-      schema: {
-        params: activityIdParam,
-        body: mealScanBatchBody,
-        description:
-          "Enqueue an offline device's batch of meal scans (up to 100 per request) for async processing. Repeats are recorded, and audited as unconfirmed when allowRepeat is false. Rate limited per staff user by request, not scan count, so a large offline-replay burst still fits within a handful of batches (#538, docs/rate-limiting.md).",
-      },
-    },
-    async (req) =>
-      enqueueMealScanBatch(actor(req.userId), req.params.id, {
-        deviceId: req.body.deviceId,
-        scans: req.body.scans,
-      }),
   );
 
   // H27
