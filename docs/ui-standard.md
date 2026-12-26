@@ -95,6 +95,15 @@ Common to all:
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
 
+**Fields on touch.** Below 16 px drawn, iOS zooms the page into the focused field and
+leaves it cut off. `globals.css` sets every field to `--font-size-touch-field`, over any
+class of its caller, and `usePageZoom` makes up for a Safari page zoom under 100 %. Never
+stop it with `maximum-scale` or `user-scalable`.
+
+**Width of a phone.** No page scrolls sideways from 320 px. A button that keeps only its
+icon there takes `iconOnly="phone"`, not a padding of its own.
+`e2e/browser/phone-width.spec.ts` checks the main routes.
+
 **Height on a phone.** The content starts as high as it can: one title row, one
 view row, one row of controls. Below 768 px:
 
@@ -429,7 +438,7 @@ In `apps/web/src/app` and domain components (the Retry rule also covers mobile):
 - A type role written by hand (`text-xs text-muted-foreground` for `type-meta`,
   and the other pairs in the script), `leading-*` beside a type size (`leading-none`
   in chips and keys excepted), `uppercase` or `tracking-*` outside TV and the
-  wordmark, a field whose text shrinks by width, and a CSS `font-size` without a
+  wordmark, a field that sets its text by screen size, and a CSS `font-size` without a
   token.
 - A colour outside `styles/theme.css`, or a retired second name for one
   (`bg-shell`, `text-card-foreground`, `bg-sidebar`).
