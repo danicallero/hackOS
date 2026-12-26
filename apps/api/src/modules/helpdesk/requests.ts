@@ -687,7 +687,11 @@ export async function editRequest(
     if (!side.includes(userId)) throw new NotFoundError("Help request not found");
     assertEditable(req);
     await assertTopicsExist(client, topicIds);
-    const challengeId = input.challengeId ?? null;
+    const challengeId = input.challengeId === undefined ? req.challenge_id : input.challengeId;
+    if (input.preferSponsor && challengeId === null) {
+      throw new BadRequestError("Choose a challenge before preferring its sponsor");
+    }
+    const preferSponsor = challengeId !== null && (input.preferSponsor ?? req.prefer_sponsor);
     await assertVisibleChallenge(client, challengeId);
     const previousRouting = await currentRouting(client, id);
     const existing = await recipientIds(client, id);
@@ -697,7 +701,7 @@ export async function editRequest(
       topicIds,
       input.other,
       challengeId,
-      input.preferSponsor,
+      preferSponsor,
     );
     const fresh = audience.userIds.filter((helperId) => !existing.includes(helperId));
     // Keep the original outcome when nobody new matches but people were already told.
@@ -708,15 +712,7 @@ export async function editRequest(
           SET description = $2, location = $3, other = $4, challenge_id = $5,
               prefer_sponsor = $6, routing = $7, queued_at = now()
         WHERE id = $1`,
-      [
-        id,
-        input.description,
-        input.location,
-        input.other,
-        challengeId,
-        input.preferSponsor,
-        routing,
-      ],
+      [id, input.description, input.location, input.other, challengeId, preferSponsor, routing],
     );
     await client.query("DELETE FROM help_request_topics WHERE request_id = $1", [id]);
     if (topicIds.length > 0) {
@@ -743,12 +739,13 @@ interface LockedRequest {
   meeting_location: string | null;
   location: string;
   challenge_id: number | null;
+  prefer_sponsor: boolean;
 }
 
 async function lockRequest(client: PoolClient, id: number): Promise<LockedRequest> {
   const { rows } = await client.query<LockedRequest>(
     `SELECT id, status, requester_id, claimed_by, meeting_mode, meeting_location, location,
-            challenge_id
+            challenge_id, prefer_sponsor
        FROM help_requests WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
     [id],
   );

@@ -40,8 +40,8 @@ describe("judging rooms per language", () => {
       location_i18n: PLACE,
     });
     const url = `/api/queue/rooms/${created.json().id}`;
-    const paused = await send("PATCH", url, { status: "paused" });
-    expect(paused.json()).toMatchObject({ name_i18n: NAME, location_i18n: PLACE });
+    const unchanged = await send("PATCH", url, {});
+    expect(unchanged.json()).toMatchObject({ name_i18n: NAME, location_i18n: PLACE });
     const renamed = await send("PATCH", url, { name: "Room C" });
     expect(renamed.json()).toMatchObject({
       name: "Room C",

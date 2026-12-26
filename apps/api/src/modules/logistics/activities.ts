@@ -170,7 +170,7 @@ function scanSourceMismatch(): ConflictError {
 
 async function insertScanLog(
   client: Db,
-  actorId: number | null,
+  actorId: number,
   userId: number,
   activityId: number,
   input: ScanInput,
@@ -200,7 +200,7 @@ async function insertScanLog(
  * recorded on purpose: the log is an event log, not a one-serving entitlement (#775).
  */
 export async function activityScan(
-  actorId: number | null,
+  actorId: number,
   activityId: number,
   input: ScanInput,
 ): Promise<ScanResult> {
@@ -211,7 +211,7 @@ export async function activityScan(
     // H25
     await client.query(`SELECT pg_advisory_xact_lock($1, $2)`, [userId, activityId]);
     const lockedUser = await lockScannedUser(client, userId, input);
-    if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
+    await assertFixtureSubjectScope(client, actorId, userId);
 
     const card = await cardOf(client, lockedUser);
     const { replayed, count: timesBefore } = await scanState(client, input, userId, activityId);

@@ -199,7 +199,6 @@ export class JudgingDemoEngine {
         room_id: DEMO_ROOM_ID,
         is_paused: this.paused,
         max_in_waiting_area: this.waitingQuota,
-        started_at: this.iso(this.startedAt),
         updated_at: this.iso(),
       },
       challenge: {
@@ -623,7 +622,6 @@ export class JudgingDemoEngine {
         assigned_room_id: evaluated ? DEMO_ROOM_ID : null,
         status: evaluated ? "completed" : "waiting",
         position: evaluated ? null : position,
-        priority: 0,
         call_count: team.callCount ?? 0,
         called_at: null,
         room_entered_at: null,
