@@ -1,17 +1,14 @@
 import { useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   type ColorValue,
-  ScrollView,
   Text,
   type TextStyle,
   useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
-import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import { LargeTitleMargin } from "@/components/large-title-margin";
 import {
   ActionButton,
   EmptyState,
@@ -33,13 +30,13 @@ import {
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import { CLOCK_SKEW_TOLERANCE_MS } from "@/lib/api";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
 import { listScannerActivities, listScannerPeople } from "@/lib/scanner-db";
 import { scannerQueueHealth } from "@/lib/scanner-state";
@@ -51,11 +48,9 @@ import type {
 } from "@/lib/scanner-types";
 import { useQueueTransitionHaptics } from "@/lib/use-queue-haptics";
 import { retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useOperatorListColumn } from "@/theme/layout-screens";
 import { rowShare } from "@/theme/row-share";
 
 type QueueFilter = PendingScan["status"];
@@ -65,21 +60,14 @@ const ROW_TEXT_INSET = 29;
 
 /** Everything this device has scanned and the server's answer to it, opened from a scanner (H25). */
 export default function SyncQueueScreen() {
-  const listColumn = useOperatorListColumn();
   const { language, t } = useLocale();
   const router = useRouter();
   const sync = useScannerSync();
   useQueueTransitionHaptics(sync.queue);
-  const scrollRef = useRef<ScrollView>(null);
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const [filters, setFilters] = useState<QueueFilter[]>([]);
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [activities, setActivities] = useState<ScannerActivity[]>([]);
   const [labelsError, setLabelsError] = useState<Error | null>(null);
-
-  const trueTop = useTrueTopScroll(scrollRef);
-
-  const refreshControl = usePullRefresh(sync.sync);
 
   const loadLabels = useCallback(async () => {
     try {
@@ -175,158 +163,147 @@ export default function SyncQueueScreen() {
   ];
 
   return (
-    <>
-      <ScrollView
-        ref={scrollRef}
-        {...trueTop.scrollProps}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          ...listColumn,
-          gap: space.xl,
-          paddingTop: space.lg,
-          paddingBottom: Math.max(32, tabBarBottomInset + 16),
-        }}
-        refreshControl={refreshControl}
-      >
-        {clockIsOff ? <ClockSkewBanner /> : null}
-        {sync.localError ? (
-          <RequestFeedback error={sync.localError} message={t("scannerStorageFailed")} />
-        ) : labelsError ? (
-          <RequestFeedback error={labelsError} onRetry={() => void loadLabels()} />
-        ) : null}
-        {syncError ? (
-          <RequestFeedback
-            error={retriableSyncFailure(syncError)}
-            message={t("scannerSyncRejected")}
-            onRetry={() => void sync.sync()}
-          />
-        ) : null}
-        {syncError && !syncError.conflict ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}
+    <TitledPage
+      title={t("scannerSyncQueueTitle")}
+      back="/(tabs)/scan"
+      gap={space.xl}
+      onRefresh={sync.sync}
+    >
+      {clockIsOff ? <ClockSkewBanner /> : null}
+      {sync.localError ? (
+        <RequestFeedback error={sync.localError} message={t("scannerStorageFailed")} />
+      ) : labelsError ? (
+        <RequestFeedback error={labelsError} onRetry={() => void loadLabels()} />
+      ) : null}
+      {syncError ? (
+        <RequestFeedback
+          error={retriableSyncFailure(syncError)}
+          message={t("scannerSyncRejected")}
+          onRetry={() => void sync.sync()}
+        />
+      ) : null}
+      {syncError && !syncError.conflict ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}
 
-        <Section>
-          {sync.queue.length > 0 ? (
-            <>
-              <QueueFigures states={states} />
-              <Separator />
-            </>
-          ) : null}
-          <InfoRow
-            label={t("scannerQueueLastSync")}
-            value={
-              sync.lastSync ? formatDateTime(sync.lastSync, language) : t("scannerNeverSynced")
-            }
-          />
-          <Separator />
-          <InfoRow
-            label={t("scanLogTitle")}
-            onPress={() =>
-              router.push({ pathname: SCAN_LOG_ROUTES.scanner, params: { from: "scanner" } })
-            }
-          />
-          <Separator />
-          <ActionButton
-            icon="arrow.triangle.2.circlepath"
-            label={t("scannerSync")}
-            busy={sync.syncing}
-            onPress={() => void sync.sync()}
-          />
-          {health.attention > 1 ? (
-            <>
-              <Separator />
-              <ActionButton
-                icon="arrow.clockwise"
-                label={t("scannerRetryFailed")}
-                disabled={sync.syncing}
-                onPress={() => void sync.retryFailed()}
-              />
-            </>
-          ) : null}
-        </Section>
-
+      <Section>
         {sync.queue.length > 0 ? (
-          <View style={{ gap: space.sm }}>
-            <GroupTitle
-              title={t("scannerCurrentQueue")}
-              trailing={
-                <FilterMenu
-                  accessibilityLabel={t("scannerQueueFilter")}
-                  active={filters.length > 0}
-                  items={[
-                    {
-                      id: "all",
-                      label: t("scannerQueueFilterAll"),
-                      selected: filters.length === 0,
-                    },
-                    ...states.map(({ id, label }) => ({
-                      id,
-                      label,
-                      icon: STATE_SYMBOL[id],
-                      selected: filters.includes(id),
-                    })),
-                  ]}
-                  onSelect={(id) => {
-                    const state = states.find((item) => item.id === id)?.id;
-                    setFilters((current) => {
-                      if (!state) return [];
-                      return current.includes(state)
-                        ? current.filter((item) => item !== state)
-                        : [...current, state];
-                    });
-                  }}
-                />
-              }
-            />
-            {queue.length === 0 ? (
-              <Section>
-                <NoResultsState inline onClear={() => setFilters([])} />
-              </Section>
-            ) : (
-              <Section>
-                {queue.map((scan, index) => (
-                  <View key={scan.id}>
-                    {index > 0 ? <Separator inset={16 + ROW_TEXT_INSET} /> : null}
-                    <QueueRow
-                      activities={activities}
-                      activitiesById={activitiesById}
-                      people={people}
-                      peopleIndex={peopleIndex}
-                      scan={scan}
-                      onDiscard={discard}
-                      onRetry={sync.retryOne}
-                    />
-                  </View>
-                ))}
-              </Section>
-            )}
-          </View>
-        ) : (
-          <EmptyState
-            icon="arrow.triangle.2.circlepath"
-            art="inbox"
-            fill={errors.length === 0}
-            title={t("scannerNoQueue")}
-            description={t("scannerNoQueueDescription")}
-          />
-        )}
-
-        {errors.length > 0 ? (
-          <Section title={t("scannerErrorHistoryTitle")} footer={t("scannerErrorHistoryFooter")}>
-            {errors.map((entry, index) => (
-              <View key={entry.id}>
-                {index > 0 ? <Separator inset={16 + ROW_TEXT_INSET} /> : null}
-                <ErrorHistoryRow
-                  activitiesById={activitiesById}
-                  entry={entry}
-                  peopleIndex={peopleIndex}
-                  scan={queueById.get(entry.scanId)}
-                />
-              </View>
-            ))}
-          </Section>
+          <>
+            <QueueFigures states={states} />
+            <Separator />
+          </>
         ) : null}
-      </ScrollView>
-      <LargeTitleMargin column={listColumn} />
-    </>
+        <InfoRow
+          label={t("scannerQueueLastSync")}
+          value={sync.lastSync ? formatDateTime(sync.lastSync, language) : t("scannerNeverSynced")}
+        />
+        <Separator />
+        <InfoRow
+          label={t("scanLogTitle")}
+          onPress={() =>
+            router.push({ pathname: SCAN_LOG_ROUTES.scanner, params: { from: "scanner" } })
+          }
+        />
+        <Separator />
+        <ActionButton
+          icon="arrow.triangle.2.circlepath"
+          label={t("scannerSync")}
+          busy={sync.syncing}
+          onPress={() => void sync.sync()}
+        />
+        {health.attention > 1 ? (
+          <>
+            <Separator />
+            <ActionButton
+              icon="arrow.clockwise"
+              label={t("scannerRetryFailed")}
+              disabled={sync.syncing}
+              onPress={() => void sync.retryFailed()}
+            />
+          </>
+        ) : null}
+      </Section>
+
+      {sync.queue.length > 0 ? (
+        <View style={{ gap: space.sm }}>
+          <GroupTitle
+            title={t("scannerCurrentQueue")}
+            trailing={
+              <FilterMenu
+                accessibilityLabel={t("scannerQueueFilter")}
+                active={filters.length > 0}
+                items={[
+                  {
+                    id: "all",
+                    label: t("scannerQueueFilterAll"),
+                    selected: filters.length === 0,
+                  },
+                  ...states.map(({ id, label }) => ({
+                    id,
+                    label,
+                    icon: STATE_SYMBOL[id],
+                    selected: filters.includes(id),
+                  })),
+                ]}
+                onSelect={(id) => {
+                  const state = states.find((item) => item.id === id)?.id;
+                  setFilters((current) => {
+                    if (!state) return [];
+                    return current.includes(state)
+                      ? current.filter((item) => item !== state)
+                      : [...current, state];
+                  });
+                }}
+              />
+            }
+          />
+          {queue.length === 0 ? (
+            <Section>
+              <NoResultsState inline onClear={() => setFilters([])} />
+            </Section>
+          ) : (
+            <Section>
+              {queue.map((scan, index) => (
+                <View key={scan.id}>
+                  {index > 0 ? <Separator inset={16 + ROW_TEXT_INSET} /> : null}
+                  <QueueRow
+                    activities={activities}
+                    activitiesById={activitiesById}
+                    people={people}
+                    peopleIndex={peopleIndex}
+                    scan={scan}
+                    onDiscard={discard}
+                    onRetry={sync.retryOne}
+                  />
+                </View>
+              ))}
+            </Section>
+          )}
+        </View>
+      ) : (
+        <EmptyState
+          icon="arrow.triangle.2.circlepath"
+          art="inbox"
+          fill={errors.length === 0}
+          title={t("scannerNoQueue")}
+          description={t("scannerNoQueueDescription")}
+        />
+      )}
+
+      {errors.length > 0 ? (
+        <Section title={t("scannerErrorHistoryTitle")} footer={t("scannerErrorHistoryFooter")}>
+          {errors.map((entry, index) => (
+            <View key={entry.id}>
+              {index > 0 ? <Separator inset={16 + ROW_TEXT_INSET} /> : null}
+              <ErrorHistoryRow
+                activitiesById={activitiesById}
+                entry={entry}
+                peopleIndex={peopleIndex}
+                scan={queueById.get(entry.scanId)}
+              />
+            </View>
+          ))}
+        </Section>
+      ) : null}
+    </TitledPage>
   );
 }
 

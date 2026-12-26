@@ -108,6 +108,9 @@ jest.mock("@/theme", () => ({
   type: new Proxy({}, { get: () => ({}) }),
 }));
 jest.mock("@/components/floating-title", () => ({ useLargeTitleFade: () => ({}) }));
+jest.mock("@/components/page-title", () => ({
+  PageTitle: ({ title }: { title: string }) => <MockText>{title}</MockText>,
+}));
 jest.mock("@/components/person-avatar", () => ({
   PersonAvatar: ({ name, uri }: { name?: string; uri?: string | null }) => (
     <MockText>{`avatar:${name}:${uri ?? "none"}`}</MockText>
@@ -301,7 +304,8 @@ jest.mock("@/components/native-ui", () => ({
   ),
 }));
 jest.mock("@/components/help-desk/primitives", () => ({
-  HelpPage: ({
+  useRequestPage: () => ({ progress: null, shown: false }),
+  HelpRequestPage: ({
     children,
     action,
     trailing,

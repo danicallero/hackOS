@@ -15,8 +15,8 @@ public class HardwareShortcutsModule: Module {
     Events("onShortcut")
 
     Function("setShortcuts") { (items: [[String: String]]) in
-      let apply = { self.install(items) }
-      if Thread.isMainThread { apply() } else { DispatchQueue.main.sync(execute: apply) }
+      // Never `sync`: the main thread may be waiting for the JS thread that calls this.
+      DispatchQueue.main.async { self.install(items) }
     }
 
     OnDestroy {
@@ -25,7 +25,7 @@ public class HardwareShortcutsModule: Module {
   }
 
   private func install(_ items: [[String: String]]) {
-    guard let root = Self.keyWindow()?.rootViewController else { return }
+    guard let root = Self.appWindow()?.rootViewController else { return }
     let target: UIViewController = root
     if target !== host {
       installed.forEach { host?.removeKeyCommand($0) }
@@ -50,10 +50,12 @@ public class HardwareShortcutsModule: Module {
     installed.forEach { target.addKeyCommand($0) }
   }
 
-  private static func keyWindow() -> UIWindow? {
-    UIApplication.shared.connectedScenes
+  /// An alert has its own key window above the app's.
+  private static func appWindow() -> UIWindow? {
+    let windows = UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .flatMap { $0.windows }
-      .first { $0.isKeyWindow }
+      .filter { $0.windowLevel == .normal }
+    return windows.first { $0.isKeyWindow } ?? windows.first { !$0.isHidden }
   }
 }

@@ -31,6 +31,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ entryId: "900", roomId: "4" }),
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ back: mockBack }),
+  useScrollToTop: () => {},
 }));
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), ApiError: class ApiError extends Error {} }));

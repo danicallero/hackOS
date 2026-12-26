@@ -43,7 +43,8 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
-jest.mock("@expo/ui/community/menu", () => ({
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
   MenuView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("expo-router", () => ({
@@ -122,7 +123,7 @@ jest.mock("@/lib/api-mode", () => ({
 }));
 jest.mock("@/lib/app-version", () => ({ appVersionLabel: "1.0.0" }));
 jest.mock("@/lib/auth-client", () => ({ forceLocalSignOut: jest.fn(), signOut: jest.fn() }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",

@@ -1,8 +1,7 @@
-import { type MenuAction, MenuView } from "@expo/ui/community/menu";
 import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
 import { Image, Platform, useColorScheme, View } from "react-native";
-import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { type MenuAction, MenuPopover, MenuView, useMenuPopover } from "@/components/app-menu";
 import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import {
@@ -536,8 +535,10 @@ function NativeOverflowMenu({
   const onAction = ({ nativeEvent }: { nativeEvent: { event: string } }) =>
     select(nativeEvent.event);
 
+  const label = activeOverflowId ? t(OVERFLOW_TAB_LABEL_KEY[activeOverflowId]) : t("tabOthers");
   return (
     <MenuView
+      accessibilityLabel={label}
       actions={items}
       onOpenMenu={() => void haptic("selection")}
       onPressAction={onAction}
@@ -547,9 +548,7 @@ function NativeOverflowMenu({
     >
       <View
         accessible
-        accessibilityLabel={
-          activeOverflowId ? t(OVERFLOW_TAB_LABEL_KEY[activeOverflowId]) : t("tabOthers")
-        }
+        accessibilityLabel={label}
         accessibilityRole="button"
         accessibilityState={{ selected: activeOverflowId !== null }}
         style={{

@@ -86,7 +86,7 @@ jest.mock("@/components/cv-viewer", () => ({
   useCvViewer: () => ({ open: jest.fn(), opening: false, viewer: null }),
 }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
 jest.mock("@/components/native-ui", () => {
