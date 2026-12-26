@@ -12,6 +12,13 @@ const forbidden = [
   "/api/permission-groups",
   "/api/permission-group-templates",
 ];
+// H8: an admin can rename default roles, so code finds them by `seed_key` / `seedKey`.
+const roleNames =
+  "Participant|Hacker|Mentor|Sponsor|Organizer|Volunteer|Day Staff|Event Director|Judging Coordinator|Judging Team|Applications Lead|Applications Team|Logistics Team|Operations Team|Hacker Experience|Sponsors Team";
+const roleByName = new RegExp(
+  `(?:\\bname|role(?:_?name)?)(?:\\)|\\.toL\\w+\\(\\))*\\s*(?:[!=]==?|=|<>|(?:NOT\\s+)?IN\\b|I?LIKE\\b)\\s*\\(?\\s*["'\`](?:${roleNames})["'\`]`,
+  "i",
+);
 const sourceExtensions = new Set([".js", ".jsx", ".mjs", ".ts", ".tsx"]);
 const violations = [];
 
@@ -25,6 +32,13 @@ function walk(dir) {
     }
     if (!sourceExtensions.has(path.slice(path.lastIndexOf(".")))) continue;
     const contents = readFileSync(path, "utf8");
+    // Tests and the design system's sample people make their own roles.
+    const byName = /design-system|\.test\./.test(path) ? null : contents.match(roleByName);
+    if (byName) {
+      violations.push(
+        `${relative(repoRoot, path)} finds a default role by name, use its seed key: ${byName[0]}`,
+      );
+    }
     for (const token of forbidden) {
       if (contents.includes(token)) {
         violations.push(

@@ -37,8 +37,8 @@ describe("RSVP self reminders", () => {
     const alice = await staff();
     const bob = await staff();
     const participant = await createUser();
-    await assignRole(participant, await createRole([], { name: "Participant" }));
-    const due = await activity("Due", "1 hour", ["staff", "participant"]);
+    await assignRole(participant, await createRole([], { name: "Hacker", seedKey: "participant" }));
+    const due = await activity("Due", "1 hour");
     const also = await activity("Also due", "2 hours");
     const unsure = await activity("Unsure", "3 hours");
     const yes = await activity("Answered", "3 hours");
