@@ -1,7 +1,10 @@
-import { withTransaction } from "../../db/pool.js";
+import { paceFigures } from "@hackos/shared/queue-estimate";
+import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import type { StoredDraw } from "./draw.js";
-import { loadDrawState } from "./draw-state.js";
+import { type DrawState, loadDrawState } from "./draw-state.js";
+import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
+import { countPendingTeams } from "./reads.js";
 
 const MINUTE = 60_000;
 
@@ -22,11 +25,7 @@ export async function lastDrawReport(actorId: number) {
         [state.lastDrawId],
       );
       const { drawn_at: drawnAt, drawn_by: drawnBy, stored } = rows[0]!;
-      const { queues, ...figures } = stored.summary;
-      const names = await client.query<{ id: number; display_name: string }>(
-        `SELECT id, display_name FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY display_name, id`,
-        [queues.map((queue) => queue.id)],
-      );
+      const { queues: _planned, ...figures } = stored.summary;
       return {
         canRedraw,
         draw: {
@@ -34,22 +33,40 @@ export async function lastDrawReport(actorId: number) {
           drawnAt: drawnAt.toISOString(),
           drawnBy: drawnBy || null,
           ...figures,
-          queues: names.rows.flatMap(({ id, display_name: name }) =>
-            queues
-              .filter((queue) => queue.id === id && queue.teams > 0)
-              .map(({ teams, finish }) => ({
-                queueGroupId: id,
-                name,
-                teams,
-                minutes: finish,
-                finishesAt: stored.scheduled
-                  ? new Date(new Date(stored.startsAt).getTime() + finish * MINUTE).toISOString()
-                  : null,
-              })),
-          ),
+          queues: await expectedEnds(client, state),
         },
       };
     },
     { snapshotRead: true },
   );
+}
+
+/** H39: the estimate the judging desk shows, so both screens give the same time. */
+async function expectedEnds(client: Queryable, state: DrawState) {
+  const estimates = await readQueueEstimates(
+    client,
+    state.targets.map((group) => group.id),
+  );
+  const queues = [];
+  for (const group of state.targets) {
+    const teams = await countPendingTeams(client, group.challengeIds, state.fixtureMarker);
+    if (teams === 0) continue;
+    const { queue, timing } = estimates.get(group.id) as QueueEstimate;
+    const { requiredMinutes } = paceFigures(queue, {
+      pendingTeams: teams,
+      remainingMinutes: null,
+      targetMinutes: timing.targetMinutes,
+    });
+    const opensIn = queue.startsInMinutes;
+    queues.push({
+      queueGroupId: group.id,
+      teams,
+      minutes: Math.round(requiredMinutes - (opensIn ?? 0)),
+      finishesAt:
+        opensIn === null
+          ? null
+          : new Date(state.now.getTime() + requiredMinutes * MINUTE).toISOString(),
+    });
+  }
+  return queues;
 }

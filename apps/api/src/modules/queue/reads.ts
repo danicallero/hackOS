@@ -1025,7 +1025,11 @@ async function loadRoomTrack(
 }
 
 /** Distinct teams, not rows. */
-async function countPendingTeams(db: Queryable, challengeIds: number[], fixtureMarker: boolean) {
+export async function countPendingTeams(
+  db: Queryable,
+  challengeIds: number[],
+  fixtureMarker: boolean,
+) {
   const { rows } = await db.query<{ n: number }>(
     `SELECT COUNT(DISTINCT repo_id)::int AS n FROM queue_entries
       WHERE challenge_id = ANY($1) AND status IN ('waiting', 'called')
