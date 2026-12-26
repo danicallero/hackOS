@@ -140,6 +140,17 @@ starting its new replica before draining the old one.
 - **Scale:** replicas are safe — the outbox claim uses `FOR UPDATE SKIP LOCKED`,
   so no row is ever processed twice.
 
+### render — campaign pieces (optional)
+- **Stack:** its own image, `apps/render/Dockerfile`: Node, Chromium and FFmpeg on Debian.
+  Off unless the environment sets `COMPOSE_PROFILES=render`.
+- **Network:** only the internal `render` bridge, so it reaches neither the datastores nor
+  the internet. It has no host port and answers whoever holds `RENDER_SECRET`.
+- **What it does:** renders one PNG or MP4 per request and streams it back. It holds no
+  other credential and no state: see [campaign rendering](./campaign-render.md#render-worker).
+- **Health:** `/readyz` answers 200 once it has rendered a sample video by itself and every
+  brand file is there.
+- **Scale:** one render at a time by design; it answers `busy` meanwhile.
+
 ### web — frontend + TV screens
 - **Stack:** Next.js 16, standalone output, `apps/web/Dockerfile`.
 - **Network:** the egress Compose bridge, with a configurable host binding (port
@@ -199,12 +210,13 @@ starting its new replica before draining the old one.
 
 ## 3. Network boundary and ingress
 
-Compose creates two project-private bridge networks:
+Compose creates these project-private bridge networks:
 
 | Purpose | Network | Host exposure |
 |---|---|---|
 | Inter-service traffic and datastore access | `private` | None by default |
 | Provider egress and web publishing | `egress` | API, web and S3 API published ports |
+| Render worker, when enabled (`internal`, no way out) | `render` | None |
 
 Datastores, migration and storage bootstrap join `private`. API and worker join
 both networks; web joins `egress`. Service discovery uses the fixed names
