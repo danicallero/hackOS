@@ -20,7 +20,7 @@ import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutor
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
+import { FILL } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -52,6 +52,7 @@ import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, pressed, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
@@ -562,20 +563,11 @@ export default function NetworkingProfileScreen() {
                       paddingVertical: space.sm,
                     }}
                   >
-                    <TitleLine
-                      style={{ flex: 1 }}
-                      trailing={
-                        // The switch beside it says the same in its name.
-                        <Text
-                          accessibilityElementsHidden
-                          importantForAccessibility="no"
-                          style={{ ...type.footnote, color: colors.onBackdropSecondary }}
-                        >
-                          {sharingState}
-                        </Text>
-                      }
-                    >
-                      <Text style={{ ...type.body, color: colors.onBackdrop }}>
+                    <View style={FILL}>
+                      <Text
+                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                        style={{ ...type.body, color: colors.onBackdrop }}
+                      >
                         {t("publicProfileVisible")}
                       </Text>
                       <PressableFeedback
@@ -586,7 +578,13 @@ export default function NetworkingProfileScreen() {
                         style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
                       >
                         <Text
-                          style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}
+                          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                          style={{
+                            ...type.footnote,
+                            color: colors.onBackdrop,
+                            flexShrink: 1,
+                            fontWeight: "600",
+                          }}
                         >
                           {t("networkingShareMore")}
                         </Text>
@@ -597,7 +595,16 @@ export default function NetworkingProfileScreen() {
                           tintColor={colors.onBackdrop}
                         />
                       </PressableFeedback>
-                    </TitleLine>
+                    </View>
+                    {/* The switch says the same in its name. */}
+                    <Text
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                      style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                    >
+                      {sharingState}
+                    </Text>
                     <AppSwitch
                       accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
                       value={Boolean(draft.directoryVisible)}

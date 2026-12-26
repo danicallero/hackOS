@@ -88,6 +88,10 @@ export function ImmersiveHeader({
           ) : null}
           <Text
             accessibilityRole="header"
+            // Beside a second control there is no room to grow, and a native bar's title does not.
+            maxFontSizeMultiplier={
+              (titleClearance ?? 0) > TITLE_CONTROL_CLEARANCE ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
+            }
             numberOfLines={1}
             style={{
               ...type.headline,

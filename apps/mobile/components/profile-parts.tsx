@@ -156,7 +156,7 @@ const ONE_PARAGRAPH = {
 } as const;
 
 function withoutLineBreaks(text: string) {
-  return text.replace(/\s*\n\s*/g, " ");
+  return text.replace(/\n+/g, " ");
 }
 
 /** H55: the line under the name. Empty, a field to fill in; written, only the value. */
