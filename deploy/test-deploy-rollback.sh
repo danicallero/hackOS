@@ -121,6 +121,7 @@ case "$sub" in
       *psql*) cat ;;
     esac ;;
   up)
+    if [[ "$*" == *force-recreate* && -f "$r/cut" ]]; then rm -f "$r/cut"; kill -HUP "$PPID"; fi
     scale="" services=() force=false
     while (($#)); do
       case "$1" in
@@ -151,7 +152,7 @@ chmod 700 "$root/bin/"* "$root/check-env.sh"
 
 # run_deploy <environment> <topology> <scenario> [deploy_api] [deploy_web]
 #   topology: proxy (rolling) | legacy (api/web still publish ports)
-#   scenario: ok | api-unhealthy | migrate-fails
+#   scenario: ok | api-unhealthy | migrate-fails | cut (HUP while the new API starts)
 # $planned: new (the new release adds a migration that needs a planned stop) |
 #   refused (its check says STOP) | back (the running release has it and $new does not)
 run_deploy() {
@@ -169,6 +170,7 @@ run_deploy() {
   case "$scenario" in
     api-unhealthy) printf 'api %s\n' "$new" >"$FAKE_ROOT/bad" ;;
     migrate-fails) touch "$FAKE_ROOT/migrate-fails" ;;
+    cut) touch "$FAKE_ROOT/cut" ;;
   esac
   touch "$FAKE_ROOT/ledger"
   local with_it="$new"
@@ -297,6 +299,12 @@ planned=new run_deploy production proxy api-unhealthy true true promote
 applied && fail "the migration must be undone before the previous release starts"
 only_release "unhealthy release" "$old"; nothing_left "unhealthy release"
 grep -q "^tag=$old$" "$HACKOS_APP_DIR/.release-policy" || fail "production must hold at the previous release"
+
+planned=new run_deploy staging proxy cut
+[[ $status -ne 0 ]] || fail "a lost connection must fail the planned stop"
+applied && fail "a lost connection must undo the migration"
+only_release "lost connection" "$old"; nothing_left "lost connection"
+grep -q "the previous release is serving traffic" "$root/out" || fail "a lost connection must still say how it ended"
 
 planned=new run_deploy production proxy ok true true automatic
 [[ $status -ne 0 ]] || fail "the automatic updater must not start a planned stop"

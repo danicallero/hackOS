@@ -738,6 +738,8 @@ abort_planned_stop() {
   local name restored=true schema_moved=false
   trap - EXIT
   trap '' HUP INT TERM
+  # A signal can arrive while a command's output goes to a file.
+  exec >&7 2>&8
   set +e
   echo "ERROR: the planned stop failed; putting back what was there" >&2
   for name in ${planned_forward[@]+"${planned_forward[@]}"}; do
@@ -783,6 +785,7 @@ planned_stop() {
   : >"$planned_stop_marker"
   for name in ${planned_forward[@]+"${planned_forward[@]}"}; do echo "forward $name" >>"$planned_stop_marker"; done
   for name in ${planned_back[@]+"${planned_back[@]}"}; do echo "back $name" >>"$planned_stop_marker"; done
+  exec 7>&1 8>&2
   trap abort_planned_stop EXIT
   trap 'exit 1' HUP INT TERM
   trap '' PIPE
