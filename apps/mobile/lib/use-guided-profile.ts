@@ -6,6 +6,8 @@ interface GuidedProfile<Stored, Draft extends object> {
   read: () => Promise<Stored>;
   /** Whether others can already see it, so that any save shows at once. */
   isPublic: (stored: Stored) => boolean;
+  /** All that the pages say about who can see it. */
+  audience: (stored: Stored) => readonly boolean[];
   draftOf: (stored: Stored) => Draft;
   /** Writes `change` over what the server holds, and never changes who can see it. */
   save: (stored: Stored, change: Partial<Draft>) => Promise<Stored>;
@@ -21,6 +23,7 @@ interface GuidedProfile<Stored, Draft extends object> {
 export function useGuidedProfile<Stored, Draft extends object>({
   read,
   isPublic,
+  audience,
   draftOf,
   save,
   comparable = (draft) => draft,
@@ -55,9 +58,9 @@ export function useGuidedProfile<Stored, Draft extends object>({
    */
   async function recheck(): Promise<Stored | null> {
     const now = await read();
-    const told = stored !== null && isPublic(stored);
+    const told = stored && audience(stored).join();
     setStored(now);
-    return isPublic(now) === told ? now : null;
+    return audience(now).join() === told ? now : null;
   }
 
   return {

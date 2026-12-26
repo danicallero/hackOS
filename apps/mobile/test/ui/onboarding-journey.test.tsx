@@ -346,7 +346,7 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("Continue")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
-    for (const answer of ["Yes, step by step", "Not now"])
+    for (const answer of ["Yes", "Not now"])
       expect(screen.getByLabelText(answer).props.accessibilityState.checked).toBe(false);
     await fireEvent.press(screen.getByLabelText("Not now"));
     expect(disabled("Continue")).toBe(false);

@@ -92,6 +92,7 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
   const profile = useGuidedProfile<Stored, Draft>({
     read: readStored,
     isPublic: isOffering,
+    audience: ({ published, alsoShares }) => [published, alsoShares],
     draftOf,
     save: saveAnswers,
   });
@@ -126,8 +127,7 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
 
   async function publish() {
     const now = await profile.recheck();
-    // The person has not read yet that the profile is shared too.
-    if (!now || !draft || now.alsoShares !== stored?.alsoShares) return false;
+    if (!now || !draft) return false;
     await saveAnswers(now, draft, true);
     await publishMentorProfile(true);
     await decide.record("complete");

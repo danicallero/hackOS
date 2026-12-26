@@ -27,7 +27,9 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import type { SymbolViewProps } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
+import { apiFetch } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
+import type { MyHelperProfile } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import {
@@ -47,6 +49,7 @@ import { iconForRole } from "@/lib/role-filters";
 import { useGithubLink } from "@/lib/use-github-link";
 import { useGuidedProfile } from "@/lib/use-guided-profile";
 import { useKeyboardOpen } from "@/lib/use-keyboard-open";
+import type { PublicProfilePhoto } from "@/lib/use-profile-photo";
 import { space } from "@/theme";
 
 const PARTS = ["ask", "name", "headline", "bio", "link", "preview"] as const;
@@ -56,7 +59,7 @@ const LAST = PARTS.length - 1;
 /** What each question saves, and nothing else. */
 const FIELDS = {
   ask: [],
-  name: ["showSurname", "showPhoto", "showProject"],
+  name: ["showPhoto", "showSurname", "showProject"],
   headline: ["headline"],
   bio: ["bio"],
   link: ["socials", "showGithub"],
@@ -99,7 +102,25 @@ export function shareFacts({
 const isListed = ({ activities, enterprises }: DirectoryEntry) =>
   Boolean(activities?.length || enterprises?.length);
 
-const isShared = (profile: NetworkingProfile) => profile.directoryVisible;
+interface Stored extends NetworkingProfile {
+  /** H61, H63: teams see the whole profile at the help desk, even one that is not shared. */
+  onHelpDesk: boolean;
+}
+
+async function readStored(): Promise<Stored> {
+  const [networking, helper] = await Promise.all([
+    fetchNetworkingProfile(),
+    apiFetch<MyHelperProfile>("/api/me/helper-profile"),
+  ]);
+  return { ...networking, onHelpDesk: helper.eligible && helper.published };
+}
+
+const isSeen = ({ directoryVisible, onHelpDesk }: Stored) => directoryVisible || onHelpDesk;
+
+const saveAnswer = async (stored: Stored, change: Partial<NetworkingDraft>): Promise<Stored> => ({
+  ...(await saveHidden(stored, change)),
+  onHelpDesk: stored.onHelpDesk,
+});
 
 function saveHidden(profile: NetworkingProfile, change: Partial<NetworkingDraft>, answers = false) {
   return saveNetworkingProfile(
@@ -123,15 +144,17 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { me } = useMeContext();
   const decide = useDecide("networking", onDone);
   const guide = useGuide("networking", PARTS);
-  const profile = useGuidedProfile({
-    read: fetchNetworkingProfile,
-    isPublic: isShared,
+  const profile = useGuidedProfile<Stored, NetworkingDraft>({
+    read: readStored,
+    isPublic: isSeen,
+    audience: ({ directoryVisible, onHelpDesk }) => [directoryVisible, onHelpDesk],
     draftOf: draftFromProfile,
-    save: saveHidden,
+    save: saveAnswer,
     comparable: withoutLinkIds,
   });
   const [choice, setChoice] = useState<"guide" | "leave" | null>(null);
   const [invalidLinks, setInvalidLinks] = useState<string[]>([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const { stored, draft } = profile;
   const { part } = guide;
   if (!stored || !draft || !part) {
@@ -143,7 +166,9 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
       />
     );
   }
-  const shared = profile.isPublic;
+  const shared = stored.directoryVisible;
+  const seen = profile.isPublic;
+  const teamsOnly = seen && !shared;
   const entry = previewWithDraft(stored, draft, me);
 
   async function leaveAsItIs() {
@@ -196,14 +221,22 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           <>
             <ChoiceCard
               label={t(shared ? "guideReview" : "shareYes")}
-              consequence={t(shared ? "guideReviewEffect" : "shareYesEffect")}
+              consequence={t(
+                shared
+                  ? "guideReviewEffect"
+                  : teamsOnly
+                    ? "shareYesEffectHelpDesk"
+                    : "shareYesEffect",
+              )}
               selected={choice === "guide"}
               disabled={decide.busy}
               onPress={() => setChoice("guide")}
             />
             <ChoiceCard
               label={t(shared ? "guideKeep" : "shareNo")}
-              consequence={t(shared ? "shareKeepEffect" : "shareNoEffect")}
+              consequence={t(
+                shared ? "shareKeepEffect" : teamsOnly ? "shareNoEffectHelpDesk" : "shareNoEffect",
+              )}
               selected={choice === "leave"}
               disabled={decide.busy}
               onPress={() => setChoice("leave")}
@@ -284,7 +317,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     ...page,
     primary: {
       label: t(empty && !FIELDS[part].some(profile.changed) ? "skip" : "onboardingContinue"),
-      busy: decide.busy,
+      busy: decide.busy || photoBusy,
       onPress: () => goOn(part),
     },
   };
@@ -293,7 +326,20 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     case "name":
       return (
         <GuidePage key={part} {...question} title="shareNameTitle" lead="shareNameLead">
-          <SharedCard entry={entry} changePhoto={!shared} short />
+          <SharedCard
+            entry={entry}
+            // The photo is saved apart, so it would show at once where the stored one does.
+            photo={
+              seen && stored.showPhoto
+                ? undefined
+                : {
+                    savesSwitch: true,
+                    onShown: () => profile.patch({ showPhoto: true }),
+                    onBusyChange: setPhotoBusy,
+                  }
+            }
+            short
+          />
           <NameSwitches entry={entry} draft={draft} onChange={profile.patch} />
         </GuidePage>
       );
@@ -335,8 +381,8 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           <LinkQuestion
             draft={draft}
             invalid={invalidLinks}
-            // The account link is saved apart, so it would show at once on a shared profile.
-            withGithub={!shared}
+            // The account link is saved apart, so it would show at once on a profile others see.
+            withGithub={!seen}
             onChange={(change) => {
               setInvalidLinks([]);
               profile.patch(change);
@@ -351,11 +397,12 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
 /** The card others will open, filling up with each answer. `short` leaves out what no question asks. */
 function SharedCard({
   entry,
-  changePhoto = false,
+  photo,
   short = false,
 }: {
   entry: DirectoryEntry;
-  changePhoto?: boolean;
+  /** Lets the person change their photo here. */
+  photo?: PublicProfilePhoto;
   short?: boolean;
 }) {
   const { me } = useMeContext();
@@ -363,25 +410,32 @@ function SharedCard({
   if (short && typing) return null;
   return (
     // A link or a project opened from here would leave the question unanswered.
-    <View pointerEvents={changePhoto ? "auto" : "none"} style={{ gap: space.lg }}>
+    <View pointerEvents={photo ? "auto" : "none"} style={{ gap: space.lg }}>
       <ProfileCard
         data={short ? { ...entry, projects: [], challenges: [], helpTopics: [] } : entry}
         avatar={
-          changePhoto ? (
-            <ProfilePhotoMenu
-              userId={me?.id}
-              name={entry.displayName}
-              image={me?.image}
-              size={AVATAR_SIZE}
-            />
-          ) : (
+          <View style={{ height: AVATAR_SIZE, width: AVATAR_SIZE }}>
             <UserAvatar
+              testID="share-avatar"
               userId={me?.id}
               name={entry.displayName}
               image={entry.photoUrl}
               size={AVATAR_SIZE}
             />
-          )
+            {photo ? (
+              // Over what others see, the menu still knows a hidden photo.
+              <View style={{ position: "absolute" }}>
+                <ProfilePhotoMenu
+                  bare
+                  userId={me?.id}
+                  name={entry.displayName}
+                  image={me?.image}
+                  size={AVATAR_SIZE}
+                  publicProfile={photo}
+                />
+              </View>
+            ) : null}
+          </View>
         }
         cv={!short && entry.cvUrl ? { busy: false, onPress: () => {} } : undefined}
       />
@@ -407,16 +461,16 @@ function NameSwitches({
     offered: boolean;
   }[] = [
     {
-      field: "showSurname",
-      icon: "person",
-      label: "networkingShowSurname",
-      offered: Boolean(me?.surname),
-    },
-    {
       field: "showPhoto",
       icon: "photo",
       label: "networkingShowPhoto",
       offered: Boolean(me?.image),
+    },
+    {
+      field: "showSurname",
+      icon: "person",
+      label: "networkingShowSurname",
+      offered: Boolean(me?.surname),
     },
     {
       field: "showProject",

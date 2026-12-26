@@ -1,6 +1,6 @@
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { type ComponentProps, useState } from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { type ComponentProps, useReducer, useState } from "react";
 import { PageContext } from "@/components/onboarding-frame";
 import { MentorStep } from "@/components/onboarding-mentor-step";
 import { NetworkingStep } from "@/components/onboarding-share-step";
@@ -34,6 +34,21 @@ jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/app-menu", () => ({
   MenuView: ({ children }: { children: unknown }) => children,
+}));
+let mockPhoto: { onShown: () => void; savesSwitch?: boolean } | undefined;
+// The photo control has its own tests (profile-photo-menu.test.tsx).
+jest.mock("@/components/profile-photo-menu", () => ({
+  ProfilePhotoMenu: ({ publicProfile }: { publicProfile: typeof mockPhoto }) => {
+    mockPhoto = publicProfile;
+    return null;
+  },
+}));
+jest.mock("@/components/user-avatar", () => ({
+  UserAvatar: ({ testID, image }: { testID?: string; image: string | null }) =>
+    require("react").createElement(require("react-native").View, {
+      testID,
+      accessibilityHint: image ?? "default",
+    }),
 }));
 jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 
@@ -100,6 +115,7 @@ beforeEach(() => {
   mockStorage.clear();
   mockPush.mockReset();
   mockMe = { id: 7, name: "Noa", surname: "Costa", image: null, attendanceKind: "participant" };
+  mockPhoto = undefined;
   offline = false;
   mentorPublished = false;
   profile = {
@@ -133,7 +149,9 @@ beforeEach(() => {
 const onDone = jest.fn();
 beforeEach(() => onDone.mockReset());
 
+let rerender: () => void;
 function Page({ step, optOut }: { step: OnboardingStep; optOut: boolean }) {
+  rerender = useReducer((count: number) => count + 1, 0)[1];
   const [forward, turn] = useState(true);
   const [decided] = useState(() => new Map<OnboardingStep, OnboardingStatus>());
   const page: ComponentProps<typeof PageContext.Provider>["value"] = {
@@ -197,7 +215,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
   it("asks one thing per page and never opens the editor", async () => {
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await toLast();
     expect(mockPush).not.toHaveBeenCalled();
     expect(writes()).toEqual([]);
@@ -205,7 +223,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
   it("saves only its own field on each page, hidden", async () => {
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await press("Full surname, Hidden");
     await press("Continue");
     await type("What you do", "Design student");
@@ -227,7 +245,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
   it("goes back without losing what was typed", async () => {
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await press("Continue");
     await type("What you do", "Design student");
     await press("Back");
@@ -238,7 +256,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
   it("publishes only with the last page's button, which says what sharing means", async () => {
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await toLast();
     for (const fact of [
       /both appear in each other's contacts/,
@@ -260,14 +278,14 @@ describe("sharing the profile, step by step (H55)", () => {
   it("leaves the project gallery out for somebody who does not compete (H18)", async () => {
     mockMe.attendanceKind = "guest";
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await toLast();
     expect(screen.queryByText(/project gallery names you/)).toBeNull();
   });
 
   it("publishes nothing when left halfway, and comes back to the same page filled in", async () => {
     const view = await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await press("Continue");
     await type("What you do", "Design student");
     await press("Continue");
@@ -284,7 +302,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
   it("keeps what is being typed with Remind me later", async () => {
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await press("Continue");
     await type("What you do", "Design student");
     await press("Remind me later");
@@ -296,7 +314,7 @@ describe("sharing the profile, step by step (H55)", () => {
   it("shows what was already filled in, and offers Continue instead of Skip", async () => {
     profile.headline = "Nurse";
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await press("Continue");
     expect((await screen.findByLabelText("What you do")).props.value).toBe("Nurse");
     expect(screen.queryByLabelText("Skip")).toBeNull();
@@ -304,7 +322,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
   it("stays on the page with the text when it cannot be saved", async () => {
     await open("networking");
-    await choose("Yes, step by step");
+    await choose("Yes");
     await press("Continue");
     await type("What you do", "Design student");
     offline = true;
@@ -327,6 +345,117 @@ describe("sharing the profile, step by step (H55)", () => {
     expect(writes()).toEqual([]);
   });
 
+  describe("the photo", () => {
+    const PHOTO = "/api/users/7/photo?v=1";
+    const eyes = () => screen.getAllByRole("switch").map((eye) => eye.props.accessibilityLabel);
+    const drawn = () => screen.getByTestId("share-avatar").props.accessibilityHint;
+    const openNamePage = async () => {
+      await open("networking");
+      await choose("Yes");
+      await title("How do you want people to see you?");
+    };
+
+    it("has no eye without one", async () => {
+      await openNamePage();
+      expect(eyes()).toEqual(["Full surname, Hidden", "Project and challenges, Visible"]);
+      expect(drawn()).toBe("default");
+    });
+
+    it("comes first, and the card draws only what others would see", async () => {
+      mockMe.image = PHOTO;
+      await openNamePage();
+      expect(eyes()[0]).toBe("Photo, Hidden");
+      expect(drawn()).toBe("default");
+      await press("Photo, Hidden");
+      expect(drawn()).toBe(PHOTO);
+      await press("Photo, Visible");
+      expect(drawn()).toBe("default");
+      await press("Photo, Hidden");
+      await press("Continue");
+      await title("What do you do?");
+      expect(profile).toMatchObject({ showPhoto: true, directoryVisible: false });
+    });
+
+    it("shows its eye, open, when added there, and loses it when removed", async () => {
+      await openNamePage();
+      expect(mockPhoto?.savesSwitch).toBe(true);
+      const setImage = async (image: string | null) => {
+        mockMe = { ...mockMe, image };
+        await act(async () => rerender());
+      };
+      await act(async () => mockPhoto?.onShown());
+      await setImage(PHOTO);
+      expect(eyes()[0]).toBe("Photo, Visible");
+      expect(drawn()).toBe(PHOTO);
+      expect(writes()).toEqual([]);
+      await setImage(null);
+      expect(eyes()[0]).toBe("Full surname, Hidden");
+    });
+  });
+
+  // H61, H63: the help desk shows the whole profile, whether or not it is shared.
+  describe("for somebody whom only teams see, at the help desk", () => {
+    beforeEach(() => {
+      helper.published = true;
+      profile.headline = "Nurse";
+    });
+
+    it("shows teams no answer until the last page", async () => {
+      await open("networking");
+      await title("Do you want to share your profile?");
+      expect(screen.getByText(/What teams see at the help desk doesn't change/)).toBeTruthy();
+      await choose("Yes");
+      await press("Full surname, Hidden");
+      await press("Continue");
+      await type("What you do", "Doctor");
+      await press("Continue");
+      await title("Say something about yourself");
+      expect(writes()).toEqual([]);
+      await press("Skip");
+      await press("Skip");
+      await title("Before you share");
+      expect(writes()).toEqual([]);
+      await press("Share my profile");
+      await done();
+      expect(profile).toMatchObject({
+        directoryVisible: true,
+        headline: "Doctor",
+        showSurname: true,
+      });
+    });
+
+    it("says that teams still see them with Not now, and changes nothing they see", async () => {
+      await open("networking");
+      expect(await screen.findByText(/Teams still see you at the help desk/)).toBeTruthy();
+      await choose("Not now");
+      await done();
+      expect(helper.published).toBe(true);
+      expect(profile).toMatchObject({ directoryVisible: false, headline: "Nurse" });
+    });
+
+    it("keeps an answer back when the help desk profile was published halfway", async () => {
+      helper.published = false;
+      await open("networking");
+      await choose("Yes");
+      await press("Continue");
+      await type("What you do", "Doctor");
+      helper.published = true;
+      await press("Continue");
+      await title("Say something about yourself");
+      expect(profile.headline).toBe("Nurse");
+      expect(writes()).toEqual([]);
+    });
+
+    it("does not swap a photo that teams already see", async () => {
+      mockMe.image = "/api/users/7/photo?v=1";
+      profile.showPhoto = true;
+      await open("networking");
+      await choose("Yes");
+      await screen.findByLabelText("Photo, Visible");
+      expect(mockPhoto).toBeUndefined();
+    });
+  });
+
   describe("for somebody who already shares it", () => {
     beforeEach(() => {
       profile.directoryVisible = true;
@@ -346,7 +475,7 @@ describe("sharing the profile, step by step (H55)", () => {
 
     it("shows no change to anyone until the last page saves them all", async () => {
       await open("networking");
-      await choose("Go through it step by step");
+      await choose("Go through it");
       await press("Full surname, Hidden");
       await press("Continue");
       await type("What you do", "Doctor");
@@ -381,7 +510,7 @@ describe("sharing the profile, step by step (H55)", () => {
     it("does not publish an answer when it was shared on the web halfway", async () => {
       profile.directoryVisible = false;
       await open("networking");
-      await choose("Yes, step by step");
+      await choose("Yes");
       await press("Continue");
       await type("What you do", "Doctor");
       profile.directoryVisible = true;
