@@ -1,5 +1,6 @@
 "use client";
 
+import { joinNames } from "@hackos/shared/intl";
 import type { OnboardingAction, OnboardingStep } from "@hackos/shared/onboarding";
 import type { Icon } from "@phosphor-icons/react";
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
@@ -404,7 +405,8 @@ function joiningLine(
 ): string {
   const kind = me?.attendanceKind ?? null;
   if (kind === "sponsor" && companies.length > 0) {
-    const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
+    const names = joinNames(
+      language,
       companies.map((company) => company.name),
     );
     return t("onboardingJoiningAsRep", { companies: names });

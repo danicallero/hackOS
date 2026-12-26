@@ -272,6 +272,7 @@ export function SelectProperty({
   onSave,
   disabled,
   hint,
+  note,
 }: {
   label: string;
   value: string | null;
@@ -279,6 +280,8 @@ export function SelectProperty({
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
   hint?: ReactNode;
+  /** What has to be read before choosing, so it is not behind the info button. */
+  note?: string;
 }) {
   const { t } = useLocale();
   const closeUnchanged = useCloseUnchanged();
@@ -319,6 +322,7 @@ export function SelectProperty({
             ))}
           </SelectContent>
         </Select>
+        {note && <p className="type-meta text-pretty">{note}</p>}
       </dd>
     </>
   );

@@ -47,7 +47,7 @@ describe("the times of a queue (H39, H46)", () => {
   ])("shows both of every queue in the list, as the API applies them, on a %s", async (_, width) => {
     const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
     screen.net.reply("GET /api/queue/groups", { groups: [single, shared] });
-    await screen.open(<QueuesPanel />, [CAPABILITIES.QUEUE_ADMIN]);
+    await screen.open(<QueuesPanel canAdmin={false} revision={0} />, [CAPABILITIES.QUEUE_ADMIN]);
     await screen.shows("Harbour and energy");
     if (width === 390) {
       expect(values(text("presentationTime"))).toEqual(["7.5 min", "5 min"]);

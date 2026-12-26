@@ -1524,6 +1524,15 @@ for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
       violations.push(
         `${at(match.index)}: language set for this page only (use useLanguageChoice)`,
       );
+    for (const match of text.matchAll(
+      /\bnew Intl\.([A-Z]\w+)\([\s[]*(?:intlLocales|language|locale|LOCALE_CODES)\b|\.toLocale(?:Date|Time)?String\(\s*(?:language|locale|LOCALE_CODES)\b/g,
+    )) {
+      const helper = { DateTimeFormat: "dateFormat", ListFormat: "joinNames" }[match[1]];
+      if (helper || !match[0].endsWith("intlLocales"))
+        violations.push(
+          `${at(match.index)}: Chrome has no Galician and answers in its own language (use ${helper ?? "intlLocales"})`,
+        );
+    }
     if (!/\b(?:resolve[A-Z]\w+|pickText|displayText)\(/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     (function visit(node, stored) {

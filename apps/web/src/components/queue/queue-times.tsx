@@ -1,5 +1,6 @@
 "use client";
 
+import { intlLocales } from "@hackos/shared/intl";
 import { TrackTiming } from "@/components/projects/track-timing";
 import { useLocale } from "@/lib/i18n";
 
@@ -16,7 +17,7 @@ export function useMinutes() {
   const { t, language } = useLocale();
   return (minutes: number) =>
     t("judgingMinutes", {
-      minutes: minutes.toLocaleString(language, { maximumFractionDigits: 1 }),
+      minutes: minutes.toLocaleString(intlLocales(language), { maximumFractionDigits: 1 }),
     });
 }
 

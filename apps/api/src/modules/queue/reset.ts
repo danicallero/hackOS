@@ -239,6 +239,7 @@ export async function resetJudgingData(
          SET handoff_buffer_minutes = 5,
              schedule_start_at = NULL,
              schedule_end_at = NULL,
+             wish_opens_at = NULL,
              pre_call_notification_eta_minutes = 10,
              called_too_long_threshold_minutes = 10
        WHERE id = 1
