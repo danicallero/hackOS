@@ -1,0 +1,23 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
+import { type BrandLibrary, findWorkspaceRoot } from "../src/brand/library.js";
+
+const repo = findWorkspaceRoot(process.cwd());
+
+function repoFiles({ fonts, mark, ...groups }: BrandLibrary): string[] {
+  const { logos, characters, illustrations, partners } = groups;
+  return [
+    ...[fonts.display, fonts.text].flatMap(({ files }) => files),
+    ...[{ mark }, logos, characters, illustrations, partners].flatMap((g) => Object.values(g)),
+  ].flatMap(({ source }) => (source.from === "repo" ? [source.path] : []));
+}
+
+// #1420: a file missing here would leave the worker not ready, and only once deployed.
+it("the image copies every brand file the repo ships", async () => {
+  const dockerfile = await readFile(join(repo, "apps/render/Dockerfile"), "utf8");
+  const paths = repoFiles(HACKUDC_2027);
+  expect(paths.length).toBeGreaterThan(0);
+  expect(paths.filter((path) => !dockerfile.includes(path))).toEqual([]);
+});

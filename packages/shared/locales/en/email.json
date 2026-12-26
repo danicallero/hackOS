@@ -1,6 +1,7 @@
 {
   "mail": {
     "footer": "If you were not expecting this email, you can ignore it and avoid following any links.\n\nThis is an automated message.\nTo contact the organizers, email {{contactEmail}}.",
+    "unsubscribe": "Stop receiving promotional email",
     "event": {
       "reminder": {
         "subject": "Your ticket for {{eventName}}",

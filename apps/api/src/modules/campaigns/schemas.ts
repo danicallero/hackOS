@@ -1,0 +1,252 @@
+import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_ASSET_KINDS,
+  CAMPAIGN_ASSET_ORIGINS,
+  CAMPAIGN_DELIVERY_KINDS,
+  CAMPAIGN_DELIVERY_MAX_ITEMS,
+  CAMPAIGN_DELIVERY_STATUSES,
+  CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
+  CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
+  CAMPAIGN_NAME_MAX_LENGTH,
+  CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
+  CAMPAIGN_RENDER_STATUSES,
+  CAMPAIGN_STATUSES,
+} from "@hackos/shared/campaigns";
+import { EMAIL_CONTENT_FORMATS, EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
+import { LANGS } from "@hackos/shared/locale";
+import { z } from "zod";
+import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
+
+const MAX_INT4 = 2147483647;
+const CONTROL_CHARACTERS = /\p{Cc}/u;
+
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CAMPAIGN_NAME_MAX_LENGTH)
+  .refine((value) => !CONTROL_CHARACTERS.test(value), {
+    message: "Must not contain control characters",
+  });
+
+const objective = z
+  .string()
+  .trim()
+  .max(CAMPAIGN_OBJECTIVE_MAX_LENGTH)
+  // Postgres text cannot store it.
+  .refine((value) => !value.includes("\0"), { message: "Must not contain null characters" })
+  .transform((value) => (value === "" ? null : value))
+  .nullable();
+
+export const campaignParams = z.object({ id: z.coerce.number().int().positive().max(MAX_INT4) });
+
+export const campaignListQuery = z.object({
+  status: z.enum(CAMPAIGN_STATUSES).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type CampaignListQuery = z.infer<typeof campaignListQuery>;
+
+export const createCampaignBody = z.object({ name, objective: objective.optional() }).strict();
+export type CreateCampaignInput = z.infer<typeof createCampaignBody>;
+
+export const updateCampaignBody = createCampaignBody
+  .partial()
+  .refine((body) => body.name !== undefined || body.objective !== undefined, {
+    message: "Nothing to update",
+  });
+export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
+
+export const assetParams = campaignParams.extend({ assetId: campaignParams.shape.id });
+export type AssetParams = z.infer<typeof assetParams>;
+
+export const assetListQuery = campaignListQuery.extend({
+  origin: z.enum(CAMPAIGN_ASSET_ORIGINS).optional(),
+  kind: z.enum(CAMPAIGN_ASSET_KINDS).optional(),
+  q: name.optional(),
+});
+export type AssetListQuery = z.infer<typeof assetListQuery>;
+
+/** `<img>` and `<video>` cannot send the `X-Edition` header. */
+export const assetFileQuery = z.object({ edition: z.string().optional() });
+
+export const assetZipQuery = z.object({
+  ids: z
+    .string()
+    .transform((value) => [...new Set(value.split(",").map(Number))])
+    .pipe(z.array(z.number().int().positive().max(MAX_INT4))),
+});
+
+/**
+ * Storage limits, wider than what any template takes: which names, lengths and images are
+ * valid is checked against the template when the piece is rendered.
+ */
+const MAX_NAMES = 30;
+
+const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+
+/** Postgres jsonb cannot store either. */
+const storableText = (maxLength: number) =>
+  z
+    .string()
+    .max(maxLength)
+    .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
+      message: "Must not contain null characters or broken emoji",
+    });
+
+const fieldText = storableText(CAMPAIGN_PIECE_TEXT_MAX_LENGTH);
+
+const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
+const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
+
+const variant = z
+  .object({
+    fields: z
+      .record(inputName, fieldText)
+      .refine(withinNames, tooManyNames)
+      .transform((fields) =>
+        Object.fromEntries(Object.entries(fields).filter(([, text]) => text.trim() !== "")),
+      )
+      .default({}),
+    images: z
+      .record(inputName, z.number().int().positive().max(MAX_INT4))
+      .refine(withinNames, tooManyNames)
+      .default({}),
+  })
+  .strict();
+
+const content = z
+  .object({ es: variant.optional(), gl: variant.optional(), en: variant.optional() })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, { message: "Needs at least one language" });
+
+const templateVersion = z.number().int().positive().max(MAX_INT4);
+
+export const pieceParams = campaignParams.extend({ pieceId: campaignParams.shape.id });
+export type PieceParams = z.infer<typeof pieceParams>;
+
+export const pieceVersionParams = pieceParams.extend({ number: campaignParams.shape.id });
+export type PieceVersionParams = z.infer<typeof pieceVersionParams>;
+
+export const pieceVersionListQuery = campaignListQuery.omit({ status: true });
+export type PieceVersionListQuery = z.infer<typeof pieceVersionListQuery>;
+
+export const createPieceBody = z
+  .object({
+    name,
+    template: z
+      .object({ id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), version: templateVersion })
+      .strict(),
+    content,
+  })
+  .strict();
+export type CreatePieceInput = z.infer<typeof createPieceBody>;
+
+export const renamePieceBody = z.object({ name }).strict();
+
+export const savePieceVersionBody = z
+  .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
+  .strict();
+export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;
+
+const someOf = <Value extends string>(values: readonly Value[]) =>
+  z
+    .array(z.enum(values))
+    .min(1)
+    .max(values.length)
+    .transform((chosen) => [...new Set(chosen)]);
+
+export const requestRendersBody = z
+  .object({
+    languages: someOf(LANGS),
+    formats: someOf(CAMPAIGN_FORMAT_IDS),
+    outputs: someOf(CAMPAIGN_RENDER_OUTPUTS),
+  })
+  .strict();
+export type RequestRendersInput = z.infer<typeof requestRendersBody>;
+
+export const renderParams = campaignParams.extend({ renderId: campaignParams.shape.id });
+export type RenderParams = z.infer<typeof renderParams>;
+
+export const renderListQuery = campaignListQuery.extend({
+  status: z.enum(CAMPAIGN_RENDER_STATUSES).optional(),
+  pieceId: campaignParams.shape.id.optional(),
+});
+export type RenderListQuery = z.infer<typeof renderListQuery>;
+
+export const deliveryParams = campaignParams.extend({ deliveryId: campaignParams.shape.id });
+export type DeliveryParams = z.infer<typeof deliveryParams>;
+
+export const deliveryListQuery = campaignListQuery.extend({
+  status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
+  kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
+});
+export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
+
+const deliveryItems = z
+  .array(z.object({ assetId: z.number().int().positive().max(MAX_INT4) }).strict())
+  .max(CAMPAIGN_DELIVERY_MAX_ITEMS)
+  .refine((items) => new Set(items.map(({ assetId }) => assetId)).size === items.length, {
+    message: "Must not repeat a file",
+  });
+
+const revision = z.number().int().positive().max(MAX_INT4);
+
+export const createDeliveryBody = z
+  .object({ kind: z.enum(CAMPAIGN_DELIVERY_KINDS), name, items: deliveryItems.optional() })
+  .strict();
+export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
+
+/** H52: the subject is a header of the message, so a line break in it could add another one. */
+const emailLine = (maxLength: number) =>
+  storableText(maxLength)
+    .refine((value) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), { message: "Must be a single line" })
+    .trim();
+
+const emailContent = z
+  .object({
+    subject: emailLine(CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH),
+    preheader: emailLine(CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    format: z.enum(EMAIL_CONTENT_FORMATS),
+    body: storableText(EMAIL_CONTENT_LENGTH.html),
+  })
+  .strict()
+  .refine(({ format, body }) => body.length <= EMAIL_CONTENT_LENGTH[format], {
+    message: "Too long for its format",
+    path: ["body"],
+  });
+
+const languageChange = emailContent.nullable().optional();
+
+export const updateDeliveryBody = z
+  .object({
+    basedOn: revision,
+    name: name.optional(),
+    items: deliveryItems.optional(),
+    email: z
+      .object({ es: languageChange, gl: languageChange, en: languageChange })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(({ basedOn: _, ...change }) => Object.values(change).some(Boolean), {
+    message: "Nothing to update",
+  });
+export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
+
+export const previewEmailBody = z
+  .object({
+    language: z.enum(LANGS),
+    content: emailContent.optional(),
+    items: deliveryItems.optional(),
+  })
+  .strict();
+export type PreviewEmailInput = z.infer<typeof previewEmailBody>;
+
+export const emailImageParams = z.object({ token: z.string().max(100) });
+
+export const approveDeliveryBody = z.object({ revision }).strict();
