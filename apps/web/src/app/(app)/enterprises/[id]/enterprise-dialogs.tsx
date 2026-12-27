@@ -5,6 +5,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
@@ -79,6 +80,7 @@ export function EnterpriseDialog({
   });
   const { reset } = form;
   const { isDirty } = form.formState;
+  const offerTranslations = useOfferTranslations();
   const [saving, setSaving] = useState(false);
   useUnsavedChangesGuard(open && isDirty);
 
@@ -92,10 +94,20 @@ export function EnterpriseDialog({
     if (!(await form.trigger(DIALOG_KEYS[kind]))) return;
     setSaving(true);
     try {
-      await api.patch(`/api/enterprises/${enterprise.id}`, patchOf(kind, form.getValues()));
+      const saved = await api.patch<Enterprise>(
+        `/api/enterprises/${enterprise.id}`,
+        patchOf(kind, form.getValues()),
+      );
       await onSaved();
       toast.success(t("enterpriseUpdated"), { compactTitle: t("toastSaveCompany") });
       onClose();
+      if (kind === "description")
+        offerTranslations({
+          type: "enterprise",
+          id: enterprise.id,
+          content: { description: saved.description_i18n },
+          onApproved: () => void onSaved(),
+        });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveEnterprise")), t("toastSaveCompany"));
       setSaving(false);
