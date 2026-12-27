@@ -8,14 +8,29 @@ import { fieldName, imageName, valueName } from "@/lib/campaign-template-copy";
 import { useLocale } from "@/lib/i18n";
 import { CampaignImage } from "./campaign-image";
 
-/** What a template declares, in its order, and then what it no longer takes. */
+/** `item1Detail` says more about `item1`, so they are read together. */
+const subjectOf = (name: string, names: readonly string[]) =>
+  names.find((other) => name.startsWith(other) && /^[A-Z]/.test(name.slice(other.length))) ?? name;
+
+/** What a template declares, each field with what says more about it, and then what it no longer takes. */
 export function inputNames(templateId: string, variant: CampaignPieceVariant | undefined) {
   const template = campaignTemplate(templateId);
-  const fields = [...(template?.requiredFields ?? []), ...(template?.optionalFields ?? [])];
+  const required = template?.requiredFields ?? [];
+  const optional = template?.optionalFields ?? [];
+  const declared = [...required, ...optional];
+  const grouped = (names: readonly string[]) =>
+    names
+      .filter((name) => subjectOf(name, declared) === name)
+      .flatMap((subject) => declared.filter((name) => subjectOf(name, declared) === subject));
+  const requiredFields = grouped(required);
+  const optionalFields = grouped(optional);
+  const fields = [...requiredFields, ...optionalFields];
   const images = [...(template?.requiredImages ?? []), ...(template?.optionalImages ?? [])];
-  const undeclared = (values: object, declared: string[]) =>
-    Object.keys(values).filter((name) => !declared.includes(name));
+  const undeclared = (values: object, known: string[]) =>
+    Object.keys(values).filter((name) => !known.includes(name));
   return {
+    requiredFields,
+    optionalFields,
     fields,
     images,
     oldFields: undeclared(variant?.fields ?? {}, fields),
