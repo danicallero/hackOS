@@ -567,7 +567,7 @@ cmd_status() {
   else
     say "Maintenance lock: off"
   fi
-  if compose ps --quiet postgres 2>/dev/null | grep -q .; then
+  if [[ -n "$(compose ps --quiet postgres 2>/dev/null)" ]]; then
     db="$(psql_admin "SELECT datname || ' ' || pg_size_pretty(pg_database_size(datname)) FROM pg_database WHERE datname LIKE '${postgres_db}\\_prev\\_%' OR datname LIKE '${postgres_db}\\_undone\\_%' OR datname LIKE '${postgres_db}\\_incoming' OR datname LIKE '${postgres_db}\\_verify' ORDER BY 1" 2>/dev/null || true)"
     if [[ -n "$db" ]]; then
       say "Leftover databases (drop with: backup.sh $environment drop-prev NAME):"

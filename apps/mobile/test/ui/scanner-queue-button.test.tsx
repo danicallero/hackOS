@@ -89,7 +89,11 @@ it("shares the native bar with a filter iOS can fold (#1997)", async () => {
       filter={{
         accessibilityLabel: "Filter",
         active: false,
-        items: [{ id: "role:Staff", label: "Staff", selected: false }],
+        items: ["Staff", "Mentor"].map((role) => ({
+          id: `role:${role}`,
+          label: role,
+          selected: false,
+        })),
         onSelect,
       }}
       localError={null}

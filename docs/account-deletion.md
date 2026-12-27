@@ -267,16 +267,18 @@ offline copies (§3).
 
 `guaranteedMinutesAtRemoval()` reads:
 
-- valid `time_logs` `in`/`out` events for the user; and
-- `activity_logs` events, which can confirm or renew a presence window under
-  the existing H24 policy.
+- valid `time_logs` `in`/`out` events for the user;
+- `activity_logs` events; and
+- help requests the user opened or solved, at `resolved_at` (H66). Like
+  activities, they can confirm or renew a presence window under the existing
+  H24 policy.
 
 It uses the PostgreSQL clock as cutoff and
 `editions.presence_certainty_window_minutes` (default 720 minutes). An
-interval receives permanent credit only when an exit or an in-window activity
-secures it. Expired provisional intervals and conflicts receive zero credit;
-invalid `time_logs.kind` values cannot survive the validated database
-constraint. The total is floored to complete minutes and stored in
+interval receives permanent credit only when an exit, an in-window activity or a
+help request solved in that window secures it. Expired provisional intervals and
+conflicts receive zero credit; invalid `time_logs.kind` values cannot survive the
+validated database constraint. The total is floored to complete minutes and stored in
 `anonymous_participants.guaranteed_presence_minutes` before raw activity rows
 are deleted.
 
@@ -322,7 +324,7 @@ page in place so the person can correct it.
 | Full delete | Authenticated `DELETE /api/me`; admin `DELETE /api/users/:id`; both re-evaluate and select full deletion only without canonical accreditation. Verified-primary-email self-service calls include the one-time PIN. An inconsistent open session may return `pending_exit` before deletion. |
 | Anonymize | Authenticated `POST /api/me/anonymize` with `{confirm:true}`; admin `POST /api/users/:id/anonymize`; admin requires `ADMIN_ALL` and cannot target self. Verified-primary-email self-service calls include the one-time PIN. An open session returns `202 pending_exit`, not an error. |
 | Security PIN | Authenticated `POST /api/me/removal-pin`; the server locks the active account, invalidates older challenges, stores only an HMAC digest/nonce, and queues the six-digit code through `notification_outbox`. |
-| Authentication | Active-user guard rejects `removal_pending`/deleted users from ordinary participant services; the profile guard allows only pending recovery/status/cancel. Verified-primary-email self-service requests also require a short-lived one-time PIN. Recovery sessions may be inserted or expiry-refreshed only for the same pending identity and only inside its fixed deadline; direct session ownership reassignment is rejected. Sessions, Better Auth accounts and push tokens are removed during preparation for finalizable paths and during pending-exit finalization. |
+| Authentication | Active-user guard rejects `removal_pending`/deleted users from ordinary participant services; the profile guard allows only pending recovery/status/cancel. Verified-primary-email self-service requests also require a short-lived one-time PIN. Recovery sessions may be inserted or expiry-refreshed only for the same pending identity and only inside its fixed deadline; direct session ownership reassignment is rejected. A sign-in or session refresh that this guard refuses answers `403` with `account_removal_pending` (sign-in only after the password checks), and any other write it refuses answers `409` with the same code. Sessions, Better Auth accounts and push tokens are removed during preparation for finalizable paths and during pending-exit finalization. |
 | Authorization | `/me` avoids caller-supplied target IDs; admin routes use capability guards and self-protection. |
 | Idempotency | Clients send keys; self completion is moved to an identity-free scope before deleting `users`; pending-exit scanner responses omit target identity; completion writes cannot be regressed by a late `202`; stale in-flight records can be reclaimed. |
 | Storage | Exact subject upload path, response-derived upload prefixes, the subject's `profiles/<id>/` prefix (account photo and directory CV, #934/#935), DSR export prefixes and known storage keys are deleted; S3 deletion errors are surfaced and retried. |

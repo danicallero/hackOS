@@ -611,11 +611,10 @@ async function seedProjects(): Promise<void> {
     return;
   }
 
-  const sponsors = await client.query(
-    `SELECT s.id, e.name FROM sponsors s
-     JOIN enterprises e ON e.id = s.enterprise_id
-     WHERE e.name = ANY($1)
-     ORDER BY e.name`,
+  const companies = await client.query<{ id: number }>(
+    `SELECT id FROM enterprises
+     WHERE name = ANY($1) AND event_key = current_edition()
+     ORDER BY name`,
     [SPONSOR_COMPANIES.map((c) => c.name)],
   );
 
@@ -628,18 +627,18 @@ async function seedProjects(): Promise<void> {
     ({ challenge }) => !challengeIdByTitle.has(challenge.title),
   );
   if (missingChallenges.length > 0) {
-    if (sponsors.rows.length === 0) {
-      console.log("projects: skipped — no sponsors found, run the `enterprises` module first");
+    if (companies.rows.length === 0) {
+      console.log("projects: skipped — no companies found, run the `enterprises` module first");
       return;
     }
     const created = await client.query<{ id: number; title: string }>(
-      `INSERT INTO challenges (author, title, description, criteria, visibility)
-       SELECT t.author, t.title, t.description, t.criteria, 'visible'
+      `INSERT INTO challenges (enterprise_id, title, description, criteria, visibility)
+       SELECT t.enterprise_id, t.title, t.description, t.criteria, 'visible'
          FROM unnest($1::int[], $2::text[], $3::text[], $4::text[])
-              AS t(author, title, description, criteria)
+              AS t(enterprise_id, title, description, criteria)
        RETURNING id, title`,
       [
-        missingChallenges.map(({ i }) => sponsors.rows[i % sponsors.rows.length].id as number),
+        missingChallenges.map(({ i }) => companies.rows[i % companies.rows.length]?.id),
         missingChallenges.map(({ challenge }) => challenge.title),
         missingChallenges.map(({ challenge }) => challenge.description),
         missingChallenges.map(({ challenge }) => challenge.criteria),

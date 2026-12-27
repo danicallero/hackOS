@@ -398,11 +398,11 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
     const challengeRows = await client.query<{ id: number; title: string }>(
       `INSERT INTO challenges
-         (author, title, description, judging_panel_criteria, visibility)
-       SELECT t.author, t.title, 'Issue #544 representative load fixture', NULL, 'visible'
-         FROM unnest($1::int[], $2::text[]) AS t(author, title)
+         (enterprise_id, title, description, judging_panel_criteria, visibility)
+       SELECT $1::int, t.title, 'Issue #544 representative load fixture', NULL, 'visible'
+         FROM unnest($2::text[]) AS t(title)
        RETURNING id, title`,
-      [challengeTitles.map((_, index) => sponsorIds[index % sponsorIds.length]), challengeTitles],
+      [enterpriseId, challengeTitles],
     );
     const challengeIdByTitle = new Map(
       challengeRows.rows.map((row) => [row.title, Number(row.id)]),

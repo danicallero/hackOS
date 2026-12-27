@@ -119,7 +119,7 @@ export async function composePiece(
     formatId: request.format,
     format,
     locale: request.locale,
-    fields: request.fields,
+    fields: withoutBlanks(request.fields),
     images,
     brand: stage,
   });
@@ -208,6 +208,10 @@ async function renderInTime(
   }
 }
 
+/** A blank field is one left out: a template would draw an empty shape for it. */
+const withoutBlanks = (fields: Record<string, string>) =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
+
 function checkFields(template: CampaignTemplate, fields: Record<string, string>) {
   const known = new Set([...template.requiredFields, ...template.optionalFields]);
   const unknown = Object.keys(fields).filter((name) => !known.has(name));
@@ -224,6 +228,7 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
   }
   checkLengths(template, fields);
   checkValues(template, fields);
+  checkRules(template, fields);
 }
 
 /**
@@ -308,6 +313,15 @@ function checkValues(template: CampaignTemplate, fields: Record<string, string>)
         `Template "${template.id}" takes ${allowed.join(" or ")} in ${name}`,
         { fields: [name] },
       );
+    }
+  }
+}
+
+function checkRules(template: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, { pattern, hint }] of Object.entries(template.fieldRules ?? {})) {
+    const value = fields[name];
+    if (value !== undefined && !pattern.test(value)) {
+      throw new RenderRequestError(`Template "${template.id}" takes ${hint} in ${name}`);
     }
   }
 }
