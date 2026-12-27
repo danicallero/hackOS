@@ -735,7 +735,10 @@ ships: the brand folder is mounted read-only on `/brand`.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
   took from 4 to 7 s, and `/tmp` never held more than 21 MB. The timeout of 300 s leaves room
-  for a slower host.
+  for a slower host. The largest job, twelve images of 5 MB, fits too: under the same limits, a
+  `sponsors` video at 1920×1080 peaked at 1.4 GB while the worker also answered previews of the
+  same twelve images, without touching the swap. Twelve images of 50 million pixels stayed under
+  1.1 GB.
 - **Chrome's own sandbox is off.** It needs to create user namespaces, which Docker's default
   seccomp profile denies without `CAP_SYS_ADMIN`; its older setuid helper cannot work with
   `no-new-privileges`. Allowing either means a custom seccomp profile on every host and a
