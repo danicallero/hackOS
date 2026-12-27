@@ -65,7 +65,8 @@ export async function renderCampaign(
       AbortSignal.timeout(timeoutMs),
     );
   } finally {
-    await rm(projectDir, { recursive: true, force: true });
+    // Windows frees the files of a process a moment after it has ended.
+    await rm(projectDir, { recursive: true, force: true, maxRetries: 10 });
   }
 
   return {

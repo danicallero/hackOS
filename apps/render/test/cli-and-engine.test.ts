@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCliArgs } from "../src/cli-args.js";
 import { hyperframesArgs } from "../src/hyperframes.js";
@@ -53,7 +54,7 @@ describe("hyperframesArgs", () => {
       "render",
       "/work/.render-1",
       "--output",
-      "/work/out.mp4",
+      join("/work/.render-1", "render.mp4"),
       "--format",
       "mp4",
       "--quality",
@@ -73,7 +74,7 @@ describe("hyperframesArgs", () => {
       "2",
       "--no-end",
       "--output",
-      "/work/.render-1/still",
+      join("/work/.render-1", "still"),
     ]);
   });
 });
