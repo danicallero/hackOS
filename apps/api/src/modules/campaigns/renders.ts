@@ -1,4 +1,9 @@
-import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_PUBLIC_FACTS,
+  type CampaignFormatId,
+  type CampaignPublicFact,
+  type CampaignRenderOutput,
+} from "@hackos/shared/campaign-render";
 import { campaignTemplate } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_RENDER_MAX_PENDING,
@@ -299,15 +304,15 @@ export async function cancelRender(actorId: number, params: RenderParams): Promi
 }
 
 /**
- * H60, H18: a result or a name can stop being public after it was rendered. The file is kept, but
- * nobody gets it until everything it tells is public again.
+ * H60, H18: what a file tells that is not public now, which can change after it was made. Every
+ * fact when its render or its template no longer exist, because nobody can tell what it shows.
  */
-export async function isStillPublic({
-  id,
-  origin,
-}: Pick<CampaignAsset, "id" | "origin">): Promise<boolean> {
-  if (origin !== "generated") return true;
-  const { rows } = await pool.query<{
+export async function unpublishedFactsOf(
+  db: Queryable,
+  { id, origin }: Pick<CampaignAsset, "id" | "origin">,
+): Promise<CampaignPublicFact[]> {
+  if (origin !== "generated") return [];
+  const { rows } = await db.query<{
     template_id: string;
     language: Language;
     content: CampaignPieceContent;
@@ -318,15 +323,16 @@ export async function isStillPublic({
   );
   const [made] = rows;
   const template = made && campaignTemplate(made.template_id);
-  const fields = made?.content[made.language]?.fields ?? {};
-  // Without its render or its template nobody can tell what the file shows.
-  return !!template && (await unpublishedFields(pool, template, fields)).length === 0;
+  if (!template) return [...CAMPAIGN_PUBLIC_FACTS];
+  const hidden = await unpublishedFields(db, template, made.content[made.language]?.fields ?? {});
+  return [...new Set(hidden.map(({ fact }) => fact))];
 }
 
-export async function assertStillPublic(asset: CampaignAsset): Promise<void> {
-  if (!(await isStillPublic(asset))) {
-    throw new ConflictError("The file shows something that is not public now", {
-      code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
+/** A result can be downloaded before it is public; a name its owner hides, never (H18). */
+export async function assertNamesPublic(asset: CampaignAsset): Promise<void> {
+  if ((await unpublishedFactsOf(pool, asset)).includes("member-names")) {
+    throw new ConflictError("The file shows a name that is not public now", {
+      code: ERROR_REASONS.CAMPAIGN_NAME_NOT_PUBLIC,
     });
   }
 }

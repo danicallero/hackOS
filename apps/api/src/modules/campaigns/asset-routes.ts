@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { sendCampaignFile } from "./asset-files.js";
 import { sendCampaignZip } from "./asset-zip.js";
 import { deleteAsset, getStoredAsset, listAssets, setAssetStatus, uploadAsset } from "./assets.js";
-import { assertStillPublic } from "./renders.js";
+import { assertNamesPublic } from "./renders.js";
 import { actorOf, canRead, canWrite } from "./route-access.js";
 import {
   assetFileQuery,
@@ -58,7 +58,7 @@ export function registerCampaignAssetRoutes(app: FastifyInstance): void {
         querystring: assetZipQuery,
         summary: "Download several images and videos as a ZIP",
         description:
-          "The files in `ids` (separated by commas), as they were stored, in one ZIP without folders; a repeated name gets a number. Everything is checked before the first byte, and then nothing is left out: 400 `campaign_download_limit` over 50 files or 500 MB, and with the files at fault in `details.assetIds`, 404 `campaign_asset_not_found` and 409 `campaign_result_not_public`. If storage fails halfway the connection is cut, so an incomplete ZIP is never taken for a good one (H18, H60, #1420).",
+          "The files in `ids` (separated by commas), as they were stored, in one ZIP without folders; a repeated name gets a number. Everything is checked before the first byte, and then nothing is left out: 400 `campaign_download_limit` over 50 files or 500 MB, and with the files at fault in `details.assetIds`, 404 `campaign_asset_not_found` and 409 `campaign_name_not_public`. If storage fails halfway the connection is cut, so an incomplete ZIP is never taken for a good one (H18, H60, #1420).",
       },
     },
     async (req, reply) => sendCampaignZip(req, reply, req.params.id, req.query.ids),
@@ -88,12 +88,12 @@ export function registerCampaignAssetRoutes(app: FastifyInstance): void {
         querystring: assetFileQuery,
         summary: "Download an image or video",
         description:
-          "The bytes as they were stored, after checking access on this request. Always sent as an attachment with its checked type, which still shows in `<img>` and `<video>`. A single `Range` answers 206, so a video can be played from any point. `edition` does what the `X-Edition` header does, which those elements cannot send. A rendered file that shows a result or a name answers 409 `campaign_result_not_public` while it is not public (H18, H60, #1420).",
+          "The bytes as they were stored, after checking access on this request. Always sent as an attachment with its checked type, which still shows in `<img>` and `<video>`. A single `Range` answers 206, so a video can be played from any point. `edition` does what the `X-Edition` header does, which those elements cannot send. A rendered file that shows a name its owner does not share now answers 409 `campaign_name_not_public`; one with a result that is not public yet can be downloaded (H18, H60, #1420).",
       },
     },
     async (req, reply) => {
       const file = await getStoredAsset(actorOf(req), req.params);
-      await assertStillPublic(file.asset);
+      await assertNamesPublic(file.asset);
       return sendCampaignFile(req, reply, file);
     },
   );

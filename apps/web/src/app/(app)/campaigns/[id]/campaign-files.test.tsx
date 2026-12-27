@@ -194,11 +194,11 @@ describe("a campaign's files (#1420)", () => {
   });
 
   it("says why a file cannot be seen", async () => {
-    vi.mocked(apiFileError).mockResolvedValue(refusal(409, "campaign_result_not_public"));
+    vi.mocked(apiFileError).mockResolvedValue(refusal(409, "campaign_name_not_public"));
     serve([image(1)]);
     await open();
     await act(async () => dom.container.querySelector("img")?.dispatchEvent(new Event("error")));
-    expect(getByText(dom.container, "apiError_campaign_result_not_public")).toBeTruthy();
+    expect(getByText(dom.container, "apiError_campaign_name_not_public")).toBeTruthy();
   });
 
   it("filters from the first page and offers a way back when nothing is left", async () => {
@@ -372,14 +372,14 @@ describe("downloading campaign files (#1420)", () => {
   });
 
   it("names the files a refused ZIP is about", async () => {
-    download.mockRejectedValue(refusal(409, "campaign_result_not_public", { assetIds: [2] }));
+    download.mockRejectedValue(refusal(409, "campaign_name_not_public", { assetIds: [2] }));
     serve([image(1), clip]);
     await open();
     await click("checkbox", "campaignFileSelect poster 1.png");
     await select("clip.mp4");
     await click("button", "campaignFileDownload");
     expect(getByRole(dom.container, "alert").textContent).toBe(
-      "apiError_campaign_result_not_public clip.mp4",
+      "apiError_campaign_name_not_public clip.mp4",
     );
   });
 
