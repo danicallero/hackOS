@@ -5,8 +5,8 @@ videos, screens and email. The epic is #1420; it has no story of its own. The
 audit follows H53 and account removal follows H54.
 
 Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
-`packages/shared/src/campaigns.ts`. Tests: `apps/api/test/campaigns/`. Web:
-`apps/web/src/app/(app)/campaigns/`.
+`packages/shared/src/campaigns.ts` and, for audiences, `campaign-audience.ts`. Tests:
+`apps/api/test/campaigns/`. Web: `apps/web/src/app/(app)/campaigns/`.
 
 ## Shared model
 
@@ -16,7 +16,7 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**, with the channel and the text of a post, without schedule or sending |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience and one [send](#sending-an-email). A post has its [channel and its text](#social-post); a schedule and social channels do not exist yet |
 
 Rules every part follows:
 
@@ -60,7 +60,7 @@ number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
 |---|---|
-| `name` | Same rule as a campaign's name |
+| `name` | Same rule as a campaign's name. It labels the piece for the team and is in no version, so renaming it saves none |
 | `templateId` | Chosen on creation and never changed: another template takes other fields, so it is another piece |
 | `status` | `active` or `archived`, with the same archive and restore as a campaign. An archived piece keeps its versions and refuses new ones |
 | `latestVersion` | Starts at 1 and grows by one with each save, without gaps |
@@ -126,10 +126,11 @@ hackOS and `generated` for a [rendered piece](#render).
 | `sizeBytes` | Up to 5 MB for an image, the limit of every other upload, and up to 100 MB for a video (`CAMPAIGN_VIDEO_MAX_MB`) |
 | `width`, `height` | In pixels, as the file is seen: a turned photo or phone video has them already swapped |
 | `durationMs` | Videos only |
-| `sha256` | Of the stored bytes, which never change |
+| `sha256` | Of the stored bytes, which never change. An image with [metadata](#metadata-h54) is cleaned before it is stored |
 | `mayCarryLocation` | Only when an uploaded file may say where it was taken: see [metadata](#metadata-h54) |
 | `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
 | `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
+| `madeFrom` | For a generated file, the piece, version, language and format of its render. It is read from the render, not stored, and is null for an uploaded one |
 
 ### Uploading
 
@@ -162,15 +163,50 @@ request and its retries, so a retry never touches what the first one stored.
 Any proxy in front of the API must accept a body slightly over 100 MB. The Caddy
 service in `deploy/docker-compose.yml` sets no limit.
 
+### Metadata (H54)
+
+A photo can say where and when it was taken, and with which device. `withoutMetadata` in
+`image-metadata.ts` removes EXIF, XMP, IPTC and comments once, when the image is uploaded. So the
+stored file, the one a delivery pins, the one someone approves and the one an email shows are the
+same bytes with the same `sha256`.
+
+- An image without metadata is stored byte for byte.
+- One with metadata is encoded again: a PNG without loss, a JPEG or WebP at quality 90. The turn
+  of a phone photo becomes part of the pixels, and the color profile stays. Over 50 megapixels it
+  is refused as unreadable.
+- Images uploaded before this existed keep what they had. Videos are not changed, and an email
+  cannot have one.
+
 ### Reading
 
 `GET /api/campaigns/:id/assets/:assetId/file` checks `campaigns:read`, the edition
-and the campaign on every request; there is no public or signed address. Objects
+and the campaign on every request. The only public address is that of an
+[image inside an approved email](#images). Objects
 live under `campaigns/<campaign id>/`, a private prefix of the bucket. The answer
 has the stored type with `nosniff`, a `sandbox` policy and
 `Content-Disposition: attachment`: `<img>` and `<video>` show it, and opening its
 address downloads it, so a file never runs as a page of the API's origin. One
 `Range` is supported, for moving through a video.
+
+Those elements cannot send `X-Edition`, so this route, and only this one, also takes the
+edition as `?edition=`, with the same checks (`takesEditionInQuery` in
+`apps/api/src/lib/edition.ts`).
+
+### Downloading several
+
+`GET /api/campaigns/:id/assets/files.zip?ids=7,9` sends up to 50 files and 500 MB in one ZIP
+(`CAMPAIGN_DOWNLOAD_MAX_FILES`, `CAMPAIGN_DOWNLOAD_MAX_MB`; `asset-zip.ts`).
+
+- **All or nothing.** The limits, the campaign, whether each file is still public and whether
+  its object is stored are checked before the first byte. A refusal says which files are at
+  fault in `details.assetIds`; none is ever left out in silence.
+- **Little memory.** Files are read from storage one at a time and stored without
+  compressing, because PNG, JPEG, WebP and MP4 already are.
+- **Leaving stops it.** When the person cancels, storage is not read any more. If storage
+  fails halfway the connection is cut, so the browser reports a failed download instead of
+  saving half a ZIP.
+- **Names.** Every file sits at the top of the ZIP under its own name; a repeated one gets a
+  number, ignoring case because Windows and macOS do.
 
 ### Archiving and deleting
 
@@ -200,7 +236,7 @@ queued or running --cancel, archive, closed edition--> canceled
 Every language, format and output of the request is checked together, and nothing is
 queued unless all of it can be made. `campaign_render_invalid` lists each problem with its
 language, its part (`language`, `field` or `image`), its name and its reason: `missing`,
-`unknown`, `too_long`, `not_allowed`, `not_found`, `not_image`, `not_uploaded` (a rendered
+`unknown`, `too_long`, `not_allowed`, `not_number`, `not_found`, `not_image`, `not_uploaded` (a rendered
 file cannot be the image of another piece), `too_many_pixels` or `not_public`.
 
 What each template takes comes from `packages/shared/src/campaign-templates.ts`, which the
@@ -310,9 +346,12 @@ post on two channels is two deliveries.
 | `kind` | `email` or `social`. It never changes |
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
-| `revision` | Starts at 1 and grows with every change of the name, the files, the post or the status |
+| `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience, the post or the status |
 | `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
+| `email` | Only in an email: [what it says](#email-content) in each language |
+| `audience` | Only in an email: [who it is for](#email-audience), or null while nobody chose |
+| `send` | Null until its [send](#sending-an-email) starts, then its status and when it started |
 | `post` | Only in a social delivery: [what it says and where](#social-post) |
 
 An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
@@ -336,8 +375,8 @@ draft or approved --cancel--> canceled
   arrives first is never approved unseen, and an edit that arrives later has to be made
   again over the approved one. So the approval always belongs to one exact content.
 - **Canceling** is final. To use the files again, create another delivery.
-- **The database refuses** any change to the name, the items or the post of an approved delivery, and
-  any way back from canceled, even with SQL. Only the author and the approver can be
+- **The database refuses** any change to the name, the items, the email, the audience or the post of
+  an approved delivery, and any way back from canceled, even with SQL. Only the author and the approver can be
   cleared (H54).
 
 ### Who approves
@@ -356,12 +395,19 @@ in `approveDelivery`, without changing the tables.
 
 | Reason | When |
 |---|---|
-| `empty` | It has no files and, in a post, no text either |
+| `empty` | It has no files and, in a post, no text either. An email, no language |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
 | `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
 | `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
 | `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
+| `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
+| `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
+| `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
+| `image_not_attached` | The body shows an image that is not one of the files of the delivery |
+| `image_without_alt` | The body has an image without a description: somebody who does not load images could not know what it says |
+| `audience_missing` | An email that does not say who it is for |
+| `audience_unavailable` | Its audience names a form or role that is gone |
 
 A post has [more reasons](#what-a-network-refuses).
 
@@ -372,8 +418,8 @@ result is announced. That decision belongs to that approval. An edit asks for it
 result that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
-refuses an archived campaign, a closed edition, a delivery that is not approved and any
-problem of the table, and returns the delivery with its files. Rules for its callers:
+refuses an archived campaign, a closed edition, a delivery that is not approved or was already
+sent and any problem of the table, and returns the delivery with its files. Rules for its callers:
 
 - Call it right before sending, in the transaction that records the send. It keeps the
   campaign locked, so until that transaction ends nobody can edit, withdraw, cancel or
@@ -387,6 +433,116 @@ problem of the table, and returns the delivery with its files. Rules for its cal
 
 What nobody can check is what an uploaded file shows, or free text: that is what the person
 who approves looks at.
+
+### Email content
+
+Table `campaign_delivery_emails` (migration `1055_campaign_delivery_emails.sql`), one row per
+language. It is saved with the rest of the delivery, in the same `PATCH`: `email` has the
+languages to change, each with its whole content, or null to remove it. So an image and the
+text that shows it are saved together, in one revision.
+
+| Field | Rule |
+|---|---|
+| `subject` | One line of up to 150 characters. Also the title inside the email |
+| `preheader` | One line of up to 200, or null for the start of the text |
+| `format`, `body` | `markdown` (20,000 characters) or `html` (100,000), stored as written. See [Markdown and HTML for campaign mail](./notifications.md#markdown-and-html-for-campaign-mail-h52-1420) |
+
+The API and the database refuse line breaks in the subject and the preheader: the subject is a
+header of the message, and a line break could add another one. A draft can be saved half
+written; `problems` says what is missing.
+
+**Languages.** One whole language is enough to approve, as in an announcement (H50), and a
+language that was started has to be finished. A person gets the whole email, footer included,
+in their language if it exists, or else in the first one of English, Spanish and Galician.
+Nobody is left out, and no email mixes languages. `campaignEmailLanguage` in
+`packages/shared/src/campaigns.ts` decides it for the API and the web. A piece does not fall
+back like this: each of its files is chosen one by one.
+
+**Preview.** `POST …/deliveries/:deliveryId/email-preview` returns the subject, the page, the
+plain text and the warnings, from what is saved or from `content` and `items` not saved yet. It
+is made by `emailFor`, which is also what the sender uses. The page has no scripts, forms or
+frames, but show it only in a sandboxed frame. Reading a hostile body can take a second, so a
+person can ask for 30 a minute, and save content 30 times a minute. In a closed edition it
+answers `edition_closed`, like every other `POST`.
+
+#### Images
+
+A body names an image as `asset:<id>`: `![Poster](asset:12)` or `<img src="asset:12" alt="Poster">`.
+It has to be one of the delivery's files, so it is pinned and cannot be deleted. Any other
+address is left out with a warning and stops the approval, and so does an image without a
+description. An email never loads anything that somebody else controls and never loses an image
+without notice.
+
+Campaign files are private and a mail client has no session, so in the email each reference
+becomes `/api/public/campaign-images/<delivery>.<file>.<signature>`. The signature only names the
+image. On every request the API also checks that:
+
+- the delivery is an email, is approved and has that file now;
+- everything a rendered file shows is public now (H18, H60), except a result whose approval
+  says that it can go out before.
+
+Anything else answers the same 404, so the address never tells whether a hidden result exists.
+The answer is never cached and does not carry the file's name. The address is the same for all
+recipients, so it cannot say who opened the email.
+
+People open an email long after it was sent. Archiving the file or the campaign, or closing the
+edition, does not take its images away. Withdrawing the approval, editing or canceling does. An
+image that a mail service has already copied, as Gmail does, cannot be taken back. Changing
+`BETTER_AUTH_SECRET` breaks the images of the emails already sent.
+
+The files have no metadata of the camera: see [metadata](#metadata-h54).
+
+#### For whoever sends it
+
+`emailFor(delivery, language, person)` in `email-render.ts` returns `{ language, subject, html, text }`
+ready to send. The text already has the footer: do not add it again.
+
+- `delivery` is what `lockDeliveryToSend` returned. `emailFor` does not check that it may go out.
+- `person` is all that changes between two people: `greeting`, a line such as "Hi Noa,", and
+  `unsubscribeUrl`, only for promotional email (H51). Both are optional.
+
+#### Test send
+
+`POST …/deliveries/:deliveryId/email-test` with `{ to, languages }` queues the saved email for
+a few people of the team, to see it in a real inbox. It is not a send: it writes nothing in
+the delivery, so its status, revision and approval stay as they were, and it works in a draft.
+It needs `campaigns:write`.
+
+**Who receives it.** `to` has one to five addresses. Each one has to be the verified address
+of an active account that can read or edit campaigns in this edition, the caller's own
+included: people who can already see the draft in hackOS. So a test neither shows it to
+anyone new nor mails strangers in the organization's name. If one address does not qualify,
+nothing is queued, and `details.refused` gives the positions in `to` with the same reason for
+all, whether the account exists or not. Positions, because the answer is stored for its
+`Idempotency-Key`. `findTestReaders` in `email-test-readers.ts` has the rule.
+
+**What it has.** One message per person and language, made by `emailFor`, with three
+differences from the real one:
+
+- The subject starts with a mark, such as "[Test]", in the language of the email.
+- The images go inside the message (`cid:`), only the ones that language shows and up to 10 MB
+  together. The public address of a draft's images still answers 404.
+- It has no greeting and no unsubscribe link: a link that works would change the real
+  preference of whoever tests it.
+
+`languages` has to be written in the email: nothing falls back to another one.
+
+**What stops it.** Only having nothing to send, or showing what nobody may see now. In the
+languages that were asked for: `empty`, `body_missing` and `body_invalid`, and `name_not_public`
+and `source_unknown` in an image they show (H18). The rest of `problems` does not, a result that
+is not public yet included: seeing them is what a test is for, and only the team gets it. A canceled delivery, an archived campaign and a closed edition
+stop it too.
+
+**How it leaves.** Each message is a row of the outbox, `campaign.test`, with the delivery and
+the language but no text and no address. The dispatcher reads the delivery when the row leaves and
+checks everything again, the recipient included. So a save made in between is what arrives, and a
+name hidden in between does not: that row ends as `superseded`. A failure of the relay or of
+storage is tried again like any other mail. These rows have a queue of their own,
+`notifications-email-tests`: with their images inside, a few of them can hold the relay for
+minutes, and account and queue messages do not wait behind them.
+
+**Limits.** 10 requests an hour per person, where refused ones count, and 30 an hour per
+campaign. Like every limit of the API, they let requests through while Valkey is down.
 
 ### Social post
 
@@ -453,19 +609,214 @@ it got there, has `channel_missing` and never goes out (H54).
 
 ### What later parts add
 
-`status` is only about the approval. A scheduled, sent or failed delivery is still
-`approved`, and its schedule and sends are rows of other tables that point at it, each with
-its own states. So none of these needs to change what is here:
+`status` is only about the approval. A sent delivery is still `approved`, and its
+[send](#sending-an-email) is a row of another table that points at it, with states of its own.
+Once there is one, `changeDelivery` refuses any change with `campaign_delivery_sent`. The parts
+that are missing fit in the same way:
 
 | Part | Where it hooks in |
 |---|---|
-| Email content | A table with one row per delivery and language. Whatever changes it goes through `changeDelivery` and `writeDelivery`, so it raises the revision and drops the approval. Its own checks go in `deliveryProblems`, and an email without images stops being `empty` |
-| Email audience and send | The send is a row with the delivery and its `revision`, written after `lockDeliveryToSend` in the same transaction |
-| Scheduling, email or social | A row with the delivery, the `revision` that was approved and the time. When it is due, another revision or a refusal of `lockDeliveryToSend` means that it does not go out |
+| Scheduling, email or social | A row with the delivery, the `revision` that was approved and the time. When it is due, an email starts with `startSend`; another revision or a refusal of `lockDeliveryToSend` means that it does not go out. `changeDelivery` is the place to refuse edits meanwhile |
 | Social publishing | A row with the delivery, its `revision` and the key of the attempt. The post, its files and their alternative texts are what `lockDeliveryToSend` returns |
+| Bounces, complaints and opens | They are about one row of `campaign_send_recipients`: see [what the numbers mean](#what-the-numbers-mean) |
 
-Once something is scheduled or sent, editing or canceling the delivery may need a refusal of
-its own. `changeDelivery` is the one place that all of them go through.
+## Email audience
+
+Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
+`version: 1`) that names groups of people, never people or SQL. Today it can be
+built, counted and saved in an email delivery (table `campaign_delivery_audiences`,
+migration `1057_campaign_sends.sql`): `audience` in the same `PATCH` as the rest, or
+null to take it away. Changing it drops the approval, and the database refuses a change
+while the email is approved. The send freezes the exact list.
+
+```json
+{
+  "version": 1,
+  "include": [
+    { "type": "attendance", "kinds": ["participant", "mentor"] },
+    { "type": "sponsor_company" }
+  ],
+  "exclude": [{ "type": "checked_in" }],
+  "languages": ["es", "gl"]
+}
+```
+
+How it combines, in one sentence: **everyone in at least one `include` group,
+minus everyone in any `exclude` group, and only those who use one of the
+`languages` when there are any.** Exclude always wins. `include` needs at least
+one group and every list in a group at least one value, so an empty audience is
+an error and never means everyone.
+
+| Group | Who | Definition it reuses |
+|---|---|---|
+| `attendance` | `participant`, `mentor`, `sponsor` or `staff`. A person has one kind: someone who takes part and also mentors is a participant | View `event_attendance_kinds` |
+| `application` | People whose answer to one of `applicationIds` is in one of `statuses` | `application_responses`, with the states the applicant sees |
+| `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
+| `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
+| `checked_in` | People accredited at the event | `check_in_logs` |
+
+- A decision that was not sent yet counts as `review` (H14), so neither an email
+  nor a count reveals it.
+- Health, dietary, age and any other form answer are not offered.
+- A form of another edition, or a role that is hidden or deleted, is refused with
+  `campaign_audience_group_unavailable`, also when the audience is resolved
+  later. It is never skipped: skipping an excluded group would email its people.
+- Everything is read in the campaign's edition.
+
+Each person appears once, and each address once (lower case, trimmed). An
+address is left out when any of its accounts is excluded. People in the audience
+who get no email are counted under the first reason that applies:
+
+| Reason | Who |
+|---|---|
+| `review_account` | Review accounts, in an organizer's campaign. A review account's campaign reaches only review accounts and never reports real people |
+| `account_closed` | Accounts closed or being removed. `attendance` groups already leave them out, so they do not appear here |
+| `no_verified_address` | The address was never verified |
+| `no_consent` | They have not agreed to promotional email, or took it back (H51) |
+| `duplicate_address` | Another account in the audience has the same address |
+
+### Consent (H51)
+
+Every campaign email counts as promotional, so it reaches only people who turned
+[promotional email](./notifications.md#promotional-email-needs-consent-h51-1420) on.
+There is no switch to call one "informative" and skip it: what everybody has to know
+is an announcement (H50). The rule is one expression, `leftOutSql` in `audience.ts`,
+which the count, the recipients and the last check before each message share.
+
+### What a count tells (H54)
+
+`POST /api/campaigns/:id/audience/count` stores nothing and gives no names or
+addresses. So that it says nothing about one person:
+
+- Choosing or excluding people by the state of their application also needs
+  `applications:review`; without it the count answers 403
+  `campaign_audience_application_forbidden`. Two counts of overlapping groups can
+  differ in one person, so no range or minimum hides a decision from someone who
+  compares them.
+- Every number is a range of five, such as 120 to 124. Zero and four look the
+  same: 0 to 4.
+- A single choice (one kind, one role, one state of one form) with fewer than
+  five people is ignored in every number, included or excluded, and reported only
+  as `smallGroups`. Otherwise, excluding the role of one known person and
+  comparing two counts would tell whether they were rejected.
+- It is limited to 30 requests per minute and person.
+
+The recipients of a send are exact and do take small groups into account. So exact
+numbers, which can tell what one person chose, need `campaigns:send`.
+
+### Recipients for a send
+
+`campaignAudienceRecipients(client, campaignId, audience, batchSize)` in
+`audience.ts` runs inside the caller's transaction and yields batches of
+`{ userId, email, language }` ordered by account id. They come from one cursor,
+so every batch sees the same moment. It works without a request: the edition and
+the review-account side come from the campaign.
+
+With 8,000 accounts and two editions, a count takes about 60 to 90 ms and
+reading all the recipients about the same, so no index was added.
+
+## Sending an email
+
+Migration `1057_campaign_sends.sql`. A delivery is sent once at most: `campaign_sends` has one
+row per delivery, with the `revision` that goes out, and `campaign_send_recipients` one per
+person. To send the same thing again, create another delivery.
+
+```text
+GET  …/recipients   who would receive it now, and the exact number
+POST …/send         { revision, recipients }   freezes them and queues one message each
+GET  …/send         how it is going
+POST …/send/stop    nobody who still waits gets it
+```
+
+### Starting
+
+1. **Look.** `GET …/recipients` gives the names and languages in pages, the exact `total` and how
+   many people are left out and why. Never an address, and never who has not given consent.
+   Every page somebody opens is audited.
+2. **Confirm.** `POST …/send` brings the `revision` and the number of `recipients` the person
+   saw. If either is not the current one nothing starts: 409 `campaign_delivery_changed`, or
+   409 `campaign_send_recipients_changed` with the number of now.
+3. **Freeze.** `startSend` in `sends.ts` calls `lockDeliveryToSend` and, in the same
+   transaction, writes the send, its recipients and one outbox row for each, in batches of 500.
+   All of it is saved or none, so no send is ever half started. Somebody who joins the audience
+   later does not receive it.
+
+Two people who press at once, a double click or a retry end in one send: the campaign's lock
+puts them in line, the second one gets 409 `campaign_delivery_sent`, and the unique `delivery_id`
+is the last guard. With 8,000 recipients the whole step takes about 2.5 seconds, and that is how long
+the campaign stays locked.
+
+### Each message
+
+The outbox row (`campaign.email`, category `promotional`) has the id of the send: no text and no
+address. `send-sender.ts` does the rest when its turn comes:
+
+1. It stops the whole send if the edition closed or a file shows something that is not public any
+   more (H18, H60), except a result whose approval says that it can go out.
+2. With the account and the recipient locked, it asks again what the audience asked: active account,
+   verified address, consent, the right side of the review-account boundary. If not, the
+   person becomes `left_out` with the reason.
+3. It marks the person as `sending`, commits and only then contacts the relay.
+
+It uses the address and the language the account has at that moment, and adds the unsubscribe link
+and the [one-click headers](./notifications.md#promotional-email-needs-consent-h51-1420). There is no
+greeting.
+
+**At most once.** The rest of the outbox prefers to repeat a message over losing it. Here it is the
+other way round. If the relay took the message and never answered, or the worker died while it was
+sending, nobody can know whether it left: the person becomes `unconfirmed` and is not tried again.
+Only the attempt that marked the person as `sending` can take that mark back: one that breaks before
+its turn leaves it, and the next one closes it as `unconfirmed`.
+A clear refusal, or a relay that cannot be reached, is tried for about a day, each time further apart
+up to every 30 minutes. Other mail gives up after an hour.
+
+**Pace.** Campaign rows have their own queue (`notifications-promotional`) and leave at
+`CAMPAIGN_EMAIL_PER_MINUTE`, 300 by default for all the workers together. The queue of account and
+event mail does not read them, so a verification never waits behind a campaign.
+At that pace, 8,000 messages take about 27 minutes. If Valkey is down there is no pace, but no
+worker runs without it either.
+
+### Stopping
+
+Stopping turns everyone who waits into `left_out`, `stopped`. A message the relay already has, or
+that is leaving at that moment, cannot be taken back, but if it fails it is not tried again. A stopped send does not go on or start again.
+
+| `stopReason` | Who stops it |
+|---|---|
+| `requested` | Someone with `campaigns:send` |
+| `campaign_archived` | Archiving the campaign. Restoring it does not bring the send back |
+| `edition_closed` | hackOS, when the next message would leave |
+| `not_public` | hackOS, for the same reason: a name was hidden, or a result nobody confirmed when approving |
+
+Taking away the consent, the role or the form of somebody frozen does not stop anything: consent
+is asked again for each person, and the groups are not.
+
+### What the numbers mean
+
+| Count | Meaning |
+|---|---|
+| `waiting` | Their message has not left |
+| `accepted` | The mail service took it. It does not say that it arrived: hackOS does not know |
+| `unconfirmed` | The mail service may have it. It is not sent again |
+| `failed` | It was refused, or every attempt failed |
+| `leftOut` | People of the audience who receive nothing, by reason: from the start (only the number is kept) and on the way |
+
+`status` is `sending`, `stopped` or `finished`, which means that nobody waits. The delivery shows only
+the status and the date to whoever has `campaigns:read`.
+
+### For a schedule
+
+`startSend(client, deliveryId, { actorId, revision, confirmed })` is the only way to start a send.
+It needs the caller's transaction and the delivery's edition (`runWithRequestContext`). Without
+`confirmed` it takes whoever the audience has at that moment. It throws the errors of the route, and
+throwing it undoes everything.
+
+### What is kept about each person
+
+Only the account id and what happened with their message; never the name, the address or what they
+read. The rows live as long as the campaign, because without them nobody can answer "did you write to
+me?". When the account is removed the id is cleared, in closed editions too, and the row stays only
+as a number. The outbox rows of that person are deleted.
 
 ## Routes
 
@@ -483,15 +834,17 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/:id/pieces` | `campaigns:read` | One page of pieces, newest first, with `total` and no content. Same query as campaigns |
 | `POST /api/campaigns/:id/pieces` | `campaigns:write` | 201 with the piece and its version 1 |
 | `GET /api/campaigns/:id/pieces/:pieceId` | `campaigns:read` | The piece with its latest version |
+| `PATCH /api/campaigns/:id/pieces/:pieceId` | `campaigns:write` | The renamed piece, with the same versions |
 | `GET /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:read` | One page of versions, newest first, with `total` and no content |
 | `GET /api/campaigns/:id/pieces/:pieceId/versions/:number` | `campaigns:read` | One version with its content |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:write` | 201 with the piece and its new version, or 200 when nothing changed |
 | `POST /api/campaigns/:id/pieces/:pieceId/archive` | `campaigns:write` | The archived piece |
 | `POST /api/campaigns/:id/pieces/:pieceId/restore` | `campaigns:write` | The active piece |
-| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns |
+| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns, plus `origin`, `kind` and `q`, which looks in the file name and the piece name |
 | `POST /api/campaigns/:id/assets` | `campaigns:write` | 201 with the uploaded asset |
 | `GET /api/campaigns/:id/assets/:assetId` | `campaigns:read` | The asset's details |
-| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it |
+| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it. `edition` replaces the `X-Edition` header |
+| `GET /api/campaigns/:id/assets/files.zip` | `campaigns:read` | A ZIP with the files in `ids` |
 | `POST /api/campaigns/:id/assets/:assetId/archive` | `campaigns:write` | The archived asset |
 | `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
@@ -506,6 +859,15 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/approve` | `campaigns:approve` | The approved delivery |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/withdraw-approval` | `campaigns:approve` | The draft |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | `campaigns:read` | What a person who reads `language` would receive. Saves nothing |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/email-test` | `campaigns:write` | 202 with how many messages were queued |
+| `GET /api/campaigns/:id/deliveries/:deliveryId/recipients` | `campaigns:send` | One page of who would receive the email, the exact `total` and who is left out, by reason |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/send` | `campaigns:send` | 202 with the send |
+| `GET /api/campaigns/:id/deliveries/:deliveryId/send` | `campaigns:send` | The send with its counts |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/send/stop` | `campaigns:send` | The stopped send |
+| `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
+| `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name, and whether the person may choose by application (`canUseApplications`) |
+| `POST /api/campaigns/:id/audience/count` | `campaigns:read`, and `applications:review` for a group by application | Ranges of recipients and of people left out, by reason. Writes nothing |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -513,12 +875,13 @@ Request and response shapes are in `/documentation`.
 | `campaign_archived` | 409 | Editing an archived campaign, or anything inside it |
 | `campaign_piece_not_found` | 404 | The campaign has no such piece |
 | `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
-| `campaign_piece_archived` | 409 | Saving a version of an archived piece |
+| `campaign_piece_archived` | 409 | Renaming an archived piece or saving a version of it |
 | `campaign_piece_changed` | 409 | `basedOn` is not the latest version; `latestVersion` says which one is |
-| `campaign_asset_not_found` | 404 | The campaign has no such asset |
+| `campaign_asset_not_found` | 404 | The campaign has no such asset, or the address of an email image does not work now |
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
 | `file_too_large` | 413 | Over the limit of its type; `maxMb` says which one applied |
 | `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece, or a delivery that is not canceled, uses |
+| `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
@@ -532,9 +895,18 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
 | `campaign_delivery_not_ready` | 409 | Approving or sending a delivery with `problems` |
-| `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved. No route answers it yet |
 | `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
 | `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
+| `campaign_delivery_not_email` | 400 | Saving, previewing, testing or sending an email, or its audience, in a social delivery |
+| `campaign_email_test_recipient_refused` | 400 | An address of a test does not belong to someone who can see campaigns; `refused` has their positions |
+| `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `maxMb` together |
+| `email_content_empty`, `email_content_too_long`, `email_content_too_complex` | 400 | Previewing a body that cannot be read |
+| `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved |
+| `campaign_delivery_sent` | 409 | Changing, approving, canceling or sending a delivery whose send started, or listing who would receive it |
+| `campaign_send_recipients_changed` | 409 | The send would not reach the confirmed number of people; `recipients` has the current one |
+| `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
+| `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
+| `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
@@ -560,25 +932,122 @@ both, and also `campaigns:render`, which asks for renders and cancels anyone's. 
 its own capability because a render takes the only render worker for minutes.
 
 `campaigns:approve` is only the Event Director's by default: it decides what the
-organization says in public. It includes neither reading nor writing. Nothing sends or
-publishes yet.
+organization says in public. It includes neither reading nor writing. A [test](#test-send) is part
+of writing, because it only reaches people who can already see the draft.
+
+`campaigns:send` starts and stops a send, and reads who receives it and its exact numbers. It is
+only the Event Director's by default too: it reaches real people and cannot be taken back. It
+includes no other capability, and approving does not include it, so an organization can ask two
+people for the two steps.
 
 ## Web
 
 Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
 campaigns a page, newest first, in two views: Active and Archived
-(`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
-the side panel, the objective in the main column. Pieces, files and deliveries
-go in that column, as sections under the objective or as views of the record.
+(`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
+Overview has the name and dates in the side panel, and the objective, the pieces and the
+deliveries in the main column. Files (`?view=files`) is the campaign's library.
 
 `campaigns:write` adds New campaign, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
 read. If someone archives a campaign while another person edits it, the save is
 refused, the text stays in the editor and Restore appears so it can be saved.
 
-There is no search: the API does not have one, and the web would only search the
-page on screen. Changes made in another browser appear when the page is opened
-again; campaigns send no realtime event.
+The list of campaigns has no search: the API does not have one, and the web would only
+search the page on screen. Changes made in another browser appear when the page is
+opened again; only a render that finishes refreshes the open library.
+
+### Files
+
+24 files a page, newest first, active ones unless the filter says otherwise. Search and
+filters (status, type, origin) run in the API. A file opens in a panel with a larger
+preview and its details: for a generated one, the piece, version, language and format.
+
+- **Previews are the files themselves**, because there are no thumbnails. In the grid an
+  image loads when it is about to be seen and a video reads only its start and its index,
+  a few MB at most. The panel plays the video by ranges. Making small versions on upload
+  is the next step if campaigns grow to hundreds of large images.
+- **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
+  again and shows the reason, for example `campaign_name_not_public`. A temporary failure
+  offers Retry.
+- **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
+  are checked before sending. Canceling one reads the list again, because it can be stored already.
+- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
+  the person changes view and stop, after a warning, when they leave the campaign.
+- **Selection** lasts across pages. One file is downloaded as it is, several as
+  a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
+  refusal can name the files at fault.
+- **Deleting** asks first. If a piece uses the file, the answer offers to archive it.
+
+### Editor of a piece
+
+`/campaigns/:id/pieces/:pieceId` has a form per language and, below it, the files of the
+piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs
+no page. It needs its names in the three languages (`campaignTemplate_`, `campaignField_`,
+`campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
+`campaign-template-copy.ts` until they exist. The form follows the order the template declares,
+with the required ones first; a field named after another one, as `item1Detail` after `item1`,
+comes right after it.
+
+- **Saving is not rendering.** A text over its limit, or a required one that is missing, can
+  be saved. When a render is refused, each problem appears in its language, beside its field.
+- **What was written is never lost.** The page only takes a newer version by itself when
+  nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
+  on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
+  after a `campaign_template_changed`, to save with the new template version.
+- **Removing a language** happens at once, with Undo. The Undo goes away when the language is
+  added again or the form starts from another version.
+- **History** only reads. Starting from an old version loads it in the form, unsaved.
+- **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
+  through the API and shown from memory, because `<img>` cannot send the viewed edition.
+  An upload is canceled when another image is chosen, its language is removed or the form
+  starts from another version, so it never replaces a later choice.
+- **Files** follow `campaign.render.changed` and are read again after a reconnection. They
+  are made from the saved version, so unsaved changes have to be saved first. Asking and
+  canceling need `campaigns:render`; downloading only needs `campaigns:read`.
+
+### Editor of an email
+
+`/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
+share and the preview. A social delivery only shows its files there. Under it goes who
+receives it. Saves send only the languages the person changed, and the audience if they changed
+it, so saving over someone else's edit keeps what only the other person wrote. Of the images, it
+only adds and removes the ones that person did (`rebaseDraft`), and one that a language still
+shows stays.
+
+- **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
+  approval or the name changed just asks to save again. A canceled email cannot be saved, so
+  its text goes to a new one.
+- **An approved email is locked** until Edit, which first says that saving removes the approval.
+  Approve sends the `revision` on screen and waits until everything is saved.
+- **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
+  its description, writes the `asset:<id>` and attaches the file. One that a language shows cannot be
+  removed.
+- **Removing a language**, here and in a piece, can be undone from its toast, until the text starts
+  again or the editor is left.
+- **Problems** appear in their language, beside their field, until that field is written again.
+  `result_not_public` does not stop the approval: the API answers `campaign_result_not_public` and
+  the editor asks before approving it anyway (H60).
+- **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
+  session and links that go nowhere. It follows the text after a 2.5 second pause, under the
+  API's 30 a minute. The frame cannot read the images of a draft nor the event's font, so the
+  web reads them and writes them in the page.
+- **Dark** shows the email's own dark colors, by replacing its two `color-scheme` rules
+  (`campaign-email-page.ts`). It does not imitate mail apps that change the colors by themselves.
+
+### Sending from the web
+
+- **Recipients** are part of the draft of the email. A group without values, or an audience that
+  only excludes, stays on screen and cannot be saved. The page shows the ranges of
+  `audience/count` two seconds after the last change.
+- **Send test** uses what is saved and says so when there is something unsaved. It starts with the
+  person's own address, and names the addresses that the API refuses by position.
+- **Review and send** appears for `campaigns:send` once the email is approved and nobody is editing
+  it. The button says the exact number, and that number is what it sends as `recipients`. If the API
+  answers that it changed, the list is read again and the person confirms the new one.
+- **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
+  waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
+  longer accepts that audience, the copy keeps the text and says that it has no recipients.
 
 ## Concurrency and retries
 
@@ -604,8 +1073,8 @@ the same transaction as the change. An entry keeps the status and the names of
 the changed fields, never the name or objective text: a campaign can announce
 something that is not public yet. An edit that changes nothing writes nothing.
 
-Entity `campaign_piece`, actions `created`, `version_saved`, `archived` and
-`restored`. An entry keeps the campaign, the status and the version numbers, never
+Entity `campaign_piece`, actions `created`, `updated` (a new name), `version_saved`,
+`archived` and `restored`. An entry keeps the campaign, the status and the version numbers, never
 the name or the content, which the version history already has.
 
 Entity `campaign_asset`, actions `uploaded`, `archived`, `restored` and `deleted`. An
@@ -616,10 +1085,13 @@ Entity `campaign_render`, actions `requested` and `canceled`. An entry keeps the
 the piece, the version, the language, the format and the output.
 
 Entity `campaign_delivery`, actions `created`, `updated`, `approved`,
-`approval_withdrawn` and `canceled`. An entry keeps the campaign, the kind, the status, the
+`approval_withdrawn`, `canceled` and `test_requested`, which keeps the revision and how many
+people and messages, never who they were. A send adds `send_started` (revision, recipients, left
+out), `send_stopped` (who or hackOS, why and how many messages did not leave) and
+`recipients_viewed`, all of them with numbers only. An entry keeps the campaign, the kind, the status, the
 revision, the ids of the files and, in a post, the id of the channel, the network, the placement and
-the language, never the name or any text. An edit names what it changed (`post.text`). The files and
-the channel are there because a later edit
+the language, never the name or any text. An edit names what it changed (`email.es`, `post.text`).
+The files and the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
 
 ## Closed editions
@@ -629,6 +1101,8 @@ stay readable with `campaigns:read`. `campaigns:write` is dropped, and the
 shared guard and the table trigger refuse every write with `edition_closed`.
 Reopening makes them editable again. Renders that were pending are canceled with
 `edition_closed`, and not even a superadmin can ask for one there.
+Counting an audience is refused too, because nothing can be sent for a closed
+edition. A send in course stops by itself: see [stopping](#stopping).
 
 ## Account removal and review accounts (H54)
 
@@ -636,7 +1110,9 @@ A campaign belongs to the organization, not to its author. Removing the author
 clears `created_by` in every edition, closed ones included, and keeps the
 campaign. The versions they saved and the files they uploaded also stay, with a
 null author, and so do the renders they asked for: a pending one is still made.
-The deliveries they created or approved keep their status, without the name.
+The deliveries they created or approved keep their status, without the name. A send they
+started goes on. A recipient who removes the account gets nothing more, and their row stays
+without the id.
 
 Review accounts see and change only campaigns created by review accounts, and
 nobody else sees those. Removing a review account deletes its campaigns, with

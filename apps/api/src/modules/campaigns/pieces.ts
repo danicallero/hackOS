@@ -306,6 +306,29 @@ export async function savePieceVersion(
   });
 }
 
+/** The name labels the piece for the team and is in no version, so it can change without one. */
+export async function renamePiece(
+  actorId: number,
+  { id: campaignId, pieceId }: PieceParams,
+  name: string,
+): Promise<CampaignPiece> {
+  return withTransaction(async (client) => {
+    await lockActiveCampaign(client, actorId, campaignId);
+    const before = await findPiece(client, campaignId, pieceId);
+    assertPieceActive(before);
+    if (before.name === name) return before;
+    await client.query("UPDATE campaign_pieces SET name = $2 WHERE id = $1", [pieceId, name]);
+    await audit(client, {
+      actorId,
+      entityType: "campaign_piece",
+      entityId: pieceId,
+      action: "updated",
+      changedFields: ["name"],
+    });
+    return findPiece(client, campaignId, pieceId);
+  });
+}
+
 /** Repeating it returns the piece without a second audit entry. */
 export async function setPieceStatus(
   actorId: number,

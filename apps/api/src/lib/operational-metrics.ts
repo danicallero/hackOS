@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { pool } from "../db/pool.js";
 import {
   containerMemoryCurrentBytes,
@@ -94,12 +95,17 @@ function applySettingMetrics(rows: PgSettingRow[]): void {
   for (const row of rows) PG_SETTING_GAUGES[row.name]?.(row);
 }
 
+/** Campaign email waits on purpose (#1420), so its age says nothing about a stuck dispatcher. */
+const NOT_PACED = `category <> '${PROMOTIONAL_CATEGORY}'`;
+
 async function refreshPostgresMetrics(): Promise<void> {
   const [outbox, connections, settings, database] = await Promise.all([
     pool.query<OutboxRow>(
       `SELECT channel, status, count(*)::text AS count,
-              EXTRACT(EPOCH FROM (now() - min(created_at))) AS oldest_queued_seconds,
-              EXTRACT(EPOCH FROM (now() - min(next_attempt_at))) AS overdue_seconds
+              EXTRACT(EPOCH FROM (now() - min(created_at) FILTER (WHERE ${NOT_PACED})))
+                AS oldest_queued_seconds,
+              EXTRACT(EPOCH FROM (now() - min(next_attempt_at) FILTER (WHERE ${NOT_PACED})))
+                AS overdue_seconds
          FROM notification_outbox
         GROUP BY channel, status`,
     ),

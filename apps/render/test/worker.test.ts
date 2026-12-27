@@ -44,9 +44,14 @@ const brand = {
   logos: {},
   characters: {},
   illustrations: {},
+  sequences: {},
   partners: {},
   mark: { source: { from: "brand-dir", path: "mark.png" }, width: 1, height: 1 },
-  fonts: { display: { family: "Arvo", files: [] }, text: { family: "Inter", files: [] } },
+  fonts: {
+    display: { family: "Arvo", files: [] },
+    text: { family: "Inter", files: [] },
+    heavy: { family: "Inter", files: [] },
+  },
 } as unknown as BrandLibrary;
 
 type Render = (job: EngineJob, signal: AbortSignal) => Promise<void>;

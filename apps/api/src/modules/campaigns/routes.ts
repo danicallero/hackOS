@@ -1,5 +1,11 @@
+import { campaignAudienceSchema } from "@hackos/shared/campaign-audience";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { getRequestAuthorizationContext, requireCapability } from "../../lib/capabilities.js";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
+import { routeAccessOption as access } from "../../lib/route-policy.js";
+import { campaignAudienceOptions, countCampaignAudience } from "./audience.js";
 import { actorOf, canRead, canWrite } from "./route-access.js";
 import {
   campaignListQuery,
@@ -119,5 +125,49 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => setCampaignStatus(actorOf(req), req.params.id, "active"),
+  );
+
+  r.get(
+    "/api/campaigns/:id/audience/options",
+    {
+      ...canRead,
+      schema: {
+        params: campaignParams,
+        summary: "List what an email audience can be built from",
+        description:
+          "The application forms of the campaign's edition and the publicly visible roles, by id and name, so building an audience needs no access to role management. Choosing by application needs `applications:review`: `canUseApplications` tells whether the caller has it. The other groups have fixed values (H54, #1420).",
+      },
+    },
+    async (req) =>
+      campaignAudienceOptions(getRequestAuthorizationContext(req), actorOf(req), req.params.id),
+  );
+
+  r.post(
+    "/api/campaigns/:id/audience/count",
+    {
+      ...access({
+        kind: "capability",
+        capability: CAPABILITIES.CAMPAIGNS_READ,
+        emailVerification: "none",
+      }),
+      preHandler: [
+        requireCapability(CAPABILITIES.CAMPAIGNS_READ),
+        rateLimitGuard("campaign-audience-count", { windowSeconds: 60, max: 30 }, keyByUser),
+      ],
+      schema: {
+        params: campaignParams,
+        body: campaignAudienceSchema,
+        summary: "Count an email audience",
+        description:
+          "How many people an audience reaches: everyone in at least one `include` group, minus everyone in any `exclude` group, limited to `languages` when given. It stores nothing. Each number is a range of five (`from` and `to`, both included), never names or addresses. A chosen form state, role or kind with fewer than five people is left out of every number and only counted in `smallGroups`. `leftOut` tells why people get no email. People who have not agreed to promotional email are left out as `no_consent`. An application decision that was not sent yet counts as `review`. A form or role that is not available answers 400 `campaign_audience_group_unavailable`. A group by application state, included or excluded, also needs `applications:review`; without it the answer is 403 `campaign_audience_application_forbidden`. Limited to 30 requests per minute and person (H54, #1420).",
+      },
+    },
+    async (req) =>
+      countCampaignAudience(
+        getRequestAuthorizationContext(req),
+        actorOf(req),
+        req.params.id,
+        req.body,
+      ),
   );
 }

@@ -113,6 +113,26 @@ describe("names in a piece (H18, #1420)", () => {
     expect(reason(refused)).toBe("campaign_name_not_public");
   });
 
+  it("puts a hidden result in a ZIP, and no file while one of them shows a hidden name", async () => {
+    const { headers, id, piece, memberIds } = await winner();
+    await nameTeam(memberIds);
+    await asked(headers, piece);
+    await asked(headers, await winnersPiece(headers, id, { members: "Ana" }));
+    await work();
+    const { items } = (await call(headers, "GET", `/${id}/assets?q=ganador`)).json();
+    const all = (await call(headers, "GET", `/${id}/assets`)).json().items as { id: number }[];
+    const zip = `/${id}/assets/files.zip?ids=${all.map((asset) => asset.id).join(",")}`;
+    expect(all).toHaveLength(2);
+    expect((await call(headers, "GET", zip)).statusCode).toBe(200);
+    await pool.query("UPDATE user_public_profiles SET directory_visible = false");
+    const refused = await call(headers, "GET", zip);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details).toEqual({
+      code: "campaign_name_not_public",
+      assetIds: [items[0].id],
+    });
+  });
+
   it("does not draw a name that was hidden while the piece waited", async () => {
     const { headers, id, memberIds } = await winner();
     const [ana] = await nameTeam(memberIds);

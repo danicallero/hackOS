@@ -1,0 +1,166 @@
+"use client";
+
+import {
+  CAMPAIGN_AUDIENCE_APPLICATION_STATUSES,
+  type CampaignAudienceGroup,
+  type CampaignAudienceOptions,
+} from "@hackos/shared/campaign-audience";
+import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { useId } from "react";
+import { MultiSelect } from "@/components/common/multi-select";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
+import { applicationStatusLabel } from "@/lib/application-workflow";
+import { groupFlaw } from "@/lib/campaign-audience";
+import {
+  ATTENDANCE_KIND,
+  AUDIENCE_GROUP,
+  groupFlawText,
+  optionName,
+} from "@/lib/campaign-audience-copy";
+import { useLocale } from "@/lib/i18n";
+
+/** One group of an audience, with what it is made of. */
+export function AudienceGroup({
+  group,
+  options,
+  onChange,
+  onRemove,
+}: {
+  group: CampaignAudienceGroup;
+  options: CampaignAudienceOptions;
+  onChange: (group: CampaignAudienceGroup) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const flaw = groupFlaw(group);
+  const name = t(AUDIENCE_GROUP[group.type]);
+  return (
+    <div className="flex items-start gap-3 px-1 py-2.5">
+      <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+        <p className="flex min-h-control items-center type-subheading">{name}</p>
+        <div className="grid min-w-0 gap-2">
+          <GroupChoices
+            group={group}
+            options={options}
+            name={name}
+            describedBy={flaw ? id : undefined}
+            onChange={onChange}
+          />
+          {flaw && <FieldError id={id}>{groupFlawText(flaw, t)}</FieldError>}
+        </div>
+      </div>
+      <IconButton variant="ghost" label={t("removeItemLabel", { name })} onClick={onRemove}>
+        <XIcon aria-hidden="true" />
+      </IconButton>
+    </div>
+  );
+}
+
+function GroupChoices({
+  group,
+  options,
+  name,
+  describedBy,
+  onChange,
+}: {
+  group: CampaignAudienceGroup;
+  options: CampaignAudienceOptions;
+  name: string;
+  describedBy?: string;
+  onChange: (group: CampaignAudienceGroup) => void;
+}) {
+  const { t } = useLocale();
+  const field = { "aria-describedby": describedBy };
+  switch (group.type) {
+    case "attendance":
+      return (
+        <MultiSelect
+          {...field}
+          aria-label={name}
+          options={ATTENDANCE_KINDS.map((kind) => ({
+            value: kind,
+            label: t(ATTENDANCE_KIND[kind]),
+          }))}
+          value={group.kinds}
+          onChange={(chosen) =>
+            onChange({ ...group, kinds: ATTENDANCE_KINDS.filter((kind) => chosen.includes(kind)) })
+          }
+        />
+      );
+    case "application":
+      return (
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <IdSelect
+            {...field}
+            label={t("campaignAudienceForms")}
+            options={options.applications}
+            value={group.applicationIds}
+            onChange={(applicationIds) => onChange({ ...group, applicationIds })}
+          />
+          <MultiSelect
+            {...field}
+            aria-label={t("campaignAudienceStatuses")}
+            placeholder={t("campaignAudienceStatuses")}
+            options={CAMPAIGN_AUDIENCE_APPLICATION_STATUSES.map((status) => ({
+              value: status,
+              label: applicationStatusLabel(status, t),
+            }))}
+            value={group.statuses}
+            onChange={(chosen) =>
+              onChange({
+                ...group,
+                statuses: CAMPAIGN_AUDIENCE_APPLICATION_STATUSES.filter((status) =>
+                  chosen.includes(status),
+                ),
+              })
+            }
+          />
+        </div>
+      );
+    case "role":
+      return (
+        <IdSelect
+          {...field}
+          label={name}
+          options={options.roles}
+          value={group.roleIds}
+          onChange={(roleIds) => onChange({ ...group, roleIds })}
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+function IdSelect({
+  label,
+  options,
+  value,
+  onChange,
+  ...field
+}: {
+  label: string;
+  options: { id: number; name: string }[];
+  value: number[];
+  onChange: (ids: number[]) => void;
+  "aria-describedby"?: string;
+}) {
+  const { t } = useLocale();
+  const gone = value.filter((id) => !options.some((option) => option.id === id));
+  return (
+    <MultiSelect
+      {...field}
+      aria-label={label}
+      placeholder={label}
+      options={[...options.map(({ id }) => id), ...gone].map((id) => ({
+        value: String(id),
+        label: optionName(options, id, t),
+      }))}
+      value={value.map(String)}
+      onChange={(chosen) => onChange(chosen.map(Number))}
+    />
+  );
+}

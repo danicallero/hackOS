@@ -20,7 +20,9 @@
       "secondary_email_admin_set": "{actor} set a second email address for {person}",
       "secondary_email_link_requested": "{actor} asked to link another email address",
       "secondary_email_verification_requested": "{actor} asked to verify another email address",
-      "secondary_email_verified": "{actor} verified another email address"
+      "secondary_email_verified": "{actor} verified another email address",
+      "promotional_mail.allowed": "{actor} allowed promotional email for {person}",
+      "promotional_mail.stopped": "{actor} stopped promotional email for {person}"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",
@@ -580,7 +582,11 @@
       "updated": "{actor} edited the delivery {thing}",
       "approved": "{actor} approved the delivery {thing}",
       "approval_withdrawn": "{actor} withdrew the approval of the delivery {thing}",
-      "canceled": "{actor} canceled the delivery {thing}"
+      "canceled": "{actor} canceled the delivery {thing}",
+      "test_requested": "{actor} sent a test of the email {thing}",
+      "recipients_viewed": "{actor} looked at who receives the email {thing}",
+      "send_started": "{actor} sent the email {thing}",
+      "send_stopped": "{actor} stopped the send of the email {thing}"
     }
   },
   "self": {
@@ -592,7 +598,9 @@
       "user.photo_removed": "{actor} removed their photo",
       "user.photo_updated": "{actor} changed their photo",
       "account_removal_cancelled": "{actor} cancelled the deletion of their account",
-      "removal_pin_requested": "{actor} asked for a code to delete their account"
+      "removal_pin_requested": "{actor} asked for a code to delete their account",
+      "promotional_mail.allowed": "{actor} allowed promotional email",
+      "promotional_mail.stopped": "{actor} stopped promotional email"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} changed who can see their public profile"
@@ -1063,7 +1071,10 @@
     "campaignId": "Campaign",
     "objective": "Objective",
     "pieceId": "Piece",
-    "version": "Version"
+    "version": "Version",
+    "leftOut": "Left out",
+    "notSent": "Not sent",
+    "promotionalMail": "Promotional email"
   },
   "values": {
     "draft": "draft",

@@ -71,6 +71,7 @@ describe("campaign deliveries (H53, #1420)", () => {
           },
         },
       ],
+      send: null,
       post: POST_ON_X,
       problems: [],
     });
