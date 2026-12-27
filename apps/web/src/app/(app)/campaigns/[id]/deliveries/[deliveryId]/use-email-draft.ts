@@ -18,7 +18,6 @@ import {
   sameDraft,
 } from "@/lib/campaign-deliveries";
 import { showsImage } from "@/lib/campaign-email-body";
-import { LANGS } from "@/lib/i18n";
 import { useLanguageUndo } from "../../use-language-undo";
 
 const BLANK: CampaignEmailContent = { subject: "", preheader: null, format: "markdown", body: "" };
