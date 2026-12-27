@@ -754,6 +754,7 @@ export function HeaderSearchRow({
   placeholder: string;
   value: string;
 }) {
+  const ink = useInk();
   return (
     <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.sm }}>
       <View style={{ flex: 1 }}>
@@ -762,7 +763,7 @@ export function HeaderSearchRow({
       <PressableFeedback accessibilityRole="button" onPress={onClose}>
         <Text
           style={{
-            color: colors.interactiveText,
+            color: ink.action,
             fontSize: type.callout.fontSize,
             fontWeight: "600",
           }}

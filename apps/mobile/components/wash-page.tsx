@@ -1,7 +1,7 @@
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactElement, type ReactNode, useRef, useState } from "react";
-import { type RefreshControlProps, Text, View } from "react-native";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Platform, type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -13,26 +13,31 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
+import { AndroidStackBack } from "@/components/android-stack-back";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { DrawnHeaderActions } from "@/components/header-actions";
 import { KeyboardRoomView } from "@/components/keyboard-room-view";
-import { ACTION_HEIGHT } from "@/components/native-ui";
+import { ACTION_HEIGHT, HeaderSearchRow } from "@/components/native-ui";
 import { useBackMenuTitle, useWashStackBack } from "@/components/navigation";
-import { PageTitle } from "@/components/page-title";
+import { BarRow, PageTitle } from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
+import type { PageSearch } from "@/components/titled-page";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { useLocale } from "@/lib/i18n";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import {
   useRouterTabBarBottomInset,
   useRouterTabBarScrollBottomInset,
 } from "@/lib/router-tabs-inset";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { colors, motion, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { useParticipantLayout, useReadingColumn } from "@/theme/layout-participant";
 
 /** H51, H59 */
 export function WashPage({
@@ -40,6 +45,7 @@ export function WashPage({
   symbol,
   title,
   lead,
+  search,
   refreshControl,
   scrollEnabled,
   dock,
@@ -53,6 +59,8 @@ export function WashPage({
   symbol?: SymbolViewProps["name"];
   title: string;
   lead?: string;
+  /** Its route hides the native bar on Android, where this page draws Back and the search itself. */
+  search?: PageSearch;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
   /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
@@ -64,6 +72,7 @@ export function WashPage({
 }) {
   useBackMenuTitle(title);
   useWashStackBack();
+  useNativeSearch(search);
   // The page stays mounted under the one opened from it, which has a clock of its own color.
   const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
@@ -162,6 +171,7 @@ export function WashPage({
           backdrop={<ActivityBackdrop dark type={wash} vivid />}
         />
       )}
+      {search && Platform.OS === "android" ? <DrawnSearchBar search={search} /> : null}
       {error ? (
         <ErrorToast
           error={error}
@@ -170,5 +180,55 @@ export function WashPage({
         />
       ) : null}
     </View>
+  );
+}
+
+function useNativeSearch(search: PageSearch | undefined) {
+  const navigation = useNavigation();
+  const placeholder = Platform.OS === "android" ? undefined : search?.placeholder;
+  const onChange = useRef(search?.onChange);
+  onChange.current = search?.onChange;
+  useLayoutEffect(() => {
+    if (placeholder === undefined) return;
+    navigation.setOptions({
+      headerSearchBarOptions: headerSearchOptions(placeholder, (text) => onChange.current?.(text)),
+    });
+  }, [navigation, placeholder]);
+}
+
+/** #1997: Material's own search has no circle, no margin and an English name. */
+function DrawnSearchBar({ search }: { search: PageSearch }) {
+  const { t } = useLocale();
+  const navigation = useNavigation();
+  const column = useReadingColumn();
+  const [open, setOpen] = useState(false);
+  return (
+    <InkContext.Provider value={BACKDROP_INK}>
+      <BarRow column={column}>
+        {open ? (
+          <HeaderSearchRow
+            cancelLabel={t("cancel")}
+            onChange={search.onChange}
+            onClose={() => {
+              setOpen(false);
+              search.onChange("");
+            }}
+            placeholder={search.placeholder}
+            value={search.query}
+          />
+        ) : (
+          <>
+            <View>
+              <AndroidStackBack canGoBack={navigation.canGoBack()} />
+            </View>
+            <DrawnHeaderActions
+              actions={[
+                { icon: "magnifyingglass", label: search.label, onPress: () => setOpen(true) },
+              ]}
+            />
+          </>
+        )}
+      </BarRow>
+    </InkContext.Provider>
   );
 }

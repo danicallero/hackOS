@@ -12,6 +12,7 @@ let mockFocused = true;
 jest.mock("expo-router", () => ({
   ...jest.requireActual("expo-router"),
   useIsFocused: () => mockFocused,
+  useNavigation: () => ({ setOptions: jest.fn() }),
 }));
 jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
 jest.mock("@/components/navigation", () => ({
