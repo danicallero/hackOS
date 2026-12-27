@@ -735,7 +735,7 @@ at a time and answers `busy` to the rest; it is free when the previous answer en
 
 **`POST /previews`** takes the same secret and body and answers with
 `CampaignPiecePreview`: the HTML the render would play, with its images and fonts inside, and
-the second a still is taken at. It only writes text, so it needs no Chrome, does not take the
+the second a still is taken at. It only writes text, so it needs no Chrome and does not take the
 place of a render. There is one preview at a time as well, because its images are in memory
 until it leaves: the rest answer `busy` with a `Retry-After` of 1 s, and the API asks again by
 itself for up to 20 s. Closing the connection gives the turn up, which is what the API does when

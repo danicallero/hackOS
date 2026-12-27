@@ -1540,6 +1540,7 @@
   "campaignPiecePreviewFormat": "Preview format",
   "campaignPiecePreviewOf": "Preview of the piece in {language}",
   "campaignPiecePreviewIncomplete": "Fill in the required details to see the piece.",
+  "campaignPiecePreviewUnavailable": "The generator isn't available right now.",
   "campaignPiecePreviewUpdating": "Updating…",
   "couldNotPreviewCampaignPiece": "The preview couldn't be made.",
   "campaignIsArchived": "This campaign is archived",

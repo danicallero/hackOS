@@ -11,6 +11,7 @@ import {
   campaignImageProblems,
 } from "@hackos/shared/campaign-templates";
 import type { CampaignPiece, CampaignPieceVariant } from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -25,14 +26,27 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
+import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatName } from "@/lib/campaign-template-copy";
-import { languageName, useLocale } from "@/lib/i18n";
+import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type ShownPiece, usePiecePreview } from "./use-piece-preview";
 
 /** Tall formats leave the form in sight. */
 const MAX_HEIGHT = 440;
+
+/** The usual words for these two are about a file, which waits in a queue that tries again by itself. */
+function failureText(error: unknown, t: Translate): string {
+  switch (apiErrorReason(error)) {
+    case ERROR_REASONS.CAMPAIGN_RENDER_UNAVAILABLE:
+      return t("campaignPiecePreviewUnavailable");
+    case ERROR_REASONS.CAMPAIGN_RENDER_FAILED:
+      return t("couldNotPreviewCampaignPiece");
+    default:
+      return apiErrorText(error, t, t("couldNotPreviewCampaignPiece"));
+  }
+}
 
 /** Blank texts are not sent, as when the piece is saved. */
 function drawable(
@@ -85,7 +99,7 @@ export function PiecePreview({
       <div className="space-y-3">
         {error !== null && (
           <ContextualError
-            message={apiErrorText(error, t, t("couldNotPreviewCampaignPiece"))}
+            message={failureText(error, t)}
             error={error}
             onRetry={retry}
             // A retry hides this message until it fails again.

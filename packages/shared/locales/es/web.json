@@ -1540,6 +1540,7 @@
   "campaignPiecePreviewFormat": "Formato de la vista previa",
   "campaignPiecePreviewOf": "Vista previa de la pieza en {language}",
   "campaignPiecePreviewIncomplete": "Completa los datos obligatorios para ver la pieza.",
+  "campaignPiecePreviewUnavailable": "El generador no está disponible ahora mismo.",
   "campaignPiecePreviewUpdating": "Actualizando…",
   "couldNotPreviewCampaignPiece": "No se ha podido hacer la vista previa.",
   "campaignIsArchived": "Esta campaña está archivada",

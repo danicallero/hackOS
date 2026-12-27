@@ -852,14 +852,19 @@ describe("the preview of a piece (#1420)", () => {
     expect(draw).toHaveBeenCalledTimes(1);
   });
 
-  it("says why there is none and asks again when told to", async () => {
-    draw.mockRejectedValueOnce(refusal("campaign_render_unavailable", {}, 503));
+  // Nobody tries a preview again until told to, so it must not promise what a file in the queue does.
+  it.each([
+    ["campaign_render_unavailable", "campaignPiecePreviewUnavailable"],
+    ["campaign_render_failed", "couldNotPreviewCampaignPiece"],
+  ])("says why there is none (%s) and asks again when told to", async (code, words) => {
+    draw.mockRejectedValueOnce(refusal(code, {}, 503));
     await opened();
-    shows("apiError_campaign_render_unavailable");
+    shows(words);
+    hides(`apiError_${code}`);
     expect(frame()).toBeNull();
     await act(async () => fireEvent.click(button("retry")));
     await wait(1);
     expect(frame().srcdoc).toBe("<p>Drawn</p>");
-    hides("apiError_campaign_render_unavailable");
+    hides(words);
   });
 });
