@@ -1,0 +1,93 @@
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, extname, join, resolve } from "node:path";
+import {
+  CAMPAIGN_FORMATS,
+  type CampaignRenderResult,
+  campaignRenderRequestSchema,
+} from "@hackos/shared/campaign-render";
+import type { RenderEngine } from "./engine.js";
+import { TEMPLATES } from "./templates/index.js";
+import type { CampaignTemplate } from "./templates/template.js";
+
+/** A request that can never render as given; retrying it is pointless. */
+export class RenderRequestError extends Error {}
+
+export interface RenderOptions {
+  engine: RenderEngine;
+  outPath: string;
+  timeoutMs: number;
+}
+
+export async function renderCampaign(
+  input: unknown,
+  { engine, outPath, timeoutMs }: RenderOptions,
+): Promise<CampaignRenderResult> {
+  const parsed = campaignRenderRequestSchema.safeParse(input);
+  if (!parsed.success) throw new RenderRequestError(parsed.error.message);
+  const request = parsed.data;
+  const template = TEMPLATES.get(request.template);
+  if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
+  checkFields(template, request.fields);
+  const target = resolve(outPath);
+  if (extname(target) !== `.${request.output}`) {
+    throw new RenderRequestError(`The output path must end in .${request.output}`);
+  }
+
+  const format = CAMPAIGN_FORMATS[request.format];
+  const html = template.compose({
+    formatId: request.format,
+    format,
+    locale: request.locale,
+    fields: request.fields,
+  });
+  await mkdir(dirname(target), { recursive: true });
+  // Next to the output, not in the system temp folder: renders write hundreds of MB of
+  // frames and the hosts keep /tmp small.
+  const projectDir = await mkdtemp(join(dirname(target), ".render-"));
+  try {
+    await writeFile(join(projectDir, "index.html"), html);
+    await engine.render(
+      {
+        projectDir,
+        output: request.output,
+        outPath: target,
+        stillAtSeconds: template.stillAtSeconds,
+      },
+      AbortSignal.timeout(timeoutMs),
+    );
+  } finally {
+    await rm(projectDir, { recursive: true, force: true });
+  }
+
+  return {
+    request,
+    template: { id: template.id, version: template.version },
+    engine: { name: engine.name, version: engine.version },
+    width: format.width,
+    height: format.height,
+    durationSeconds: request.output === "mp4" ? template.durationSeconds : null,
+    bytes: (await stat(target)).size,
+    sha256: await sha256Of(target),
+    path: target,
+  };
+}
+
+function checkFields(template: CampaignTemplate, fields: Record<string, string>) {
+  const known = new Set([...template.requiredFields, ...template.optionalFields]);
+  const unknown = Object.keys(fields).filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" has no field ${unknown.join(", ")}`);
+  }
+  const missing = template.requiredFields.filter((name) => !fields[name]?.trim());
+  if (missing.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
+  }
+}
+
+async function sha256Of(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex");
+}
