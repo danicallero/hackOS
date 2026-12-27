@@ -58,14 +58,26 @@ export function useCachedApi<T>(
   const inFlightCacheKey = useRef<string | null>(null);
   const inFlightController = useRef<AbortController | null>(null);
   const dataCacheKey = useRef<string | null>(null);
+  const shownCacheKey = useRef(cacheKey);
+  shownCacheKey.current = cacheKey;
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
   const awaySinceRef = useRef<number | null>(
     AppState.currentState === "active" ? null : Date.now(),
   );
 
+  /**
+   * An action can end after the view moved to another key. It must not touch what is on screen
+   * (#2120), so its own key is only marked to be read again.
+   */
+  const leftKey = useCallback(() => {
+    if (shownCacheKey.current === cacheKey) return false;
+    lastNetworkRead.delete(cacheKey);
+    return true;
+  }, [cacheKey]);
+
   const setData = useCallback(
     (updater: Updater<T>, persist = true) => {
-      if (!enabled) return;
+      if (!enabled || leftKey()) return;
       const current = dataCacheKey.current === cacheKey ? dataRef.current : null;
       const next =
         typeof updater === "function"
@@ -80,11 +92,11 @@ export function useCachedApi<T>(
         void writeCachedValue(cacheKey, next, updatedAt);
       }
     },
-    [cacheKey, enabled],
+    [cacheKey, enabled, leftKey],
   );
 
   const load = useCallback((): Promise<void> => {
-    if (!enabled) return Promise.resolve();
+    if (!enabled || leftKey()) return Promise.resolve();
     if (inFlight.current && inFlightCacheKey.current === cacheKey) return inFlight.current;
 
     if (inFlight.current && inFlightCacheKey.current !== cacheKey) {
@@ -154,7 +166,7 @@ export function useCachedApi<T>(
     inFlight.current = request;
     inFlightCacheKey.current = cacheKey;
     return request;
-  }, [cacheFirst, cacheKey, enabled, fetcher]);
+  }, [cacheFirst, cacheKey, enabled, fetcher, leftKey]);
 
   /**
    * Reads from the network unless this key was read less than `maxAgeMs` ago by any screen: then
@@ -166,6 +178,7 @@ export function useCachedApi<T>(
       if (!enabled || !fresh) return load();
       if (dataCacheKey.current === cacheKey && dataRef.current !== null) return;
       const cached = await readCachedValue<T>(cacheKey);
+      if (leftKey()) return;
       if (!cached) return load();
       if (dataCacheKey.current === cacheKey && dataRef.current !== null) return;
       dataRef.current = cached.data;
@@ -174,7 +187,7 @@ export function useCachedApi<T>(
       setDataState(cached.data);
       setLoading(false);
     },
-    [cacheKey, enabled, load],
+    [cacheKey, enabled, leftKey, load],
   );
 
   useEffect(() => {

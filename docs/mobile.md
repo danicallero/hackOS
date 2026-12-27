@@ -21,7 +21,8 @@ Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file 
 - **Layout follows the window**, never a device model or fold posture
   ([foldables](./mobile/adaptive.md)).
 - **Failures say why.** Failed actions use `showError` / `showFailure`, Retry only
-  for transient errors (R038); a failed load never reads as an empty list.
+  for transient errors (R038); a failed load never reads as an empty list. A Retry
+  sends what the screen holds when pressed (`lib/use-latest-callback.ts`).
 - **Time.** Dates and times are the event's clock (H45/H47): `formatEventTime`,
   never `toLocaleTimeString`. The screens listed in
   [event time](./mobile/schedule.md#event-time-h45h47) keep `formatDeviceClock`.

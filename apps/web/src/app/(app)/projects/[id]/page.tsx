@@ -3,6 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/csr/ClipboardText";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
@@ -36,7 +37,16 @@ export default function StaffProjectPage() {
     (signal) => api.get<NativeProject>(`/api/repos/${id}`, { signal }),
     { enabled: allowed },
   );
-  const project = resource.data;
+  const canEditProjects = can(CAPABILITIES.PROJECTS_EDIT);
+  // The editor takes a new object as a new read of the project.
+  const project = useMemo(
+    () =>
+      resource.data && {
+        ...resource.data,
+        canEdit: resource.data.canEdit && canEditProjects,
+      },
+    [resource.data, canEditProjects],
+  );
   const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
   const reviews = useServerResource(
     ["project-reviews", id, project?.name],
@@ -90,12 +100,5 @@ export default function StaffProjectPage() {
       </DropdownMenuContent>
     </DropdownMenu>
   ) : undefined;
-  return (
-    <ProjectEditor
-      key={project.id}
-      project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
-      reviewAction={reviewAction}
-      staff
-    />
-  );
+  return <ProjectEditor key={project.id} project={project} reviewAction={reviewAction} staff />;
 }

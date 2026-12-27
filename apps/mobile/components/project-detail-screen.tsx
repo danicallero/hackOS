@@ -627,8 +627,10 @@ export function ProjectEditor({
   async function run(action: () => Promise<unknown>, refresh = true) {
     setBusy(true);
     try {
-      await draft.flush();
-      await saveName(name);
+      // Retry runs this again: it must save the name on screen, not the one that failed (#2120).
+      const current = latest.current;
+      await current.draft.flush();
+      await current.saveName(current.name);
       await action();
       if (refresh) await reload();
     } catch (cause) {

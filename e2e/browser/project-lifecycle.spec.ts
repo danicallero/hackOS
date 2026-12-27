@@ -30,6 +30,7 @@ test("native draft autosaves, validates and submits at desktop and narrow widths
 }, info) => {
   let revision = 0;
   let responses: Record<string, unknown> = {};
+  let submissionStatus = project.submissionStatus;
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos-cookie-consent", "accepted");
@@ -41,7 +42,7 @@ test("native draft autosaves, validates and submits at desktop and narrow widths
     route.fulfill({ json: { items: [], unreadCount: 0 } }),
   );
   await page.route("**/api/me/projects/10", (route) =>
-    route.fulfill({ json: { ...project, revision, responses } }),
+    route.fulfill({ json: { ...project, revision, responses, submissionStatus } }),
   );
   await page.route("**/api/me/projects/10/draft", (route) => {
     const body = route.request().postDataJSON();
@@ -50,9 +51,10 @@ test("native draft autosaves, validates and submits at desktop and narrow widths
     revision += 1;
     return route.fulfill({ json: { responses, revision } });
   });
-  await page.route("**/api/me/projects/10/submit", (route) =>
-    route.fulfill({ json: { id: 10, submissionStatus: "submitted" } }),
-  );
+  await page.route("**/api/me/projects/10/submit", (route) => {
+    submissionStatus = "submitted";
+    return route.fulfill({ json: { id: 10, submissionStatus } });
+  });
   await page.route("**/api/public/challenges", (route) =>
     route.fulfill({ json: { items: project.challenges } }),
   );
@@ -85,6 +87,7 @@ test("project name save failure stays dirty, retries and blank names are not sen
   page,
 }, info) => {
   let failing = true;
+  let savedName = project.name;
   const patches: string[] = [];
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
@@ -101,9 +104,10 @@ test("project name save failure stays dirty, retries and blank names are not sen
           status: 500,
           json: { error: { code: "internal", message: "Boom" } },
         });
-      return route.fulfill({ json: { ...project, name: patches.at(-1) } });
+      savedName = patches[patches.length - 1];
+      return route.fulfill({ json: { ...project, name: savedName } });
     }
-    return route.fulfill({ json: project });
+    return route.fulfill({ json: { ...project, name: savedName } });
   });
   await page.route("**/api/public/challenges", (route) =>
     route.fulfill({ json: { items: project.challenges } }),

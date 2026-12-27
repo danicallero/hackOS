@@ -683,6 +683,8 @@ export function ReviewModal({
     try {
       await api.post(`/api/responses/${response.id}/revert-decision`, { decision: "review" });
       if (mountedRef.current) updateModalStatus("review");
+      // The record behind the dialog shows the status too, and stays after it closes.
+      void onChangedRef.current();
       toast.success(t("acceptanceUndone"), { compactTitle: t("toastUndoAcceptance") });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailed")), t("toastUndoAcceptance"));

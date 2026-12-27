@@ -1,5 +1,5 @@
 import { TranslationDrafts } from "@hackos/shared/translation";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockSuggest = jest.fn();
 const mockReviewed = jest.fn();
@@ -68,6 +68,25 @@ it("keeps the text pending when the approval fails (H50)", async () => {
   await waitFor(() => expect(currentError()?.message).toBe("couldNotApproveTranslation"));
   expect(onApply).not.toHaveBeenCalled();
   expect(screen.getByDisplayValue("Hello")).toBeTruthy();
+});
+
+it("retries the approval with the text corrected after the failure (H50, #2120)", async () => {
+  mockReviewed.mockRejectedValueOnce(new Error("down"));
+  const onApply = jest.fn();
+  await renderMobile(
+    <TranslationReviewSheet
+      drafts={new TranslationDrafts()}
+      texts={texts}
+      onApply={onApply}
+      onClose={jest.fn()}
+    />,
+  );
+  const field = await screen.findByLabelText("Title, englishTag");
+  await fireEvent.press(screen.getByLabelText("approveTranslation, Title, englishTag"));
+  await waitFor(() => expect(currentError()?.onRetry).toBeDefined());
+  await fireEvent.changeText(field, "Hi there");
+  await act(async () => currentError()?.onRetry?.());
+  expect(onApply).toHaveBeenCalledWith([{ key: "title", target: "en", text: "Hi there" }]);
 });
 
 it("shows the original and what a translation would replace, and can keep it (H50)", async () => {

@@ -145,7 +145,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     {
       enabled: canUse && activeRoomId != null,
       queryKey: [activeRoomId, effectiveChallengeId],
-      resourceKey: [cacheScope, "room-pace", activeRoomId],
+      resourceKey: [cacheScope, "room-pace", activeRoomId, effectiveChallengeId],
       identityKey: me?.id ?? null,
     },
   );
@@ -231,7 +231,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const refreshLive = useCallback(() => {
     if (activeRoomId) {
       invalidateServerState([cacheScope, "room-view", activeRoomId]);
-      invalidateServerState([cacheScope, "room-pace", activeRoomId]);
+      invalidateServerState([cacheScope, "room-pace", activeRoomId, effectiveChallengeId]);
     }
     if (effectiveChallengeId)
       invalidateServerState([cacheScope, "challenge-progress", effectiveChallengeId]);

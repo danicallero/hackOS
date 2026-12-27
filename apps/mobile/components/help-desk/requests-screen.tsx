@@ -32,6 +32,7 @@ import { has } from "@/lib/tabs";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
+import { useLatestCallback } from "@/lib/use-latest-callback";
 import { space, type } from "@/theme";
 import { useChallengePicker, useTopicPicker } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
@@ -265,11 +266,12 @@ export function NewHelpRequestScreen() {
       });
       setCreated(request.id);
     } catch (cause) {
-      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void send());
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void retry());
     } finally {
       setBusy(false);
     }
   }
+  const retry = useLatestCallback(send);
   const topicPicker = useTopicPicker({ selected: topics, onChange: changeTopics, maximum: 5 });
   const challengePicker = useChallengePicker({ selected: challenge, onChange: changeChallenge });
   return (
