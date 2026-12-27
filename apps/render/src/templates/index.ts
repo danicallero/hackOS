@@ -2,6 +2,8 @@ import { activityTemplate } from "./activity.js";
 import { announcementTemplate } from "./announcement.js";
 import { brandSheetTemplate } from "./brand-sheet.js";
 import { countdownTemplate } from "./countdown.js";
+import { informationTemplate } from "./information.js";
+import { mealTemplate } from "./meal.js";
 import { noticeTemplate } from "./notice.js";
 import { sampleTemplate } from "./sample.js";
 import { sponsorTemplate } from "./sponsor.js";
@@ -16,7 +18,9 @@ export const TEMPLATES: ReadonlyMap<string, CampaignTemplate> = new Map(
     sponsorTemplate,
     noticeTemplate,
     winnersTemplate,
+    informationTemplate,
     activityTemplate,
     countdownTemplate,
+    mealTemplate,
   ].map((template) => [template.id, template]),
 );

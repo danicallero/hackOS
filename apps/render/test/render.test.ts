@@ -44,6 +44,16 @@ describe("renderCampaign", () => {
   });
   afterEach(() => rm(dir, { recursive: true, force: true }));
 
+  it("draws a blank field as one left out", async () => {
+    const { subtitle: _, ...fields } = request.fields;
+    const outPath = join(dir, "blank.png");
+    const render = (given: Record<string, string>) =>
+      renderCampaign({ ...request, fields: given }, { ...brand, engine, outPath, timeoutMs: 1000 });
+    await render(fields);
+    await render({ ...fields, subtitle: "  " });
+    expect(engine.jobs[1]?.html).toBe(engine.jobs[0]?.html);
+  });
+
   it("renders the template at the format size and reports how to reproduce it", async () => {
     const outPath = join(dir, "out", "story.png");
     const result = await renderCampaign(request, { ...brand, engine, outPath, timeoutMs: 1000 });
