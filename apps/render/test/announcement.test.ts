@@ -258,6 +258,24 @@ describe("announcement template", () => {
     }
   });
 
+  it.each([
+    "square",
+    "story",
+    "screen-vertical",
+  ] as const)("keeps the frame and Emilia of %s where they are with every fact", (formatId) => {
+    const { place: _place, people: _people, duration: _duration, ...few } = fields;
+    const { frame, emilia } = layoutOf(formatId);
+    expect(layoutOf(formatId, few)).toMatchObject({ frame, emilia });
+  });
+
+  it("ends the longest facts of a story before Emilia", () => {
+    const { lead: _, ...words } = fields;
+    const place = "M".repeat(36);
+    const { facts, emilia } = posterLayout(CAMPAIGN_FORMATS.story, { ...words, place }, false);
+    const end = facts.left + 74 + textWidth("arvoBold", place) * facts.size;
+    expect(end).toBeLessThan(emilia.left);
+  });
+
   it("sets the headline at the poster's size and shrinks it for a long word", () => {
     expect(headlineSize("¡INSCRIPCIONES ABIERTAS!", 780)).toBe(88);
     expect(headlineSize("HackUDC", 780)).toBe(90);
