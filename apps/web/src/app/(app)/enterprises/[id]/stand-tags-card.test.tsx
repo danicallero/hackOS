@@ -202,7 +202,8 @@ describe("StandTagsCard (#935)", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     await act(async () => user.type(field()!, " Lanyard "));
     await act(async () => user.click(button("saveChanges")));
-    expect(env.toastError).toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(env.toastError).not.toHaveBeenCalled();
     expect(field()?.value).toBe(" Lanyard ");
 
     patch.mockResolvedValueOnce({ ...tags[0], label: "Lanyard" });

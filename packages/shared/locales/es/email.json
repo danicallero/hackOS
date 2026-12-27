@@ -165,7 +165,7 @@
       },
       "released": {
         "subject": "Tu solicitud de ayuda vuelve a estar abierta",
-        "body": "La persona que iba a ayudarte ya no puede ir. Otras personas aún pueden atender tu solicitud."
+        "body": "La persona que iba a ayudarte ya no puede ir. Tu solicitud sigue abierta."
       },
       "cancelled": {
         "subject": "Solicitud de ayuda cancelada",

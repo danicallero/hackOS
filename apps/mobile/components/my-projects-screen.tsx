@@ -181,7 +181,11 @@ export function MyProjectsScreen() {
         challengeTitle={project.challenges[0]?.title}
         files={project.files}
         sponsor={company}
-        badge={{ label: t(state.shortKey), tone: state.tone }}
+        badge={
+          project.submissionStatus === "submitted"
+            ? undefined
+            : { label: t(state.shortKey), tone: state.tone }
+        }
         won={won}
       />
     );

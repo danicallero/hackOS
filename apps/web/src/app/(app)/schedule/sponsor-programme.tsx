@@ -126,7 +126,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
       {header}
       <div className="min-w-0 space-y-(--page-section-gap)">
         {instructions.notice}
-        <PageSection prominent title={t("sponsorScheduleTab")} count={talks.length}>
+        <PageSection prominent title={t("sponsorScheduleTab")}>
           {editor.talks(talks)}
         </PageSection>
         <PageSection prominent title={t("sponsorBookSection")}>

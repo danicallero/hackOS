@@ -1,6 +1,5 @@
 "use client";
 
-import { CountChip } from "@/components/common/count-chip";
 import { InlineEmptyScope } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
@@ -58,19 +57,10 @@ export function ConnectionIndicator({
   if (!hasConnected) return null;
   return (
     <span role="status" data-connected={connected} className="inline-grid shrink-0">
-      {/* Both words share a cell, so losing the connection never moves the bar. */}
-      {[true, false].map((state) => (
-        <StatusBadge
-          key={String(state)}
-          tone={state ? "success" : "warning"}
-          className={cn(
-            "col-start-1 row-start-1 whitespace-nowrap",
-            state !== connected && "invisible",
-          )}
-        >
-          {t(state ? "live" : "liveReconnecting")}
-        </StatusBadge>
-      ))}
+      {/* Hidden rather than absent while connected, so losing the connection never moves the bar. */}
+      <StatusBadge tone="warning" className={cn("whitespace-nowrap", connected && "invisible")}>
+        {t("liveReconnecting")}
+      </StatusBadge>
     </span>
   );
 }
@@ -134,7 +124,9 @@ export function LaneSection({
       <div className="flex h-10 items-center justify-between gap-3 border-b">
         <Heading className="heading-pair type-subheading">
           {title}
-          {count !== undefined && <CountChip>{count}</CountChip>}
+          {count !== undefined && (
+            <span className="type-meta font-normal tabular-nums">{count}</span>
+          )}
         </Heading>
         {action}
       </div>

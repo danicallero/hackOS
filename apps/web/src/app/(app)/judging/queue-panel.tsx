@@ -481,7 +481,7 @@ export function CalledEntryActions({
           {t("queueMoveToPosition")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => setConfirming("no-show")}>
+        <DropdownMenuItem onClick={() => setConfirming("no-show")}>
           <WarningIcon aria-hidden="true" className="size-4" />
           {t("noShow")}
         </DropdownMenuItem>
@@ -522,7 +522,7 @@ export function CalledEntryActions({
           description={t("confirmDisqualifyDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("disqualify")}
-          destructive
+          warning
           autoClose
           onConfirm={() =>
             onEntryAction(

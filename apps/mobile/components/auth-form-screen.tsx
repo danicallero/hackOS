@@ -15,7 +15,7 @@ export function AuthFormScreen({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   error: FormError | null;
   onDismissError: () => void;
   onBack: () => void;

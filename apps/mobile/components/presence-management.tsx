@@ -277,11 +277,7 @@ export function PresenceManagement({
           ) : rows.length === 0 ? (
             <>
               <Separator />
-              <EmptyState
-                icon="clock.badge.questionmark"
-                title={t("presenceNoWindows")}
-                description={t("presenceNoWindowsDescription")}
-              />
+              <EmptyState icon="clock.badge.questionmark" title={t("presenceNoWindows")} />
             </>
           ) : null}
         </Section>

@@ -231,8 +231,8 @@ function LiveRoom() {
 function ColourOnly() {
   const { t } = useLocale();
   return (
-    <StatusBadge tone="success">
-      <span className="sr-only">{t("live")}</span>
+    <StatusBadge tone="warning">
+      <span className="sr-only">{t("liveReconnecting")}</span>
     </StatusBadge>
   );
 }
@@ -258,7 +258,7 @@ export const CONNECTION_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
-      do: { text: "dsDocConnectionDo1", demo: <ConnectionIndicator connected /> },
+      do: { text: "dsDocConnectionDo1", demo: <ConnectionIndicator connected={false} /> },
       dont: { text: "dsDocConnectionDont1", demo: <ColourOnly /> },
     },
   ],

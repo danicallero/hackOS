@@ -60,5 +60,4 @@ export interface SheetAdd<D> {
   /** A throw keeps the draft. */
   create: (draft: D) => Promise<void>;
   errorMessage: string;
-  errorTitle: (draft: D) => string;
 }

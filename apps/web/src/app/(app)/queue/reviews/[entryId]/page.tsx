@@ -15,7 +15,8 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { QueueStatusBadge } from "@/components/common/queue-status-badge";
+import { isQueueStatusException, QueueStatusBadge } from "@/components/common/queue-status-badge";
+import { KeyFacts } from "@/components/common/record-layout";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
@@ -126,6 +127,7 @@ export default function ReviewDetailPage() {
 
   const { project, review, challenge } = detail;
   const room = detail.room && resolveRoom(detail.room, language);
+  const flaggedStage = isQueueStatusException(detail.status);
   return (
     <PageLayout width="reading">
       <PageHeader
@@ -133,10 +135,22 @@ export default function ReviewDetailPage() {
         title={project.name}
         description={textForDisplay(challenge.title, language)}
         state={
-          <>
-            <QueueStatusBadge status={detail.status} />
-            <ReviewStatusBadge status={review.status} />
-          </>
+          flaggedStage || review.status === "draft" ? (
+            <>
+              {flaggedStage && <QueueStatusBadge status={detail.status} />}
+              {review.status === "draft" && <ReviewStatusBadge status={review.status} />}
+            </>
+          ) : undefined
+        }
+        meta={
+          !flaggedStage || review.status !== "draft" ? (
+            <KeyFacts>
+              {!flaggedStage && <QueueStatusBadge key="stage" status={detail.status} />}
+              {review.status !== "draft" && (
+                <ReviewStatusBadge key="review" status={review.status} />
+              )}
+            </KeyFacts>
+          ) : undefined
         }
         secondaryActions={
           <>
@@ -231,7 +245,6 @@ export default function ReviewDetailPage() {
             value={message}
             rows={5}
             disabled={sending}
-            placeholder={t("messageTeamPlaceholder")}
             onChange={(event) => {
               setMessage(event.target.value);
               setMessageMissing(false);

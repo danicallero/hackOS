@@ -229,7 +229,7 @@ function Account() {
       ]);
       return;
     }
-    alert(t("signOutConfirmTitle"), t("signOutConfirmBody"), [
+    alert(t("signOutConfirmTitle"), undefined, [
       { text: t("cancel"), style: "cancel" },
       { text: t("signOut"), style: "destructive", onPress: () => void endSession() },
     ]);

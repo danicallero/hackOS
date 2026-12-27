@@ -100,7 +100,6 @@ describe("focus after an inline edit", () => {
             value="Ana"
             fieldLabel="name"
             errorMessage="error"
-            errorTitle="error"
             onSave={later(true)}
           />
         </div>,

@@ -1,7 +1,7 @@
 "use client";
 
 import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { TemplateField } from "@/lib/applications";
@@ -21,8 +21,7 @@ export function FileRestrictionsEditor({
   const restrictTypes = field.allowed_file_types !== undefined;
   return (
     <div className="space-y-4">
-      <SwitchRow
-        plain
+      <CheckboxRow
         id="restrict-file-types"
         label={t("restrictFileTypesLabel")}
         labelClassName="font-medium"
@@ -73,8 +72,7 @@ export function FileRestrictionsEditor({
       </div>
       {!projectMode && (
         <>
-          <SwitchRow
-            plain
+          <CheckboxRow
             id="shareable-with-sponsors"
             label={t("shareableWithSponsorsLabel")}
             labelClassName="font-medium"
@@ -82,8 +80,7 @@ export function FileRestrictionsEditor({
             checked={field.shareable_with_sponsors ?? false}
             onCheckedChange={(v) => onChange({ shareable_with_sponsors: v })}
           />
-          <SwitchRow
-            plain
+          <CheckboxRow
             id="profile-cv"
             label={t("profileCvFieldLabel")}
             labelClassName="font-medium"

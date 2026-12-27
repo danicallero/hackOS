@@ -58,7 +58,8 @@ test("a time opens in place, explains an impossible value and undoes", async ({ 
   expect(uncovered).toBe(true);
 
   await field.fill("25:99");
-  await field.press("Tab");
+  // A changed draft is checked when it is saved; leaving never saves.
+  await field.press("Enter");
   await expectErrorAt(page, field, "Enter a time from 00:00 to 23:59");
   await expect(field).toBeFocused();
   await field.press("Escape");

@@ -40,6 +40,9 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
 
+A pill or badge marks an exception: something that needs attention or action. The expected state is
+plain text or nothing (`QueueStatus` in `components/queue-status.tsx` is the queue's case).
+
 Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 `ApiError.message`; only transient failures offer Retry (R038).
 

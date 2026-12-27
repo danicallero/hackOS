@@ -5,7 +5,6 @@
 import { announcementLacksDestination, announcementToForm } from "@hackos/shared/announcement-form";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -35,7 +34,6 @@ import { notificationsApi } from "@/lib/notifications";
 import { matchesSearch } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type { Tone } from "@/lib/tones";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
 import { SendEmailPanel } from "./send-email-panel";
@@ -48,12 +46,6 @@ function announcementStatus(a: Announcement): AnnouncementStatus {
   if (a.publish_at && new Date(a.publish_at).getTime() > now) return "scheduled";
   return "live";
 }
-
-const STATUS_TONE: Record<AnnouncementStatus, Tone> = {
-  scheduled: "warning",
-  live: "success",
-  expired: "neutral",
-};
 
 function statusLabel(status: AnnouncementStatus, t: Translate): string {
   const map: Record<AnnouncementStatus, string> = {
@@ -88,7 +80,8 @@ function AnnouncementStatusBadge({ announcement }: { announcement: Announcement 
   const status = announcementStatus(announcement);
   if (status !== "expired" && announcementLacksDestination(announcement))
     return <StatusBadge tone="warning">{t("announcementNoDestination")}</StatusBadge>;
-  return <StatusBadge tone={STATUS_TONE[status]}>{statusLabel(status, t)}</StatusBadge>;
+  if (status !== "scheduled") return <span className="text-sm">{statusLabel(status, t)}</span>;
+  return <StatusBadge tone="warning">{statusLabel(status, t)}</StatusBadge>;
 }
 
 function Delivery({ announcement }: { announcement: Announcement }) {
@@ -96,14 +89,7 @@ function Delivery({ announcement }: { announcement: Announcement }) {
   const state = deliveryState(announcement);
   // docs/ui-standard.md §3: no notification leaves the cell blank.
   if (state === "none") return null;
-  return (
-    <StatusBadge
-      tone={state === "delivered" ? "success" : "neutral"}
-      icon={state === "delivered" ? undefined : <ClockIcon aria-hidden="true" />}
-    >
-      {deliveryLabel(state, t)}
-    </StatusBadge>
-  );
+  return <span className="text-sm">{deliveryLabel(state, t)}</span>;
 }
 
 export default function AnnouncementsPage() {

@@ -436,7 +436,6 @@ function SheetExample({ id, inlineEditing = false, loading = false, none }: Shee
           framed={inPanel}
           value={row.item}
           fieldLabel={t("name")}
-          errorTitle={row.item}
           errorMessage={t("designSystemSampleSaveError")}
           required
           onSave={async (item) => {
@@ -467,7 +466,6 @@ function SheetExample({ id, inlineEditing = false, loading = false, none }: Shee
           framed={inPanel}
           value={String(row.units)}
           fieldLabel={unitsLabel}
-          errorTitle={row.item}
           errorMessage={t("designSystemSampleSaveError")}
           required
           parse={(units) =>
@@ -537,7 +535,6 @@ function SheetExample({ id, inlineEditing = false, loading = false, none }: Shee
             { ...draft, item: draft.item.trim(), id: Math.max(0, ...current.map((r) => r.id)) + 1 },
           ]),
         errorMessage: t("designSystemSampleSaveError"),
-        errorTitle: (draft) => draft.item,
       }}
     />
   );

@@ -153,8 +153,12 @@ function WaitingRow({
       <div className="min-w-0 flex-1 space-y-1 text-sm">
         <p className="font-medium wrap-anywhere">{entry.challengeTitle}</p>
         {href && <p className="text-muted-foreground wrap-anywhere">{entry.repoName}</p>}
-        {step !== "waiting" && (
-          <StatusBadge tone={TONE[step]}>{t(QUEUE_STEP_NAME[step])}</StatusBadge>
+        {step === "done" ? (
+          <p>{t(QUEUE_STEP_NAME[step])}</p>
+        ) : (
+          step !== "waiting" && (
+            <StatusBadge tone={TONE[step]}>{t(QUEUE_STEP_NAME[step])}</StatusBadge>
+          )
         )}
         {href && step === "getReady" && <p className="text-pretty">{t("queueStepGetReadyHint")}</p>}
         {eta && (

@@ -67,9 +67,9 @@ export function reviewItems(
 }
 
 const PROBLEMS = {
-  duplicate: { label: "duplicateEntry", tone: "danger" },
-  noSignals: { label: "noSignals", tone: "warning" },
-  pendingRemoval: { label: "pendingRemoval", tone: "neutral" },
+  duplicate: { label: "duplicateEntry" },
+  noSignals: { label: "noSignals" },
+  pendingRemoval: { label: "pendingRemoval" },
 } as const;
 
 /** H24 */
@@ -94,9 +94,12 @@ export function ReviewList({
   const search = useListSearch("review");
   const failed = errors.filter((error) => error !== undefined);
   const since = (row: ReviewItem) => timeFmt.format(new Date(row.since));
-  const problem = (row: ReviewItem) => (
-    <StatusBadge tone={PROBLEMS[row.problem].tone}>{t(PROBLEMS[row.problem].label)}</StatusBadge>
-  );
+  const problem = (row: ReviewItem) =>
+    row.problem === "duplicate" ? (
+      <StatusBadge tone="danger">{t(PROBLEMS.duplicate.label)}</StatusBadge>
+    ) : (
+      <span className="text-sm">{t(PROBLEMS[row.problem].label)}</span>
+    );
   const action = (row: ReviewItem) =>
     row.problem === "pendingRemoval" && canRecordExit ? (
       <Button variant="outline" size="xs" onClick={() => setRecordingExit(true)}>

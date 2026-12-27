@@ -239,7 +239,6 @@ jest.mock("@/lib/i18n", () => {
       sessionTitle: "Session",
       signOut: "Sign out",
       signOutError: "Couldn't sign out.",
-      signOutConfirmBody: "Sign out of this device?",
       signOutConfirmTitle: "Sign out",
       backToSignIn: "Back to sign in",
       storageTitle: "Storage",

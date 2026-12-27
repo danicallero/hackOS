@@ -53,11 +53,8 @@ interface StandActions {
 }
 
 function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
-  return (
-    <StatusBadge tone={stand.scannable ? "success" : "neutral"}>
-      {t(stand.scannable ? "standScannable" : "standNotScannable")}
-    </StatusBadge>
-  );
+  if (stand.scannable) return <span className="text-sm">{t("standScannable")}</span>;
+  return <StatusBadge tone="warning">{t("standNotScannable")}</StatusBadge>;
 }
 
 function withTag(stand: StandSummary, tag: StandTag): StandSummary {

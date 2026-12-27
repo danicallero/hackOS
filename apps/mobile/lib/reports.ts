@@ -27,7 +27,7 @@ export function reportContent(target: ReportTarget, t: Translate): void {
   const send = async (reason: ReportReason) => {
     try {
       await apiMutation("/api/reports", { ...target, reason });
-      alert(t("reportSent"), t("reportSentBody"));
+      alert(t("reportSent"));
     } catch (cause) {
       const limited =
         apiErrorReason(cause) === "open_report_limit" ||

@@ -52,7 +52,6 @@ vi.mock("@/lib/i18n", () => ({
         accountRemovalPendingDescription: "Ask event staff to record your exit.",
         accountRemovalPendingTitle: "Exit needed to finish anonymization",
         accountRemovalProcessingBody: "Your account is being anonymized.",
-        accountRemovalProcessingDescription: "Your request is being finalized.",
         accountRemovalProcessingTitle: "Finishing anonymization",
         couldNotSignOut: "Could not sign out.",
         keepAnonymization: "Keep anonymization",

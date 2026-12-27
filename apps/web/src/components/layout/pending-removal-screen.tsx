@@ -128,13 +128,11 @@ export function PendingRemovalScreen({
           <h1 id="pending-removal-title" className="type-page-title text-balance">
             {t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
           </h1>
-          <p className="text-muted-foreground text-pretty">
-            {t(
-              processing
-                ? "accountRemovalProcessingDescription"
-                : "accountRemovalPendingDescription",
-            )}
-          </p>
+          {!processing && (
+            <p className="text-muted-foreground text-pretty">
+              {t("accountRemovalPendingDescription")}
+            </p>
+          )}
         </div>
 
         <Alert variant="destructive" role="status">

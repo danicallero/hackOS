@@ -84,9 +84,9 @@ export function RsvpSection({ userId }: { userId: number }) {
   const passStatus = (item: StaffRsvpItem) => {
     if (passed?.has(item.activityId))
       return (
-        <StatusBadge tone="success">
+        <span className="text-sm">
           {t(item.isMeal ? "rsvpMealServed" : "rsvpActivityAttended")}
-        </StatusBadge>
+        </span>
       );
     return passed && item.passDue ? <StatusBadge>{t("rsvpNoPass")}</StatusBadge> : undefined;
   };
@@ -101,7 +101,9 @@ export function RsvpSection({ userId }: { userId: number }) {
           ) : (
             <span>{t(ANSWER_LABELS[previous])}</span>
           )}
-          {canManage && <StatusBadge>{t("rsvpAnswerClosed")}</StatusBadge>}
+          {canManage && (
+            <span className="text-muted-foreground text-sm">{t("rsvpAnswerClosed")}</span>
+          )}
         </span>
       );
     return (
@@ -115,7 +117,6 @@ export function RsvpSection({ userId }: { userId: number }) {
         labelForOption={(value) => t(ANSWER_LABELS[value as RsvpAnswer])}
         emptyLabel={t("rsvpUnanswered")}
         errorMessage={t("couldNotSaveUserRsvp")}
-        errorTitle={t("toastSaveRsvps")}
         onSave={async (next) => {
           await save(item.activityId, next as RsvpAnswer);
           savedToast(

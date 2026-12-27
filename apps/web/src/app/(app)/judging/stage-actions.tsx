@@ -141,7 +141,7 @@ export function StageActions({
           description={t("confirmNoShowDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("noShow")}
-          destructive
+          warning
           autoClose
           onConfirm={() =>
             onStageAction(absent, "no-show", t("noShowRecorded"), { reason: "No show" })

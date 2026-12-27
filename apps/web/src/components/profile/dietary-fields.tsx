@@ -7,14 +7,7 @@ import { useFormContext } from "react-hook-form";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
@@ -149,7 +142,6 @@ export function DietaryFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("otherDietaryNotes")}</FormLabel>
-                <FormDescription>{t("cateringNotes")}</FormDescription>
                 <FormControl>
                   <Textarea
                     rows={3}

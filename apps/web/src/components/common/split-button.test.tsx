@@ -55,10 +55,11 @@ it("locks both halves while the action runs", async () => {
       Export
     </SplitButton>,
   );
-  expect([...host.querySelectorAll("button")].map((button) => button.disabled)).toEqual([
-    true,
-    true,
-  ]);
+  expect(
+    [...host.querySelectorAll("button")].map(
+      (button) => button.disabled || button.getAttribute("aria-disabled") === "true",
+    ),
+  ).toEqual([true, true]);
 });
 
 it("is a plain button when there is nothing behind the arrow", async () => {

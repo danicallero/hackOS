@@ -3,7 +3,6 @@
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { KeyFacts } from "@/components/common/record-layout";
-import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SocialLinks } from "@/components/profile/social-links";
@@ -51,7 +50,7 @@ export function PersonCard({
         >
           {entry.displayName}
         </Name>
-        {present && <StatusBadge tone="success">{t("helpDeskPresent")}</StatusBadge>}
+        {present && <p className="text-sm">{t("helpDeskPresent")}</p>}
         {entry.headline && (
           <p className="max-w-prose text-pretty wrap-anywhere">{entry.headline}</p>
         )}

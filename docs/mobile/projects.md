@@ -100,11 +100,11 @@ catalog deletion. See [question-owned libraries](../form-libraries.md).
 
 A project row is a 72pt thumb (photo,
 else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
-with a state capsule straddling its bottom edge (`Sent`, `Draft`; a
+with a `Draft` capsule straddling its bottom edge while unsent (a
 sibling of the clipped picture, with a 3pt page-colour ring), then the name.
-Each open queue is one line (`QueuePlaceLine`, `components/queue-place.tsx`, H38): a capsule with the
-place, the challenge it is for, and the time left at the end. The next team's capsule is in full ink;
-a called or presenting team's takes the colour of its step and names the door or room instead. The
+Each open queue is one line (`QueuePlaceLine`, `components/queue-place.tsx`, H38): the
+place, the challenge it is for, and the time left at the end. Only the next team and a called one stand in a
+capsule (full ink, or the colour of the step, naming the door or room); any other place is text. The
 challenges without a queue share the last line. The detail screen's challenge rows show the same
 place as a 44pt tile (`QueuePlaceTile`) and join `/api/queue/me` by challenge id.
 
@@ -195,14 +195,14 @@ a row closes the overlay first.
 `components/my-queue-screen.tsx` draws one `QueueRow` (`components/queue-row.tsx`)
 per project and challenge, sorted by the ladder below, then by position. A step at the room
 (Your turn, Go to the door, Presenting) is one card on the neutral page, first in the list: the
-room in `type.title` with its floor under it, the state capsule at the top right, one short
+room in `type.title` with its floor under it, the state at the top right (a capsule for Get ready, Go to the door and Your turn; text otherwise), one short
 instruction line with a symbol ("Wait outside. Do not enter yet.", "Enter now"), then the
 challenge (`headline`, who is calling) and the project (`caption`), each clamped to two lines.
 Only the capsule's symbol breathes on the two door steps (static under Reduce Motion). The rest are hairline rows
 (`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
 figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
 caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
-secondary) with the state capsule at the row's top right, the "Wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
+secondary) with the state at the row's top right, the "Wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
 Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
 "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
 rows with the row's geometry; a successful empty read shows the empty state.

@@ -4,7 +4,7 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow, Row, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -370,7 +370,8 @@ function DatesForm({
       {access.event && (
         <AnnotatedSection title={t("countdownTitle")}>
           <RowGroup>
-            <SwitchRow
+            <CheckboxRow
+              framed
               id={countdownId}
               label={t("countdownToStartLabel")}
               checked={showStartCountdown}

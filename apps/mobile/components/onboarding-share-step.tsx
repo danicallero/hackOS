@@ -15,7 +15,6 @@ import {
   Dock,
   Failure,
   GuidePage,
-  Lead,
   type Point,
   PointList,
   StepLoading,
@@ -268,7 +267,6 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           // While it is hidden the server does not name it, so the card cannot either.
           unnamedProject={draft.showProject && !stored.showProject}
         />
-        <Lead text="sharePreviewMore" />
       </GuidePage>
     );
   }
@@ -297,7 +295,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   switch (part) {
     case "name":
       return (
-        <GuidePage key={part} {...question} title="shareNameTitle" lead="shareNameLead">
+        <GuidePage key={part} {...question} title="shareNameTitle">
           <SharedCard
             entry={entry}
             // The photo is saved apart, so it would show at once where the stored one does.
@@ -349,7 +347,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
       );
     case "link":
       return (
-        <GuidePage key={part} {...question} title="shareLinkTitle" lead="shareLinkLead">
+        <GuidePage key={part} {...question} title="shareLinkTitle">
           <LinkQuestion
             draft={draft}
             invalid={invalidLinks}

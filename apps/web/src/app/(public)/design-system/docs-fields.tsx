@@ -4,7 +4,6 @@ import { isSimpleEmail } from "@hackos/shared/forms";
 import type { AnswerValue, Question } from "@hackos/shared/questions";
 import { ChatTextIcon } from "@phosphor-icons/react/dist/csr/ChatText";
 import { useId, useState } from "react";
-import { useForm } from "react-hook-form";
 import { BuilderList, BuilderRow } from "@/components/common/builder-row";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
 import { CountChip } from "@/components/common/count-chip";
@@ -31,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAppForm } from "@/hooks/use-app-form";
 import type { Prize, Visibility } from "@/lib/challenges";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
 import type { JudgingForm } from "@/lib/judging-form";
@@ -1006,7 +1006,7 @@ export const BUILDER_ROW_DOC: ComponentDoc = {
 
 function PublicationDemo({ id, initial }: { id: string; initial: "visible" | "scheduled" }) {
   const scheduledAtStart = initial === "scheduled";
-  const form = useForm<{ visibility: Visibility; availableFrom: string }>({
+  const form = useAppForm<{ visibility: Visibility; availableFrom: string }>({
     defaultValues: {
       visibility: scheduledAtStart ? "hidden" : "visible",
       availableFrom: scheduledAtStart ? "2027-02-12T10:00" : "",

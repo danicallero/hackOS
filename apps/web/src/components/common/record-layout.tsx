@@ -1,21 +1,20 @@
 "use client";
 
 import { Children, isValidElement, type ReactNode } from "react";
-import { CountChip } from "@/components/common/count-chip";
 import { PageLayout } from "@/components/common/page-layout";
 import { type Beside, SideColumn } from "@/components/common/property-list";
 import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top";
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
-/** DESIGN §10.7: a count is a chip, not a sentence. */
+/** DESIGN §10.7: a figure beside its label, not a sentence. */
 export function CountFacts({ items }: { items: Array<{ label: string; count: number }> }) {
   return (
     <KeyFacts>
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-2">
           {item.label}
-          <CountChip>{item.count}</CountChip>
+          <span className="font-semibold tabular-nums">{item.count}</span>
         </span>
       ))}
     </KeyFacts>

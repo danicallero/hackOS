@@ -418,7 +418,7 @@ it("shows several projects as compact rows with the state and what needs action 
   await renderMobile(<MyProjectsScreen />);
   expect(await screen.findByText(/queueStatusCalled/)).toBeTruthy();
   expect(screen.getByText("projectShortDraft")).toBeTruthy();
-  expect(screen.getByText("projectShortSent")).toBeTruthy();
+  expect(screen.queryByText("projectShortSent")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
 });
@@ -585,7 +585,7 @@ it("reports a gallery project from a native sheet, never the team's own (H18)", 
       }),
     ),
   );
-  await waitFor(() => expect(alert).toHaveBeenCalledWith("reportSent", "reportSentBody"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("reportSent"));
   sheet.mockRestore();
   alert.mockRestore();
 });
@@ -698,10 +698,26 @@ it("explains a blank project name at the field and saves nothing (H20)", async (
   const name = await screen.findByLabelText("projectName");
   await fireEvent.changeText(name, "  ");
   await fireEvent(name, "endEditing");
+  expect(screen.queryByText("projectRequired")).toBeNull();
+  await fireEvent(name, "submitEditing");
   expect(screen.getByText("projectRequired")).toBeTruthy();
   expect(mockApi.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   await fireEvent.changeText(name, "Rover");
   expect(screen.queryByText("projectRequired")).toBeNull();
+});
+
+it("saves the name on Done, never on leaving the field (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+  );
+  const patched = () => mockApi.mock.calls.some(([, init]) => init?.method === "PATCH");
+  const name = await screen.findByLabelText("projectName");
+  await fireEvent.changeText(name, "Lander");
+  await fireEvent(name, "endEditing");
+  expect(patched()).toBe(false);
+  await fireEvent(name, "submitEditing");
+  await waitFor(() => expect(patched()).toBe(true));
 });
 
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {
