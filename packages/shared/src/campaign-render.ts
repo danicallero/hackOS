@@ -79,6 +79,11 @@ export const campaignRenderRequestSchema = z.object({
    * it: whoever has the database does, before asking for the render.
    */
   confirmedPublic: z.array(z.enum(CAMPAIGN_PUBLIC_FACTS)).optional(),
+  /**
+   * The caller's statement that this is not public yet and that it keeps the file to itself
+   * until then. A name is never drawn that way: only its owner decides whether it shows (H18).
+   */
+  notPublicYet: z.array(z.literal("winners")).optional(),
 });
 
 export type CampaignRenderRequest = z.infer<typeof campaignRenderRequestSchema>;
@@ -105,6 +110,8 @@ export interface CampaignRenderResult {
 /** The cap of every image hackOS stores. */
 export const CAMPAIGN_RENDER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const CAMPAIGN_RENDER_MAX_IMAGES = 4;
+/** A 5 MB file can declare a drawing that takes gigabytes once Chrome opens it. */
+export const CAMPAIGN_RENDER_IMAGE_MAX_PIXELS = 50_000_000;
 
 const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
 
@@ -155,7 +162,9 @@ export interface CampaignRenderRefusal {
     | "stopping";
   message: string;
   /** Names of what an `invalid_request` is about. */
-  parts?: Partial<Record<"fields" | "images" | "confirmedPublic", readonly string[]>>;
+  parts?: Partial<
+    Record<"fields" | "images" | "confirmedPublic" | "notPublicYet", readonly string[]>
+  >;
 }
 
 /**

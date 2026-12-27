@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   ADDRESS_CSS,
   addressCard,
@@ -46,24 +47,9 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * give a different file every day.
  */
 export const countdownTemplate: CampaignTemplate = {
-  id: "countdown",
-  version: 2,
+  ...CAMPAIGN_TEMPLATES.countdown,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["number", "after"],
-  optionalFields: ["before", "date", "place", "edition", "infoLabel", "cta"],
-  fieldMaxLength: {
-    before: 16,
-    after: 16,
-    date: 28,
-    place: 36,
-    edition: 14,
-    infoLabel: 24,
-    cta: 24,
-  },
-  fieldRules: {
-    number: { pattern: /^[1-9]\d{0,2}$/, hint: "a whole number from 1 to 999" },
-  },
   compose: composeCountdown,
 };
 

@@ -1,8 +1,11 @@
+import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
+import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
 
@@ -96,6 +99,7 @@ export const pieceParams = campaignParams.extend({ pieceId: campaignParams.shape
 export type PieceParams = z.infer<typeof pieceParams>;
 
 export const pieceVersionParams = pieceParams.extend({ number: campaignParams.shape.id });
+export type PieceVersionParams = z.infer<typeof pieceVersionParams>;
 
 export const pieceVersionListQuery = campaignListQuery.omit({ status: true });
 export type PieceVersionListQuery = z.infer<typeof pieceVersionListQuery>;
@@ -115,3 +119,28 @@ export const savePieceVersionBody = z
   .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
   .strict();
 export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;
+
+const someOf = <Value extends string>(values: readonly Value[]) =>
+  z
+    .array(z.enum(values))
+    .min(1)
+    .max(values.length)
+    .transform((chosen) => [...new Set(chosen)]);
+
+export const requestRendersBody = z
+  .object({
+    languages: someOf(LANGS),
+    formats: someOf(CAMPAIGN_FORMAT_IDS),
+    outputs: someOf(CAMPAIGN_RENDER_OUTPUTS),
+  })
+  .strict();
+export type RequestRendersInput = z.infer<typeof requestRendersBody>;
+
+export const renderParams = campaignParams.extend({ renderId: campaignParams.shape.id });
+export type RenderParams = z.infer<typeof renderParams>;
+
+export const renderListQuery = campaignListQuery.extend({
+  status: z.enum(CAMPAIGN_RENDER_STATUSES).optional(),
+  pieceId: campaignParams.shape.id.optional(),
+});
+export type RenderListQuery = z.infer<typeof renderListQuery>;

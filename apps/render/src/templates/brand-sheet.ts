@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { LOGO_COLORS, type LogoColor, logoKey } from "../brand/hackudc-2027.js";
 import type { BrandAsset } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
@@ -9,12 +10,9 @@ const DURATION = 2;
  * the library before templates use it. Static, so it renders as a still.
  */
 export const brandSheetTemplate: CampaignTemplate = {
-  id: "brand-sheet",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES["brand-sheet"],
   durationSeconds: DURATION,
   stillAtSeconds: 1,
-  requiredFields: [],
-  optionalFields: [],
   compose: composeBrandSheet,
 };
 

@@ -542,6 +542,7 @@ erDiagram
   campaigns ||--o{ campaign_pieces : contains
   campaign_pieces ||--o{ campaign_piece_versions : "is saved in"
   campaigns ||--o{ campaign_assets : keeps
+  campaign_piece_versions ||--o{ campaign_renders : "is drawn in"
 ```
 
 | Table | One row is | Written by |
@@ -550,6 +551,7 @@ erDiagram
 | `campaign_pieces` | A design made from one template, with the number of its latest version | campaigns |
 | `campaign_piece_versions` | The content of a piece in each language at one save. Only its author can change | campaigns |
 | `campaign_assets` | An image or video, `uploaded` or `generated`. The file is in private storage | campaigns |
+| `campaign_renders` | A file asked for from a version, in one language, format and output. It is also the job the render worker leases | campaigns; the render worker |
 
 Deep dive: [campaigns](./campaigns.md).
 

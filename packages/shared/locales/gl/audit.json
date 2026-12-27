@@ -570,6 +570,10 @@
       "archived": "{actor} arquivou un ficheiro da campaña {thing}",
       "restored": "{actor} restaurou un ficheiro da campaña {thing}",
       "deleted": "{actor} eliminou un ficheiro da campaña {thing}"
+    },
+    "campaign_render": {
+      "requested": "{actor} pediu un ficheiro da peza {thing}",
+      "canceled": "{actor} cancelou un ficheiro da peza {thing}"
     }
   },
   "self": {
@@ -1170,7 +1174,9 @@
     "live": "en directo",
     "github": "actividade en GitHub",
     "connections": "grafo de conexións",
-    "archived": "arquivado"
+    "archived": "arquivado",
+    "queued": "en espera",
+    "canceled": "cancelado"
   },
   "plain": {
     "yes": "si",

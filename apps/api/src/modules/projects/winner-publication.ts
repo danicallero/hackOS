@@ -89,6 +89,16 @@ export async function publishDueWinners() {
   if (ids.length) await announcePublishedWinners();
   return ids;
 }
+
+interface VisibleWinnerRow {
+  eventKey: string;
+  challengeId: number;
+  rank: number;
+  repoId: number;
+  challengeTitle: string;
+  repoName: string;
+}
+
 /** H60: no winner property exists before publication. */
 export async function visibleWinnerRows(
   db: Queryable,
@@ -104,7 +114,7 @@ export async function visibleWinnerRows(
   // Plan §4, H60: by-id reads answer per the row's own edition.
   const byId = projectIds !== undefined || challengeId !== undefined;
   if (!accessChecked && !byId && !(await canViewGallery(db, userId))) return [];
-  const { rows } = await db.query(
+  const { rows } = await db.query<VisibleWinnerRow>(
     `SELECT c.event_key AS "eventKey",w.challenge_id AS "challengeId",w.rank,w.repo_id AS "repoId",c.title AS "challengeTitle",r.name AS "repoName" FROM challenge_winners w JOIN challenges c ON c.id=w.challenge_id JOIN repos r ON r.id=w.repo_id WHERE c.winners_published_at IS NOT NULL AND c.winners_published_at<=now() AND c.visibility='visible' AND c.is_test_account=false AND r.is_test_account=false AND r.submission_status='submitted' AND ($1::int[] IS NULL OR r.id=ANY($1)) AND ($1::int[] IS NOT NULL OR $2::int IS NOT NULL OR c.event_key=current_edition()) AND ($2::int IS NULL OR c.id=$2) ORDER BY c.id,w.rank`,
     [projectIds ?? null, challengeId ?? null],
   );

@@ -11,10 +11,11 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { deleteObject } from "../../lib/storage.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
-import { type ReceivedFile, receiveCampaignFile } from "./asset-files.js";
+import { type FileFacts, type ReceivedFile, receiveCampaignFile } from "./asset-files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import type { AssetParams, CampaignListQuery } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
+import { recordStagedFile } from "./staged-files.js";
 
 interface AssetRow extends AuthorRow {
   id: number;
@@ -122,19 +123,26 @@ async function findSameUpload(
   return present(rows[0]);
 }
 
-async function insertUpload(
+export interface NewAsset {
+  campaignId: number;
+  origin: CampaignAsset["origin"];
+  facts: FileFacts;
+  storageKey: string;
+  createdBy: number | null;
+}
+
+export async function insertAsset(
   client: PoolClient,
-  actorId: number,
-  campaignId: number,
-  { storageKey, facts }: ReceivedFile,
-): Promise<CampaignAsset> {
+  { campaignId, origin, facts, storageKey, createdBy }: NewAsset,
+): Promise<number> {
   const { rows } = await client.query<{ id: number }>(
     `INSERT INTO campaign_assets
        (campaign_id, origin, kind, mime_type, size_bytes, width, height, duration_ms, sha256,
         file_name, storage_key, created_by)
-     VALUES ($1, 'uploaded', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
     [
       campaignId,
+      origin,
       facts.kind,
       facts.mimeType,
       facts.sizeBytes,
@@ -144,61 +152,19 @@ async function insertUpload(
       facts.sha256,
       facts.fileName,
       storageKey,
-      actorId,
+      createdBy,
     ],
   );
-  const { id: assetId } = rows[0] as { id: number };
+  const { id } = rows[0] as { id: number };
   await audit(client, {
-    actorId,
+    actorId: origin === "uploaded" ? createdBy : null,
+    ...(origin === "generated" && { source: "system" }),
     entityType: "campaign_asset",
-    entityId: assetId,
-    action: "uploaded",
+    entityId: id,
+    action: origin,
     after: { campaignId, status: "active", kind: facts.kind, sizeBytes: facts.sizeBytes },
   });
-  return (await findAsset(client, { id: campaignId, assetId })).asset;
-}
-
-/** The commit can fail after the object exists, and also succeed without the answer arriving. */
-async function deleteIfUnrecorded(campaignId: number, storageKey: string): Promise<void> {
-  await withTransaction(async (client) => {
-    await client.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [campaignId]);
-    const { rowCount } = await client.query(
-      "SELECT 1 FROM campaign_assets WHERE storage_key = $1",
-      [storageKey],
-    );
-    if (rowCount === 0) await deleteObject(storageKey);
-  });
-}
-
-async function recordUpload(
-  req: FastifyRequest,
-  actorId: number,
-  campaignId: number,
-  file: ReceivedFile,
-): Promise<CampaignAsset> {
-  let isPublishing = false;
-  try {
-    return await withTransaction(async (client) => {
-      await lockActiveCampaign(client, actorId, campaignId);
-      const same = await findSameUpload(client, campaignId, file);
-      if (same) {
-        await file.staged.discard();
-        return same;
-      }
-      const asset = await insertUpload(client, actorId, campaignId, file);
-      isPublishing = true;
-      await file.staged.publish();
-      return asset;
-    });
-  } catch (err) {
-    await file.staged.discard();
-    if (isPublishing) {
-      await deleteIfUnrecorded(campaignId, file.storageKey).catch((cleanupErr) =>
-        req.log.error({ err: cleanupErr }, "Could not check an unrecorded campaign file"),
-      );
-    }
-    throw err;
-  }
+  return id;
 }
 
 /** The campaign is locked only at the end: a slow upload must not stop everyone else's edits. */
@@ -208,7 +174,22 @@ export async function uploadAsset(
   campaignId: number,
 ): Promise<CampaignAsset> {
   await withTransaction((client) => lockActiveCampaign(client, actorId, campaignId));
-  return recordUpload(req, actorId, campaignId, await receiveCampaignFile(req, campaignId));
+  const file = await receiveCampaignFile(req, campaignId);
+  return recordStagedFile(campaignId, file, async (client) => {
+    await lockActiveCampaign(client, actorId, campaignId);
+    const same = await findSameUpload(client, campaignId, file);
+    if (same) return { value: same, isNew: false };
+    const { facts, storageKey } = file;
+    const assetId = await insertAsset(client, {
+      campaignId,
+      origin: "uploaded",
+      facts,
+      storageKey,
+      createdBy: actorId,
+    });
+    const { asset } = await findAsset(client, { id: campaignId, assetId });
+    return { value: asset, isNew: true };
+  });
 }
 
 /** Repeating it returns the asset without a second audit entry. */

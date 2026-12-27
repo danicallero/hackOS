@@ -1,14 +1,15 @@
 # Campaign rendering
 
 How campaign pieces become PNG and MP4 files (#1420): the templates, the command line and
-local lab to work on them, and the worker that renders on the servers. The API and the web
-do not ask it for anything yet.
+local lab to work on them, and the worker that renders on the servers. How the API asks it
+for files and keeps them is in [campaigns](./campaigns.md#render).
 
 ## Pieces
 
 | Where | What |
 |---|---|
 | `packages/shared/src/campaign-render.ts` | The engine-independent contract: the six formats with their safe zones, the request schema and the result shape |
+| `packages/shared/src/campaign-templates.ts` | What each template takes, `CAMPAIGN_TEMPLATES`: version, fields and their limits, images and what it reveals. The API checks a piece with it, without Chrome, HyperFrames or the templates' HTML |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
@@ -66,6 +67,11 @@ Drawings made for hackOS itself, in the look of the poster, are not brand art: t
 `apps/render/art/` and the library names them with `repo(…)`.
 
 ## Templates
+
+A template is two files: its entry in `CAMPAIGN_TEMPLATES` says what it takes, and
+`apps/render/src/templates/<id>.ts` spreads that entry and adds how it draws it. TypeScript
+fails if either is missing. **Raise `version` in the entry whenever the output changes**: a
+piece saved for the previous one is not rendered until someone looks at it and saves it again.
 
 ### `announcement`
 
@@ -299,24 +305,27 @@ confetti and the trophy close their own cycles, so a screen can loop it.
 
 ## What a piece reveals
 
-No campaign or screen may show a winner before its publication (H60), or a member's name
+No campaign or screen may show the public a winner before its publication (H60), or a member's name
 that person chose not to show (H18). A template declares it in the contract: `reveals` for
 what it always tells, `fieldReveals` for what one field tells. The render refuses the piece,
-before the engine starts, unless the request states in `confirmedPublic` that each of those
-facts is already public. The result keeps the request, so the statement stays with the file. A
-statement about something the piece does not show is refused too.
+before the engine starts, unless the request states each of those facts: in `confirmedPublic`
+that it is already public, or in `notPublicYet` that it is not and the caller keeps the file to
+itself until then. `notPublicYet` only takes `winners`: a name nobody may show is never drawn.
+The result keeps the request, so the statement stays with the file. One about something the
+piece does not show, or the two at once, are refused too.
 
 **This is a statement, not a check.** The render command has no database and cannot know
-whether it is true. The API that asks for renders (second milestone) must not take
-`confirmedPublic` from the browser: it fills it in after looking these up:
+whether it is true. The API that asks for renders does not take either from the
+browser: it fills them in after looking these up
+([campaigns](./campaigns.md#results-and-names-h60-h18)):
 
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
+| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts`, on `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
-It must look again when the piece is delivered, not only when it is rendered, because a
-person can withdraw their name in between. Free text is outside this guard: a winner typed
+It looks again before the render and before giving the file out, and a delivery must do it
+too, because a person can withdraw their name in between and a result can still be hidden. Free text is outside this guard: a winner typed
 into a `notice`, a person's name used as `team` or a face in the project's photo is for
 whoever approves the piece to catch.
 
@@ -584,8 +593,8 @@ belong to the caller.
 
 ### Protocol
 
-The contract is in `packages/shared/src/campaign-render.ts`; `apps/render/test/worker-caller.ts`
-is a short example of a caller.
+The contract is in `packages/shared/src/campaign-render.ts`; its caller is
+`apps/api/src/modules/campaigns/render-client.ts`.
 
 `POST /renders` on port 3002, with `Authorization: Bearer <RENDER_SECRET>` and the JSON of
 `campaignRenderJobSchema`:
@@ -655,8 +664,8 @@ ships: the brand folder is mounted read-only on `/brand`.
   read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
   HyperFrames refuses to start with less than 1 GiB free.
 - **Network.** Only an `internal` network of its own: no internet, and none of the networks of the
-  database, Valkey or MinIO. It can still reach the ports the host publishes. The service that asks for renders has to join `render` and calls
-  `http://render:3002`.
+  database, Valkey or MinIO. It can still reach the ports the host publishes. Only the `worker`
+  service joins it, and calls `http://render:3002`.
 - **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
@@ -699,8 +708,7 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 
 ## Not done yet
 
-- The queue, the storage of the files and the API that asks the worker for them, which has
-  to join its network. The worker has not been checked on the ARM64 staging host.
+- The worker has not been checked on the ARM64 staging host.
 - The places-left counter comes in its own PR, as does a 1.91:1 format for LinkedIn and link
   previews; `sample` stays as a neutral smoke test.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

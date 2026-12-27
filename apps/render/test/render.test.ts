@@ -194,7 +194,12 @@ describe("what a piece reveals", () => {
   afterEach(() => rm(dir, { recursive: true, force: true }));
 
   const winner = { prize: "Mellor proxecto", project: "Marea" };
-  const render = async (template: string, fields: Record<string, string>, confirmed?: string[]) => {
+  const render = async (
+    template: string,
+    fields: Record<string, string>,
+    confirmed?: string[],
+    notYet?: string[],
+  ) => {
     // What matters here is whether the engine starts.
     const art = join(dir, "art");
     await writeStandInArt(art);
@@ -206,6 +211,7 @@ describe("what a piece reveals", () => {
         output: "png",
         fields,
         confirmedPublic: confirmed,
+        notPublicYet: notYet,
       },
       {
         brand: HACKUDC_2027,
@@ -245,6 +251,30 @@ describe("what a piece reveals", () => {
     const result = await render("winners", { ...winner, members: "Uxía Lema" }, confirmed);
     expect(result.request.confirmedPublic).toEqual(confirmed);
     expect(engine.jobs).toHaveLength(1);
+  });
+
+  it("renders a result that is not public yet when the request says so, never a name", async () => {
+    const result = await render("winners", winner, undefined, ["winners"]);
+    expect(result.request.notPublicYet).toEqual(["winners"]);
+    expect(engine.jobs).toHaveLength(1);
+    const named = { ...winner, members: "Uxía Lema" };
+    await expect(render("winners", named, undefined, ["winners"])).rejects.toThrow(
+      "reveals member-names;",
+    );
+    await expect(render("winners", named, ["winners"], ["member-names"])).rejects.toThrow(
+      "notPublicYet",
+    );
+    expect(engine.jobs).toHaveLength(1);
+  });
+
+  it("refuses statements that contradict each other or the piece", async () => {
+    await expect(render("winners", winner, ["winners"], ["winners"])).rejects.toThrow(
+      "is public and is not",
+    );
+    await expect(
+      render("notice", { headline: "Cea", level: "info" }, undefined, ["winners"]),
+    ).rejects.toThrow("does not reveal winners");
+    expect(engine.jobs).toEqual([]);
   });
 
   it("asks nothing of a piece that reveals nothing", async () => {

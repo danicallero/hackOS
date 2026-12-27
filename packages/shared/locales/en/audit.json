@@ -570,6 +570,10 @@
       "archived": "{actor} archived a file of the campaign {thing}",
       "restored": "{actor} restored a file of the campaign {thing}",
       "deleted": "{actor} deleted a file of the campaign {thing}"
+    },
+    "campaign_render": {
+      "requested": "{actor} asked for a file of the piece {thing}",
+      "canceled": "{actor} canceled a file of the piece {thing}"
     }
   },
   "self": {
@@ -1170,7 +1174,9 @@
     "live": "live",
     "github": "GitHub activity",
     "connections": "connections graph",
-    "archived": "archived"
+    "archived": "archived",
+    "queued": "waiting its turn",
+    "canceled": "canceled"
   },
   "plain": {
     "yes": "yes",

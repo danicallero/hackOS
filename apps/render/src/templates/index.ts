@@ -1,3 +1,4 @@
+import type { CampaignTemplateId } from "@hackos/shared/campaign-templates";
 import { activityTemplate } from "./activity.js";
 import { announcementTemplate } from "./announcement.js";
 import { brandSheetTemplate } from "./brand-sheet.js";
@@ -10,17 +11,17 @@ import { sponsorTemplate } from "./sponsor.js";
 import type { CampaignTemplate } from "./template.js";
 import { winnersTemplate } from "./winners.js";
 
-export const TEMPLATES: ReadonlyMap<string, CampaignTemplate> = new Map(
-  [
-    sampleTemplate,
-    brandSheetTemplate,
-    announcementTemplate,
-    sponsorTemplate,
-    noticeTemplate,
-    winnersTemplate,
-    informationTemplate,
-    activityTemplate,
-    countdownTemplate,
-    mealTemplate,
-  ].map((template) => [template.id, template]),
-);
+const byId = {
+  sample: sampleTemplate,
+  "brand-sheet": brandSheetTemplate,
+  announcement: announcementTemplate,
+  sponsor: sponsorTemplate,
+  notice: noticeTemplate,
+  winners: winnersTemplate,
+  information: informationTemplate,
+  activity: activityTemplate,
+  countdown: countdownTemplate,
+  meal: mealTemplate,
+} satisfies Record<CampaignTemplateId, CampaignTemplate>;
+
+export const TEMPLATES: ReadonlyMap<string, CampaignTemplate> = new Map(Object.entries(byId));
