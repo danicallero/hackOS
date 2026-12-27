@@ -99,10 +99,10 @@ describe("SMTP via Mailpit (default dev provider)", () => {
   });
 
   it.each([
-    ["es", "no ha sido seleccionada", "Gracias por presentarla"],
-    ["gl", "non foi seleccionada", "Grazas por presentala"],
-    ["en", "been selected", "Thank you for applying"],
-  ])("delivers the rejection in %s without internal status keys (H14/H52)", async (language, outcome, closing) => {
+    ["es", "Lamentablemente", "Esperamos verte en próximas ediciones"],
+    ["gl", "Lamentablemente", "Agardamos verte en próximas edicións"],
+    ["en", "Unfortunately", "We hope to see you at a future edition"],
+  ])("delivers a considerate rejection in %s without internal status keys (H14/H52)", async (language, outcome, closing) => {
     const recipient = mailpitRecipient();
     const userId = await createUser({ email: recipient });
     await setUserLanguage(userId, language);
