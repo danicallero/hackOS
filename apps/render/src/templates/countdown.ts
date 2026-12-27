@@ -1,19 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
-  type Canvas,
-  canvasAt,
-  clamp,
-  type Fitted,
-  figure,
-  fitText,
-  flyingGull,
-  gullHeight,
-  safeSize,
-  sceneDocument,
-  textBlock,
-} from "../blocks/canvas.js";
-import {
   ADDRESS_CSS,
   addressCard,
   at,
@@ -28,6 +15,19 @@ import {
   POSTER,
   px,
 } from "../blocks/poster.js";
+import {
+  type Canvas,
+  canvasAt,
+  clamp,
+  type Fitted,
+  figure,
+  fitText,
+  flyingGull,
+  gullHeight,
+  safeSize,
+  sceneDocument,
+  textBlock,
+} from "../blocks/scene.js";
 import { fitSize } from "../blocks/text-fit.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
@@ -155,7 +155,7 @@ const WORDS = {
 function heightsOf(fields: Record<string, string>, arrangement: "wide" | "stack") {
   const { date, place, pill, gap } = WORDS[arrangement];
   const when = (fields.date ? date : 0) + (fields.place ? place : 0);
-  const address = (fields.cta ?? fields.infoLabel) ? pill : 0;
+  const address = fields.cta || fields.infoLabel ? pill : 0;
   return { when, address, all: when + address + (when > 0 && address > 0 ? gap : 0) };
 }
 

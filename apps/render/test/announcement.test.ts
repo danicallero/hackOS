@@ -113,6 +113,20 @@ describe("announcement template", () => {
     expect(layout.qr.width * layout.scale).toBeGreaterThanOrEqual(300);
   });
 
+  it.each(
+    CAMPAIGN_FORMAT_IDS,
+  )("keeps a lead of one long word inside its line in %s", (formatId) => {
+    const lead = "m".repeat(60);
+    const { lead: box } = layoutOf(formatId, { ...fields, lead });
+    expect(textWidth("interRegular", lead) * box.size).toBeLessThanOrEqual(box.width);
+  });
+
+  it("gives a blank fact no column", () => {
+    const { place: _, ...withoutPlace } = { ...fields, people: "Quinientas persoas" };
+    const blank = layoutOf("screen", { ...withoutPlace, place: "" });
+    expect(blank.facts.size).toBe(layoutOf("screen", withoutPlace).facts.size);
+  });
+
   it.each(CAMPAIGN_FORMAT_IDS)("holds the longest texts in %s", (formatId) => {
     const layout = layoutOf(formatId, {
       ...fields,
@@ -221,6 +235,27 @@ describe("announcement template", () => {
     expect(Math.abs(feet - (streetlight.top + streetlight.height * 0.027))).toBeLessThan(6);
     expect(emilia.left).toBeGreaterThan(streetlight.left);
     expect(emilia.left + emilia.width).toBeLessThan(streetlight.left + streetlight.width);
+  });
+
+  it.each([
+    ["the dates alone", { dates: "26 - 28 febrero 2027" }],
+    ["a long place alone", { place: "Pazo da Ópera e dos Congresos" }],
+    ["no facts", {}],
+    ["every fact", fields],
+  ])("stands Emilia under the words of the square with %s", (_, facts) => {
+    const lead = "Un fin de semana para crear, aprender y conocer gente.";
+    const given: Record<string, string> = { headline: "Open!", cta: "a.com", ...facts, lead };
+    const layout = layoutOf("square", given);
+    expect(overlap(layout.emilia, layout.lead)).toBe(false);
+    expect(overlap(layout.emilia, layout.footer)).toBe(false);
+    for (const [row, name] of (["place", "people", "dates", "duration"] as const)
+      .filter((fact) => given[fact])
+      .entries()) {
+      const width = 54 + textWidth("arvoBold", given[name] ?? "") * layout.facts.size;
+      const top = layout.facts.top + row * layout.facts.row;
+      const words = { left: layout.facts.left, top, width, height: layout.facts.row };
+      expect(overlap(layout.emilia, words)).toBe(false);
+    }
   });
 
   it("sets the headline at the poster's size and shrinks it for a long word", () => {

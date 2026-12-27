@@ -1,7 +1,7 @@
 import { CAMPAIGN_FORMATS, type CampaignFormat } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
 import type { Box } from "../src/blocks/poster.js";
-import { linesHeight } from "../src/blocks/scene.js";
+import { linesHeight } from "../src/blocks/stage.js";
 import { textWidth } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { type BrandAsset, BrandStage } from "../src/brand/library.js";
@@ -111,6 +111,10 @@ describe("sponsors template", () => {
       const center = ((start?.left ?? 0) + (end?.left ?? 0) + (end?.width ?? 0)) / 2;
       expect(center, `${count} logos`).toBeCloseTo(box.left + box.width / 2);
     }
+  });
+
+  it("leaves the grid empty without logos", () => {
+    expect(gridOf(0, { left: 100, top: 50, width: 900, height: 600 })).toEqual([]);
   });
 
   it("holds a logo of any shape whole, in its proportions and clear of the edges", () => {

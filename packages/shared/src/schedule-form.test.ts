@@ -3,6 +3,7 @@ import {
   moveScheduleText,
   prepareScheduleSubmission,
   type ScheduleInput,
+  savedScheduleTexts,
   scheduleTextsIn,
 } from "./schedule-form.js";
 
@@ -96,5 +97,30 @@ describe("a text filed under the wrong language (H50)", () => {
       values: { title: "Abertura", description: "", titleLanguage: "gl" },
       translations: { es: { title: "Opening", description: "Doors at ten" } },
     });
+  });
+});
+
+describe("savedScheduleTexts (H50, #2089)", () => {
+  const item = {
+    title: "Opening",
+    primaryLanguage: "en",
+    titleI18n: { es: "Apertura" },
+    description: null,
+    descriptionI18n: { es: "Sin original" },
+    location: "Room 2",
+    locationI18n: null,
+  } as const;
+
+  it("reads every text by language, a location of one text in the activity's own", () => {
+    expect(savedScheduleTexts(item)).toEqual([
+      { key: "title", values: { es: "Apertura", gl: "", en: "Opening" } },
+      { key: "location", values: { es: "", gl: "", en: "Room 2" } },
+    ]);
+  });
+
+  it("adds the description once it exists in the activity's own language", () => {
+    const texts = savedScheduleTexts({ ...item, location: null, description: "Doors at ten" });
+    expect(texts.map((text) => text.key)).toEqual(["title", "description"]);
+    expect(texts[1]?.values).toEqual({ es: "Sin original", gl: "", en: "Doors at ten" });
   });
 });

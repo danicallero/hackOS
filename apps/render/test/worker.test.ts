@@ -319,7 +319,7 @@ describe("a caller that leaves", () => {
 
 describe("a render that goes wrong", () => {
   it("says it ran out of time", async () => {
-    await start({ timeoutMs: 1000 });
+    await start({ timeoutMs: 4000 });
     await untilReady();
     play = drawForever;
     const { events, file } = await readAnswer(await post({ request }));

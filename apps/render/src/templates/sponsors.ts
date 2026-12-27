@@ -25,7 +25,7 @@ import {
   type Scene,
   sceneOf,
   type TextStyle,
-} from "../blocks/scene.js";
+} from "../blocks/stage.js";
 import type { BrandAsset } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -87,8 +87,9 @@ export function gridOf(count: number, box: Box): Box[] {
     const height = (box.height - GAP * (rows - 1)) / rows;
     return { columns, width, height, logo: Math.min(width, height * USUAL_LOGO) };
   });
-  const { columns, width, height } = sizes.reduce((best, size) =>
-    size.logo > best.logo ? size : best,
+  const { columns, width, height } = sizes.reduce(
+    (best, size) => (size.logo > best.logo ? size : best),
+    { columns: 1, width: 0, height: 0, logo: 0 },
   );
   return Array.from({ length: count }, (_, index) => {
     const row = Math.floor(index / columns);

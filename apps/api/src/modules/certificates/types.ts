@@ -284,7 +284,6 @@ const certificateContent = ({ name, title, body }: CertificateType): LocalizedCo
 
 export const certificateTexts: LocalizedContentSource = {
   type: "certificate_type",
-  currentEditionOnly: true,
   async list(db) {
     const types = await listCertificateTypes(db);
     return types.map((type) => ({

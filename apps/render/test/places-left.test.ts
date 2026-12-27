@@ -5,7 +5,7 @@ import {
   type CampaignFormatId,
 } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
-import type { Box } from "../src/blocks/box.js";
+import type { Box } from "../src/blocks/poster.js";
 import { fitSize, textWidth, wrappedLines } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { type BrandAsset, BrandStage } from "../src/brand/library.js";
@@ -16,14 +16,16 @@ import {
   placesLeftLayout,
   type TextBlock,
 } from "../src/templates/places-left-layout.js";
+import { expectApart, inside } from "./pieces.js";
+import { expectEscaped, FORMATS, unloadedWeights } from "./scene-checks.js";
 
 const fields = {
   status: "A baliza está acesa",
   before: "Quedan",
   count: "80",
   after: "prazas",
-  dates: "26–28 FEB 2027",
-  place: "A Coruña · 5ª edición · 500 hackers",
+  dates: "26-28 FEB 2027",
+  place: "A Coruña, 5ª edición, 500 hackers",
   cta: "hackudc.com",
 };
 
@@ -42,12 +44,6 @@ const photo: BrandAsset = {
   width: 1600,
   height: 900,
 };
-
-/** The six formats, and shapes other pieces of #1420 bring. */
-const FORMATS: [string, CampaignFormat][] = [
-  ...CAMPAIGN_FORMAT_IDS.map((id): [string, CampaignFormat] => [id, CAMPAIGN_FORMATS[id]]),
-  ["1200x627", { width: 1200, height: 627, safe: { top: 48, right: 60, bottom: 48, left: 60 } }],
-];
 
 const LINK = { qr: "https://hackudc.com/inscricion" };
 const CASES = FORMATS.flatMap(([name, format]) =>
@@ -68,18 +64,6 @@ const CASES = FORMATS.flatMap(([name, format]) =>
     ),
   ),
 );
-
-const inside = (box: Box, area: Box) =>
-  box.left >= area.left - 0.5 &&
-  box.top >= area.top - 0.5 &&
-  box.left + box.width <= area.left + area.width + 0.5 &&
-  box.top + box.height <= area.top + area.height + 0.5;
-
-const overlap = (a: Box, b: Box) =>
-  a.left + 0.5 < b.left + b.width &&
-  b.left + 0.5 < a.left + a.width &&
-  a.top + 0.5 < b.top + b.height &&
-  b.top + 0.5 < a.top + a.height;
 
 const blocksOf = (layout: PlacesLeftLayout): [string, Box][] =>
   (["status", "before", "count", "after", "dates", "place", "cta", "qr"] as const).flatMap(
@@ -139,15 +123,11 @@ function whitePhotoAt(layout: PlacesLeftLayout, x: number, y: number): number[] 
 describe("places left template", () => {
   it.each(CASES)("keeps every block apart and in the safe zone: %s", (_, format, input, shown) => {
     const layout = placesLeftLayout(format, input, shown);
-    const blocks = [...blocksOf(layout), ["emilia", layout.bird] as [string, Box]];
-    expect(blocks).toHaveLength(Object.keys(input).length + 1);
-    for (const [name, box] of blocks) {
+    const blocks = { ...Object.fromEntries(blocksOf(layout)), emilia: layout.bird };
+    expect(Object.keys(blocks)).toHaveLength(Object.keys(input).length + 1);
+    expectApart(blocks);
+    for (const [name, box] of Object.entries(blocks)) {
       expect(inside(box, layout.safe), `${name} in the safe zone`).toBe(true);
-    }
-    for (const [index, [name, box]] of blocks.entries()) {
-      for (const [other, otherBox] of blocks.slice(index + 1)) {
-        expect(overlap(box, otherBox), `${name} over ${other}`).toBe(false);
-      }
     }
   });
 
@@ -237,8 +217,7 @@ describe("places left template", () => {
 
   it("escapes the fields and carries the request's language", () => {
     const { html } = compose("story", { ...fields, place: "<b>A Coruña</b> & máis" });
-    expect(html).toContain('<html lang="gl">');
-    expect(html).toContain("&lt;b&gt;A Coruña&lt;/b&gt; &amp; máis");
+    expectEscaped(html, ["&lt;b&gt;A Coruña&lt;/b&gt; &amp; máis"]);
     expect(html).not.toContain("<b>A Coruña");
   });
 
@@ -283,15 +262,7 @@ describe("places left template", () => {
   });
 
   it("asks only for font weights it loads", () => {
-    const { html } = compose("story", { ...fields, ...LINK });
-    const loaded = [...html.matchAll(/@font-face \{ font-family: "(\w+)"; font-weight: (\d+)/g)];
-    const weights = (family: string) =>
-      loaded.filter(([, name]) => name === family).map(([, , weight]) => weight);
-    expect(weights("Arvo")).toContain("700");
-    const css = html.replace(/@font-face[^}]*\}/g, "");
-    for (const [, weight] of css.matchAll(/font-weight: (\d+)/g)) {
-      expect(weights("Inter")).toContain(weight);
-    }
+    expect(unloadedWeights(compose("story", { ...fields, ...LINK }).html)).toEqual([]);
   });
 
   it("measures the status with the weight it is drawn in", () => {

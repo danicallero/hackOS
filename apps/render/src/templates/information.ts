@@ -40,7 +40,9 @@ const EASE_IN = "cubic-bezier(0.5, 0, 0.9, 0.4)";
 const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /** The drawings a request can ask for over the cornice. */
-const ILLUSTRATIONS: Readonly<Record<string, (library: BrandLibrary) => BrandAsset>> = {
+type Illustration = (typeof CAMPAIGN_TEMPLATES.information.fieldValues.illustration)[number];
+
+const ILLUSTRATIONS: Readonly<Record<Illustration, (library: BrandLibrary) => BrandAsset>> = {
   lighthouse: (library) => need(library.illustrations, "lighthouse", library),
   compass: (library) => need(library.illustrations, "compassRose", library),
   crab: (library) => need(library.characters, "crab", library),
@@ -105,7 +107,7 @@ function scene(input: TemplateInput, { scene: s }: InformationLayout): string {
   const { brand, fields, images } = input;
   const { library } = brand;
   const name = fields.illustration ?? DEFAULT_ILLUSTRATION;
-  const drawing = (ILLUSTRATIONS[name] as (library: BrandLibrary) => BrandAsset)(library);
+  const drawing = ILLUSTRATIONS[name as Illustration](library);
   const box = s.illustration;
   const illustration = box
     ? `<div id="illustration" class="hop ${name}" style="${at(box)}">${img(brand, drawing, { ...box, left: 0, top: 0 }, "illustration-art")}</div>`

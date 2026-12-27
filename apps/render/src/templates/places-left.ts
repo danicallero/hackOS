@@ -1,5 +1,5 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { at, type Box, img, need, px } from "../blocks/box.js";
+import { at, type Box, img, need, px } from "../blocks/poster.js";
 import { qrSvg } from "../blocks/qr.js";
 import type { BrandAsset } from "../brand/library.js";
 import {
@@ -40,6 +40,15 @@ export const placesLeftTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES["places-left"],
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
+  sampleFields: {
+    status: "La baliza está encendida",
+    before: "Quedan",
+    count: "80",
+    after: "plazas",
+    dates: "26-28 FEB 2027",
+    place: "A Coruña, 500 hackers",
+    cta: "www.hackudc.com",
+  },
   compose: composePlacesLeft,
 };
 

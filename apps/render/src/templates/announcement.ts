@@ -134,9 +134,13 @@ const LABEL_SIZE = 19;
 const posterLeadSize = (lead: string, room: number) =>
   fitLines("interRegular", lead, { max: LEAD_SIZE, room, lines: TWO_LINES });
 
+/** A lead that wraps freely shrinks only when a single word is wider than its line. */
+const wrappedLeadSize = (lead: string, max: number, room: number) =>
+  fitLines("interRegular", lead, { max, room, lines: Number.POSITIVE_INFINITY });
+
 /** The facts' size: the poster's, shrunk until the longest one fits its column. */
 export function factSize(fields: Record<string, string>, columns: 1 | 2, width: number): number {
-  const given = FACTS.map((name) => fields[name]).filter((value) => value !== undefined);
+  const given = FACTS.flatMap((name) => fields[name] || []);
   const sizes = given.map((value, index) => {
     const first = index % columns === 0;
     const column = columns === 1 ? width : first ? FACT_COLUMN - 20 : width - FACT_COLUMN;
@@ -260,15 +264,16 @@ function stackBlocks(
     height: dockedHeight,
   };
   const columnWidth = dock ? dockedQr.left - 40 - (left + 58) : inner;
+  const leadSize = wrappedLeadSize(fields.lead ?? "", LEAD_SIZE, columnWidth);
   const leadLines = fields.lead
-    ? wrappedLines("interRegular", fields.lead, { size: LEAD_SIZE, room: columnWidth })
+    ? wrappedLines("interRegular", fields.lead, { size: leadSize, room: columnWidth })
     : 0;
   const lead = {
     left: left + 58,
     top: bubble.top + bubble.height + 50,
     width: columnWidth,
     height: leadLines * LEAD_LINE,
-    size: LEAD_SIZE,
+    size: leadSize,
     line: LEAD_LINE,
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
@@ -316,8 +321,16 @@ function stackBlocks(
     : { left, top: zoneTop, ...PILL };
   const stamp = { x: pill.left + 488, y: pill.top + 55, r: STAMP_R };
   if (dock) {
-    // Emilia is over the frame's bottom edge, as large as in the poster.
-    const streetlight = lightAt(qr.left - 118, frame.top + frame.height + 14, 560);
+    // Emilia is over the frame's bottom edge, as large as in the poster, and under the words that
+    // reach her: with few facts the frame is short and she would stand on them.
+    const atFrame = lightAt(qr.left - 118, frame.top + frame.height + 14, 560);
+    const reach = onLight(atFrame).left - 12 - facts.left - FACT_ICON;
+    const wide = FACTS.filter((name) => fields[name]).findLastIndex(
+      (name) => textWidth("arvoBold", fields[name] ?? "") * facts.size > reach,
+    );
+    const words = wide < 0 ? lead.top + lead.height : facts.top + (wide + 1) * FACT_ROW;
+    const lower = Math.max(0, words + 10 - onLight(atFrame).top);
+    const streetlight = { ...atFrame, top: atFrame.top + lower };
     return {
       lockup,
       tag,
@@ -429,15 +442,16 @@ function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
     height: lines * size * HEADLINE_LINE + 2 * sizes.pad,
   };
   const inner = safe.width - 104;
+  const leadSize = wrappedLeadSize(fields.lead ?? "", sizes.lead.size, inner);
   const leadLines = fields.lead
-    ? wrappedLines("interRegular", fields.lead, { size: sizes.lead.size, room: inner })
+    ? wrappedLines("interRegular", fields.lead, { size: leadSize, room: inner })
     : 0;
   const lead = {
     left: left + 52,
     top: bubble.top + bubble.height + sizes.lead.gap,
     width: inner,
     height: leadLines * sizes.lead.line,
-    size: sizes.lead.size,
+    size: leadSize,
     line: sizes.lead.line,
   };
   const { side } = sizes.qr;

@@ -24,17 +24,23 @@ export const pieceInputId = ({ language, part, name }: PieceInput) =>
  * while they have not changed anything; otherwise `conflict` is true and their text stays.
  */
 export function usePieceDraft(latest: CampaignPieceVersion) {
-  const [draft, setDraft] = useState({ base: latest, content: latest.content });
+  /** `epoch` counts how many times the text was replaced as a whole by another version. */
+  const [draft, setDraft] = useState({ base: latest, content: latest.content, epoch: 0 });
   const [problems, setProblems] = useState<CampaignRenderProblem[]>([]);
   const dirty = !sameContent(draft.content, draft.base.content);
   const isNewer = latest.number > draft.base.number;
   if (isNewer && (!dirty || sameContent(draft.content, latest.content))) {
-    setDraft({ base: latest, content: latest.content });
+    replace(latest.content);
+  }
+
+  function replace(content: CampaignPieceContent) {
+    setDraft({ base: latest, content, epoch: draft.epoch + 1 });
+    setProblems([]);
   }
 
   function setVariant(language: Language, change: (own: CampaignPieceVariant) => typeof own) {
-    setDraft(({ base, content }) => ({
-      base,
+    setDraft(({ content, ...rest }) => ({
+      ...rest,
       content: { ...content, [language]: change(content[language] ?? EMPTY_VARIANT) },
     }));
   }
@@ -59,6 +65,7 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
     dirty,
     conflict: isNewer && dirty,
     base: draft.base,
+    epoch: draft.epoch,
     problems,
     setProblems,
     setInput,
@@ -67,20 +74,17 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
       setProblems((current) => current.filter((problem) => problem.language !== language));
     },
     removeLanguage(language: Language) {
-      setDraft(({ base, content }) => ({
-        base,
+      setDraft(({ content, ...rest }) => ({
+        ...rest,
         content: { ...content, [language]: undefined },
       }));
       setProblems((current) => current.filter((problem) => problem.language !== language));
     },
     /** Starts again from any version; saving it still makes a new one on top of the latest. */
-    startFrom(content: CampaignPieceContent) {
-      setDraft({ base: latest, content });
-      setProblems([]);
-    },
+    startFrom: replace,
     /** What was typed while the save was on its way stays as unsaved. */
     saved: ({ version }: CampaignPieceDetail) =>
-      setDraft(({ content }) => ({ base: version, content })),
+      setDraft((current) => ({ ...current, base: version })),
   };
 }
 
