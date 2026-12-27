@@ -278,7 +278,8 @@ function stackBlocks(
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
   const columns: 1 | 2 = columnWidth >= FACT_COLUMN + 330 ? 2 : 1;
-  const rows = Math.ceil(factCount / columns);
+  // Emilia stands beside the docked facts: the frame keeps the room of all of them.
+  const rows = Math.ceil((dock ? FACTS.length : factCount) / columns);
   const facts = {
     left: left + 58,
     top: lead.top + lead.height + (leadLines > 0 ? 34 : 0),
@@ -455,20 +456,25 @@ function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
     line: sizes.lead.line,
   };
   const { side } = sizes.qr;
-  // Only the first fact is over the card, so only it can take the whole width.
-  const beside = hasQr ? safe.width - 82 - side : inner;
+  const perch = { center: right - (roomy ? 230 : 190), height: sizes.light.alone };
+  // The facts end before the card, or before Emilia when there is none.
+  const beside = hasQr
+    ? safe.width - 82 - side
+    : onLight(lightAt(perch.center, 0, perch.height)).left - 12 - lead.left;
   const given = FACTS.filter((name) => fields[name]);
   const factSizes = given.map((name, index) =>
     fitSize("arvoBold", fields[name] ?? "", {
       max: sizes.fact.size,
-      room: (index === 0 ? inner : beside) - TALL_FACT_ICON,
+      // Only the first fact is over the card, so only it can take the whole width.
+      room: (hasQr && index === 0 ? inner : beside) - TALL_FACT_ICON,
     }),
   );
   const facts = {
     left: left + 52,
     top: lead.top + lead.height + (leadLines > 0 ? sizes.fact.gap : 0),
     width: beside,
-    height: given.length * sizes.fact.row,
+    // Emilia stands beside the facts, so the frame keeps the room of all of them.
+    height: FACTS.length * sizes.fact.row,
     columns: 1 as const,
     size: Math.min(sizes.fact.size, ...factSizes),
     row: sizes.fact.row,
@@ -495,9 +501,9 @@ function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
   if (!hasQr) {
     const pill = { left, top: footer.top - 34 - PILL.height, ...PILL };
     const streetlight = lightAt(
-      right - (roomy ? 230 : 190),
+      perch.center,
       roomy ? Math.min(pill.top - 70, under + 130) : under + 40,
-      sizes.light.alone,
+      perch.height,
     );
     const emilia = onLight(streetlight);
     return {
@@ -816,7 +822,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #bubble h1 { max-width: ${px(layout.headline.room)}; }
       #lead { font: 400 ${px(layout.lead.size)}/${px(layout.lead.line)} Inter, sans-serif; }
       #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
-        justify-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, serif; }
+        place-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, serif; }
       #facts.cols-2 { grid-template-columns: ${px(FACT_COLUMN)} auto; }
       #facts li { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
       #facts small { font-size: 0.8em; }
