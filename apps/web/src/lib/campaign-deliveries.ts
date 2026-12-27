@@ -9,6 +9,7 @@ import type {
   CampaignEmail,
   CampaignEmailContent,
   CampaignEmailPreview,
+  CampaignMention,
   CampaignPlacement,
 } from "@hackos/shared/campaigns";
 import {
@@ -63,6 +64,7 @@ export interface PostChanges {
     language: Language;
     text: string;
     thread?: { title: string; tagIds: string[] };
+    mentions?: Pick<CampaignMention, "kind" | "id">[];
   };
 }
 

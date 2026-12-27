@@ -538,6 +538,7 @@ Table campaign_delivery_posts {
   delivery_id integer [pk, not null]
   event_key text [not null, default: `current_edition()`]
   language text [not null]
+  mentions jsonb [not null, default: `'[]'::jsonb`]
   network text [not null]
   placement text [not null]
   tags jsonb [not null, default: `'[]'::jsonb`]

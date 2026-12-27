@@ -4,6 +4,7 @@ import {
   type CampaignPostContent,
   type CampaignPostFile,
   campaignPostProblems,
+  campaignSentText,
   campaignTextLength,
 } from "./campaign-networks.js";
 
@@ -44,6 +45,24 @@ describe("what a forum asks for (#1420)", () => {
     expect(inForum("First steps", 5)).toEqual([]);
     expect(inForum("", 6)).toEqual(["title_missing", "too_many_tags"]);
     expect(inForum("", 0, "")).toEqual(["title_missing", "empty"]);
+  });
+});
+
+describe("who a post in Discord notifies (#1420)", () => {
+  const role = { kind: "role", id: "7", name: "Hacker" } as const;
+  const person = { kind: "person", id: "8", name: "Ana" } as const;
+
+  it("is named after the text, and counts in its length", () => {
+    expect(campaignSentText({ text: "Hi" })).toBe("Hi");
+    expect(campaignSentText({ text: "Hi", mentions: [role, person] })).toBe("Hi\n\n<@&7> <@8>");
+    const problems = (length: number, mentions = [role]) =>
+      campaignPostProblems({
+        ...{ network: "discord", placement: "feed", files: [], mentions },
+        text: "a".repeat(length),
+      }).map(({ reason }) => reason);
+    expect(problems(1993)).toEqual([]);
+    expect(problems(1994)).toEqual(["text_too_long"]);
+    expect(problems(0)).toEqual(["empty"]);
   });
 });
 

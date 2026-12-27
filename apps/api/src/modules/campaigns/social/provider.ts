@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { Readable } from "node:stream";
-import type { CampaignChannel, CampaignPlacement } from "@hackos/shared/campaigns";
+import type { CampaignChannel, CampaignMention, CampaignPlacement } from "@hackos/shared/campaigns";
 import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 
 /** What hackOS needs from whoever publishes for it: docs/campaigns/social-provider.md (#1420). */
@@ -56,6 +56,8 @@ export interface PublishInput {
   text: string;
   /** Only in a forum. */
   thread?: { title: string; tagIds: string[] };
+  /** Only in Discord. `text` already names them; anyone else it names is not notified. */
+  mentions?: Pick<CampaignMention, "kind" | "id">[];
   /** `bytes` only for a provider whose files travel with the post, read before calling it. */
   media: (SocialMedia & { altText?: string; bytes?: Buffer })[];
   /**

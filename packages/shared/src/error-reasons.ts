@@ -271,6 +271,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
   /** 400: the channel is not a forum with those tags (#1420). */
   CAMPAIGN_FORUM_TAG_UNKNOWN: "campaign_forum_tag_unknown",
+  /** 400: a role the channel cannot notify, or a person who is not in the server (#1420). */
+  CAMPAIGN_MENTION_UNKNOWN: "campaign_mention_unknown",
   /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
   CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
   /** 400: a schedule for a time that is not in the future (#1420). */

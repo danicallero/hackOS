@@ -1,6 +1,7 @@
 import type {
   CampaignAsset,
   CampaignDeliveryProblem,
+  CampaignMention,
   CampaignNetwork,
   CampaignPlacement,
   CampaignThread,
@@ -253,6 +254,23 @@ export function campaignTextLength(network: CampaignNetwork, text: string): numb
     .reduce((length, word) => length + weighWord(word), 0);
 }
 
+const MENTION: Record<CampaignMention["kind"], (id: string) => string> = {
+  role: (id) => `<@&${id}>`,
+  person: (id) => `<@${id}>`,
+};
+
+/** The text as it goes out: Discord only notifies who is named in it. */
+export function campaignSentText({
+  text,
+  mentions = [],
+}: {
+  text: string;
+  mentions?: readonly Pick<CampaignMention, "kind" | "id">[];
+}): string {
+  const named = mentions.map(({ kind, id }) => MENTION[kind](id)).join(" ");
+  return [text, named].filter(Boolean).join("\n\n");
+}
+
 export interface CampaignPostFile
   extends Pick<
     CampaignAsset,
@@ -267,6 +285,7 @@ export interface CampaignPostContent {
   text: string;
   files: readonly CampaignPostFile[];
   thread?: CampaignThread;
+  mentions?: readonly CampaignMention[];
 }
 
 type Reason = CampaignDeliveryProblem["reason"];
@@ -334,7 +353,7 @@ const ofWholePost = (reason: Reason): CampaignDeliveryProblem => ({ assetId: nul
 
 /** Everything the network would refuse, or show in another way than it was prepared. */
 export function campaignPostProblems(post: CampaignPostContent): CampaignDeliveryProblem[] {
-  const { network, placement, text, files, thread } = post;
+  const { network, placement, text, files, thread, mentions } = post;
   const rule = CAMPAIGN_NETWORK_RULES[network][placement];
   if (!rule) return [ofWholePost("placement_not_supported")];
   const ofThread = threadReasons(thread);
@@ -346,7 +365,7 @@ export function campaignPostProblems(post: CampaignPostContent): CampaignDeliver
       placement,
       files.map(({ kind }) => kind),
     ),
-    textReason(network, text, rule.maxText),
+    textReason(network, campaignSentText({ text, mentions }), rule.maxText),
     totalReason(files, rule.maxTotalBytes),
   ].filter((reason) => reason !== null);
   return [

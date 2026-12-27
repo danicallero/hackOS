@@ -1,6 +1,7 @@
 import { addAbortSignal, type Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
+import { campaignSentText } from "@hackos/shared/campaign-networks";
 import {
   CAMPAIGN_PUBLICATION_WINDOW_MINUTES,
   type CampaignDeliveryDetail,
@@ -181,11 +182,13 @@ async function readFiles(
 async function call(
   provider: SocialProvider,
   claim: PublicationClaim,
-  { channel, placement, text, thread, files }: SavedContent,
+  { channel, placement, text, thread, mentions = [], files }: SavedContent,
   bytes: readonly Buffer[],
 ): Promise<void> {
   const post = await provider.publish({
-    ...{ key: claim.key, channelId: channel.id, placement, text },
+    ...{ key: claim.key, channelId: channel.id, placement },
+    text: campaignSentText({ text, mentions }),
+    ...(mentions.length > 0 && { mentions: mentions.map(({ kind, id }) => ({ kind, id })) }),
     ...(thread && {
       thread: { title: thread.title, tagIds: thread.tags.map(({ id }) => id) },
     }),
@@ -302,7 +305,8 @@ const canSendAgain = ({ calledAt, providerPostId, ...claim }: PublicationClaim) 
 const lastCall = ({ content, calledAt }: PublicationClaim): SentPost | undefined =>
   content && calledAt
     ? {
-        ...{ channelId: content.channel.id, text: content.text, title: content.thread?.title },
+        ...{ channelId: content.channel.id, title: content.thread?.title },
+        text: campaignSentText(content),
         ...{ files: content.files.length, at: calledAt },
       }
     : undefined;

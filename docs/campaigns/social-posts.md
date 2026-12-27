@@ -17,6 +17,7 @@ out while the other failed, and each one is approved, scheduled and retried alon
 | `language` | Of the text and the alternative texts. A post has one: another language is another delivery |
 | `text` | Up to 3,000 characters. Can be blank |
 | `thread` | Only in a [forum of Discord](./discord.md#a-post-in-a-forum), and always there: `title` and `tags` |
+| `mentions` | Only in Discord, and left out for nobody: the [roles and people to notify](./discord.md#who-gets-a-notification) |
 
 The files are the delivery's `items`, all of them and in their order. `altText` is part of the
 item: up to 1,000 characters, which is what the strictest network takes. It is not required.
@@ -53,6 +54,7 @@ channel is not checked and the approval goes ahead: the approval is about the co
 | `alt_text_not_supported` | On a video, or in a story, where nobody would get it |
 | `title_missing`, `too_many_tags` | A post in a forum without a title / with more than 5 tags |
 | `tag_missing`, `tag_unavailable` | The forum asks for a tag / no longer has one of the chosen ones. Only the API knows them, from the list of channels |
+| `mention_unavailable` | The channel cannot notify one of the chosen roles any more. Also only the API knows it |
 
 X counts in its own way: a link is 23, an emoji 2 and most of the rest 1. `campaignTextLength`
 does the same, and never says less than X. An account with X Premium could write more; the limit
@@ -75,7 +77,7 @@ time. Either way the API only saves a row, and a worker publishes it: `publicati
 | `schedule` | `at`, an instant with its offset, and `timeZone`, an IANA name. Null to publish at once. Both come back, so the time can be shown on the clock the person chose. A local time without an offset is refused, because it can happen twice or never when the clocks change; `wallClockToInstant` in `event-time.ts` is what turns one into an instant |
 | `status` | `scheduled`, `publishing`, `accepted`, `published`, `failed`, `unknown` or `canceled` |
 | `error`, `providerReason` | Why it failed or was canceled, or what a scheduled one waits for / the provider's words, which never reach the logs or the audit |
-| `content` | Exactly what was sent: channel, placement, language, text, title and tags in a forum, and each file with its alternative text and `sha256` |
+| `content` | Exactly what was sent: channel, placement, language, text, title and tags in a forum, who was notified, and each file with its alternative text and `sha256` |
 | `providerPostId`, `url` | The external references |
 | `risk` | Only in `unknown`: what publishing it again may cause |
 

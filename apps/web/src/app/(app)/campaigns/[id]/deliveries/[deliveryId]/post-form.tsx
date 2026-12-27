@@ -1,6 +1,6 @@
 "use client";
 
-import { campaignTextLength } from "@hackos/shared/campaign-networks";
+import { campaignSentText, campaignTextLength } from "@hackos/shared/campaign-networks";
 import type {
   CampaignChannel,
   CampaignDeliveryProblem,
@@ -28,6 +28,7 @@ import { channelsKey, placementRule, placementsOf, publicationsApi } from "@/lib
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { TextLength } from "../../text-length";
 import { FieldProblems } from "./field-problems";
+import { MentionField } from "./mention-field";
 import { ThreadFields } from "./thread-fields";
 import type { PostDraft } from "./use-post-draft";
 
@@ -194,11 +195,18 @@ function PostFields({
           <div id={`${id}-text-note`} className="grid gap-1 type-meta">
             <FieldProblems problems={wrongText} />
             {max > 0 && (
-              <TextLength length={campaignTextLength(network, post.text.trim())} max={max} />
+              <TextLength
+                length={campaignTextLength(
+                  network,
+                  campaignSentText({ ...post, text: post.text.trim() }),
+                )}
+                max={max}
+              />
             )}
           </div>
         </div>
       )}
+      {network === "discord" && <MentionField post={post} draft={draft} problems={problems} />}
     </>
   );
 }

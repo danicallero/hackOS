@@ -8,7 +8,7 @@ import { languageName, useLocale } from "@/lib/i18n";
 /** What the post says and where, only to read. */
 export function PostContent({ post }: { post: CampaignPost }) {
   const { t } = useLocale();
-  const { channel, placement, language, text, thread } = post;
+  const { channel, placement, language, text, thread, mentions = [] } = post;
   const isOnlyPlacement = placementsOf(channel.network).length === 1;
   return (
     <div className="space-y-2">
@@ -28,6 +28,11 @@ export function PostContent({ post }: { post: CampaignPost }) {
       {text && (
         <p lang={language} className="text-sm whitespace-pre-wrap wrap-anywhere">
           {text}
+        </p>
+      )}
+      {mentions.length > 0 && (
+        <p className="text-sm wrap-anywhere">
+          {t("campaignPostNotifies", { names: mentions.map(({ name }) => `@${name}`).join(", ") })}
         </p>
       )}
     </div>

@@ -1,5 +1,10 @@
 import type { CampaignChannel } from "@hackos/shared/campaigns";
-import { type DiscordApi, type DiscordChannel, discordAnswers } from "./discord-api.js";
+import {
+  type DiscordApi,
+  type DiscordChannel,
+  type DiscordRole,
+  discordAnswers,
+} from "./discord-api.js";
 import { SocialProviderError } from "./provider.js";
 
 /** https://docs.discord.com/developers/topics/permissions */
@@ -11,12 +16,13 @@ const EMBED_LINKS = 1n << 14n;
 const ATTACH_FILES = 1n << 15n;
 /** Without it a search answers an empty list, which would read as "it was not published". */
 const READ_MESSAGE_HISTORY = 1n << 16n;
-
+/** With it the bot can also notify the roles that are not open to mentions. */
+const MENTION_EVERYONE = 1n << 17n;
 const MANAGE_THREADS = 1n << 34n;
 
 const TO_PUBLISH = SEND_MESSAGES | ATTACH_FILES | READ_MESSAGE_HISTORY;
 /** What the invitation asks for. */
-export const BOT_PERMISSIONS = VIEW_CHANNEL | TO_PUBLISH | EMBED_LINKS;
+export const BOT_PERMISSIONS = VIEW_CHANNEL | TO_PUBLISH | EMBED_LINKS | MENTION_EVERYONE;
 
 const has = (permissions: bigint, wanted: bigint) => (permissions & wanted) === wanted;
 
@@ -34,6 +40,7 @@ interface Bot {
   roleIds: ReadonlySet<string>;
   /** Of all its roles together, before what each channel changes. */
   permissions: bigint;
+  serverRoles: readonly DiscordRole[];
 }
 
 /** In the order Discord documents: everyone, then the roles together, then the bot itself. */
@@ -61,7 +68,7 @@ async function readBot(api: DiscordApi, guildId: string): Promise<Bot> {
   const permissions = roles
     .filter((role) => role.id === guildId || roleIds.has(role.id))
     .reduce((bits, role) => bits | BigInt(role.permissions), 0n);
-  return { id, guildId, roleIds, permissions };
+  return { id, guildId, roleIds, permissions, serverRoles: roles };
 }
 
 /** As Discord shows them: the ones outside a category first. */
@@ -97,8 +104,25 @@ function forumOf(
 }
 
 /**
- * The text and announcement channels and the forums the bot can see. One where it cannot write is listed all the
- * same, because in an announcement channel that is the usual oversight.
+ * As Discord orders them. The role with the id of the server is everyone, and naming it works like
+ * an `@everyone`: it is never offered, so it can never be chosen.
+ */
+function rolesOf(
+  { guildId, serverRoles }: Bot,
+  permissions: bigint,
+): Pick<CampaignChannel, "roles"> {
+  const canNotifyAny = has(permissions, MENTION_EVERYONE);
+  const roles = serverRoles
+    .filter(({ id, managed }) => id !== guildId && !managed)
+    .filter(({ mentionable }) => mentionable || canNotifyAny)
+    .sort((left, right) => right.position - left.position)
+    .map(({ id, name }) => ({ id, name }));
+  return roles.length > 0 ? { roles } : {};
+}
+
+/**
+ * The text and announcement channels and the forums the bot can see. One where it cannot write is
+ * listed all the same, because in an announcement channel that is the usual oversight.
  */
 export async function readDiscordChannels(
   api: DiscordApi,
@@ -123,6 +147,7 @@ export async function readDiscordChannels(
           ? ("connected" as const)
           : ("needs_reconnection" as const),
         ...forumOf(channel, permissions),
+        ...rolesOf(bot, permissions),
       }));
     return { botId: bot.id, channels };
   } catch (error) {

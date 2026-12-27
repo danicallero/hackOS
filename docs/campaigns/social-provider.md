@@ -124,9 +124,9 @@ One post is one piece of content on one channel. A delivery to three channels ma
 
 | Operation | Gives back |
 |---|---|
-| `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection`. A forum also has its tags and whether one is required |
+| `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection`. A forum also has its tags and whether one is required, and a channel of Discord the roles it can notify |
 | `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
-| `publish({ key, channelId, placement, text, thread?, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; `thread` is the title and the tags, only in a forum; each file carries its own `altText`, and its `bytes` for a provider whose files travel with the post (`filesTravelWithPost`). `inDoubt` says an earlier call with this key may have published |
+| `publish({ key, channelId, placement, text, thread?, mentions?, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; `thread` is the title and the tags, only in a forum; `mentions` is who to notify, only in Discord, and `text` already names them; each file carries its own `altText`, and its `bytes` for a provider whose files travel with the post (`filesTravelWithPost`). `inDoubt` says an earlier call with this key may have published |
 | `findPost({ key, providerPostId?, sent? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell. `sent` is what the last call said and when, for one that cannot search by key |
 | `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid. Only for a provider that has webhooks (`SocialWebhookReader`) |
 

@@ -315,6 +315,26 @@ export interface CampaignPost {
   text: string;
   /** Always there in a forum, and only there. */
   thread?: CampaignThread;
+  /** Who gets a notification, named after the text. Only in Discord, and left out for nobody. */
+  mentions?: CampaignMention[];
+}
+
+export const CAMPAIGN_MENTION_KINDS = ["role", "person"] as const;
+
+export interface CampaignMention {
+  kind: (typeof CAMPAIGN_MENTION_KINDS)[number];
+  id: string;
+  /** As it was when it was chosen. */
+  name: string;
+}
+
+export const CAMPAIGN_MAX_MENTIONS = 10;
+
+/** Somebody in the edition's Discord server. */
+export interface DiscordPerson {
+  id: string;
+  name: string;
+  username: string;
 }
 
 /** What a post in a forum has besides the text. */
@@ -397,7 +417,9 @@ export interface CampaignDeliveryProblem {
     /** The forum takes no post without a tag. */
     | "tag_missing"
     /** The forum does not have one of the tags any more. */
-    | "tag_unavailable";
+    | "tag_unavailable"
+    /** One of the roles to notify is gone, or the bot may not notify it there. */
+    | "mention_unavailable";
 }
 
 export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;
@@ -679,6 +701,8 @@ export interface CampaignChannel {
   status: "connected" | "needs_reconnection";
   /** Only in a forum, where each post has a title and may have tags. */
   forum?: { tags: CampaignForumTag[]; needsTag: boolean };
+  /** The ones a post there can notify, never everyone. Left out when there is none. */
+  roles?: { id: string; name: string }[];
 }
 
 /** Why the channels of these networks are missing from the list. */

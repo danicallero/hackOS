@@ -4,6 +4,7 @@ import type {
   CampaignChannelList,
   CampaignDeliveryDetail,
   CampaignPublication,
+  DiscordPerson,
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { getByRole, queryByRole } from "@testing-library/dom";
@@ -91,6 +92,7 @@ const stored = {
   campaign: campaign(),
   delivery: social(),
   deliveries: listOf<CampaignDeliveryDetail>(),
+  people: { items: [] as DiscordPerson[] },
   assets: listOf<CampaignAsset>(),
   channels: { items: [], unavailable: [] } as CampaignChannelList | ApiError,
 };
@@ -103,6 +105,7 @@ let answerPost: (path: string) => unknown;
 
 function answer(path: string): unknown {
   if (path.endsWith("/channels")) return stored.channels;
+  if (path.endsWith("/discord/people")) return stored.people;
   if (path.endsWith("/pieces")) return listOf();
   if (path.endsWith("/deliveries")) return stored.deliveries;
   if (path.endsWith("/deliveries/5")) return stored.delivery;
@@ -297,6 +300,63 @@ describe("writing a social post (#1420)", () => {
     expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
       basedOn: 3,
       post: { channelId: "li", placement: "feed", language: "en", text: "Doors open" },
+    });
+  });
+
+  it("chooses who is notified among the roles of the channel and the people of the server", async () => {
+    const roles = [{ id: "701", name: "Hacker" }];
+    const other = { ...connected(DISCORD), id: "302", name: "#team" };
+    stored.channels = { items: [{ ...connected(DISCORD), roles }, other], unavailable: [] };
+    stored.people = { items: [{ id: "801", name: "Ana", username: "ana.m" }] };
+    stored.delivery = social({
+      post: { channel: DISCORD, placement: "feed", language: "en", text: "Doors open" },
+    });
+    await open();
+    await choose("combobox", /campaignPostMentions/);
+    await choose("option", "@Hacker");
+    await kit.person.user.type(
+      getByRole(document.body, "combobox", { name: "genericSearchPlaceholder" }),
+      "an",
+    );
+    await vi.waitFor(() => getByRole(document.body, "option", { name: "@Ana (ana.m)" }));
+    await choose("option", "@Ana (ana.m)");
+    await kit.person.user.keyboard("{Escape}");
+    await save();
+    const post = { channelId: "300", placement: "feed", language: "en", text: "Doors open" };
+    expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: {
+        ...post,
+        mentions: [
+          { kind: "role", id: "701" },
+          { kind: "person", id: "801" },
+        ],
+      },
+    });
+  });
+
+  it("forgets the roles that another channel cannot notify, and says when one is gone", async () => {
+    const mentions = [
+      { kind: "role" as const, id: "701", name: "Hacker" },
+      { kind: "person" as const, id: "801", name: "Ana" },
+    ];
+    const other = { ...connected(DISCORD), id: "302", name: "#team" };
+    stored.channels = { items: [connected(DISCORD), other], unavailable: [] };
+    stored.delivery = social({
+      post: { channel: DISCORD, placement: "feed", language: "en", text: "Doors open", mentions },
+      problems: [{ assetId: null, reason: "mention_unavailable" }],
+    });
+    await open();
+    shows("campaignDeliveryProblem_mention_unavailable");
+    await pickChannel("Discord: #team");
+    hides("campaignDeliveryProblem_mention_unavailable");
+    await save();
+    expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: {
+        ...{ channelId: "302", placement: "feed", language: "en", text: "Doors open" },
+        mentions: [{ kind: "person", id: "801" }],
+      },
     });
   });
 

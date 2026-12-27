@@ -17,6 +17,8 @@ import {
   CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
   CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_FORUM_MAX_TAGS,
+  CAMPAIGN_MAX_MENTIONS,
+  CAMPAIGN_MENTION_KINDS,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
@@ -248,6 +250,17 @@ const thread = z
   })
   .strict();
 
+const discordId = z.string().regex(/^\d{1,20}$/);
+
+const mentions = z
+  .array(z.object({ kind: z.enum(CAMPAIGN_MENTION_KINDS), id: discordId }).strict())
+  .max(CAMPAIGN_MAX_MENTIONS)
+  .refine((all) => new Set(all.map(({ kind, id }) => `${kind} ${id}`)).size === all.length, {
+    message: "Each one goes once",
+  });
+
+export const discordPeopleQuery = z.object({ q: z.string().trim().min(1).max(100) }).strict();
+
 const post = z
   .object({
     channelId: z.string().min(1).max(200),
@@ -257,6 +270,7 @@ const post = z
       .transform((value) => value.replaceAll("\r\n", "\n"))
       .pipe(z.string().trim()),
     thread: thread.optional(),
+    mentions: mentions.default([]),
   })
   .strict();
 

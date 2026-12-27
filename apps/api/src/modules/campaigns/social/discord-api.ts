@@ -25,6 +25,13 @@ const thread = z.object({
   owner_id: id.nullish(),
   thread_metadata: z.object({ archive_timestamp: z.string() }),
 });
+const person = z.object({
+  user: z.object({
+    ...{ id, username: z.string(), global_name: z.string().nullish() },
+    bot: z.boolean().default(false),
+  }),
+  nick: z.string().nullish(),
+});
 const overwrite = z.object({ id, allow: z.string(), deny: z.string() });
 
 export const discordAnswers = {
@@ -42,8 +49,17 @@ export const discordAnswers = {
       available_tags: z.array(tag).default([]),
     }),
   ),
-  roles: z.array(z.object({ id, permissions: z.string() })),
+  roles: z.array(
+    z.object({
+      ...{ id, name: z.string(), permissions: z.string(), position: z.number() },
+      mentionable: z.boolean(),
+      /** Of a bot or of an integration. */
+      managed: z.boolean(),
+    }),
+  ),
   member: z.object({ roles: z.array(id) }),
+  person,
+  people: z.array(person),
   created: z.object({ id }),
   threads: z.object({ threads: z.array(thread), has_more: z.boolean().default(false) }),
   messages: z.array(
@@ -56,6 +72,7 @@ export const discordAnswers = {
   ),
 };
 
+export type DiscordRole = z.infer<typeof discordAnswers.roles>[number];
 export type DiscordChannel = z.infer<typeof discordAnswers.channels>[number];
 
 interface FieldErrors {

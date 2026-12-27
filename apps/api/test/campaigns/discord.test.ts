@@ -121,6 +121,65 @@ describe("Discord forums in the list of channels (#1420)", () => {
   });
 });
 
+describe("who can be notified in Discord (#1420)", () => {
+  const search = async (user: number, q: string) =>
+    (await getApp()).inject({ url: `/api/campaigns/discord/people?q=${q}`, headers: asUser(user) });
+  const writer = () => createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_WRITE]);
+
+  it("offers the roles the bot can notify in each channel, never everyone", async () => {
+    fake.addChannel({ name: "news" });
+    const denied = PERMISSIONS.mentionEveryone.toString();
+    fake.addChannel({
+      ...{ name: "quiet" },
+      permission_overwrites: [{ id: FAKE_GUILD.id, allow: "0", deny: denied }],
+    });
+    fake.addRole("701", "Hacker", { mentionable: true, position: 3 });
+    fake.addRole("702", "Mentor", { position: 5 });
+    fake.addRole("703", "Another bot", { mentionable: true, managed: true });
+    fake.botPermissions |= PERMISSIONS.mentionEveryone;
+    const user = await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]);
+    const res = await (await getApp()).inject({
+      ...{ url: "/api/campaigns/channels", headers: asUser(user) },
+    });
+    const [news, quiet] = res.json().items;
+    expect(news.roles).toMatchObject([{ name: "Mentor" }, { name: "Hacker" }, { name: "Admin" }]);
+    expect(quiet.roles).toEqual([{ id: "701", name: "Hacker" }]);
+  });
+
+  it("finds people by username or by their name in the server, without the bots", async () => {
+    fake.addPerson("801", "ana.m", { nick: "Ana" });
+    fake.addPerson("802", "xoel", { nick: "Anxo" });
+    fake.addPerson("803", "an-helper", {
+      user: { id: "803", username: "an-helper", global_name: null, bot: true },
+    });
+    const res = await search(await writer(), "an");
+    expect(res.json().items).toEqual([
+      { id: "801", name: "Ana", username: "ana.m" },
+      { id: "802", name: "Anxo", username: "xoel" },
+    ]);
+  });
+
+  it("needs to write campaigns, a server and an answer of Discord", async () => {
+    const reader = await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]);
+    expect((await search(reader, "an")).statusCode).toBe(403);
+    const user = await writer();
+    expect((await search(user, "")).statusCode).toBe(400);
+    fake.failNext("GET /guilds", { status: 500 });
+    const failed = await search(user, "an");
+    expect(failed.statusCode).toBe(503);
+    expect(failed.json().error.details.code).toBe("social_provider_unavailable");
+    await chooseGuild(null);
+    expect((await search(user, "an")).json().error.details.code).toBe("discord_server_not_chosen");
+  });
+
+  it("finds nobody for a review account (H54)", async () => {
+    fake.addPerson("801", "ana.m");
+    const user = await writer();
+    await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [user]);
+    expect((await search(user, "an")).json()).toEqual({ items: [] });
+  });
+});
+
 describe("publishing in Discord (#1420)", () => {
   let provider: SocialProvider;
   let channelId: string;
@@ -163,7 +222,7 @@ describe("publishing in Discord (#1420)", () => {
       url: `https://discord.com/channels/${FAKE_GUILD.id}/${channelId}/${message?.id}`,
     });
     expect(message).toMatchObject({
-      ...{ content: "Doors open @everyone", allowedMentions: { parse: [] } },
+      ...{ content: "Doors open @everyone", allowedMentions: { parse: [], roles: [], users: [] } },
       attachments: [
         { filename: "media-1.png", description: "Poster", bytes: 6, type: "image/png" },
       ],
@@ -285,7 +344,10 @@ describe("publishing in Discord (#1420)", () => {
         url: `https://discord.com/channels/${FAKE_GUILD.id}/${thread?.id}`,
       });
       expect(fake.messages).toMatchObject([
-        { allowedMentions: { parse: [] }, attachments: [{ filename: "media-1.png" }] },
+        {
+          allowedMentions: { parse: [], roles: [], users: [] },
+          attachments: [{ filename: "media-1.png" }],
+        },
       ]);
     });
 
@@ -371,7 +433,7 @@ describe("the Discord server of an edition (#1420)", () => {
     expect(bot).toMatchObject({ name: FAKE_BOT.username, servers: [FAKE_GUILD] });
     const invite = new URL(bot.inviteUrl);
     expect(Object.fromEntries(invite.searchParams)).toEqual({
-      ...{ client_id: FAKE_BOT.id, scope: "bot", permissions: "117760" },
+      ...{ client_id: FAKE_BOT.id, scope: "bot", permissions: "248832" },
     });
     expect(res.body).not.toContain(FAKE_TOKEN);
   });

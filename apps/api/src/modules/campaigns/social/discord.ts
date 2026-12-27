@@ -30,7 +30,7 @@ const visible = (text: string) =>
   text.replace(/<a?(:\w+:)\d+>/g, "$1").replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
 
 /** The names are neutral: ours may say what is about to be announced. */
-function requestBody({ key, text, thread, media }: PublishInput): FormData {
+function requestBody({ key, text, thread, mentions = [], media }: PublishInput): FormData {
   const form = new FormData();
   const attachments: { id: number; filename: string; description?: string }[] = [];
   for (const [id, { type, altText, bytes }] of media.entries()) {
@@ -39,7 +39,10 @@ function requestBody({ key, text, thread, media }: PublishInput): FormData {
     attachments.push({ id, filename, ...(altText && { description: altText }) });
     form.append(`files[${id}]`, new Blob([new Uint8Array(bytes)], { type }), filename);
   }
-  const message = { content: text, attachments, allowed_mentions: { parse: [] } };
+  const idsOf = (wanted: "role" | "person") =>
+    mentions.filter(({ kind }) => kind === wanted).map(({ id }) => id);
+  const allowed = { parse: [], roles: idsOf("role"), users: idsOf("person") };
+  const message = { content: text, attachments, allowed_mentions: allowed };
   // A forum ignores the nonce.
   const payload = thread
     ? { name: thread.title, applied_tags: thread.tagIds, message }

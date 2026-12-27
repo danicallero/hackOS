@@ -34,9 +34,18 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
     /** Whether the API would store it. */
     fits: postFits(content),
     changes: (onto: CampaignDeliveryDetail) => postChanges(postContentOf(onto), over(onto)),
-    /** Keeps the text and the title: they are what takes the longest to write. */
+    /**
+     * Keeps the text and the title, which are what takes the longest to write, and who is notified,
+     * except the roles that the channel cannot notify.
+     */
     postOn: (
-      { id, network, name, forum }: CampaignPost["channel"] & Pick<CampaignChannel, "forum">,
+      {
+        id,
+        network,
+        name,
+        forum,
+        roles = [],
+      }: CampaignPost["channel"] & Pick<CampaignChannel, "forum" | "roles">,
       language: Language,
     ) =>
       change(({ post }) => {
@@ -45,7 +54,14 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
         const placement = post && placements.includes(post.placement) ? post.placement : first;
         const thread = forum && { title: post?.thread?.title ?? "", tags: [] };
         const channel = { id, network, name };
-        return { post: { language, text: "", ...post, channel, placement, thread } };
+        const mentions =
+          network === "discord"
+            ? post?.mentions?.filter(
+                (mention) =>
+                  mention.kind === "person" || roles.some((role) => role.id === mention.id),
+              )
+            : undefined;
+        return { post: { language, text: "", ...post, channel, placement, thread, mentions } };
       }),
     writeThread: (part: Partial<CampaignThread>) =>
       change(({ post }) => ({
