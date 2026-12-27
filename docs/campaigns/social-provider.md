@@ -209,7 +209,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 | Next step of #1420 | Takes from here |
 |---|---|
 | Connector | Operations, errors, channels, webhook, fake provider |
-| Channel selection | Built: [Social post](../campaigns.md#social-post) |
+| Channel selection | Built: [Social post](./social-posts.md#social-post) |
 | Scheduled posts | States, idempotency and reconciliation, and what to do with a post whose time passed while the worker was down |
 
 ## Not confirmed
