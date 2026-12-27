@@ -11,8 +11,8 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { PersonAvatar } from "@/components/person-avatar";
 import { TapSurface } from "@/components/pressable-feedback";
-import { UserAvatar } from "@/components/user-avatar";
 import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -323,10 +323,10 @@ function SpringStage({
       )}
       <Animated.View style={[{ position: "absolute" }, stage.left]}>
         <Ringed>
-          <UserAvatar
+          <PersonAvatar
             userId={self.userId}
             name={self.name}
-            image={self.image}
+            uri={self.image}
             size={AVATAR}
             persist
           />
@@ -334,10 +334,10 @@ function SpringStage({
       </Animated.View>
       <Animated.View style={[{ position: "absolute" }, stage.right]}>
         <Ringed>
-          <UserAvatar
+          <PersonAvatar
             userId={target.userId}
             name={target.name}
-            image={target.photoUrl}
+            uri={target.photoUrl}
             size={AVATAR}
           />
         </Ringed>

@@ -72,7 +72,7 @@ selected, and the Account screen header shows it in place of the initials.
 On a compact phone a participant's Account sits behind Others, so the Others
 circle shows the photo filling the whole circle, with no ring, while Account
 is open. The signed-in person's own photo is cached on disk (`persist` on
-`UserAvatar`/`useApiImage`, cleared on sign-out) so it still shows offline;
+`PersonAvatar`/`useApiImage`, cleared on sign-out) so it still shows offline;
 every other person's photo stays memory-only.
 Tapping the Account avatar (or the one at the top of the networking profile
 editor) opens a native menu (#934): Take photo, Choose from library and, when
@@ -88,10 +88,10 @@ localized alert (denied camera access, rejected image, account being removed
 = 409, generic); the API has no other profile lock. `expo-image-picker`
 (config plugin in `app.json`, iOS usage strings; Android needs no extra
 permission) and `expo-image-manipulator` provide the native pieces.
-`components/user-avatar.tsx` loads the private `/api/users/:id/photo` route
+`components/person-avatar.tsx` loads the private `/api/users/:id/photo` route
 with `expo-image` and the session cookie as a request header (`useApiImage`;
 React Native's own `Image` drops that header on Android, `expo-image` sends
-it) and keeps the initials until it has drawn or if it cannot load. The items inside the native `Others` dropdown
+it) and keeps the mascot until it has drawn or if it cannot load. The items inside the native `Others` dropdown
 keep SF Symbols: UIMenu/Android menu items accept symbol names, not an
 authenticated remote image.
 

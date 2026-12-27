@@ -209,6 +209,12 @@ export const INPUT_DOC: ComponentDoc = {
       do: { text: "dsRuleInputTitleDo", demo: <TitleGuideline /> },
       dont: { text: "dsRuleInputTitleDont", demo: <TitleGuideline bare /> },
     },
+    {
+      rule: "dsRuleAppFields",
+      why: "dsRuleAppFieldsWhy",
+      do: { text: "dsRuleAppFieldsDo" },
+      dont: { text: "dsRuleAppFieldsDont" },
+    },
   ],
 };
 
@@ -730,6 +736,12 @@ export const CHECKBOX_DOC: ComponentDoc = {
     {
       do: { text: "dsDocCheckboxDo2", demo: <AnswerGuideline ticked={false} /> },
       dont: { text: "dsDocCheckboxDont2", demo: <AnswerGuideline ticked /> },
+    },
+    {
+      rule: "dsRuleAppChoices",
+      why: "dsRuleAppChoicesWhy",
+      do: { text: "dsRuleAppChoicesDo" },
+      dont: { text: "dsRuleAppChoicesDont" },
     },
   ],
 };

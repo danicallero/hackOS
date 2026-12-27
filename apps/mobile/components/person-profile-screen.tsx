@@ -13,18 +13,13 @@ import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
+import { ActionButton } from "@/components/native-ui";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
-import {
-  PageRow,
-  PageSection,
-  ProminentSectionsProvider,
-  SectionTitle,
-} from "@/components/page-section";
-import { PersonAvatar } from "@/components/person-avatar";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PageSection, ProminentSectionsProvider, SectionTitle } from "@/components/page-section";
 import { ProfileCard } from "@/components/profile-card";
-import { BareAction, QuietAction } from "@/components/profile-facts";
+import { BareAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
+import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
@@ -422,37 +417,14 @@ function PersonProfile({
                   >
                     <FavouriteStar on={entry.starred} size={22} />
                   </BareAction>
-                  <PressableFeedback
-                    feedback="opacity"
-                    accessibilityRole="button"
+                  <ActionButton
+                    size="compact"
+                    icon={entry.note ? "note.text" : "square.and.pencil"}
+                    label={t("diaryNote")}
                     accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    accessibilityState={{ busy: busy === "note", disabled: busy === "note" }}
-                    disabled={busy === "note"}
+                    busy={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: space.xs,
-                      minHeight: MIN_TARGET,
-                      paddingHorizontal: 11,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={20}
-                      tintColor={colors.washSecondaryLabel}
-                    />
-                    <Text
-                      style={{
-                        ...type.subhead,
-                        color: colors.washSecondaryLabel,
-                        fontWeight: "600",
-                      }}
-                    >
-                      {t("diaryNote")}
-                    </Text>
-                  </PressableFeedback>
+                  />
                 </>
               ) : undefined
             }
@@ -460,21 +432,15 @@ function PersonProfile({
               <>
                 {(person?.enterprises ?? []).length > 0 ? (
                   <PageSection title={t("scheduleCompanies")}>
-                    {(person?.enterprises ?? []).map((company) => (
-                      <PageRow
-                        key={company.id}
-                        title={company.name}
-                        href={`/companies/${company.id}`}
-                        leading={
-                          <PersonAvatar
-                            size={MIN_TARGET}
-                            name={company.name}
-                            uri={company.logoUrl}
-                            kind="sponsor"
-                          />
-                        }
-                      />
-                    ))}
+                    <ProfileRows
+                      kind="company"
+                      items={(person?.enterprises ?? []).map((company) => ({
+                        key: String(company.id),
+                        name: company.name,
+                        uri: company.logoUrl,
+                        href: `/companies/${company.id}`,
+                      }))}
+                    />
                   </PageSection>
                 ) : null}
 
@@ -551,14 +517,16 @@ function PersonProfile({
                 }}
               >
                 {entry ? (
-                  <QuietAction
+                  <ActionButton
+                    destructive
                     label={t("diaryRemoveFromDiary")}
                     busy={busy === "remove"}
                     disabled={busy !== null}
                     onPress={() => preview || confirmRemove()}
                   />
                 ) : null}
-                <QuietAction
+                <ActionButton
+                  destructive
                   label={t("reportContent")}
                   onPress={() => preview || reportContent({ userId: person.userId }, t)}
                 />
@@ -633,7 +601,7 @@ function PersonProfile({
                 paddingBottom: Math.max(40, tabBarBottomInset + 24),
                 paddingLeft: side.left,
                 paddingRight: side.right,
-                paddingTop: insets.top + 64,
+                paddingTop: insets.top + MIN_TARGET + space.xl,
               }}
             >
               {content}

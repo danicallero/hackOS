@@ -164,9 +164,10 @@ Android and cold links float a glass back button.
 
 Company rows on person profiles also receive the negative logo and use it in dark mode.
 Sponsor tiles without a negative variant keep the positive artwork on a white ground.
-`PersonAvatar` reuses `useImageBleed` to render edge-touching logos at 84%;
-logos with built-in margin keep their full size. Vector SVGs whose edges cannot be
-measured and images still being analyzed receive the same inset. Person photos remain cropped circles.
+`Logo` (`components/company-logo.tsx`) draws every company: it reuses `useImageBleed` to render
+edge-touching logos at 84%, shows a building without artwork and keeps a hairline on its small
+tiles. Vector SVGs whose edges cannot be measured and images still being analyzed receive the same
+inset. Person photos are cropped circles (`PersonAvatar`).
 
 ## Image heroes and tint (H44, H45, H48)
 
@@ -195,8 +196,8 @@ draws the company page's `FloatingBackButton`, padding its content below the
 status bar.
 
 `lib/image-tint.ts` keeps an in-memory color per
-image URL. `PersonAvatar` calls `prefetchImageTint(uri)` for every logo and
-photo a list renders, so the tint is computed before the page opens: in-flight
+image URL. `PersonAvatar` and `Logo` call `prefetchImageTint(uri)` for every
+photo and logo a list renders, so the tint is computed before the page opens: in-flight
 work is deduplicated, at most two decodes run at once, each after interactions.
 The page's `useImageTint` reads the cache synchronously, so a prefetched hero
 is already tinted; an uncached one shows the neutral hero and fades the tint in.
@@ -207,7 +208,7 @@ logo from 74% to 62% so the circle does not cut its corners.
 
 ## Default person avatars (#934, H55)
 
-`UserAvatar`, `PersonAvatar` and the
+`PersonAvatar` and the
 native profile-avatar morph use the same transparent mascot composition and
 background as the web, selected by the person's id through
 `@hackos/shared/mascot-avatars`. The photo editor, account tab, diary, helper,

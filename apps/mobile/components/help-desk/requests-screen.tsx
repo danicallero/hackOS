@@ -5,11 +5,18 @@ import { StyleSheet, Text, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK } from "@/components/form-ink";
-import { InkTextInput } from "@/components/ink-text-input";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import {
+  EmptyState,
+  FieldInput,
+  FieldRow,
+  InfoRow,
+  ROW_SYMBOL_INSET,
+  Section,
+  Separator,
+  ToggleRow,
+} from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { OptionRow, SwitchRow } from "@/components/schedule-form-parts";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -345,28 +352,28 @@ export function NewHelpRequestScreen() {
                 />
               </Section>
               <Section>
-                <OptionRow
-                  icon="tag"
+                <InfoRow
+                  symbol="tag"
                   label={t("helpCategories")}
-                  muted={topics.length === 0}
-                  onPress={busy ? undefined : topicPicker.open}
+                  disabled={busy}
+                  onPress={topicPicker.open}
                   value={
                     topics.length ? topics.map((topic) => topic.name).join(", ") : t("helpOther")
                   }
                 />
-                <Separator inset={space.lg + 32} />
-                <OptionRow
-                  icon="flag"
+                <Separator inset={ROW_SYMBOL_INSET} />
+                <InfoRow
+                  symbol="flag"
                   label={t("helpChallenge")}
-                  muted={!challenge}
-                  onPress={busy ? undefined : challengePicker.open}
+                  disabled={busy}
+                  onPress={challengePicker.open}
                   value={challenge?.name ?? t("helpNoChallenge")}
                 />
               </Section>
               <View style={{ gap: space.sm }}>
                 <Section>
-                  <SwitchRow
-                    icon="building.2"
+                  <ToggleRow
+                    symbol="building.2"
                     label={t("helpDeskPreferSponsor")}
                     value={preferSponsor && !!challenge}
                     disabled={busy || !challenge}
@@ -407,30 +414,15 @@ function FormField({
   disabled?: boolean;
 }) {
   return (
-    <View
-      style={{
-        justifyContent: multiline ? "flex-start" : "center",
-        minHeight: multiline ? 120 : 56,
-        paddingHorizontal: space.lg,
-        paddingVertical: multiline ? space.md : 0,
-      }}
-    >
-      <InkTextInput
+    <FieldRow label={label}>
+      <FieldInput
         accessibilityLabel={label}
         editable={!disabled}
         maxLength={maxLength}
         multiline={multiline}
         onChangeText={onChange}
-        placeholder={label}
-        style={{
-          ...type.body,
-          color: BACKDROP_INK.label,
-          minHeight: 44,
-          padding: 0,
-          textAlignVertical: multiline ? "top" : "center",
-        }}
         value={value}
       />
-    </View>
+    </FieldRow>
   );
 }

@@ -14,14 +14,16 @@ jest.mock("@/theme/colors", () => ({
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
+jest.mock("@/components/company-logo", () => ({ Logo: () => null }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 jest.mock("@/components/native-form-sheet", () => ({
   NativeFormSheet: ({ content }: { content: unknown }) => content,
 }));
-jest.mock("@/components/project-ui", () => ({
-  NavRow: ({ title, onPress }: { title: string; onPress: () => void }) => {
+jest.mock("@/components/native-ui", () => ({
+  ...jest.requireActual("@/components/native-ui"),
+  InfoRow: ({ label, onPress }: { label: string; onPress: () => void }) => {
     const { Pressable } = require("react-native");
-    return <Pressable accessibilityLabel={title} onPress={onPress} />;
+    return <Pressable accessibilityLabel={label} onPress={onPress} />;
   },
 }));
 jest.mock("@/components/skeleton", () => ({ SkeletonBar: () => null, SkeletonGroup: () => null }));

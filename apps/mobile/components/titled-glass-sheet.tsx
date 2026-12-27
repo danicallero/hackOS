@@ -22,6 +22,7 @@ export function TitledGlassSheet({
   title,
   onClose,
   confirm,
+  closes,
   fullHeight = false,
   tint,
   children,
@@ -29,6 +30,8 @@ export function TitledGlassSheet({
   title: string;
   onClose: () => void;
   confirm?: SheetConfirm;
+  /** `cancel` when closing drops what was typed. */
+  closes?: "close" | "cancel";
   /** Opens to the top, with no half-height stop. */
   fullHeight?: boolean;
   /** The colour of the form that opens it. A picker opened from the sheet takes the same. */
@@ -42,6 +45,7 @@ export function TitledGlassSheet({
     <InkContext.Provider value={tint ? { ...BACKDROP_INK, sheetTint: tint } : PAGE_INK}>
       <SheetScaffold
         title={title}
+        closes={closes}
         onClose={onClose}
         footerHeight={confirm ? footerHeight : 0}
         footer={

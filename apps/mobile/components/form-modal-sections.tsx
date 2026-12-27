@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { type ComponentProps, type ReactNode, type Ref, useState } from "react";
-import { type ScrollView, Text, View, type ViewStyle } from "react-native";
+import { type ScrollView, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -12,13 +12,14 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SHEET_BAR_HEIGHT, SheetBar } from "@/components/sheet-scaffold";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, type } from "@/theme";
+import { CHEVRON_SIZE, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 export {
@@ -75,8 +76,7 @@ export function FormModalShell({
         style={{ flex: 1 }}
         contentContainerStyle={{
           ...readable.content,
-          gap: 22,
-          paddingHorizontal: 16,
+          gap: space.xxl,
           paddingBottom: Math.max(32, insets.bottom + 16),
           paddingTop: nativeHeader ? 16 : SHEET_BAR_HEIGHT,
         }}
@@ -177,7 +177,6 @@ export function FormModalTranslationsDisclosure({
   onToggle,
   onTranslate,
   translateAvailable,
-  translateButtonStyle,
   translateDisabled,
 }: {
   children: ReactNode;
@@ -185,7 +184,6 @@ export function FormModalTranslationsDisclosure({
   onToggle: () => void;
   onTranslate: () => void;
   translateAvailable: boolean;
-  translateButtonStyle?: Pick<ViewStyle, "minHeight" | "paddingHorizontal" | "paddingVertical">;
   translateDisabled: boolean;
 }) {
   const ink = useInk();
@@ -196,38 +194,14 @@ export function FormModalTranslationsDisclosure({
       <TitleLine
         trailing={
           translateAvailable ? (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("toastTranslate")}
+            <ActionButton
+              size="compact"
+              variant="quiet"
+              icon="sparkles"
+              label={t("toastTranslate")}
               disabled={translateDisabled}
               onPress={onTranslate}
-              style={{
-                alignItems: "center",
-                backgroundColor: colors.elevatedSurface,
-                borderCurve: "continuous",
-                borderRadius: radius.chip,
-                flexDirection: "row",
-                gap: 8,
-                ...translateButtonStyle,
-              }}
-            >
-              <SymbolView
-                name="sparkles"
-                tintColor={colors.interactiveText}
-                size={16}
-                accessible={false}
-              />
-              <Text
-                style={{
-                  color: colors.interactiveText,
-                  fontSize: type.subhead.fontSize,
-                  fontWeight: "600",
-                }}
-              >
-                {t("toastTranslate")}
-              </Text>
-            </PressableFeedback>
+            />
           ) : null
         }
       >
@@ -248,7 +222,7 @@ export function FormModalTranslationsDisclosure({
           <SymbolView
             name="chevron.right"
             tintColor={ink.secondaryLabel}
-            size={13}
+            size={CHEVRON_SIZE}
             weight="semibold"
             style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
           />

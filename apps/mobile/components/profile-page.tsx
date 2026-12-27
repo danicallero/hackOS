@@ -96,7 +96,7 @@ import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOcclusionRegion } from "@/theme/fold-region";
-import { motion, space, zIndex } from "@/theme/tokens";
+import { motion, space, type, zIndex } from "@/theme/tokens";
 
 /** Already read elsewhere, so screen readers skip it. */
 const DRAWN_COPY = {
@@ -1308,7 +1308,7 @@ function ProfileTitles({
             style={{
               color: colors.washSecondaryLabel,
               fontSize: PROFILE_DOCKED_STATUS_SIZE,
-              lineHeight: 16,
+              lineHeight: type.footnote.lineHeight,
               textAlign: "left",
             }}
           >
@@ -1336,7 +1336,7 @@ function ProfileTitles({
             color: ink,
             fontSize: PROFILE_TITLE_NAME_SIZE,
             fontWeight: "600",
-            lineHeight: 22,
+            lineHeight: type.headline.lineHeight,
             textAlign: "left",
           }}
         >

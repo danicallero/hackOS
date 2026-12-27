@@ -4,7 +4,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import type { SymbolName } from "@/lib/symbol-names";
 import { colors } from "@/theme/colors";
-import { type } from "@/theme/tokens";
+import { space, type } from "@/theme/tokens";
 
 export interface ScannerActionButtonProps {
   label: string;
@@ -54,7 +54,7 @@ export function ScannerActionButton({
           flexGrow: 1,
           minHeight: size === "regular" ? 48 : 56,
           paddingHorizontal: size === "compact" ? 6 : 20,
-          paddingVertical: size === "regular" ? 10 : size === "compact" ? 8 : 14,
+          paddingVertical: size === "regular" ? 10 : size === "compact" ? 8 : space.md,
           justifyContent: size === "compact" ? "flex-start" : "center",
         }}
       >

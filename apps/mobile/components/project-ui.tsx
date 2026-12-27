@@ -2,18 +2,15 @@ import { type ReactNode, useMemo } from "react";
 import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
+import { AvatarStack } from "@/components/avatar-stack";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
-import { Separator } from "@/components/native-ui";
-import { SectionTitle } from "@/components/page-section";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { QueuePlaceLine } from "@/components/queue-place";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
@@ -22,151 +19,6 @@ import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { rowShare } from "@/theme/row-share";
-
-/** Heights grow with Dynamic Type. */
-export function NavRow({
-  title,
-  lines = [],
-  value,
-  icon,
-  leading,
-  onPress,
-  chevron = true,
-  disabled = false,
-  destructive = false,
-}: {
-  title: string;
-  lines?: string[];
-  value?: string;
-  icon?: SymbolViewProps["name"];
-  leading?: ReactNode;
-  onPress: () => void;
-  chevron?: boolean;
-  disabled?: boolean;
-  destructive?: boolean;
-}) {
-  const ink = useInk();
-  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="button"
-      accessibilityLabel={[title, ...lines, value].filter(Boolean).join(", ")}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 56,
-        opacity: disabled ? 0.5 : 1,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.row,
-      }}
-    >
-      {leading ?? null}
-      {icon && !leading ? (
-        <SymbolView
-          name={icon}
-          tintColor={destructive ? ink.destructive : ink.action}
-          size={22}
-          accessible={false}
-        />
-      ) : null}
-      <View style={{ flex: 1, gap: 2 }}>
-        <View
-          style={
-            stacked
-              ? { gap: space.hair }
-              : { alignItems: "baseline", flexDirection: "row", gap: 12 }
-          }
-        >
-          {/* As Settings: the label keeps its line, a long value truncates beside it. */}
-          <Text
-            numberOfLines={value && !stacked ? 1 : undefined}
-            style={[
-              type.body,
-              { color: destructive ? ink.destructive : ink.label },
-              value && !stacked ? { flexShrink: 0 } : rowShare(!stacked),
-            ]}
-          >
-            {title}
-          </Text>
-          {value ? (
-            <Text
-              numberOfLines={stacked ? undefined : 1}
-              style={[
-                type.subhead,
-                { color: ink.secondaryLabel },
-                stacked ? null : { ...rowShare(true), textAlign: "right" },
-              ]}
-            >
-              {value}
-            </Text>
-          ) : null}
-        </View>
-        {lines.map((line) => (
-          <Text key={line} style={[type.compact, { color: ink.secondaryLabel }]}>
-            {line}
-          </Text>
-        ))}
-      </View>
-      {chevron && !destructive ? (
-        <SymbolView
-          name="chevron.right"
-          tintColor={ink.tertiaryLabel}
-          size={12}
-          weight="semibold"
-          accessible={false}
-        />
-      ) : null}
-    </PressableFeedback>
-  );
-}
-
-export function FieldRow({
-  label,
-  required,
-  hint,
-  children,
-}: {
-  label: string;
-  required?: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  const ink = useInk();
-  return (
-    <View style={{ gap: 4, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 }}>
-      <TitleLine
-        align="flex-start"
-        trailing={
-          required ? (
-            <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-              {required}
-            </Text>
-          ) : null
-        }
-      >
-        <Text
-          style={{
-            color: ink.secondaryLabel,
-            fontSize: type.footnote.fontSize,
-            fontWeight: "600",
-          }}
-        >
-          {label}
-        </Text>
-      </TitleLine>
-      {children}
-      {hint ? (
-        <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>{hint}</Text>
-      ) : null}
-    </View>
-  );
-}
 
 export function WashInk({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
@@ -343,22 +195,6 @@ export function LockedMark({ label }: { label: string }) {
   );
 }
 
-export function OpenSection({ title, children }: { title?: string; children: ReactNode }) {
-  const ink = useInk();
-  return (
-    <View style={{ gap: space.xs }}>
-      {title ? (
-        <View style={{ gap: space.xs }}>
-          <SectionTitle color={ink.secondaryLabel}>{title}</SectionTitle>
-          <Separator inset={0} />
-        </View>
-      ) : null}
-      {/* Rows pad themselves by one margin; pulling them out by it puts their text on the page margin with the title. */}
-      <View style={{ marginHorizontal: -space.lg }}>{children}</View>
-    </View>
-  );
-}
-
 export const PROJECT_TILE = 72;
 
 export function Badged({
@@ -455,7 +291,6 @@ export function ProjectThumb({
   /** H60: a winner wears its medal instead of a capsule. */
   won?: boolean;
 }) {
-  const dark = useColorScheme() === "dark";
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
   if (won) {
@@ -464,7 +299,7 @@ export function ProjectThumb({
       <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
         <GoldFrame width={size} height={size} radius={radius.control} thickness={WIN_FRAME}>
           {face === "logo" && sponsor ? (
-            <Logo profile={sponsor} dark={dark} muted={false} size={inner} flat />
+            <Logo profile={sponsor} size={inner} flat />
           ) : (
             <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
           )}
@@ -481,21 +316,7 @@ export function ProjectThumb({
   return (
     <Badged badge={badge} size={size}>
       {face === "logo" && sponsor ? (
-        <View style={{ height: size, width: size }}>
-          <Logo profile={sponsor} dark={dark} muted={false} size={size} flat />
-          <View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                borderColor: colors.separator,
-                borderCurve: "continuous",
-                borderRadius: radius.control,
-                borderWidth: StyleSheet.hairlineWidth,
-              },
-            ]}
-          />
-        </View>
+        <Logo profile={sponsor} size={size} flat />
       ) : (
         <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={size} />
       )}
@@ -684,42 +505,21 @@ export function TeamStack({
   const { t } = useLocale();
   // H18: members without a public profile have no name; the count must not hide one who has it.
   const team = [...members].sort((a, b) => Number(!a.name) - Number(!b.name));
-  const shown = team.slice(0, 4);
-  const extra = team.length - shown.length;
+  const extra = team.length - 4;
   const namesOf = (people: typeof members) =>
     people.flatMap((member) => member.name?.split(" ")[0] || []).join(", ");
-  const written = [namesOf(shown), extra > 0 ? `+${extra}` : ""].filter(Boolean).join(" ");
+  const written = [namesOf(team.slice(0, 4)), extra > 0 ? `+${extra}` : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <View
-      accessible
-      accessibilityLabel={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
-      style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
-    >
-      <View style={{ flexDirection: "row" }}>
-        {shown.map((member, index) => (
-          <View
-            key={member.userId}
-            style={{
-              borderColor: colors.background,
-              borderRadius: radius.full,
-              borderWidth: 2,
-              marginLeft: index > 0 ? -space.sm : 0,
-            }}
-          >
-            <PersonAvatar
-              userId={member.userId}
-              size={28}
-              name={member.name ?? "?"}
-              uri={member.photoUrl ?? null}
-            />
-          </View>
-        ))}
-      </View>
-      {written ? (
-        <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
-          {written}
-        </Text>
-      ) : null}
-    </View>
+    <AvatarStack
+      label={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
+      caption={written}
+      people={team.map((member) => ({
+        userId: member.userId,
+        name: member.name,
+        photoUrl: member.photoUrl ?? null,
+      }))}
+    />
   );
 }

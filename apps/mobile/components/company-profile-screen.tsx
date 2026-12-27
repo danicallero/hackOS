@@ -18,9 +18,10 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { ActionButton } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { QuietAction, RoundAction, WebsiteAction } from "@/components/profile-facts";
+import { RoundAction, WebsiteAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -285,7 +286,7 @@ export function CompanyProfileScreen() {
                 color={nameColor}
                 art={
                   <Link.AppleZoomTarget>
-                    <Logo profile={header} dark={dark} muted={uncollected} size={DETAIL_ART} />
+                    <Logo profile={header} muted={uncollected} size={DETAIL_ART} />
                   </Link.AppleZoomTarget>
                 }
                 actions={
@@ -358,8 +359,6 @@ export function CompanyProfileScreen() {
                           key: String(person.userId),
                           userId: person.userId,
                           name: person.name,
-                          firstName: person.firstName,
-                          surname: person.surname,
                           uri: person.avatarUrl,
                           href: `/people/${person.userId}`,
                         }))}
@@ -405,7 +404,8 @@ export function CompanyProfileScreen() {
                   />
 
                   {entry ? (
-                    <QuietAction
+                    <ActionButton
+                      destructive
                       label={t("diaryCompanyRemove")}
                       disabled={entryBusy}
                       onPress={removeEntry}

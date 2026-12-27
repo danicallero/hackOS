@@ -21,7 +21,7 @@ import { haptic } from "@/lib/haptics";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { useCompanyLogoTint } from "@/lib/image-tint";
-import { colors, radius, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 export interface CompanyCelebrationTarget {
   key: number;
@@ -197,7 +197,7 @@ function CompanyScene({
             washStyle,
           ]}
         />
-        <View style={{ alignItems: "center", flex: 1, gap: 28, justifyContent: "center" }}>
+        <View style={{ alignItems: "center", flex: 1, gap: space.xxl, justifyContent: "center" }}>
           <View
             style={{ alignItems: "center", height: LOGO, justifyContent: "center", width: LOGO }}
           >
@@ -207,7 +207,7 @@ function CompanyScene({
                   <PulseRing key={index} index={index} pulse={pulse} rgb={[r, g, b]} dark={dark} />
                 ))}
             <Animated.View style={logoStyle}>
-              <Logo profile={sponsor} dark={dark} muted={false} size={LOGO} />
+              <Logo profile={sponsor} size={LOGO} />
             </Animated.View>
           </View>
           <Animated.View

@@ -82,16 +82,6 @@ jest.mock("react-native-reanimated", () => {
     withTiming: (value: unknown) => value,
   };
 });
-jest.mock("react-native-svg", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    __esModule: true,
-    default: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    Circle: Native.View,
-  };
-});
 jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   __esModule: true,
   default: (props: { children: unknown }) => mockSwipeable(props),
@@ -112,6 +102,7 @@ jest.mock("@/components/native-ui", () => {
     Separator: () => ReactLib.createElement(Native.View),
   };
 });
+jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/segmented-control", () => ({ SegmentedControl: () => null }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
@@ -126,17 +117,13 @@ jest.mock("@/lib/i18n", () => {
     notificationsMessages: "Messages",
     notificationsNoUnread: "No unread notifications",
     notificationsPreferences: "Preferences",
-    notificationsPullToLoadMore: "Load more messages",
     notificationsUnreadOnly: "Unread only",
     tabNotifications: "Notifications",
   };
   return {
     useLocale: () => ({
       language: "en",
-      t: (key: string, values?: { count?: string; total?: string }) =>
-        key === "notificationsShowingLatest"
-          ? `Showing ${values?.count} of ${values?.total}`
-          : (copy[key] ?? key),
+      t: (key: string) => copy[key] ?? key,
     }),
   };
 });
