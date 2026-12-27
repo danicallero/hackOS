@@ -4,7 +4,7 @@ import { type ColorValue, type LayoutChangeEvent, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { FloatingBackButton } from "@/components/floating-back-button";
+import { FloatingBackButton, useOpenedWithNothingBelow } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -40,10 +40,8 @@ const HeadingContext = createContext<PageTitleState | null>(null);
  * without glass on a cold link, whose stack has nothing below it.
  */
 function useFloatingBack() {
-  const router = useRouter();
-  return (
-    process.env.EXPO_OS === "android" || (!isRealLiquidGlassAvailable() && !router.canGoBack())
-  );
+  const nothingBelow = useOpenedWithNothingBelow();
+  return process.env.EXPO_OS === "android" || (!isRealLiquidGlassAvailable() && nothingBelow);
 }
 
 /** H55: the bar of a detail route. It stays mounted while the page loads, fails and loads again. */

@@ -9,7 +9,7 @@ import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero
 import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
-import { FloatingBackButton } from "@/components/floating-back-button";
+import { FloatingBackButton, useOpenedWithNothingBelow } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
@@ -153,7 +153,7 @@ function PersonProfile({
   const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = usesCustomAndroidHeader || !router.canGoBack();
+  const floatingBack = useOpenedWithNothingBelow() || usesCustomAndroidHeader;
 
   // What the list that opened this page already knew (memory only, #935): the
   // header draws from it on the first frame while the rest loads.

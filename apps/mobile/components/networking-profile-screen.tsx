@@ -518,8 +518,8 @@ export default function NetworkingProfileScreen() {
                     // H55: the rows' own column, clear of the Duo's side column the wash runs under.
                     style={{
                       ...readable.content,
-                      paddingLeft: 16 + side.left,
-                      paddingRight: 16 + side.right,
+                      paddingLeft: readable.gutter + side.left,
+                      paddingRight: readable.gutter + side.right,
                     }}
                   >
                     <GlassView
