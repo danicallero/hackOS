@@ -128,7 +128,15 @@ One post is one piece of content on one channel. A delivery to three channels ma
 | `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
 | `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`. `inDoubt` says an earlier call with this key may have published |
 | `findPost({ key, providerPostId? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell |
-| `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid |
+| `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid. Only for a provider that has webhooks (`SocialWebhookReader`) |
+
+There can be several providers. `PUBLISHER_OF` in `social/index.ts` gives each network exactly one, so a post never goes out through two, and adding a provider is adding its networks there. Each is asked and cached on its own:
+
+| A provider | Effect |
+|---|---|
+| Fails | Only its networks are missing from `GET /api/campaigns/channels`, which names them in `unavailable`. Nobody is told that one of its channels is gone |
+| Is not set up | It is not a failure while another one is. Publishing on its networks answers 503 naming the variable |
+| All fail, or none is set up | 503, with the reason of the first |
 
 Left out on purpose: scheduling, editing or deleting at the provider, statistics, comments. The connector is off without its variables and answers 503 naming the missing one. Each call has a 15 s timeout, and 5 minutes to send a file. Its tests use a local fake.
 
@@ -195,7 +203,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 
 ### What is built
 
-`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), Zernio behind it (`zernio.ts`) and `GET /api/campaigns/channels`. The schedule, the worker and the webhook are in [Publication](./social-posts.md#publication). Decisions that are not in the contract:
+`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), which provider publishes on each network (`index.ts`), Zernio behind the interface (`zernio.ts`) and `GET /api/campaigns/channels`. The schedule, the worker and the webhook are in [Publication](./social-posts.md#publication). Decisions that are not in the contract:
 
 - **Step 2 of the reconciliation has less time.** It repeats the call only within 15 minutes of the post's time, not 23 hours, and after every check passes again.
 - **Webhook events are not saved.** An event only makes the next look come sooner, so its id is kept in Valkey for 15 minutes, longer than its signature is valid. If Valkey is down, a copy costs one more read.

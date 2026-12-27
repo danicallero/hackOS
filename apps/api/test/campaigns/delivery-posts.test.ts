@@ -10,7 +10,7 @@ import { zernioError } from "./fake-social-provider.js";
 import { png } from "./files.js";
 import { auditRows, createEditor, reason, whileCampaignIsLocked } from "./fixtures.js";
 import type { Headers } from "./render-fixtures.js";
-import { useFakeSocialProvider } from "./social-fixtures.js";
+import { useFakeSocialProvider, useSecondPublisher } from "./social-fixtures.js";
 
 const getApp = useTestApp();
 const fake = useFakeSocialProvider();
@@ -299,7 +299,10 @@ describe("review accounts (H54, #1420)", () => {
     await makeEveryoneReview();
     const res = await edit({ post: post() });
     expect([res.statusCode, reason(res)]).toEqual([400, "campaign_channel_unknown"]);
-    expect((await call(headers, "GET", "/channels")).json()).toEqual({ items: [] });
+    expect((await call(headers, "GET", "/channels")).json()).toEqual({
+      items: [],
+      unavailable: [],
+    });
   });
 
   it("cannot publish even with a channel already chosen and approved", async () => {
@@ -402,3 +405,33 @@ async function webpOf(width: number, height: number): Promise<Buffer> {
 }
 
 const makeEveryoneReview = () => pool.query("UPDATE users SET is_test_account = true");
+
+describe("choosing a channel of several providers (#1420)", () => {
+  const second = useSecondPublisher();
+  const fails = () => second.failNext("GET /accounts", zernioError(500, "internal_error"));
+
+  it("does not say that a channel is gone when its provider did not answer", async () => {
+    const { edit } = await withChannels();
+    fails();
+    const unknown = await edit({ post: post({ channelId: "on-x" }) });
+    expect(unknown.statusCode).toBe(503);
+    expect(reason(unknown)).toBe("social_provider_unavailable");
+    expect((await edit({ post: post() })).statusCode).toBe(200);
+  });
+
+  it("checks a post only against the provider that publishes it", async () => {
+    const { edit, headers, path } = await withChannels();
+    second.connect({ id: "on-x", platform: "twitter" });
+    const saved = await edit({ post: post({ channelId: "on-x" }) });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(await problems(headers, path)).toEqual([]);
+
+    await invalidateSharedCache("social-channels");
+    fails();
+    expect(await problems(headers, path)).toEqual([]);
+
+    second.accounts.length = 0;
+    await invalidateSharedCache("social-channels");
+    expect(await problems(headers, path)).toEqual(["channel_missing"]);
+  });
+});

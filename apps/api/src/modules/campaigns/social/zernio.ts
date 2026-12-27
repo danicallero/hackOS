@@ -14,6 +14,7 @@ import {
   SocialProviderError,
   type SocialUpload,
   type SocialWebhookEvent,
+  type SocialWebhookReader,
 } from "./provider.js";
 import { verifyStandardWebhook } from "./standard-webhook.js";
 import {
@@ -103,7 +104,9 @@ function postBody(network: CampaignNetwork, input: PublishInput) {
 }
 
 /** Zernio's API v2 behind the contract of docs/campaigns/social-provider.md (#1420). */
-export function createZernioProvider(settings: ZernioSettings): SocialProvider {
+export function createZernioProvider(
+  settings: ZernioSettings,
+): SocialProvider & SocialWebhookReader {
   const callTimeoutMs = settings.callTimeoutMs ?? CALL_TIMEOUT_MS;
 
   async function ask(

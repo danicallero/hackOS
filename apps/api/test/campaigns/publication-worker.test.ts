@@ -1,7 +1,8 @@
 import "./env.js";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
+import { PUBLISHER_OF } from "../../src/modules/campaigns/social/index.js";
 import { useTestApp } from "../helpers.js";
 import { zernioError } from "./fake-social-provider.js";
 import { auditRows, reason } from "./fixtures.js";
@@ -14,6 +15,7 @@ import {
   savedPublication,
   work,
 } from "./publication-fixtures.js";
+import { useSecondPublisher } from "./social-fixtures.js";
 
 const getApp = useTestApp();
 const world = publicationWorld(getApp);
@@ -561,5 +563,39 @@ describe("what the database refuses (#1420)", () => {
     await accepted();
     const update = pool.query(`UPDATE campaign_publications SET ${change}`);
     await expect(update).rejects.toMatchObject({ code: "55006" });
+  });
+});
+
+describe("publishing with several providers (#1420)", () => {
+  const second = useSecondPublisher();
+  beforeEach(() => {
+    second.connect({ id: "account-x", platform: "twitter", displayName: "examplehack" });
+  });
+
+  it("sends and follows a post at the one of its network, with the other off", async () => {
+    config.ZERNIO_API_KEY = undefined;
+    const { now, publication } = await requested();
+    second.failNext("POST /posts", "publish_then_cut");
+    await work();
+    expect(await now()).toMatchObject({ status: "unknown" });
+    const { key } = await savedPublication(publication.id);
+    second.settle(key, "published");
+    await makeDue();
+    await work();
+    expect(await now()).toMatchObject({ status: "published" });
+    expect(second.requests("POST /posts")).toHaveLength(1);
+    expect(fake.received).toHaveLength(0);
+  });
+
+  it("does not offer to publish where the provider of the network is off", async () => {
+    const { senderHeaders, path } = await world.ready();
+    PUBLISHER_OF.x = { ...PUBLISHER_OF.x, connect: PUBLISHER_OF.instagram.connect };
+    config.ZERNIO_API_KEY = undefined;
+    const res = await publish(senderHeaders, path);
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.details).toEqual({
+      code: "social_provider_not_configured",
+      variable: "ZERNIO_API_KEY",
+    });
   });
 });

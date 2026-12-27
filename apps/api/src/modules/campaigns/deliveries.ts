@@ -96,7 +96,7 @@ const tellsHiddenResult = ({ reason }: CampaignDeliveryProblem) => reason === "r
 export async function findDelivery(
   db: Queryable,
   { id: campaignId, deliveryId }: DeliveryParams,
-  channels: ChannelsNow,
+  channels: ChannelsNow | null,
 ): Promise<CampaignDeliveryDetail> {
   const { rows } = await db.query<DeliveryRow>(
     `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
@@ -126,7 +126,7 @@ export async function findDelivery(
 }
 
 /** Outside the transaction, and only for a post that can still go out. */
-export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
+export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow | null> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM campaign_deliveries
       WHERE event_key = current_edition() AND campaign_id = $1 AND id = $2
@@ -421,7 +421,7 @@ export async function cancelDelivery(
 export async function lockDeliveryToSend(
   client: PoolClient,
   deliveryId: number,
-  channels: ChannelsNow = null,
+  channels: ChannelsNow | null = null,
 ): Promise<CampaignDeliveryDetail> {
   const { rows } = await client.query<{ id: number; status: CampaignStatus }>(
     `SELECT c.id, c.status FROM campaigns c

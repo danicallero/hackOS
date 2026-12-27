@@ -8,6 +8,10 @@ export interface SocialProvider {
   uploadMedia(file: SocialUpload): Promise<SocialMedia>;
   publish(input: PublishInput): Promise<PublishedPost>;
   findPost(query: { key: string; providerPostId?: string | null }): Promise<FindPostResult>;
+}
+
+/** Apart, because not every provider tells what happens to a post. */
+export interface SocialWebhookReader {
   readWebhook(rawBody: Buffer, headers: IncomingHttpHeaders): SocialWebhookEvent;
 }
 

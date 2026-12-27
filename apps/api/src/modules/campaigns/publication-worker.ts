@@ -222,7 +222,7 @@ async function publish(claim: PublicationClaim): Promise<void> {
     return;
   }
   try {
-    const provider = socialProvider();
+    const provider = socialProvider(claim.network);
     const delivery = await proceed(claim, null);
     if (!delivery) return;
     // A try that never reached the provider keeps its files there.
@@ -275,7 +275,7 @@ const canSendAgain = ({ calledAt, providerPostId, ...claim }: PublicationClaim) 
 
 async function reconcile(claim: PublicationClaim): Promise<void> {
   try {
-    const provider = socialProvider();
+    const provider = socialProvider(claim.network);
     const { key, providerPostId } = claim;
     const result = await provider.findPost({ key, providerPostId });
     if (result.outcome === "found") {

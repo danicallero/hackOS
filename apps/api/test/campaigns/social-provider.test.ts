@@ -5,14 +5,13 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   PublishInput,
-  SocialProvider,
   SocialProviderError,
 } from "../../src/modules/campaigns/social/provider.js";
 import { createZernioProvider } from "../../src/modules/campaigns/social/zernio.js";
 import { FakeSocialProvider, type Fault, zernioError } from "./fake-social-provider.js";
 
 const fake = new FakeSocialProvider();
-let provider: SocialProvider;
+let provider: ReturnType<typeof createZernioProvider>;
 let logged: ReturnType<typeof vi.spyOn>;
 
 beforeAll(() => fake.start());

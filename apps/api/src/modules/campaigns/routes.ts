@@ -66,7 +66,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List the connected social channels",
         description:
-          "The Instagram, LinkedIn and X accounts the organization connected at the social provider, the same in every edition, each `connected` or `needs_reconnection`. Read at most once a minute, failures included. Review accounts get an empty list. Answers 503 `social_provider_not_configured` or `social_provider_refused`, with the environment variable to fix in `details.variable`, or `social_provider_unavailable` (#1420).",
+          "The Instagram, LinkedIn and X accounts the organization connected at the social providers, the same in every edition, each `connected` or `needs_reconnection`. Read at most once a minute, failures included. Review accounts get an empty list. A provider that fails only hides its own networks: `unavailable` names them with the reason, and is empty otherwise. When none answers, 503 `social_provider_not_configured` or `social_provider_refused`, with the environment variable to fix in `details.variable`, or `social_provider_unavailable` (#1420).",
       },
     },
     async (req) => listCampaignChannels(actorOf(req)),

@@ -120,7 +120,7 @@ interface DeliveryContent
 export async function deliveryProblems(
   db: Queryable,
   content: DeliveryContent,
-  channels: ChannelsNow,
+  channels: ChannelsNow | null,
 ): Promise<CampaignDeliveryProblem[]> {
   const { kind, items, email, campaignId, audience = null } = content;
   if (kind === "email" && Object.keys(email ?? items).length === 0) {

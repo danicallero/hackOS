@@ -3,7 +3,8 @@ import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { UnauthorizedError } from "../../runtime/errors.js";
 import { lookSoon } from "./publication-state.js";
-import { configuredProvider, socialUnavailable } from "./social/channels.js";
+import { socialUnavailable } from "./social/channels.js";
+import { zernioProvider } from "./social/index.js";
 import { SocialProviderError, type SocialWebhookEvent } from "./social/provider.js";
 
 /** Zernio cuts its events at about 125 KB. */
@@ -14,7 +15,7 @@ const REMEMBER_SECONDS = 15 * 60;
 function readEvent(req: FastifyRequest): SocialWebhookEvent {
   const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   try {
-    return configuredProvider().readWebhook(rawBody, req.headers);
+    return zernioProvider().readWebhook(rawBody, req.headers);
   } catch (error) {
     if (!(error instanceof SocialProviderError)) throw error;
     throw error.code === "provider_not_configured"

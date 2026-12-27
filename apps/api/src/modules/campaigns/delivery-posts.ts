@@ -10,8 +10,8 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { pool, type Queryable } from "../../db/pool.js";
 import { BadRequestError } from "../../runtime/errors.js";
-import type { UpdateDeliveryInput } from "./schemas.js";
-import { type ChannelsNow, listCampaignChannels } from "./social/channels.js";
+import type { DeliveryParams, UpdateDeliveryInput } from "./schemas.js";
+import { assertCanPublishOn, type ChannelsNow, findCampaignChannel } from "./social/channels.js";
 
 export const deliveryNotSocial = () =>
   new BadRequestError("Only a social delivery has a post and alternative texts", {
@@ -42,6 +42,17 @@ export async function readPost(
   return { channel: { id: channel_id, network, name: channel_name }, placement, language, text };
 }
 
+/** 503 when this deployment cannot publish where the post goes. Without a post, nothing to say. */
+export async function assertCanPublish({ id: campaignId, deliveryId }: DeliveryParams) {
+  const { rows } = await pool.query<Pick<PostRow, "network">>(
+    `SELECT p.network FROM campaign_delivery_posts p
+       JOIN campaign_deliveries d ON d.id = p.delivery_id
+      WHERE d.event_key = current_edition() AND d.campaign_id = $1 AND d.id = $2`,
+    [campaignId, deliveryId],
+  );
+  if (rows[0]) assertCanPublishOn(rows[0].network);
+}
+
 async function channelUsedIn(
   campaignId: number,
   channelId: string,
@@ -60,8 +71,7 @@ async function channelAtProvider(
   actorId: number,
   channelId: string,
 ): Promise<CampaignPost["channel"] | null> {
-  const { items } = await listCampaignChannels(actorId);
-  const found = items.find(({ id }) => id === channelId);
+  const found = await findCampaignChannel(actorId, channelId);
   return found ? { id: found.id, network: found.network, name: found.name } : null;
 }
 
@@ -107,10 +117,11 @@ export async function savePost(
 
 function channelReason(
   { channel }: CampaignPost,
-  channels: ChannelsNow,
+  channels: ChannelsNow | null,
 ): CampaignDeliveryProblem["reason"] | null {
-  if (!channels) return null;
-  const now = channels.find(({ id }) => id === channel.id);
+  const listed = channels?.get(channel.network);
+  if (!listed) return null;
+  const now = listed.find(({ id }) => id === channel.id);
   if (!now) return "channel_missing";
   return now.status === "connected" ? null : "channel_disconnected";
 }
@@ -134,7 +145,7 @@ interface SocialContent {
 export async function postProblems(
   db: Queryable,
   { campaignId, post, items }: SocialContent,
-  channels: ChannelsNow,
+  channels: ChannelsNow | null,
 ): Promise<CampaignDeliveryProblem[]> {
   if (!post) return [{ assetId: null, reason: "channel_not_chosen" }];
   const reason = (await isReviewCampaign(db, campaignId))

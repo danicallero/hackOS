@@ -5,6 +5,7 @@ import type {
 import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
 import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
 import type { EmailContentFormat, EmailContentWarning } from "@hackos/shared/email-content";
+import type { ErrorReason } from "@hackos/shared/error-reasons";
 import { LANGS, type Language } from "@hackos/shared/locale";
 
 /** #1420: the campaign contract shared by the API and the web. */
@@ -650,6 +651,16 @@ export interface CampaignChannel {
   status: "connected" | "needs_reconnection";
 }
 
+/** Why the channels of these networks are missing from the list. */
+export interface CampaignChannelFailure {
+  networks: CampaignNetwork[];
+  code: ErrorReason;
+  /** The environment variable to fix, when it is one. */
+  variable?: string;
+}
+
 export interface CampaignChannelList {
   items: CampaignChannel[];
+  /** Never all of them: when no provider answers, the request fails. */
+  unavailable: CampaignChannelFailure[];
 }
