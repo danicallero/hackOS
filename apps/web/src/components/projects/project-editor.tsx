@@ -6,6 +6,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Celebration } from "@/components/common/celebration";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
@@ -318,15 +319,18 @@ export function ProjectEditor({
         ? t("projectDetailsTitle")
         : null,
   }));
-  const deleteAction = (
-    <DeleteProjectAction
-      project={{ ...project, members }}
-      staff={staff}
-      canManage={can(CAPABILITIES.PROJECTS_EDIT)}
-      disabled={busy || draft.state === "saving"}
-    >
-      {returnAction}
-    </DeleteProjectAction>
+  const footer = (
+    <>
+      {staff && <AuditHistory kind="project" id={project.id} />}
+      <DeleteProjectAction
+        project={{ ...project, members }}
+        staff={staff}
+        canManage={can(CAPABILITIES.PROJECTS_EDIT)}
+        disabled={busy || draft.state === "saving"}
+      >
+        {returnAction}
+      </DeleteProjectAction>
+    </>
   );
   return (
     <>
@@ -635,7 +639,7 @@ export function ProjectEditor({
             onSave={() => void draft.save()}
             onSubmit={staff ? undefined : () => void submit()}
           />
-          {deleteAction}
+          {footer}
         </PageLayout>
       ) : (
         <ProjectRecord
@@ -650,7 +654,7 @@ export function ProjectEditor({
               <GithubActivity projectId={project.id} />
             ) : null
           }
-          footer={deleteAction}
+          footer={footer}
           review={
             staff && (incomplete.length > 0 || status === "draft") ? (
               <PageSection prominent title={t("projectReviewTitle")}>

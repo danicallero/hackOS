@@ -1,5 +1,9 @@
 import { act, renderHook, screen, userEvent } from "@testing-library/react-native";
 
+const mockStatusBar = jest.fn((_props: { style: string }) => null);
+jest.mock("expo-status-bar", () => ({
+  StatusBar: (props: { style: string }) => mockStatusBar(props),
+}));
 jest.mock("expo-router", () => ({ Link: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), getCurrentSessionCookie: () => "" }));
@@ -45,6 +49,8 @@ describe("contacts tutorial (#935)", () => {
   it("walks scanning, the shared profile and collecting companies with the real controls", async () => {
     const onDismiss = jest.fn();
     await renderMobile(<ContactsTutorial visible onDismiss={onDismiss} />);
+    // Its wash is dark in both appearances (H55, #2067).
+    expect(mockStatusBar).toHaveBeenLastCalledWith({ style: "light" });
     expect(screen.getByText(/If you both share your profile/)).toBeTruthy();
     expect(screen.getByText("Only people who share their profile are saved.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Scan with NFC" })).toBeTruthy();

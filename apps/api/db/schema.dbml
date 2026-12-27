@@ -659,13 +659,14 @@ Table challenge_winners {
 }
 
 Table challenges {
-  author integer [not null]
+  author integer [not null, note: 'Unused: kept for the previous release. The company is in enterprise_id.']
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   criteria text
   criteria_i18n jsonb
   description text [not null, default: `''::text`]
   description_i18n jsonb
+  enterprise_id integer [not null, note: 'H43: the company the challenge belongs to.']
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   is_test_account boolean [not null, default: `false`, note: 'Synthetic review-fixture queue marker; ordinary event operations exclude marked rows.']
@@ -2286,6 +2287,7 @@ Ref: challenge_winners.challenge_id > challenges.id
 Ref: challenge_winners.repo_id > repos.id
 Ref: challenge_winners.set_by > users.id
 Ref: challenges.author > sponsors.id
+Ref: challenges.enterprise_id > enterprises.id
 Ref: challenges.event_key > editions.event_key
 Ref: check_in_logs.event_key > editions.event_key
 Ref: check_in_logs.staff_id > users.id
