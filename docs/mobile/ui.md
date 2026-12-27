@@ -221,7 +221,15 @@ header is pulled down.
 Symbols on Android. The names live in `lib/symbol-names.ts`: one without an Android
 drawing does not compile, and `test/android-symbol-coverage.test.tsx` checks that each
 drawing exists. Android draws a symbol as text, so `patches/expo-symbols` stops it from
-growing out of its box with the system text size. For `bell.badge` and `bell.badge.fill`, where Material Symbols
+growing out of its box with the system text size.
+
+The Material Symbols fonts `expo-symbols` ships are outline only, and several outlined names are one
+glyph (`notifications` and `notifications_none`, `star` and `star_border`). A `.fill` name is drawn
+from `assets/fonts/MaterialSymbolsFilled.ttf`, so a state shown by filling a symbol reads on Android
+too; never work around it in one screen. After adding a `.fill` name, rebuild the font with
+`scripts/build-filled-symbols.py`; `test/ui/symbol-filled.test.tsx` fails until you do.
+
+For `bell.badge` and `bell.badge.fill`, where Material Symbols
 has no badge-dot equivalent (only `notifications_active` depicting ringing waves),
 it maps to `notifications_none`/`notifications` with an overlaid accent badge dot.
 This gives Android a visible unread indicator on the Schedule header bell

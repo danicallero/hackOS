@@ -63,6 +63,7 @@ import {
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { reminderSymbol } from "@/lib/symbol-names";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -329,7 +330,7 @@ export function ScheduleDetailScreen({
       return [
         {
           ...base,
-          icon: reminderOn ? "bell.fill" : "bell",
+          icon: reminderSymbol(reminderOn),
           label: t(reminderOn ? "scheduleReminderSet" : "scheduleRemindMe"),
           accessibilityLabel: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
             name: item.title,
@@ -613,7 +614,7 @@ export function ScheduleDetailScreen({
             right={[
               item &&
                 reminderOn !== null && {
-                  icon: reminderOn ? "bell.fill" : "bell",
+                  icon: reminderSymbol(reminderOn),
                   label: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
                     name: item.title,
                   }),
