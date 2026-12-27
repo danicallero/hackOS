@@ -60,7 +60,10 @@ function useCloseUnchanged() {
 const CompactContext = createContext(false);
 
 /** A list in a side column titles itself, so its rule sits level with the column beside it. */
-export const SideColumn = createContext(false);
+export const SideColumn = createContext<false | Beside>(false);
+
+/** What heads the column beside a list: a section heading, or a 36px search toolbar over a list. */
+export type Beside = "section" | "toolbar";
 
 /** docs/ui-standard.md §3 Records. */
 export function PropertyList({
@@ -81,7 +84,7 @@ export function PropertyList({
   children: ReactNode;
 }) {
   const { t } = useLocale();
-  const heading = useContext(SideColumn);
+  const beside = useContext(SideColumn);
   const [expanded, setExpanded] = useState(false);
   const [editors] = useState(() => new Set<InlineTextFormHandle>());
   const rows = Children.toArray(children).filter(Boolean);
@@ -92,8 +95,11 @@ export function PropertyList({
       // A size container cannot be a subgrid, which compact lists use to share columns.
       className={cn("min-w-0", !compact && "@container/properties", className)}
     >
-      {heading && (
-        <div data-panel-heading="" className="mb-2 border-b pb-2">
+      {beside && (
+        <div
+          data-panel-heading=""
+          className={cn("border-b", beside === "toolbar" ? "mb-1 pb-3" : "mb-2 pb-2")}
+        >
           <h2 className="flex min-h-control items-center type-section-title">
             {t("propertiesTitle")}
           </h2>

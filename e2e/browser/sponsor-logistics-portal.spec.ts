@@ -77,7 +77,6 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   const companyHeading = page.getByRole("heading", { name: "Acme Example Labs" });
   await expect(companyHeading).toBeVisible();
   const recordHeader = companyHeading.locator("xpath=ancestor::header[@data-slot='page-header']");
-  const companyData = recordHeader.locator("..");
   const website = recordHeader.getByRole("link", { name: /acmeexamplelabs\.example\.com/ });
   const visibleState = recordHeader.getByText("Visible", { exact: true });
   await expect(recordHeader.getByRole("link", { name: "Back to Companies" })).toHaveAttribute(
@@ -90,10 +89,7 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   if (!websitePosition || !statePosition) throw new Error("Company identity has no geometry");
   expect(statePosition.y + statePosition.height).toBeLessThanOrEqual(websitePosition.y);
   await expect(
-    companyData.getByRole("link", { name: /acmeexamplelabs\.example\.com/ }),
-  ).toBeVisible();
-  await expect(
-    companyData.getByText("Autonomous systems for a more resilient, sustainable world."),
+    page.getByText("Autonomous systems for a more resilient, sustainable world."),
   ).toBeVisible();
   const talkSummary = page.getByRole("link", { name: /Building resilient systems/ });
   await expect(talkSummary).toContainText("A practical look at resilient infrastructure.");

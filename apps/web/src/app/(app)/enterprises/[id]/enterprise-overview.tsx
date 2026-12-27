@@ -68,7 +68,7 @@ export function EnterpriseOverview({
     <div className="grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       {about && <div className="min-w-0 lg:col-start-1">{about}</div>}
       <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:min-w-0 lg:space-y-(--page-section-gap)">
-        <SideColumn value={true}>{properties}</SideColumn>
+        <SideColumn value="section">{properties}</SideColumn>
         <div className="min-w-0 space-y-(--page-section-gap) max-lg:order-last">
           {members}
           {tags}

@@ -911,7 +911,7 @@ function SideRecord({ titled = true }: { titled?: boolean }) {
       <PageSection prominent title={t("descriptionLabel")}>
         <p className="text-sm">{t("designSystemSampleSentence")}</p>
       </PageSection>
-      <SideColumn value={titled}>
+      <SideColumn value={titled && "section"}>
         <PropertyList title={t("propertiesTitle")} fold={false}>
           <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
         </PropertyList>

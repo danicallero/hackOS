@@ -3,7 +3,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { CountChip } from "@/components/common/count-chip";
 import { PageLayout } from "@/components/common/page-layout";
-import { SideColumn } from "@/components/common/property-list";
+import { type Beside, SideColumn } from "@/components/common/property-list";
 import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top";
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
@@ -56,6 +56,7 @@ export function RecordLayout({
   children,
   wide = false,
   backdrop,
+  beside = "section",
 }: {
   header: ReactNode;
   views?: ReactNode;
@@ -64,6 +65,8 @@ export function RecordLayout({
   children: ReactNode;
   wide?: boolean;
   backdrop?: HeroBackdropProps;
+  /** What the main column opens with, so the side column's rule meets its line. */
+  beside?: Beside;
 }) {
   const top = (
     <>
@@ -95,7 +98,7 @@ export function RecordLayout({
             heading (docs/design-web.md, side-by-side columns). */}
           {aside && (
             <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-top-offset)+1.5rem)] lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
-              <SideColumn value={true}>{aside}</SideColumn>
+              <SideColumn value={beside}>{aside}</SideColumn>
             </aside>
           )}
           <div

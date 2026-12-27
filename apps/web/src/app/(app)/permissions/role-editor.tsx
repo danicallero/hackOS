@@ -201,7 +201,7 @@ export function RoleEditor({
           {null}
         </PageSection>
       )}
-      <div className="space-y-2">
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-56 max-w-100 flex-1">
             <SearchField
@@ -328,6 +328,7 @@ export function RoleEditor({
 
   return (
     <RecordLayout
+      beside="toolbar"
       header={
         <PageHeader
           context={<BackLink href="/permissions" label={t("rolesTitle")} />}
