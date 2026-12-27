@@ -1,25 +1,16 @@
+import { ask, byId, Refusal, reasonOf } from "./ask.js";
+import { createExport } from "./export.js";
 import { drawForm, fillSelect, revealed } from "./form.js";
 import { createStage } from "./stage.js";
+import { createTimeline } from "./timeline.js";
 
 /**
  * @import { LabCatalog, LabTemplate } from "../describe.js"
- * @import { LabProblem } from "../server.js"
  * @import { Draft } from "./form.js"
  */
 
 /** Long enough to skip the middle of a word, short enough to feel immediate. */
 const TYPING_PAUSE_MS = 120;
-
-/**
- * @template {HTMLElement} Kind
- * @param {string} id
- * @param {new () => Kind} kind
- */
-function byId(id, kind) {
-  const found = document.getElementById(id);
-  if (!(found instanceof kind)) throw new Error(`No #${id}`);
-  return found;
-}
 
 const templates = byId("template", HTMLSelectElement);
 const formats = byId("format", HTMLSelectElement);
@@ -29,26 +20,6 @@ const problem = byId("problem", HTMLElement);
 const facts = byId("facts", HTMLElement);
 const safe = byId("safe", HTMLInputElement);
 const stageElement = byId("stage", HTMLElement);
-
-/** A request the lab refused, with what to show and where. */
-class Refusal extends Error {
-  /** @param {LabProblem} problem */
-  constructor({ message, parts }) {
-    super(message);
-    this.parts = parts;
-  }
-}
-
-/**
- * @param {string} path
- * @param {RequestInit} [init]
- */
-async function ask(path, init) {
-  const response = await fetch(path, init);
-  const body = await response.json();
-  if (!response.ok) throw new Refusal(body);
-  return body;
-}
 
 /** @type {LabCatalog} */
 const catalog = await ask("/api/catalog");
@@ -69,9 +40,10 @@ const formatNow = () => {
 
 const stage = createStage(stageElement, (scale) => {
   const { width, height } = formatNow();
-  const still = current ? ` · still at ${current.template.stillAtSeconds} s` : "";
-  facts.textContent = `${width} × ${height} · ${Math.round(scale * 100)}%${still}`;
+  facts.textContent = `${width} × ${height} · ${Math.round(scale * 100)}%`;
 });
+
+const timeline = createTimeline(catalog.framesPerSecond, stage.holdAt);
 
 /** @param {Blob} image */
 const upload = async (image) =>
@@ -120,39 +92,45 @@ async function sampleDraft({ fields, images }) {
 
 /** @param {unknown} error */
 function explain(error) {
-  if (error instanceof Refusal) {
-    const marked = showProblem?.(error.message, error.parts) ?? [];
-    problem.textContent = marked.length > 0 ? `Check ${marked.join(", ")}` : error.message;
-  } else {
-    problem.textContent = "The lab does not answer. Is the command still running?";
-  }
+  const marked = (error instanceof Refusal && showProblem?.(error.message, error.parts)) || [];
+  problem.textContent = marked.length > 0 ? `Check ${marked.join(", ")}` : reasonOf(error);
   stage.outdate();
 }
 
-async function preview() {
-  if (!current) return;
-  asking.abort();
-  asking = new AbortController();
-  const { signal } = asking;
+/** What the form asks for, without a format. */
+function pieceNow() {
+  if (!current) return null;
   const { template, draft } = current;
   // An empty control is a field left out: the renderer refuses "" where it expects a value.
   const filled = Object.entries(draft.fields).filter(([, value]) => value.trim());
-  const body = JSON.stringify({
+  return {
     request: {
       template: template.id,
-      format: formats.value,
       locale: locales.value,
       fields: Object.fromEntries(filled),
       confirmedPublic: revealed(template, draft).filter((fact) => draft.confirmed.has(fact)),
     },
     images: Object.fromEntries(Object.entries(draft.images).map(([name, { id }]) => [name, id])),
+  };
+}
+
+async function preview() {
+  const piece = pieceNow();
+  if (!piece) return;
+  asking.abort();
+  asking = new AbortController();
+  const { signal } = asking;
+  const body = JSON.stringify({
+    ...piece,
+    request: { ...piece.request, format: formats.value },
   });
   try {
     const { id } = await ask("/api/preview", { method: "POST", body, signal });
     if (signal.aborted) return;
     showProblem?.("", {});
     problem.textContent = "";
-    await stage.show(id, formatNow(), template.stillAtSeconds);
+    const shown = await stage.show(id, formatNow());
+    if (shown) timeline.setMoves(shown.moves);
   } catch (error) {
     if (!signal.aborted) explain(error);
   }
@@ -169,6 +147,7 @@ async function openTemplate() {
   clearTimeout(timer);
   asking.abort();
   stage.clear();
+  timeline.setMoves(null);
   current = null;
   const opening = drafts.get(template.id) ?? sampleDraft(template);
   drafts.set(template.id, opening);
@@ -177,6 +156,7 @@ async function openTemplate() {
     // Another template, or its samples again, may have been chosen meanwhile.
     if (templates.value !== template.id || drafts.get(template.id) !== opening) return;
     current = { template, draft };
+    timeline.open(template);
     showProblem = drawForm(controls, template, draft, { changed: previewSoon, pickImage });
     await preview();
   } catch (error) {
@@ -210,8 +190,13 @@ fillSelect(
 );
 fillSelect(formats, Object.keys(catalog.formats));
 fillSelect(locales, catalog.locales);
+const exporting = createExport(Object.keys(catalog.formats), pieceNow);
+exporting.follow(formats.value);
 templates.addEventListener("change", openTemplate);
-formats.addEventListener("change", preview);
+formats.addEventListener("change", () => {
+  exporting.follow(formats.value);
+  void preview();
+});
 locales.addEventListener("change", preview);
 safe.addEventListener("change", () => stageElement.classList.toggle("safe-shown", safe.checked));
 byId("form", HTMLFormElement).addEventListener("submit", (event) => event.preventDefault());
