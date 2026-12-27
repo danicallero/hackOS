@@ -121,7 +121,7 @@ describe("restore a challenge version (H74)", () => {
   it("leaves a shared queue's waiting capacity alone when restoring an old version (H46)", async () => {
     const { admin, id, first } = await seedHistory();
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title) SELECT author, 'Second' FROM challenges WHERE id = $1
+      `INSERT INTO challenges (enterprise_id, title) SELECT enterprise_id, 'Second' FROM challenges WHERE id = $1
        RETURNING id`,
       [id],
     );

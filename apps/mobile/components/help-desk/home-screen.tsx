@@ -2,7 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
-import type { FilterMenuProps } from "@/components/filter-menu";
+import type { FilterMenuProps } from "@/components/filter-menu-props";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";

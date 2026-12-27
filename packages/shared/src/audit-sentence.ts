@@ -8,7 +8,9 @@ import {
   auditChanges,
   auditData,
   auditIds,
+  auditMergeTarget,
   auditRefKind,
+  auditThings,
   isAuditEdit,
   isPrivateValue,
 } from "@hackos/shared/audit-about";
@@ -28,6 +30,20 @@ type Sentences = {
   [E in RetiredType]: Record<(typeof RETIRED_AUDIT_EVENTS)[E]["actions"][number], string>;
 };
 type ActorKind = "system" | "token" | "device" | "anonymous" | "unknown";
+/** Actions that read differently depending on what was done. */
+export const AUDIT_CASES = {
+  application_duplicate_case: { cancelled: ["proposal", "dismissal"] },
+  form_library: { curate: ["merge", "rename", "delete"] },
+  project: { invite_response: ["active", "declined"] },
+  schedule: { set_visibility: ["shown", "hidden"], set_publish_at: ["set", "cleared"] },
+} as const;
+type Cases = {
+  [E in keyof typeof AUDIT_CASES]: {
+    [A in keyof (typeof AUDIT_CASES)[E]]: (typeof AUDIT_CASES)[E][A] extends readonly string[]
+      ? Record<(typeof AUDIT_CASES)[E][A][number], string>
+      : never;
+  };
+};
 type SomeSentences = Partial<Record<string, Partial<Record<string, string>>>>;
 
 /** `locales/<language>/audit.json`. An action without its sentence does not fit this type. */
@@ -35,7 +51,8 @@ export interface AuditWords {
   said: Sentences;
   /** When whoever did it is the person it is about. */
   self: SomeSentences;
-  /** When the value the sentence quotes was not recorded. */
+  cases: Cases;
+  /** When the value or the things the sentence quotes were not recorded. */
   bare: SomeSentences;
   areas: Record<AuditArea, string>;
   /** The words that already name a slot when they come right before it. */
@@ -197,9 +214,46 @@ export function auditActorPart(row: AuditEntryFacts, words: AuditWords): AuditPa
   return { text: row.source === "system" ? words.actors.system : words.actors.unknown };
 }
 
-/** The one value a sentence quotes. */
-function quotedValue(row: AuditEntryFacts, words: AuditWords): string | null {
+/** Which of `AUDIT_CASES` an entry is, if any. */
+function auditCase(row: AuditEntryFacts): string | null {
   const after = auditData(row.after);
+  switch (row.action) {
+    case "cancelled":
+      return auditData(row.before).status === "dismissed" ? "dismissal" : "proposal";
+    case "curate": {
+      const done = [
+        after.merge ? ["merge"] : [],
+        auditIds(after.renames ?? []).map(() => "rename"),
+        auditIds(after.deleteIds ?? []).length > 0 ? ["delete"] : [],
+      ].flat();
+      return done.length === 1 ? (done[0] ?? null) : null;
+    }
+    case "invite_response":
+      return typeof after.status === "string" ? after.status : null;
+    case "set_visibility":
+      return typeof after.visibility === "string" ? after.visibility : null;
+    case "set_publish_at":
+      return after.publishAt === null ? "cleared" : "set";
+    default:
+      return null;
+  }
+}
+
+/** What the answers of a list became. */
+function curatedValue(row: AuditEntryFacts, reader: AuditReader): string | null {
+  const { name } = auditData(row.after);
+  if (typeof name === "string" && !isPrivateValue(name)) return name;
+  const target = auditMergeTarget(row);
+  return (target && reader.names[auditRefKey(target)]?.name) ?? null;
+}
+
+/** The one value a sentence quotes. */
+function quotedValue(row: AuditEntryFacts, reader: AuditReader): string | null {
+  const { words } = reader;
+  if (row.entity_type === "form_library") return curatedValue(row, reader);
+  const after = auditData(row.after);
+  if (row.action === "set_publish_at")
+    return typeof after.publishAt === "string" ? reader.date(after.publishAt) : null;
   const before = auditData(row.before);
   const value =
     row.entity_type === "invite"
@@ -219,17 +273,22 @@ function chooseTemplate(
   row: AuditEntryFacts,
   words: AuditWords,
   about: AuditAbout,
-  value: string | null,
+  quoted: Record<"value" | "things", string | null>,
 ) {
   const { entity_type: type, action } = row;
-  if (row.actor_id != null && about.person?.id === String(row.actor_id)) {
-    const self = lookUp(words.self, type, action);
-    if (self) return self;
-  }
   const said = lookUp(words.said, type, action);
-  return said?.includes("{value}") && value === null
-    ? (lookUp(words.bare, type, action) ?? said)
-    : said;
+  const own = row.actor_id != null && about.person?.id === String(row.actor_id);
+  const cases = (words.cases as Record<string, Record<string, Record<string, string>>>)[type];
+  const candidates = [
+    own ? lookUp(words.self, type, action) : undefined,
+    cases?.[action]?.[auditCase(row) ?? ""],
+    said,
+    lookUp(words.bare, type, action),
+  ];
+  const isComplete = (template: string) =>
+    (quoted.value !== null || !template.includes("{value}")) &&
+    (quoted.things !== null || !template.includes("{things}"));
+  return candidates.find((template) => template && isComplete(template)) ?? said;
 }
 
 function fill(template: string, part: (slot: string, before: string) => AuditPart): AuditPart[] {
@@ -259,11 +318,13 @@ export function auditSentence(
 ): AuditPart[] {
   const { words } = reader;
   const about = sideOf(row);
-  const value = quotedValue(row, words);
-  const template = chooseTemplate(row, words, about, value) ?? words.plain.other;
+  const value = quotedValue(row, reader);
+  const things = joinThings(row, reader);
+  const template = chooseTemplate(row, words, about, { value, things }) ?? words.plain.other;
   return fill(template, (slot, before) => {
     if (slot === "actor") return auditActorPart(row, words);
     if (slot === "value") return { text: value ?? "" };
+    if (slot === "things") return { text: things ?? "" };
     if (slot === "person" && people.length > 1) return { text: joinPeople(row, reader, people) };
     const name = slot as AuditSlot;
     return slotPart(row, reader, name, about[name], isNamed(words, name, before));
@@ -274,10 +335,32 @@ const NAMED_PEOPLE = 2;
 
 function joinPeople(row: AuditEntryFacts, reader: AuditReader, people: readonly AuditRef[]) {
   const names = people.map((ref) => slotPart(row, reader, "person", ref, false).text);
-  if (names.length <= NAMED_PEOPLE + 1) return reader.list(names);
+  return joinSome(names, names.length, reader);
+}
+
+/** "Pau", "Pau y Marta", "Pau, Marta y 3 más". */
+function joinSome(names: readonly string[], total: number, reader: AuditReader): string {
+  if (names.length === total && total <= NAMED_PEOPLE + 1) return reader.list([...names]);
+  const shown = names.slice(0, NAMED_PEOPLE);
   return reader.words.join.more
-    .replace("{names}", names.slice(0, NAMED_PEOPLE).join(", "))
-    .replace("{count}", String(names.length - NAMED_PEOPLE));
+    .replace("{names}", () => shown.join(", "))
+    .replace("{count}", String(total - shown.length));
+}
+
+/** The several things by name; null when nobody can say any of them any more. */
+function joinThings(row: AuditEntryFacts, reader: AuditReader): string | null {
+  const things = auditThings(row);
+  const found = things.map((thing) =>
+    typeof thing === "string" ? thing : (reader.names[auditRefKey(thing)]?.name ?? null),
+  );
+  if (!found.some(Boolean)) return null;
+  const { person } = reader.words.gone;
+  const names = things.flatMap((thing, index) => {
+    const name = found[index];
+    if (name) return [name];
+    return typeof thing !== "string" && thing.kind === "user" ? [person] : [];
+  });
+  return joinSome(names, things.length, reader);
 }
 
 /** The same sentence without anybody in it, to choose an action by: "Añadió a una persona al rol". */
@@ -285,7 +368,7 @@ export function auditActionLabel(entityType: string, action: string, words: Audi
   const template = lookUp(words.bare, entityType, action) ?? lookUp(words.said, entityType, action);
   if (!template) return "";
   const parts = fill(template.replace(/^\{actor\}\s*/, ""), (slot, before) => {
-    if (slot === "actor" || slot === "value") return { text: "" };
+    if (slot === "actor" || slot === "value" || slot === "things") return { text: "" };
     const name = slot as AuditSlot;
     return { text: isNamed(words, name, before) ? "" : words.one[name] };
   });
@@ -372,7 +455,19 @@ const SAID_BY_ACTION: ReadonlySet<string> = new Set([
 const PLAIN_EDIT = /(?:^|[._])(?:update|updated|profile_update)$/;
 
 const isSaid = (row: AuditFacts, change: AuditChange) =>
-  SAID_BY_ACTION.has(change.field) && !PLAIN_EDIT.test(row.action);
+  (SAID_BY_ACTION.has(change.field) && !PLAIN_EDIT.test(row.action)) || isListSaid(row, change);
+
+/** The things a sentence lists, and how many they were. */
+function isListSaid(row: AuditFacts, { field }: AuditChange): boolean {
+  const count = auditThings(row).length;
+  if (count === 0) return false;
+  return (
+    field === "updated" ||
+    field === "publishAt" ||
+    (field === "names" && count <= NAMED_PEOPLE + 1) ||
+    (field === "name" && row.entity_type === "form_library")
+  );
+}
 
 /** The rows of "what changed": none when the sentence says it all. */
 export function auditShownChanges(row: AuditFacts): AuditChange[] {

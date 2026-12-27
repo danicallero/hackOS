@@ -113,7 +113,7 @@ describe.each([
         actor_id: manager,
         entity_id: String(kept),
         action: "merged",
-        after: { mergedIds: [b, c], moved: 4 },
+        after: { names: ["Second", "Third"], mergedIds: [b, c], moved: 4 },
       },
     ]);
   });

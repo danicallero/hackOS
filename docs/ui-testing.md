@@ -57,6 +57,16 @@ deployment, set `E2E_WEB_URL`; Playwright will then skip starting Next.js:
 E2E_WEB_URL=https://web.example.test pnpm test:ui:browser
 ```
 
+The gallery spec serves its own HTTP fixture because browser routes cannot
+intercept server-rendered requests. Each CI shard points Next.js at the fixture
+on port 3100. To run it locally with a fresh Next.js server, choose free ports
+and run one browser project at a time (all projects share the fixture port).
+
+```sh
+API_URL=http://127.0.0.1:3100 E2E_GALLERY_API_PORT=3100 E2E_WEB_PORT=3101 \
+  pnpm test:ui:browser project-gallery.spec.ts --project=chromium
+```
+
 The current smoke flow deliberately exercises client-side validation, so it
 does not require a seeded account or a live API. Authenticated flows should
 use a dedicated test account and API fixture rather than production data.
