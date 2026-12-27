@@ -504,78 +504,85 @@ export default function NetworkingProfileScreen() {
                 <View
                   pointerEvents="box-none"
                   style={{
-                    ...readable.content,
                     bottom: Math.max(space.lg, insets.bottom),
-                    // H55: the rows' own column, clear of the Duo's side column the wash runs under.
                     left: 0,
-                    paddingLeft: 16 + side.left,
-                    paddingRight: 16 + side.right,
                     position: "absolute",
                     right: 0,
                     zIndex: zIndex.bandControl,
                   }}
                 >
-                  <GlassView
-                    colorScheme="dark"
-                    glassEffectStyle="regular"
+                  <View
+                    pointerEvents="box-none"
+                    testID="networking-share-column"
+                    // H55: the rows' own column, clear of the Duo's side column the wash runs under.
                     style={{
-                      alignItems: "center",
-                      borderRadius: radius.pass,
-                      flexDirection: "row",
-                      gap: space.sm,
-                      paddingHorizontal: space.lg,
-                      paddingVertical: space.sm,
+                      ...readable.content,
+                      paddingLeft: 16 + side.left,
+                      paddingRight: 16 + side.right,
                     }}
                   >
-                    <View style={FILL}>
-                      <Text
-                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                        style={{ ...type.body, color: colors.onBackdrop }}
-                      >
-                        {t("publicProfileVisible")}
-                      </Text>
-                      <PressableFeedback
-                        accessibilityRole="button"
-                        feedback="opacity"
-                        hitSlop={8}
-                        onPress={() => setExplaining(true)}
-                        style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                      >
+                    <GlassView
+                      colorScheme="dark"
+                      glassEffectStyle="regular"
+                      style={{
+                        alignItems: "center",
+                        borderRadius: radius.pass,
+                        flexDirection: "row",
+                        gap: space.sm,
+                        paddingHorizontal: space.lg,
+                        paddingVertical: space.sm,
+                      }}
+                    >
+                      <View style={FILL}>
                         <Text
                           maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                          style={{
-                            ...type.footnote,
-                            color: colors.onBackdrop,
-                            flexShrink: 1,
-                            fontWeight: "600",
-                          }}
+                          style={{ ...type.body, color: colors.onBackdrop }}
                         >
-                          {t("networkingShareMore")}
+                          {t("publicProfileVisible")}
                         </Text>
-                        <SymbolView
-                          accessible={false}
-                          name="chevron.right"
-                          size={11}
-                          tintColor={colors.onBackdrop}
-                        />
-                      </PressableFeedback>
-                    </View>
-                    {/* The switch says the same in its name. */}
-                    <Text
-                      accessibilityElementsHidden
-                      importantForAccessibility="no"
-                      maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                      style={{ ...type.footnote, color: colors.onBackdropSecondary }}
-                    >
-                      {sharingState}
-                    </Text>
-                    <AppSwitch
-                      accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
-                      value={Boolean(draft.directoryVisible)}
-                      disabled={uploading}
-                      onValueChange={changeSharing}
-                    />
-                  </GlassView>
+                        <PressableFeedback
+                          accessibilityRole="button"
+                          feedback="opacity"
+                          hitSlop={8}
+                          onPress={() => setExplaining(true)}
+                          style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+                        >
+                          <Text
+                            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                            style={{
+                              ...type.footnote,
+                              color: colors.onBackdrop,
+                              flexShrink: 1,
+                              fontWeight: "600",
+                            }}
+                          >
+                            {t("networkingShareMore")}
+                          </Text>
+                          <SymbolView
+                            accessible={false}
+                            name="chevron.right"
+                            size={11}
+                            tintColor={colors.onBackdrop}
+                          />
+                        </PressableFeedback>
+                      </View>
+                      {/* The switch says the same in its name. */}
+                      <Text
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                        style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                      >
+                        {sharingState}
+                      </Text>
+                      <AppSwitch
+                        accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
+                        value={Boolean(draft.directoryVisible)}
+                        disabled={uploading}
+                        onValueChange={changeSharing}
+                      />
+                    </GlassView>
+                  </View>
                 </View>
               ) : null}
               <WindowModal
