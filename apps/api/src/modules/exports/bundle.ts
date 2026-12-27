@@ -214,7 +214,7 @@ export async function buildExportBundle(
     ),
     db.query(
       `SELECT event_key, discord_user_id, kind, created_at FROM discord_given_roles
-        WHERE user_id = $1 AND role_id IS NOT NULL ORDER BY id`,
+        WHERE user_id = $1 AND is_confirmed ORDER BY id`,
       [subjectUserId],
     ),
   ]);

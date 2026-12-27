@@ -38,9 +38,9 @@ export async function getDiscordAccount(userId: number): Promise<DiscordAccountS
     username: account?.username ?? null,
     roles: rows
       .filter((row) => wantedOf(row, settings))
-      .map(({ kind, given, isOutside }) => ({
+      .map(({ kind, isConfirmed, isOutside }) => ({
         kind,
-        status: given ? "given" : isOutside ? "outside" : "pending",
+        status: isConfirmed ? "given" : isOutside ? "outside" : "pending",
       })),
   };
 }

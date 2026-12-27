@@ -255,7 +255,8 @@ export class FakeDiscord {
       return { status: 200, body: [] };
     }
     if (/^(PUT|DELETE) /.test(route)) {
-      return this.change(route);
+      const answer = this.change(route);
+      return fault ? "cut" : answer;
     }
     return this.read(route, query);
   }

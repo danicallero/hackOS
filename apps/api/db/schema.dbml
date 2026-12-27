@@ -854,6 +854,7 @@ Table discord_given_roles {
   event_key text [not null, default: `current_edition()`]
   guild_id text
   id integer [pk, increment, not null]
+  is_confirmed boolean [not null, default: `false`]
   is_outside boolean [not null, default: `false`]
   kind text [not null]
   leased_until "timestamp with time zone"

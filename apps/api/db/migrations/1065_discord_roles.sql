@@ -32,6 +32,9 @@ CREATE TABLE public.discord_given_roles (
   user_id integer REFERENCES public.users (id) ON DELETE SET NULL,
   guild_id text,
   role_id text,
+  -- Written before Discord is asked and confirmed after, so a role whose answer was lost is still
+  -- taken away one day.
+  is_confirmed boolean NOT NULL DEFAULT false,
   -- The person was not in the server the last time.
   is_outside boolean NOT NULL DEFAULT false,
   attempts integer NOT NULL DEFAULT 0,

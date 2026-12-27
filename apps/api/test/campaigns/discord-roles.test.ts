@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "../../src/config.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
+import { withClosedEditionWrites } from "../../src/lib/edition.js";
 import { processDiscordRoles } from "../../src/modules/campaigns/discord-roles/given.js";
 import { signState } from "../../src/modules/campaigns/discord-roles/oauth.js";
 import {
@@ -317,6 +318,24 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
   });
 
+  it("takes away a role whose answer was lost, if it stops corresponding meanwhile", async () => {
+    const userId = await createSponsor();
+    fake.failNext("PUT /guilds", "publish_then_cut");
+    expect((await link(userId)).json().roles).toEqual([{ kind: "sponsor", status: "pending" }]);
+    expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
+    await call(userId, "DELETE");
+    expect(fake.rolesOf(ALICE.id)).toEqual([]);
+    expect(await audited()).toEqual(["discord_linked", "discord_unlinked"]);
+  });
+
+  it("does not remember a role that Discord refused to give", async () => {
+    const userId = await createSponsor();
+    fake.failNext("PUT /guilds", { status: 403, body: { message: "Missing Permissions" } });
+    expect((await link(userId)).json().roles).toEqual([{ kind: "sponsor", status: "pending" }]);
+    const { rows } = await pool.query("SELECT role_id, attempts FROM discord_given_roles");
+    expect(rows).toEqual([{ role_id: null, attempts: 1 }]);
+  });
+
   it("says when they are not in the server, and gives it when they come", async () => {
     const userId = await createSponsor();
     fake.people = [];
@@ -378,6 +397,18 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     await Promise.all([processDiscordRoles(), processDiscordRoles()]);
     expect(fake.received.filter(({ route }) => route.startsWith("PUT /guilds"))).toHaveLength(1);
     expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
+  });
+
+  it("forgets a deleted account in a finished edition (H54)", async () => {
+    const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
+    const userId = await createSponsor();
+    await link(userId);
+    await pool.query("UPDATE editions SET status = 'closed', closed_at = now() WHERE is_current");
+    await withTransaction((client) =>
+      withClosedEditionWrites(client, () => scrubRelationships(client, { id: userId } as never)),
+    );
+    expect((await pool.query("SELECT 1 FROM discord_given_roles")).rowCount).toBe(0);
+    await pool.query("UPDATE editions SET status = 'active', closed_at = NULL WHERE is_current");
   });
 
   it("takes the role away from a deleted account and then forgets it (H54)", async () => {

@@ -27,6 +27,8 @@ interface GivenRow {
   discordUserId: string;
   kind: DiscordRoleKind;
   given: RoleRef | null;
+  /** False while nobody knows whether Discord did it. */
+  isConfirmed: boolean;
   isOutside: boolean;
   /** Their account is still linked, and they still are what the role says. */
   corresponds: boolean;
@@ -54,7 +56,7 @@ const CORRESPONDS = `EXISTS (
 const ROW = `d.id, d.user_id AS "userId", d.discord_user_id AS "discordUserId", d.kind,
   CASE WHEN d.role_id IS NOT NULL
        THEN jsonb_build_object('guildId', d.guild_id, 'roleId', d.role_id) END AS given,
-  d.is_outside AS "isOutside", ${CORRESPONDS} AS corresponds`;
+  d.is_confirmed AS "isConfirmed", d.is_outside AS "isOutside", ${CORRESPONDS} AS corresponds`;
 
 const isSame = (left: RoleRef | null, right: RoleRef | null) =>
   left?.guildId === right?.guildId && left?.roleId === right?.roleId;
@@ -147,23 +149,31 @@ async function lease(id: number): Promise<GivenRow | null> {
 
 /** What Discord has now, and its trace in the audit (H53) while there is an account to name. */
 const record = (
-  { id, userId, kind, given: before }: GivenRow,
-  given: RoleRef | null,
-  isOutside = false,
+  { id, userId, kind }: GivenRow,
+  { had, now, isOutside = false }: { had: boolean; now: RoleRef | null; isOutside?: boolean },
 ): Promise<void> =>
   withTransaction(async (client) => {
     await client.query(
-      `UPDATE discord_given_roles SET guild_id = $2, role_id = $3, is_outside = $4 WHERE id = $1`,
-      [id, given?.guildId ?? null, given?.roleId ?? null, isOutside],
+      `UPDATE discord_given_roles
+          SET guild_id = $2, role_id = $3::text, is_confirmed = $3::text IS NOT NULL, is_outside = $4
+        WHERE id = $1`,
+      [id, now?.guildId ?? null, now?.roleId ?? null, isOutside],
     );
-    if (userId === null || isSame(before, given)) return;
+    const has = now !== null;
+    if (userId === null || had === has) return;
     await audit(client, {
       actorId: null,
       entityType: "user",
       entityId: userId,
-      action: `discord_${kind}_role_${given ? "given" : "taken"}`,
+      action: `discord_${kind}_role_${has ? "given" : "taken"}`,
     });
   });
+
+const writeIntent = (id: number, { guildId, roleId }: RoleRef) =>
+  pool.query(
+    "UPDATE discord_given_roles SET guild_id = $2, role_id = $3, is_confirmed = false WHERE id = $1",
+    [id, guildId, roleId],
+  );
 
 async function release(id: number, isDone: boolean): Promise<void> {
   await pool.query(
@@ -176,20 +186,29 @@ async function release(id: number, isDone: boolean): Promise<void> {
   );
 }
 
+const isSettled = (row: GivenRow, wanted: RoleRef | null) =>
+  isSame(row.given, wanted) && (wanted === null || row.isConfirmed);
+
 /** One role of one account. `true` when Discord and hackOS say the same at the end. */
 async function makeEqual(row: GivenRow, giveAgain: boolean): Promise<boolean> {
   const wanted = wantedOf(row, await readDiscordSettings(pool));
   const api = createDiscordApi(discordBot());
-  const changes = !isSame(row.given, wanted);
-  if (row.given && changes) {
+  const stays = isSame(row.given, wanted);
+  if (row.given && !stays) {
     await take(api, row.given, row.discordUserId);
-    await record(row, null);
+    await record(row, { had: row.isConfirmed, now: null });
   }
-  if (!wanted || !(changes || giveAgain)) return true;
-  const isThere = await give(api, wanted, row.discordUserId);
-  const before = changes ? null : row.given;
-  await record({ ...row, given: before }, isThere ? wanted : null, !isThere);
-  return isThere;
+  if (!wanted || (isSettled(row, wanted) && !giveAgain)) return true;
+  const had = stays && row.isConfirmed;
+  if (!had) await writeIntent(row.id, wanted);
+  try {
+    const isThere = await give(api, wanted, row.discordUserId);
+    await record(row, { had, now: isThere ? wanted : null, isOutside: !isThere });
+    return isThere;
+  } catch (error) {
+    if (!had && isRefusal(error)) await record(row, { had, now: null });
+    throw error;
+  }
 }
 
 async function settle(id: number, giveAgain = false): Promise<void> {
@@ -234,7 +253,7 @@ export async function processDiscordRoles(stopping?: AbortSignal): Promise<void>
   const settings = await readDiscordSettings(pool);
   await noteWhoCorresponds(settings);
   const rows = await readGivenRoles(pool);
-  for (const row of rows.filter((one) => !isSame(one.given, wantedOf(one, settings)))) {
+  for (const row of rows.filter((one) => !isSettled(one, wantedOf(one, settings)))) {
     if (stopping?.aborted) return;
     try {
       await settle(row.id);

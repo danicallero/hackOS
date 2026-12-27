@@ -66,6 +66,7 @@ It never touches any other role.
 - **Using the command again** opens the page, which checks the roles again and gives back one that somebody took
   away by hand in Discord.
 - **Somebody who is not in the server** gets their role after they join, in an hour at most, or at once from the page.
+  Who leaves the server and comes back opens the page again.
 - **Turning a role off** gives no more. Who already has it keeps it while it corresponds to them.
 - **A finished edition** changes nothing any more: its roles stay in Discord until somebody deletes them there.
 
