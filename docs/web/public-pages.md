@@ -37,7 +37,7 @@ blocks, cards or artwork. Size carries the hierarchy, so the page never reads as
    one ghost action. Actions are the ones that work now, in this order: apply (or join the
    reserve list), the gallery once it is open to the public, the schedule. "Log in" is an
    outline button here, so it does not compete.
-2. A row of facts: countdown, dates, venue, and the deadline when one form is open.
+2. A row of facts: countdown (in days above 48 hours, `61d 08:55:37`), dates, venue, and the deadline when one form is open.
 3. `LandingSection`s, one topic each, title beside content from 1024 px: announcements;
    once the gallery is public, three projects (`LandingProjects`: published winners, or the
    first ones of the gallery until there are any) with a link to the rest; two or more open forms, or else the next four activities; the first three challenges,

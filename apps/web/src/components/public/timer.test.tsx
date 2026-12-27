@@ -6,17 +6,22 @@ vi.mock("@/hooks/use-now", () => ({ useNow: () => Date.parse("2027-02-20T12:00:0
 
 import { EventTimer } from "./timer";
 
-async function text(endsAt: string) {
+async function text(endsAt: string, fixedCells = false) {
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<EventTimer endsAt={endsAt} />));
-  const content = container.textContent;
+  await act(async () => root.render(<EventTimer endsAt={endsAt} fixedCells={fixedCells} />));
+  const content = (container.querySelector(".sr-only") ?? container).textContent;
   act(() => root.unmount());
   return content;
 }
 
-it("counts in hours through the event and in days when it is far away (H47)", async () => {
-  expect(await text("2027-02-22T00:00:00Z")).toBe("36:00:00");
-  expect(await text("2027-02-25T13:02:03Z")).toBe("5d 01:02:03");
-  expect(await text("2027-02-20T11:00:00Z")).toBe("00:00:00");
+it.each([
+  false,
+  true,
+])("counts in days only above 48 hours, fixed cells %s (H41, H47)", async (fixedCells) => {
+  expect(await text("2027-02-22T00:00:00Z", fixedCells)).toBe("36:00:00");
+  expect(await text("2027-02-22T12:00:00Z", fixedCells)).toBe("48:00:00");
+  expect(await text("2027-02-22T12:00:01Z", fixedCells)).toBe("2d 00:00:01");
+  expect(await text("2027-02-25T13:02:03Z", fixedCells)).toBe("5d 01:02:03");
+  expect(await text("2027-02-20T11:00:00Z", fixedCells)).toBe("00:00:00");
 });

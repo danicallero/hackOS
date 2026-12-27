@@ -54,7 +54,7 @@ screen cannot grant judging access.
 | `rooms` | Tells teams when to come up (H41). One block per queue. The teams that must be at each door lead, all of them named (up to four); then the one team called next, at the bottom of its queue. Who is presenting is small beside the room name, because that team is already inside. Up to 15 rooms per page, 10 in portrait or while a notice is on, paged every 15 s without splitting a shared queue. Before the judging starts it only lists rooms with a team called or inside, without the next one (`docs/queue-groups.md`) |
 | `schedule` | What is on now in one block, with how far along it is (up to three at once; with nothing running, what starts next), and the rest of the programme in the other (`agendaAt()`). Finished activities leave the screen; only another day is named |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
-| `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
+| `wifi` | Full-screen: a Wi-Fi drawing in the pen of our illustrations (`WifiArt`) whose signal fills from the dot outwards, the network name as the headline, the password on a yellow plate and the join QR, without labels |
 | `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people; named only as their public profile allows, else by GitHub username). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
@@ -223,7 +223,8 @@ default rather than disappearing, so a malformed payload never blanks a wall:
 ```
 
 `label` replaces the phase's own label for any target. `target: "auto"` defers to the shared hacking/judging phase logic in
-`components/public/timer.tsx` (the same countdown the public site runs). A
+`components/public/timer.tsx` (the same countdown the public site runs). With
+more than 48 hours left it reads in days, `61d 08:55:37`; from 48 hours down, in hours. A
 target whose date isn't configured falls back to that phase logic too. When no
 phase is left to count, the countdown block leaves the top bar on every screen
 instead of freezing on `--:--:--`.

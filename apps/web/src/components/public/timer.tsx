@@ -10,17 +10,31 @@ function remaining(target: string | null, now: number) {
   return Math.max(0, new Date(target).getTime() - now);
 }
 
-/** `withDays` keeps a countdown of weeks readable; venue screens stay in hours. */
-function formatted(ms: number | null, withDays = false) {
+const MAX_SECONDS_IN_HOURS = 48 * 3600;
+
+function formatted(ms: number | null) {
   if (ms === null) return "--:--:--";
   const seconds = Math.floor(ms / 1000);
   const totalHours = Math.floor(seconds / 3600);
-  const days = withDays && totalHours >= 100 ? Math.floor(totalHours / 24) : 0;
+  const days = seconds > MAX_SECONDS_IN_HOURS ? Math.floor(totalHours / 24) : 0;
   const minutes = Math.floor((seconds % 3600) / 60);
   const clock = [totalHours - days * 24, minutes, seconds % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
   return days ? `${days}d ${clock}` : clock;
+}
+
+function CountdownTime({
+  ms,
+  className,
+  fixedCells,
+}: {
+  ms: number | null;
+  className?: string;
+  fixedCells: boolean;
+}) {
+  const text = formatted(ms);
+  return <time className={className}>{fixedCells ? <FixedDigits text={text} /> : text}</time>;
 }
 
 export function EventTimer({
@@ -34,8 +48,9 @@ export function EventTimer({
   fixedCells?: boolean;
 }) {
   const now = useNow(1000);
-  const text = formatted(remaining(endsAt, now), !fixedCells);
-  return <time className={className}>{fixedCells ? <FixedDigits text={text} /> : text}</time>;
+  return (
+    <CountdownTime ms={remaining(endsAt, now)} className={className} fixedCells={fixedCells} />
+  );
 }
 
 type EventPhase =
@@ -126,9 +141,7 @@ export function EventPhaseDisplay({
     <>
       <p className={labelClassName}>{phase.label}</p>
       {phase.kind === "hacking-frozen" ? (
-        <time className={className}>
-          {fixedCells ? <FixedDigits text={formatted(phase.ms)} /> : formatted(phase.ms)}
-        </time>
+        <CountdownTime ms={phase.ms} className={className} fixedCells={fixedCells} />
       ) : (
         <EventTimer endsAt={phase.target} className={className} fixedCells={fixedCells} />
       )}
