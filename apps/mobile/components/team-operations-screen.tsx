@@ -27,6 +27,7 @@ import {
   StatusPill,
 } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { QueueCalledBanner } from "@/components/queue-called-banner";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SearchField } from "@/components/search-field";
@@ -42,10 +43,11 @@ import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
+import { queueStatusName, queueStatusTone } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useWaitClock } from "@/lib/use-wait-clock";
-import { radius, space, type } from "@/theme";
+import { space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -510,37 +512,7 @@ export function TeamOperationsScreen() {
 
   return (
     <TitledPage {...frame} title={teamName} gap={space.xxl}>
-      {entry.status === "called" ? (
-        <View
-          accessibilityRole="alert"
-          style={{
-            backgroundColor: colors.successSurface,
-            borderCurve: "continuous",
-            borderRadius: radius.control,
-            gap: 7,
-            padding: 14,
-          }}
-        >
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-            <SymbolView
-              name="door.left.hand.open"
-              tintColor={colors.onSuccessSurface}
-              size={22}
-              accessible={false}
-            />
-            <Text
-              style={{ ...type.body, color: colors.onSuccessSurface, flex: 1, fontWeight: "700" }}
-            >
-              {t("teamDetailAtDoor", { room: place.name })}
-            </Text>
-          </View>
-          {place.location ? (
-            <Text style={{ ...type.compact, color: colors.onSuccessSurface, paddingLeft: 30 }}>
-              {place.location}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+      {entry.status === "called" ? <QueueCalledBanner room={place} /> : null}
 
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       <Section title={t("teamDetailMembers")}>
@@ -823,36 +795,11 @@ function memberCandidateName(candidate: MemberCandidate): string {
   return [candidate.name, candidate.surname].filter(Boolean).join(" ") || candidate.email;
 }
 
-function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]): string {
-  switch (status) {
-    case "called":
-      return t("queueStatusCalled");
-    case "in_room":
-      return t("queueStatusInRoom");
-    case "presenting":
-      return t("queueStatusPresenting");
-    case "completed":
-      return t("queueStatusCompleted");
-    case "disqualified":
-      return t("queueStatusDisqualified");
-    default:
-      return t("queueStatusWaiting");
-  }
-}
-
 function historyActionLabel(row: HistoryRow, t: ReturnType<typeof useLocale>["t"]): string {
   return t("teamDetailHistoryTransition", {
-    from: queueStatusLabel(row.previous_status, t),
-    to: queueStatusLabel(row.new_status, t),
+    from: queueStatusName(row.previous_status, t),
+    to: queueStatusName(row.new_status, t),
   });
-}
-
-function statusTone(status: string): "neutral" | "accent" | "success" | "warning" | "destructive" {
-  if (status === "called") return "success";
-  if (status === "waiting") return "accent";
-  if (status === "disqualified") return "destructive";
-  if (status === "completed") return "neutral";
-  return "warning";
 }
 
 function QueueTabBar({
@@ -995,8 +942,8 @@ function QueueDetailView({
           align="flex-start"
           style={{ paddingHorizontal: 16, paddingVertical: 14 }}
           trailing={
-            <StatusPill tone={statusTone(queue.status)}>
-              {queueStatusLabel(queue.status, t)}
+            <StatusPill tone={queueStatusTone(queue.status)}>
+              {queueStatusName(queue.status, t)}
             </StatusPill>
           }
         >

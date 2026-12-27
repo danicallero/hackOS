@@ -6,19 +6,10 @@ import {
   type QueueStep,
   URGENT_STEPS,
 } from "@hackos/shared/queue-ladder";
-import { memo, type ReactNode, useEffect } from "react";
+import { memo } from "react";
 import { Text, useColorScheme, View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import { StatusPill } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { toneSurface } from "@/components/project-ui";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -29,7 +20,7 @@ import { colors, radius, space, type } from "@/theme";
 
 const LOOK: Record<
   QueueStep,
-  { symbol: SymbolViewProps["name"]; tone: StateTone; ink: keyof typeof colors }
+  { symbol: SymbolViewProps["name"]; tone: Exclude<StateTone, "gold">; ink: keyof typeof colors }
 > = {
   waiting: { symbol: "hourglass", tone: "neutral", ink: "secondaryLabel" },
   getReady: { symbol: "bell.fill", tone: "accent", ink: "accent" },
@@ -49,50 +40,13 @@ function positionType(position: number) {
   return digits === 4 ? type.title : type.title2;
 }
 
-function Breathing({ active, children }: { active: boolean; children: ReactNode }) {
-  const reduced = useReducedMotion();
-  const level = useSharedValue(1);
-  useEffect(() => {
-    if (!active || reduced) {
-      level.value = 1;
-      return;
-    }
-    level.value = withRepeat(
-      withTiming(0.35, { duration: 900, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-    return () => cancelAnimation(level);
-  }, [active, level, reduced]);
-  const style = useAnimatedStyle(() => ({ opacity: level.value }));
-  return <Animated.View style={style}>{children}</Animated.View>;
-}
-
-function StateCapsule({ step }: { step: QueueStep }) {
+function StepPill({ step }: { step: QueueStep }) {
   const { t } = useLocale();
   const look = LOOK[step];
   return (
-    <View
-      accessible={false}
-      style={{
-        alignItems: "center",
-        alignSelf: "flex-start",
-        backgroundColor: toneSurface(look.tone).background,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
-        flexDirection: "row",
-        gap: space.xs,
-        paddingHorizontal: space.md,
-        paddingVertical: space.xxs,
-      }}
-    >
-      <Breathing active={URGENT_STEPS.includes(step)}>
-        <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
-      </Breathing>
-      <Text numberOfLines={1} style={[type.footnote, { color: colors.label, fontWeight: "600" }]}>
-        {t(QUEUE_STEP_NAME[step])}
-      </Text>
-    </View>
+    <StatusPill icon={look.symbol} pulse={URGENT_STEPS.includes(step)} tone={look.tone}>
+      {t(QUEUE_STEP_NAME[step])}
+    </StatusPill>
   );
 }
 
@@ -192,7 +146,7 @@ export const QueueRow = memo(function QueueRow({
           padding: space.lg,
         }}
       >
-        <TitleLine align="flex-start" gap={space.md} trailing={<StateCapsule step={step} />}>
+        <TitleLine align="flex-start" gap={space.md} trailing={<StepPill step={step} />}>
           <View style={{ gap: space.hair }}>
             {item.room ? (
               <>
@@ -289,7 +243,7 @@ export const QueueRow = memo(function QueueRow({
         <TitleLine
           align="flex-start"
           gap={space.md}
-          trailing={done ? null : <StateCapsule step={step} />}
+          trailing={done ? null : <StepPill step={step} />}
         >
           <View style={{ gap: space.hair }}>
             <Text

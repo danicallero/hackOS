@@ -145,13 +145,24 @@ const QUEUE_STATUS_KEY: Record<string, MessageKey> = {
   disqualified: "queueStatusDisqualified",
 };
 
-const QUEUE_STATUS_TONE: Record<string, StateTone> = {
+type QueueStatusTone = Exclude<StateTone, "gold">;
+
+const QUEUE_STATUS_TONE: Record<string, QueueStatusTone> = {
   called: "warning",
   in_room: "accent",
   presenting: "accent",
   completed: "success",
   disqualified: "destructive",
 };
+
+/** H29, H38: one name and one colour per queue stage, for teams and staff, as in the web panel. */
+export function queueStatusName(status: string, t: (key: MessageKey) => string) {
+  return t(QUEUE_STATUS_KEY[status] ?? "queueStatusWaiting");
+}
+
+export function queueStatusTone(status: string): QueueStatusTone {
+  return QUEUE_STATUS_TONE[status] ?? "neutral";
+}
 
 export function queueStatusOf(
   entry: QueueWait & {
@@ -167,13 +178,13 @@ export function queueStatusOf(
       ? t("queuePosition", { n: String(entry.position) })
       : entry.status === "presenting" || entry.status === "in_room"
         ? t("queueBeInRoom")
-        : t(QUEUE_STATUS_KEY[entry.status] ?? "queueStatusWaiting");
+        : queueStatusName(entry.status, t);
   const eta = entry.status === "waiting" ? formatEta(entry, at, t) : null;
   // Where to be: the room of a called or presenting team, by name only. Silent when unknown.
   const place = entry.status !== "waiting" && entry.room ? entry.room.name : null;
   return {
     label: [status, place, eta].filter(Boolean).join(", "),
-    tone: QUEUE_STATUS_TONE[entry.status] ?? ("neutral" as StateTone),
+    tone: queueStatusTone(entry.status),
   };
 }
 
@@ -201,7 +212,7 @@ export function queuePlaceOf(
   at: WaitClock,
   t: (key: MessageKey, vars?: Record<string, string>) => string,
 ): QueuePlace {
-  const tone = QUEUE_STATUS_TONE[entry.status] ?? "neutral";
+  const tone = queueStatusTone(entry.status);
   const status = queueStatusOf({ ...entry, room: null }, at, t).label;
   if (entry.status === "waiting") {
     const position = entry.position ?? null;
@@ -210,7 +221,7 @@ export function queuePlaceOf(
       tone,
       position,
       next: position === 1,
-      short: position === null ? t("queueStatusWaiting") : String(position),
+      short: position === null ? queueStatusName("waiting", t) : String(position),
       eta: position === null ? null : formatEtaMinutes(entry, at, t),
       etaAtTime: position === null ? null : formatEta(entry, at, t),
     };

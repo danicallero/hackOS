@@ -132,6 +132,11 @@ function PausedAsWarning() {
   return <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>;
 }
 
+function CalledAsSuccess() {
+  const { t } = useLocale();
+  return <StatusBadge tone="success">{t("queueStatusCalled")}</StatusBadge>;
+}
+
 function BadgePreview() {
   const { t } = useLocale();
   return (
@@ -297,6 +302,12 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       why: "dsRuleStatusChosenWhy",
       do: { text: "dsRuleStatusChosenDo", demo: <RoomStatus status="paused" /> },
       dont: { text: "dsRuleStatusChosenDont", demo: <PausedAsWarning /> },
+    },
+    {
+      rule: "dsRuleQueueStage",
+      why: "dsRuleQueueStageWhy",
+      do: { text: "dsRuleQueueStageDo", demo: <QueueStatusBadge status="called" /> },
+      dont: { text: "dsRuleQueueStageDont", demo: <CalledAsSuccess /> },
     },
     {
       rule: "dsDocStatusBadgeRulePlace",

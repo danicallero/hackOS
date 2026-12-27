@@ -25,6 +25,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
+import { Breathing } from "@/components/breathing";
 import { EmptyArt } from "@/components/empty-art";
 import { type Ink, switchOffTrack, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
@@ -558,11 +559,14 @@ export function StatusPill({
   children,
   tone = "neutral",
   icon,
+  pulse = false,
   style,
 }: {
   children: ReactNode;
   tone?: "neutral" | "accent" | "success" | "warning" | "destructive";
   icon?: SymbolViewProps["name"];
+  /** The icon breathes: only for a state that asks the reader to move now. */
+  pulse?: boolean;
   /**
    * `alignSelf` defaults to "flex-start" so the pill doesn't stretch in a parent that stretches its
    * children. Pass "center" inside an `alignItems: "center"` row, or the pill drifts to the top.
@@ -597,10 +601,11 @@ export function StatusPill({
       ]}
     >
       {icon ? (
-        <SymbolView name={icon} tintColor={palette.foreground} size={12} accessible={false} />
+        <Breathing active={pulse}>
+          <SymbolView name={icon} tintColor={palette.foreground} size={12} accessible={false} />
+        </Breathing>
       ) : null}
       <Text
-        selectable
         style={{ color: palette.foreground, fontSize: type.caption.fontSize, fontWeight: "700" }}
       >
         {children}

@@ -7,6 +7,7 @@ import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { QueueCalledBanner } from "@/components/queue-called-banner";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -18,6 +19,7 @@ import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { queueStatusName, queueStatusTone } from "@/lib/projects";
 import {
   findQueueEntries,
   type QueueEntry,
@@ -346,31 +348,6 @@ export function QueueOperationsScreen() {
   );
 }
 
-function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]): string {
-  switch (status) {
-    case "called":
-      return t("queueStatusCalled");
-    case "in_room":
-      return t("queueStatusInRoom");
-    case "presenting":
-      return t("queueStatusPresenting");
-    case "completed":
-      return t("queueStatusCompleted");
-    case "disqualified":
-      return t("queueStatusDisqualified");
-    default:
-      return t("queueStatusWaiting");
-  }
-}
-
-function statusTone(status: string): "neutral" | "accent" | "success" | "warning" | "destructive" {
-  if (status === "called") return "success";
-  if (status === "waiting") return "accent";
-  if (status === "disqualified") return "destructive";
-  if (status === "completed") return "neutral";
-  return "warning";
-}
-
 function SearchResultCount({ count }: { count: number }) {
   const { t } = useLocale();
   return (
@@ -423,9 +400,11 @@ const TeamQueueCard = memo(function TeamQueueCard({
         align="flex-start"
         gap={10}
         trailing={
-          <StatusPill tone={statusTone(entry.status)}>
-            {queueStatusLabel(entry.status, t)}
-          </StatusPill>
+          calledRoom ? null : (
+            <StatusPill tone={queueStatusTone(entry.status)}>
+              {queueStatusName(entry.status, t)}
+            </StatusPill>
+          )
         }
       >
         <View style={{ gap: 3 }}>
@@ -443,30 +422,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
       </TitleLine>
 
       {calledRoom ? (
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.successSurface,
-            borderCurve: "continuous",
-            borderRadius: radius.control,
-            flexDirection: "row",
-            gap: 8,
-            padding: 12,
-          }}
-        >
-          <SymbolView
-            name="door.left.hand.open"
-            tintColor={colors.onSuccessSurface}
-            size={19}
-            accessible={false}
-          />
-          <Text
-            style={{ ...type.subhead, color: colors.onSuccessSurface, flex: 1, fontWeight: "700" }}
-          >
-            {calledRoom.name}
-            {calledRoom.location ? `, ${calledRoom.location}` : ""}
-          </Text>
-        </View>
+        <QueueCalledBanner room={calledRoom} />
       ) : (
         <>
           {entry.position != null ? (
@@ -623,28 +579,10 @@ const RoomCard = memo(function RoomCard({
             style={{ alignItems: "flex-start", flexDirection: "row", flexWrap: "wrap", gap: 10 }}
           >
             {roomJustCalled ? (
-              <View
-                accessibilityLiveRegion="polite"
-                style={{
-                  alignItems: "center",
-                  backgroundColor: colors.accentSurface,
-                  borderCurve: "continuous",
-                  borderRadius: radius.full,
-                  flexDirection: "row",
-                  gap: 4,
-                  paddingHorizontal: 9,
-                  paddingVertical: 5,
-                }}
-              >
-                <SymbolView
-                  name="bell.badge.fill"
-                  tintColor={colors.onAccentSurface}
-                  size={12}
-                  accessible={false}
-                />
-                <Text style={{ ...type.caption, color: colors.onAccentSurface, fontWeight: "700" }}>
+              <View accessibilityLiveRegion="polite">
+                <StatusPill icon="bell.badge.fill" tone="accent">
                   {t("queueOpsJustCalled")}
-                </Text>
+                </StatusPill>
               </View>
             ) : null}
             <StatusPill
