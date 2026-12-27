@@ -98,11 +98,12 @@ function ReviewAccounts() {
   }
 
   const available = (account: FixtureStatusAccount) => account.active && account.email !== null;
-  const availability = (account: FixtureStatusAccount) => (
-    <StatusBadge tone={available(account) ? "success" : "neutral"}>
-      {available(account) ? t("reviewFixturesAvailable") : t("reviewFixturesUnavailable")}
-    </StatusBadge>
-  );
+  const availability = (account: FixtureStatusAccount) =>
+    available(account) ? (
+      <span className="text-sm">{t("reviewFixturesAvailable")}</span>
+    ) : (
+      <StatusBadge>{t("reviewFixturesUnavailable")}</StatusBadge>
+    );
   const lastSignIn = (account: FixtureStatusAccount) =>
     account.lastAuthenticatedAt
       ? formatEventDate(account.lastAuthenticatedAt, language, "dateTime")

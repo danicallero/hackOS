@@ -169,7 +169,7 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string", "dsPropAlertModalTitle"),
-    requiredProp("description", "string", "dsPropAlertModalDescription"),
+    prop("description", "string", "dsPropAlertModalDescription"),
     requiredProp("cancelLabel", "string", "dsPropAlertModalCancelLabel"),
     requiredProp("confirmLabel", "string", "dsPropAlertModalConfirmLabel"),
     requiredProp("onConfirm", "() => void", "dsPropAlertModalOnconfirm"),

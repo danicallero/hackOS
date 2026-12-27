@@ -285,7 +285,6 @@ export default function SyncQueueScreen() {
           art="inbox"
           fill={errors.length === 0}
           title={t("scannerNoQueue")}
-          description={t("scannerNoQueueDescription")}
         />
       )}
 

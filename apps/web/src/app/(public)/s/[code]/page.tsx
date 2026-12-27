@@ -62,12 +62,7 @@ export default function CompanyTagPage() {
         (status === "authenticated" && (state.status === "collecting" || redirecting)) ? (
           <AuthLoading label={t("companyTagCollecting")} />
         ) : status === "unauthenticated" ? (
-          <AuthCard
-            title={t("companyTagSignInTitle")}
-            description={t("companyTagSignInBody")}
-            contentClassName="flex flex-col gap-3"
-            footer={<p className="text-muted-foreground px-6 text-sm">{t("companyTagAppHint")}</p>}
-          >
+          <AuthCard title={t("companyTagSignInTitle")} contentClassName="flex flex-col gap-3">
             <LinkButton className="w-full" href={withReturnPath("/login", path)}>
               {t("signIn")}
             </LinkButton>

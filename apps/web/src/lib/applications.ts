@@ -252,12 +252,12 @@ export function windowState(
   form: ApplicationForm,
   t: Translate,
   now = new Date(),
-): { label: string; tone: Tone } {
+): { label: string; tone: Tone; exception: boolean } {
   if (form.open_at && new Date(form.open_at) > now)
-    return { label: t("dataStatusScheduled"), tone: "info" };
+    return { label: t("dataStatusScheduled"), tone: "info", exception: true };
   if (form.close_at && new Date(form.close_at) <= now)
-    return { label: t("windowClosed"), tone: "neutral" };
+    return { label: t("windowClosed"), tone: "neutral", exception: false };
   // H11: an open form in waitlist mode holds no places.
-  if (form.waitlist_enabled) return { label: t("windowWaitlist"), tone: "info" };
-  return { label: t("windowOpen"), tone: "success" };
+  if (form.waitlist_enabled) return { label: t("windowWaitlist"), tone: "info", exception: true };
+  return { label: t("windowOpen"), tone: "success", exception: false };
 }

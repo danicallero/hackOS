@@ -21,6 +21,7 @@ import { SortableArea } from "@/components/common/sortable-area";
 import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Hint } from "@/components/ui/hint";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
@@ -517,7 +517,12 @@ function Setting({
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
       <Label htmlFor={id}>{label}</Label>
     </div>
   );

@@ -23,11 +23,9 @@ import { IconButton } from "@/components/ui/icon-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { HoverHint } from "@/components/ui/tooltip";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
-import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   audienceSummary,
@@ -46,7 +44,6 @@ import {
   MAX_INLINE_ROLLED_HOURS,
   ownerNames,
   SPONSORSHIP_LABEL_KEYS,
-  SPONSORSHIP_TONES,
   scheduleDuration,
   scheduleStatus,
   scheduleTimeOfDay,
@@ -90,19 +87,15 @@ export function ActivityRow({
 
   type Patch = Parameters<typeof logisticsApi.updateSchedule>[1];
 
-  async function save(patch: Patch, errorTitle: string): Promise<boolean> {
-    try {
-      onUpdate(await logisticsApi.updateSchedule(item.id, patch));
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), errorTitle);
-      return false;
-    }
+  /** A failure is shown by the cell that asked. */
+  async function save(patch: Patch): Promise<boolean> {
+    onUpdate(await logisticsApi.updateSchedule(item.id, patch));
+    return true;
   }
 
   /** Undo sends back only the fields this edit changed, as they were. */
-  async function saveWithUndo(patch: Patch, before: Patch, errorTitle: string) {
-    if (!(await save(patch, errorTitle))) return false;
+  async function saveWithUndo(patch: Patch, before: Patch) {
+    await save(patch);
     return {
       undo: async () => onUpdate(await logisticsApi.updateSchedule(item.id, before)),
     };
@@ -125,7 +118,6 @@ export function ActivityRow({
         ...(next.startsAt !== item.startsAt && { startsAt: item.startsAt }),
         ...(next.endsAt !== item.endsAt && { endsAt: item.endsAt }),
       },
-      t("toastActivityTime"),
     );
   }
 
@@ -133,30 +125,27 @@ export function ActivityRow({
     saveWithUndo(
       { location: next || null },
       item.locationI18n ? { locationI18n: item.locationI18n } : { location: item.location },
-      t("toastActivityLocation"),
     );
 
   const saveNotes = (next: string) =>
-    saveWithUndo({ notes: next || null }, { notes: item.notes ?? null }, t("saveNotes"));
+    saveWithUndo({ notes: next || null }, { notes: item.notes ?? null });
 
   const savePublishAt = (next: string | null) =>
-    saveWithUndo({ publishAt: next }, { publishAt: item.publishAt }, t("toastPublishSchedule"));
+    saveWithUndo({ publishAt: next }, { publishAt: item.publishAt });
 
   async function saveType(next: string | null): Promise<boolean> {
     if (next === (item.type ?? null)) return true;
-    return save({ type: next }, t("toastActivityType"));
+    return save({ type: next });
   }
 
   async function saveVisibility(next: "shown" | "hidden"): Promise<boolean> {
     if (next === (item.visibility ?? "hidden")) return true;
-    return save({ visibility: next }, t("toastActivityVisibility"));
+    return save({ visibility: next });
   }
 
-  const saveAudiences = (next: ScheduleAudience[]) =>
-    save({ audiences: next }, t("toastActivityAudience"));
-  const saveScannable = (next: boolean) => save({ requiresScan: next }, t("toastActivityScanning"));
-  const saveLiveActivity = (next: boolean) =>
-    save({ liveActivityAudience: next }, t("toastActivityLiveActivity"));
+  const saveAudiences = (next: ScheduleAudience[]) => save({ audiences: next });
+  const saveScannable = (next: boolean) => save({ requiresScan: next });
+  const saveLiveActivity = (next: boolean) => save({ liveActivityAudience: next });
 
   const status = scheduleStatus(item);
   const sponsorship = sponsorshipStates(item);
@@ -266,7 +255,6 @@ export function ActivityRow({
           <EditableScannableCell
             checked={item.liveActivityAudience === true}
             fieldLabel={t("scheduleLiveActivityColumn")}
-            errorTitle={t("toastActivityLiveActivity")}
             onSave={saveLiveActivity}
           />
         ) : item.liveActivityAudience ? (
@@ -315,13 +303,19 @@ export function ActivityRow({
             <ScheduleLinks item={links} className="mt-1" />
             {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                {sponsorship.map((state) => (
-                  <StatusBadge key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
-                    <span className="truncate">
-                      {state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state])}
+                {sponsorship.map((state) => {
+                  const label =
+                    state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state]);
+                  return state === "free" || state === "noActivity" ? (
+                    <StatusBadge key={state} tone="warning" className="max-w-full">
+                      <span className="truncate">{label}</span>
+                    </StatusBadge>
+                  ) : (
+                    <span key={state} className="max-w-full truncate text-sm">
+                      {label}
                     </span>
-                  </StatusBadge>
-                ))}
+                  );
+                })}
               </span>
             )}
           </PlainButton>

@@ -64,11 +64,7 @@ export default function ResetPasswordScreen() {
   if (updated) {
     return (
       <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
-        <AuthHeader
-          align="leading"
-          title={t("passwordUpdatedTitle")}
-          description={t("passwordUpdated")}
-        />
+        <AuthHeader align="leading" title={t("passwordUpdatedTitle")} />
         <ActionButton variant="filled" label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );

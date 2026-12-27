@@ -26,6 +26,7 @@ const measured = { header: 0, viewport: 0 };
 export interface PersonIdentity {
   name: string;
   email?: string | null;
+  role?: string | null;
   photoUrl?: string | null;
 }
 
@@ -206,6 +207,14 @@ export function PersonHeroPage({
                     style={{ ...type.callout, color: headerColor, textAlign: "center" }}
                   >
                     {identity.email}
+                  </Text>
+                ) : null}
+                {identity.role ? (
+                  <Text
+                    selectable
+                    style={{ ...type.subhead, color: headerColor, textAlign: "center" }}
+                  >
+                    {identity.role}
                   </Text>
                 ) : null}
               </View>

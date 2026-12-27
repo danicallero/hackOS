@@ -83,7 +83,10 @@ test("propagates an external judging transition without a page reload", async ({
   const room = page.getByRole("region", { name: "Room Alpha" });
   await expect(room).toContainText("Deterministic Team");
 
-  await expect(room.getByRole("heading", { name: "Queue 1" })).toBeVisible();
+  // The teams of a lane are on screen, so its heading carries no count.
+  const lane = (name: string) =>
+    room.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  await expect(lane("Next in queue").last()).toContainText("Deterministic Team");
   status = "called";
   await expect
     .poll(() =>
@@ -97,9 +100,8 @@ test("propagates an external judging transition without a page reload", async ({
     )
     .toBeGreaterThan(0);
 
-  await expect(room).toContainText("Deterministic Team");
-  await expect(room.getByRole("heading", { name: "At the door 1" })).toBeVisible();
-  await expect(room.getByRole("heading", { name: "Queue 0" })).toBeVisible();
+  await expect(lane("At the door").last()).toContainText("Deterministic Team");
+  await expect(lane("Next in queue").last()).not.toContainText("Deterministic Team");
   await expect(room.getByRole("button", { name: "More actions" })).toBeVisible();
   expect(await page.evaluate(() => performance.getEntriesByType("navigation").length)).toBe(1);
 });

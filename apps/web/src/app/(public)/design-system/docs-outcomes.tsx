@@ -88,7 +88,6 @@ const CELEBRATIONS = {
     art: "ship",
     trigger: "submitApplication",
     title: "applicationSubmittedTitle",
-    description: "applicationSubmittedShore",
   },
 } as const satisfies Record<
   string,

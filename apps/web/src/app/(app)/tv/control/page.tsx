@@ -51,15 +51,15 @@ import { LiveSettings } from "./live-settings";
 
 function buildModes(
   t: ReturnType<typeof useLocale>["t"],
-): Array<{ value: TvControlMode; label: string; detail?: string }> {
+): Array<{ value: TvControlMode; label: string }> {
   return [
     { value: "live", label: t("modeLive") },
     { value: "rooms", label: t("modeRooms") },
     { value: "schedule", label: t("schedule") },
     { value: "sponsors", label: t("sponsors") },
     { value: "wifi", label: t("modeWifi") },
-    { value: "github", label: t("modeGithub"), detail: t("modeGithubDetail") },
-    { value: "connections", label: t("modeConnections"), detail: t("modeConnectionsDetail") },
+    { value: "github", label: t("modeGithub") },
+    { value: "connections", label: t("modeConnections") },
   ];
 }
 
@@ -124,7 +124,9 @@ export default function TvControlPage() {
     try {
       const venue = await setTvLanguage(next);
       setTvLanguageState(venue.language);
-      toast.success(t("tvLanguageUpdated"), { compactTitle: t("toastTvLanguage") });
+      toast.success(t("tvLanguageUpdated"), {
+        compactTitle: t("toastTvLanguage"),
+      });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUpdateTvLanguage")), t("toastTvLanguage"));
     } finally {
@@ -138,7 +140,9 @@ export default function TvControlPage() {
     try {
       const next = await setTvMode(mode, payload);
       setCurrent(next);
-      toast.success(t("tvDisplaysUpdated"), { compactTitle: t("toastTvContent") });
+      toast.success(t("tvDisplaysUpdated"), {
+        compactTitle: t("toastTvContent"),
+      });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUpdateTvDisplays")), t("toastTvContent"));
     } finally {
@@ -231,12 +235,7 @@ export default function TvControlPage() {
                 variant="list"
               >
                 {MODES.map((item) => (
-                  <RadioOption
-                    key={item.value}
-                    value={item.value}
-                    label={item.label}
-                    description={item.detail}
-                  />
+                  <RadioOption key={item.value} value={item.value} label={item.label} />
                 ))}
               </RadioGroup>
             </LaneSection>

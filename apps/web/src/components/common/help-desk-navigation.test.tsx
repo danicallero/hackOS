@@ -9,6 +9,7 @@ import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 const env = vi.hoisted(() => ({
   caps: [] as string[],
   eligible: true,
+  available: true,
   path: "/help-desk",
   search: "tab=claims",
 }));
@@ -43,7 +44,7 @@ vi.mock("@/components/help-desk/shared", () => ({
   useHelpdesk: () => ({
     data: {
       helpers: [
-        { availableNow: true, scheduledNow: false },
+        { availableNow: env.available, scheduledNow: false },
         { availableNow: false, scheduledNow: true },
       ],
     },
@@ -58,6 +59,7 @@ beforeEach(() => {
       CAPABILITIES.HELPDESK_COVERAGE,
     ],
     eligible: true,
+    available: true,
     path: "/help-desk",
     search: "tab=claims",
   });
@@ -80,15 +82,20 @@ it("shows helping, own requests and the team as one row of views (H63-H66)", asy
   );
   // The legacy `claims` alias still opens the helping view.
   expect(current()).toBe("helpDeskHelpView");
-  expect(
-    getByRole(container, "link", { name: "helpDeskHelpers helpDeskAvailableCount 1" }).getAttribute(
-      "href",
-    ),
-  ).toBe("/help-desk/helpers");
+  expect(getByRole(container, "link", { name: "helpDeskHelpers" }).getAttribute("href")).toBe(
+    "/help-desk/helpers",
+  );
   env.path = "/help-desk/helpers";
   env.search = "";
   await act(async () => root.render(<HelpDeskSectionHeader />));
   expect(current()).toContain("helpDeskHelpers");
+});
+it("counts helpers on their view only when none is available (H65)", async () => {
+  env.available = false;
+  await act(async () => root.render(<HelpDeskSectionHeader />));
+  expect(
+    getByRole(container, "link", { name: "helpDeskHelpers helpDeskAvailableCount 0" }),
+  ).toBeTruthy();
 });
 it("names the only request view plainly for someone who cannot help (H64)", async () => {
   env.caps = [CAPABILITIES.HELPDESK_REQUEST];

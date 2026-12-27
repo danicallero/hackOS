@@ -165,7 +165,7 @@ export function StateMark({
 }
 
 /** Android has no translucency over the wash, so it takes the opaque surface. */
-export function LockedMark({ label, showLock = true }: { label: string; showLock?: boolean }) {
+export function LockedMark({ label }: { label: string }) {
   return (
     <View
       style={{
@@ -182,14 +182,12 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
         paddingVertical: space.xxs,
       }}
     >
-      {showLock ? (
-        <SymbolView
-          name="lock.fill"
-          size={12}
-          tintColor={colors.washSecondaryLabel}
-          accessible={false}
-        />
-      ) : null}
+      <SymbolView
+        name="lock.fill"
+        size={12}
+        tintColor={colors.washSecondaryLabel}
+        accessible={false}
+      />
       <Text numberOfLines={1} style={[type.footnote, { color: colors.washSecondaryLabel }]}>
         {label}
       </Text>

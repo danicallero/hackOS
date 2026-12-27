@@ -142,9 +142,7 @@ export function PendingRemovalScreen({
       <AuthHeader
         art="goodbye"
         title={t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
-        description={t(
-          processing ? "accountRemovalProcessingDescription" : "accountRemovalPendingDescription",
-        )}
+        description={processing ? undefined : t("accountRemovalPendingDescription")}
       />
       <View style={{ gap: space.md }}>
         <AuthAlert

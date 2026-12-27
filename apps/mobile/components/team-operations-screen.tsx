@@ -17,12 +17,12 @@ import {
   ROW_SYMBOL_INSET,
   Section,
   Separator,
-  StatusPill,
 } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PickRow } from "@/components/pick-row";
 import { ProfileRow } from "@/components/profile-rows";
 import { QueueCalledBanner } from "@/components/queue-called-banner";
+import { QueueStatus } from "@/components/queue-status";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SearchField } from "@/components/search-field";
@@ -37,7 +37,7 @@ import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
-import { queueStatusName, queueStatusTone } from "@/lib/projects";
+import { queueStatusName } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useWaitClock } from "@/lib/use-wait-clock";
@@ -792,9 +792,7 @@ function QueueDetailView({
   const eventZone = useEventTimeZone();
   const at = useWaitClock();
   const wait = formatEta({ etaMinutes: queue.eta_minutes, readAt: queue.readAt }, at, t);
-  const status = (
-    <StatusPill tone={queueStatusTone(queue.status)}>{queueStatusName(queue.status, t)}</StatusPill>
-  );
+  const status = <QueueStatus status={queue.status} />;
   return (
     <>
       <Section>

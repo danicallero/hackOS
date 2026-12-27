@@ -40,13 +40,33 @@ function positionType(position: number) {
   return digits === 4 ? type.title : type.title2;
 }
 
-function StepPill({ step }: { step: QueueStep }) {
+const PILL_STEPS: readonly QueueStep[] = ["getReady", "goToDoor", "enterNow"];
+
+function StepState({ step }: { step: QueueStep }) {
   const { t } = useLocale();
   const look = LOOK[step];
+  const name = t(QUEUE_STEP_NAME[step]);
+  if (PILL_STEPS.includes(step))
+    return (
+      <StatusPill icon={look.symbol} pulse={URGENT_STEPS.includes(step)} tone={look.tone}>
+        {name}
+      </StatusPill>
+    );
   return (
-    <StatusPill icon={look.symbol} pulse={URGENT_STEPS.includes(step)} tone={look.tone}>
-      {t(QUEUE_STEP_NAME[step])}
-    </StatusPill>
+    <View
+      accessible={false}
+      style={{
+        alignItems: "center",
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        gap: space.xs,
+      }}
+    >
+      <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
+      <Text numberOfLines={1} style={[type.footnote, { color: colors.label }]}>
+        {name}
+      </Text>
+    </View>
   );
 }
 
@@ -141,7 +161,7 @@ export const QueueRow = memo(function QueueRow({
       >
         <Section>
           <View style={{ gap: space.md, padding: space.lg }}>
-            <TitleLine align="flex-start" gap={space.md} trailing={<StepPill step={step} />}>
+            <TitleLine align="flex-start" gap={space.md} trailing={<StepState step={step} />}>
               <View style={{ gap: space.hair }}>
                 {item.room ? (
                   <>
@@ -243,7 +263,7 @@ export const QueueRow = memo(function QueueRow({
         <TitleLine
           align="flex-start"
           gap={space.md}
-          trailing={done ? null : <StepPill step={step} />}
+          trailing={done ? null : <StepState step={step} />}
         >
           <View style={{ gap: space.hair }}>
             <Text

@@ -21,7 +21,6 @@ import { BareAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { RolePill, rolePillWidth } from "@/components/role-pill";
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import {
@@ -50,7 +49,6 @@ import {
   seedPeople,
 } from "@/lib/profile-seed";
 import { reportContent } from "@/lib/reports";
-import { iconForRole } from "@/lib/role-filters";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
@@ -60,7 +58,6 @@ import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import { zIndex } from "@/theme/tokens";
 
 const BACK_ROOM = 16 + 44 + 8;
 const EDGE_SWIPE_WIDTH = 32;
@@ -135,7 +132,6 @@ function PersonProfile({
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
-  const { fontScale } = window;
   const previewed = preview?.person;
   const [loaded, setLoaded] = useState<State>({ status: "loading" });
   const state: State = previewed ? { status: "ready", person: previewed, helper: null } : loaded;
@@ -319,7 +315,7 @@ function PersonProfile({
     drop: accountAvatarDrop({
       contentWidth: window.width - side.left - side.right,
       avatarSize,
-      buttonWidth: Math.max(44, roleName ? rolePillWidth(roleName, fontScale) : 0),
+      buttonWidth: 44,
     }),
     barCentreY: barTop + 22,
     hasStatus: Boolean(shown?.headline),
@@ -363,6 +359,14 @@ function PersonProfile({
         )
       ) : (
         <>
+          {roleName ? (
+            <Text
+              selectable
+              style={{ ...type.subhead, color: colors.washSecondaryLabel, textAlign: "center" }}
+            >
+              {roleName}
+            </Text>
+          ) : null}
           <ProfileCard
             placeholder={
               person ? undefined : state.status === "error" ? (
@@ -539,7 +543,7 @@ function PersonProfile({
     floatingBack || preview !== undefined || process.env.EXPO_OS !== "ios" || !sideRegion.edge;
   const titleRoom = {
     left: backInBar ? Math.max(0, BACK_ROOM - side.left) : 0,
-    right: roleName ? rolePillWidth(roleName, fontScale) + 16 + 8 : 0,
+    right: 0,
   };
 
   return (
@@ -604,24 +608,6 @@ function PersonProfile({
             </ScrollView>
           )}
         </GlassBackdropContent>
-        {roleName ? (
-          // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
-          // take touches, so the floating back circle under it stopped responding.
-          <View
-            pointerEvents="none"
-            style={{
-              alignItems: "center",
-              height: 44,
-              justifyContent: "center",
-              position: "absolute",
-              right: 16 + side.right,
-              top: barTop,
-              zIndex: zIndex.bandContent,
-            }}
-          >
-            <RolePill icon={iconForRole(roleName)} label={roleName} />
-          </View>
-        ) : null}
       </View>
     </GlassBackdrop>
   );

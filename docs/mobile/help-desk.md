@@ -174,13 +174,12 @@ Support rows keep the name and highest visible public role together; a sponsor's
 company stays on its own line, followed by technologies. A green dot on the avatar
 marks someone inside the venue; outside has no indicator. The accessible row label
 still describes presence. The schedule appears in the expanded profile. Its highest
-visible role uses the scanner's native toolbar label at the top right. A Company
+visible role is a line of text under the header. A Company
 section with name and logo precedes categories through `ProfileCard`'s `beforeCategories` slot, preserving CV, bio, projects, links and avatar collapse.
-The owner preview uses `identityAccessory` for its role label.
 
 The layout follows Apple's [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)
 and [Color](https://developer.apple.com/design/human-interface-guidelines/color)
-guidance: scan-friendly text hierarchy and an accessible presence description. Role capsules are neutral, using system label color.
+guidance: scan-friendly text hierarchy and an accessible presence description. Roles are text, not capsules.
 
 ## Coverage (H67)
 

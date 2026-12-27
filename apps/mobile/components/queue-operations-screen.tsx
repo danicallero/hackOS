@@ -8,6 +8,7 @@ import { ActionButton, EmptyState, Section, StatusPill } from "@/components/nati
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QueueCalledBanner } from "@/components/queue-called-banner";
+import { QueueStatus } from "@/components/queue-status";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -20,11 +21,9 @@ import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { queueStatusName, queueStatusTone } from "@/lib/projects";
 import {
   findQueueEntries,
   type QueueEntry,
-  type QueueRoom,
   type QueueSearchResult,
   type RoomView,
 } from "@/lib/queue-search";
@@ -394,13 +393,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
           <TitleLine
             align="flex-start"
             gap={10}
-            trailing={
-              calledRoom ? null : (
-                <StatusPill tone={queueStatusTone(entry.status)}>
-                  {queueStatusName(entry.status, t)}
-                </StatusPill>
-              )
-            }
+            trailing={calledRoom ? null : <QueueStatus status={entry.status} />}
           >
             <View style={{ gap: space.hair }}>
               <Text
@@ -445,11 +438,14 @@ const TeamQueueCard = memo(function TeamQueueCard({
                       {t("queuePossibleRoomsLabel")}
                     </Text>
                   </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-                    {rooms.map((room) => (
-                      <RoomChip key={room.id} room={room} />
-                    ))}
-                  </View>
+                  <Text
+                    selectable
+                    style={{ ...type.footnote, color: colors.label, fontWeight: "600" }}
+                  >
+                    {rooms
+                      .map((room) => (room.location ? `${room.name}, ${room.location}` : room.name))
+                      .join("\n")}
+                  </Text>
                 </View>
               ) : null}
             </>
@@ -459,33 +455,6 @@ const TeamQueueCard = memo(function TeamQueueCard({
     </PressableFeedback>
   );
 });
-
-function RoomChip({ room }: { room: QueueRoom }) {
-  return (
-    <View
-      style={{
-        alignItems: "baseline",
-        backgroundColor: colors.background,
-        borderCurve: "continuous",
-        borderRadius: radius.chip,
-        columnGap: space.xxs,
-        flexDirection: "row",
-        flexWrap: "wrap",
-        paddingHorizontal: 10,
-        paddingVertical: space.sm,
-      }}
-    >
-      <Text selectable style={{ ...type.footnote, color: colors.label, fontWeight: "600" }}>
-        {room.name}
-      </Text>
-      {room.location ? (
-        <Text selectable style={{ ...type.caption, color: colors.secondaryLabel }}>
-          {room.location}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
 
 const RoomCard = memo(function RoomCard({
   room,
@@ -536,12 +505,7 @@ const RoomCard = memo(function RoomCard({
                     </StatusPill>
                   </View>
                 ) : null}
-                <StatusPill
-                  tone={paused ? "neutral" : "success"}
-                  icon={paused ? "pause.circle" : undefined}
-                >
-                  {paused ? t("queueOpsPaused") : t("queueOpsLive")}
-                </StatusPill>
+                {paused ? <StatusPill icon="pause.circle">{t("queueOpsPaused")}</StatusPill> : null}
               </View>
             }
           >

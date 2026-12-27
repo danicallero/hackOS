@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { CountChip } from "@/components/common/count-chip";
 import { InfoHint } from "@/components/common/info-hint";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { KeyFacts } from "@/components/common/record-layout";
@@ -98,7 +97,7 @@ function Count({ label, count }: { label: string; count: number }) {
   return (
     <span className="flex items-center gap-2">
       {label}
-      <CountChip>{count}</CountChip>
+      <span className="font-semibold tabular-nums">{count}</span>
     </span>
   );
 }

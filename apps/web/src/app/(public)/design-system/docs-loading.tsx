@@ -2,7 +2,6 @@
 
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { useId, useState } from "react";
-import { CountChip } from "@/components/common/count-chip";
 import { SkeletonQrCode } from "@/components/common/qr-code";
 import { SearchField } from "@/components/common/search-field";
 import {
@@ -169,12 +168,7 @@ function SkeletonParts() {
 
 function PeopleHeading() {
   const { t } = useLocale();
-  return (
-    <p className="type-label heading-pair">
-      {t("designSystemSampleTeam")}
-      <CountChip>{TEAM.length}</CountChip>
-    </p>
-  );
+  return <p className="type-label">{t("designSystemSampleTeam")}</p>;
 }
 
 function LoadingList({ spinner }: { spinner?: boolean }) {

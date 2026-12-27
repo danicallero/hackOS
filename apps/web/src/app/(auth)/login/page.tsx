@@ -5,13 +5,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { Alert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
+import { useAppForm } from "@/hooks/use-app-form";
 import { api } from "@/lib/api";
 import { signIn } from "@/lib/auth-client";
 import { handedOverEmail } from "@/lib/card-handover";
@@ -72,9 +73,7 @@ function LoginInner() {
   // The form waits for both late extras so it is laid out once (H72).
   const [progressRead, setProgressRead] = useState(false);
   const [inviteSettled, setInviteSettled] = useState(inviteToken === null);
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(
       z.object({
         email: z.string().email(t("validEmail")),

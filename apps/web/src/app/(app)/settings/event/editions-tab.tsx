@@ -25,13 +25,6 @@ import { useLocale } from "@/lib/i18n";
 import { invalidateAllServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type { Tone } from "@/lib/tones";
-
-const STATUS_TONE: Record<EditionStatus, Tone> = {
-  draft: "neutral",
-  active: "success",
-  closed: "warning",
-};
 
 export function EditionsTab() {
   const { t, language } = useLocale();
@@ -122,9 +115,11 @@ export function EditionsTab() {
                   {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>
               </div>
-              <StatusBadge tone={STATUS_TONE[edition.status]}>
-                {statusLabel[edition.status]}
-              </StatusBadge>
+              {edition.status === "active" ? (
+                <StatusBadge tone="success">{statusLabel.active}</StatusBadge>
+              ) : (
+                <span className="text-sm">{statusLabel[edition.status]}</span>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {edition.status === "draft" && (
                   <Button

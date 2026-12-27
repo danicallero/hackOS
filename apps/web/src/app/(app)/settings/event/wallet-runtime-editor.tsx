@@ -15,7 +15,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { i18nOverLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Disclosure } from "@/components/common/disclosure-button";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PageSection } from "@/components/common/page-section";
@@ -530,9 +530,8 @@ export function WalletRuntimeEditor({
                   ["showSchedule", "walletScheduleAction"],
                 ] as const
               ).map(([key, label]) => (
-                <SwitchRow
+                <CheckboxRow
                   key={key}
-                  plain
                   id={`${id}-${key}`}
                   label={t(label)}
                   labelClassName="font-medium"

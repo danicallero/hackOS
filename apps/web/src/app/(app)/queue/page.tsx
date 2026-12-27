@@ -18,7 +18,6 @@ import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
-import { HoverHint } from "@/components/ui/tooltip";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
@@ -131,7 +130,11 @@ export default function QueueOperationsPage() {
       EVENTS.QUEUE_NOTIFY_ENTER,
       EVENTS.QUEUE_TEAM_CALLED,
     ],
-    { enabled: canViewRooms, onEvent: announceTeamEnter, resourceKey: ["queue", "room-views"] },
+    {
+      enabled: canViewRooms,
+      onEvent: announceTeamEnter,
+      resourceKey: ["queue", "room-views"],
+    },
   );
 
   const rooms = useMemo(() => roomViews.data ?? [], [roomViews.data]);
@@ -150,7 +153,9 @@ export default function QueueOperationsPage() {
       setGenerations((count) => count + 1);
       void roomViews.refetch();
     } catch (err) {
-      showErrorToast(err, t("couldNotGenerateQueues"), { compactTitle: t("generateQueues") });
+      showErrorToast(err, t("couldNotGenerateQueues"), {
+        compactTitle: t("generateQueues"),
+      });
     } finally {
       setBusy(false);
     }
@@ -275,19 +280,17 @@ export default function QueueOperationsPage() {
             }
             toolbar={
               <>
-                <HoverHint text={t("arrivalHintsDescription")}>
-                  <label
-                    className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
-                    htmlFor="arrival-hints"
-                  >
-                    <Switch
-                      id="arrival-hints"
-                      checked={arrivalHints}
-                      onCheckedChange={setArrivalHints}
-                    />
-                    {t("arrivalHints")}
-                  </label>
-                </HoverHint>
+                <label
+                  className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
+                  htmlFor="arrival-hints"
+                >
+                  <Switch
+                    id="arrival-hints"
+                    checked={arrivalHints}
+                    onCheckedChange={setArrivalHints}
+                  />
+                  {t("arrivalHints")}
+                </label>
                 {searchToggle}
               </>
             }

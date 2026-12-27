@@ -52,17 +52,6 @@ function statusLabel(status: AnnouncementStatus, t: ReturnType<typeof useLocale>
   }
 }
 
-function statusTone(status: AnnouncementStatus): "warning" | "success" | "neutral" {
-  switch (status) {
-    case "scheduled":
-      return "warning";
-    case "live":
-      return "success";
-    case "expired":
-      return "neutral";
-  }
-}
-
 /** H50. */
 export function ManageAnnouncementsView() {
   const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
@@ -200,10 +189,17 @@ export function ManageAnnouncementsView() {
                         trailing={
                           status !== "expired" && announcementLacksDestination(item) ? (
                             <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
+                          ) : status === "scheduled" ? (
+                            <StatusPill tone="warning">{statusLabel(status, t)}</StatusPill>
                           ) : (
-                            <StatusPill tone={statusTone(status)}>
+                            <Text
+                              style={{
+                                color: colors.secondaryLabel,
+                                fontSize: type.caption.fontSize,
+                              }}
+                            >
                               {statusLabel(status, t)}
-                            </StatusPill>
+                            </Text>
                           )
                         }
                       >

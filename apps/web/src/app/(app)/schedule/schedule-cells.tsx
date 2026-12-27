@@ -6,6 +6,7 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import {
   CELL_FIELD,
   CELL_TRIGGER,
+  CellError,
   type CellSaveResult,
   cellListOffset,
   InlineCellEditor,
@@ -66,9 +67,14 @@ export function ScheduleStatusBadge({
   status: ReturnType<typeof scheduleStatus>;
 }) {
   const { t, language } = useLocale();
-  const badge = (
-    <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>{scheduleStatusLabel(status, t)}</StatusBadge>
-  );
+  const badge =
+    status === "public" ? (
+      <span className="text-sm">{scheduleStatusLabel(status, t)}</span>
+    ) : (
+      <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>
+        {scheduleStatusLabel(status, t)}
+      </StatusBadge>
+    );
   if (status === "scheduled" && item.publishAt) {
     return (
       <HoverHint text={formatEventDate(item.publishAt, language, "dateTime")}>
@@ -98,52 +104,64 @@ export function EditableStatusCell({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const trigger = useRefocusAfterSave(saving);
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
 
   async function change(next: string) {
     if (next !== "shown" && next !== "hidden") return;
+    setError(null);
     setSaving(true);
     try {
       const result = await onSave(next);
       if (result !== false) setOpen(false);
     } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotSaveScheduleItem")),
-        t("toastActivityVisibility"),
-      );
+      setError(apiErrorText(err, t, t("couldNotSaveScheduleItem")));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <DropdownMenu
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) setOpen(next);
-      }}
-    >
-      <DropdownMenuTrigger asChild>
-        <PlainButton
-          ref={trigger}
-          type="button"
-          disabled={saving}
-          {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
-          className={CELL_TRIGGER}
-        >
-          <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
-          <ScheduleStatusBadge item={item} status={status} />
-        </PlainButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={cellListOffset(trigger.current)}>
-        <DropdownMenuRadioGroup
-          value={item.visibility ?? "hidden"}
-          onValueChange={(next) => void change(next)}
-        >
-          <DropdownMenuRadioItem value="shown">{t("shownOption")}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="hidden">{t("hiddenOption")}</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <CellError
+        anchor={trigger}
+        error={error}
+        errorId={errorId}
+        onDismiss={() => setError(null)}
+      />
+      <DropdownMenu
+        open={open}
+        onOpenChange={(next) => {
+          if (saving) return;
+          if (next) setError(null);
+          setOpen(next);
+        }}
+      >
+        <DropdownMenuTrigger asChild>
+          <PlainButton
+            ref={trigger}
+            type="button"
+            disabled={saving}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
+            className={CELL_TRIGGER}
+          >
+            <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
+            <ScheduleStatusBadge item={item} status={status} />
+          </PlainButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" sideOffset={cellListOffset(trigger.current)}>
+          <DropdownMenuRadioGroup
+            value={item.visibility ?? "hidden"}
+            onValueChange={(next) => void change(next)}
+          >
+            <DropdownMenuRadioItem value="shown">{t("shownOption")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="hidden">{t("hiddenOption")}</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 
@@ -154,14 +172,7 @@ export function EditableTextCell(props: {
   onSave: (next: string) => Promise<CellSaveResult>;
 }) {
   const { t } = useLocale();
-  return (
-    <InlineTextCell
-      {...props}
-      grid={GRID}
-      errorMessage={t("couldNotSaveScheduleItem")}
-      errorTitle={t("toastActivityText")}
-    />
-  );
+  return <InlineTextCell {...props} grid={GRID} errorMessage={t("couldNotSaveScheduleItem")} />;
 }
 
 /**
@@ -184,7 +195,6 @@ export function EditableTimeCell(props: {
       inputMode="numeric"
       inputPlaceholder="HH:MM"
       errorMessage={t("couldNotSaveScheduleItem")}
-      errorTitle={t("toastActivityTime")}
     />
   );
 }
@@ -198,14 +208,7 @@ export function EditableSelectCell(props: {
   onSave: (next: string | null) => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
-  return (
-    <InlineSelectCell
-      {...props}
-      grid={GRID}
-      errorMessage={t("couldNotSaveScheduleItem")}
-      errorTitle={t("toastActivitySelect")}
-    />
-  );
+  return <InlineSelectCell {...props} grid={GRID} errorMessage={t("couldNotSaveScheduleItem")} />;
 }
 
 export function audienceSummary(
@@ -233,9 +236,13 @@ export function EditableAudienceCell({
   const [draft, setDraft] = useState<ScheduleAudience[]>(audiences);
   const [saving, setSaving] = useState(false);
   const trigger = useRefocusAfterSave(saving);
+  const [error, setError] = useState<string | null>(null);
 
   function setPopoverOpen(next: boolean) {
-    if (next) setDraft(audiences);
+    if (next) {
+      setDraft(audiences);
+      setError(null);
+    }
     setOpen(next);
   }
 
@@ -249,12 +256,13 @@ export function EditableAudienceCell({
   }
 
   async function apply() {
+    setError(null);
     setSaving(true);
     try {
       const result = await onSave(draft);
       if (result !== false) setOpen(false);
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityAudience"));
+      setError(apiErrorText(err, t, t("couldNotSaveScheduleItem")));
     } finally {
       setSaving(false);
     }
@@ -302,6 +310,7 @@ export function EditableAudienceCell({
               </Label>
             ))}
         </div>
+        {error && <FieldError>{error}</FieldError>}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             {t("cancel")}
@@ -320,30 +329,28 @@ export function EditableScannableCell({
   disabled = false,
   disabledHint,
   fieldLabel,
-  errorTitle,
   onSave,
 }: {
   checked: boolean;
   disabled?: boolean;
   disabledHint?: string;
   fieldLabel: string;
-  errorTitle?: string;
   onSave: (next: boolean) => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
   const inputId = useId();
   const [saving, setSaving] = useState(false);
   const control = useRefocusAfterSave(saving);
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
 
   async function change(next: boolean) {
+    setError(null);
     setSaving(true);
     try {
       await onSave(next);
     } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotSaveScheduleItem")),
-        errorTitle ?? t("toastActivityScanning"),
-      );
+      setError(apiErrorText(err, t, t("couldNotSaveScheduleItem")));
     } finally {
       setSaving(false);
     }
@@ -352,12 +359,20 @@ export function EditableScannableCell({
   return (
     <HoverHint text={disabledHint}>
       <div className="flex min-h-control items-center gap-2 text-sm">
+        <CellError
+          anchor={control}
+          error={error}
+          errorId={errorId}
+          onDismiss={() => setError(null)}
+        />
         <Checkbox
           ref={control}
           id={inputId}
           checked={checked}
           disabled={disabled || saving}
           aria-label={fieldLabel}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           onKeyDown={handleScheduleGridKeyDown}
           onCheckedChange={(next) => void change(next === true)}
           data-schedule-focusable="true"
@@ -385,7 +400,6 @@ export function EditablePublishDateCell({
     parse: (draft) => (draft === "" || fromDatetimeLocal(draft) ? draft : null),
     invalidMessage: t("dateTimeIncomplete"),
     errorMessage: t("couldNotSaveScheduleItem"),
-    errorTitle: t("toastPublishSchedule"),
     onSave: (next) => onSave(fromDatetimeLocal(next)),
   });
   const fields = useRef<HTMLDivElement>(null);
@@ -434,8 +448,9 @@ export function EditablePublishDateCell({
       errorId={editor.errorId}
       line
       minWidth="20rem"
+      actions={(frame) => editor.actions(commit, frame)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) void commit();
+        if (!event.currentTarget.contains(event.relatedTarget)) editor.leave();
       }}
       onKeyDown={(event) => {
         const inputs = event.currentTarget.querySelectorAll("input");
@@ -473,6 +488,7 @@ export function EditableOwnersCell({
   const [freeTextName, setFreeTextName] = useState("");
   const [pending, setPending] = useState<"person" | "name" | number | null>(null);
   const [missing, setMissing] = useState<"person" | "name" | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const busy = pending !== null;
   const trigger = useRef<HTMLButtonElement>(null);
   const errorId = useId();
@@ -498,6 +514,7 @@ export function EditableOwnersCell({
 
   async function add(input: { userId: number } | { freeTextName: string }) {
     setMissing(null);
+    setError(null);
     setPending("userId" in input ? "person" : "name");
     try {
       await logisticsApi.addScheduleOwner(item.id, input);
@@ -506,19 +523,20 @@ export function EditableOwnersCell({
       await refresh();
     } catch (err) {
       // #1118
-      toast.error(apiErrorText(err, t, t("couldNotAddUser")), t("toastAddOwner"));
+      setError(apiErrorText(err, t, t("couldNotAddUser")));
     } finally {
       setPending(null);
     }
   }
 
   async function remove(ownerId: number) {
+    setError(null);
     setPending(ownerId);
     try {
       await logisticsApi.removeScheduleOwner(item.id, ownerId);
       await refresh();
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotRemoveUser")), t("toastRemoveOwner"));
+      setError(apiErrorText(err, t, t("couldNotRemoveUser")));
     } finally {
       setPending(null);
     }
@@ -611,6 +629,7 @@ export function EditableOwnersCell({
             </FieldError>
           )}
         </div>
+        {error && <FieldError>{error}</FieldError>}
         {owners.length === 0 ? (
           <EmptyState art="contacts" inline title={t("noOwnersYet")} />
         ) : (

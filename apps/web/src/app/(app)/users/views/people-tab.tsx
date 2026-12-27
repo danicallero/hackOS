@@ -48,9 +48,7 @@ export function PeopleTab() {
     !row.eventAccess ? (
       <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
     ) : (
-      <StatusBadge tone={row.present ? "success" : "neutral"}>
-        {row.present ? t("presenceInside") : t("presenceOutside")}
-      </StatusBadge>
+      <span className="text-sm">{row.present ? t("presenceInside") : t("presenceOutside")}</span>
     );
   const badge = (row: PersonDirectoryEntry) =>
     row.badgeId ? <span className="font-mono text-sm">{row.badgeId}</span> : null;

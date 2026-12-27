@@ -38,12 +38,14 @@ const personName = (person: CertificateParticipant) =>
 function AwardStatus({ eligibility }: Pick<CertificateParticipant, "eligibility">) {
   const { t } = useLocale();
   if (eligibility.approval)
-    return <StatusBadge tone="success">{t("certificateManuallyApproved")}</StatusBadge>;
+    return <span className="text-sm">{t("certificateManuallyApproved")}</span>;
   if (eligibility.eligible)
-    return <StatusBadge tone="success">{t("certificateAutomaticApproval")}</StatusBadge>;
+    return <span className="text-sm">{t("certificateAutomaticApproval")}</span>;
   if (eligibility.reviewRequired)
     return <StatusBadge tone="warning">{t("certificateAwaitingReview")}</StatusBadge>;
-  return <StatusBadge>{t("certificateUnavailableByPolicy")}</StatusBadge>;
+  return (
+    <span className="text-muted-foreground text-sm">{t("certificateUnavailableByPolicy")}</span>
+  );
 }
 
 const PAGE_SIZE = 25;

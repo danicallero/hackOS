@@ -1,3 +1,4 @@
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { expect, shellUser, test } from "./fixtures";
 
 // H55. On an event day signals arrive faster than a read completes.
@@ -88,5 +89,5 @@ test("a profile loads and switches tabs while realtime events never stop", async
   // The removal check fails here; a notice above the tabs would move them between press and release.
   expect((await application.boundingBox())?.y).toBe(before?.y);
   await page.getByRole("button", { name: "More actions" }).click();
-  await expect(page.getByText(/eligibility cannot be checked/)).toBeVisible();
+  await expect(page.getByText(webEn.removalEligibilityUnavailable)).toBeVisible();
 });

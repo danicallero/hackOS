@@ -40,12 +40,15 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
-| A status, a queue stage | `StatusPill` (`native-ui`); the stage's name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
+| A status, a queue stage | `StatusPill` (`native-ui`); `QueueStatus` (`queue-status`) for a queue stage, with its name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
 | A person's face | `PersonAvatar` (`person-avatar`); overlapping, `AvatarStack` (`avatar-stack`) |
 | A company | `Logo` (`company-logo`), never a face or initials |
 | People and companies in a list | `ProfileRows`, or `ProfileRow` for one (`profile-rows`); a row with controls of its own builds on `PageRowText` and `PERSON_PHOTO` |
 | Roles | `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
+
+A pill or badge marks an exception: something that needs attention or action. The expected state is
+plain text or nothing (`QueueStatus` in `components/queue-status.tsx` is the queue's case).
 
 Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 `ApiError.message`; only transient failures offer Retry (R038).

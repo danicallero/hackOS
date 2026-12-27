@@ -8,7 +8,6 @@ import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageRow, RowList } from "@/components/common/page-section";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
@@ -137,7 +136,7 @@ export function ActiveDevices() {
                       when: formatEventDate(session.updatedAt, language, "dateTime"),
                     })
               }
-              status={isCurrent && <StatusBadge tone="success">{t("thisDevice")}</StatusBadge>}
+              status={isCurrent && <span className="text-sm">{t("thisDevice")}</span>}
               trailing={
                 isCurrent ? undefined : (
                   <IconButton
@@ -183,7 +182,6 @@ export function ActiveDevices() {
             ? t("signOutDeviceQuestion", { name: reauth.name })
             : t("signOutOtherDevicesQuestion")
         }
-        description={t("accountRemovalPasswordDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("signOut")}
         pending={busy}

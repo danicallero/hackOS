@@ -83,13 +83,7 @@ export function ProjectAnswer({
       </div>
     </div>
   ) : Array.isArray(value) ? (
-    <ul className="flex flex-wrap gap-2">
-      {value.map((item) => (
-        <li key={String(item)} className="rounded-full bg-muted px-3 py-1">
-          {optionText(field, item, language)}
-        </li>
-      ))}
-    </ul>
+    <p>{value.map((item) => optionText(field, item, language)).join(", ")}</p>
   ) : field.key === projectDescriptionField(project.template)?.key ? (
     <ProjectText text={text} projectName={project.name} />
   ) : url ? (

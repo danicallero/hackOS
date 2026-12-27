@@ -226,16 +226,23 @@ export default function QueueDetailPage() {
     await load();
   };
 
-  const moveTeam = async (entryId: number, position: number) => {
+  /** Throws, for the position editor, which shows the failure under itself. */
+  const placeTeam = async (entryId: number, position: number) => {
     setBusy(true);
     try {
       await moveQueueEntry(entryId, position);
       await load();
       toast.success(t("queueTeamMoved"), { compactTitle: t("toastQueueAction") });
-    } catch (err) {
-      showErrorToast(err, t("couldNotMoveQueueTeam"), { compactTitle: t("toastQueueAction") });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const moveTeam = async (entryId: number, position: number) => {
+    try {
+      await placeTeam(entryId, position);
+    } catch (err) {
+      showErrorToast(err, t("couldNotMoveQueueTeam"), { compactTitle: t("toastQueueAction") });
     }
   };
 
@@ -278,7 +285,7 @@ export default function QueueDetailPage() {
       />
 
       <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
-        <PageSection prominent title={t("queueTeams")} count={queue.entries.length}>
+        <PageSection prominent title={t("queueTeams")}>
           {queue.entries.length > 0 && (
             <SearchField
               id="queue-team-search"
@@ -329,7 +336,7 @@ export default function QueueDetailPage() {
                                 minPosition={minMovePosition(entry, queue.firstWaitingPosition)}
                                 movable={movable}
                                 busy={busy}
-                                onMove={(position) => moveTeam(entry.id, position)}
+                                onMove={(position) => placeTeam(entry.id, position)}
                               />
                               <div className="min-w-0 flex-1">
                                 <Link

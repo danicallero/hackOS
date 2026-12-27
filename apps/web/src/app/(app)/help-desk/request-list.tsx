@@ -1,12 +1,9 @@
 "use client";
 
 import type { MeetingMode } from "@hackos/shared/help-desk";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleHalfIcon } from "@phosphor-icons/react/dist/csr/CircleHalf";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
 import { PersonSimpleWalkIcon } from "@phosphor-icons/react/dist/csr/PersonSimpleWalk";
-import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
@@ -38,19 +35,6 @@ import { type HelpRequest, REQUEST_STATUS } from "@/lib/help-desk";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { RequestEditor } from "./requests/request-editor";
-
-const STATUS_ICON = {
-  open: ClockIcon,
-  claimed: PersonSimpleWalkIcon,
-  resolved: CheckCircleIcon,
-  cancelled: XCircleIcon,
-};
-const STATUS_TONE = {
-  open: "warning",
-  claimed: "success",
-  resolved: "neutral",
-  cancelled: "neutral",
-} as const;
 
 function requestFor(request: HelpRequest, t: Translate) {
   return request.requester?.displayName ?? t("helpDeskRemovedAccount");
@@ -119,12 +103,9 @@ function RequesterLink({ request, source }: { request: HelpRequest; source?: str
 
 export function RequestStatus({ request }: { request: HelpRequest }) {
   const { t } = useLocale();
-  const Icon = STATUS_ICON[request.status];
-  return (
-    <StatusBadge tone={STATUS_TONE[request.status]} icon={<Icon aria-hidden="true" />}>
-      {t(REQUEST_STATUS[request.status])}
-    </StatusBadge>
-  );
+  if (request.status !== "open")
+    return <span className="text-sm">{t(REQUEST_STATUS[request.status])}</span>;
+  return <StatusBadge tone="warning">{t(REQUEST_STATUS[request.status])}</StatusBadge>;
 }
 
 /** H64-H66: identity and location appear only in the helper inbox. */
@@ -514,7 +495,6 @@ export function RequestDetail({
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
         title={t("helpDeskCancelQuestion")}
-        description={t("helpDeskCancelConsequence")}
         cancelLabel={t("helpDeskKeepRequest")}
         confirmLabel={t("helpDeskCancel")}
         destructive
@@ -538,7 +518,8 @@ export function ClaimAction({
   const { t } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<MeetingMode>("on_my_way");
+  const [mode, setMode] = useState<MeetingMode | null>(null);
+  const [modeMissing, setModeMissing] = useState(false);
   const [location, setLocation] = useState("");
   const [locationMissing, setLocationMissing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -592,6 +573,11 @@ export function ClaimAction({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!mode) {
+              setModeMissing(true);
+              focusFirstInvalid(event.currentTarget);
+              return;
+            }
             if (mode === "meet_at" && !location.trim()) {
               setLocationMissing(true);
               focusFirstInvalid(event.currentTarget);
@@ -609,7 +595,12 @@ export function ClaimAction({
               label={t("helpDeskClaim")}
               name={`${id}-mode`}
               value={mode}
-              onValueChange={setMode}
+              onValueChange={(next) => {
+                setMode(next);
+                setModeMissing(false);
+              }}
+              required
+              error={modeMissing ? t("fieldRequired") : undefined}
             >
               <RadioOption value="on_my_way" label={t("helpDeskOnWay")} />
               <RadioOption value="meet_at" label={t("helpDeskMeetAt")} />

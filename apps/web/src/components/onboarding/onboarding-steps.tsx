@@ -91,17 +91,11 @@ export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
 
 export const STEP_DESCRIPTIONS: Partial<Record<OnboardingStep, MessageKey>> = {
   profile: "onboardingDescProfile",
-  dietary: "onboardingDescDietary",
-  networking: "onboardingDescNetworking",
-  mentor_profile: "onboardingDescMentor",
-  rsvp: "onboardingDescRsvp",
-  notifications: "onboardingDescNotifications",
   share: "onboardingDescShare",
 };
 
 /** Why the event asks, at the top of the step; the guided ones say it on each page. */
 export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
-  profile: "onboardingLeadProfile",
   dietary: "onboardingLeadDietary",
   rsvp: "onboardingLeadRsvp",
 };

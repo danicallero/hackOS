@@ -112,7 +112,7 @@ export function UpgradeRequiredScreen() {
       <AuthScreen backdrop scrollable={false}>
         <View style={{ alignItems: "center", gap: space.xxl }}>
           <PuzzledMascot />
-          <AuthHeader title={t("upgradeRequiredTitle")} description={t("upgradeRequiredBody")} />
+          <AuthHeader title={t("upgradeRequiredTitle")} />
         </View>
         <View style={{ gap: space.md }}>
           <ActionButton

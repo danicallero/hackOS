@@ -266,7 +266,7 @@ this contract; `/design-system` shows every variant, state and size
 | `ghost` | Toolbar, overflow, and low-emphasis action | Transparent surface; text/icon remains visible |
 | `warning` | Confirm something that affects others or a live event and can be undone (pause a room, alert every pass) | Brand yellow, ink text, same in both themes |
 | `destructive` | Confirm a destructive operation | Semantic danger fill; keep `AlertModal` for confirmation |
-| `link` | Text action, or navigation through `LinkButton` | Semantic primary text; underline on interaction |
+| `link` | Text action inside text or a form; navigation uses `LinkButton` | Semantic primary text; underline on interaction |
 
 - Hover only applies inside `(hover: hover) and (pointer: fine)` and is never
   required to discover an action. Pressed is darker than hover in both themes.
@@ -764,7 +764,7 @@ heavier rule (`TOTALS_ROW`), never in the header.
 ## Forms and saving
 
 - Labels stay visible; placeholders hold examples, never instructions.
-- Validate fields on blur, including telephone numbers and compound pickers. Do not wait for Submit or interrupt the initial typing. Revalidate on blur after correction; submission still validates the full form and focuses the first invalid control.
+- On blur, check only the format of what was typed, including telephone numbers and compound pickers, and do not interrupt the initial typing. Required and empty errors appear on submit, which validates the full form and focuses the first invalid control.
 - Errors appear next to the field and are announced. The browser never validates:
   every `<form>` has `noValidate`.
 - A required field is marked with `required` on its `Label`, `FormLabel` or
@@ -848,7 +848,8 @@ The `EmptyState` and `PageState` contract is in
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
   column or panel that holds it, smaller inside sections and overlays. The kinds are those of `EMILIA_ART`
   (`packages/shared/src/mascot-art.ts`), one set for the web and the app: add a drawing there, never a web-only one.
-  `lost` is for a missing page or record only and `unplugged` for what could not load. A kind with several drawings
+  `lost` is for a missing page or record only and `unplugged` for what could not load, which takes turns with `robotConfused` and `rack`;
+  `StateColumn` and `LoadFailure` turn it into `noSignal` on a device without a connection (`useFailureArt`). A kind with several drawings
   takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map.
   Every mascot drawing plays one short story (get ready, act, settle), not a lone bob or pulse: `turn-*` classes in the markup, its keyframes in `styles/drawings.css`
   and the same motion in `mascot-motion.ts`; `mascot-motion.test.ts` fails on a still drawing.
@@ -886,6 +887,10 @@ The `EmptyState` and `PageState` contract is in
 
 ### Status and toasts
 
+- A badge marks what needs attention. The expected state is plain text or
+  nothing. A domain wrapper decides which of its states get a badge
+  (`QueueStatusBadge`, `applicationStatusNeedsAction`).
+- A count chip is for pending or hidden work, never a total of what is on screen.
 - A `StatusBadge` has one marker: the tone's icon, or an `icon` in its place when
   another names the state better. Shape and colour both tell the state. In a page
   header it sits in a small tinted box, drawn by `PageHeader`; nowhere else does it

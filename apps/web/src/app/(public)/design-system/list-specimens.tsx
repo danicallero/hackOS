@@ -10,7 +10,6 @@ import { DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageRow } from "@/components/common/page-section";
-import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -72,7 +71,6 @@ export function IndexSpecimen() {
         headingLevel={2}
         reserveNavigation={false}
         title={t("designSystemSamplePeople")}
-        count={people.length}
         primaryAction={
           <Button onClick={() => setEditing("new")}>
             <UserPlusIcon aria-hidden="true" />
@@ -87,7 +85,7 @@ export function IndexSpecimen() {
             items={(["all", "confirmed", "waiting"] as const).map((value) => ({
               value,
               label: t(SUBSET_LABELS[value]),
-              count: count(value),
+              count: value === "waiting" ? count(value) : undefined,
             }))}
           />
         }
@@ -231,20 +229,13 @@ export function InboxSpecimen() {
   };
   return (
     <div className="space-y-(--space-within-section)">
-      <PageHeader
-        headingLevel={2}
-        reserveNavigation={false}
-        title={t("helpDeskTitle")}
-        count={open.length}
-      />
+      <PageHeader headingLevel={2} reserveNavigation={false} title={t("helpDeskTitle")} />
       <RequestsDemo
         storageKey="design-system-inbox"
         source={SAMPLE_REQUESTS}
         open={open}
         status={(request) =>
-          resolved.includes(request.id) && (
-            <StatusBadge tone="success">{t("helpDeskResolved")}</StatusBadge>
-          )
+          resolved.includes(request.id) && <span className="text-sm">{t("helpDeskResolved")}</span>
         }
         actions={(request, hold) =>
           resolved.includes(request.id) ? (

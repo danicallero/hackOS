@@ -195,6 +195,8 @@ export interface QueuePlace {
   position: number | null;
   /** The next team to enter. */
   next: boolean;
+  /** The turn is near or has been called: the only place drawn as a capsule. */
+  urgent: boolean;
   /** What fits a capsule: the place, or the door or room to go to. */
   short: string;
   eta: string | null;
@@ -221,6 +223,7 @@ export function queuePlaceOf(
       tone,
       position,
       next: position === 1,
+      urgent: position === 1,
       short: position === null ? queueStatusName("waiting", t) : String(position),
       eta: position === null ? null : formatEtaMinutes(entry, at, t),
       etaAtTime: position === null ? null : formatEta(entry, at, t),
@@ -243,6 +246,7 @@ export function queuePlaceOf(
     tone,
     position: null,
     next: false,
+    urgent: entry.status === "called" || entry.status === "in_room",
     short: key && entry.room ? t(key, { room: entry.room.name }) : status,
     eta: null,
     etaAtTime: null,
