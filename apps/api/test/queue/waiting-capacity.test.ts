@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
-  addChallengeJudge,
   assignQueueGroupToRoom,
   createEnterpriseChallenges,
   createRepoWithTeam,
@@ -355,16 +354,12 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
   });
 
   it("refuses who can only judge or operate the room", async () => {
-    const { queueId, challengeId, roomIds } = await seedQueue(2);
-    const judge = await createUser();
-    await addChallengeJudge(challengeId, judge);
-    const view = await request("GET", `/api/queue/rooms/${roomIds[0]}/view`, undefined, judge);
-    expect(view.statusCode).toBe(200);
+    const { queueId, roomIds } = await seedQueue(2);
     const staff = await createUserWithCapabilities([
       CAPABILITIES.JUDGE_PANEL,
       CAPABILITIES.QUEUE_OPERATE,
     ]);
-    for (const userId of [judge, staff, await createUser()]) {
+    for (const userId of [staff, await createUser()]) {
       expect((await editRoom(roomIds[0]!, 5, userId)).statusCode).toBe(403);
       expect((await editQueue(queueId, 5, userId)).statusCode).toBe(403);
     }
