@@ -64,9 +64,12 @@ function bodyProblem(
   if (content.body.trim() === "") return ["body_missing"];
   const result = read(source, content);
   if (result instanceof BadRequestError) return ["body_invalid"];
-  const { IMAGE_ADDRESS_UNSUPPORTED } = EMAIL_CONTENT_WARNINGS;
-  const isImageLost = result.warnings.some(({ code }) => code === IMAGE_ADDRESS_UNSUPPORTED);
-  return isImageLost ? ["image_not_attached"] : [];
+  const { IMAGE_ADDRESS_UNSUPPORTED, IMAGE_WITHOUT_ALT } = EMAIL_CONTENT_WARNINGS;
+  const has = (wanted: string) => result.warnings.some(({ code }) => code === wanted);
+  return [
+    ...(has(IMAGE_ADDRESS_UNSUPPORTED) ? (["image_not_attached"] as const) : []),
+    ...(has(IMAGE_WITHOUT_ALT) ? (["image_without_alt"] as const) : []),
+  ];
 }
 
 /** Every language that was started has to be whole: somebody would receive it as it is. */

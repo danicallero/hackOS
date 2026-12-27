@@ -246,7 +246,9 @@ export interface CampaignDeliveryProblem {
     /** The body cannot be read as its format; the preview says why. */
     | "body_invalid"
     /** The body shows an image that is not a file of this delivery. */
-    | "image_not_attached";
+    | "image_not_attached"
+    /** The body has an image without a description, which the email leaves out. */
+    | "image_without_alt";
 }
 
 export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;

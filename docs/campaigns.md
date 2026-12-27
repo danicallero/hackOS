@@ -345,6 +345,7 @@ in `approveDelivery`, without changing the tables.
 | `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
 | `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
 | `image_not_attached` | The body shows an image that is not one of the files of the delivery |
+| `image_without_alt` | The body has an image without a description: somebody who does not load images could not know what it says |
 
 With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The last one
 alone answers 409 `campaign_result_not_public` instead, and approving with
@@ -402,15 +403,17 @@ answers `edition_closed`, like every other `POST`.
 
 A body names an image as `asset:<id>`: `![Poster](asset:12)` or `<img src="asset:12" alt="Poster">`.
 It has to be one of the delivery's files, so it is pinned and cannot be deleted. Any other
-address is left out with a warning and stops the approval, so an email never loads anything
-that somebody else controls and never loses an image without notice.
+address is left out with a warning and stops the approval, and so does an image without a
+description. An email never loads anything that somebody else controls and never loses an image
+without notice.
 
 Campaign files are private and a mail client has no session, so in the email each reference
 becomes `/api/public/campaign-images/<delivery>.<file>.<signature>`. The signature only names the
 image. On every request the API also checks that:
 
 - the delivery is an email, is approved and has that file now;
-- everything a rendered file shows is public now (H18, H60).
+- everything a rendered file shows is public now (H18, H60), except a result whose approval
+  says that it can go out before.
 
 Anything else answers the same 404, so the address never tells whether a hidden result exists.
 The answer is never cached and does not carry the file's name. The address is the same for all
