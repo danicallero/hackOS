@@ -882,6 +882,7 @@ export function ScheduleFormModal({
                 scrollEnabled={false}
                 submitBehavior="blurAndSubmit"
                 onChangeText={setLocation}
+                startsAtOneLine
                 style={{ flex: 1 }}
                 value={locationValue}
               />

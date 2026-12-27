@@ -697,7 +697,15 @@ export function FieldRow({
 }
 
 /** The text input of a `FieldRow`: no box of its own, the row is its frame. */
-export function FieldInput({ style, ...props }: TextInputProps & { ref?: Ref<InkTextInputRef> }) {
+export function FieldInput({
+  style,
+  startsAtOneLine = false,
+  ...props
+}: TextInputProps & {
+  ref?: Ref<InkTextInputRef>;
+  /** For text that wraps but is usually short, where the room of an entry area would stay empty. */
+  startsAtOneLine?: boolean;
+}) {
   const ink = useInk();
   return (
     <InkTextInput
@@ -706,7 +714,7 @@ export function FieldInput({ style, ...props }: TextInputProps & { ref?: Ref<Ink
         {
           color: ink.label,
           fontSize: type.body.fontSize,
-          minHeight: props.multiline ? MIN_TARGET * 2 : MIN_TARGET - space.md,
+          minHeight: props.multiline && !startsAtOneLine ? MIN_TARGET * 2 : MIN_TARGET - space.md,
           padding: 0,
           textAlignVertical: props.multiline ? "top" : "center",
         },

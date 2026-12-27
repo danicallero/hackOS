@@ -1,11 +1,21 @@
-import type { ReactNode } from "react";
+import { Children, createContext, isValidElement, type ReactNode, use } from "react";
 import { type ColorValue, Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 
+/** Set for tiles that are all figures, which fit three across. One word among them makes it two. */
+const Figures = createContext(true);
+
 export function StatTiles({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>{children}</View>;
+  const figures = Children.toArray(children).every(
+    (child) => isValidElement<{ value: unknown }>(child) && typeof child.props.value === "number",
+  );
+  return (
+    <Figures value={figures}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>{children}</View>
+    </Figures>
+  );
 }
 
 /** Every figure with its name under it. */
@@ -27,6 +37,7 @@ export function StatTile({
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const counted = typeof value === "number";
+  const figures = use(Figures);
   return (
     <View
       accessible
@@ -35,7 +46,7 @@ export function StatTile({
         backgroundColor: fill ?? ink.card,
         borderCurve: "continuous",
         borderRadius: radius.container,
-        flexBasis: stacked ? "100%" : counted ? "28%" : "45%",
+        flexBasis: stacked ? "100%" : figures && counted ? "28%" : "45%",
         flexGrow: 1,
         gap: space.xxs,
         maxWidth: "100%",

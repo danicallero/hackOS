@@ -110,6 +110,7 @@ function TargetRow({
           multiline
           onChangeText={onWrite}
           scrollEnabled={false}
+          startsAtOneLine
           value={item.draft}
         />
         {isReplaced ? (
