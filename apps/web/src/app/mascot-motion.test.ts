@@ -91,6 +91,62 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
     expect(still).toEqual([]);
   });
 
+  it("keeps what only appears while moving unseen at rest", () => {
+    const markup = Object.values(EMILIA_ART).flat().join("");
+    const shown = Object.entries(MASCOT_MOTION)
+      .filter(([, motion]) => motion.hidden)
+      .filter(([name]) => !markup.includes(`<g class="${name}" opacity="0">`));
+    expect(shown).toEqual([]);
+  });
+
+  const BODY = "M46 50C49 42";
+  const WING = "M59 58c11 0 19-7 26-20";
+  const EYES = 'class="open-eyes"';
+  const BEAK = "M50.5 13.5";
+
+  /** Each moving group of a drawing, with the markup it carries. */
+  function groups(markup: string) {
+    const open: { name: string; from: number }[] = [];
+    const found: { name: string; inner: string }[] = [];
+    for (const tag of markup.matchAll(/<g\b([^>]*?)(\/?)>|<\/g>/g)) {
+      if (tag[0] === "</g>") {
+        const group = open.pop();
+        if (group?.name)
+          found.push({ name: group.name, inner: markup.slice(group.from, tag.index) });
+      } else if (!tag[2]) {
+        const name = /class="([^"]+)"/.exec(tag[1])?.[1].split(" ").at(-1) ?? "";
+        open.push({ name: name in MASCOT_MOTION ? name : "", from: tag.index });
+      }
+    }
+    return found;
+  }
+
+  const drawings = Object.values(EMILIA_ART).flat();
+
+  it("swings a wing from the shoulder, so it never leaves the body", () => {
+    const loose = drawings
+      .flatMap(groups)
+      .filter(({ inner }) => inner.includes(WING) && !inner.includes(BODY))
+      .filter(({ name }) => {
+        const { origin, tracks } = MASCOT_MOTION[name];
+        const moves = tracks.flat().flatMap(([, pose]) => Object.keys(pose));
+        return origin?.join() !== "59,58" || moves.some((key) => key !== "rotate");
+      });
+    expect(loose.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("turns the beak with the eyes", () => {
+    const apart = drawings.flatMap((markup) => {
+      const all = groups(markup);
+      return all
+        .filter(({ name, inner }) => name !== BLINK_CLASS && inner.includes(EYES))
+        .filter(({ inner }) => !inner.includes(BODY))
+        .filter(({ name }) => !all.some((one) => one.name === name && one.inner.includes(BEAK)))
+        .map(({ name }) => name);
+    });
+    expect(apart).toEqual([]);
+  });
+
   it.each(parts.filter((name) => name !== BLINK_CLASS))("%s", (part) => {
     const classes = part.split(" ");
     const motion = MASCOT_MOTION[classes.at(-1) as string] as PartMotion;

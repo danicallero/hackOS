@@ -70,7 +70,7 @@ export function partProps(motion: PartMotion, elapsed: number) {
   const d = cos * pose.scaleY;
   return {
     matrix: [a, b, c, d, ox + pose.x - a * ox - c * oy, oy + pose.y - b * ox - d * oy],
-    opacity: pose.opacity,
+    opacity: motion.hidden && !moving ? 0 : pose.opacity,
   };
 }
 
