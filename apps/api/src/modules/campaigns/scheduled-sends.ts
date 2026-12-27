@@ -71,7 +71,7 @@ export async function scheduleSend(
   const { id: campaignId, deliveryId } = params;
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
-    if ((await findDelivery(client, params)).kind !== "email") throw deliveryNotEmail();
+    if ((await findDelivery(client, params, null)).kind !== "email") throw deliveryNotEmail();
     const delivery = await lockDeliveryToSend(client, deliveryId);
     assertSeen(delivery, revision);
     assertAcceptable(schedule);
