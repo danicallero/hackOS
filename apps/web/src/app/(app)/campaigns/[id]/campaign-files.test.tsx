@@ -199,6 +199,18 @@ describe("a campaign's files (#1420)", () => {
     await open();
     await act(async () => dom.container.querySelector("img")?.dispatchEvent(new Event("error")));
     expect(getByText(dom.container, "apiError_campaign_name_not_public")).toBeTruthy();
+    expect(queryByRole(dom.container, "button", { name: /^retry/ })).toBeNull();
+  });
+
+  it("shows a file again after a cut in the connection", async () => {
+    vi.mocked(apiFileError).mockResolvedValue(new TypeError("Failed to fetch"));
+    serve([image(1)]);
+    await open();
+    await act(async () => dom.container.querySelector("img")?.dispatchEvent(new Event("error")));
+    expect(dom.container.querySelector("img")).toBeNull();
+    await click("button", "retry poster 1.png");
+    expect(dom.container.querySelector("img")).toBeTruthy();
+    expect(queryByRole(dom.container, "button", { name: /^retry/ })).toBeNull();
   });
 
   it("filters from the first page and offers a way back when nothing is left", async () => {
@@ -304,7 +316,10 @@ describe("uploading campaign files (#1420)", () => {
     await act(async () => first.progress(101));
     expect(getByText(dom.container, "50 %")).toBeTruthy();
 
+    // The API can have stored it before the cancel arrives.
+    serve([image(8)]);
     await click("button", "campaignFileCancel a.png");
+    expect(getByText(dom.container, "poster 8.png")).toBeTruthy();
     expect(queryByText(dom.container, "a.png")).toBeNull();
     expect(upload).toHaveBeenCalledTimes(2);
     serve([image(9)]);
@@ -381,6 +396,29 @@ describe("downloading campaign files (#1420)", () => {
     expect(getByRole(dom.container, "alert").textContent).toBe(
       "apiError_campaign_name_not_public clip.mp4",
     );
+  });
+
+  it("goes on in the other view of the campaign and asks before leaving the page", async () => {
+    const zip = pendingTransfer(download, 2);
+    serve([image(1), clip]);
+    await open();
+    await select("poster 1.png");
+    await select("clip.mp4");
+    await click("button", "campaignFileDownload");
+    const signal = download.mock.calls[0][2]?.signal;
+    const leave = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await click("tab", "campaignOverview");
+    expect(queryByRole(dom.container, "progressbar")).toBeNull();
+    expect(signal?.aborted).toBe(false);
+    expect(leave()).toBe(true);
+    await click("tab", "campaignFiles");
+    expect(getByRole(dom.container, "progressbar")).toBeTruthy();
+    await act(async () => zip.finish());
+    expect(leave()).toBe(false);
   });
 
   it("cancels it", async () => {

@@ -389,10 +389,12 @@ preview and its details: for a generated one, the piece, version, language and f
   a few MB at most. The panel plays the video by ranges. Making small versions on upload
   is the next step if campaigns grow to hundreds of large images.
 - **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
-  again and shows the reason, for example `campaign_name_not_public`.
+  again and shows the reason, for example `campaign_name_not_public`. A temporary failure
+  offers Retry.
 - **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
-  are checked before sending. They continue while the person changes view and stop, after a
-  warning, when they leave the campaign.
+  are checked before sending. Canceling one reads the list again, because it can be stored already.
+- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
+  the person changes view and stop, after a warning, when they leave the campaign.
 - **Selection** lasts across pages. One file is downloaded as it is, several as
   a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
   refusal can name the files at fault.
