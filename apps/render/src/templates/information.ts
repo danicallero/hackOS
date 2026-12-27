@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   ADDRESS_CSS,
   addressCard,
@@ -26,7 +27,6 @@ import {
   informationLayout,
   itemsOf,
   LEAD_LINE,
-  MAX_ITEMS,
   type Pane,
   TEXT,
 } from "./information-layout.js";
@@ -40,7 +40,9 @@ const EASE_IN = "cubic-bezier(0.5, 0, 0.9, 0.4)";
 const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /** The drawings a request can ask for over the cornice. */
-const ILLUSTRATIONS: Readonly<Record<string, (library: BrandLibrary) => BrandAsset>> = {
+type Illustration = (typeof CAMPAIGN_TEMPLATES.information.fieldValues.illustration)[number];
+
+const ILLUSTRATIONS: Readonly<Record<Illustration, (library: BrandLibrary) => BrandAsset>> = {
   lighthouse: (library) => need(library.illustrations, "lighthouse", library),
   compass: (library) => need(library.illustrations, "compassRose", library),
   crab: (library) => need(library.characters, "crab", library),
@@ -49,10 +51,6 @@ const ILLUSTRATIONS: Readonly<Record<string, (library: BrandLibrary) => BrandAss
   bus: (library) => need(library.illustrations, "bus", library),
 };
 
-const numbers = Array.from({ length: MAX_ITEMS }, (_, index) => index + 1);
-const everyItem = (suffix: string, value: number) =>
-  Object.fromEntries(numbers.map((number) => [`item${number}${suffix}`, value]));
-
 /**
  * #1420: an informative post with 2 to 6 numbered points (mentors, prizes, how to get
  * there, where people come from). Each point is a window of one of A Coruña's galleries,
@@ -60,35 +58,9 @@ const everyItem = (suffix: string, value: number) =>
  * when there is one.
  */
 export const informationTemplate: CampaignTemplate = {
-  id: "information",
-  version: 2,
+  ...CAMPAIGN_TEMPLATES.information,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["headline", "item1", "item2"],
-  optionalFields: [
-    "lead",
-    ...numbers.slice(2).map((number) => `item${number}`),
-    ...numbers.map((number) => `item${number}Detail`),
-    ...numbers.map((number) => `item${number}Figure`),
-    "illustration",
-    "edition",
-    "infoLabel",
-    "cta",
-    "qr",
-  ],
-  optionalImages: ["photo"],
-  fieldMaxLength: {
-    headline: 40,
-    lead: 100,
-    ...everyItem("", 28),
-    ...everyItem("Detail", 50),
-    ...everyItem("Figure", 7),
-    edition: 14,
-    infoLabel: 24,
-    cta: 24,
-    qr: 80,
-  },
-  fieldValues: { illustration: Object.keys(ILLUSTRATIONS) },
   compose: composeInformation,
 };
 
@@ -135,7 +107,7 @@ function scene(input: TemplateInput, { scene: s }: InformationLayout): string {
   const { brand, fields, images } = input;
   const { library } = brand;
   const name = fields.illustration ?? DEFAULT_ILLUSTRATION;
-  const drawing = (ILLUSTRATIONS[name] as (library: BrandLibrary) => BrandAsset)(library);
+  const drawing = ILLUSTRATIONS[name as Illustration](library);
   const box = s.illustration;
   const illustration = box
     ? `<div id="illustration" class="hop ${name}" style="${at(box)}">${img(brand, drawing, { ...box, left: 0, top: 0 }, "illustration-art")}</div>`

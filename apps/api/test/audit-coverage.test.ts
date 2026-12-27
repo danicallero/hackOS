@@ -23,6 +23,8 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/schedule/translate",
     "POST /api/announcements/translate",
     "POST /api/translations/suggest",
+    "POST /api/campaigns/:id/audience/count",
+    "POST /api/campaigns/:id/deliveries/:deliveryId/email-preview",
   ],
   "a person's own content, drafts and account": [
     "PUT /api/applications/:id/response",
@@ -49,8 +51,6 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/me/notifications/:id/unread",
     "DELETE /api/me/notifications/:id",
     "PUT /api/me/local-reminders",
-    "PUT /api/me/notification-preferences",
-    "POST /api/me/notification-preferences/onboarding",
     "POST /api/me/push-tokens",
     "POST /api/me/push-tokens/unregister",
     "POST /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",

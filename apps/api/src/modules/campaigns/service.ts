@@ -5,7 +5,9 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type { CampaignListQuery, CreateCampaignInput, UpdateCampaignInput } from "./schemas.js";
+import { stopSends } from "./send-state.js";
 
 interface CampaignRow {
   id: number;
@@ -147,9 +149,15 @@ export async function setCampaignStatus(
   id: number,
   status: CampaignStatus,
 ): Promise<Campaign> {
-  return withTransaction(async (client) => {
+  let canceled: number[] = [];
+  const campaign = await withTransaction(async (client) => {
     const before = await findCampaign(client, actorId, id, "FOR UPDATE OF c");
     if (before.status === status) return before;
+    if (status === "archived") {
+      const reason = ERROR_REASONS.CAMPAIGN_ARCHIVED;
+      canceled = await cancelPendingRenders(client, { campaignId: id }, reason);
+      await stopSends(client, { campaignId: id }, { actorId, reason });
+    }
     const campaign = await saveCampaign(client, { ...before, status });
     await audit(client, {
       actorId,
@@ -161,4 +169,6 @@ export async function setCampaignStatus(
     });
     return campaign;
   });
+  await announceRenders(canceled);
+  return campaign;
 }

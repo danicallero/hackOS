@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { PermanentDispatchError } from "../../errors.js";
+import { PermanentDispatchError, UnconfirmedDispatchError } from "../../errors.js";
 import type { MailConfig, MailMessage } from "../email-types.js";
 
 /** H52: port 587 requires a STARTTLS upgrade; SMTP_SECURE=true selects implicit TLS (465). */
@@ -23,6 +23,10 @@ export function smtpTransportOptions(mail: MailConfig) {
   };
 }
 
+interface Handover {
+  onHandover?: () => void;
+}
+
 let pooledTransport: ReturnType<typeof nodemailer.createTransport> | null = null;
 let pooledTransportKey = "";
 
@@ -41,6 +45,15 @@ function transportFor(mail: MailConfig) {
   if (!pooledTransport || pooledTransportKey !== key) {
     pooledTransport?.close();
     pooledTransport = nodemailer.createTransport(smtpTransportOptions(mail));
+    pooledTransport.use("stream", (outgoing, done) => {
+      const { onHandover } = outgoing.data as Handover;
+      // Read only once the relay has let hackOS in and the message starts to go out.
+      outgoing.message.processFunc((content) => {
+        onHandover?.();
+        return content;
+      });
+      done();
+    });
     pooledTransportKey = key;
   }
   return pooledTransport;
@@ -48,7 +61,14 @@ function transportFor(mail: MailConfig) {
 
 export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promise<void> {
   const from = message.from ?? { address: mail.fromAddress, name: mail.fromName };
+  let wasHandedOver = false;
+  const handover: Handover = {
+    onHandover: () => {
+      wasHandedOver = true;
+    },
+  };
   const sending = transportFor(mail).sendMail({
+    ...handover,
     from: `${from.name} <${from.address}>`,
     ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     to: message.to,
@@ -59,6 +79,7 @@ export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promi
     // Gateways such as Exchange Online treat auto-generated mail as transactional and suppress
     // auto-replies.
     headers: {
+      ...message.headers,
       "Auto-Submitted": "auto-generated",
       "X-Auto-Response-Suppress": "All",
       ...(mail.sesConfigurationSet ? { "X-SES-CONFIGURATION-SET": mail.sesConfigurationSet } : {}),
@@ -69,6 +90,9 @@ export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promi
   } catch (err) {
     if (isPermanentRecipientRejection(err)) {
       throw new PermanentDispatchError(`SMTP relay rejected the recipient: ${err.message}`);
+    }
+    if (wasHandedOver && (err as { responseCode?: number }).responseCode === undefined) {
+      throw new UnconfirmedDispatchError(`SMTP relay did not answer: ${(err as Error).message}`);
     }
     throw err;
   }

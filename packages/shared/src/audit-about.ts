@@ -87,6 +87,7 @@ const OWN_REF: Record<string, readonly [AuditSlot, AuditRefKind]> = {
   certificate_type: ["thing", "certificateType"],
   help_topic: ["thing", "topic"],
   sponsor_activity: ["thing", "talk"],
+  campaign_delivery: ["thing", "campaignDelivery"],
   campaign: ["thing", "campaign"],
   campaign_piece: ["thing", "campaignPiece"],
   university: ["thing", "university"],
@@ -123,6 +124,7 @@ const PAYLOAD_REFS: readonly (readonly [AuditSlot, AuditRefKind, readonly string
   ["company", "company", ["enterpriseId"]],
   ["application", "application", ["applicationId"]],
   ["activity", "activity", ["activityId"]],
+  ["thing", "campaignPiece", ["pieceId"]],
   ["thing", "campaign", ["campaignId"]],
 ];
 

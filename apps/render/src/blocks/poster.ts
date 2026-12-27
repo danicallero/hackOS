@@ -35,11 +35,7 @@ export function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) 
   return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
 }
 
-export function need(
-  assets: Readonly<Record<string, BrandAsset>>,
-  name: string,
-  library: BrandLibrary,
-) {
+export function need<T>(assets: Readonly<Record<string, T>>, name: string, library: BrandLibrary) {
   const asset = assets[name];
   if (!asset) throw new Error(`${library.id} has no ${name}`);
   return asset;

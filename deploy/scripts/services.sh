@@ -19,7 +19,7 @@ Usage:
   services.sh <environment> backups <create|list|status|verify|restore|undo|unlock|drop-prev> [args]
 
 Environments: staging production
-Services: postgres valkey minio minio-init migrate api worker web proxy
+Services: postgres valkey minio minio-init migrate api worker web proxy, and render where it is enabled
 
 The default start/stop operations cover the long-running runtime. shutdown
 stops the whole selected project and never removes volumes or bind data.
@@ -296,7 +296,7 @@ compose() {
 }
 
 run_api_script() {
-  if compose ps --status running --services api 2>/dev/null | grep -Fxq api; then
+  if grep -Fxq api <<<"$(compose ps --status running --services api 2>/dev/null)"; then
     compose exec --no-TTY api node "$@"
   else
     compose run --pull never --rm --no-deps --entrypoint node api "$@"
@@ -305,6 +305,11 @@ run_api_script() {
 
 all_services=(postgres valkey minio minio-init migrate api worker web proxy)
 runtime_services=(postgres valkey minio api worker web proxy)
+# Only where COMPOSE_PROFILES turns it on (#1420).
+if grep -Fxq render <<<"$(compose config --services 2>/dev/null)"; then
+  all_services+=(render)
+  runtime_services+=(render)
+fi
 service_status_format='{{.Service}}\t{{.State}}\t{{.Health}}\t{{.ExitCode}}\t{{.Ports}}'
 
 validate_services() {

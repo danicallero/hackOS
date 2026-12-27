@@ -1,11 +1,13 @@
 import { readdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { EngineJob, RenderEngine } from "./engine.js";
+import { type EngineJob, EngineStoppedError, type RenderEngine, VIDEO_FPS } from "./engine.js";
+import { HyperframesOutput } from "./hyperframes-output.js";
 import { packageRequire } from "./package-require.js";
 import { runProcess } from "./run-process.js";
 
 const STILL_DIR = "still";
 const VIDEO_FILE = "render.mp4";
+const HISTORY_DIR = ".history";
 
 // Resolved through the package, not a path relative to this file, so it also works from a
 // bundle or a container image (#1258).
@@ -42,6 +44,8 @@ export function hyperframesArgs(job: EngineJob): string[] {
     join(job.projectDir, VIDEO_FILE),
     "--format",
     "mp4",
+    "--fps",
+    String(VIDEO_FPS),
     "--quality",
     "looks",
     "--workers",
@@ -51,11 +55,24 @@ export function hyperframesArgs(job: EngineJob): string[] {
   ];
 }
 
+/** What HyperFrames has to be told outside its arguments. */
+export function hyperframesEnv(job: EngineJob): Record<string, string> {
+  return {
+    HYPERFRAMES_NO_TELEMETRY: "1",
+    // Otherwise every still leaves a detached process of about 100 MB waiting for the next one.
+    HYPERFRAMES_NO_WARM_CHECK: "1",
+    // It keeps a copy of every composition for its undo; here it goes with the work folder.
+    HYPERFRAMES_HISTORY_ROOT: join(job.projectDir, HISTORY_DIR),
+    // It runs one video at a time per user account, and the wait would use up the timeout.
+    ...(job.parallel && { HYPERFRAMES_RENDER_LOCK: "off" }),
+  };
+}
+
 export const hyperframesEngine: RenderEngine = {
   name: "hyperframes",
   version: packageJson.version,
   async render(job, signal) {
-    await run(hyperframesArgs(job), signal);
+    await run(job, signal);
     if (job.output === "mp4") {
       await rename(join(job.projectDir, VIDEO_FILE), job.outPath);
     } else {
@@ -70,25 +87,30 @@ export const hyperframesEngine: RenderEngine = {
 };
 
 /**
- * Progress goes to stderr: a render can take minutes and must show it, while stdout
- * carries only the JSON result for whoever runs the command.
+ * Without `onProgress`, the output goes to stderr: a render can take minutes and must show
+ * it, while stdout carries only the JSON result for whoever runs the command.
  */
-async function run(args: string[], signal: AbortSignal): Promise<void> {
+async function run(job: EngineJob, signal: AbortSignal): Promise<void> {
+  const args = hyperframesArgs(job);
+  const output = job.onProgress && new HyperframesOutput(job.onProgress);
+  const stream = output ? "pipe" : process.stderr;
   const { code, stopped, survivors } = await runProcess(process.execPath, [binPath, ...args], {
-    env: {
-      ...process.env,
-      HYPERFRAMES_NO_TELEMETRY: "1",
-      // Otherwise every still leaves a detached process of about 100 MB waiting for the next one.
-      HYPERFRAMES_NO_WARM_CHECK: "1",
-    },
-    stdio: ["ignore", process.stderr, process.stderr],
+    env: { ...process.env, ...hyperframesEnv(job) },
+    stdio: ["ignore", stream, stream],
     signal,
+    onLine: (line) => output?.add(line),
   }).catch((error: Error) => {
     throw new Error(`Could not start HyperFrames: ${error.message}`);
   });
   if (stopped) {
     const left = survivors.length > 0 ? `; could not stop PID ${survivors.join(", ")}` : "";
-    throw new Error(`HyperFrames did not finish in time (${args[0]})${left}`);
+    throw new EngineStoppedError(
+      `HyperFrames did not finish in time (${args[0]})${left}`,
+      survivors,
+    );
   }
-  if (code !== 0) throw new Error(`HyperFrames ${args[0]} exited with ${code}`);
+  const reason = output?.reason();
+  if (code !== 0) {
+    throw new Error(`HyperFrames ${args[0]} exited with ${code}${reason ? `: ${reason}` : ""}`);
+  }
 }

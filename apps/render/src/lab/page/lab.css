@@ -1,0 +1,356 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d5d7dc, #3a3d44);
+  --muted: light-dark(#5b606b, #a4a9b4);
+  --panel: light-dark(#ffffff, #1b1d21);
+  --ground: light-dark(#eceef1, #121316);
+  --wrong: light-dark(#b3261e, #ff9a91);
+  font:
+    14px / 1.45 system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+}
+
+main {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  height: 100dvh;
+}
+
+#panel {
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+h1,
+h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+
+h2 {
+  margin: 28px 0 12px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 12px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+label,
+legend {
+  font-weight: 600;
+}
+
+select,
+textarea,
+input[type="text"],
+input[type="file"] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+  font-weight: 400;
+}
+
+select,
+textarea,
+input[type="text"] {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+:is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--wrong);
+}
+
+:focus-visible {
+  outline: 2px solid light-dark(#1f5fbf, #8ab8ff);
+  outline-offset: 1px;
+}
+
+#controls {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.head span,
+.picked,
+.hint,
+#facts,
+#time,
+#motion-note {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  margin: 4px 0 0;
+  color: var(--wrong);
+  overflow-wrap: anywhere;
+}
+
+.problem:empty {
+  display: none;
+}
+
+.picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+fieldset label {
+  display: block;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--ground);
+}
+
+[aria-disabled="true"],
+:is(button, input):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#export-files {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+progress {
+  display: block;
+  width: 100%;
+}
+
+#export-status {
+  min-height: 1.45em;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+#preview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+#stage {
+  grid-area: 1 / 1;
+  position: relative;
+  margin: 24px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.piece {
+  position: absolute;
+  overflow: hidden;
+}
+
+.piece.loading {
+  opacity: 0;
+}
+
+/* An error leaves the last good piece in sight, faded, because it no longer matches the form. */
+#stage.outdated .piece {
+  opacity: 0.3;
+}
+
+.piece iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.safe {
+  position: absolute;
+  outline: 2px dashed #ff2d87;
+  box-shadow: 0 0 0 100vmax rgb(255 45 135 / 0.18);
+  pointer-events: none;
+}
+
+#stage:not(.safe-shown) .safe {
+  display: none;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding: 10px 24px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+footer p,
+#export-files p {
+  margin: 0;
+}
+
+/* Over the stage, so the piece keeps its size when a message comes and goes. */
+#problem {
+  grid-area: 1 / 1;
+  z-index: 1;
+  place-self: end center;
+  margin: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--wrong);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+#problem:empty {
+  display: none;
+}
+
+#facts {
+  margin-right: auto;
+}
+
+#timeline {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+#timeline[hidden],
+#motion-note:empty {
+  display: none;
+}
+
+#timeline #play {
+  min-width: 68px;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+}
+
+#scrub {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+/* The moment of the still, under the slider: half a thumb is what its ends leave free. */
+.track::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(8px + var(--still, 0) * (100% - 16px));
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  background: currentcolor;
+}
+
+#motion-note {
+  flex-basis: 100%;
+}
+
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 55dvh auto;
+    height: auto;
+  }
+
+  #preview {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    grid-row: 1;
+    background: var(--ground);
+  }
+
+  #stage {
+    margin: 12px;
+  }
+
+  #panel {
+    border-right: 0;
+  }
+
+  footer {
+    gap: 4px 14px;
+    padding: 10px 12px;
+  }
+
+  #timeline {
+    flex-wrap: wrap;
+  }
+
+  .track {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  #time {
+    margin-right: auto;
+  }
+}

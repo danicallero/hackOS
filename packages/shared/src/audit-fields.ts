@@ -39,6 +39,7 @@ export const AUDIT_REF_KINDS = [
   "answer",
   "campaign",
   "campaignPiece",
+  "campaignDelivery",
 ] as const;
 export type AuditRefKind = (typeof AUDIT_REF_KINDS)[number];
 
@@ -319,5 +320,8 @@ export const AUDIT_FIELDS = {
   objective: "long",
   pieceId: "campaignPiece",
   version: "number",
+  leftOut: "number",
+  notSent: "number",
+  promotionalMail: "bool",
 } as const satisfies Record<string, AuditFieldType>;
 export type AuditField = keyof typeof AUDIT_FIELDS;

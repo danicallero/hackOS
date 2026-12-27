@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hyperframesEngine } from "../src/hyperframes.js";
 import { runProcess } from "../src/run-process.js";
+import { isAlive } from "./fixtures/is-alive.js";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/process-with-child.mjs", import.meta.url));
 const onWindows = process.platform === "win32";
@@ -77,6 +78,18 @@ describe("runProcess", () => {
     expect(getEventListeners(abort.signal, "abort")).toEqual([]);
   });
 
+  it("gives whole lines of both outputs before it settles", async () => {
+    const lines: string[] = [];
+    const script =
+      'process.stdout.write("one\\ntw"); setTimeout(() => { process.stdout.write("o\\n"); process.stderr.write("three"); }, 50)';
+    await runProcess(process.execPath, ["-e", script], {
+      stdio: ["ignore", "pipe", "pipe"],
+      signal: abort.signal,
+      onLine: (line) => lines.push(line),
+    });
+    expect(lines.toSorted((a, b) => a.localeCompare(b))).toEqual(["one", "three", "two"]);
+  });
+
   it("rejects when the command cannot start", async () => {
     const run = runProcess(join(dir, "missing"), [], { signal: abort.signal });
     await expect(run).rejects.toThrow("ENOENT");
@@ -94,16 +107,4 @@ describe("hyperframesEngine", () => {
 
 function kill(pid: number) {
   process.kill(pid, "SIGKILL");
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    // An orphan already killed stays as a zombie until init collects it.
-    return (
-      process.platform !== "linux" || !/\) [ZX] /.test(readFileSync(`/proc/${pid}/stat`, "utf8"))
-    );
-  } catch {
-    return false;
-  }
 }
