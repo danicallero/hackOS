@@ -155,8 +155,8 @@ export const CAMPAIGN_RENDER_STATUSES = [
 
 export type CampaignRenderStatus = (typeof CAMPAIGN_RENDER_STATUSES)[number];
 
-/** Renders one person can have pending at the same time; everything of one version is 36. */
-export const CAMPAIGN_RENDER_MAX_PENDING = 72;
+/** Renders one person can have pending at the same time; everything of one version is 42. */
+export const CAMPAIGN_RENDER_MAX_PENDING = 84;
 
 /** One file of one version of a piece, from the moment it is asked for. */
 export interface CampaignRender {
@@ -230,6 +230,54 @@ export interface CampaignDelivery {
   send: Pick<CampaignSend, "status" | "startedAt"> | null;
   createdAt: string;
   updatedAt: string;
+  /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
+  scheduledSend: CampaignScheduledSend | null;
+}
+
+/** When something goes out: an instant, and the zone whose clock the person was looking at. */
+export interface CampaignSchedule {
+  /** ISO 8601 in UTC. */
+  at: string;
+  /** IANA name, such as `Europe/Madrid`. */
+  timeZone: string;
+}
+
+export const CAMPAIGN_SCHEDULE_MAX_DAYS = 90;
+
+/** Later than this after its time, an email does not go out until a person says so. */
+export const CAMPAIGN_SCHEDULE_WINDOW_MINUTES = 15;
+
+/** Whether its time came, never how the send goes: that is `CampaignSend`. */
+export type CampaignScheduledSendStatus = "scheduled" | "started" | "failed" | "canceled";
+
+/** H52, #1420: an email that goes out by itself. */
+export interface CampaignScheduledSend {
+  id: number;
+  /** The approved one it belongs to. */
+  revision: number;
+  status: CampaignScheduledSendStatus;
+  schedule: CampaignSchedule;
+  /**
+   * A reason of `ERROR_REASONS`, with its `apiError_` copy: why it failed, or why it was canceled
+   * when nobody canceled it on purpose.
+   */
+  error: string | null;
+  /** Who chose this time. Null once that account is removed (H54). */
+  author: CampaignAuthor | null;
+  createdAt: string;
+  /** When it started, failed or was canceled. */
+  finishedAt: string | null;
+}
+
+/** In a handful of people half is one or two, and that many come and go any day. */
+const AUDIENCE_USUAL_CHANGE = 5;
+
+/**
+ * Whether so many people is no longer what somebody confirmed when they scheduled an email. People
+ * come and go every day, so only nobody at all or a change of over a half counts.
+ */
+export function isCampaignAudienceSurprise(confirmed: number, now: number): boolean {
+  return now === 0 || Math.abs(now - confirmed) > Math.max(AUDIENCE_USUAL_CHANGE, confirmed / 2);
 }
 
 export interface CampaignDeliveryPage {
@@ -390,22 +438,45 @@ export type CampaignSendStopReason = (typeof CAMPAIGN_SEND_STOP_REASONS)[number]
 /** `stopped` is for whoever was still waiting when the send was stopped. */
 export type CampaignSendLeftOutReason = CampaignAudienceLeftOutReason | "stopped";
 
+/**
+ * What the mail service reported about messages it took. Each person counts once, with the most
+ * serious thing: somebody who got it and then complained is only in `complained`.
+ */
+export interface CampaignSendResults {
+  delivered: number;
+  /** It stopped trying: a full mailbox, for example. */
+  bouncedTemporary: number;
+  /** No promotional email goes to that address again. */
+  bouncedPermanent: number;
+  /** It took the message and then refused to deliver it. */
+  rejected: number;
+  /** They no longer get promotional email. */
+  complained: number;
+  /** It will report on them and has not said anything yet. */
+  unreported: number;
+}
+
 /** H52, #1420: where a send is. The people it started with are the sum of the four counts. */
 export interface CampaignSend {
   /** The approved one that goes out. */
   revision: number;
   status: CampaignSendStatus;
   stopReason: CampaignSendStopReason | null;
-  /** Null once the account is removed (H54), or when nobody started it by hand. */
+  /** Whoever pressed send, or scheduled it. Null once the account is removed (H54). */
   startedBy: CampaignAuthor | null;
   startedAt: string;
   stoppedAt: string | null;
   waiting: number;
-  /** The mail service took the message. Nothing here says that it reached the inbox. */
+  /** The mail service took the message. Only `results` says whether it arrived. */
   accepted: number;
   /** The mail service never answered, so it may have it. It is not sent again. */
   unconfirmed: number;
   failed: number;
+  /**
+   * About people in `accepted`. Null, no evidence at all: the mail service does not report, or
+   * did not when this was sent. It never means zero.
+   */
+  results: CampaignSendResults | null;
   /** The whole audience: people left out from the start and people left out on the way. */
   leftOut: Partial<Record<CampaignSendLeftOutReason, number>>;
 }

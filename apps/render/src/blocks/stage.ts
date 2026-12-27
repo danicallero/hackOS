@@ -1,7 +1,7 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
 import type { BrandStage } from "../brand/library.js";
-import { at, type Box, img, need, POSTER, px } from "./poster.js";
+import { at, type Box, img, LEAST_SCALE, need, POSTER, px } from "./poster.js";
 import { fitSize, type MeasuredFont, wrappedLines } from "./text-fit.js";
 
 /**
@@ -33,7 +33,7 @@ export function sceneOf(format: CampaignFormat, across: Record<"side" | "stack",
   const safeHeight = height - safe.top - safe.bottom;
   const scale =
     arrangement === "wide"
-      ? Math.min(safeWidth / 1728, safeHeight / 972)
+      ? Math.max(LEAST_SCALE, Math.min(safeWidth / 1728, safeHeight / 972))
       : safeWidth / across[arrangement];
   return {
     arrangement,

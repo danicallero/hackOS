@@ -103,6 +103,59 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     expect(reason(saved)).toBe("campaign_audience_group_unavailable");
   });
 
+  it("goes to someone chosen by hand, but is not saved with an account that is closed", async () => {
+    const { headers, path, producer } = await withEmail();
+    await assignRole(producer, await createRole([CAPABILITIES.CAMPAIGNS_SEND]));
+    const { people } = await reachable(2);
+    const [person, closed] = people as [number, number];
+    await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = $1", [closed]);
+    const choose = (basedOn: number, userIds: number[]) =>
+      call(headers, "PATCH", path, {
+        basedOn,
+        audience: { version: 1, include: [{ type: "people", userIds }], exclude: [] },
+      });
+    const refused = await choose(2, [person, closed]);
+    expect([refused.statusCode, refused.json().error.details]).toEqual([
+      400,
+      { code: "campaign_audience_group_unavailable", userIds: [closed] },
+    ]);
+    expect((await choose(2, [person])).json()).toMatchObject({ revision: 3, problems: [] });
+    const senderHeaders = asUser(await createSender());
+    const seen = await call(senderHeaders, "GET", `${path}/recipients`);
+    expect(seen.json()).toMatchObject({ items: [{ name: "Person 0" }], total: 1 });
+  });
+
+  it("needs campaigns:send to add people by hand, and not to keep them or take them out (H51)", async () => {
+    const { headers, path, producer } = await withEmail();
+    const { people } = await reachable(2);
+    const [one, other] = people as [number, number];
+    const byHand = (...userIds: number[]) =>
+      userIds.length > 0 ? [{ type: "people", userIds }] : [];
+    const choose = (basedOn: number, include: number[], exclude: number[]) =>
+      call(headers, "PATCH", path, {
+        basedOn,
+        audience: {
+          version: 1,
+          include: [{ type: "checked_in" }, ...byHand(...include)],
+          exclude: byHand(...exclude),
+        },
+      });
+    const refused = async (...change: Parameters<typeof choose>) => {
+      const res = await choose(...change);
+      expect([res.statusCode, reason(res)]).toEqual([403, "campaign_audience_people_forbidden"]);
+    };
+    await refused(2, [one], []);
+    await refused(2, [], [one]);
+    await assignRole(producer, await createRole([CAPABILITIES.CAMPAIGNS_SEND]));
+    expect((await choose(2, [one], [other])).statusCode).toBe(200);
+    await pool.query(
+      "DELETE FROM user_roles WHERE user_id = $1 AND role_id = (SELECT max(id) FROM roles)",
+      [producer],
+    );
+    await refused(3, [one, other], []);
+    expect((await choose(3, [one], [])).json()).toMatchObject({ revision: 4 });
+  });
+
   it("does not change in the database while the email is approved", async () => {
     await withApprovedEmail();
     for (const change of [
@@ -126,7 +179,7 @@ describe("who would receive it (H51, H53, #1420)", () => {
       items: people.map((_id, n) => ({ name: `Person ${n}`, surname: null, language: "en" })),
       total: 3,
       leftOut: {
-        ...{ review_account: 0, account_closed: 0, no_verified_address: 0 },
+        ...{ review_account: 0, account_closed: 0, no_verified_address: 0, address_bounced: 0 },
         ...{ no_consent: 1, duplicate_address: 0 },
       },
     });
@@ -159,11 +212,11 @@ describe("starting a send (H52, H53, #1420)", () => {
     const res = await send(senderHeaders, path, 3);
     expect(res.statusCode, res.body).toBe(202);
     const leftOut = {
-      ...{ review_account: 0, account_closed: 0, no_verified_address: 0 },
+      ...{ review_account: 0, account_closed: 0, no_verified_address: 0, address_bounced: 0 },
       ...{ no_consent: 1, duplicate_address: 0 },
     };
     expect(res.json()).toEqual({
-      ...{ revision: 3, status: "sending", stopReason: null, stoppedAt: null },
+      ...{ revision: 3, status: "sending", stopReason: null, stoppedAt: null, results: null },
       startedBy: { name: "Test User", surname: null },
       startedAt: expect.any(String),
       ...{ waiting: 3, accepted: 0, unconfirmed: 0, failed: 0, leftOut },
@@ -307,7 +360,9 @@ describe("starting a send (H52, H53, #1420)", () => {
     const { senderHeaders, path, deliveryId } = await ready(2);
     const { startSend } = await import("../../src/modules/campaigns/sends.js");
     const bySchedule = () =>
-      withTransaction((client) => startSend(client, deliveryId, { actorId: null, revision: 3 }));
+      withTransaction((client) =>
+        startSend(client, deliveryId, { actorId: null, revision: 3, accepts: () => true }),
+      );
     await bySchedule();
     expect(await state(senderHeaders, path)).toMatchObject({ waiting: 2, startedBy: null });
     await expect(bySchedule()).rejects.toMatchObject({

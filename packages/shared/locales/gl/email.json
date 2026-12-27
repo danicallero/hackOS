@@ -156,6 +156,10 @@
       "postInDoubt": {
         "subject": "Non sabemos se «{{deliveryName}}» se publicou",
         "body": "A rede social non o confirmou. Mira alí se saíu e indícao en hackOS antes de publicala outra vez."
+      },
+      "scheduleFailed": {
+        "subject": "O correo programado «{{deliveryName}}» non se enviou",
+        "body": "{{reason}}\n\nAbre a campaña en hackOS para volver programalo ou envialo agora."
       }
     },
     "helpdesk": {

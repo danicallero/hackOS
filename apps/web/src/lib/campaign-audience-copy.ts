@@ -3,11 +3,10 @@ import type {
   CampaignAudienceOptions,
   CampaignAudienceRange,
 } from "@hackos/shared/campaign-audience";
-import { CAMPAIGN_AUDIENCE_MAX_IDS } from "@hackos/shared/campaign-audience";
 import type { CampaignSendLeftOutReason } from "@hackos/shared/campaigns";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
 import { applicationStatusLabel } from "@/lib/application-workflow";
-import type { AudienceGroupType, GroupFlaw } from "@/lib/campaign-audience";
+import { type AudienceGroupType, type GroupFlaw, groupMax } from "@/lib/campaign-audience";
 import type { MessageKey, Translate } from "@/lib/i18n";
 
 export const AUDIENCE_GROUP: Record<AudienceGroupType, MessageKey> = {
@@ -16,6 +15,7 @@ export const AUDIENCE_GROUP: Record<AudienceGroupType, MessageKey> = {
   role: "campaignAudience_role",
   sponsor_company: "campaignAudience_sponsor_company",
   checked_in: "campaignAudience_checked_in",
+  people: "campaignAudience_people",
 };
 
 export const ATTENDANCE_KIND: Record<AttendanceKind, MessageKey> = {
@@ -31,10 +31,14 @@ export const leftOutText = (reason: CampaignSendLeftOutReason, t: Translate): st
 export const rangeText = ({ from, to }: CampaignAudienceRange, t: Translate): string =>
   t("campaignAudienceRange", { from, to });
 
-export const groupFlawText = (flaw: GroupFlaw, t: Translate): string =>
+export const groupFlawText = (
+  flaw: GroupFlaw,
+  group: CampaignAudienceGroup,
+  t: Translate,
+): string =>
   flaw === "empty"
     ? t("campaignAudienceGroupEmpty")
-    : t("campaignAudienceGroupTooMany", { max: CAMPAIGN_AUDIENCE_MAX_IDS });
+    : t("campaignAudienceGroupTooMany", { max: groupMax(group) });
 
 /** Chosen before it was hidden or deleted, it still has to be seen to be taken away. */
 export const optionName = (options: { id: number; name: string }[], id: number, t: Translate) =>
@@ -55,6 +59,8 @@ function groupValues(
       ];
     case "role":
       return [group.roleIds.map((id) => optionName(roles, id, t)).join(", ")];
+    case "people":
+      return [t("campaignAudiencePeople", { count: group.userIds.length })];
     default:
       return [];
   }

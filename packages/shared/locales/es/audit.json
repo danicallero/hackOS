@@ -22,7 +22,8 @@
       "secondary_email_verification_requested": "{actor} pidió verificar otro correo",
       "secondary_email_verified": "{actor} verificó otro correo",
       "promotional_mail.allowed": "{actor} permitió el correo promocional de {person}",
-      "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}"
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}",
+      "promotional_mail.address_failed": "El correo promocional de {person} se paró porque su dirección no funciona"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -587,6 +588,10 @@
       "recipients_viewed": "{actor} miró quién recibe el correo {thing}",
       "send_started": "{actor} envió el correo {thing}",
       "send_stopped": "{actor} detuvo el envío del correo {thing}",
+      "send_scheduled": "{actor} programó el correo {thing}",
+      "send_rescheduled": "{actor} cambió la hora del correo {thing}",
+      "send_schedule_canceled": "{actor} canceló el envío programado del correo {thing}",
+      "send_schedule_failed": "El envío programado del correo {thing} no salió",
       "publication_requested": "{actor} pidió publicar la publicación {thing}",
       "publication_rescheduled": "{actor} cambió la hora de la publicación {thing}",
       "publication_canceled": "{actor} canceló la publicación programada {thing}",

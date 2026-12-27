@@ -255,7 +255,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
   /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
   CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
-  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  /** 403: people added by hand to an audience, by someone who cannot send (H51, #1420). */
+  CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN: "campaign_audience_people_forbidden",
+  /** 400: an audience names a form, role or person that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
   /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
   CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
@@ -267,6 +269,19 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
   /** 400: the provider has no such channel, or the caller cannot see it (#1420). */
   CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
+  /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
+  CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
+  /** 400: a schedule for a time that is not in the future (#1420). */
+  CAMPAIGN_SCHEDULE_PAST: "campaign_schedule_past",
+  /** 400: a schedule more than `details.maxDays` away (#1420). */
+  CAMPAIGN_SCHEDULE_TOO_FAR: "campaign_schedule_too_far",
+  /** 404: this delivery has no such scheduled send (#1420). */
+  CAMPAIGN_SCHEDULED_SEND_NOT_FOUND: "campaign_scheduled_send_not_found",
+  /** 409: it started, failed or was canceled; `details.status` says which one (#1420). */
+  CAMPAIGN_SEND_NOT_SCHEDULED: "campaign_send_not_scheduled",
+  /** The next two are the `error` of a scheduled send, never an API answer (#1420). */
+  CAMPAIGN_SCHEDULE_MISSED: "campaign_schedule_missed",
+  CAMPAIGN_SCHEDULE_UNAUTHORIZED: "campaign_schedule_unauthorized",
   /** 503: `details.variable` is not set on this deployment (#1420). */
   SOCIAL_PROVIDER_NOT_CONFIGURED: "social_provider_not_configured",
   /** 503: `details.variable` is refused by the provider or belongs to another environment (#1420). */
@@ -278,10 +293,6 @@ export const ERROR_REASONS = {
   SOCIAL_CONTENT_REJECTED: "social_content_rejected",
   SOCIAL_PAYMENT_REQUIRED: "social_payment_required",
   SOCIAL_RATE_LIMITED: "social_rate_limited",
-  /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
-  CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
-  /** 400: a schedule for a time that is not in the future (#1420). */
-  CAMPAIGN_SCHEDULE_PAST: "campaign_schedule_past",
   /** 404: no such publication of this delivery (#1420). */
   CAMPAIGN_PUBLICATION_NOT_FOUND: "campaign_publication_not_found",
   /** 409: it started, ended or was canceled; `details.status` says which one (#1420). */

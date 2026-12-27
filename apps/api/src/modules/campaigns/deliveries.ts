@@ -20,11 +20,12 @@ import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
 import { audienceChanges, readAudience, saveAudience } from "./delivery-audiences.js";
 import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
-import { assertNotGoingOut, deliveryAlreadySent, deliveryNotReady } from "./delivery-errors.js";
+import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
 import { readLastPublication } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
+import { readLastScheduledSends } from "./scheduled-send-state.js";
 import type {
   ApproveDeliveryInput,
   CreateDeliveryInput,
@@ -62,10 +63,9 @@ const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d
   ${FROM_DELIVERIES}`;
 
 async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDelivery[]> {
-  const sends = await readSendStatuses(
-    db,
-    rows.map(({ id }) => id),
-  );
+  const ids = rows.map(({ id }) => id);
+  const scheduled = await readLastScheduledSends(db, ids);
+  const sends = await readSendStatuses(db, ids);
   return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
@@ -81,6 +81,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
     },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
+    scheduledSend: scheduled.get(row.id) ?? null,
     send: sends.get(row.id) ?? null,
   }));
 }
@@ -132,17 +133,23 @@ export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<C
   return rowCount ? channelsNow() : null;
 }
 
+/** Null unless it waits for its time. */
+const SCHEDULED_FOR = `(SELECT s.send_at FROM campaign_scheduled_sends s
+  WHERE s.delivery_id = d.id AND s.status = 'scheduled')`;
+
 export async function listDeliveries(
   actorId: number,
   campaignId: number,
-  { status, kind, limit, offset }: DeliveryListQuery,
+  { status, kind, scheduled, limit, offset }: DeliveryListQuery,
 ): Promise<CampaignDeliveryPage> {
   await getCampaign(actorId, campaignId);
   const matching = `AND d.campaign_id = $1
-    AND ($2::text IS NULL OR d.status = $2) AND ($3::text IS NULL OR d.kind = $3)`;
-  const filter = [campaignId, status ?? null, kind ?? null];
+    AND ($2::text IS NULL OR d.status = $2) AND ($3::text IS NULL OR d.kind = $3)
+    AND ($4::boolean IS NULL OR $4 = (${SCHEDULED_FOR} IS NOT NULL))`;
+  const filter = [campaignId, status ?? null, kind ?? null, scheduled ?? null];
   const { rows } = await pool.query<DeliveryRow>(
-    `${SELECT_DELIVERY} ${matching} ORDER BY d.id DESC LIMIT $4 OFFSET $5`,
+    `${SELECT_DELIVERY} ${matching}
+      ORDER BY CASE WHEN $4 THEN ${SCHEDULED_FOR} END, d.id DESC LIMIT $5 OFFSET $6`,
     [...filter, limit, offset],
   );
   const { rows: counted } = await pool.query<{ total: number }>(
@@ -333,7 +340,7 @@ export async function updateDelivery(
   });
 }
 
-async function assertCanGoOut(
+export async function assertCanGoOut(
   client: PoolClient,
   problems: readonly CampaignDeliveryProblem[],
 ): Promise<void> {
@@ -427,7 +434,8 @@ export async function lockDeliveryToSend(
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
-  if (delivery.send) throw deliveryAlreadySent();
+  // A worker calls it for a post whose publication has already started, and checks that one itself.
+  assertNotGoingOut({ ...delivery, publication: null });
   await assertCanGoOut(client, delivery.problems);
   return delivery;
 }

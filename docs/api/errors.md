@@ -88,8 +88,10 @@ code when there is no reason.
 | `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
 | `campaign_delivery_not_social` / `campaign_channel_unknown` | 400 | A post or an alternative text in an email delivery / the social provider has no such channel, or the caller cannot see it (#1420) |
 | `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file or by language of the email / only an approved one can go out (#1420) |
-| `campaign_delivery_scheduled` / `campaign_delivery_sent` | 409 | The delivery has a schedule, to be canceled first / it already started to go out and cannot change (#1420) |
-| `campaign_schedule_past` | 400 | The time of a schedule has passed (#1420) |
+| `campaign_delivery_scheduled` | 409 | The delivery is scheduled; cancel the schedule to change it or send it by hand (#1420) |
+| `campaign_schedule_past` / `campaign_schedule_too_far` | 400 | The time of a schedule is not in the future / is more than `details.maxDays` away (#1420) |
+| `campaign_scheduled_send_not_found` / `campaign_send_not_scheduled` | 404/409 | No such scheduled send in this delivery / it started, failed or was canceled, `details.status` (#1420) |
+| `campaign_schedule_missed` / `campaign_schedule_unauthorized` | in a scheduled send's `error` | It could not start within 15 minutes of its time / whoever scheduled it can no longer send campaigns (#1420) |
 | `campaign_publication_not_found` / `campaign_publication_not_scheduled` / `campaign_publication_not_in_doubt` | 404/409/409 | No such publication of this delivery / it started or ended, `details.status` / nobody has to say how it ended, `details.status` (#1420) |
 | `campaign_publication_risk` | 409 | Publishing it again can duplicate it; `details.risk` has to be repeated in `acceptedRisk` (#1420) |
 | `campaign_publication_missed` / `campaign_publication_unauthorized` / `campaign_publication_declared_failed` / `social_channel_disconnected` / `social_content_rejected` / `social_payment_required` / `social_rate_limited` | in a publication's `error` | More than 15 minutes late / whoever chose its time lost the permission / a person said it was not published / why the provider or the network refused it (#1420) |

@@ -22,7 +22,8 @@
       "secondary_email_verification_requested": "{actor} asked to verify another email address",
       "secondary_email_verified": "{actor} verified another email address",
       "promotional_mail.allowed": "{actor} allowed promotional email for {person}",
-      "promotional_mail.stopped": "{actor} stopped promotional email for {person}"
+      "promotional_mail.stopped": "{actor} stopped promotional email for {person}",
+      "promotional_mail.address_failed": "Promotional email for {person} stopped because the address does not work"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",
@@ -587,6 +588,10 @@
       "recipients_viewed": "{actor} looked at who receives the email {thing}",
       "send_started": "{actor} sent the email {thing}",
       "send_stopped": "{actor} stopped the send of the email {thing}",
+      "send_scheduled": "{actor} scheduled the email {thing}",
+      "send_rescheduled": "{actor} changed the time of the email {thing}",
+      "send_schedule_canceled": "{actor} canceled the scheduled send of the email {thing}",
+      "send_schedule_failed": "The scheduled send of the email {thing} did not go out",
       "publication_requested": "{actor} asked to publish the post {thing}",
       "publication_rescheduled": "{actor} changed the time of the post {thing}",
       "publication_canceled": "{actor} canceled the scheduled post {thing}",

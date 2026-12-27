@@ -2,7 +2,7 @@ import type { CampaignAudience } from "@hackos/shared/campaign-audience";
 import type { CampaignEmail, CampaignSend } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { expect } from "vitest";
-import { pool } from "../../src/db/pool.js";
+import { pool, withTransaction } from "../../src/db/pool.js";
 import {
   assignRole,
   asUser,
@@ -68,4 +68,13 @@ export async function statusOf(userId: number) {
     [userId],
   );
   return rows[0] ?? null;
+}
+
+/** What removing an account does to the rows that point at it, with its account locked first. */
+export async function removeAccount(userId: number | undefined): Promise<void> {
+  const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
+  await withTransaction(async (client) => {
+    await client.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    await scrubRelationships(client, { id: userId } as never);
+  });
 }

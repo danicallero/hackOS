@@ -7,6 +7,7 @@ import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { cancelScheduled } from "./publication-state.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
+import { cancelScheduledSends } from "./scheduled-send-state.js";
 import type { CampaignListQuery, CreateCampaignInput, UpdateCampaignInput } from "./schemas.js";
 import { stopSends } from "./send-state.js";
 
@@ -157,6 +158,7 @@ export async function setCampaignStatus(
     if (status === "archived") {
       const reason = ERROR_REASONS.CAMPAIGN_ARCHIVED;
       canceled = await cancelPendingRenders(client, { campaignId: id }, reason);
+      await cancelScheduledSends(client, { campaignId: id }, { actorId, error: reason });
       await stopSends(client, { campaignId: id }, { actorId, reason });
       await cancelScheduled(client, { campaignId: id }, { actorId, reason });
     }

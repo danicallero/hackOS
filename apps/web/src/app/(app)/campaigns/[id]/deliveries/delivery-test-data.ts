@@ -67,6 +67,7 @@ export function delivery(
     email,
     audience,
     send: null,
+    scheduledSend: null,
     problems: [],
     ...changes,
   };
@@ -81,5 +82,5 @@ export const approved = (email?: CampaignEmail, changes: Partial<CampaignDeliver
   });
 
 export const listOf = <Item>(...items: Item[]) => ({ items, total: items.length });
-export const refusal = (code: string, status = 409) =>
-  new ApiError(status, "conflict", "raw", { code });
+export const refusal = (code: string, status = 409, details: object = {}) =>
+  new ApiError(status, "conflict", "raw", { code, ...details });
