@@ -89,8 +89,9 @@ before `listShown`; pinned earlier, the soft edge ended at the bar and the card 
 UIKit follows the container's size and place by itself. A label alone gets a very weak edge there, so the container also
 holds a blank `UIButton`, which UIKit protects fully, reaching below the date (less as the next date comes up). Judge the
 edge by a capture with a card's text behind the date: the height of UIKit's effect view does not tell how strong it is. A wrong height is fixed where the bar reports it. A date
-the next one has replaced is hidden instead of scrolling on under the bar (#1886). No second
-frosted material is painted. Android and older builds retain the ordinary
+the next one has replaced is hidden instead of scrolling on under the bar (#1886). The date's
+own header has the page's ground, and so has the bar above it (`pinnedAt` in `ScrollBarTitle`): the edge alone left
+cards readable behind both. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
 Apple documents custom edge containers in
 [Build a UIKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/284/).

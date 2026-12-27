@@ -107,6 +107,7 @@ jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 })
 
 import ScheduleScreen from "@/app/(tabs)/schedule";
 import { apiFetch } from "@/lib/api";
+import { colors } from "@/theme/colors";
 import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
@@ -366,14 +367,14 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     }
   });
 
-  it("draws the pinned date without a solid background so only the edge blur sits behind it", async () => {
+  it("gives the pinned date the page's ground, so no card is read behind it", async () => {
     await renderMobile(<ScheduleScreen />);
 
     const render = mockListProps.renderSectionHeader as (info: { section: { title: string } }) => {
       props: { style: { backgroundColor?: unknown } };
     };
     const header = render({ section: { title: "Monday, October 12" } });
-    expect(header.props.style.backgroundColor).toBe("transparent");
+    expect(header.props.style.backgroundColor).toBe(colors.background);
   });
 
   it("keeps the route header in a compact window", async () => {

@@ -2,7 +2,15 @@ import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Platform,
   StyleSheet,
@@ -388,7 +396,7 @@ export function ScheduleDetailScreen({
     ];
   });
 
-  // Native pane: the list pane's own bar composition (fixed scroll header, soft edge blur) so both
+  // Native pane: the list pane's own bar composition (fixed scroll header) so both
   // bars sit at the same height. Edit joins the bar once its tile has scrolled away; the reminder stays on its tile, so the bar never overflows.
   // The pane overshoots the reported column by `PANE_BLEED_OVERSHOOT` (see PaneNativeStack).
   const bleed = nativePane ? side.right : 0;
@@ -400,6 +408,7 @@ export function ScheduleDetailScreen({
   const paneRootOptions = useMemo(
     () => ({
       ...fixedScrollHeaderOptions(shownTitle),
+      scrollEdgeEffects: { top: "hidden" as const },
       // Edit joins the bar as a real glass item once its tile scrolls away (a native item cannot take
       // a wrapper without losing its glass, so the system animates it in). The reminder stays on its tile:
       // the host's alerts bell already sits in the bar or the system column, and two bells confuse.
@@ -426,6 +435,8 @@ export function ScheduleDetailScreen({
   );
   // With a system column the pane runs under it; its content stays clear of it.
 
+  // Its wash is drawn behind the pane stack, which stands in from both edges.
+  const paneInset = nativePane ? PANE_BAR_INSET : 0;
   const page = (
     <DetailPage
       testID="schedule-detail-scroll"
@@ -435,12 +446,22 @@ export function ScheduleDetailScreen({
         detailItem && !nativePane ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null
       }
       hero={detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
-      barHero={<ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />}
+      barBackdrop={
+        detailItem ? (
+          <PaneWash inset={paneInset}>
+            <ActivityBackdrop dark={dark} type={detailItem.type} />
+          </PaneWash>
+        ) : null
+      }
+      barHero={
+        <PaneWash inset={paneInset}>
+          <ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />
+        </PaneWash>
+      }
       pane={
         embedded
           ? {
               top: nativePane ? paneBarHeight + space.sm : pageTop,
-              nativeBar: nativePane,
               paddingRight: nativePane ? bleedPadding : side.right + PANE_BLEED_OVERSHOOT,
               bleedRight: nativePane ? 0 : side.right + PANE_BLEED_OVERSHOOT,
               // The wash and its mark belong to the whole pane; only the text is bounded.
@@ -777,6 +798,10 @@ export function ScheduleDetailScreen({
       </PaneNativeStack>
     </>
   );
+}
+
+function PaneWash({ inset, children }: { inset: number; children: ReactNode }) {
+  return <View style={[StyleSheet.absoluteFill, { left: -inset, right: -inset }]}>{children}</View>;
 }
 
 /** Reports the pane bar's height from inside the pane's own screen, where the context lives. */

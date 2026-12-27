@@ -6,8 +6,6 @@ import Animated, {
   FadeInDown,
   FadeOutDown,
   interpolate,
-  runOnJS,
-  useAnimatedReaction,
   useAnimatedScrollHandler,
   useSharedValue,
 } from "react-native-reanimated";
@@ -80,15 +78,6 @@ export function WashPage({
   const onScroll = useAnimatedScrollHandler((event) => {
     scrolled.value = interpolate(event.contentOffset.y, [0, space.xl], [0, 1], "clamp");
   });
-  // iOS 26 draws its own edge under the bar, a solid band unless told otherwise.
-  const nativeEdge = hasNativeScrollEdge();
-  const [underBar, setUnderBar] = useState(false);
-  useAnimatedReaction(
-    () => scrolled.value > 0,
-    (under, previous) => {
-      if (under !== previous) runOnJS(setUnderBar)(under);
-    },
-  );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       {focused ? <StatusBar style="light" /> : null}
@@ -99,7 +88,8 @@ export function WashPage({
         <KeyboardRoomView rest={dock ? dockInset - space.sm : 0} style={{ flex: 1 }}>
           {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
           <View style={{ flex: 1 }}>
-            <ScrollEdge enabled={nativeEdge} active={underBar}>
+            {/* iOS 26 draws an edge of one colour under the bar unless told not to; the band has the wash. */}
+            <ScrollEdge enabled={hasNativeScrollEdge()} active={false}>
               <Animated.ScrollView
                 ref={scroll}
                 onLayout={onLayout}
@@ -154,14 +144,14 @@ export function WashPage({
           </View>
         </KeyboardRoomView>
       </InkContext.Provider>
-      {nativeEdge ? null : (
-        <TopEdgeBlur
-          dark
-          height={band + space.lg}
-          progress={scrolled}
-          backdrop={<ActivityBackdrop dark type={wash} vivid />}
-        />
-      )}
+      <TopEdgeBlur
+        dark
+        strong
+        painted={process.env.EXPO_OS === "ios"}
+        height={band + space.lg}
+        progress={scrolled}
+        backdrop={<ActivityBackdrop dark type={wash} vivid />}
+      />
       {error ? (
         <ErrorToast
           error={error}

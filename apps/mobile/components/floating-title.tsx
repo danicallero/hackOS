@@ -141,7 +141,8 @@ export function ScrollBarTitle({
   scrollY,
   progress,
   padded = false,
-  systemEdge = false,
+  bandProgress = progress,
+  pinnedAt = 0,
   floatingBack = false,
   besideBarItems = false,
   column,
@@ -171,8 +172,10 @@ export function ScrollBarTitle({
   progress: SharedValue<number>;
   /** The route pads this page clear of the side column, and its wash runs under it. */
   padded?: boolean;
-  /** Headers pinned under the bar carry the system's edge down with them, so no band covers them. */
-  systemEdge?: boolean;
+  /** iOS: how much of the band shows, when it comes before the title. */
+  bandProgress?: SharedValue<number>;
+  /** Where headers pinned under the bar start: the band stops there, so it never covers them. */
+  pinnedAt?: number;
 } & BarTitlePlace) {
   const top = useBarTitleTop({ besideBarItems, floatingBack });
   const side = useSideInsets();
@@ -187,8 +190,10 @@ export function ScrollBarTitle({
   const controlsRoom = useWindowControlsRoom();
   const windowControls = besideList ? 0 : controlsRoom;
   const reduceMotion = useReducedMotion();
+  const android = process.env.EXPO_OS === "android";
   const height = top + BAR_ROW_HEIGHT + space.xxl;
-  const band = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const shown = android ? progress : bandProgress;
+  const band = useAnimatedStyle(() => ({ opacity: shown.value }));
   const name = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: reduceMotion ? 0 : (1 - progress.value) * RISE }],
@@ -196,7 +201,6 @@ export function ScrollBarTitle({
   // iOS un-blur: a text-shadow copy of the name, diffuse and strongest midway, cross-fades with
   // the sharp one as it rises (Android has no blur: opacity and rise only).
   const diffuse = useAnimatedStyle(() => ({ opacity: 4 * progress.value * (1 - progress.value) }));
-  const android = process.env.EXPO_OS === "android";
   const row = {
     height: BAR_ROW_HEIGHT,
     justifyContent: "center",
@@ -231,7 +235,24 @@ export function ScrollBarTitle({
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
-      ) : systemEdge && !barInColumn ? null : (
+      ) : pinnedAt > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          testID="edge-backdrop"
+          style={[
+            {
+              backgroundColor: colors.background,
+              height: pinnedAt,
+              left: 0,
+              position: "absolute",
+              right: 0,
+              top: 0,
+              zIndex: zIndex.band,
+            },
+            band,
+          ]}
+        />
+      ) : (
         <View
           pointerEvents="none"
           style={{
@@ -247,7 +268,7 @@ export function ScrollBarTitle({
             strong
             painted
             height={height}
-            progress={progress}
+            progress={bandProgress}
             backdrop={<PageWash backdrop={backdrop} hero={hero} scrollY={scrollY} bleed={bleed} />}
           />
         </View>

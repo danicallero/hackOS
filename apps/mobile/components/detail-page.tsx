@@ -71,8 +71,6 @@ export interface DetailPane {
   top: number;
   /** What the title and the content stand in, when it is not the reading column. */
   column?: ReadingColumn;
-  /** The pane's own native bar already softens what passes under it. */
-  nativeBar?: boolean;
   /** Trailing room that keeps the content clear of the side column. */
   paddingRight: number;
   /** How far the scroll view itself runs under that column. */
@@ -89,6 +87,7 @@ export function DetailPage({
   subtitle,
   backdrop,
   hero,
+  barBackdrop = backdrop,
   barHero = hero,
   barEnd = space.lg,
   barAccessory,
@@ -107,6 +106,8 @@ export function DetailPage({
   backdrop: ReactNode;
   /** The wash that scrolls with the content. */
   hero: ReactNode;
+  /** The washes as the bar title's band paints them, for a page that draws its own elsewhere. */
+  barBackdrop?: ReactNode;
   barHero?: ReactNode;
   /** Trailing room for the bar's own buttons. */
   barEnd?: number;
@@ -142,7 +143,8 @@ export function DetailPage({
     <GlassBackdrop>
       <GlassBackdropContent>
         {wash}
-        <ScrollEdge enabled={nativeEdge} active={page.scrolled}>
+        {/* The system's edge is of one colour, which draws a stripe over a wash; the bar title's band has the wash. */}
+        <ScrollEdge enabled={nativeEdge} active={false}>
           <Scroll
             testID={testID}
             onScroll={(event) => {
@@ -187,11 +189,10 @@ export function DetailPage({
           subtitle={subtitle}
           column={column}
           back={!pane}
-          solid={pane?.nativeBar}
           besideList={Boolean(pane)}
           end={barEnd + barInset + paneEnd}
           padded={padded}
-          backdrop={backdrop}
+          backdrop={barBackdrop}
           hero={barHero}
         />
       ) : null}

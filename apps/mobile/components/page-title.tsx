@@ -204,7 +204,7 @@ export function PageBarTitle({
   ...props
 }: { page: PageTitleState /** The search field has the row. */; searching?: boolean } & Omit<
   ComponentProps<typeof ScrollBarTitle>,
-  "announced" | "progress" | "scrollY"
+  "announced" | "progress" | "bandProgress" | "scrollY"
 >) {
   const { besideBarItems, column, end } = props;
   const { inBar, scrollY } = page;
@@ -218,6 +218,7 @@ export function PageBarTitle({
           title={inBar || searching ? undefined : title}
           announced={page.covered}
           progress={inBar ? scrolledEdge : page.progress}
+          bandProgress={scrolledEdge}
           scrollY={scrollY}
         />
       ) : null}

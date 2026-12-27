@@ -152,7 +152,8 @@ export function HelpRequestPage({
         <View style={{ flex: 1, backgroundColor: colors.background }}>
           <GlassBackdropContent>
             <HelpBackdrop tone={tone} />
-            <ScrollEdge active={page.scrolled}>
+            {/* The system's edge is of one colour, which draws a stripe over a wash; the bar title's band has the wash. */}
+            <ScrollEdge active={false}>
               <ScrollView
                 style={{ flex: 1, ...bleed.scroll }}
                 contentInsetAdjustmentBehavior="never"
@@ -196,7 +197,7 @@ export function HelpRequestPage({
               title,
               // Android draws its glass back circle as `headerLeft` instead (H55).
               headerBackVisible: Platform.OS === "ios",
-              scrollEdgeEffects: { top: "soft" },
+              scrollEdgeEffects: { top: "hidden" },
               ...(trailing
                 ? {
                     headerRight: () => (
