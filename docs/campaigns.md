@@ -636,7 +636,8 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
 `/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
 share and the preview. A social delivery only shows its files there. Saves send only the
 languages the person changed, so saving over someone else's edit keeps the languages that only
-the other person wrote.
+the other person wrote. Of the images, it only adds and removes the ones that person did
+(`rebaseDraft`), and one that a language still shows stays.
 
 - **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
   approval or the name changed just asks to save again. A canceled email cannot be saved, so
@@ -646,6 +647,8 @@ the other person wrote.
 - **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
   its description, writes the `asset:<id>` and attaches the file. One that a language shows cannot be
   removed.
+- **Removing a language**, here and in a piece, can be undone from its toast, until the text starts
+  again or the editor is left.
 - **Problems** appear in their language, beside their field, until that field is written again.
 - **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
   session and links that go nowhere. It follows the text after a 2.5 second pause, under the

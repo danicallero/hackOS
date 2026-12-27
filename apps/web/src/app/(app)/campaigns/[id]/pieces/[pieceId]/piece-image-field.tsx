@@ -20,7 +20,6 @@ const PIECE_IMAGES: ImageUse = {
 
 export function PieceImageField({
   campaignId,
-  epoch,
   input,
   assetId,
   required,
@@ -29,8 +28,6 @@ export function PieceImageField({
   onChange,
 }: {
   campaignId: number;
-  /** Another value means that the piece starts from another version. */
-  epoch: number;
   input: PieceInput;
   assetId: number | undefined;
   required: boolean;
@@ -40,7 +37,8 @@ export function PieceImageField({
 }) {
   const { t } = useLocale();
   const id = pieceInputId(input);
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = opened && !readOnly;
   const label = imageName(input.name, t);
   const control = useRef<HTMLButtonElement>(null);
 
@@ -97,7 +95,6 @@ export function PieceImageField({
       {open && (
         <div id={`${id}-picker`}>
           <ImagePicker
-            key={epoch}
             campaignId={campaignId}
             use={PIECE_IMAGES}
             chosen={assetId}

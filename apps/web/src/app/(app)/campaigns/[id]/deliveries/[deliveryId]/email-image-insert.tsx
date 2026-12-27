@@ -53,6 +53,12 @@ export function EmailImageInsert({
     onInsert(chosen, text);
   }
 
+  function chooseAnother() {
+    setChosen(null);
+    setAlt("");
+    setMissing(false);
+  }
+
   if (!chosen) {
     return <ImagePicker campaignId={campaignId} use={EMAIL_IMAGES} onChoose={setChosen} />;
   }
@@ -104,7 +110,7 @@ export function EmailImageInsert({
           <Button type="button" variant="outline" disabled={isFull} onClick={insert}>
             {t("campaignEmailInsert")}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setChosen(null)}>
+          <Button type="button" variant="ghost" onClick={chooseAnother}>
             {t("campaignEmailOtherImage")}
           </Button>
         </div>

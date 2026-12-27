@@ -324,10 +324,10 @@ describe("writing a piece (#1420)", () => {
     await write("campaignField_headline", "Boas");
     await press("campaignPieceRemoveLanguage GL");
     shows("campaignPieceNoLanguage GL");
-    expect(document.activeElement).toBe(button("campaignPieceCopyLanguage EN"));
+    expect(document.activeElement?.getAttribute("role")).toBe("tabpanel");
 
     const [message, options] = vi.mocked(toast.success).mock.calls[0];
-    expect(message).toBe("campaignPieceLanguageRemoved GL");
+    expect(message).toBe("campaignLanguageRemoved GL");
     expect(toast.dismiss).not.toHaveBeenCalled();
     await act(async () => options?.undo?.());
     expect(input("campaignField_headline").value).toBe("Boas");
@@ -336,7 +336,17 @@ describe("writing a piece (#1420)", () => {
     vi.mocked(toast.dismiss).mockClear();
     await press("campaignPieceBlankLanguage");
     expect(toast.dismiss).toHaveBeenCalledWith("removed");
-    expect(document.activeElement).toBe(input("campaignField_headline"));
+    expect(document.activeElement?.getAttribute("role")).toBe("tabpanel");
+  });
+
+  it("undoes removing a language, with its text", async () => {
+    stored.piece = piece({ en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) });
+    await open(<CampaignPiecePage />);
+    await press("campaignPieceRemoveLanguage EN");
+    shows("campaignPieceNoLanguage EN");
+    await act(async () => vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.undo?.());
+    expect(input("campaignField_headline").value).toBe("Hello");
+    expect(document.querySelector("[data-shortcut-save]")).toBeNull();
   });
 
   it("keeps as unsaved what is typed while a save is on its way", async () => {
@@ -511,6 +521,27 @@ describe("images of a piece (#1420)", () => {
     expect(lastPost()[1].content).toMatchObject({ en: { images: { logo: 21 } } });
   });
 
+  it("lists a slow upload without using it when another image was chosen meanwhile", async () => {
+    let finish = (_asset: CampaignAsset) => {};
+    vi.mocked(apiUpload).mockReturnValue(
+      new Promise((resolve) => (finish = resolve as typeof finish)),
+    );
+    stored.assets = listOf(image(21));
+    post.mockResolvedValue(piece());
+    await open(<CampaignPiecePage />);
+    await press("campaignChooseImage");
+    await act(async () =>
+      person.user.upload(picker(), new File(["x"], "a.png", { type: "image/png" })),
+    );
+    await press("logo-21.png");
+    stored.assets = listOf(image(30), image(21));
+    await act(async () => finish(image(30)));
+    await press("campaignChangeImage");
+    shows("logo-30.png");
+    await save();
+    expect(lastPost()[1].content).toMatchObject({ en: { images: { logo: 21 } } });
+  });
+
   it("uploads one and uses it, and refuses one too big without sending it", async () => {
     vi.mocked(apiUpload).mockResolvedValue(image(30));
     await open(<CampaignPiecePage />);
@@ -530,17 +561,11 @@ describe("images of a piece (#1420)", () => {
 
 describe("an upload that ends late (#1420)", () => {
   let finish = (_asset: CampaignAsset) => {};
-  let signal: AbortSignal | undefined;
 
   async function uploading(language: string) {
-    vi.mocked(apiUpload).mockImplementation(((
-      _path: string,
-      _body: FormData,
-      options: { signal: AbortSignal },
-    ) => {
-      signal = options.signal;
-      return new Promise((resolve) => (finish = resolve as typeof finish));
-    }) as typeof apiUpload);
+    vi.mocked(apiUpload).mockReturnValue(
+      new Promise((resolve) => (finish = resolve as typeof finish)),
+    );
     stored.assets = listOf(image(21));
     const written = { en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) };
     stored.piece = piece(written, { number: 2 });
@@ -555,7 +580,6 @@ describe("an upload that ends late (#1420)", () => {
   }
   const content = async () => {
     await act(async () => finish(image(30)));
-    expect(signal?.aborted).toBe(true);
     post.mockResolvedValue(piece());
     await save();
     return lastPost()[1].content;

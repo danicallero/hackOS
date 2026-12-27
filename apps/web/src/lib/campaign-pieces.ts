@@ -141,10 +141,10 @@ export const piecesApi = {
         query: { status: "active", kind: "image", ...page },
       }),
     ),
-  uploadImage: (campaignId: number, file: File, signal: AbortSignal) => {
+  uploadImage: (campaignId: number, file: File) => {
     const body = new FormData();
     body.append("file", file);
-    return apiUpload<CampaignAsset>(assetsPath(campaignId), body, { signal });
+    return apiUpload<CampaignAsset>(assetsPath(campaignId), body);
   },
   downloadFile: (campaignId: number, assetId: number, fallbackName: string) =>
     apiDownload(campaignFilePath(campaignId, assetId), fallbackName),

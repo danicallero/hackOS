@@ -16,6 +16,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { expireCampaignAssets } from "@/lib/campaign-assets";
 import { campaignImagesKey, piecesApi } from "@/lib/campaign-pieces";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { peekServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
 import { CampaignImage } from "./campaign-image";
 
@@ -47,20 +48,34 @@ export function ImagePicker({
   );
   const [shown, setShown] = useState(SHOWN);
   const choices = images.data?.filter(use.allows);
+  // A slow upload must not replace what was chosen after it, nor choose once the picker is gone.
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current += 1;
+    },
+    [],
+  );
+
+  function choose(asset: CampaignAsset) {
+    turn.current += 1;
+    onChoose(asset);
+  }
+
+  async function upload(file: File) {
+    turn.current += 1;
+    const asked = turn.current;
+    const asset = await piecesApi.uploadImage(campaignId, file);
+    const listed = peekServerState<CampaignAsset[]>(campaignImagesKey(campaignId));
+    // The same bytes answer with the file that is already there.
+    if (listed) images.mutate([asset, ...listed.filter(({ id }) => id !== asset.id)]);
+    expireCampaignAssets(campaignId);
+    if (turn.current === asked) onChoose(asset);
+  }
 
   return (
     <div className={cn(surfaceVariants({ padding: "compact" }), "space-y-3")}>
-      <ImageUpload
-        campaignId={campaignId}
-        use={use}
-        onUploaded={(asset) => {
-          // The same bytes answer with the file that is already there.
-          const others = (images.data ?? []).filter(({ id }) => id !== asset.id);
-          if (images.data) images.mutate([asset, ...others]);
-          expireCampaignAssets(campaignId);
-          onChoose(asset);
-        }}
-      />
+      <ImageUpload use={use} onUpload={upload} />
       {images.loading && <Spinner className="size-5" />}
       {!images.data && images.error !== null && (
         <LoadFailure
@@ -77,7 +92,7 @@ export function ImagePicker({
               <PlainButton
                 type="button"
                 aria-pressed={asset.id === chosen}
-                onClick={() => onChoose(asset)}
+                onClick={() => choose(asset)}
                 className={cn(
                   "button-interaction block w-full rounded-control p-1 text-left hover:bg-muted",
                   asset.id === chosen && "bg-primary/10 ring-1 ring-primary",
@@ -99,22 +114,17 @@ export function ImagePicker({
   );
 }
 
-/** Nobody waits for the file any more once the picker closes, so the upload stops with it. */
 function ImageUpload({
-  campaignId,
   use,
-  onUploaded,
+  onUpload,
 }: {
-  campaignId: number;
   use: ImageUse;
-  onUploaded: (asset: CampaignAsset) => void;
+  onUpload: (file: File) => Promise<void>;
 }) {
   const { t } = useLocale();
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const request = useRef<AbortController>(null);
-  useEffect(() => () => request.current?.abort(), []);
 
   async function upload(file: File) {
     setFailure(null);
@@ -122,15 +132,11 @@ function ImageUpload({
       setFailure(t("fileTooLarge", { maxMb: MAX_MB }));
       return;
     }
-    const controller = new AbortController();
-    request.current = controller;
-    const { signal } = controller;
     setUploading(true);
     try {
-      const asset = await piecesApi.uploadImage(campaignId, file, signal);
-      if (!signal.aborted) onUploaded(asset);
+      await onUpload(file);
     } catch (err) {
-      if (!signal.aborted) setFailure(apiErrorText(err, t, t("uploadFailed")));
+      setFailure(apiErrorText(err, t, t("uploadFailed")));
     } finally {
       setUploading(false);
     }

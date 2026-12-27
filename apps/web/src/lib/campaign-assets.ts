@@ -10,7 +10,6 @@ import { intlLocales } from "@hackos/shared/intl";
 import { ApiError, api, apiDownload, apiFileError, apiUpload } from "@/lib/api";
 import { campaignImagesKey } from "@/lib/campaign-pieces";
 import { API_URL } from "@/lib/env";
-import { LOCALE_CODES } from "@/lib/locale";
 import {
   expireServerState,
   expireServerStatePrefix,
