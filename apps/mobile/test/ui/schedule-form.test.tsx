@@ -71,7 +71,13 @@ jest.mock("@/components/pressable-feedback", () => ({
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
-  AppSwitch: () => null,
+  FieldRow: jest.requireActual("@/components/native-ui").FieldRow,
+  FieldInput: jest.requireActual("@/components/native-ui").FieldInput,
+  InfoRow: jest.requireActual("@/components/native-ui").InfoRow,
+  ToggleRow: jest.requireActual("@/components/native-ui").ToggleRow,
+  MenuRow: jest.requireActual("@/components/native-ui").MenuRow,
+  ROW_SYMBOL_INSET: jest.requireActual("@/components/native-ui").ROW_SYMBOL_INSET,
+  ROW_SYMBOL_SIZE: jest.requireActual("@/components/native-ui").ROW_SYMBOL_SIZE,
   FloatingGlassButton: () => null,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,

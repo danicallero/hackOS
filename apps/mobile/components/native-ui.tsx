@@ -573,7 +573,11 @@ export function InfoRow({
               selectable={!onPress}
               numberOfLines={preview ? 1 : undefined}
               style={[
-                { color: ink.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize },
+                {
+                  color: ink.secondaryLabel,
+                  flexShrink: stacked ? undefined : 1,
+                  fontSize: type.body.fontSize,
+                },
                 preview ? { ...rowShare(true), textAlign: "right" } : null,
                 valueStyle,
               ]}

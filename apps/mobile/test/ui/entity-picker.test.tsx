@@ -19,10 +19,11 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 jest.mock("@/components/native-form-sheet", () => ({
   NativeFormSheet: ({ content }: { content: unknown }) => content,
 }));
-jest.mock("@/components/project-ui", () => ({
-  NavRow: ({ title, onPress }: { title: string; onPress: () => void }) => {
+jest.mock("@/components/native-ui", () => ({
+  ...jest.requireActual("@/components/native-ui"),
+  InfoRow: ({ label, onPress }: { label: string; onPress: () => void }) => {
     const { Pressable } = require("react-native");
-    return <Pressable accessibilityLabel={title} onPress={onPress} />;
+    return <Pressable accessibilityLabel={label} onPress={onPress} />;
   },
 }));
 jest.mock("@/components/skeleton", () => ({ SkeletonBar: () => null, SkeletonGroup: () => null }));

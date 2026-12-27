@@ -60,6 +60,8 @@ jest.mock("@/components/native-ui", () => {
   const Native = require("react-native");
   return {
     ...require("./native-ui-mocks").nativeUi,
+    FieldRow: jest.requireActual("@/components/native-ui").FieldRow,
+    FieldInput: jest.requireActual("@/components/native-ui").FieldInput,
     ToggleRow: ({
       label,
       value,
