@@ -28,6 +28,7 @@ import { channelsKey, placementRule, placementsOf, publicationsApi } from "@/lib
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { TextLength } from "../../text-length";
 import { FieldProblems } from "./field-problems";
+import { ThreadFields } from "./thread-fields";
 import type { PostDraft } from "./use-post-draft";
 
 type Problems = readonly CampaignDeliveryProblem[];
@@ -62,7 +63,7 @@ function ChannelField({ draft, problems }: { draft: PostDraft; problems: Problem
   function choose(channelId: string) {
     const next = options.find((channel) => channel.id === channelId);
     if (!next) return;
-    draft.postOn({ id: next.id, network: next.network, name: next.name }, language);
+    draft.postOn(next, language);
   }
 
   return (
@@ -170,6 +171,14 @@ function PostFields({
           </Select>
         </div>
       </div>
+      {post.thread && (
+        <ThreadFields
+          thread={post.thread}
+          channelId={post.channel.id}
+          draft={draft}
+          problems={problems}
+        />
+      )}
       {(max > 0 || post.text) && (
         <div className="grid gap-2">
           <Label htmlFor={`${id}-text`}>{t("campaignEmailBody")}</Label>

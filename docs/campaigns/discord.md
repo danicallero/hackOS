@@ -1,7 +1,7 @@
 # Discord (#1420)
 
-A bot publishes social deliveries in the text and announcement channels of the event's Discord
-server. It is one more network of [Social posts](./social-posts.md): the same approval, schedule and
+A bot publishes social deliveries in the text and announcement channels and the forums of the event's
+Discord server. It is one more network of [Social posts](./social-posts.md): the same approval, schedule and
 rules against duplicates. Everything here is optional.
 
 ## Setting it up
@@ -39,11 +39,15 @@ bot is can be chosen. Without one, or without the token, Discord does not appear
 | Text or announcement, and the bot can write, attach files and read the history | `connected` |
 | The same, without one of those permissions | `needs_reconnection`: the bot has to be given permission in the channel |
 | The bot cannot see it | Not listed, so a private channel's name is not shown to whoever prepares campaigns |
-| Forum, voice, stage or thread | Not listed |
+| Forum | Like a text channel, with `forum`: its tags and whether it takes no post without one |
+| Voice, stage or thread | Not listed |
 
 The permissions are [worked out as Discord does](https://docs.discord.com/developers/topics/permissions#permission-overwrites),
 from the roles of the bot and what each channel changes. Reading the history is required because
 Discord answers an empty list without it, and that would read as "it was not published".
+
+A moderated tag is only listed when the bot can manage threads. Discord refuses the whole post for one that
+the bot may not use, and the invitation does not ask for that permission.
 
 ## A message
 
@@ -51,6 +55,18 @@ Discord answers an empty list without it, and that would read as "it was not pub
 - The files travel inside the message, so nothing is at Discord before its time.
 - `allowed_mentions` is empty: `@everyone`, a role or a person written in the text notify nobody.
 - It is `published` as soon as Discord answers.
+
+## A post in a forum
+
+Everything above, and `thread` in the `post` of the delivery (columns `title` and `tags`, migration
+`1063_campaign_post_threads.sql`):
+
+- `title`, up to 100 characters and required. The text is the first message of the thread.
+- `tagIds`, up to 5 when it goes out. They come back as `tags`, with their names. One that the forum does not have answers 400
+  `campaign_forum_tag_unknown`.
+
+Discord says nothing about a tag that somebody deleted from the forum: it publishes the post without it. So hackOS
+stops the post with `tag_unavailable`, until a person takes the tag away.
 
 ## Against duplicates
 
@@ -65,3 +81,7 @@ The [reconciliation rule](./social-provider.md#reconciliation-rule) has two nets
    doubt, and a person decides.
 
 Two posts with the same text in the same channel at the same moment could be taken for each other.
+
+A forum ignores the `nonce`: the same call twice opens two threads. There only the second net is left, and it
+looks for a thread of the bot with the same title since the call. It reads the open threads first and then
+the closed ones, so one that somebody closes meanwhile is still found.

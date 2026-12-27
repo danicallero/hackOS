@@ -52,6 +52,8 @@ export interface PublishInput {
   channelId: string;
   placement: CampaignPlacement;
   text: string;
+  /** Only in a forum. */
+  thread?: { title: string; tagIds: string[] };
   /** `open` is for a provider that takes the files with the post, not before. */
   media: (SocialMedia & Pick<SocialUpload, "open"> & { altText?: string })[];
   /**
@@ -65,6 +67,7 @@ export interface PublishInput {
 export interface SentPost {
   channelId: string;
   text: string;
+  title?: string;
   files: number;
   at: Date;
 }

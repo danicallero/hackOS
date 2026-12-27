@@ -6,6 +6,7 @@ import {
 } from "@hackos/shared/campaign-networks";
 import {
   CAMPAIGN_PLACEMENTS,
+  CAMPAIGN_THREAD_TITLE_MAX_LENGTH,
   type CampaignAsset,
   type CampaignChannelList,
   type CampaignDelivery,
@@ -45,6 +46,9 @@ export const postItems = (files: readonly PostFile[]) =>
     ...(altText.trim() && { altText: altText.trim() }),
   }));
 
+const tagIdsOf = (post: CampaignPost | null | undefined) =>
+  post?.thread?.tags.map(({ id }) => id) ?? [];
+
 const postInput = (post: CampaignPost | null): PostChanges["post"] =>
   post
     ? {
@@ -52,6 +56,9 @@ const postInput = (post: CampaignPost | null): PostChanges["post"] =>
         placement: post.placement,
         language: post.language,
         text: post.text,
+        ...(post.thread && {
+          thread: { title: post.thread.title, tagIds: tagIdsOf(post) },
+        }),
       }
     : undefined;
 
@@ -84,6 +91,7 @@ export function postChanges(from: PostDraftContent, to: PostDraftContent): PostC
 /** Whether the API would store it, even if the network would not take it. */
 export const postFits = ({ post, files }: PostDraftContent): boolean =>
   (post?.text.length ?? 0) <= CAMPAIGN_POST_TEXT_MAX_LENGTH &&
+  (post?.thread?.title.length ?? 0) <= CAMPAIGN_THREAD_TITLE_MAX_LENGTH &&
   files.every(({ altText }) => altText.trim().length <= CAMPAIGN_ALT_TEXT_MAX_LENGTH);
 
 export const placementsOf = (network: CampaignNetwork): CampaignPlacement[] =>
@@ -96,6 +104,7 @@ type Reason = CampaignDeliveryProblem["reason"];
 
 /** What only the API knows. The rest is worked out here while the person writes. */
 const ABOUT_CHANNEL: readonly Reason[] = ["channel_missing", "channel_disconnected"];
+const ABOUT_TAGS: readonly Reason[] = ["tag_missing", "tag_unavailable"];
 const ABOUT_FILE: readonly Reason[] = [
   "file_archived",
   "piece_archived",
@@ -110,19 +119,22 @@ export function postDraftProblems(
   { post: saved, problems }: CampaignDeliveryDetail,
   { post, files }: PostDraftContent,
 ): CampaignDeliveryProblem[] {
-  const known = problems.filter(({ reason, assetId }) =>
-    ABOUT_CHANNEL.includes(reason)
-      ? saved?.channel.id === post?.channel.id
-      : ABOUT_FILE.includes(reason) && files.some(({ asset }) => asset.id === assetId),
-  );
+  const isSameChannel = saved?.channel.id === post?.channel.id;
+  const hasSameTags = isSameChannel && tagIdsOf(saved).join() === tagIdsOf(post).join();
+  const known = problems.filter(({ reason, assetId }) => {
+    if (ABOUT_CHANNEL.includes(reason)) return isSameChannel;
+    if (ABOUT_TAGS.includes(reason)) return hasSameTags;
+    return ABOUT_FILE.includes(reason) && files.some(({ asset }) => asset.id === assetId);
+  });
   if (!post) return [{ assetId: null, reason: "channel_not_chosen" }, ...known];
-  const { channel, placement, text } = post;
+  const { channel, placement, text, thread } = post;
   return [
     ...known,
     ...campaignPostProblems({
       network: channel.network,
       placement,
       text: text.trim(),
+      thread: thread && { ...thread, title: thread.title.trim() },
       files: files.map(({ asset, altText }) => ({ ...asset, altText: altText.trim() })),
     }),
   ];

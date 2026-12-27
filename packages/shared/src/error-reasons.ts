@@ -269,6 +269,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
   /** 400: the provider has no such channel, or the caller cannot see it (#1420). */
   CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
+  /** 400: the channel is not a forum with those tags (#1420). */
+  CAMPAIGN_FORUM_TAG_UNKNOWN: "campaign_forum_tag_unknown",
   /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
   CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
   /** 400: a schedule for a time that is not in the future (#1420). */

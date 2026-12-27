@@ -136,13 +136,19 @@ beforeEach(() => {
     return value;
   });
   patch.mockImplementation(async (_path, body) => {
-    const { post: sent } = body as { post?: { channelId: string } };
-    const all = [LINKEDIN, INSTAGRAM, X];
+    const { post: sent } = body as {
+      post?: { channelId: string; thread?: { title: string; tagIds: string[] } };
+    };
+    const all = [LINKEDIN, INSTAGRAM, X, DISCORD];
+    const thread = sent?.thread && {
+      title: sent.thread.title,
+      tags: sent.thread.tagIds.map((id) => ({ id, name: "Tag" })),
+    };
     const channel = all.find(({ id }) => id === sent?.channelId) ?? LINKEDIN;
     return {
       ...stored.delivery,
       revision: stored.delivery.revision + 1,
-      ...(sent && { post: { ...sent, channel } }),
+      ...(sent && { post: { ...sent, channel, thread } }),
     };
   });
   answerPost = () => stored.delivery;
@@ -241,6 +247,57 @@ describe("writing a social post (#1420)", () => {
     expect(
       queryByRole(document.body, "button", { name: "rowActionsAria poster-21.png" }),
     ).toBeNull();
+  });
+
+  it("asks for the title and the tags in a forum, and saves them", async () => {
+    const talk = { id: "501", name: "Talk" };
+    const forum = {
+      ...connected({ ...DISCORD, name: "#talks" }),
+      forum: { tags: [talk], needsTag: true },
+    };
+    stored.channels = { items: [LINKEDIN].map(connected).concat(forum), unavailable: [] };
+    await open();
+    await pickChannel("Discord: #talks");
+    await shows("campaignDeliveryProblem_title_missing");
+    await write("campaignPostTitle", "First steps");
+    await hides("campaignDeliveryProblem_title_missing");
+    await choose("combobox", /campaignPostTags/);
+    await choose("option", "Talk");
+    await kit.person.user.keyboard("{Escape}");
+    await save();
+    expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: {
+        ...{ channelId: "300", placement: "feed", language: "en", text: "Doors open" },
+        thread: { title: "First steps", tagIds: ["501"] },
+      },
+    });
+  });
+
+  it("forgets the tags of a forum in another one, and the title out of them", async () => {
+    const tags = [{ id: "501", name: "Talk" }];
+    const forum = {
+      ...connected(DISCORD),
+      id: "301",
+      name: "#ideas",
+      forum: { tags: [], needsTag: false },
+    };
+    stored.channels = { items: [connected(LINKEDIN), forum], unavailable: [] };
+    stored.delivery = social({
+      post: {
+        ...{ channel: DISCORD, placement: "feed", language: "en", text: "Doors open" },
+        thread: { title: "First steps", tags },
+      },
+    });
+    await open();
+    await pickChannel("Discord: #ideas");
+    expect(input("campaignPostTitle")).toHaveProperty("value", "First steps");
+    await pickChannel("LinkedIn: Example");
+    await save();
+    expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: { channelId: "li", placement: "feed", language: "en", text: "Doors open" },
+    });
   });
 
   it("says when the files are too heavy together", async () => {

@@ -16,6 +16,15 @@ const CALL_TIMEOUT_MS = 15_000;
 const PUBLISH_TIMEOUT_MS = 80_000;
 
 const id = z.string();
+const flags = z.number().default(0);
+const tag = z.object({ id, name: z.string(), moderated: z.boolean() });
+const thread = z.object({
+  id,
+  name: z.string(),
+  parent_id: id.nullish(),
+  owner_id: id.nullish(),
+  thread_metadata: z.object({ archive_timestamp: z.string() }),
+});
 const overwrite = z.object({ id, allow: z.string(), deny: z.string() });
 
 export const discordAnswers = {
@@ -29,11 +38,14 @@ export const discordAnswers = {
       position: z.number(),
       parent_id: id.nullish(),
       permission_overwrites: z.array(overwrite).default([]),
+      flags,
+      available_tags: z.array(tag).default([]),
     }),
   ),
   roles: z.array(z.object({ id, permissions: z.string() })),
   member: z.object({ roles: z.array(id) }),
-  message: z.object({ id }),
+  created: z.object({ id }),
+  threads: z.object({ threads: z.array(thread), has_more: z.boolean().default(false) }),
   messages: z.array(
     z.object({
       id,
@@ -144,12 +156,12 @@ export function createDiscordApi(settings: DiscordSettings) {
       return understood(operation, schema, answer, "provider_unavailable");
     },
 
-    async createMessage(channelId: string, body: FormData): Promise<{ id: string }> {
+    async create(path: string, body: FormData): Promise<{ id: string }> {
       const answer = await ask("publish", "outcome_unknown", {
-        ...{ method: "POST", path: `/channels/${channelId}/messages`, body },
+        ...{ method: "POST", path, body },
         timeoutMs: settings.publishTimeoutMs ?? PUBLISH_TIMEOUT_MS,
       });
-      return understood("publish", discordAnswers.message, answer, "outcome_unknown");
+      return understood("publish", discordAnswers.created, answer, "outcome_unknown");
     },
   };
 }

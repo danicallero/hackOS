@@ -540,7 +540,9 @@ Table campaign_delivery_posts {
   language text [not null]
   network text [not null]
   placement text [not null]
+  tags jsonb [not null, default: `'[]'::jsonb`]
   text text [not null]
+  title text
 }
 
 Table campaign_piece_versions {

@@ -124,9 +124,9 @@ One post is one piece of content on one channel. A delivery to three channels ma
 
 | Operation | Gives back |
 |---|---|
-| `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection` |
+| `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection`. A forum also has its tags and whether one is required |
 | `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
-| `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`, and `open` for a provider that takes the files with the post. `inDoubt` says an earlier call with this key may have published |
+| `publish({ key, channelId, placement, text, thread?, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; `thread` is the title and the tags, only in a forum; each file carries its own `altText`, and `open` for a provider that takes the files with the post. `inDoubt` says an earlier call with this key may have published |
 | `findPost({ key, providerPostId?, sent? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell. `sent` is what the last call said and when, for one that cannot search by key |
 | `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid. Only for a provider that has webhooks (`SocialWebhookReader`) |
 

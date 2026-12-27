@@ -16,6 +16,7 @@ import {
   CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
   CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
   CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
+  CAMPAIGN_FORUM_MAX_TAGS,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
@@ -23,6 +24,7 @@ import {
   CAMPAIGN_PUBLICATION_RISKS,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
+  CAMPAIGN_THREAD_TITLE_MAX_LENGTH,
 } from "@hackos/shared/campaigns";
 import { EMAIL_CONTENT_FORMATS, EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
 import { isValidTimeZone } from "@hackos/shared/event-time";
@@ -230,6 +232,22 @@ export const createDeliveryBody = z
   .strict();
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
 
+/** H52: the subject of an email is a header, so a line break in it could add another one. */
+const singleLine = (maxLength: number) =>
+  storableText(maxLength)
+    .refine((value) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), { message: "Must be a single line" })
+    .trim();
+
+const thread = z
+  .object({
+    title: singleLine(CAMPAIGN_THREAD_TITLE_MAX_LENGTH),
+    tagIds: z
+      .array(z.string().min(1).max(20))
+      .max(CAMPAIGN_FORUM_MAX_TAGS)
+      .transform((ids) => [...new Set(ids)]),
+  })
+  .strict();
+
 const post = z
   .object({
     channelId: z.string().min(1).max(200),
@@ -238,19 +256,14 @@ const post = z
     text: storableText(CAMPAIGN_POST_TEXT_MAX_LENGTH)
       .transform((value) => value.replaceAll("\r\n", "\n"))
       .pipe(z.string().trim()),
+    thread: thread.optional(),
   })
   .strict();
 
-/** H52: the subject is a header of the message, so a line break in it could add another one. */
-const emailLine = (maxLength: number) =>
-  storableText(maxLength)
-    .refine((value) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), { message: "Must be a single line" })
-    .trim();
-
 const emailContent = z
   .object({
-    subject: emailLine(CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH),
-    preheader: emailLine(CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH)
+    subject: singleLine(CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH),
+    preheader: singleLine(CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH)
       .nullable()
       .default(null)
       .transform((value) => value || null),
