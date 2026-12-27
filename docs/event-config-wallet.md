@@ -1,16 +1,17 @@
 # Event config & Apple/Google Wallet passes — architecture
 
-Covers the `event` module (the `event_config` singleton, H45/H47) and how the
+Covers the `event` module (the settings of each edition, H45/H47) and how the
 `wallet` module's Apple and Google Wallet passes (H28) render from it. Functional source
 of truth is `plan/historias-hackos.md`; where this document and the stories
 disagree, the stories win.
 
 ---
 
-## 1. The `event_config` singleton
+## 1. Event settings
 
-One row (`id = 1`, enforced by `CHECK`), defined in the consolidated baseline.
-Read via `GET /api/public/event`
+Each edition keeps its settings in its own row of `editions`; see
+[Editions and settings](./database-schema.md#editions-and-settings) for how to
+read and write them. The event endpoints work on the current edition. Read via `GET /api/public/event`
 (anonymous — the countdown feed for the website and TV panels) and
 `GET/PUT /api/event`. `GET` is readable by anyone holding at least one
 event-settings capability; `PUT` enforces **one capability per field group**
@@ -29,8 +30,8 @@ sending `null` clears a nullable field.
 | `name` | Event name, shown on the public site and on the pass back. Admission emails read `name` through `lib/event-info.ts`, separately from the application form name, with the same organization-name fallback as Wallet. |
 | `tagline`, `tagline_i18n` | Landing tagline (H49), edited per language (`{en, es, gl}`, API `taglineI18n`). The landing shows the visitor's language, else `tagline`, which mirrors the first non-empty translation (en, es, gl). A `PUT` with only a different `tagline` replaces the translations. |
 | `timezone` | IANA zone name; formats pass dates and the exact expiry in admission emails. `lib/event-info.ts` exposes this to other modules with UTC fallback when unset. |
-| `event_starts_at` | **Doors open** — when attendees can arrive at the venue. This (not the hacking start) is the date/time shown on the Apple Wallet pass and Google EventTicketObject's `validTimeInterval`. |
-| `event_ends_at` | **Event over** — distinct from `hacking_ends_at` (multi-day events keep going after submissions close). Becomes the Apple pass's `expirationDate` and the Google object's validity end, so Wallet stops surfacing the pass afterwards. `CHECK (ends > starts)`. |
+| `starts_at` (`event_starts_at` in the view) | **Doors open** — when attendees can arrive at the venue. This (not the hacking start) is the date/time shown on the Apple Wallet pass and Google EventTicketObject's `validTimeInterval`. |
+| `ends_at` (`event_ends_at` in the view) | **Event over** — distinct from `hacking_ends_at` (multi-day events keep going after submissions close). Becomes the Apple pass's `expirationDate` and the Google object's validity end, so Wallet stops surfacing the pass afterwards. `CHECK (ends > starts)`. |
 | `hacking_starts_at`, `hacking_ends_at` | The publicly-"spoken" hacking window; drives the countdown. `CHECK (ends > starts)`. |
 | `show_start_countdown` | Live "hacking starts in" countdown before the start, vs a frozen duration. |
 | `project_drafts_open_at`, `project_submissions_close_at` | H60 project phase bounds; editing and submission both close at `project_submissions_close_at`. A blank bound inherits `hacking_starts_at`/`hacking_ends_at`; the database clock decides the phase. |
@@ -83,7 +84,7 @@ The pass palette uses `#030846` for labels and headers, `#fafafa` for value
 text such as name, email, role, and pass type, and `#a3d5ff` for the
 background.
 
-`passPayload()` reads `event_config` fresh on every pass fetch — nothing about
+`passPayload()` reads the settings of the pass's own edition fresh on every pass fetch — nothing about
 the event is baked into issued passes. Composition:
 
 - **Header** (top corner, left-aligned): tickets show the doors-open time and
@@ -516,4 +517,4 @@ and deployment fallback resolution remain unchanged.
 
 ## Edition-scoped onboarding
 
-`event_config.event_key` identifies the current edition. The first rename from `default` adopts legacy application and role evidence; later renames start fresh onboarding and RSVP state while preserving old rows. `onboarding_config` and `onboarding_revision` are managed by `GET/PUT /api/event/onboarding` under `event:manage`; see [onboarding](./onboarding.md).
+`editions.is_current` marks the current edition. The first rename from `default` adopts legacy application and role evidence; later renames start fresh onboarding and RSVP state while preserving old rows. `onboarding_config` and `onboarding_revision` are managed by `GET/PUT /api/event/onboarding` under `event:manage`; see [onboarding](./onboarding.md).

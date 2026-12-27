@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { I18nText, Question } from "@hackos/shared/questions";
+import { DEFAULT_WAITING_CAPACITY } from "../queue/waiting-capacity.js";
 import type { UpdateChallengeBody } from "./schemas.js";
 
 /** Unlike the PATCH body, a restore can clear a title or panel. */
@@ -8,17 +9,16 @@ export type ChallengePatch = Omit<UpdateChallengeBody, "titleI18n" | "judgingPan
   judgingPanelCriteria?: Question[] | null | undefined;
 };
 
+/** H46: the queue the challenge is judged in. */
+export type ChallengeQueue = { id: number; name: string; shared: boolean };
+
 type Row = Record<string, unknown>;
 
 /**
  * H74: unchanged fields are left out, so owner and panel-lock rules only apply to what really
  * moves.
  */
-export function restorePatch(
-  snapshot: Row,
-  current: Row,
-  defaults: { maxInWaitingArea: number },
-): ChallengePatch {
+export function restorePatch(snapshot: Row, current: Row): ChallengePatch {
   const patch: Row = {};
   const differs = (column: string) => !isDeepStrictEqual(snapshot[column], current[column]);
 
@@ -38,7 +38,10 @@ export function restorePatch(
   if (differs("judging_panel_criteria"))
     patch.judgingPanelCriteria = snapshot.judging_panel_criteria;
   if (differs("target_seconds_per_team")) patch.targetSeconds = snapshot.target_seconds_per_team;
-  const cap = snapshot.max_in_waiting_area ?? defaults.maxInWaitingArea;
-  if (cap !== current.max_in_waiting_area) patch.maxInWaitingArea = cap;
+  // H46: a shared queue's capacity also belongs to its other challenges.
+  if (!(current.queue as ChallengeQueue | null)?.shared) {
+    const capacity = snapshot.max_in_waiting_area ?? DEFAULT_WAITING_CAPACITY;
+    if (capacity !== current.max_in_waiting_area) patch.maxInWaitingArea = capacity;
+  }
   return patch as ChallengePatch;
 }

@@ -7,12 +7,21 @@ import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/diary";
 import type { DirectoryEntry } from "@/lib/directory";
+import { HEADLINE_MAX } from "@/lib/networking-profile";
 import { clearProfileSeeds, personSeed, seedPeople, seedRequester } from "@/lib/profile-seed";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
 import { zIndex } from "@/theme/tokens";
 import { renderMobile } from "./render";
 
 let mockId = "101";
+let mockFocused = true;
+const mockStatusBar = jest.fn((_props: { style?: string; hidden?: boolean }) => null);
+const mockSetStatusBarStyle = jest.fn();
+jest.mock("expo-status-bar", () => ({
+  StatusBar: Object.assign((props: { style?: string; hidden?: boolean }) => mockStatusBar(props), {
+    setStyle: (style: string) => mockSetStatusBarStyle(style),
+  }),
+}));
 const mockBack = jest.fn();
 const mockRouterPush = jest.fn();
 const mockPreventDismissal: jest.Mock = jest.fn();
@@ -23,6 +32,7 @@ jest.mock("expo-router", () => ({
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),
   useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+  useIsFocused: () => mockFocused,
 }));
 const mockDownload: jest.Mock = jest.fn();
 const mockDeletedDirectories: string[] = [];
@@ -117,6 +127,9 @@ beforeEach(() => {
   clearProfileSeeds();
   resetStatusNoticeAttempts();
   mockId = "101";
+  mockFocused = true;
+  mockStatusBar.mockClear();
+  mockSetStatusBarStyle.mockClear();
   personResult = profile;
   mockTint = null;
   diary = [entry];
@@ -183,6 +196,15 @@ it("shows the whole profile with the saved note", async () => {
   expect(screen.getByRole("link", { name: "directoryWebsite, ana.dev" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("link", { name: "GitHub, github.com/ana" }));
   expect(open).toHaveBeenCalledWith("https://github.com/ana");
+});
+
+it("lets the longest headline wrap, centred and uncut (H55)", async () => {
+  const headline = "Robotics ".repeat(9).slice(0, HEADLINE_MAX).trim();
+  personResult = { ...profile, headline };
+  await renderMobile(<PersonProfileScreen />);
+  const line = await screen.findByText(headline);
+  expect(line.props.numberOfLines).toBeUndefined();
+  expect(StyleSheet.flatten(line.props.style).textAlign).toBe("center");
 });
 
 it("draws the photo itself behind the header (H44, H48)", async () => {
@@ -373,6 +395,38 @@ it("shows the CV's rendered pages in the viewer on Android and deletes them on c
   } finally {
     Platform.OS = platform;
   }
+});
+
+describe("Android's status bar (H55, #2067)", () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, "OS", "android");
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("follows the appearance from the first frame and hides only while the photo is open", async () => {
+    seedPeople([profile]);
+    await renderMobile(<PersonProfileScreen />);
+    expect(mockStatusBar.mock.calls[0]?.[0]).toMatchObject({ style: "auto", hidden: false });
+    expect(mockSetStatusBarStyle).toHaveBeenCalledWith("auto");
+    expect(mockStatusBar).not.toHaveBeenCalledWith(expect.objectContaining({ hidden: true }));
+
+    await fireEvent.press(screen.getByTestId("profile-photo-press"));
+    expect(mockStatusBar).toHaveBeenLastCalledWith(expect.objectContaining({ hidden: true }));
+  });
+
+  it("asks for a preview's icons in its first commit, over the dark card it opens from", async () => {
+    await renderMobile(<PersonProfileScreen preview={{ person: profile, onClose: jest.fn() }} />);
+    expect(screen.queryByTestId("person-profile-skeleton")).toBeNull();
+    expect(mockSetStatusBarStyle).toHaveBeenCalledWith("auto");
+  });
+
+  it("leaves the bar to the page in front", async () => {
+    mockFocused = false;
+    await renderMobile(<PersonProfileScreen />);
+    await screen.findByText("I build rovers.");
+    expect(mockStatusBar).not.toHaveBeenCalled();
+    expect(mockSetStatusBarStyle).not.toHaveBeenCalled();
+  });
 });
 
 it("keeps Share when no viewer can open the CV", async () => {

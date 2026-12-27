@@ -28,16 +28,14 @@ function challengeIdFrom(request: FastifyRequest, locator: ContextualResourceLoc
 }
 
 /**
- * H44: ownership is challenges.author -> sponsors.id -> sponsors.enterprise_id; the user needs a
- * sponsor row on that enterprise.
+ * H44: the user needs a sponsor row on the challenge's enterprise.
  */
 async function ownsChallenge(userId: number, challengeId: number): Promise<boolean> {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE c.id = $1 AND mine.user_id = $2 AND c.is_test_account = $3`,
     [challengeId, userId, fixtureMarker],
   );
@@ -64,7 +62,7 @@ export async function isChallengeAdmin(context: AuthorizationContext): Promise<b
 async function requireActiveChallengeUser(userId: number | null): Promise<number> {
   if (userId == null) throw new UnauthorizedError();
   const { rowCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   if (!rowCount) throw new UnauthorizedError("This account is closed or being removed");
@@ -107,9 +105,8 @@ async function assertCanViewPanel(
   const assigned = await pool.query(
     `SELECT 1
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE c.id = $2 AND c.is_test_account = $3
       LIMIT 1`,
     [userId, challengeId, fixtureMarker],
@@ -126,8 +123,8 @@ export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> 
     const fixtureMarker =
       request.userId == null ? false : await isSyntheticOperator(pool, request.userId);
     const { rows } = await pool.query(
-      `SELECT c.id, author.enterprise_id
-         FROM challenges c JOIN sponsors author ON author.id = c.author
+      `SELECT c.id, c.enterprise_id
+         FROM challenges c
         WHERE c.id = $1 AND c.is_test_account = $2`,
       [id, fixtureMarker],
     );

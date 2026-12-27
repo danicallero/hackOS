@@ -1,4 +1,4 @@
-import { act, useEffect, useRef } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,44 +38,11 @@ vi.mock("@/hooks/use-shirt-sizes", () => ({ useShirtSizes: () => ({ sizes: [], e
 vi.mock("@/hooks/use-food-intolerances", () => ({
   useFoodIntolerances: () => ({ intolerances: [{ id: 3, label: { en: "Gluten" } }], error: null }),
 }));
-vi.mock("@/hooks/use-own-helper-profile", () => ({
-  useOwnHelperProfile: () => ({ data: null }),
-}));
-vi.mock("@/components/help-desk/availability-editor", () => ({ AvailabilityEditor: () => null }));
 vi.mock("@/components/onboarding/social-sharing", () => ({ SocialSharing: () => null }));
-vi.mock("@/components/profile/public-profile-card", () => ({ PublicProfileCard: () => null }));
 vi.mock("@/components/common/multi-select", () => ({ MultiSelect: () => null }));
-vi.mock("@/components/profile/mentor-profile-editor", () => ({
-  MentorProfileEditor: function Editor({
-    onSaved,
-    onDirtyChange,
-    publishOnSave,
-  }: {
-    onSaved: () => void;
-    onDirtyChange: (dirty: boolean) => void;
-    publishOnSave: boolean;
-  }) {
-    useEffect(() => onDirtyChange(true), [onDirtyChange]);
-    return (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          mocks.saved(publishOnSave);
-          onSaved();
-        }}
-      />
-    );
-  },
-}));
 
 import { DietaryStep } from "./dietary-step";
-import {
-  LeaveContext,
-  type LeaveHandle,
-  MentorStep,
-  NotificationsStep,
-  type StepProps,
-} from "./onboarding-steps";
+import { NotificationsStep, type StepProps } from "./onboarding-steps";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -185,69 +152,6 @@ describe("DietaryStep (#933, H7)", () => {
     expect(container.textContent).toContain("onboardingDietaryLocked");
     await click("onboardingContinue");
     expect(decide).toHaveBeenCalledWith("complete");
-  });
-});
-
-describe("MentorStep (H61, H62)", () => {
-  let leave: { current: LeaveHandle | null };
-  function Host(step: StepProps) {
-    const ref = useRef<LeaveHandle | null>(null);
-    leave = ref;
-    return (
-      <LeaveContext.Provider value={ref}>
-        <MentorStep {...step} />
-      </LeaveContext.Provider>
-    );
-  }
-
-  it("shows each option with its consequence, and only the ones the server allows", async () => {
-    await act(async () => root.render(<Host {...props()} />));
-    expect(container.textContent).toContain("onboardingNotTechnicalBody");
-    await click("onboardingContinue");
-    expect(container.textContent).toContain("onboardingMentorChoose");
-    expect(decide).not.toHaveBeenCalled();
-    await click("onboardingNotTechnical");
-    expect(chosen("onboardingNotTechnical")).toBe(true);
-    expect(decide).not.toHaveBeenCalled();
-    await click("onboardingContinue");
-    expect(decide).toHaveBeenCalledWith("decline");
-  });
-
-  it("turns a question with one allowed answer into that answer's action", async () => {
-    await act(async () => root.render(<Host {...props({ allowed: ["complete", "defer"] })} />));
-    expect(button("onboardingNotTechnical")).toBeUndefined();
-    expect(container.querySelector("input[type=radio]")).toBeNull();
-    const yes = button("onboardingMentorYes");
-    expect(yes?.disabled).toBe(false);
-    await click("onboardingMentorYes");
-    expect(container.textContent).toContain("onboardingMentorWhat");
-    expect(decide).not.toHaveBeenCalled();
-  });
-
-  it("publishes only from its last button; leaving early keeps the edits unpublished", async () => {
-    await act(async () => root.render(<Host {...props()} />));
-    await click("onboardingMentorYes");
-    await click("onboardingContinue");
-    let left: boolean | undefined;
-    await act(async () => {
-      left = await leave.current?.draft?.();
-    });
-    expect(left).toBe(true);
-    expect(mocks.saved).toHaveBeenLastCalledWith(false);
-    expect(decide).not.toHaveBeenCalled();
-
-    await click("onboardingContinue");
-    await click("onboardingMentorPublish");
-    expect(mocks.saved).toHaveBeenLastCalledWith(true);
-    expect(decide).toHaveBeenCalledWith("complete");
-  });
-
-  it("reopens a finished profile on its fields and keeps it published", async () => {
-    await act(async () => root.render(<Host {...props({ status: "completed", allowed: [] })} />));
-    expect(container.textContent).not.toContain("onboardingMentorQuestion");
-    await click("onboardingContinue");
-    await click("onboardingContinue");
-    expect(mocks.saved).toHaveBeenLastCalledWith(true);
   });
 });
 

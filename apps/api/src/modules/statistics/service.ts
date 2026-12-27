@@ -436,7 +436,7 @@ async function aggregateUserDistribution(
          FROM application_responses r
          JOIN users u ON u.id = r.user_id
         WHERE r.application_id = ANY($${queryValues.length}::int[]) AND ${condition}
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false`;
+          AND u.account_state = 'active' AND u.is_test_account = false`;
   });
   queryValues.push(roleIds);
   const roleIdsParameter = queryValues.length;
@@ -451,7 +451,7 @@ async function aggregateUserDistribution(
         WHERE cardinality($${roleIdsParameter}::int[]) > 0
           AND ur.role_id = ANY($${roleIdsParameter}::int[])
           AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+          AND u.account_state = 'active' AND u.is_test_account = false
      )`;
   if (dimension === "shirt") {
     const { rows } = await pool.query(

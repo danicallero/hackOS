@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor";
-import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
+import { saveAvailability, useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { safeReturnPath } from "@/lib/return-path";
 
 /** H61, H62: each availability interval saves as it is added. */
@@ -24,7 +24,12 @@ export function MentoringSection({ onDirtyChange }: { onDirtyChange?: (dirty: bo
       saveBar
       onDirtyChange={onDirtyChange}
       extra={
-        own.data?.eligible ? <AvailabilityEditor profile={own.data} onSaved={own.mutate} /> : null
+        own.data?.eligible ? (
+          <AvailabilityEditor
+            profile={own.data}
+            onSave={async (intervals) => own.mutate(await saveAvailability(intervals))}
+          />
+        ) : null
       }
     />
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -87,6 +87,11 @@ export function StatsVisibility({
   const [expandedRoles, setExpandedRoles] = useState<Set<number>>(new Set());
   const [additionalRoleId, setAdditionalRoleId] = useState<string>("");
 
+  // A change of language must not read again and fold the roles left open.
+  const reportLoad = useEffectEvent((err: unknown) =>
+    setError(apiErrorText(err, t, t("couldNotLoadStatistics"))),
+  );
+
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -110,7 +115,7 @@ export function StatsVisibility({
         setExpandedRoles(new Set());
       })
       .catch((err) => {
-        if (active) setError(apiErrorText(err, t, t("couldNotLoadStatistics")));
+        if (active) reportLoad(err);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -118,7 +123,7 @@ export function StatsVisibility({
     return () => {
       active = false;
     };
-  }, [open, scopeKey, t]);
+  }, [open, scopeKey]);
 
   async function setPanelState(panelKey: string, roleId: number, state: State) {
     const requestKey = `${roleId}:${panelKey}`;

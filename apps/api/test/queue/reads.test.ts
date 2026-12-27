@@ -12,6 +12,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
@@ -25,6 +26,7 @@ beforeEach(async () => {
   app = await getApp();
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(`UPDATE queue_settings SET schedule_end_at = NULL WHERE id = 1`);
+  await judgingStartsIn(-60);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
 });
 
@@ -61,13 +63,13 @@ describe("challenge progress (H40)", () => {
     const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
       `Ent ${crypto.randomUUID()}`,
     ]);
-    const ownerSponsor = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprise.rows[0].id, owner],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise.rows[0].id,
+      owner,
+    ]);
     const challenge = await pool.query(
-      `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-      [ownerSponsor.rows[0].id, "Sponsor Challenge"],
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+      [enterprise.rows[0].id, "Sponsor Challenge"],
     );
     const challengeId = challenge.rows[0].id;
 
@@ -104,7 +106,7 @@ describe("challenge progress (H40)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [challengeId],
     );
     const { repoId, memberIds } = await createRepoWithTeam(undefined, "Synthetic team");
@@ -153,7 +155,7 @@ describe("challenge progress (H40)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [challengeIds[1]],
     );
     await mergeChallengesIntoOneGroup(challengeIds);
@@ -272,7 +274,7 @@ describe("repo challenges list (staff team search)", () => {
   it("shows the same position as every other surface, also once called (H29)", async () => {
     const { repoChallenges } = await import("../../src/modules/queue/reads.js");
     const challengeId = await createChallenge();
-    const roomId = await createRoom();
+    const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
     const { pool } = await import("../../src/db/pool.js");
 
@@ -326,7 +328,7 @@ describe("participant view (H38)", () => {
   it("shows status, position and ETA for each challenge of my repos", async () => {
     const me = await createUser();
     const challengeId = await createChallenge();
-    const roomId = await createRoom();
+    const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
 
     const { repoId: ahead } = await createRepoWithTeam();
@@ -340,7 +342,7 @@ describe("participant view (H38)", () => {
     expect(body).toHaveLength(1);
     expect(body[0].status).toBe("waiting");
     expect(body[0].position).toBe(2); // one team ahead
-    expect(body[0].etaMinutes).toBe(20); // 2 slots x 10 min / 1 room
+    expect(body[0].etaMinutes).toBe(10); // The free room calls the team ahead now, this one a slot later.
     expect(res.statusCode).toBe(200);
 
     const anon = await app.inject({ method: "GET", url: "/api/queue/me" });
@@ -439,7 +441,7 @@ describe("participant view (H38)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [syntheticChallengeId],
     );
     const realRoomId = await createRoom({ name: "Real queue room" });
@@ -712,7 +714,7 @@ describe("TV mode (H42)", () => {
 });
 
 describe("TV display language (H42)", () => {
-  it("defaults to null, PATCH requires TV_CONTROL, persists in event_config and broadcasts on tv", async () => {
+  it("defaults to null, PATCH requires TV_CONTROL, persists it and broadcasts on tv", async () => {
     const initial = await app.inject({ method: "GET", url: "/api/tv/config" }); // Public.
     expect(initial.statusCode).toBe(200);
     expect(initial.json()).toMatchObject({ language: null });

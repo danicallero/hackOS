@@ -1,12 +1,14 @@
 "use client";
 
+import { moveScheduleText, writtenLanguages } from "@hackos/shared/schedule-form";
+import { filledLanguages } from "@hackos/shared/translation";
 import type { Dispatch, SetStateAction } from "react";
 import { useFormTranslation } from "@/components/common/translation-review";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { useTextEdits } from "@/hooks/use-text-edits";
 import { useLocale } from "@/lib/i18n";
-import { LANGS } from "@/lib/locale";
 import type { ScheduleInput, ScheduleTranslations } from "@/lib/logistics";
+import { canTranslateTexts } from "@/lib/translations";
 import type { Language } from "@/lib/types";
 
 const FIELD_LABELS = {
@@ -15,7 +17,7 @@ const FIELD_LABELS = {
   location: "locationLabel",
 } as const;
 type ContentField = keyof typeof FIELD_LABELS;
-const FIELDS = Object.keys(FIELD_LABELS) as ContentField[];
+const FIELDS = ["title", "location", "description"] as const satisfies ContentField[];
 
 /** H50 */
 export function useScheduleContent({
@@ -33,18 +35,19 @@ export function useScheduleContent({
   writingLanguage: Language;
   setWritingLanguage: (language: Language) => void;
 }) {
-  const { t, language: accountLanguage } = useLocale();
+  const { t } = useLocale();
+  const { titleLanguage } = values;
 
   const read = (language: Language, field: ContentField) =>
     (field === "location"
       ? values.locationI18n[language]
-      : language === accountLanguage
+      : language === titleLanguage
         ? values[field]
         : translations[language]?.[field]) ?? "";
   function write(language: Language, field: ContentField, value: string) {
     if (field === "location")
       setValues((v) => ({ ...v, locationI18n: { ...v.locationI18n, [language]: value } }));
-    else if (language === accountLanguage) setValues((v) => ({ ...v, [field]: value }));
+    else if (language === titleLanguage) setValues((v) => ({ ...v, [field]: value }));
     else
       setTranslations((prev) => ({
         ...prev,
@@ -52,30 +55,41 @@ export function useScheduleContent({
       }));
   }
   const edits = useTextEdits();
-  const texts = FIELDS.map((field) => ({
+  const textOf = (field: ContentField) => ({
     key: field,
     label: t(FIELD_LABELS[field]),
     values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
-    // Entries carry the author's account language, whatever they were written in.
+    // Entries from released apps carry the account's language, whatever they were written in.
     detectSource: true,
-  }));
+  });
+  const texts = FIELDS.map(textOf);
   const translation = useFormTranslation(
     () => texts,
     (approved) => {
       for (const item of approved) write(item.target, item.key as ContentField, item.text);
     },
     edits,
+    { keepsWritten: true },
   );
-  const filled = new Set<Language>(
-    LANGS.filter((language) => FIELDS.some((field) => read(language, field).trim())),
-  );
-  const languageMenu = (
+  const form = { values, translations };
+  const written = new Set(writtenLanguages(form));
+  function move(to: Language) {
+    const moved = moveScheduleText(form, writingLanguage, to);
+    setValues(moved.values);
+    setTranslations(moved.translations);
+    edits.clear(["title", "description"]);
+    setWritingLanguage(to);
+  }
+  const languageMenu = (text: (typeof texts)[number]) => (
     <WritingLanguageMenu
+      field={text.label}
       writing={writingLanguage}
       onWriting={setWritingLanguage}
-      filled={filled}
-      modified={texts.some((text) => edits.of(text).length > 0)}
-      onTranslate={translation.available && filled.size > 0 ? translation.open : undefined}
+      filled={new Set(filledLanguages(text.values))}
+      move={{ written, onMove: move }}
+      modified={edits.of(text).length > 0}
+      translateLabel={t("translateAll")}
+      onTranslate={translation.available && canTranslateTexts(texts) ? translation.open : undefined}
     />
   );
 
@@ -87,11 +101,7 @@ export function useScheduleContent({
       edits.mark(field, writingLanguage, read(writingLanguage, field), value);
       write(writingLanguage, field, value);
     },
-    languageMenu: (
-      <>
-        {languageMenu}
-        {translation.panel}
-      </>
-    ),
+    languageMenu: (field: ContentField) => languageMenu(textOf(field)),
+    translationPanel: translation.panel,
   };
 }

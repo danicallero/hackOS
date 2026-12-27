@@ -119,11 +119,7 @@ describe("review fixture regeneration", () => {
       ["Tidal Lab", "in_room", "Review room A"],
     ]);
 
-    await pool.query(
-      `INSERT INTO event_config (id, project_gallery_audience) VALUES (1, 'staff')
-       ON CONFLICT (id) DO UPDATE SET project_gallery_opens_at = NULL,
-         project_gallery_audience = 'staff'`,
-    );
+    await pool.query(`UPDATE editions SET project_gallery_audience = 'staff' WHERE is_current`);
     const gallery = await a.inject({
       method: "GET",
       url: "/api/public/projects",
@@ -175,9 +171,9 @@ describe("review fixture regeneration", () => {
       `SELECT (SELECT count(*) FROM enterprises WHERE name LIKE 'Review %')::int AS enterprises,
               (SELECT count(*) FROM challenges WHERE is_test_account)::int AS challenges,
               (SELECT count(*) FROM queue_entries)::int AS entries,
-              (SELECT count(*) FROM room_queue_state)::int AS room_states`,
+              (SELECT count(*) FROM rooms WHERE queue_group_id IS NOT NULL)::int AS rooms`,
     );
-    expect(counts.rows[0]).toEqual({ enterprises: 2, challenges: 4, entries: 9, room_states: 2 });
+    expect(counts.rows[0]).toEqual({ enterprises: 2, challenges: 4, entries: 9, rooms: 2 });
   });
 
   it("requires admin capability and preserves app/ticket access for all six reviewer accounts", async () => {

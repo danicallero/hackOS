@@ -108,6 +108,10 @@ async function betterAuthPassthrough(
   const response = await auth.handler(buildAuthRequest(request, verifying));
   const checkoutError = getRequestContext()?.dbCheckoutError;
   if (response.status >= 500 && checkoutError) throw checkoutError;
+  // H54: checked after the failure, so a removal that starts mid-request is covered too.
+  if (response.status >= 500 && (await isSessionRefusedByRemoval(request, attemptedSignInEmail))) {
+    throw pendingAccountBlockedError();
+  }
 
   // A failed fixture-dashboard signal must not turn a successful sign-in into a 500.
   if (attemptedSignInEmail && response.ok) {
@@ -266,6 +270,27 @@ function pendingAccountBlockedError(): ForbiddenError {
   );
 }
 
+/** H54: only an anonymization still waiting for the venue exit may create or refresh sessions. */
+async function isSessionRefusedByRemoval(
+  request: FastifyRequest,
+  signInEmail: string | null,
+): Promise<boolean> {
+  const account = signInEmail
+    ? await pendingAccountByEmail(signInEmail)
+    : await pendingAccountForRequest(request, true);
+  if (!account) return false;
+  const { rowCount } = await pool.query(
+    `SELECT 1
+       FROM users
+      WHERE id = $1
+        AND removal_action = 'anonymize'
+        AND removal_requires_exit = true
+        AND removal_expires_at > clock_timestamp()`,
+    [account.id],
+  );
+  return rowCount === 0;
+}
+
 function isPendingRecoveryRoute(method: string, path: string): boolean {
   return (
     (method === "GET" && (path === "/api/me" || path === "/api/me/removal-status")) ||
@@ -362,7 +387,6 @@ async function pendingAccountForRequest(
        FROM users
       WHERE id = ANY($1::int[])
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
       ORDER BY id
       LIMIT 1`,
     [[...userIds]],
@@ -377,7 +401,6 @@ async function pendingAccountByEmail(email: string | null): Promise<PendingIdent
        FROM users
       WHERE lower(email) = $1
         AND account_state = 'removal_pending'
-        AND anonymized_at IS NULL
       LIMIT 1`,
     [email.toLowerCase()],
   );
@@ -393,7 +416,6 @@ async function pendingAccountByResetToken(token: string | null): Promise<Pending
       WHERE v.identifier = $1
         AND v.expires_at > clock_timestamp()
         AND u.account_state = 'removal_pending'
-        AND u.anonymized_at IS NULL
       LIMIT 1`,
     [`reset-password:${token}`],
   );

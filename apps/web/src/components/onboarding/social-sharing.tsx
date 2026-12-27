@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
@@ -142,7 +143,7 @@ function captionDates(
   const end = new Date(dates.end);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
   const part = (date: Date, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(language, { ...options, timeZone: dates.timezone }).format(date);
+    dateFormat(language, { ...options, timeZone: dates.timezone }).format(date);
   const copy = copyFragments[language];
   const startMonth = part(start, { month: "long" });
   const endMonth = part(end, { month: "long" });

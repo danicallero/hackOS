@@ -6,6 +6,19 @@ import type { Headers, renderWorld } from "./render-fixtures.js";
 export const publishWinners = (isPublic: boolean) =>
   pool.query("UPDATE challenges SET winners_published_at = $1", [isPublic ? new Date(0) : null]);
 
+/** The two of the team show their name, without their surname. */
+export async function nameTeam(memberIds: number[]) {
+  for (const [index, name] of ["Ana", "Brais"].entries()) {
+    await pool.query(
+      `WITH named AS (UPDATE users SET name = $2, surname = 'Pérez' WHERE id = $1 RETURNING id)
+       INSERT INTO user_public_profiles (user_id, directory_visible, show_surname, consented_at)
+       SELECT id, true, false, now() FROM named`,
+      [memberIds[index], name],
+    );
+  }
+  return memberIds;
+}
+
 const RESULT = { project: "Árbol Vivo", prize: "Mejor app", position: "1" };
 
 export function winnerWorld({ createPiece, producerWithPiece }: ReturnType<typeof renderWorld>) {
@@ -27,8 +40,8 @@ export function winnerWorld({ createPiece, producerWithPiece }: ReturnType<typeo
     await pool.query("UPDATE repos SET name = 'Arbol vivo' WHERE id = $1", [repoId]);
     await pool.query("UPDATE challenges SET visibility = 'visible' WHERE id = $1", [challenge]);
     await pool.query(
-      `INSERT INTO event_config (id, project_gallery_opens_at, project_gallery_audience)
-       VALUES (1, now() - interval '1 hour', 'public')`,
+      `UPDATE editions SET project_gallery_opens_at = now() - interval '1 hour',
+              project_gallery_audience = 'public' WHERE is_current`,
     );
     await pool.query(
       "INSERT INTO challenge_winners (challenge_id, rank, repo_id, set_by) VALUES ($1, 1, $2, $3)",

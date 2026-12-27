@@ -2,7 +2,13 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import {
+  asUser,
+  createUser,
+  createUserWithCapabilities,
+  makeCurrentEdition,
+  useTestApp,
+} from "../helpers.js";
 
 /** H45/H47, H8 */
 
@@ -482,15 +488,14 @@ describe("event config (H45/H47)", () => {
 
   it("H53: a key change applies the same request's edits to the target edition, not the one it leaves", async () => {
     const a = await getApp();
+    await makeCurrentEdition("e2026", "Old name");
     await pool.query(
-      "INSERT INTO editions (event_key, name, status) VALUES ('e2026', 'Old name', 'active')",
+      `UPDATE editions
+          SET hacking_starts_at = '2026-03-01T10:00:00Z', hacking_ends_at = '2026-03-02T10:00:00Z'
+        WHERE is_current`,
     );
     await pool.query(
       "INSERT INTO editions (event_key, name, status) VALUES ('e2027', 'e2027', 'draft')",
-    );
-    await pool.query(
-      `INSERT INTO event_config (id, event_key, name, hacking_starts_at, hacking_ends_at)
-       VALUES (1, 'e2026', 'Old name', '2026-03-01T10:00:00Z', '2026-03-02T10:00:00Z')`,
     );
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
 
@@ -509,77 +514,73 @@ describe("event config (H45/H47)", () => {
     expect(res.statusCode).toBe(200);
 
     const live = await pool.query(
-      "SELECT event_key, name, hacking_starts_at, project_drafts_open_at FROM event_config WHERE id = 1",
+      "SELECT event_key, name, hacking_starts_at, project_drafts_open_at FROM edition_settings WHERE is_current",
     );
     expect(live.rows[0]).toMatchObject({ event_key: "e2027", name: "New name" });
     expect(live.rows[0].hacking_starts_at.toISOString()).toBe("2027-03-01T10:00:00.000Z");
     expect(live.rows[0].project_drafts_open_at.toISOString()).toBe("2027-02-01T10:00:00.000Z");
     const editions = await pool.query(
-      "SELECT event_key, name, settings_snapshot FROM editions WHERE event_key <> 'default' ORDER BY event_key",
+      "SELECT event_key, name, hacking_starts_at FROM editions WHERE event_key <> 'default' ORDER BY event_key",
     );
-    expect(editions.rows.map((r) => [r.event_key, r.name])).toEqual([
-      ["e2026", "Old name"],
-      ["e2027", "New name"],
+    expect(editions.rows).toMatchObject([
+      { event_key: "e2026", name: "Old name", hacking_starts_at: new Date("2026-03-01T10:00:00Z") },
+      { event_key: "e2027", name: "New name", hacking_starts_at: new Date("2027-03-01T10:00:00Z") },
     ]);
-    expect(editions.rows[0].settings_snapshot).toMatchObject({
-      name: "Old name",
-      hacking_starts_at: "2026-03-01T10:00:00+00:00",
+  });
+});
+
+describe("multilingual tagline (H49)", () => {
+  async function manage() {
+    const a = await getApp();
+    const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
+    return async (payload: Record<string, unknown>) =>
+      a.inject({ method: "PUT", url: "/api/event", headers: asUser(manager), payload });
+  }
+
+  it("stores each language and mirrors the first non-empty one", async () => {
+    const put = await manage();
+    const saved = await put({ taglineI18n: { en: " ", es: " Crea en equipo ", gl: "" } });
+    expect(saved.statusCode).toBe(200);
+    const expected = {
+      tagline: "Crea en equipo",
+      taglineI18n: { en: "", es: "Crea en equipo", gl: "" },
+    };
+    expect(saved.json()).toMatchObject(expected);
+    const feed = await (await getApp()).inject({ method: "GET", url: "/api/public/event" });
+    expect(feed.json()).toMatchObject(expected);
+  });
+
+  it("clears the tagline when every language is empty", async () => {
+    const put = await manage();
+    await put({ taglineI18n: { en: "Build", es: "Crea", gl: "Crea" } });
+    const cleared = await put({ taglineI18n: { en: "", es: " ", gl: "" } });
+    expect(cleared.json()).toMatchObject({ tagline: null, taglineI18n: null });
+  });
+
+  it("keeps translations when a plain tagline is unchanged and drops them when it differs", async () => {
+    const put = await manage();
+    const taglineI18n = { en: "Build", es: "Crea", gl: "Fai" };
+    await put({ taglineI18n });
+    expect((await put({ name: "Event", tagline: "Build" })).json()).toMatchObject({
+      tagline: "Build",
+      taglineI18n,
+    });
+    expect((await put({ tagline: "Ship" })).json()).toMatchObject({
+      tagline: "Ship",
+      taglineI18n: null,
     });
   });
 
-  describe("multilingual tagline (H49)", () => {
-    async function manage() {
-      const a = await getApp();
-      const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
-      return async (payload: Record<string, unknown>) =>
-        a.inject({ method: "PUT", url: "/api/event", headers: asUser(manager), payload });
-    }
-
-    it("stores each language and mirrors the first non-empty one", async () => {
-      const put = await manage();
-      const saved = await put({ taglineI18n: { en: " ", es: " Crea en equipo ", gl: "" } });
-      expect(saved.statusCode).toBe(200);
-      const expected = {
-        tagline: "Crea en equipo",
-        taglineI18n: { en: "", es: "Crea en equipo", gl: "" },
-      };
-      expect(saved.json()).toMatchObject(expected);
-      const feed = await (await getApp()).inject({ method: "GET", url: "/api/public/event" });
-      expect(feed.json()).toMatchObject(expected);
+  it("rejects a missing language and a caller without event:manage (H8)", async () => {
+    const put = await manage();
+    expect((await put({ taglineI18n: { en: "Build" } })).statusCode).toBe(400);
+    const venueOnly = await createUserWithCapabilities([CAPABILITIES.VENUE_MANAGE]);
+    const denied = await (await getApp()).inject({
+      method: "PUT",
+      url: "/api/event",
+      headers: asUser(venueOnly),
+      payload: { taglineI18n: { en: "Build", es: "Crea", gl: "Fai" } },
     });
-
-    it("clears the tagline when every language is empty", async () => {
-      const put = await manage();
-      await put({ taglineI18n: { en: "Build", es: "Crea", gl: "Crea" } });
-      const cleared = await put({ taglineI18n: { en: "", es: " ", gl: "" } });
-      expect(cleared.json()).toMatchObject({ tagline: null, taglineI18n: null });
-    });
-
-    it("keeps translations when a plain tagline is unchanged and drops them when it differs", async () => {
-      const put = await manage();
-      const taglineI18n = { en: "Build", es: "Crea", gl: "Fai" };
-      await put({ taglineI18n });
-      expect((await put({ name: "Event", tagline: "Build" })).json()).toMatchObject({
-        tagline: "Build",
-        taglineI18n,
-      });
-      expect((await put({ tagline: "Ship" })).json()).toMatchObject({
-        tagline: "Ship",
-        taglineI18n: null,
-      });
-    });
-
-    it("rejects a missing language and a caller without event:manage (H8)", async () => {
-      const put = await manage();
-      expect((await put({ taglineI18n: { en: "Build" } })).statusCode).toBe(400);
-      const venueOnly = await createUserWithCapabilities([CAPABILITIES.VENUE_MANAGE]);
-      const denied = await (await getApp()).inject({
-        method: "PUT",
-        url: "/api/event",
-        headers: asUser(venueOnly),
-        payload: { taglineI18n: { en: "Build", es: "Crea", gl: "Fai" } },
-      });
-      expect(denied.statusCode).toBe(403);
-    });
+    expect(denied.statusCode).toBe(403);
   });
 });

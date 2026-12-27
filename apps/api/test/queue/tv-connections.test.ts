@@ -192,16 +192,14 @@ describe("GET /api/tv/connections eligibility", () => {
     expect(body.edges).toEqual([]);
   });
 
-  it("excludes test accounts, people without event access and removal pending or anonymized accounts", async () => {
+  it("excludes test accounts, people without event access and removal pending accounts", async () => {
     const a = await person();
     const test = await person({ test: true });
     const noAccess = await person({ access: false });
     const pending = await person();
-    const anonymized = await person();
     const ok = await person({ name: "Ok" });
-    for (const other of [test, noAccess, pending, anonymized, ok]) await meet(a, { user: other });
+    for (const other of [test, noAccess, pending, ok]) await meet(a, { user: other });
     await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [pending]);
-    await pool.query(`UPDATE users SET anonymized_at = now() WHERE id = $1`, [anonymized]);
     const { body } = await graphRaw();
     expect(body.edges).toHaveLength(1);
     expect(body.totals).toMatchObject({ people: 2, connections: 1 });

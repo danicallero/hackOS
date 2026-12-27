@@ -104,6 +104,8 @@ export interface CampaignAudienceCount {
 }
 
 export interface CampaignAudienceOptions {
+  /** H54: a group by application state needs `applications:review`. */
+  canUseApplications: boolean;
   applications: { id: number; name: string }[];
   roles: { id: number; name: string }[];
 }

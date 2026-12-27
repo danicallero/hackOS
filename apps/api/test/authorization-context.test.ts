@@ -31,13 +31,13 @@ async function seedChallenge(ownerId: number): Promise<number> {
     `INSERT INTO enterprises (name) VALUES ($1) RETURNING id`,
     [`context-enterprise-${crypto.randomUUID()}`],
   );
-  const { rows: sponsors } = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprises[0].id, ownerId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprises[0].id,
+    ownerId,
+  ]);
   const { rows: challenges } = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, 'Context challenge') RETURNING id`,
-    [sponsors[0].id],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Context challenge') RETURNING id`,
+    [enterprises[0].id],
   );
   return challenges[0].id;
 }

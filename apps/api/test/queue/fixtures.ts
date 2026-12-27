@@ -16,15 +16,15 @@ export async function createChallenge(
      RETURNING id`,
     [`ent-${crypto.randomUUID()}`, overrides.eventKey ?? null],
   );
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    ownerId,
+  ]);
   const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title, judging_panel_criteria)
+    `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria)
      VALUES ($1, $2, $3) RETURNING id`,
     [
-      sponsor.rows[0].id,
+      enterprise.rows[0].id,
       overrides.title ?? `Challenge ${crypto.randomUUID().slice(0, 8)}`,
       overrides.judgingPanelCriteria ? JSON.stringify(overrides.judgingPanelCriteria) : null,
     ],
@@ -43,17 +43,17 @@ export async function createEnterpriseChallenges(
     `ent-${crypto.randomUUID()}`,
   ]);
   const enterpriseId = Number(enterprise.rows[0].id);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterpriseId, repId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    repId,
+  ]);
   const challengeIds: number[] = [];
   for (let i = 0; i < count; i++) {
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title, judging_panel_criteria)
+      `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria)
        VALUES ($1, $2, $3) RETURNING id`,
       [
-        sponsor.rows[0].id,
+        enterpriseId,
         `Challenge ${i + 1} ${crypto.randomUUID().slice(0, 8)}`,
         panels[i] ? JSON.stringify(panels[i]) : null,
       ],
@@ -63,48 +63,49 @@ export async function createEnterpriseChallenges(
   return { enterpriseId, repId, challengeIds };
 }
 
+/** H46: a room's own waiting capacity lives in its link to a queue, so it waits for the link. */
+const ownWaitingCapacity = new Map<number, number>();
+
+async function applyOwnWaitingCapacity(roomId: number): Promise<void> {
+  const capacity = ownWaitingCapacity.get(roomId);
+  if (capacity === undefined) return;
+  await pool.query(`UPDATE rooms SET max_in_waiting_area = $2 WHERE id = $1`, [roomId, capacity]);
+}
+
 export async function createRoom(
   overrides: Partial<{
     name: string;
-    status: string;
     isPaused: boolean;
     maxInWaitingArea: number;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `Room ${crypto.randomUUID().slice(0, 8)}`;
-  const { rows } = await pool.query(
-    `INSERT INTO rooms (name, status) VALUES ($1, $2) RETURNING id`,
-    [name, overrides.status ?? "active"],
-  );
+  const { rows } = await pool.query(`INSERT INTO rooms (name) VALUES ($1) RETURNING id`, [name]);
   const roomId = rows[0].id;
-  await pool.query(
-    `INSERT INTO room_queue_state (room_id, is_paused, max_in_waiting_area)
-     VALUES ($1, $2, $3)`,
-    [roomId, overrides.isPaused ?? false, overrides.maxInWaitingArea ?? 2],
-  );
+  await pool.query(`UPDATE rooms SET is_paused = $2 WHERE id = $1`, [
+    roomId,
+    overrides.isPaused ?? false,
+  ]);
+  ownWaitingCapacity.delete(roomId);
+  if (overrides.maxInWaitingArea !== undefined) {
+    ownWaitingCapacity.set(roomId, overrides.maxInWaitingArea);
+  }
   return roomId;
 }
 
 /**
- * `room_queue_groups_enterprise_guard` requires the room to be pooled into the group's
- * enterprise first.
+ * `rooms_queue_group_fkey` requires the room to be of the queue's enterprise.
  */
 export async function assignChallengeToRoom(roomId: number, challengeId: number): Promise<void> {
   await pool.query(
-    `INSERT INTO room_enterprises (room_id, enterprise_id)
-     SELECT $1, qg.enterprise_id
+    `UPDATE rooms SET enterprise_id = qg.enterprise_id, enterprise_assigned_at = now(),
+            queue_group_id = COALESCE(rooms.queue_group_id, qg.id), queue_assigned_at = now()
        FROM queue_group_challenges qgc
        JOIN queue_groups qg ON qg.id = qgc.queue_group_id
-      WHERE qgc.challenge_id = $2
-     ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
+      WHERE qgc.challenge_id = $2 AND rooms.id = $1`,
     [roomId, challengeId],
   );
-  await pool.query(
-    `INSERT INTO room_queue_groups (room_id, queue_group_id)
-     SELECT $1, qgc.queue_group_id FROM queue_group_challenges qgc WHERE qgc.challenge_id = $2
-     ON CONFLICT DO NOTHING`,
-    [roomId, challengeId],
-  );
+  await applyOwnWaitingCapacity(roomId);
 }
 
 export async function queueGroupOf(challengeId: number): Promise<number> {
@@ -123,23 +124,23 @@ export async function assignQueueGroupToRoom(
 ): Promise<void> {
   if (!options.skipPooling) {
     await pool.query(
-      `INSERT INTO room_enterprises (room_id, enterprise_id)
-       SELECT $1, qg.enterprise_id FROM queue_groups qg WHERE qg.id = $2
-       ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
+      `UPDATE rooms SET enterprise_id = qg.enterprise_id, enterprise_assigned_at = now(),
+              queue_group_id = NULL
+         FROM queue_groups qg
+        WHERE qg.id = $2 AND rooms.id = $1 AND rooms.enterprise_id IS DISTINCT FROM qg.enterprise_id`,
       [roomId, queueGroupId],
     );
   }
   await pool.query(
-    `INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)
-     ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
+    `UPDATE rooms SET queue_group_id = $2, queue_assigned_at = now() WHERE id = $1`,
     [roomId, queueGroupId],
   );
+  await applyOwnWaitingCapacity(roomId);
 }
 
 export async function poolRoomToEnterprise(roomId: number, enterpriseId: number): Promise<void> {
   await pool.query(
-    `INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)
-     ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
+    `UPDATE rooms SET enterprise_id = $2, enterprise_assigned_at = now() WHERE id = $1`,
     [roomId, enterpriseId],
   );
 }
@@ -164,9 +165,7 @@ export async function mergeChallengesIntoOneGroup(challengeIds: number[]): Promi
 export async function addChallengeJudge(challengeId: number, userId: number): Promise<number> {
   const { rows } = await pool.query(
     `INSERT INTO enterprise_judges (enterprise_id, user_id)
-     SELECT author.enterprise_id, $2
-       FROM challenges c JOIN sponsors author ON author.id = c.author
-      WHERE c.id = $1
+     SELECT enterprise_id, $2 FROM challenges WHERE id = $1
      ON CONFLICT (enterprise_id, user_id) DO NOTHING
      RETURNING enterprise_id`,
     [challengeId, userId],
@@ -204,6 +203,14 @@ export async function enqueueRepo(
     [challengeId, repoId, position],
   );
   return rows[0].id;
+}
+
+/** H38: teams only see their places once the judging has started. Negative minutes are the past. */
+export async function judgingStartsIn(minutes: number | null): Promise<void> {
+  await pool.query(
+    `UPDATE queue_settings SET schedule_start_at = now() + make_interval(mins => $1) WHERE id = 1`,
+    [minutes],
+  );
 }
 
 export async function getEntry(entryId: number) {

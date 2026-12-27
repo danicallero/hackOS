@@ -71,7 +71,7 @@ async function resolveUserCapability(
        JOIN users u ON u.id = ur.user_id
        LEFT JOIN role_capabilities rc ON rc.role_id = r.id AND rc.capability = $2
       WHERE ur.user_id = $1
-        AND ($3::boolean = false OR (u.account_state = 'active' AND u.anonymized_at IS NULL))
+        AND ($3::boolean = false OR u.account_state = 'active')
         AND r.deleted_at IS NULL
         AND (ur.event_key IS NULL OR ur.event_key = current_edition())
       ORDER BY r.position DESC`,
@@ -170,7 +170,7 @@ export async function assertActiveWildcardHolder(
          JOIN roles r ON r.id = ur.role_id
          JOIN users u ON u.id = ur.user_id
          LEFT JOIN role_capabilities rc ON rc.role_id = r.id AND rc.capability = $1
-        WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+        WHERE u.account_state = 'active'
           AND r.deleted_at IS NULL
           AND (ur.event_key IS NULL OR ur.event_key = current_edition())
           AND ($2::integer IS NULL OR ur.user_id <> $2)

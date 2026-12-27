@@ -1,3 +1,4 @@
+import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import type { Queryable } from "../../../db/pool.js";
 import { emailSenderFor } from "../email-senders.js";
 import { PermanentDispatchError, SupersededDispatchError } from "../errors.js";
@@ -7,8 +8,14 @@ import { prepareEmail } from "./email.js";
 import { dispatchInApp } from "./in-app.js";
 import { preparePush } from "./push.js";
 
+/** After about an hour. */
+const MAX_ATTEMPTS = 8;
+/** After about a day: nobody asks again for a campaign email the relay could not take (#1420). */
+const MAX_PROMOTIONAL_ATTEMPTS = 54;
+
 /** After this many failures a row is parked as `failed`. */
-export const MAX_ATTEMPTS = 8;
+export const maxAttemptsOf = ({ category }: Pick<OutboxRow, "category">): number =>
+  category === PROMOTIONAL_CATEGORY ? MAX_PROMOTIONAL_ATTEMPTS : MAX_ATTEMPTS;
 
 export interface OutboxRow {
   id: number;
@@ -67,7 +74,7 @@ export type Delivery = () => Promise<void>;
 export async function prepareDelivery(db: Queryable, row: OutboxRow): Promise<Delivery> {
   const payload = row.payload ?? {};
   const send = row.channel === "email" && emailSenderFor(payload.template);
-  const isLast = row.attempts + 1 >= MAX_ATTEMPTS;
+  const isLast = row.attempts + 1 >= maxAttemptsOf(row);
   if (send) return () => send(row.user_id, payload, { isLast });
   await assertDeliverable(db, row, payload);
   switch (row.channel) {

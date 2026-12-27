@@ -17,8 +17,8 @@ export async function prepareEventReminder(
     throw new SupersededDispatchError("Event access revoked before reminder delivery");
   const { rows } = await db.query(
     `SELECT e.name AS event_name, e.event_starts_at, e.timezone, e.venue_name,
-    u.name FROM event_config e CROSS JOIN users u
-    WHERE e.id = 1 AND u.id = $1 AND NOT u.is_test_account
+    u.name FROM edition_settings e CROSS JOIN users u
+    WHERE e.is_current AND u.id = $1 AND NOT u.is_test_account
       AND e.event_starts_at > now()`,
     [userId],
   );

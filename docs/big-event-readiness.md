@@ -183,7 +183,7 @@ after every limit edit.
      window lengths in [Rate limiting](./rate-limiting.md#scanner-capacity-560).
    - Run the scanner workload on a disposable local stack with those counts
      and the planned limits. Require zero scanner 429s and limiter store errors,
-     successful queue drain, and acceptable request latency. The reference
+     every meal recorded once, and acceptable request latency. The reference
      harness uses a 2 s p95 budget per operation. If one staff account exhausts
      its budget, spread the devices across staff accounts or retest an override
      for the affected bucket after confirming Postgres and Valkey have headroom.

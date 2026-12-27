@@ -98,8 +98,9 @@ export async function readSend(db: Queryable, deliveryId: number): Promise<Campa
 }
 
 /**
- * Nobody still waiting gets the email. A message the relay already has cannot be taken back. Does
- * nothing to a send that has nobody waiting. `actorId` is null when hackOS stops it by itself.
+ * Nobody still waiting gets the email. A message the relay already has cannot be taken back, but if
+ * the relay refuses it, it is not tried again. Does nothing to a send that finished. `actorId` is
+ * null when hackOS stops it by itself.
  */
 export async function stopSends(
   client: PoolClient,
@@ -111,7 +112,7 @@ export async function stopSends(
        JOIN campaign_deliveries d ON d.id = s.delivery_id
       WHERE d.campaign_id = $1 AND ($2::int IS NULL OR d.id = $2) AND s.stopped_at IS NULL
         AND EXISTS (SELECT 1 FROM campaign_send_recipients r
-                     WHERE r.send_id = s.id AND r.status = 'waiting')
+                     WHERE r.send_id = s.id AND r.status IN ('waiting', 'sending'))
       ORDER BY s.id FOR UPDATE OF s`,
     [campaignId, deliveryId ?? null],
   );

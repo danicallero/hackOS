@@ -3,11 +3,12 @@ import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { TooManyRequestsError } from "../../runtime/errors.js";
+import { EMAIL_TEST_CATEGORY } from "../notifications/email-senders.js";
 import { notifyMany } from "../notifications/service.js";
 import { findDelivery } from "./deliveries.js";
 import { testEmail } from "./email-test-message.js";
 import { findTestReaders } from "./email-test-readers.js";
-import { CAMPAIGN_TEST_TEMPLATE, campaignTestPayload } from "./email-test-sender.js";
+import { campaignTestPayload } from "./email-test-sender.js";
 import { assertEditionOpen } from "./renders.js";
 import type { DeliveryParams, EmailTestInput } from "./schemas.js";
 import { lockActiveCampaign } from "./service.js";
@@ -48,7 +49,7 @@ export async function requestEmailTest(
         languages.map((language) => ({
           userId,
           actorId,
-          category: CAMPAIGN_TEST_TEMPLATE,
+          category: EMAIL_TEST_CATEGORY,
           channels: ["email" as const],
           payload: campaignTestPayload(delivery.id, language),
         })),

@@ -1,7 +1,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
-import { CopyLinkButton } from "@/components/copy-link-button";
+import { useCopyLinkTile } from "@/components/copy-link-button";
 import { renderMobile } from "./render";
+
+const CopyLinkButton = ({ projectId, submitted }: { projectId: number; submitted: boolean }) =>
+  useCopyLinkTile(projectId, submitted);
 
 const mockCopy = jest.fn();
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {} }));

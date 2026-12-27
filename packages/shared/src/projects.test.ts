@@ -4,7 +4,8 @@ import { youtubeEmbedUrl } from "./youtube.js";
 
 describe("dynamic project forms (H16)", () => {
   it("preserves empty and arbitrary forms without injecting questions", () => {
-    expect(projectFormSchema.parse({ template: [] })).toEqual({ template: [], sections: [] });
+    // Sections left out stay out: the update keeps the stored ones.
+    expect(projectFormSchema.parse({ template: [] })).toEqual({ template: [] });
     const form = {
       template: [
         {

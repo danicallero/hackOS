@@ -23,6 +23,8 @@ let mockDeviceSteps: string[] = ["notifications"];
 jest.mock("@/lib/onboarding-device", () => ({
   readDeviceSteps: async () => mockDeviceSteps,
   markDeviceStep: jest.fn(async () => undefined),
+  readGuidePart: async () => null,
+  saveGuidePart: async () => undefined,
 }));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn() }),
@@ -140,7 +142,9 @@ jest.mock("@/lib/use-notification-preferences", () => ({
   }),
 }));
 const mockRegister = jest.fn().mockResolvedValue(undefined);
-const mockAskPermission = jest.fn(async (_options: { prompt: boolean }) => mockPermission);
+const mockAskPermission = jest.fn(async (_options: { prompt: boolean }) => ({
+  status: mockPermission,
+}));
 jest.mock("@/lib/push", () => ({
   notificationPermission: (options: { prompt: boolean }) => mockAskPermission(options),
   registerForPushNotifications: (...args: unknown[]) => mockRegister(...args),
@@ -169,6 +173,12 @@ jest.mock("@/lib/rsvps", () => ({
   }),
 }));
 
+/** What the steps read besides the journey itself. */
+const answerTo = (path: string) =>
+  path === "/api/me/public-profile"
+    ? { socials: [], cv: null, preview: { socials: [], projects: [] }, directoryVisible: false }
+    : {};
+
 const step = (name: string, status: string) => ({
   step: name,
   status,
@@ -185,7 +195,7 @@ beforeEach(() => {
   mockCatalogError = null;
   mockPreferencesError = null;
   mockAskPermission.mockReset();
-  mockAskPermission.mockImplementation(async () => mockPermission);
+  mockAskPermission.mockImplementation(async () => ({ status: mockPermission }));
   mockRegister.mockReset();
   mockRegister.mockResolvedValue(undefined);
   mockBack.mockReset();
@@ -203,7 +213,7 @@ beforeEach(() => {
             step("share", "pending"),
           ],
         })
-      : Promise.resolve({}),
+      : Promise.resolve(answerTo(path)),
   );
 });
 
@@ -220,7 +230,7 @@ function openWith(names: string[], companies?: { id: number; name: string }[]) {
           steps: names.map((name) => step(name, "pending")),
           companies,
         })
-      : Promise.resolve({}),
+      : Promise.resolve(answerTo(path)),
   );
 }
 
@@ -287,7 +297,7 @@ describe("OnboardingJourneyScreen", () => {
             revision: 1,
             steps: [{ ...step("mentor_profile", "pending"), actions: ["complete", "defer"] }],
           })
-        : Promise.resolve({}),
+        : Promise.resolve(answerTo(path)),
     );
     await render(<OnboardingJourneyScreen />);
     expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
@@ -317,7 +327,6 @@ describe("OnboardingJourneyScreen", () => {
 
   it.each([
     "dietary",
-    "networking",
     "mentor_profile",
     "rsvp",
     "notifications",
@@ -337,82 +346,16 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("Continue")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
-    await fireEvent.press(screen.getByLabelText("Set up my profile"));
-    expect(screen.getByLabelText("Set up my profile").props.accessibilityState.checked).toBe(true);
+    for (const answer of ["Yes", "Not now"])
+      expect(screen.getByLabelText(answer).props.accessibilityState.checked).toBe(false);
+    await fireEvent.press(screen.getByLabelText("Not now"));
     expect(disabled("Continue")).toBe(false);
-    await fireEvent.press(screen.getByLabelText("Continue"));
-    expect(mockPush).toHaveBeenCalledWith("/networking-profile");
-    expect(mockApiFetch.mock.calls.map(([path]) => path)).not.toContain(
-      "/api/me/onboarding/networking",
-    );
   });
 
-  function mockProfile(shared: () => boolean) {
-    onlyOpen("networking");
-    const api = mockApiFetch.getMockImplementation();
-    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
-      path === "/api/me/public-profile"
-        ? Promise.resolve({
-            socials: [],
-            cv: null,
-            preview: { socials: [] },
-            directoryVisible: shared(),
-          })
-        : api?.(path, init),
-    );
-  }
   const sent = () =>
     mockApiFetch.mock.calls
       .filter(([, init]) => init?.method)
       .map(([path, init]) => [init.method, path, JSON.parse(init.body)]);
-
-  it("hides the profile, then records that the person opts out (H55)", async () => {
-    // A profile already shared is not asked about, so it was shared while this step was open.
-    let sharedOnWeb = false;
-    mockProfile(() => sharedOnWeb);
-    await render(<OnboardingJourneyScreen />);
-    await fireEvent.press(await screen.findByLabelText("Start"));
-    await fireEvent.press(await screen.findByLabelText("Opt out"));
-    sharedOnWeb = true;
-    await fireEvent.press(screen.getByLabelText("Continue"));
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(sent()).toEqual([
-      [
-        "PUT",
-        "/api/me/public-profile",
-        expect.objectContaining({ completeOnboarding: true, directoryVisible: false }),
-      ],
-      ["PUT", "/api/me/onboarding/networking", { action: "decline" }],
-    ]);
-  });
-
-  async function openEditorAndReturn(shared: boolean) {
-    mockProfile(() => shared && mockPush.mock.calls.length > 0);
-    const view = await render(<OnboardingJourneyScreen />);
-    await fireEvent.press(await screen.findByLabelText("Start"));
-    await fireEvent.press(await screen.findByLabelText("Set up my profile"));
-    await fireEvent.press(screen.getByLabelText("Continue"));
-    await view.rerender(<OnboardingJourneyScreen />);
-  }
-  const checked = (label: string) => screen.getByLabelText(label).props.accessibilityState.checked;
-
-  it("goes on by itself when the profile comes back shared", async () => {
-    await openEditorAndReturn(true);
-    await waitFor(() => expect(mockBack).toHaveBeenCalled(), { timeout: 4000 });
-    expect(mockApiFetch).toHaveBeenCalledWith(
-      "/api/me/onboarding/networking",
-      expect.objectContaining({ body: expect.stringContaining("complete") }),
-    );
-  });
-
-  it("comes back unshared with not taking part chosen, and lets it be changed", async () => {
-    await openEditorAndReturn(false);
-    await waitFor(() => expect(checked("Opt out")).toBe(true), { timeout: 4000 });
-    expect(disabled("Continue")).toBe(false);
-    await fireEvent.press(screen.getByLabelText("Set up my profile"));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
-    expect(checked("Set up my profile")).toBe(true);
-  });
 
   it("keeps Continue disabled on food until it is answered", async () => {
     onlyOpen("dietary");
@@ -552,7 +495,7 @@ describe("OnboardingJourneyScreen", () => {
             revision: 1,
             steps: [{ ...step(name, "pending"), actions: ["complete"] }],
           })
-        : Promise.resolve({}),
+        : Promise.resolve(answerTo(path)),
     );
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
@@ -624,7 +567,7 @@ describe("OnboardingJourneyScreen", () => {
             revision: 1,
             steps: [step("notifications", "completed")],
           })
-        : Promise.resolve({}),
+        : Promise.resolve(answerTo(path)),
     );
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
@@ -638,16 +581,6 @@ describe("OnboardingJourneyScreen", () => {
     expect(mockApiFetch.mock.calls.map(([path]) => path)).not.toContain(
       "/api/me/onboarding/notifications",
     );
-  });
-
-  it("says what each answer about the public profile means", async () => {
-    onlyOpen("networking");
-    await render(<OnboardingJourneyScreen />);
-    await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByLabelText("Set up my profile")).toBeTruthy();
-    expect(
-      screen.getByText("Nobody sees your profile. You can turn it on later in Account."),
-    ).toBeTruthy();
   });
 
   it("explains why attendance is asked", async () => {

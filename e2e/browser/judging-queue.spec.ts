@@ -8,7 +8,6 @@ const entry = {
   assigned_room_id: null,
   status: "waiting",
   position: 1,
-  priority: 0,
   call_count: 0,
   called_at: null,
   presentation_started_at: null,
@@ -51,7 +50,7 @@ test("propagates an external judging transition without a page reload", async ({
         }),
       });
     }
-    if (url.pathname === "/api/tv/rooms") {
+    if (url.pathname === "/api/queue/rooms/views") {
       const current = { ...entry, status, assigned_room_id: status === "called" ? 7 : null };
       return route.fulfill({
         contentType: "application/json",
@@ -73,6 +72,7 @@ test("propagates an external judging transition without a page reload", async ({
             called: status === "called" ? [current] : [],
             next: status === "waiting" ? [current] : [],
             crossRoomSkips: [],
+            has_called: true,
           },
         ]),
       });

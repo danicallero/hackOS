@@ -77,6 +77,23 @@ describe("late submission permits (H10, H12)", () => {
     expect(submitted.json().response.status).toBe("accepted");
   });
 
+  it("keeps the stored terms a new request leaves out (#2037)", async () => {
+    const appId = await createApplication({ close_at: past() });
+    const userId = await createUser({ emailVerified: true });
+    const terms = async () =>
+      (await pool.query(`SELECT auto_accept, expires_at FROM application_late_grants`)).rows[0];
+    await grant(appId, userId, { auto_accept: true, expires_at: future() });
+    const before = await terms();
+
+    expect((await grant(appId, userId)).statusCode).toBe(204);
+    expect(await terms()).toEqual(before);
+    expect((await grant(appId, userId, { expires_at: null })).statusCode).toBe(204);
+    expect(await terms()).toEqual({ auto_accept: true, expires_at: null });
+
+    await pool.query(`UPDATE application_late_grants SET expires_at = $1`, [past()]);
+    expect((await grant(appId, userId, { auto_accept: false })).statusCode).toBe(400);
+  });
+
   it("stops working once expired or revoked, and audits both actions", async () => {
     const appId = await createApplication({ close_at: past() });
     const userId = await createUser({ emailVerified: true });

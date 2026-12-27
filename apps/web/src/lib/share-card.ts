@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { formatDateRangeInZone } from "@hackos/shared/event-time";
+import { dateFormat } from "@hackos/shared/intl";
 import type { Language } from "@hackos/shared/locale";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
@@ -100,7 +101,7 @@ async function recordContent(
       form.close_at &&
       copy.shareRegistrationOpenUntil.replace(
         "{date}",
-        new Intl.DateTimeFormat(LOCALE_CODES[language], {
+        dateFormat(LOCALE_CODES[language], {
           day: "numeric",
           month: "long",
           timeZone: event.timezone,

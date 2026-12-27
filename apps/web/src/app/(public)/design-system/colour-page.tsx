@@ -1,5 +1,6 @@
 "use client";
 
+import { intlLocales } from "@hackos/shared/intl";
 import { useEffect, useState } from "react";
 import {
   Table,
@@ -168,7 +169,7 @@ function ContrastSample({
   const ratio = contrastOf(value);
   const legible = ratio >= READABLE;
   // Rounding 4.46 up would show a pair that fails as one that passes.
-  const shown = (Math.floor(ratio * 10) / 10).toLocaleString(language);
+  const shown = (Math.floor(ratio * 10) / 10).toLocaleString(intlLocales(language));
   return (
     <span className={cn("inline-flex", theme)}>
       <span

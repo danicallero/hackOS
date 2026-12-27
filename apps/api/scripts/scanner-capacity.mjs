@@ -16,7 +16,7 @@ assert(
 assert(fixturePath, "Fixture path required");
 assert(
   Number.isSafeInteger(replayCount) && replayCount > 0 && replayCount <= 100,
-  "Replay size must fit one meal batch (1–100)",
+  "Replay size must be between 1 and 100",
 );
 assert(Number.isSafeInteger(devicesPerStaff) && devicesPerStaff > 0, "Invalid devices per staff");
 const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
@@ -56,20 +56,20 @@ async function rateMetrics() {
   const response = await get("/metrics");
   assert(response.ok, "Metrics scrape failed");
   const values = Object.fromEntries(
-    ["scan", "meal-batch", "snapshot"].flatMap((bucket) => [
+    ["scan", "snapshot"].flatMap((bucket) => [
       [`${bucket}:rejections`, 0],
       [`${bucket}:store_errors`, 0],
     ]),
   );
   for (const match of (await response.text()).matchAll(
-    /^hackos_rate_limit_(rejections|store_errors)_total\{bucket="(scan|meal-batch|snapshot)"\} (\d+)$/gm,
+    /^hackos_rate_limit_(rejections|store_errors)_total\{bucket="(scan|snapshot)"\} (\d+)$/gm,
   )) {
     values[`${match[2]}:${match[1]}`] = Number(match[3]);
   }
   return values;
 }
 
-async function scan(device, operation, path, body, key, expectedItems) {
+async function scan(device, operation, path, body, key) {
   const started = performance.now();
   let status = 0;
   let failure;
@@ -86,10 +86,8 @@ async function scan(device, operation, path, body, key, expectedItems) {
     const result = await response.json();
     if (!response.ok) {
       failure = { code: result.error, retryAfter: response.headers.get("retry-after") };
-    } else if (expectedItems !== undefined) {
-      assert.equal(result.queued, true);
-      assert.equal(result.accepted, expectedItems);
-      assert.equal(result.duplicate, 0);
+    } else if (operation.startsWith("meal")) {
+      assert.equal(result.registered, true);
     } else if (operation === "snapshot") {
       assert(result.people.length >= fixture.participants.length, "Incomplete roster");
     }
@@ -150,21 +148,20 @@ await Promise.all(
         { badgeId: device.badges[index], kind: "in", scannedAt: time },
         `${device.id}-door-${index}`,
       );
-    const meal = (operation, indices, key, time) =>
+    const meal = (operation, index, time) =>
       scan(
         device,
         operation,
-        `/api/activities/${fixture.mealActivityId}/meal-scans/batch`,
+        `/api/activities/${fixture.mealActivityId}/scan`,
         {
+          badgeId: device.badges[index],
+          allowRepeat: false,
+          takenOffline: time !== undefined,
+          scannedAt: time,
           deviceId: device.id,
-          scans: indices.map((index) => ({
-            clientScanId: String(index),
-            badgeId: device.badges[index],
-            scannedAt: time,
-          })),
+          clientScanId: String(index),
         },
-        `${device.id}-meal-${key}`,
-        indices.length,
+        `${device.id}-meal-${index}`,
       );
     const snapshot = () => scan(device, "snapshot", "/api/scanner/snapshot");
 
@@ -190,18 +187,16 @@ await Promise.all(
             `${device.id}-accredit-${index}`,
           );
           await presence(index);
-          await meal("meal-live", [index], index);
+          await meal("meal-live", index);
         }
         await at(reconnectAt);
         const scannedAt = new Date(Date.now() - 30_000).toISOString();
-        // Native presence replay is serial per device and pauses on a retryable failure.
+        // Native replay is serial per device and pauses on a retryable failure.
         for (let index = live.length; index < visitsPerDevice; index += 1) {
           if (!(await presence(index, scannedAt))) break;
+          if (!(await meal("meal-replay", index, scannedAt))) break;
         }
-        const backlog = Array.from({ length: replayCount }, (_, index) => index + live.length);
-        if (await meal("meal-replay", backlog, "offline", scannedAt)) {
-          await meal("meal-retry", backlog, "offline", scannedAt);
-        }
+        await meal("meal-retry", visitsPerDevice - 1, scannedAt);
         await snapshot();
       })(),
     ];
@@ -215,22 +210,13 @@ const limiter = Object.fromEntries(
 
 const db = new pg.Client({ connectionString: database.toString() });
 await db.connect();
-let drain;
-const drainStarted = performance.now();
+let mealsRecorded;
 try {
-  do {
-    const result = await db.query(
-      `SELECT count(DISTINCT b.id)::int AS batches, count(i.id)::int AS items,
-              count(i.id) FILTER (WHERE i.status = 'processed' AND
-                (i.result->>'registered')::boolean)::int AS registered
-         FROM meal_scan_batches b LEFT JOIN meal_scan_batch_items i ON i.batch_id = b.id
-        WHERE b.device_id LIKE $1`,
-      [`scanner-capacity-${runId}-%`],
-    );
-    drain = result.rows[0];
-    if (drain.registered === visitsPerDevice * deviceCount) break;
-    await sleep(250);
-  } while (performance.now() - drainStarted < 30_000);
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS n FROM activity_logs WHERE source_device_id LIKE $1`,
+    [`scanner-capacity-${runId}-%`],
+  );
+  mealsRecorded = rows[0].n;
 } finally {
   await db.end();
 }
@@ -239,7 +225,7 @@ const expectedRequests = [
   live.length,
   replayCount,
   live.length,
-  1,
+  replayCount,
   1,
   snapshots.length + 1,
 ];
@@ -253,9 +239,7 @@ const passed =
     (op, index) =>
       results[op].successful === expectedRequests[index] * deviceCount && results[op].p95Ms <= 2000,
   ) &&
-  drain.batches === (live.length + 1) * deviceCount &&
-  drain.items === visitsPerDevice * deviceCount &&
-  drain.registered === drain.items;
+  mealsRecorded === visitsPerDevice * deviceCount;
 console.log(
   JSON.stringify(
     {
@@ -267,8 +251,7 @@ console.log(
       requestSeconds: Number(requestSeconds.toFixed(2)),
       limiter,
       results,
-      drain,
-      drainAfterTrafficMs: Math.round(performance.now() - drainStarted),
+      mealsRecorded,
     },
     null,
     2,

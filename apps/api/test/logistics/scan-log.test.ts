@@ -83,9 +83,7 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
   });
 
   it("GET /api/me/logistics/stats reports hourly buckets, busiest hour, first scan and night scans", async () => {
-    await pool.query(
-      `INSERT INTO event_config (id, event_key, timezone) VALUES (1, 'default', 'Europe/Madrid')`,
-    );
+    await pool.query(`UPDATE editions SET timezone = 'Europe/Madrid' WHERE is_current`);
     const subjects = [await checkIn(operatorA, "S-H1"), await checkIn(operatorA, "S-H2")];
     subjects.push(await checkIn(operatorA, "S-H3"), await checkIn(operatorA, "S-H4"));
     // Madrid is UTC+1 in winter, so night differs from UTC.

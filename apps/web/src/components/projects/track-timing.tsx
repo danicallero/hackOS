@@ -10,9 +10,9 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 
-export type TrackTimingValues = {
+type TrackTimingValues = {
   targetSeconds: number | null;
   preparationSeconds: number;
   target_minutes: string;
@@ -22,19 +22,6 @@ export type TrackTimingValues = {
   observed_preparation_minutes: string | null;
 };
 
-export interface TrackTimingSource {
-  get: (challengeId: number) => Promise<TrackTimingValues>;
-  update: (
-    challengeId: number,
-    body: { targetSeconds: number; preparationSeconds: number },
-  ) => Promise<unknown>;
-}
-
-export const liveTrackTiming: TrackTimingSource = {
-  get: (challengeId) => api.get<TrackTimingValues>(`/api/queue/challenges/${challengeId}/timing`),
-  update: (challengeId, body) => api.patch(`/api/queue/challenges/${challengeId}/timing`, body),
-};
-
 function inRange(value: string, min: number, max: number) {
   return value !== "" && Number(value) >= min && Number(value) <= max;
 }
@@ -42,18 +29,32 @@ function inRange(value: string, min: number, max: number) {
 export function TrackTiming({
   challengeId,
   onSaved,
-  property,
-  source = liveTrackTiming,
+  properties,
+  challengeTitle,
 }: {
   challengeId: number;
   onSaved?: () => void;
-  /** Opens from a row of the record's property list instead of a button. */
-  property?: { label: string; value: string; hint: string };
-  /** Where the timing is stored; the judging demo keeps its own (H39). */
-  source?: TrackTimingSource;
+  /** Opens from rows of the record's property list instead of a button. */
+  properties?: { id: string; label: string; value: string; hint: string }[];
+  /** Where several challenges have their button on the same screen. */
+  challengeTitle?: string;
 }) {
   const { t } = useLocale();
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const timingPath = `/api/queue/challenges/${challengeId}/timing`;
+  const triggers = useRef(new Map<string, HTMLButtonElement | null>());
+  const opener = useRef("");
+  const heading = challengeTitle
+    ? t("judgingTrackTimingOf", { challenge: challengeTitle })
+    : t("judgingTrackTiming");
+  const trigger = (id: string) => ({
+    ref: (node: HTMLButtonElement | null) => {
+      triggers.current.set(id, node);
+    },
+    open: () => {
+      opener.current = id;
+      setOpen(true);
+    },
+  });
   const [open, setOpen] = useState(false);
   const [timing, setTiming] = useState<TrackTimingValues | null>(null);
   const [target, setTarget] = useState("");
@@ -64,12 +65,13 @@ export function TrackTiming({
   const preparationInvalid = !inRange(preparation, 0, 30);
   const [failure, setFailure] = useState<{
     cause: unknown;
-    message: string;
+    /** Said on render: a load that depended on `t` would run again on a change of language and drop edits. */
+    fallback: MessageKey;
     retry: () => Promise<void>;
   } | null>(null);
   const load = useCallback(async () => {
     try {
-      const next = await source.get(challengeId);
+      const next = await api.get<TrackTimingValues>(timingPath);
       setTiming(next);
       setTarget(
         String(next.targetSeconds === null ? Number(next.target_minutes) : next.targetSeconds / 60),
@@ -79,11 +81,11 @@ export function TrackTiming({
     } catch (e) {
       setFailure({
         cause: e,
-        message: apiErrorText(e, t, t("couldNotLoadChallenge")),
+        fallback: "couldNotLoadChallenge",
         retry: load,
       });
     }
-  }, [challengeId, source, t]);
+  }, [timingPath]);
   useEffect(() => {
     if (open) void load();
   }, [load, open]);
@@ -96,7 +98,7 @@ export function TrackTiming({
     setBusy(true);
     setFailure(null);
     try {
-      await source.update(challengeId, {
+      await api.patch(timingPath, {
         targetSeconds: Math.round(Number(target) * 60),
         preparationSeconds: Math.round(Number(preparation) * 60),
       });
@@ -104,22 +106,24 @@ export function TrackTiming({
       onSaved?.();
       setOpen(false);
     } catch (e) {
-      setFailure({ cause: e, message: apiErrorText(e, t, t("couldNotSaveProject")), retry: save });
+      setFailure({ cause: e, fallback: "couldNotSaveProject", retry: save });
     } finally {
       setBusy(false);
     }
   }
   return (
     <>
-      {property ? (
-        <DialogProperty {...property} ref={triggerRef} onOpen={() => setOpen(true)} />
+      {properties ? (
+        properties.map(({ id, ...property }) => (
+          <DialogProperty key={id} {...property} ref={trigger(id).ref} onOpen={trigger(id).open} />
+        ))
       ) : (
         <IconButton
           type="button"
-          ref={triggerRef}
-          label={t("judgingTrackTiming")}
+          ref={trigger("button").ref}
+          label={heading}
           variant="ghost"
-          onClick={() => setOpen(true)}
+          onClick={trigger("button").open}
         >
           <PencilSimpleIcon aria-hidden="true" />
         </IconButton>
@@ -131,9 +135,9 @@ export function TrackTiming({
         size="wide"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          triggerRef.current?.focus();
+          triggers.current.get(opener.current)?.focus();
         }}
-        title={t("judgingTrackTiming")}
+        title={heading}
         footer={
           <Button loading={busy} disabled={!timing} onClick={() => void save()}>
             {t("saveTrackTiming")}
@@ -143,7 +147,7 @@ export function TrackTiming({
         <div className="space-y-(--space-within-section)">
           <section className="space-y-3">
             <div>
-              <h3 className="type-label">{t("judgingConfiguredPace")}</h3>
+              <h3 className="type-label">{t("judgingConfiguredTimes")}</h3>
               <p className="text-muted-foreground text-sm text-pretty">
                 {t("judgingTimingShared")}
               </p>
@@ -151,7 +155,7 @@ export function TrackTiming({
             <RowGroup>
               <FieldRow
                 id="track-target"
-                label={t("judgingTargetMinutes")}
+                label={t("presentationTime")}
                 required
                 error={
                   attempted && targetInvalid
@@ -169,10 +173,11 @@ export function TrackTiming({
                   className="w-20"
                   onChange={(e) => setTarget(e.target.value)}
                 />
+                <span className="type-meta">{t("minutesUnit")}</span>
               </FieldRow>
               <FieldRow
                 id="track-preparation"
-                label={t("judgingPreparationMinutes")}
+                label={t("preparationTime")}
                 required
                 error={
                   attempted && preparationInvalid
@@ -190,16 +195,17 @@ export function TrackTiming({
                   className="w-20"
                   onChange={(e) => setPreparation(e.target.value)}
                 />
+                <span className="type-meta">{t("minutesUnit")}</span>
               </FieldRow>
             </RowGroup>
           </section>
           {timing && (
             <section className="space-y-3 border-t pt-4">
-              <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
+              <h3 className="type-label">{t("judgingMeasuredTimes")}</h3>
               <dl className="grid gap-x-(--space-within-section) gap-y-3 text-sm sm:grid-cols-2">
                 {timing.observed_presentation_minutes !== null && (
                   <div>
-                    <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
+                    <dt className="text-muted-foreground">{t("presentationTime")}</dt>
                     <dd className="font-medium tabular-nums">
                       {t("judgingMinutes", {
                         minutes: Number(timing.observed_presentation_minutes).toFixed(1),
@@ -209,7 +215,7 @@ export function TrackTiming({
                 )}
                 {timing.observed_preparation_minutes !== null && (
                   <div>
-                    <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
+                    <dt className="text-muted-foreground">{t("preparationTime")}</dt>
                     <dd className="font-medium tabular-nums">
                       {t("judgingMinutes", {
                         minutes: Number(timing.observed_preparation_minutes).toFixed(1),
@@ -237,7 +243,7 @@ export function TrackTiming({
           )}
           {failure && (
             <ContextualError
-              message={failure.message}
+              message={apiErrorText(failure.cause, t, t(failure.fallback))}
               error={failure.cause}
               onRetry={failure.retry}
             />

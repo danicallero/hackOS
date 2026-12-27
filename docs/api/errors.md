@@ -78,7 +78,8 @@ code when there is no reason.
 | `campaign_render_invalid` | 400 | The version cannot be drawn as it is; `details.problems` lists each problem by language and field or image (#1420) |
 | `campaign_template_unknown` / `campaign_template_changed` | 400/409 | The piece's template does not exist / it has another version since the piece was saved, `details.currentVersion` (#1420) |
 | `campaign_render_not_found` / `campaign_render_finished` / `campaign_render_limit` | 404/409/409 | No such render in this campaign / it can no longer be canceled / the person has `details.limit` pending (#1420) |
-| `campaign_result_not_public` | 409 | A rendered file shows a result (H60) or a name (H18) that is not public now (#1420) |
+| `campaign_name_not_public` | 409 | A rendered file shows a name its owner does not share now (H18, #1420) |
+| `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet needs `confirmUnpublishedResult` (H60, #1420) |
 | `campaign_delivery_not_found` / `campaign_delivery_canceled` | 404/409 | No such delivery in this campaign / it is final (#1420) |
 | `campaign_delivery_not_email` | 400 | Email content, its preview or its test in a social delivery (H52, #1420) |
 | `campaign_email_test_recipient_refused` | 400 | A test only goes to verified accounts that can see campaigns; `details.refused` has the positions of the others in `to` (H54, #1420) |

@@ -76,7 +76,7 @@ export function registerMeRoutes(app: FastifyInstance): void {
       const { rows: userRows } = await pool.query(
         `SELECT shirt_size, food_intolerances, food_intolerance_notes, dietary_data_state
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
         [req.userId],
       );
       return {
@@ -103,7 +103,7 @@ export function registerMeRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Save my draft response",
         description:
-          "Creates or updates the caller's draft for a form and returns can_delete_draft eligibility (H12). 409 if the window is closed and no draft exists yet for this form.",
+          "Creates or updates the caller's draft for a form and returns can_delete_draft eligibility (H12). Without `responses` the saved answers stay as they are. 409 if the window is closed and no draft exists yet for this form.",
         params: idParamSchema,
         body: saveDraftSchema,
       },

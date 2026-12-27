@@ -29,7 +29,7 @@ const COMPLETE: Record<Part, RegExp> = {
 };
 
 const TYPED =
-  "h-full min-w-0 bg-transparent text-base outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:pointer-events-none pointer-fine:text-sm";
+  "h-full min-w-0 bg-transparent text-sm outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:pointer-events-none";
 
 /**
  * One box for a day, or a day and a time. Not `<input type="date">`: each browser writes it in the

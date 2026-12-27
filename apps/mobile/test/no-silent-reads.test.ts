@@ -14,7 +14,7 @@ const SILENT =
 /** Writes and device probes whose failure surfaces elsewhere or changes nothing on screen. */
 const ALLOWED: Record<string, number> = {
   "components/delete-account-screen.tsx": 1,
-  "components/onboarding-journey-screen.tsx": 2,
+  "components/onboarding-journey-screen.tsx": 1,
   "components/project-detail-screen.tsx": 1,
   "components/activity-scanner-screen.tsx": 1,
 };

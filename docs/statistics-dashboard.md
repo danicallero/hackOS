@@ -171,7 +171,7 @@ records do not leave the API.
 Configured select/multiselect/checkbox options are merged into their result
 bucket set, including zero-count options. Transformations are configuration
 data rather than chart logic. `age` uses the event's stable reference date
-(`event_config.event_starts_at`, then the hacking start when needed), and
+(`editions.starts_at`, then the hacking start when needed), and
 `study_level` maps graduation years relative to the event year and configured
 program length. Neither transformation returns its source value. The
 statistics export uses the same authorized aggregate response and participant
