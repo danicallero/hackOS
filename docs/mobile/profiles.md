@@ -76,7 +76,8 @@ the mascot is drawn only when there is no photo.
   of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of
   width + 60 pt from the screen's top, aspect-filled, with the name and status white at
   its leading foot over an 88 pt blurred, darkened band; the content starts 15 pt below
-  it. The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
+  it. On the way the photo, the titles and the content share one progress and the titles are placed from
+  the content's first row, so neither the photo nor a title crosses the rows (#1997). The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
   soft haptic, and the name rides up with it. Opening is also the page's refresh
   (`onExpand`). Pulling on further from the open photo opens the viewer.
 - **Viewer** (`components/profile-photo-viewer.tsx`). The photo on black, a square

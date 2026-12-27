@@ -5,6 +5,7 @@ import {
   profileBand,
   profileOpenPhotoRect,
   profilePageLayout,
+  profilePhotoPose,
   profileTitlePose,
 } from "@/lib/profile-page";
 
@@ -30,8 +31,8 @@ describe("profile page beside a side column (H55)", () => {
 
   it("raises a wrapped name on the open photo so it clears the status", () => {
     const wrapped = { ...name, height: 2 * PROFILE_NAME_LINE, lines: 2 };
-    const one = profileTitlePose(0, 1, 0, layout, name, status, room);
-    const two = profileTitlePose(0, 1, 0, layout, wrapped, status, room);
+    const one = profileTitlePose(0, 1, 191, layout, name, status, room);
+    const two = profileTitlePose(0, 1, 191, layout, wrapped, status, room);
     expect(two.statusY).toBe(one.statusY);
     expect(one.nameY - two.nameY).toBeGreaterThan(PROFILE_NAME_LINE / 4);
   });
@@ -86,6 +87,60 @@ describe("profile page beside a side column (H55)", () => {
       expect(28 * nameScale * docked.nameScale).toBeCloseTo(17 * barScale);
       expect(17 * statusScale * docked.statusScale).toBeCloseTo(13 * barScale);
     });
+  });
+});
+
+describe.each([
+  ["a phone", 390, 100, 0, 1, 1],
+  ["a phone with the avatar under the ticket", 390, 100, 44, 1, 1],
+  ["an iPad", 820, 144, 0, 1, 1],
+  ["a phone at AX5, wrapped", 390, 100, 44, 3.12, 2],
+])("while the photo opens on %s (H55, #1997)", (_page, width, avatarSize, drop, scale, lines) => {
+  const barScale = Math.min(scale, 1.353);
+  const name = { width: 200, height: PROFILE_NAME_LINE * scale * lines, lines };
+  const status = { width: 200, height: PROFILE_STATUS_LINE * scale * lines, lines };
+  const header = profilePageLayout({
+    bandLeft: 0,
+    bandWidth: width,
+    avatarSize,
+    rowCentreY: 80,
+    nameHeight: name.height,
+    statusHeight: status.height,
+    drop,
+  });
+  const poseAt = (expand: number, offset: number) => {
+    const circle = { ...header.avatar, top: header.avatar.top - offset };
+    const photo = profilePhotoPose(expand, offset, header, circle, 40);
+    const titles = profileTitlePose(
+      offset,
+      expand,
+      photo.contentShift,
+      header,
+      name,
+      status,
+      { left: 0, right: 0 },
+      barScale,
+    );
+    return { photo, titles, rows: header.contentTop + photo.contentShift - offset };
+  };
+
+  it.each([
+    0, -55, -120,
+  ])("keeps the photo and both titles over the rows at offset %s", (offset) => {
+    for (let expand = 0; expand <= 1; expand += 0.05) {
+      const { photo, titles, rows } = poseAt(expand, offset);
+      expect(photo.rect.top + photo.rect.height).toBeLessThan(rows);
+      expect(titles.nameY + (name.height * titles.nameScale) / 2).toBeLessThan(rows);
+      expect(titles.statusY + (status.height * titles.statusScale) / 2).toBeLessThan(rows);
+    }
+  });
+
+  it("lands the titles on the open photo's foot", () => {
+    const { photo, titles } = poseAt(1, 0);
+    const foot = photo.rect.top + photo.rect.height;
+    expect(titles.statusY).toBeLessThan(foot);
+    expect(titles.nameY).toBeLessThan(titles.statusY);
+    expect(titles.nameY).toBeGreaterThan(foot - 160);
   });
 });
 
