@@ -71,6 +71,7 @@ export class FakeSocialProvider {
   readonly received: Received[] = [];
   readonly files = new Map<string, Buffer>();
   private readonly faults: { route: string; fault: Fault }[] = [];
+  private readonly hooks: { route: string; run: () => Promise<unknown> }[] = [];
   private readonly server: Server;
 
   constructor() {
@@ -89,7 +90,8 @@ export class FakeSocialProvider {
   }
 
   reset(): void {
-    for (const list of [this.accounts, this.posts, this.received, this.faults]) list.length = 0;
+    for (const list of [this.accounts, this.posts, this.received, this.faults, this.hooks])
+      list.length = 0;
     this.files.clear();
   }
 
@@ -130,6 +132,11 @@ export class FakeSocialProvider {
   /** `route` is the method and the path without ids, such as `GET /posts/:id`. */
   failNext(route: string, ...faults: Fault[]): void {
     this.faults.push(...faults.map((fault) => ({ route, fault })));
+  }
+
+  /** Something that happens while hackOS waits for the next answer of `route`. */
+  meanwhile(route: string, run: () => Promise<unknown>): void {
+    this.hooks.push({ route, run });
   }
 
   requests(route: string): Received[] {
@@ -178,6 +185,8 @@ export class FakeSocialProvider {
       body: await bytesOf(req),
     };
     this.received.push(received);
+    const hook = this.hooks.findIndex(({ route }) => route === routeOf(received));
+    if (hook !== -1) await this.hooks.splice(hook, 1)[0]?.run();
     const index = this.faults.findIndex(({ route }) => route === routeOf(received));
     const fault = index === -1 ? undefined : this.faults.splice(index, 1)[0]?.fault;
     if (fault === undefined) return send(res, this.answer(received));

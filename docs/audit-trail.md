@@ -119,6 +119,8 @@ list of who would receive it (`send_started`, `send_stopped`, `recipients_viewed
 only numbers and, for a stop, the reason. Scheduling an email (`send_scheduled`,
 `send_rescheduled`, `send_schedule_canceled`, `send_schedule_failed`) keeps the time, the zone, the
 number of recipients and why it was canceled or failed.
+The publications of a post keep their id, the schedule and the reason they ended, never what the
+social provider said.
 
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.

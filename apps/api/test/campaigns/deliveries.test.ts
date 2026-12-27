@@ -74,6 +74,7 @@ describe("campaign deliveries (H53, #1420)", () => {
       scheduledSend: null,
       send: null,
       post: POST_ON_X,
+      publication: null,
       problems: [],
     });
     expect(await auditOf(delivery)).toMatchObject([

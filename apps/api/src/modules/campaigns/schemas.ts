@@ -20,6 +20,7 @@ import {
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
   CAMPAIGN_PLACEMENTS,
+  CAMPAIGN_PUBLICATION_RISKS,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
@@ -322,7 +323,7 @@ export type RecipientListQuery = z.infer<typeof recipientListQuery>;
  * An instant and never a local time, which can happen twice or not at all when the clocks change:
  * whoever shows the clock decides that (`wallClockToInstant`). The zone is only to show it again.
  */
-const deliverySchedule = z
+export const deliverySchedule = z
   .object({
     at: z.iso.datetime({ offset: true }),
     timeZone: z
@@ -348,3 +349,39 @@ export type ScheduledSendParams = z.infer<typeof scheduledSendParams>;
 
 export const rescheduleSendBody = scheduleSendBody.omit({ revision: true });
 export type RescheduleSendInput = z.infer<typeof rescheduleSendBody>;
+
+export const publishDeliveryBody = z
+  .object({ revision, schedule: deliverySchedule.nullable().default(null) })
+  .strict();
+export type PublishDeliveryInput = z.infer<typeof publishDeliveryBody>;
+
+export const publicationParams = deliveryParams.extend({
+  publicationId: campaignParams.shape.id,
+});
+export type PublicationParams = z.infer<typeof publicationParams>;
+
+export const publicationListQuery = campaignListQuery.omit({ status: true });
+export type PublicationListQuery = z.infer<typeof publicationListQuery>;
+
+export const reschedulePublicationBody = z
+  .object({ schedule: deliverySchedule.nullable() })
+  .strict();
+
+export const resolvePublicationBody = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("published"),
+      url: z
+        .url({ protocol: /^https$/ })
+        .max(500)
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("not_published"),
+      acceptedRisk: z.enum(CAMPAIGN_PUBLICATION_RISKS).optional(),
+    })
+    .strict(),
+]);
+export type ResolvePublicationInput = z.infer<typeof resolvePublicationBody>;

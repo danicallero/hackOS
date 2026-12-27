@@ -23,6 +23,7 @@ import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
 import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
+import { readLastPublication } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import { readLastScheduledSends } from "./scheduled-send-state.js";
 import type {
@@ -105,7 +106,14 @@ export async function findDelivery(
   const email = await readEmail(db, delivery);
   const audience = email && (await readAudience(db, delivery));
   const post = await readPost(db, delivery);
-  const content = { ...delivery, items, ...(email && { email, audience }), ...(post && { post }) };
+  const publication =
+    delivery.kind === "social" ? await readLastPublication(db, delivery.id) : undefined;
+  const content = {
+    ...{ ...delivery, items },
+    ...(email && { email, audience }),
+    ...(post && { post }),
+    ...(publication !== undefined && { publication }),
+  };
   // A canceled delivery never goes out, so nothing can stop it.
   const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
   const problems = delivery.approval?.unpublishedResult
@@ -115,7 +123,7 @@ export async function findDelivery(
 }
 
 /** Outside the transaction, and only for a post that can still go out. */
-async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
+export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM campaign_deliveries
       WHERE event_key = current_edition() AND campaign_id = $1 AND id = $2
@@ -265,6 +273,7 @@ async function changeDelivery(
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, params.id);
     const before = await findDelivery(client, params, channels);
+    // What is about to go out, or did, has to stay as it was approved.
     assertNotGoingOut(before);
     const done = await change(client, before);
     if (!done) return before;
@@ -425,7 +434,8 @@ export async function lockDeliveryToSend(
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
-  assertNotGoingOut(delivery);
+  // A worker calls it for a post whose publication has already started, and checks that one itself.
+  assertNotGoingOut({ ...delivery, publication: null });
   await assertCanGoOut(client, delivery.problems);
   return delivery;
 }

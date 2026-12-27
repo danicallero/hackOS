@@ -16,7 +16,8 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience, one [send](#sending-an-email) and a [schedule](#scheduling-an-email). A post has its [channel and its text](./campaigns/social-posts.md#social-post), but cannot be published yet |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience, one [send](#sending-an-email) and a [schedule](#scheduling-an-email). A post has its [channel and its text](./campaigns/social-posts.md#social-post) |
+| **Publication** | One attempt to publish a social delivery, now or at a time | **Exists** |
 
 Rules every part follows:
 
@@ -547,7 +548,7 @@ campaign. Like every limit of the API, they let requests through while Valkey is
 
 ### Social post
 
-The post of a social delivery and what each network refuses: [Social posts](./campaigns/social-posts.md).
+The post of a social delivery, what each network refuses and how it is published: [Social posts](./campaigns/social-posts.md).
 
 ### What happens to it
 
@@ -561,17 +562,13 @@ The post of a social delivery and what each network refuses: [Social posts](./ca
 | The author or the approver removes their account | It keeps its status and the date of the approval, without the name. Their audit entries go too, so nobody can tell who approved it (H54) |
 | A review account is removed | It is deleted with the campaign |
 
-### What later parts add
+### Once it goes out
 
 `status` is only about the approval. A sent delivery is still `approved`, and its
-[send](#sending-an-email) is a row of another table that points at it, with states of its own.
-Once there is one, `changeDelivery` refuses any change with `campaign_delivery_sent`. A
-[schedule](#scheduling-an-email) is a third table, and while it waits any change is refused with
-`campaign_delivery_scheduled`. The part that is missing fits in the same way:
-
-| Part | Where it hooks in |
-|---|---|
-| Social publishing | A row with the delivery, its `revision` and the key of the attempt. The post, its files and their alternative texts are what `lockDeliveryToSend` returns |
+[send](#sending-an-email), its [schedule](#scheduling-an-email) and its
+[publications](./campaigns/social-posts.md#publication) are rows of other tables that point at it, with states of their own.
+`assertNotGoingOut` in `delivery-errors.ts` refuses to edit or cancel what is scheduled or went out.
+`changeDelivery` calls it, and is the one place that every change goes through.
 
 ## Email audience
 
@@ -824,83 +821,7 @@ as a number: a report that arrives later is ignored. The outbox rows of that per
 
 ## Scheduling an email
 
-Migration `1058_campaign_scheduled_sends.sql`. `campaign_scheduled_sends` has one row per schedule,
-with the approved `revision`, and at most one of a delivery is waiting or started. The last row is
-the delivery's `scheduledSend`; the older ones are its history.
-
-```text
-POST …/scheduled-sends                    { revision, recipients, schedule: { at, timeZone } }
-POST …/scheduled-sends/:id/reschedule     { recipients, schedule }
-POST …/scheduled-sends/:id/cancel
-GET  …/deliveries?scheduled=true          what waits in a campaign, the next one first
-```
-
-| `status` | Meaning |
-|---|---|
-| `scheduled` | It waits for its time. The delivery cannot be edited, withdrawn, canceled, sent by hand or scheduled again: 409 `campaign_delivery_scheduled`. Cancel the schedule first |
-| `started` | Its [send](#sending-an-email) started. How that goes is in `send`, and stopping it is the only thing left |
-| `failed` | It did not start, and `error` says why. The delivery is free again |
-| `canceled` | Somebody canceled it, or archived the campaign (`error` is `campaign_archived`). Restoring does not bring it back |
-
-### The time
-
-`at` is an instant with its offset (`2027-03-28T10:00:00+02:00`) and is returned in UTC.
-`timeZone` is the IANA zone whose clock the person was looking at, and is only used to show the time
-again. A local time without an offset is refused, because on the days the clocks change it can happen
-twice or never. Whoever shows the clock turns it into an instant with `wallClockToInstant`
-(`@hackos/shared/event-time`):
-
-- On the day an hour repeats, the two 02:30 are two different instants, and both can be scheduled.
-- On the day an hour is skipped, 02:30 becomes 03:30. The answer has it, so the person sees it.
-- If a country changes its time zone afterwards, the instant stays, and the clock shows another hour.
-
-It has to be in the future (400 `campaign_schedule_past`) and at most 90 days away (400
-`campaign_schedule_too_far`), counted in days of 24 hours.
-
-### When its time comes
-
-The queue `campaign-scheduled-sends` looks every 5 seconds, in all the editions. For each one
-that is due it checks everything again and calls `startSend`:
-
-1. The edition is open, and whoever scheduled it still has an active account with
-   `campaigns:send`. Otherwise `edition_closed` or `campaign_schedule_unauthorized`.
-2. It is at most 15 minutes late. After that nobody knows whether it still makes sense, so it
-   fails with `campaign_schedule_missed` and a person decides.
-3. `startSend` checks what it checks by hand: campaign, approval, revision and problems.
-4. The audience is **the one of that moment**, not the one of when it was scheduled: people join and
-   leave, and the consent of each one is what counts. The confirmed number is only there to notice
-   a surprise. It fails with `campaign_send_recipients_changed` if there is nobody, or if the number
-   differs from the confirmed one by more than half of it **and** by more than 5 people. With 100
-   confirmed, it goes out to anything from 50 to 150; with 4, to anything from 1 to 9.
-
-A schedule does not wait for its time to fail when the edition closes or the account behind it is
-removed: it ends within seconds, so reopening the edition does not send anything by surprise.
-
-**A failure is final.** It is not tried again: the person who scheduled it gets a notice (category
-`campaigns`, template `campaign.scheduleFailed`) that says the reason, or everyone with `campaigns:send` if that person
-cannot send any more. Only an unexpected error, such as a lost database connection, is tried
-again on the next tick, until the 15 minutes end.
-
-### One start
-
-Starting only writes to the database, so one transaction holds all of it: `started`, the send, its
-recipients and their messages. A worker that dies before the commit leaves nothing, and another one
-repeats it. After the commit it is started, and nobody finds it due. There is no lease.
-
-The worker locks the account of whoever scheduled it, the campaign and the schedule, in that order, and
-looks again at whether it is due. Canceling and rescheduling lock the campaign too, so one of
-them comes first:
-
-| First | Then |
-|---|---|
-| Cancel or reschedule | The worker finds nothing due |
-| The worker | 409 `campaign_send_not_scheduled`, with the `status` it has now |
-
-### Who answers for it
-
-Scheduling and rescheduling need `campaigns:send`, the current number of `recipients` and a delivery
-that could go out right now. Whoever reschedules it answers for it from then on. Anyone with
-`campaigns:send` can cancel it.
+An approved email can go out at a time, once: [Scheduling an email](./campaigns/email-schedule.md).
 
 ## Routes
 
@@ -956,6 +877,12 @@ Request and response shapes are in `/documentation`.
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
 | `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name, and whether the person may choose by application (`canUseApplications`) |
 | `POST /api/campaigns/:id/audience/count` | `campaigns:read`, and `applications:review` for a group by application | Ranges of recipients and of people left out, by reason. Writes nothing |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:send` | 202 with the publication, `scheduled`. `revision` and an optional `schedule` |
+| `GET /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:read` | One page of attempts, newest first, with `total`. The last one also comes with the delivery |
+| `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now. `author` becomes whoever moved it |
+| `POST …/publications/:publicationId/cancel` | `campaigns:send` | The canceled publication |
+| `POST …/publications/:publicationId/resolve` | `campaigns:send` | The publication in doubt, `published` or `failed` |
+| `POST /api/campaigns/channels/webhook` | The provider's signature | 202 |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -989,18 +916,23 @@ Request and response shapes are in `/documentation`.
 | `campaign_email_test_recipient_refused` | 400 | An address of a test does not belong to someone who can see campaigns; `refused` has their positions |
 | `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `maxMb` together |
 | `email_content_empty`, `email_content_too_long`, `email_content_too_complex` | 400 | Previewing a body that cannot be read |
-| `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved |
-| `campaign_delivery_sent` | 409 | Changing, approving, canceling or sending a delivery whose send started, or listing who would receive it |
-| `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](#when-its-time-comes) |
+| `campaign_delivery_not_approved` | 409 | Sending or publishing a delivery that is not approved |
+| `campaign_delivery_sent` | 409 | Changing, approving, canceling, sending or publishing a delivery that started to go out, or listing who would receive it |
+| `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](./campaigns/email-schedule.md#when-its-time-comes) |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
 | `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
 | `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience, by someone who cannot send campaigns |
-| `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending or scheduling a delivery that is scheduled |
+| `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending, publishing or scheduling a delivery that is scheduled |
 | `campaign_schedule_past`, `campaign_schedule_too_far` | 400 | The time is not in the future, or is more than `maxDays` away |
 | `campaign_scheduled_send_not_found` | 404 | The delivery has no such scheduled send |
 | `campaign_send_not_scheduled` | 409 | Canceling or rescheduling one that started, failed or, to reschedule, was canceled; `status` says which |
 | `campaign_schedule_missed`, `campaign_schedule_unauthorized` | In `error` | It could not start within 15 minutes of its time, or whoever scheduled it cannot send any more |
 | `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
+| `campaign_publication_not_found` | 404 | The delivery has no such publication |
+| `campaign_publication_not_scheduled` | 409 | Rescheduling or canceling one that started or ended; `status` says how it is |
+| `campaign_publication_not_in_doubt` | 409 | Saying how one ended that is not `unknown`; `status` |
+| `campaign_publication_risk` | 409 | Saying that it was not published without accepting the current `risk` |
+| `campaign_publication_missed`, `campaign_publication_unauthorized`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / whoever chose its time cannot publish now / a person said that it was not published / what the provider or the network answered |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
@@ -1014,7 +946,7 @@ provider and not in hackOS. They are the same in every edition. Each one has an
 
 The answer, or the failure, is kept for a minute for everyone. Review accounts
 get an empty list. Without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID` it answers
-503 and the rest of campaigns works the same. Nothing publishes yet; the
+503, nothing is scheduled or published, and the rest of campaigns works the same. The
 provider, its contract and how each environment stays apart are in
 [Social provider](./campaigns/social-provider.md).
 
@@ -1029,10 +961,11 @@ its own capability because a render takes the only render worker for minutes.
 organization says in public. It includes neither reading nor writing. A [test](#test-send) is part
 of writing, because it only reaches people who can already see the draft.
 
-`campaigns:send` starts, schedules and stops a send, and reads who receives it and its exact numbers. It is
-only the Event Director's by default too: it reaches real people and cannot be taken back. It
-includes no other capability, and approving does not include it, so an organization can ask two
-people for the two steps.
+`campaigns:send` starts, schedules and stops the send of an email, and reads who receives it and its
+exact numbers. It also publishes and schedules a post, and says how one in doubt ended. It is only
+the Event Director's by default too: it reaches real people and cannot be taken back. It includes no
+other capability, and approving does not include it, so an organization can ask two people for the
+two steps.
 
 ## Web
 
@@ -1198,6 +1131,11 @@ revision, the ids of the files and, in a post, the id of the channel, the networ
 the language, never the name or any text. An edit names what it changed (`email.es`, `post.text`).
 The files and the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
+
+Its publications are audited there too: `publication_requested`, `publication_rescheduled`,
+`publication_canceled` and `publication_resolved` by a person, and `publication_accepted`,
+`publication_published`, `publication_failed` and `publication_unknown` by the system. An entry keeps
+the id of the publication, the revision, the schedule and the reason, never the text or the provider's words.
 
 ## Closed editions
 

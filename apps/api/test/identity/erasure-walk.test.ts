@@ -188,6 +188,9 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
        ), recipient AS (
          INSERT INTO campaign_send_recipients (send_id, event_key, user_id)
          SELECT id, current_edition(), $1 FROM send
+       ), publication AS (
+         INSERT INTO campaign_publications (event_key, delivery_id, revision, publish_at, created_by)
+         SELECT current_edition(), id, 1, now(), $1 FROM delivery
        )
        INSERT INTO campaign_renders
          (event_key, campaign_id, version_id, language, format, output, created_by)
@@ -321,6 +324,7 @@ describe("erasure walk across editions (H54)", () => {
       "campaign_scheduled_sends",
       "campaign_sends",
       "campaign_send_recipients",
+      "campaign_publications",
     ]) {
       expect(before, table).toContain(table);
     }
