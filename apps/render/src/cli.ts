@@ -15,6 +15,9 @@ try {
   process.exit(1);
 }
 
+// pnpm runs the script inside apps/render; INIT_CWD is where the person typed it.
+const fromTyped = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
+
 try {
   const result = await renderCampaign(command.request, {
     engine: hyperframesEngine,
@@ -23,8 +26,10 @@ try {
       repo: findWorkspaceRoot(process.cwd()),
       brandDir: process.env.HACKOS_BRAND_DIR || null,
     },
-    // pnpm runs the script inside apps/render; INIT_CWD is where the person typed it.
-    outPath: resolve(process.env.INIT_CWD ?? process.cwd(), command.outPath),
+    images: Object.fromEntries(
+      Object.entries(command.images).map(([name, path]) => [name, fromTyped(path)]),
+    ),
+    outPath: fromTyped(command.outPath),
     timeoutMs: command.timeoutMs,
   });
   console.log(JSON.stringify(result, null, 2));

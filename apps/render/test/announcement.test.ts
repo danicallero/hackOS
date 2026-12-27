@@ -4,17 +4,17 @@ import {
   type CampaignFormatId,
 } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
-import type { Box } from "../src/blocks/art.js";
+import { type Box, headlineSize } from "../src/blocks/poster.js";
 import { textWidth } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { BrandStage } from "../src/brand/library.js";
 import {
   announcementTemplate,
   fitStamp,
-  headlineSize,
   type PosterLayout,
   posterLayout,
 } from "../src/templates/announcement.js";
+import { inside, overlap } from "./layout-checks.js";
 
 const fields = {
   edition: "5ª edición",
@@ -38,6 +38,7 @@ function compose(formatId: CampaignFormatId, input: Record<string, string> = fie
     format: CAMPAIGN_FORMATS[formatId],
     locale: "gl",
     fields: input,
+    images: {},
     brand,
   });
   return { html, brand };
@@ -48,18 +49,6 @@ const POSTER_FORMAT_IDS = CAMPAIGN_FORMAT_IDS.filter((id) => id !== "link-previe
 
 const layoutOf = (formatId: CampaignFormatId, input: Record<string, string> = fields) =>
   posterLayout(CAMPAIGN_FORMATS[formatId], input);
-
-const inside = (box: Box, area: Box) =>
-  box.left >= area.left - 0.5 &&
-  box.top >= area.top - 0.5 &&
-  box.left + box.width <= area.left + area.width + 0.5 &&
-  box.top + box.height <= area.top + area.height + 0.5;
-
-const overlap = (a: Box, b: Box) =>
-  a.left < b.left + b.width &&
-  b.left < a.left + a.width &&
-  a.top < b.top + b.height &&
-  b.top < a.top + a.height;
 
 /** The blocks that carry words or the QR code. */
 const textBlocks = (layout: PosterLayout): Box[] => [
@@ -266,6 +255,24 @@ describe("announcement template", () => {
       const words = { left: layout.facts.left, top, width, height: layout.facts.row };
       expect(overlap(layout.emilia, words)).toBe(false);
     }
+  });
+
+  it.each([
+    "square",
+    "story",
+    "screen-vertical",
+  ] as const)("keeps the frame and Emilia of %s where they are with every fact", (formatId) => {
+    const { place: _place, people: _people, duration: _duration, ...few } = fields;
+    const { frame, emilia } = layoutOf(formatId);
+    expect(layoutOf(formatId, few)).toMatchObject({ frame, emilia });
+  });
+
+  it("ends the longest facts of a story before Emilia", () => {
+    const { lead: _, ...words } = fields;
+    const place = "M".repeat(36);
+    const { facts, emilia } = posterLayout(CAMPAIGN_FORMATS.story, { ...words, place }, false);
+    const end = facts.left + 74 + textWidth("arvoBold", place) * facts.size;
+    expect(end).toBeLessThan(emilia.left);
   });
 
   it("sets the headline at the poster's size and shrinks it for a long word", () => {

@@ -14,7 +14,9 @@ export type AssetSource =
   /** A file in the brand folder named by `HACKOS_BRAND_DIR`. */
   | { from: "brand-dir"; path: string }
   /** A file published in an npm package (open fonts). */
-  | { from: "package"; specifier: string };
+  | { from: "package"; specifier: string }
+  /** An image given with the request, by its absolute path. */
+  | { from: "input"; name: string; path: string; type: string };
 
 /** Width and height are the file's own, so a template can keep its proportions. */
 export interface BrandAsset {
@@ -58,6 +60,8 @@ export interface UsedAsset {
 }
 
 export function describeSource(source: AssetSource): string {
+  // The name only: a stored result must not carry a path of someone's computer.
+  if (source.from === "input") return `input:${source.name}`;
   return source.from === "package"
     ? `package:${source.specifier}`
     : `${source.from}:${source.path}`;
@@ -65,6 +69,7 @@ export function describeSource(source: AssetSource): string {
 
 export function resolveSource(source: AssetSource, roots: BrandRoots): string {
   if (source.from === "repo") return join(roots.repo, source.path);
+  if (source.from === "input") return source.path;
   if (source.from === "package") return packageRequire.resolve(source.specifier);
   if (!roots.brandDir) {
     throw new Error(
@@ -118,11 +123,16 @@ export class BrandStage {
     return [...this.staged.values()].map(({ source }) => describeSource(source));
   }
 
+  /** Path on disk of each file, by the name the composition links it with. */
+  files(): ReadonlyMap<string, string> {
+    return new Map([...this.staged].map(([path, { name }]) => [name, path]));
+  }
+
   async copyTo(projectDir: string): Promise<UsedAsset[]> {
+    this.checkFiles();
     await mkdir(join(projectDir, "assets"), { recursive: true });
     const used: UsedAsset[] = [];
     for (const [path, { name, source }] of this.staged) {
-      if (!existsSync(path)) throw new Error(`Brand file missing: ${describeSource(source)}`);
       await copyFile(path, join(projectDir, name));
       const sha256 = createHash("sha256")
         .update(await readFile(path))
@@ -132,11 +142,19 @@ export class BrandStage {
     return used;
   }
 
+  /** Says which file is missing before a render, or a whole batch, starts without it. */
+  checkFiles(): void {
+    for (const [path, { source }] of this.staged) {
+      if (!existsSync(path)) throw new Error(`Brand file missing: ${describeSource(source)}`);
+    }
+  }
+
   private add(source: AssetSource): string {
     const path = resolveSource(source, this.roots);
     const known = this.staged.get(path);
     if (known) return known.name;
-    const name = `assets/${this.staged.size}-${basename(path)}`;
+    const file = source.from === "input" ? `${source.name}.${source.type}` : basename(path);
+    const name = `assets/${this.staged.size}-${file}`;
     this.staged.set(path, { name, source });
     return name;
   }

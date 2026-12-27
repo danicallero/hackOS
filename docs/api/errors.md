@@ -68,7 +68,12 @@ code when there is no reason.
 
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
 | `project_window_closed` | 403 | Projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20) |
-| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB, except the MP4 videos of a campaign (100 MB, #1420); a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `campaign_not_found` / `campaign_archived` | 404/409 | No such campaign in the viewed edition / it is read-only until restored (#1420) |
+| `campaign_piece_not_found` / `campaign_piece_version_not_found` | 404 | No such piece in this campaign / no such version of the piece (#1420) |
+| `campaign_piece_archived` / `campaign_piece_changed` | 409 | The piece is read-only until restored / someone saved another version first; `details.latestVersion` is the current one (#1420) |
+| `campaign_asset_not_found` / `campaign_asset_in_use` | 404/409 | No such image or video in this campaign / a version of a piece uses it, so it can only be archived (#1420) |
+| `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")

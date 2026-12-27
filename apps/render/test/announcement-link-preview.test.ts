@@ -1,6 +1,6 @@
 import { CAMPAIGN_FORMATS, campaignOutputFormat } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
-import type { Box } from "../src/blocks/art.js";
+import type { Box } from "../src/blocks/poster.js";
 import { textWidth, wrappedLines } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { BrandStage } from "../src/brand/library.js";
@@ -10,6 +10,7 @@ import {
   linkPreviewLayout,
   ribbonText,
 } from "../src/templates/announcement-link-preview.js";
+import { inside, overlap } from "./layout-checks.js";
 
 const format = CAMPAIGN_FORMATS["link-preview"];
 
@@ -40,6 +41,7 @@ function compose(input: Record<string, string>, output: "png" | "mp4" = "png") {
     format: campaignOutputFormat(format, output),
     locale: "en",
     fields: input,
+    images: {},
     brand,
   });
   return { html, brand };
@@ -47,14 +49,6 @@ function compose(input: Record<string, string>, output: "png" | "mp4" = "png") {
 
 const right = (box: Box) => box.left + box.width;
 const bottom = (box: Box) => box.top + box.height;
-const inside = (box: Box, area: Box) =>
-  box.left >= area.left - 0.5 &&
-  box.top >= area.top - 0.5 &&
-  right(box) <= right(area) + 0.5 &&
-  bottom(box) <= bottom(area) + 0.5;
-const overlap = (a: Box, b: Box) =>
-  a.left < right(b) && b.left < right(a) && a.top < bottom(b) && b.top < bottom(a);
-
 // #1420: the announcement as a link preview, a copy of the published share images.
 describe("announcement in the link preview format", () => {
   it("is the only format wider than 16:9", () => {
@@ -110,11 +104,11 @@ describe("announcement in the link preview format", () => {
 
   it("splits the details into two rows only when one would be too small", () => {
     expect(ribbonText({ ...fields, place: "Facultad Informática (UDC)" })?.details.rows).toEqual([
-      "Facultad Informática (UDC) · 500 Hackers · 36 hours",
+      "Facultad Informática (UDC), 500 Hackers, 36 hours",
     ]);
     expect(ribbonText(fields)?.details.rows).toEqual([
       "Faculty of Computer Science (UDC)",
-      "500 Hackers · 36 hours",
+      "500 Hackers, 36 hours",
     ]);
   });
 

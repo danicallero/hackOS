@@ -1,5 +1,5 @@
+import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
-import { LANGS } from "./locale.js";
 
 /**
  * #1420: the engine-independent render contract. A template, a format, a language and its
@@ -60,6 +60,14 @@ export const CAMPAIGN_RENDER_OUTPUTS = ["png", "mp4"] as const;
 export type CampaignRenderOutput = (typeof CAMPAIGN_RENDER_OUTPUTS)[number];
 
 /**
+ * What a piece can tell the public before its time: a result (H60) or who is in a team
+ * (H18, each member chooses whether their name shows).
+ */
+export const CAMPAIGN_PUBLIC_FACTS = ["winners", "member-names"] as const;
+
+export type CampaignPublicFact = (typeof CAMPAIGN_PUBLIC_FACTS)[number];
+
+/**
  * The format as a file: an MP4 only takes even sides, so an odd one (the link preview's
  * 627) gains a pixel that the template draws, instead of the black row the encoder adds.
  */
@@ -82,6 +90,11 @@ export const campaignRenderRequestSchema = z.object({
   fields: z
     .record(z.string().regex(/^[a-z][A-Za-z0-9]{0,63}$/), z.string().max(CAMPAIGN_FIELD_MAX_LENGTH))
     .default({}),
+  /**
+   * The caller's statement that these facts are already public. The renderer cannot check
+   * it: whoever has the database does, before asking for the render.
+   */
+  confirmedPublic: z.array(z.enum(CAMPAIGN_PUBLIC_FACTS)).optional(),
 });
 
 export type CampaignRenderRequest = z.infer<typeof campaignRenderRequestSchema>;
@@ -103,4 +116,68 @@ export interface CampaignRenderResult {
   bytes: number;
   sha256: string;
   path: string;
+}
+
+/**
+ * One piece of a batch: a render request for several formats and outputs at once. It takes
+ * the rest of the request as it is, so what the request learns to carry works here too.
+ */
+export const campaignBatchPieceSchema = campaignRenderRequestSchema
+  .omit({ format: true, output: true })
+  .extend({
+    /** Starts the file names; the template's id when left out. */
+    name: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,63}$/)
+      .optional(),
+    formats: z.union([z.literal("all"), z.array(z.enum(CAMPAIGN_FORMAT_IDS)).min(1)], {
+      error: `Use "all" or a list of ${CAMPAIGN_FORMAT_IDS.join(", ")}`,
+    }),
+    outputs: z.array(z.enum(CAMPAIGN_RENDER_OUTPUTS)).min(1),
+    /** Where each image is, by the name the template gives it. */
+    images: z.record(z.string(), z.string().min(1)).default({}),
+  })
+  .strict();
+
+export type CampaignBatchPiece = z.infer<typeof campaignBatchPieceSchema>;
+
+export const CAMPAIGN_BATCH_MAX_PIECES = 50;
+
+export const campaignBatchRequestSchema = z.strictObject({
+  pieces: z.array(campaignBatchPieceSchema).min(1).max(CAMPAIGN_BATCH_MAX_PIECES),
+});
+
+export type CampaignBatchFile = { file: string } & (
+  | {
+      status: "rendered";
+      attempts: number;
+      seconds: number;
+      result: Omit<CampaignRenderResult, "path">;
+    }
+  | {
+      status: "failed";
+      attempts: number;
+      seconds: number;
+      request: CampaignRenderRequest;
+      template: CampaignRenderResult["template"];
+      error: string;
+    }
+  | {
+      status: "canceled";
+      request: CampaignRenderRequest;
+      template: CampaignRenderResult["template"];
+      /** Only when something the render started could not be stopped. */
+      error?: string;
+    }
+);
+
+/** What a batch produced, one entry per file it was asked for, in the order of the request. */
+export interface CampaignBatchManifest {
+  status: "completed" | "failed" | "canceled";
+  startedAt: string;
+  finishedAt: string;
+  brand: string;
+  engine: CampaignRenderResult["engine"];
+  totals: { files: number; rendered: number; failed: number; canceled: number };
+  files: CampaignBatchFile[];
 }

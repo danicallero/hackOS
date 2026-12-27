@@ -1,6 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import { at, type Box, img, need, px, TAG_OUTLINE } from "../blocks/art.js";
 import { EASE_OUT, ENTRANCES, exitAndKeyframes, POP } from "../blocks/motion.js";
+import { at, type Box, img, need, px, TAG_OUTLINE } from "../blocks/poster.js";
 import { fitLines, fitSize, textWidth } from "../blocks/text-fit.js";
 import { escapeHtml, type TemplateInput } from "./template.js";
 
@@ -41,7 +41,7 @@ const SEAGULL = { left: 104, top: 96, width: 84 };
 const SHRIMP_WIDTH = 150;
 const BADGE = { left: 1062, width: 98 };
 
-const SEPARATOR = " · ";
+const SEPARATOR = ", ";
 
 export interface RibbonText {
   main: { text: string; size: number };
@@ -226,6 +226,8 @@ function styles(input: TemplateInput, layout: LinkPreviewLayout, exitAt: number)
         justify-content: center; color: ${cream}; white-space: nowrap; }
       #ribbon-text strong { font-weight: 700; line-height: ${MAIN.line}; margin-bottom: ${layout.ribbon?.text.details.rows.length ? RIBBON.gap : 0}px; }
       #ribbon-text p { font-weight: 600; line-height: ${DETAIL.line}; }
+      /* Inter's kerning widens some pairs, and these end where they were measured. */
+      #edition, #ribbon-text { font-kerning: none; }
       ${ENTRANCES}
       #logo { animation: fall 700ms ${EASE_OUT} both; }
       #edition { animation: slide 700ms ${EASE_OUT} 200ms both; }
