@@ -20,6 +20,7 @@ import {
   fixtureReadFilter,
   isSyntheticOperator,
 } from "../../lib/fixture-subject-scope.js";
+import { HELP_CHECKPOINTS_SQL } from "../../lib/help-checkpoints.js";
 import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { type AccountRemovalAction, runAccountRemoval } from "../account-removal/removal.js";
@@ -336,7 +337,7 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
              JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
             WHERE al.user_id = tl.user_id AND al.logged_at >= tl.scanned_at
            UNION ALL
-           SELECT hc.resolved_at FROM (${HELP_CHECKPOINTS_SQL}) hc
+           SELECT hc.resolved_at FROM (${CURRENT_HELP_CHECKPOINTS_SQL}) hc
             WHERE hc.user_id = tl.user_id AND hc.resolved_at >= tl.scanned_at
          ) s
        ) la ON true
@@ -425,14 +426,9 @@ export async function presenceConflicts(opts: { actorId: number | null }) {
 // H24
 
 /** H66 */
-const HELP_CHECKPOINTS_SQL = `
-  SELECT requester_id AS user_id, id, resolved_at FROM help_requests
-   WHERE status = 'resolved' AND resolved_at IS NOT NULL AND requester_id IS NOT NULL
-     AND event_key = current_edition()
-  UNION ALL
-  SELECT claimed_by, id, resolved_at FROM help_requests
-   WHERE status = 'resolved' AND resolved_at IS NOT NULL AND claimed_by IS NOT NULL
-     AND event_key = current_edition()`;
+const CURRENT_HELP_CHECKPOINTS_SQL = `
+  SELECT user_id, id, resolved_at FROM (${HELP_CHECKPOINTS_SQL}) checkpoint
+   WHERE event_key = current_edition()`;
 
 const TEST_ACCOUNT_FILTERS = {
   real: " AND u.is_test_account = false",
@@ -474,7 +470,7 @@ async function loadEvents(
      UNION ALL
      SELECT hc.user_id, extract(epoch from hc.resolved_at) * 1000 AS t, 'help' AS kind,
             NULL::text AS activity_name
-       FROM (${HELP_CHECKPOINTS_SQL}) hc ${helpFilter}`,
+       FROM (${CURRENT_HELP_CHECKPOINTS_SQL}) hc ${helpFilter}`,
     params,
   );
 
@@ -1046,7 +1042,7 @@ export async function presenceTimeline(
      UNION ALL
      SELECT hc.id, 'help', 'help', hc.resolved_at, NULL::integer, NULL::text, 'helpdesk',
             NULL::text, NULL::integer, NULL::text, NULL::text
-       FROM (${HELP_CHECKPOINTS_SQL}) hc
+       FROM (${CURRENT_HELP_CHECKPOINTS_SQL}) hc
       WHERE hc.user_id = $1
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = hc.user_id
