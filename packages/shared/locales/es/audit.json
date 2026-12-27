@@ -563,6 +563,13 @@
       "version_saved": "{actor} guardó una versión de la pieza {thing}",
       "archived": "{actor} archivó la pieza {thing}",
       "restored": "{actor} restauró la pieza {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} subió un archivo a la campaña {thing}",
+      "generated": "{actor} generó un archivo de la campaña {thing}",
+      "archived": "{actor} archivó un archivo de la campaña {thing}",
+      "restored": "{actor} restauró un archivo de la campaña {thing}",
+      "deleted": "{actor} eliminó un archivo de la campaña {thing}"
     }
   },
   "self": {

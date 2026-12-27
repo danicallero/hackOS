@@ -17,6 +17,12 @@ export interface Campaign {
   updatedAt: string;
 }
 
+/** Null once the account is removed (H54). */
+export interface CampaignAuthor {
+  name: string | null;
+  surname: string | null;
+}
+
 export interface CampaignPage {
   items: Campaign[];
   total: number;
@@ -61,8 +67,7 @@ export interface CampaignPieceVersionSummary {
   number: number;
   template: { id: string; version: number };
   languages: Language[];
-  /** Null once the account is removed (H54). */
-  author: { name: string | null; surname: string | null } | null;
+  author: CampaignAuthor | null;
   createdAt: string;
 }
 
@@ -79,6 +84,35 @@ export interface CampaignPieceVersion extends CampaignPieceVersionSummary {
 /** A piece with its latest version. */
 export interface CampaignPieceDetail extends CampaignPiece {
   version: CampaignPieceVersion;
+}
+
+/** Images keep the limit of every other upload, `UPLOAD_MAX_MB`. */
+export const CAMPAIGN_VIDEO_MAX_MB = 100;
+
+export interface CampaignAsset {
+  id: number;
+  campaignId: number;
+  /** Made outside hackOS and uploaded, or rendered from a piece. */
+  origin: "uploaded" | "generated";
+  kind: "image" | "video";
+  mimeType: string;
+  sizeBytes: number;
+  /** In pixels, as it is seen: a turned photo or video has them already swapped. */
+  width: number;
+  height: number;
+  /** Null for an image. */
+  durationMs: number | null;
+  sha256: string;
+  fileName: string;
+  status: CampaignStatus;
+  author: CampaignAuthor | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignAssetPage {
+  items: CampaignAsset[];
+  total: number;
 }
 
 /**
