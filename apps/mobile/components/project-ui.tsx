@@ -5,8 +5,6 @@ import { ImageBackdrop } from "@/components/ambient-hero";
 import { AvatarStack } from "@/components/avatar-stack";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
-import { Separator } from "@/components/native-ui";
-import { SectionTitle } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { QueuePlaceLine } from "@/components/queue-place";
@@ -195,22 +193,6 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
       <Text numberOfLines={1} style={[type.footnote, { color: colors.washSecondaryLabel }]}>
         {label}
       </Text>
-    </View>
-  );
-}
-
-export function OpenSection({ title, children }: { title?: string; children: ReactNode }) {
-  const ink = useInk();
-  return (
-    <View style={{ gap: space.xs }}>
-      {title ? (
-        <View style={{ gap: space.xs }}>
-          <SectionTitle color={ink.secondaryLabel}>{title}</SectionTitle>
-          <Separator inset={0} />
-        </View>
-      ) : null}
-      {/* Rows pad themselves by one margin; pulling them out by it puts their text on the page margin with the title. */}
-      <View style={{ marginHorizontal: -space.lg }}>{children}</View>
     </View>
   );
 }

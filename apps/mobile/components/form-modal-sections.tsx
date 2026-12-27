@@ -76,7 +76,6 @@ export function FormModalShell({
         contentContainerStyle={{
           ...readable.content,
           gap: 22,
-          paddingHorizontal: 16,
           paddingBottom: Math.max(32, insets.bottom + 16),
           paddingTop: nativeHeader ? 16 : SHEET_BAR_HEIGHT,
         }}

@@ -2,11 +2,10 @@ import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "ex
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { Touchable } from "react-native-gesture-handler";
-import { GroupHeader } from "@/components/help-desk/rows";
 import { EmptyState, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
-import { PageRowText } from "@/components/page-section";
+import { PageRowText, SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_PHOTO } from "@/components/profile-rows";
@@ -416,7 +415,7 @@ export function PeopleDirectoryScreen({
             renderItem={({ item }) =>
               "header" in item ? (
                 <View style={{ paddingHorizontal: gutter, paddingTop: space.md }}>
-                  <GroupHeader title={item.header} count={item.count} />
+                  <SectionTitle count={item.count}>{item.header}</SectionTitle>
                 </View>
               ) : (
                 <PersonRow gutter={gutter} person={item} onPress={openPerson} />

@@ -9,7 +9,7 @@ import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions, type HeaderButton } from "@/components/header-actions";
 import { AndroidHeaderButton, InfoRow } from "@/components/native-ui";
-import { RowList, SectionTitle } from "@/components/page-section";
+import { PageSection } from "@/components/page-section";
 import { PageTitle } from "@/components/page-title";
 import { ProfileRow } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -280,12 +280,12 @@ export function HelpRequestScreen() {
             </ActionTiles>
           ) : null}
           {request.description.trim() ? (
-            <DetailSection title={t("helpDescription")}>
+            <PageSection title={t("helpDescription")}>
               <ExpandableText markdown lines={10} text={request.description.trim()} />
-            </DetailSection>
+            </PageSection>
           ) : null}
 
-          <DetailSection>
+          <PageSection>
             {facts.map((fact) => (
               <InfoRow
                 flush
@@ -295,9 +295,9 @@ export function HelpRequestScreen() {
                 valueStyle={factStyle(fact.numeric)}
               />
             ))}
-          </DetailSection>
+          </PageSection>
 
-          <DetailSection title={t("helpRequestedBy")}>
+          <PageSection title={t("helpRequestedBy")}>
             <ProfileRow
               subtitleColor={colors.washSecondaryLabel}
               item={{
@@ -330,10 +330,10 @@ export function HelpRequestScreen() {
                   : undefined
               }
             />
-          </DetailSection>
+          </PageSection>
 
           {timeline.length > 0 ? (
-            <DetailSection title={t("helpTimeline")}>
+            <PageSection title={t("helpTimeline")}>
               {timeline.map((event) => (
                 <InfoRow
                   flush
@@ -343,11 +343,11 @@ export function HelpRequestScreen() {
                   value={shortMoment(event.at, language)}
                 />
               ))}
-            </DetailSection>
+            </PageSection>
           ) : null}
 
           {request.claim ? (
-            <DetailSection title={t("helpHelper")}>
+            <PageSection title={t("helpHelper")}>
               <ProfileRow
                 subtitleColor={colors.washSecondaryLabel}
                 item={{
@@ -377,11 +377,11 @@ export function HelpRequestScreen() {
                     : undefined
                 }
               />
-            </DetailSection>
+            </PageSection>
           ) : null}
 
           {request.claim ? (
-            <DetailSection title={t("helpMeetingPoint")}>
+            <PageSection title={t("helpMeetingPoint")}>
               <View
                 style={{
                   alignItems: "center",
@@ -405,7 +405,7 @@ export function HelpRequestScreen() {
                       })}
                 </Text>
               </View>
-            </DetailSection>
+            </PageSection>
           ) : null}
         </>
       ) : null}
@@ -435,17 +435,6 @@ function RequestSkeleton() {
         ))}
       </View>
     </SkeletonGroup>
-  );
-}
-
-function DetailSection({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space.xs }}>
-      {title ? <SectionTitle color={colors.label}>{title}</SectionTitle> : null}
-      <View style={{ borderTopColor: colors.separator, borderTopWidth: StyleSheet.hairlineWidth }}>
-        <RowList>{children}</RowList>
-      </View>
-    </View>
   );
 }
 

@@ -21,7 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Logo } from "@/components/company-logo";
 import { Section } from "@/components/native-ui";
-import { PageRowText } from "@/components/page-section";
+import { PageRowText, SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_PHOTO } from "@/components/profile-rows";
@@ -296,8 +296,8 @@ function CollapsibleBody({ expanded, children }: { expanded: boolean; children: 
   );
 }
 
-/** A group's heading as "Primary / count": the name in the label colour, the count in grey. */
-export function GroupHeader({
+/** The heading of a help group, which folds it where it has `onToggle`. */
+function GroupHeading({
   title,
   count,
   trailing,
@@ -307,52 +307,38 @@ export function GroupHeader({
   title: string;
   count?: number;
   trailing?: ReactNode;
-  expanded?: boolean;
+  expanded: boolean;
   onToggle?: () => void;
 }) {
-  const content = (
-    <>
-      <Text
-        accessibilityRole="header"
-        dynamicTypeRamp="title3"
-        style={{ ...type.title3, color: colors.label, flexShrink: 1 }}
-      >
-        {title}
-        {count === undefined ? null : (
-          <Text style={{ color: colors.secondaryLabel }}>{` / ${count}`}</Text>
-        )}
-      </Text>
-      {trailing || onToggle ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-          {trailing}
-          {onToggle ? <GroupChevron expanded={!!expanded} /> : null}
-        </View>
-      ) : null}
-    </>
+  const heading = (
+    <SectionTitle
+      count={count}
+      trailing={
+        trailing || onToggle ? (
+          <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+            {trailing}
+            {onToggle ? <GroupChevron expanded={expanded} /> : null}
+          </View>
+        ) : undefined
+      }
+    >
+      {title}
+    </SectionTitle>
   );
-  const rowStyle = {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: space.sm,
-    justifyContent: "space-between",
-    paddingBottom: space.sm,
-  } as const;
-  if (onToggle) {
-    return (
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
-        accessibilityState={{ expanded: !!expanded }}
-        hitSlop={space.sm}
-        onPress={onToggle}
-        style={rowStyle}
-      >
-        {content}
-      </PressableFeedback>
-    );
-  }
-  return <View style={rowStyle}>{content}</View>;
+  if (!onToggle) return <View style={{ paddingBottom: space.sm }}>{heading}</View>;
+  return (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
+      accessibilityState={{ expanded }}
+      hitSlop={space.sm}
+      onPress={onToggle}
+      style={{ paddingBottom: space.sm }}
+    >
+      {heading}
+    </PressableFeedback>
+  );
 }
 
 export function HelpGroup({
@@ -392,11 +378,11 @@ export function HelpGroup({
   return (
     <View>
       {title ? (
-        <GroupHeader
+        <GroupHeading
           title={title}
           count={count}
           trailing={trailing}
-          expanded={onToggle ? expanded : undefined}
+          expanded={expanded}
           onToggle={onToggle}
         />
       ) : null}

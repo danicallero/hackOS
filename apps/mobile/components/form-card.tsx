@@ -192,8 +192,8 @@ export function FormCard({
                   ...readable.content,
                   gap: 22,
                   paddingBottom: Math.max(32, insets.bottom + 16) + contentRoom,
-                  paddingLeft: 16 + side.left,
-                  paddingRight: 16 + side.right,
+                  paddingLeft: readable.gutter + side.left,
+                  paddingRight: readable.gutter + side.right,
                   paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
                 }}
                 contentInsetAdjustmentBehavior="never"

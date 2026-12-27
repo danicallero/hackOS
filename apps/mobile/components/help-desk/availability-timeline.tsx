@@ -93,9 +93,7 @@ function DayHeading({
 }) {
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-      <AppText variant="subhead" style={{ fontWeight: "600" }}>
-        {label}
-      </AppText>
+      <AppText variant="headline">{label}</AppText>
       <AppText
         variant="subhead"
         tone="secondary"

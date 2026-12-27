@@ -32,7 +32,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { MarkdownText } from "@/components/markdown-text";
 import { safeBack } from "@/components/navigation";
-import { SectionTitle } from "@/components/page-section";
+import { PageSection, SectionTitle } from "@/components/page-section";
 import { usePageTop } from "@/components/page-title";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
 import { ProfileRow, ProfileRows } from "@/components/profile-rows";
@@ -858,10 +858,8 @@ function LocationSection({ heading, location }: { heading: string; location: str
   const [name, ...rest] = location.split(",");
   const address = rest.join(",").trim();
   return (
-    <View accessible accessibilityLabel={`${heading}, ${location}`} style={{ gap: space.sm }}>
-      <SectionTitle>{heading}</SectionTitle>
-      <View style={{ backgroundColor: colors.separator, height: StyleSheet.hairlineWidth }} />
-      <View style={{ gap: space.xxs, paddingTop: space.xs }}>
+    <PageSection title={heading}>
+      <View accessible accessibilityLabel={`${heading}, ${location}`} style={{ gap: space.xxs }}>
         <Text selectable style={[noTextShadow, type.body, { color: colors.label }]}>
           {(name ?? location).trim()}
         </Text>
@@ -874,7 +872,7 @@ function LocationSection({ heading, location }: { heading: string; location: str
           </Text>
         ) : null}
       </View>
-    </View>
+    </PageSection>
   );
 }
 

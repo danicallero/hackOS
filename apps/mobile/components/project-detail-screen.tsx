@@ -17,6 +17,7 @@ import { DynamicForm } from "@/components/dynamic-form";
 import { EmptyArt } from "@/components/empty-art";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { ActionButton, InfoRow, Section, SectionFooter, Separator } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
 import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_TEXT_INSET, ProfileRow } from "@/components/profile-rows";
@@ -24,7 +25,6 @@ import { ProjectGithubLink } from "@/components/project-github";
 import { ProjectJudgingWish } from "@/components/project-judging-wish";
 import {
   LockedMark,
-  OpenSection,
   ProjectBackdrop,
   ProjectMeshHero,
   StateMark,
@@ -271,9 +271,9 @@ export function ProjectReadView({
           {copyLink}
         </ActionTiles>
         {showEdition && project.edition ? (
-          <OpenSection>
+          <PageSection flush>
             <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
-          </OpenSection>
+          </PageSection>
         ) : null}
         <WinnerPlaques project={project} />
         <DynamicForm
@@ -284,9 +284,9 @@ export function ProjectReadView({
           files={project.files}
         />
         {named.length > 0 ? (
-          <OpenSection title={t("projectTeam")}>
+          <PageSection flush title={t("projectTeam")}>
             <ProjectMembers project={{ ...project, members: named }} />
-          </OpenSection>
+          </PageSection>
         ) : null}
         <ChallengeStates project={project} chosen={project.challenges} />
       </DetailPage>
@@ -320,12 +320,12 @@ function ChallengeStates({
   const anyMandatory = chosen.some((challenge) => challenge.mandatory);
   if (!chosen.length)
     return wish ? (
-      <OpenSection>
+      <PageSection flush>
         <ProjectJudgingWish first project={project} />
-      </OpenSection>
+      </PageSection>
     ) : null;
   return (
-    <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
+    <PageSection flush title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
       {queueRead.error ? (
         <RequestFeedback error={queueRead.error} onRetry={queueRead.retry} />
       ) : null}
@@ -424,7 +424,7 @@ function ChallengeStates({
           {hiddenPlacesText(hidden, t, eventMoment(language))}
         </SectionFooter>
       ) : null}
-    </OpenSection>
+    </PageSection>
   );
 }
 
@@ -749,9 +749,9 @@ export function ProjectEditor({
           }
         >
           {deadline ? (
-            <OpenSection>
+            <PageSection flush>
               <InfoRow icon="clock" label={t("projectDeadline")} value={deadline} />
-            </OpenSection>
+            </PageSection>
           ) : null}
         </DetailHeading>
         <ActionTiles>
@@ -835,9 +835,9 @@ export function ProjectEditor({
         />
         {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
         <ChallengeStates wish project={project} chosen={chosen} />
-        <OpenSection title={t("projectTeam")}>
+        <PageSection flush title={t("projectTeam")}>
           <ProjectMembers project={{ ...project, members }} />
-        </OpenSection>
+        </PageSection>
         {draft.state === "conflict" ? (
           <Section footer={t("projectConflict")}>
             <ActionButton label={t("projectReload")} onPress={() => void reload()} />
@@ -846,7 +846,7 @@ export function ProjectEditor({
           <RequestFeedback error={draft.error} onRetry={() => void draft.flush().catch(() => {})} />
         ) : null}
         {error ? <RequestFeedback error={error} onRetry={() => void pullRefresh()} /> : null}
-        <OpenSection>
+        <PageSection flush>
           <ActionButton
             label={t("projectLeave")}
             destructive
@@ -870,7 +870,7 @@ export function ProjectEditor({
               ])
             }
           />
-        </OpenSection>
+        </PageSection>
       </DetailPage>
     </WashInk>
   );

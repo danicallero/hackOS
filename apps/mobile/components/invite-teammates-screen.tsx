@@ -20,6 +20,7 @@ import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/projects";
 import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
+import { useParticipantLayout } from "@/theme/layout-participant";
 import { space, type } from "@/theme/tokens";
 
 const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
@@ -130,6 +131,7 @@ export function InviteTeammatesScreen() {
   }
   const canConfirm = (recipients.length > 0 || draftValid) && !busy;
   const glass = isRealLiquidGlassAvailable();
+  const readable = useParticipantLayout("form", true);
   return (
     <>
       <HeaderActions
@@ -147,11 +149,16 @@ export function InviteTeammatesScreen() {
       <KeyboardScrollView
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{
+          ...readable.content,
+          gap: space.lg,
+          paddingBottom: space.xxl,
+          paddingTop: space.lg,
+        }}
         style={{ backgroundColor: glass ? "transparent" : colors.surface }}
       >
         {suggestions.length > 0 ? (
-          <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+          <View>
             <EntityChoices
               query=""
               options={suggestions.map((person) => ({
@@ -189,85 +196,82 @@ export function InviteTeammatesScreen() {
             />
           </View>
         ) : null}
-        <FieldRow label={t("projectEmail")}>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-            <FieldInput
-              accessibilityLabel={t("projectEmail")}
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              editable={!busy}
-              keyboardType="email-address"
-              onChangeText={setDraft}
-              onSubmitEditing={add}
-              placeholder="name@example.com"
-              returnKeyType="next"
-              style={{ flex: 1 }}
-              textContentType="emailAddress"
-              value={draft}
-            />
-            <IconButton
-              icon="plus.circle.fill"
-              iconSize={26}
-              tintColor={colors.interactiveText}
-              accessibilityLabel={t("add")}
-              disabled={!draftValid || busy}
-              onPress={add}
-            />
-          </View>
-        </FieldRow>
-        <Separator inset={0} />
+        <Section>
+          <FieldRow label={t("projectEmail")}>
+            <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+              <FieldInput
+                accessibilityLabel={t("projectEmail")}
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                editable={!busy}
+                keyboardType="email-address"
+                onChangeText={setDraft}
+                onSubmitEditing={add}
+                placeholder="name@example.com"
+                returnKeyType="next"
+                style={{ flex: 1 }}
+                textContentType="emailAddress"
+                value={draft}
+              />
+              <IconButton
+                icon="plus.circle.fill"
+                iconSize={26}
+                tintColor={colors.interactiveText}
+                accessibilityLabel={t("add")}
+                disabled={!draftValid || busy}
+                onPress={add}
+              />
+            </View>
+          </FieldRow>
+        </Section>
         {busy ? <RequestFeedback loading compact /> : null}
         {contactsLoading && contacts.length === 0 ? <RequestFeedback loading compact /> : null}
         {contactsError ? (
           <RequestFeedback error={contactsError} onRetry={() => void loadContacts()} />
         ) : null}
         {recipients.length > 0 ? (
-          <View style={{ padding: 16 }}>
-            <Section>
-              {recipients.map((recipient, index) => (
-                <View key={recipientKey(recipient)}>
-                  {index > 0 ? <Separator /> : null}
-                  <View style={{ gap: 6, paddingHorizontal: 16, paddingVertical: 10 }}>
-                    <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-                      {recipient.contact ? (
-                        <PersonAvatar
-                          userId={recipient.contact.userId}
-                          size={PERSON_PHOTO}
-                          name={recipient.contact.displayName}
-                          uri={recipient.contact.photoUrl}
-                        />
-                      ) : null}
-                      <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                        {recipientLabel(recipient)}
-                      </Text>
-                      <PressableFeedback
-                        accessibilityRole="button"
-                        accessibilityLabel={`${t("remove")} ${recipientLabel(recipient)}`}
-                        hitSlop={10}
-                        disabled={busy}
-                        onPress={() =>
-                          setRecipients((current) =>
-                            current.filter(
-                              (item) => recipientKey(item) !== recipientKey(recipient),
-                            ),
-                          )
-                        }
-                      >
-                        <SymbolView
-                          name="xmark.circle.fill"
-                          tintColor={colors.tertiaryLabel}
-                          size={20}
-                          accessible={false}
-                        />
-                      </PressableFeedback>
-                    </View>
-                    {recipient.error ? <RequestFeedback error={recipient.error} /> : null}
+          <Section>
+            {recipients.map((recipient, index) => (
+              <View key={recipientKey(recipient)}>
+                {index > 0 ? <Separator /> : null}
+                <View style={{ gap: 6, paddingHorizontal: 16, paddingVertical: 10 }}>
+                  <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+                    {recipient.contact ? (
+                      <PersonAvatar
+                        userId={recipient.contact.userId}
+                        size={PERSON_PHOTO}
+                        name={recipient.contact.displayName}
+                        uri={recipient.contact.photoUrl}
+                      />
+                    ) : null}
+                    <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
+                      {recipientLabel(recipient)}
+                    </Text>
+                    <PressableFeedback
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t("remove")} ${recipientLabel(recipient)}`}
+                      hitSlop={10}
+                      disabled={busy}
+                      onPress={() =>
+                        setRecipients((current) =>
+                          current.filter((item) => recipientKey(item) !== recipientKey(recipient)),
+                        )
+                      }
+                    >
+                      <SymbolView
+                        name="xmark.circle.fill"
+                        tintColor={colors.tertiaryLabel}
+                        size={20}
+                        accessible={false}
+                      />
+                    </PressableFeedback>
                   </View>
+                  {recipient.error ? <RequestFeedback error={recipient.error} /> : null}
                 </View>
-              ))}
-            </Section>
-          </View>
+              </View>
+            ))}
+          </Section>
         ) : null}
       </KeyboardScrollView>
     </>

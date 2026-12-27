@@ -343,3 +343,70 @@ function unnamedFieldInputs(tree: ts.SourceFile) {
 it("every FieldInput is inside a FieldRow (H55)", () => {
   expect(countIn(["app", "components"], unnamedFieldInputs)).toEqual({});
 });
+
+/** The heading over a group is `GroupTitle`, the one on a content page `SectionTitle`. */
+it("no heading is larger or bold by hand (H55)", () => {
+  const headings = countTags(
+    (node) =>
+      /Text$/.test(node.tagName.getText()) &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /\btype\.(headline|title2|title3|subhead)\b|dynamicTypeRamp="title3"/.test(node.getText()),
+  );
+  expect(countIn(["app", "components"], headings)).toEqual({
+    "components/native-ui.tsx": 2, // GroupTitle and the empty state.
+    "components/page-section.tsx": 1, // SectionTitle.
+    // The title of a dialog, a sheet or a card over the page.
+    "components/alert-host.tsx": 1,
+    "components/form-card.tsx": 1,
+    "components/nfc-read-card.tsx": 1,
+    "components/scanner-code-card.tsx": 1,
+    "components/sheet-scaffold.tsx": 1,
+    // The title of a full-screen step.
+    "components/notification-onboarding-screen.tsx": 1,
+    "components/paged-tutorial.tsx": 1,
+  });
+});
+
+const SIDE_MARGIN = /^(padding|paddingHorizontal|paddingLeft|paddingRight)$/;
+
+/** A page that scrolls keeps the window's gutter (`theme/layout.ts`), which is not one number. */
+function fixedPageMargins(tree: ts.SourceFile) {
+  let total = 0;
+  const isFixed = (node: ts.Expression): boolean =>
+    ts.isBinaryExpression(node)
+      ? isFixed(node.left) || isFixed(node.right)
+      : (ts.isNumericLiteral(node) && node.text !== "0") || /^space\./.test(node.getText());
+  const inStyle = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      SIDE_MARGIN.test(node.name.getText()) &&
+      isFixed(node.initializer)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, inStyle);
+  };
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText() === "contentContainerStyle" &&
+      !node.parent.properties.some((other) => other.getText() === "horizontal")
+    ) {
+      inStyle(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("no page fixes its own side margin (H55, H59)", () => {
+  expect(countIn(["app", "components"], fixedPageMargins)).toEqual({
+    // The inside of a dialog card.
+    "components/activity-scanner-screen.tsx": 1,
+    "components/alert-host.tsx": 1,
+    // Full-screen artwork, not a page of rows.
+    "components/paged-tutorial.tsx": 1,
+    "components/wallet-immersive.tsx": 1,
+  });
+});

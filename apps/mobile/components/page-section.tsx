@@ -20,40 +20,38 @@ export function ProminentSectionsProvider({ children }: { children: ReactNode })
   return <ProminentSections.Provider value>{children}</ProminentSections.Provider>;
 }
 
-/** See `docs/design-mobile.md`. */
+/** The heading on a content page; over a card it is `Section` / `GroupTitle`. */
 export function SectionTitle({
   children,
-  color,
+  count,
   trailing,
 }: {
   children: string;
-  color?: ColorValue;
+  count?: number;
   trailing?: ReactNode;
 }) {
   const prominent = useContext(ProminentSections);
   const ink = useInk();
-  if (prominent)
-    return (
-      <View style={{ gap: space.md }}>
-        <Separator inset={0} />
-        <TitleLine trailing={trailing}>
-          <Text
-            accessibilityRole="header"
-            dynamicTypeRamp="title2"
-            style={[noTextShadow, type.title2, { color: colors.label }]}
-          >
-            {children}
-          </Text>
-        </TitleLine>
-      </View>
-    );
-  return (
+  const heading = (
     <Text
       accessibilityRole="header"
-      style={[noTextShadow, type.headline, { color: color ?? ink.secondaryLabel }]}
+      dynamicTypeRamp={prominent ? "title2" : "headline"}
+      style={[
+        noTextShadow,
+        prominent ? type.title2 : type.headline,
+        { color: prominent ? colors.label : ink.secondaryLabel, flexShrink: 1 },
+      ]}
     >
-      {children}
+      {count === undefined ? children : `${children} / ${count}`}
     </Text>
+  );
+  const line = trailing ? <TitleLine trailing={trailing}>{heading}</TitleLine> : heading;
+  if (!prominent) return line;
+  return (
+    <View style={{ gap: space.md }}>
+      <Separator inset={0} />
+      {line}
+    </View>
   );
 }
 
@@ -76,16 +74,23 @@ export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: 
 export function PageSection({
   title,
   trailing,
+  flush = false,
   children,
 }: {
-  title: string;
+  title?: string;
   trailing?: ReactNode;
+  /** The children are rows with a margin and lines of their own: they are pulled out to the page's. */
+  flush?: boolean;
   children: ReactNode;
 }) {
   return (
     <View style={{ gap: space.xs }}>
-      <SectionTitle trailing={trailing}>{title}</SectionTitle>
-      <RowList>{children}</RowList>
+      {title ? <SectionTitle trailing={trailing}>{title}</SectionTitle> : null}
+      {flush ? (
+        <View style={{ marginHorizontal: -space.lg }}>{children}</View>
+      ) : (
+        <RowList>{children}</RowList>
+      )}
     </View>
   );
 }

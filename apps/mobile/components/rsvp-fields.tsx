@@ -2,6 +2,7 @@ import { type Dispatch, type ReactNode, type SetStateAction, useState } from "re
 import { Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { MarkdownText } from "@/components/markdown-text";
+import { GroupTitle } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { FILL } from "@/components/title-line";
@@ -81,27 +82,24 @@ function DayHeader({ label, items }: { label: string; items: RsvpItem[] }) {
     .map((item) => item.closesAt)
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   return (
-    <View style={{ gap: space.hair, paddingHorizontal: space.lg }}>
-      <Text
-        accessibilityRole="header"
-        style={{ ...type.subhead, color: ink.label, fontWeight: "600" }}
-      >
-        {label}
-      </Text>
-      {first ? (
-        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-          {t("rsvpAnswerBy", {
-            when: formatEventTime(
-              first,
-              language,
-              { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" },
-              eventZone,
-            ),
-          })}
-        </Text>
-      ) : (
-        <Closed />
-      )}
+    <View style={{ gap: space.hair }}>
+      <GroupTitle title={label} />
+      <View style={{ paddingHorizontal: space.lg }}>
+        {first ? (
+          <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+            {t("rsvpAnswerBy", {
+              when: formatEventTime(
+                first,
+                language,
+                { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" },
+                eventZone,
+              ),
+            })}
+          </Text>
+        ) : (
+          <Closed />
+        )}
+      </View>
     </View>
   );
 }

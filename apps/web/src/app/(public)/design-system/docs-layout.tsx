@@ -482,6 +482,18 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
       do: { text: "dsDocPageSectionDo2", demo: <SectionCountGuideline /> },
       dont: { text: "dsDocPageSectionDont2", demo: <SectionCountGuideline repeated /> },
     },
+    {
+      rule: "dsRuleAppHeadings",
+      why: "dsRuleAppHeadingsWhy",
+      do: { text: "dsRuleAppHeadingsDo" },
+      dont: { text: "dsRuleAppHeadingsDont" },
+    },
+    {
+      rule: "dsRuleAppMargins",
+      why: "dsRuleAppMarginsWhy",
+      do: { text: "dsRuleAppMarginsDo" },
+      dont: { text: "dsRuleAppMarginsDont" },
+    },
   ],
   related: [
     "page-row",

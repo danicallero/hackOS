@@ -42,6 +42,7 @@ import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
+import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
 export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
@@ -129,17 +130,18 @@ function ListScreenBody({
   const insets = useSafeAreaInsets();
   const chromeTop = useCardChromeTop();
   const side = useSideInsets();
+  const readable = useParticipantLayout("form", true);
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ flex: 1 }}>
       <KeyboardScrollView
         scrollEnabled={!dragging}
         contentContainerStyle={{
+          ...readable.content,
           gap: space.xl,
-          padding: space.lg,
           paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
-          paddingLeft: space.lg + side.left,
-          paddingRight: space.lg + side.right,
+          paddingLeft: readable.gutter + side.left,
+          paddingRight: readable.gutter + side.right,
           paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
         }}
       >
@@ -449,6 +451,11 @@ export function DescriptionEditor({
   const chromeTop = useCardChromeTop();
   const side = useSideInsets();
   const { t } = useLocale();
+  const readable = useParticipantLayout("form", true);
+  const page = {
+    paddingLeft: readable.gutter + side.left,
+    paddingRight: readable.gutter + side.right,
+  };
   const input = useRef<InkTextInputRef>(null);
   const current = useRef<Selection>({ start: value.length, end: value.length });
   const pending = useRef<Selection | null>(null);
@@ -486,9 +493,9 @@ export function DescriptionEditor({
       {previewing ? (
         <ScrollView
           contentContainerStyle={{
-            padding: space.lg,
-            paddingLeft: space.lg + side.left,
-            paddingRight: space.lg + side.right,
+            ...readable.content,
+            ...page,
+            paddingBottom: space.lg,
             paddingTop: space.xxl,
           }}
         >
@@ -511,13 +518,15 @@ export function DescriptionEditor({
             }}
             placeholder={placeholder}
             style={{
+              alignSelf: readable.content.alignSelf,
+              maxWidth: readable.content.maxWidth,
+              width: readable.content.width,
               color: ink.label,
               flex: 1,
               fontSize: type.body.fontSize,
               lineHeight: 24,
-              padding: space.lg,
-              paddingLeft: space.lg + side.left,
-              paddingRight: space.lg + side.right,
+              paddingVertical: space.lg,
+              ...page,
               textAlignVertical: "top",
             }}
           >

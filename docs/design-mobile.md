@@ -27,7 +27,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | The title of a page | `PageTitle`, `usePageTitle`, `PageBarTitle` (`page-title`); `TitledPage` (`titled-page`) for its frame, `useReadingColumn` for a tab's column |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
-| Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
+| Content page sections and rows | `SectionTitle`, `PageSection` (`flush` when its rows have their own margin), `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
@@ -242,8 +242,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
   title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
   sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
-  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
-  follows, never a text of its own. `ExpandableText` clamps a long text
+  card is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows; on a content page it is `SectionTitle` or `PageSection`, days included. Neither is a
+  text of its own. A page that scrolls keeps the window's gutter, never a fixed side padding. `ExpandableText` clamps a long text
   and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
   two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,

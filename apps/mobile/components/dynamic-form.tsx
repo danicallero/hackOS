@@ -10,10 +10,10 @@ import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
 import { ImageStrip } from "@/components/image-strip";
 import { FieldInput, FieldRow, Separator, ToggleRow } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { OpenSection as Section } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
@@ -321,7 +321,7 @@ export function DynamicForm({
     const value = responses[item.key];
     const label = localizedFormText(item.label, language);
     return (
-      <Section key={item.key} title={label}>
+      <PageSection flush key={item.key} title={label}>
         {(item.options ?? []).map((option, index) => {
           const selected =
             item.kind === "multiselect"
@@ -352,7 +352,7 @@ export function DynamicForm({
             </View>
           );
         })}
-      </Section>
+      </PageSection>
     );
   };
   const group = (items: TemplateField[], title?: string) => {
@@ -362,7 +362,8 @@ export function DynamicForm({
       if (!run.length) return;
       const current = run;
       blocks.push(
-        <Section
+        <PageSection
+          flush
           key={`${title ?? "form"}:${current[0].key}`}
           title={blocks.length ? undefined : title}
         >
@@ -372,7 +373,7 @@ export function DynamicForm({
               {row(item)}
             </View>
           ))}
-        </Section>,
+        </PageSection>,
       );
       run = [];
     };

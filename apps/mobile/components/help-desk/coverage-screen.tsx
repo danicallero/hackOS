@@ -1,6 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { Text, View } from "react-native";
 import { EmptyState, InfoRow } from "@/components/native-ui";
+import { SectionTitle } from "@/components/page-section";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { eventDayKey } from "@/lib/event-time";
@@ -12,7 +13,7 @@ import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { CoverageDayStrip } from "./coverage-chart";
 import { HelpPage } from "./primitives";
-import { GroupHeader, HelpGroup } from "./rows";
+import { HelpGroup } from "./rows";
 
 /** H67, H24. */
 export function HelpCoverageScreen() {
@@ -35,8 +36,8 @@ export function HelpCoverageScreen() {
       />
       {report ? (
         <>
-          <View>
-            <GroupHeader title={t("helpNow")} />
+          <View style={{ gap: space.sm }}>
+            <SectionTitle>{t("helpNow")}</SectionTitle>
             <View style={{ flexDirection: "row", gap: space.md }}>
               <CoverageStat
                 icon="calendar"
@@ -82,8 +83,8 @@ export function HelpCoverageScreen() {
             />
           ) : null}
           {days.map((day) => (
-            <View key={day.key}>
-              <GroupHeader title={dayLabel(day.runs[0].startsAt, language)} />
+            <View key={day.key} style={{ gap: space.sm }}>
+              <SectionTitle>{dayLabel(day.runs[0].startsAt, language)}</SectionTitle>
               <CoverageDayStrip slots={report.slots} dayKey={day.key} max={peak} />
               <HelpGroup flush>
                 {day.runs.map((run) => (

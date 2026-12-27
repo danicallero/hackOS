@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useState } from "react";
 import { ActionButton, InfoRow, Separator } from "@/components/native-ui";
-import { OpenSection } from "@/components/project-ui";
+import { PageSection } from "@/components/page-section";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
@@ -20,13 +20,13 @@ const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repl
 /** H18 */
 export function ProjectRepoRow({ url }: { url: string }) {
   return (
-    <OpenSection title="GitHub">
+    <PageSection flush title="GitHub">
       <InfoRow
         leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
         label={displayUrl(url)}
         onPress={() => openUrl(url)}
       />
-    </OpenSection>
+    </PageSection>
   );
 }
 
@@ -81,7 +81,7 @@ export function ProjectGithubLink({
   const { link } = status;
   if (locked && !link) return repoUrl ? <ProjectRepoRow url={repoUrl} /> : null;
   return (
-    <OpenSection title="GitHub">
+    <PageSection flush title="GitHub">
       {link ? (
         <>
           <InfoRow
@@ -121,6 +121,6 @@ export function ProjectGithubLink({
         </>
       )}
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-    </OpenSection>
+    </PageSection>
   );
 }

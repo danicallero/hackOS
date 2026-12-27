@@ -2,6 +2,7 @@ import { Pressable, Text, TextInput, type TextInputProps, View } from "react-nat
 
 /** Plain stand-ins for `components/native-ui` that keep labels, roles and disabled states. */
 export const nativeUi = {
+  GroupTitle: ({ title }: { title: string }) => <Text accessibilityRole="header">{title}</Text>,
   ROW_ICON_INSET: 58,
   RowIcon: () => null,
   ACTION_HEIGHT: 50,
