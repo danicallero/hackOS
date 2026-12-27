@@ -1,4 +1,6 @@
 import { instantToWallClock } from "@hackos/shared/event-time";
+import { isWeighted } from "@hackos/shared/judging-scores";
+import type { I18nText } from "@hackos/shared/questions";
 import { pool } from "../../db/pool.js";
 import { toCsv } from "../../lib/csv.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
@@ -6,6 +8,7 @@ import { readQueueEstimates } from "./estimates.js";
 import { assertQueueChallengeReadScope } from "./fixture-scope.js";
 import { queuePositionsSql } from "./positions.js";
 import { RESTING_TEAMS_SQL } from "./rest.js";
+import { panelOf } from "./sheets.js";
 
 /** H40 */
 
@@ -121,6 +124,16 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
   );
 }
 
+const csvAnswer = (value: unknown) => (Array.isArray(value) ? value.join("; ") : (value ?? ""));
+
+/** H40: criteria may be strings or {key} objects. The key is internal, so the column has the name. */
+function csvCriterion(raw: unknown): { key: string; name: string }[] {
+  if (typeof raw === "string") return [{ key: raw, name: raw }];
+  const { key, label } = (raw ?? {}) as { key?: unknown; label?: Partial<I18nText> };
+  if (typeof key !== "string") return [];
+  return [{ key, name: label?.en || label?.es || label?.gl || key }];
+}
+
 export async function exportEvaluationsCsv(
   challengeId: number,
   fixtureMarker: boolean,
@@ -128,20 +141,10 @@ export async function exportEvaluationsCsv(
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
   // H46: the export columns must match the form judges filled.
   const raw: unknown[] = await resolveChallengePanel(pool, challengeId);
-  // H40: criteria may be strings or {key} objects.
-  const criteria = raw
-    .map((c) =>
-      typeof c === "string"
-        ? c
-        : c && typeof c === "object"
-          ? (c as { key?: unknown }).key
-          : undefined,
-    )
-    .filter((k): k is string => typeof k === "string")
-    .map((key) => ({ key }));
+  const criteria = raw.flatMap(csvCriterion);
 
   const { rows } = await pool.query(
-    `SELECT r.name AS repo_name, ar.status, ar.notes, ar.scores
+    `SELECT r.name AS repo_name, ar.status, ar.notes, ar.scores, ar.total
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
@@ -151,7 +154,14 @@ export async function exportEvaluationsCsv(
     [challengeId, fixtureMarker],
   );
 
-  const header = ["repo_name", "status", ...criteria.map((c) => c.key), "notes"];
+  const weighted = panelOf(raw).questions.some((question) => isWeighted(question));
+  const header = [
+    "repo_name",
+    "status",
+    ...criteria.map((c) => c.name),
+    ...(weighted ? ["total"] : []),
+    "notes",
+  ];
   return toCsv(
     header,
     rows.map(
@@ -160,10 +170,12 @@ export async function exportEvaluationsCsv(
         status: string | null;
         notes: string | null;
         scores: Record<string, unknown> | null;
+        total: string | null;
       }) => [
         r.repo_name,
         r.status ?? "not_evaluated",
-        ...criteria.map((c) => r.scores?.[c.key] ?? ""),
+        ...criteria.map((c) => csvAnswer(r.scores?.[c.key])),
+        ...(weighted ? [r.total ?? ""] : []),
         r.notes ?? "",
       ],
     ),

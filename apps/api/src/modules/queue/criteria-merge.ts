@@ -116,3 +116,12 @@ export const RESOLVED_PANEL_SQL = `COALESCE(
     WHERE qgc.challenge_id = c.id),
   c.judging_panel_criteria
 )`;
+
+/** H44, H46: a shared queue's own way of scoring wins, like its form. */
+export const RESOLVED_SCORING_SQL = `COALESCE(
+  (SELECT qg.scoring
+     FROM queue_group_challenges qgc
+     JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+    WHERE qgc.challenge_id = c.id),
+  c.scoring
+)`;

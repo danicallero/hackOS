@@ -30,6 +30,58 @@ beforeEach(async () => {
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
 });
 
+describe("evaluated teams of a room (H36, H37)", () => {
+  it("lists the unsubmitted evaluations first, then the latest, and never on the TV", async () => {
+    const challengeId = await createChallenge();
+    const roomId = await createRoom();
+    const otherRoom = await createRoom();
+    await assignChallengeToRoom(roomId, challengeId);
+    await assignChallengeToRoom(otherRoom, challengeId);
+    const { pool } = await import("../../src/db/pool.js");
+    const finished = async (minutesAgo: number, review: string | null, room = roomId) => {
+      const { repoId } = await createRepoWithTeam();
+      const { rows } = await pool.query(
+        `INSERT INTO queue_entries (challenge_id, repo_id, status, assigned_room_id, completed_at)
+         VALUES ($1, $2, 'completed', $3, now() - make_interval(mins => $4)) RETURNING id`,
+        [challengeId, repoId, room, minutesAgo],
+      );
+      if (review)
+        await pool.query(
+          `INSERT INTO attempt_review (attempt_id, scores, status) VALUES ($1, '{}', $2)`,
+          [rows[0].id, review],
+        );
+      return rows[0].id;
+    };
+    const older = await finished(30, "submitted");
+    const draft = await finished(40, "draft");
+    const latest = await finished(5, "submitted");
+    const untouched = await finished(20, null);
+    await finished(1, "draft", otherRoom);
+
+    const view = await app.inject({
+      method: "GET",
+      url: `/api/queue/rooms/${roomId}/view`,
+      headers: asUser(operatorId),
+    });
+    expect(
+      view
+        .json()
+        .evaluated.map((e: { id: number; review_status: string | null }) => [
+          e.id,
+          e.review_status,
+        ]),
+    ).toEqual([
+      [untouched, null],
+      [draft, "draft"],
+      [latest, "submitted"],
+      [older, "submitted"],
+    ]);
+    const tv = await app.inject({ method: "GET", url: "/api/tv/rooms" });
+    expect(tv.body).not.toContain("evaluated");
+    expect(tv.body).not.toContain("review_status");
+  });
+});
+
 describe("challenge progress (H40)", () => {
   it("counts entries by status", async () => {
     const challengeId = await createChallenge();
@@ -206,7 +258,10 @@ describe("room view (H41)", () => {
       headers: asUser(operatorId),
     });
     expect(bulk.statusCode).toBe(200);
-    expect(bulk.json()).toEqual([body]);
+    const { evaluated, scorer, ...shared } = body;
+    expect(evaluated).toEqual([]);
+    expect(scorer).toBeNull();
+    expect(bulk.json()).toEqual([shared]);
     expect(
       (await app.inject({ method: "GET", url: "/api/queue/rooms/views" })).statusCode,
     ).toBeGreaterThanOrEqual(401);

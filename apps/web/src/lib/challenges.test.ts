@@ -17,6 +17,7 @@ function baseChallenge(overrides: Partial<Challenge> = {}): Challenge {
     criteria: "Judged on impact",
     criteria_i18n: null,
     prizes: [{ name: "Best overall" }],
+    scoring: "each_judge",
     judging_panel_criteria: [
       { key: "impact", label: "Impact", kind: "scale", min: 1, max: 5 },
     ] as never,
@@ -65,9 +66,9 @@ describe("challengeNextAction", () => {
     expect(challengeNextAction(challenge)).toBe("addPrize");
   });
 
-  it("asks for a judging criterion next", () => {
-    const challenge = baseChallenge({ judging_panel_criteria: [] });
-    expect(challengeNextAction(challenge)).toBe("addJudgingCriterion");
+  it("asks for no judging criteria: without them the judges take notes (H44)", () => {
+    const challenge = baseChallenge({ judging_panel_criteria: [], visibility: "visible" });
+    expect(challengeNextAction(challenge)).toBeNull();
   });
 
   it("asks to publish once content is complete but still a draft", () => {
@@ -93,9 +94,6 @@ describe("challengeNextAction", () => {
   it("asks a representative only for what a revealed challenge still lets them edit (H44)", () => {
     const revealed = baseChallenge({ visibility: "visible", description: "", prizes: [] });
     expect(challengeNextAction(revealed, false)).toBeNull();
-    expect(challengeNextAction({ ...revealed, judging_panel_criteria: [] }, false)).toBe(
-      "addJudgingCriterion",
-    );
     expect(challengeNextAction(baseChallenge({ description: "" }), false)).toBe("addDescription");
   });
 });

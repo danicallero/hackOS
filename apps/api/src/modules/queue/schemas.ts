@@ -1,3 +1,4 @@
+import { SCORING_MODES } from "@hackos/shared/judging-scores";
 import { questionnaireSchema } from "@hackos/shared/questions";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { z } from "zod";
@@ -80,12 +81,14 @@ export const updateQueueGroupBody = z
   .object({
     displayName: z.string().min(1).max(120).optional(),
     criteria: questionnaireSchema.optional(),
+    scoring: z.enum(SCORING_MODES).optional(),
     maxInWaitingArea: waitingCapacity.optional(),
   })
   .refine(
     (body) =>
       body.displayName !== undefined ||
       body.criteria !== undefined ||
+      body.scoring !== undefined ||
       body.maxInWaitingArea !== undefined,
     {
       message: "Nothing to update",
@@ -138,21 +141,23 @@ export const manualCallBody = z.object({
   restConfirmed: z.boolean().optional(),
 });
 
-// H44: validated against the panel definition in upsertAttemptReview.
-const answerValue = z.union([z.number(), z.boolean(), z.string(), z.array(z.string())]);
+// H44: validated against the panel definition in saveEvaluation. Null clears an answer.
+const answerValue = z.union([z.number(), z.boolean(), z.string(), z.array(z.string()), z.null()]);
 
 export const reviewPatchBody = z.object({
   scores: z.record(z.string(), answerValue).optional(),
   notes: z.string().optional(),
-  submit: z.boolean().optional(),
-  releaseLeases: z.boolean().optional(),
+  privateNotes: z.string().optional(),
+});
+
+/** H46 */
+export const reviewCorrectionBody = z.object({
+  scores: z.record(z.string(), answerValue).optional(),
+  notes: z.string().optional(),
+  sheetId: positiveInt.optional(),
 });
 
 export const sessionJoinBody = z.object({ roomId: positiveInt.optional() });
-
-export const reviewLeaseBody = z.object({
-  field: z.string().min(1).max(256),
-});
 
 export const searchQuery = z.object({ q: z.string().min(1) });
 

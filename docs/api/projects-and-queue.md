@@ -43,24 +43,50 @@ Contextual queue guards resolve the chain `rooms.queue_group_id →
 queue_groups.enterprise_id → sponsors`. People are managed on the
 enterprise (sponsors module); the queue module has no room-scoped judge routes.
 
-Text answers and private judging notes use short-lived, database-clock editing
-leases (`judging_field_leases`) scoped to the queue entry and field. The live
-panel acquires a lease on focus, refreshes it while that field remains active,
-and releases it on blur, an explicit save, or session exit; PostgreSQL expires
-abandoned leases after inactivity. The review save transaction verifies the
-lease owner before changing a text field, so the browser's read-only state is
-not the concurrency boundary. Numeric and choice answers retain the existing
-field-level merge behavior.
+### Evaluation sheets (H36, H44)
+
+A team has one evaluation (`attempt_review`), made of the sheets in
+`judging_sheets`. `scoring` says who fills them in; it is on the challenge, or on
+the queue group when several challenges share a queue.
+
+| `scoring` | Sheets |
+|---|---|
+| `each_judge` (default) | One per judge. The others' answers are returned only once your own sheet is complete |
+| `room_scorer` | One per team, written by the room's scorer (`rooms.scorer_id`). The rest read it as it is saved and keep private notes. `POST /api/queue/rooms/:roomId/scorer` takes over |
+| `none` | None: saving answers `409 judged_without_form` |
+
+- **One writer per sheet**, so there are no field locks. `PATCH
+  /api/queue/entries/:id/review` saves only the answers it carries and `null`
+  clears one. Writing in the shared sheet without being its scorer answers
+  `409 not_the_scorer`.
+- **There is no submit.** A sheet is complete once every required and weighted
+  question has an answer; a form with neither needs one answer or a note.
+  Completing a sheet never ends the presentation.
+- **Changing `scoring` only affects teams nobody has scored.** A team keeps the
+  kind of sheet it already has.
+- **Result.** `attempt_review` is recalculated from the complete sheets in the
+  same transaction as every save: numbers are averaged, different choices are all
+  kept, texts are joined. `status` is `submitted` when at least one sheet is
+  complete.
+- **Total.** Each weighted answer gives the share of its range times its weight;
+  the total is out of 100. A sheet with a blank weighted answer has no total: a
+  blank is never a zero. The rules are in `@hackos/shared/judging-scores`.
+- **After judging starts** only the weights of a form can change. Every total is
+  recalculated in the same transaction.
+- An evaluation written by a release without sheets becomes a shared sheet the
+  first time it is saved or recalculated.
 
 The web panel (`apps/web/src/app/(app)/judging/review-form.tsx`) mounts one form per queue entry.
 Leaving an entry — switching teams or navigating elsewhere in the app — makes one save
 attempt for edits still in the 800 ms autosave window or held after a failed
-save; a field leased by another judge rejects it with an error toast rather
-than retrying. Responses requested for a previous entry are dropped. A failed
+save, and an error toast says when it could not be saved. Responses requested for a previous entry are dropped. A failed
 autosave stays visible with a retry action and pauses autosave until a save
 succeeds; while edits cannot be saved (failed save, conflict, offline),
 switching teams asks for confirmation, and leaving with any unsaved edits
 triggers the shared unsaved-changes guard (#1014).
+
+`/queue/reviews/:entryId` shows every sheet beside the result. An organiser can correct
+one sheet, or add their own if they have none.
 
 ## helpdesk (H61–H67)
 

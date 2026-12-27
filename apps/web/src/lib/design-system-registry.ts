@@ -43,7 +43,9 @@ const SEARCH_WORDS: Record<string, string> = {
   "radio-group": "choice card option",
   "template-field-control": "application question",
   "question-field": "judging evaluation",
-  "builder-row": "JudgingPanelBuilder PrizeBuilder form editor",
+  "judging-form-editor": "TryJudgingForm criteria weight score notes queue",
+  "evaluations-table": "judges scores compare result total",
+  "builder-row": "PrizeBuilder form editor",
   "publication-fields": "schedule visibility",
   "file-upload-field": "FileLink ProjectImagesField photo",
   "back-link": "arrow",
@@ -95,7 +97,7 @@ const COMPONENT_FAMILIES = {
     "switch Switch",
     "file-upload-field FileUploadField",
     "form Form, label Label, field-error FieldError, hint Hint, form-rows FormRows, form-columns FormColumns, form-steps FormSteps, form-actions FormActions, draft-submit-bar DraftSubmitBar, contextual-save-bar ContextualSaveBar, publication-fields PublicationFormFields",
-    "question-field QuestionField, template-field-control TemplateFieldControl, builder-row BuilderRow",
+    "question-field QuestionField, template-field-control TemplateFieldControl, builder-row BuilderRow, judging-form-editor JudgingFormEditor",
   ],
   navigation: [
     "sidebar AppSidebar",
@@ -120,7 +122,7 @@ const COMPONENT_FAMILIES = {
     "disclosure Accordion, collapsible Collapsible",
   ],
   data: [
-    "data-table DataTable, mobile-row MobileRow, mobile-facts MobileFacts, row-actions RowActions, table-add-row TableAddRow, sponsor-sheet SponsorSheet",
+    "data-table DataTable, mobile-row MobileRow, mobile-facts MobileFacts, row-actions RowActions, table-add-row TableAddRow, evaluations-table EvaluationsTable, sponsor-sheet SponsorSheet",
     "inline-text-cell InlineTextCell, inline-select-cell InlineSelectCell, inline-text-form InlineTextForm, editable-row-actions EditableRowActions",
     "user-avatar UserAvatar, avatar-stack AvatarStack, person-cell PersonCell, avatar Avatar",
     "company-mark CompanyMark, sponsor-logo SponsorLogo",

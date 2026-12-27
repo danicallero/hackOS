@@ -374,6 +374,7 @@ Table attempt_review {
   notes text
   scores jsonb [not null, default: `'{}'::jsonb`]
   status text [not null, default: `'draft'::text`]
+  total numeric [note: 'H44: weighted score out of 100, averaged over the complete sheets.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -385,6 +386,7 @@ Table attempt_review_versions {
   id integer [pk, increment, not null]
   new jsonb
   previous jsonb
+  sheet_id integer [note: 'H36: NULL for a change made before sheets existed.']
 }
 
 Table attendance_certificates {
@@ -538,6 +540,7 @@ Table challenges {
   observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
+  scoring text [not null, default: `'each_judge'::text`]
   target_seconds_per_team integer
   title text [not null]
   title_i18n jsonb
@@ -1023,6 +1026,8 @@ Table judging_field_leases {
   indexes {
   (queue_entry_id, field_key) [pk]
   }
+
+  Note: 'Unused: kept for the previous release. Sheets have one writer.'
 }
 
 Table judging_session {
@@ -1032,6 +1037,20 @@ Table judging_session {
   queue_entry_id integer [not null]
   room_id integer
   started_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table judging_sheets {
+  attempt_id integer [not null]
+  completed_at "timestamp with time zone" [note: 'H36: when every required and weighted question was answered.']
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  id integer [pk, increment, not null]
+  judge_id integer
+  notes text
+  scores jsonb [not null, default: `'{}'::jsonb`]
+  shared boolean [not null, default: `false`, note: 'H36: filled in by the room\'s scorer. Next to a shared sheet, a judge\'s own sheet only holds private notes.']
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'H36: one evaluation sheet per judge and team, or one shared by the room.'
 }
 
 Table library_duplicate_dismissals {
@@ -1318,6 +1337,7 @@ Table queue_groups {
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
   max_in_waiting_area integer [not null, default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46).']
+  scoring text [note: 'H46: only for a shared queue; NULL uses the challenge\'s.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
@@ -1462,6 +1482,7 @@ Table rooms {
   queue_assigned_at "timestamp with time zone"
   queue_assigned_by integer
   queue_group_id integer [note: 'H46: the queue the room serves now, always one of its company.']
+  scorer_id integer [note: 'H36: who fills in the shared sheet of the room\'s teams.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -2037,6 +2058,7 @@ Ref: applications.event_key > editions.event_key
 Ref: attempt_review.attempt_id > queue_entries.id
 Ref: attempt_review_versions.attempt_id > queue_entries.id
 Ref: attempt_review_versions.author_id > users.id
+Ref: attempt_review_versions.sheet_id > judging_sheets.id
 Ref: attendance_certificates.event_key > editions.event_key
 Ref: attendance_certificates.issued_by > users.id
 Ref: attendance_certificates.revoked_by > users.id
@@ -2122,6 +2144,8 @@ Ref: judging_field_leases.queue_entry_id > queue_entries.id
 Ref: judging_session.judge_id > users.id
 Ref: judging_session.queue_entry_id > queue_entries.id
 Ref: judging_session.room_id > rooms.id
+Ref: judging_sheets.attempt_id > queue_entries.id
+Ref: judging_sheets.judge_id > users.id
 Ref: live_activity_devices.user_id > users.id
 Ref: live_activity_kind_opt_outs.user_id > users.id
 Ref: live_activity_kind_orders.user_id > users.id
@@ -2183,6 +2207,7 @@ Ref: rooms.enterprise_id > queue_groups.enterprise_id
 Ref: rooms.event_key > editions.event_key
 Ref: rooms.queue_assigned_by > users.id
 Ref: rooms.queue_group_id > queue_groups.id
+Ref: rooms.scorer_id > users.id
 Ref: scanner_revoked_badges.event_key > editions.event_key
 Ref: scanner_revoked_tickets.event_key > editions.event_key
 Ref: schedule.claimed_enterprise_id > enterprises.id

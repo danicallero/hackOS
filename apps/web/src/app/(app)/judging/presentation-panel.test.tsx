@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { QueueEntry } from "@/lib/queue";
+import { judgingAnchorSelector } from "./judging-anchors";
 import { PresentationPanel } from "./presentation-panel";
 
 const t = (key: string) => key;
@@ -34,6 +35,7 @@ function renderPanel(props: Partial<PanelProps>) {
         canJudge
         busy={null}
         preparationSeconds={120}
+        presentationMinutes={6}
         onEntryAction={vi.fn()}
         {...props}
       />,
@@ -83,5 +85,33 @@ it("starts the presentation of the team in the room (H32)", () => {
     "start",
     undefined,
     "presentationStarted",
+  );
+});
+
+it("keeps the presentation clock at zero until it starts (H32)", () => {
+  renderPanel({
+    entry: {
+      id: 7,
+      repo_name: "Team",
+      status: "in_room",
+      room_entered_at: new Date(Date.now() - 65_000).toISOString(),
+    } as QueueEntry,
+  });
+  const clock = container.querySelector(judgingAnchorSelector("timers"))?.textContent;
+  expect(clock).toContain("00:00/ 06:00");
+  expect(clock).toContain("presentationNotStarted");
+  expect(clock).toMatch(/preparationTime 01:0\d/);
+  expect(queryByRole(container, "button", { name: "endPresentation" })).toBeNull();
+});
+
+it("ends a started presentation without asking (H36)", () => {
+  const onEntryAction = render({ status: "presenting" });
+  expect(container.textContent).not.toContain("presentationNotStarted");
+  fireEvent.click(getByRole(container, "button", { name: "endPresentation" }));
+  expect(onEntryAction).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7 }),
+    "complete",
+    undefined,
+    "presentationEnded",
   );
 });

@@ -70,7 +70,7 @@ const engine = new JudgingDemoEngine(content, judge, now?);
 | `entryAction(id, action, body)` | `bring-in`, `start`, `pause-timer`, `complete`, `no-show`… with the API's names and bodies |
 | `moveTo(id, rank)` | Move to a place in the queue |
 | `setPaused(paused)` | Pause or resume the room |
-| `saveReview(id, patch)` | Save or submit an evaluation |
+| `saveReview(id, patch)` | Save an evaluation, complete once nothing required is missing |
 | `tick()` | The pump's periodic pass; `JudgingDemo` calls it every 5 seconds |
 | `roomView()`, `pace()`, `progress()`, `search()`, `review()`… | Reads, in the API's shapes |
 
@@ -85,7 +85,7 @@ already evaluated. The target is 6 minutes, preparation 2 minutes, and judging
 closes in two hours. Entry ids are the same in every run: 1-7 in queue order,
 8 the evaluated team.
 
-Not simulated: other judges' edits, the queue history and rooms that share a
+Not simulated: other judges, one judge scoring for the room, the queue history and rooms that share a
 queue.
 
 ## Content
@@ -128,13 +128,14 @@ carry `data-entry-id`.
 | `room`, `stats`, `view-project`, `pause-room` | Top bar | |
 | `waiting-room` | Called teams | |
 | `notify`, `bring-in`, `entry-menu` | Actions of a called team | yes |
+| `evaluated` | Teams that finished presenting | |
+| `open-evaluated`, `call-back` | Actions of a finished team | yes |
 | `queue`, `search` | Waiting teams and their search | |
 | `call`, `skip` | Actions of a waiting team | yes |
 | `project` | Project card | when a team is inside |
-| `open-project`, `timers`, `start`, `timer-toggle`, `send-back` | Project card | yes |
+| `open-project`, `timers`, `start`, `timer-toggle`, `end-presentation`, `send-back` | Project card | yes |
 | `review` | Evaluation form | yes |
 | `criteria`, `notes` | Parts of the form | |
-| `save-draft`, `submit-review` | Form actions | yes |
 | `demo-banner`, `demo-tour`, `demo-reset`, `demo-exit` | Demo notice | |
 
 `view-project`, and `pause-room` while the room is paused, are in the page twice, one for

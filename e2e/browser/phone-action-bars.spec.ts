@@ -78,27 +78,21 @@ for (const [language, copy] of Object.entries(LANGUAGES)) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/judging");
     const bar = page.getByRole("complementary", { name: copy.scoring }).locator("footer");
-    const submit = bar.getByRole("button", { name: copy.submitReview, exact: true });
-    await expect(submit).toHaveAccessibleDescription(
-      copy.requiredFieldUnansweredOne.replace("{count}", "1"),
-    );
+    const left = copy.answersLeftOne.replace("{count}", "1");
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 844 });
-      await expectOneButtonHigh(bar, [copy.saveDraft, copy.submitReview]);
+      await expectOneButtonHigh(bar, [left]);
     }
     await page.screenshot({ path: `artifacts/action-bars/judging-${language}.png` });
 
     await page.getByRole("button", { name: "6", exact: true }).click();
-    await expect(bar.getByRole("status")).toContainText(copy.saved);
-    await expectOneButtonHigh(bar, [copy.saveDraft, copy.submitReview]);
-    await submit.click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: copy.submitReview, exact: true })
-      .click();
+    await expect(bar.getByRole("status").filter({ hasText: copy.saved })).toBeVisible();
+    // H32: scoring a team that has not started raises the reminder over the bar.
+    await expect(bar.getByRole("button", { name: copy.startPresentation })).toBeInViewport({
+      ratio: 1,
+    });
     await expect.poll(() => judging.review.status).toBe("submitted");
-    await expect(bar.getByText(copy.challengeReviewSubmitted, { exact: true })).toBeVisible();
-    await expectOneButtonHigh(bar, [copy.saveCorrection]);
+    await expect(bar.getByText(copy.evaluationComplete, { exact: true })).toBeVisible();
   });
 
   test(`the application bar is one button high on a phone (${language})`, async ({ page }) => {
