@@ -5,6 +5,7 @@ import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
@@ -413,6 +414,7 @@ export function RoleEditor({
       {tab === "capabilities" && capabilitiesSection}
       {tab === "members" && membersSection}
       {tab === "grantRules" && grantRulesSection}
+      <AuditHistory kind="role" id={role.id} />
       {deleteModal}
       {resetModal}
     </RecordLayout>

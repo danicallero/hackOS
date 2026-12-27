@@ -15,6 +15,7 @@ import {
   spreadTeams,
   USUAL_SPREAD,
 } from "@hackos/shared/judging-spread";
+import type { PlanOutlook } from "./use-outlook";
 
 /**
  * H29, H39: the plan kept in the browser. It only holds what differs from the event, so everything
@@ -176,12 +177,16 @@ function realQueue(queue: PlannerQueue, draft: PlanDraft, simulated: number | nu
 
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 
-/** Typed, or what the people of the event would make. Never fewer than there are. */
-function expectedProjects(data: JudgingPlannerData, draft: PlanDraft, spread: Spread) {
-  if (data.started) return data.projects;
-  if (draft.projects !== null) return draft.projects;
-  if (!data.submissionsOpen || data.people === null) return data.projects;
-  return Math.max(data.projects, roundTo(data.people / spread.peoplePerTeam, 5));
+/** The projects there are, or the ones typed. */
+const plannedProjects = (data: JudgingPlannerData, draft: PlanDraft) =>
+  data.started ? data.projects : (draft.projects ?? data.projects);
+
+/** What the people of the event would make while more can come. Null when there are as many. */
+export function expectedProjects(data: JudgingPlannerData): number | null {
+  if (data.started || !data.submissionsOpen || data.people === null) return null;
+  const { peoplePerTeam } = data.past ?? USUAL_SPREAD;
+  const expected = roundTo(data.people / peoplePerTeam, 5);
+  return expected > data.projects ? expected : null;
 }
 
 /** The queues with one spread of the projects, and their teams in many others. */
@@ -286,7 +291,7 @@ export function planView(
   nameOf: (room: PlannerRoom) => string,
 ): PlanView {
   const spread = data.past ?? USUAL_SPREAD;
-  const projects = expectedProjects(data, draft, spread);
+  const projects = plannedProjects(data, draft);
   const { queues: bare, days } = queueViews(data, draft, spread, projects);
   const rooms = roomViews(data, draft, nameOf, new Map(bare.map((queue) => [queue.id, queue])));
   const queues = bare.map((queue, index) => ({
@@ -470,15 +475,51 @@ export function setRoomCount(
   return next;
 }
 
-/** What the queue would be like with `count` rooms, to compare before choosing. */
-export function withRoomCount(queue: PlanQueueView, count: number) {
-  const { rooms, ...input } = planInput(queue);
+/** The same days with `count` rooms in the queue, to compare before choosing. */
+export function withRoomCount(input: DayInput, queue: PlanQueueView, count: number): DayInput {
   const open = { doorPlaces: queue.doorPlaces, busyFor: 0 };
-  const kept = [...rooms].sort((a, b) => b.busyFor - a.busyFor).slice(0, count);
   return {
     ...input,
-    rooms: Array.from({ length: count }, (_, index) => kept[index] ?? open),
+    queues: input.queues.map((own) => {
+      if (own.id !== queue.id) return own;
+      const kept = [...own.rooms].sort((a, b) => b.busyFor - a.busyFor).slice(0, count);
+      return { ...own, rooms: Array.from({ length: count }, (_, index) => kept[index] ?? open) };
+    }),
   };
+}
+
+/**
+ * When the queue usually ends, from the same days as the answer for the whole judging. Null when
+ * there is nothing to say, undefined while it is worked out.
+ */
+export function queueEnd(
+  view: PlanView,
+  id: number,
+  { status, plans: [outlook] }: PlanOutlook,
+): number | null | undefined {
+  // Null without a room, and 0 when nobody is left.
+  if (!view.plan.queues.get(id)?.finishesIn) return null;
+  const own = outlook?.queues.find((queue) => queue.id === id);
+  // The last days may be from before it had a room.
+  if (own && own.rooms > 0) return own.usualEnd;
+  return status === "failed" ? null : undefined;
+}
+
+/** What a queue lacks, said while the whole may end late, so the rows add up to the answer. */
+export function queueLack(
+  view: PlanView,
+  queue: PlanQueueView,
+  outlook: PlanOutlook,
+): { missing: number; needed: number; late: boolean } | null {
+  const { length, plan } = view;
+  const { finishesIn, roomsNeeded } = plan.queues.get(queue.id) ?? {};
+  const needed = roomsNeeded ?? 0;
+  const missing = needed - servingRooms(queue).length;
+  const withoutRoom = finishesIn === null;
+  const mayBeLate = length !== null && (outlook.plans[0]?.badEnd ?? 0) > length;
+  if (missing <= 0 || !(withoutRoom || mayBeLate)) return null;
+  const end = queueEnd(view, queue.id, outlook) ?? 0;
+  return { missing, needed, late: withoutRoom || end > (length ?? end) };
 }
 
 /**
@@ -542,6 +583,7 @@ export function dayInput(data: JudgingPlannerData, view: PlanView): DayInput {
   return {
     projects: view.projects,
     days: view.days,
+    teams: view.queues.map((queue) => queue.teams),
     sharedPeople: data.sharedPeople,
     sharedProjects: view.spread.sharedProjects,
     byChallenges: challengesOf(view.spread, view.queues),
@@ -668,5 +710,16 @@ export function withoutApplied(draft: PlanDraft, created: ReadonlySet<number>): 
   };
 }
 
-export const hasPlan = (draft: PlanDraft) =>
-  JSON.stringify({ ...draft, seed: EMPTY_PLAN.seed }) !== JSON.stringify(EMPTY_PLAN);
+const differs = <T>(own: T | null, now: T | null) => own !== null && own !== now;
+
+/** The draft says something the event does not. An edit that went back to its value is no plan. */
+export const hasPlan = (draft: PlanDraft, data: JudgingPlannerData) =>
+  draft.trialQueues.length > 0 ||
+  draft.trialRooms.length > 0 ||
+  differs(draft.endsAt, data.endsAt) ||
+  (!data.started &&
+    (differs(draft.projects, data.projects) || differs(draft.startsAt, data.startsAt))) ||
+  data.queues.some(
+    (queue) => edited(draft.queues[queue.id]?.teams, countTeams(queue)) !== undefined,
+  ) ||
+  eventChanges(data, draft).length > 0;

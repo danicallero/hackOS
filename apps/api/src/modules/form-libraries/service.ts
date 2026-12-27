@@ -249,13 +249,26 @@ async function mergeLibraryValues(
   for (const id of merge.sourceIds) deleting.add(id);
 }
 
+/** H53: which answers changed and what they became, when they all became the same. */
+function curationNames(rows: LibraryValueRow[], { renames, deleteIds, merge }: LibraryCuration) {
+  const nameOf = (id: number) => (valueById(rows, id) as LibraryValueRow).name;
+  const changed = [...renames.map((item) => item.id), ...deleteIds, ...(merge?.sourceIds ?? [])];
+  const names = [...new Set(changed)].map(nameOf);
+  if (merge && renames.length + deleteIds.length === 0)
+    return { names, name: nameOf(merge.targetId) };
+  const [renamed] = renames;
+  return !merge && renames.length === 1 && deleteIds.length === 0
+    ? { names, name: renamed?.name }
+    : { names };
+}
+
 /** H11/H16 */
 export async function curateLibraryValues(
   db: Queryable,
   library: LibraryRef,
   rows: LibraryValueRow[],
   request: LibraryCuration,
-): Promise<LibraryValueRow[]> {
+): Promise<{ names: string[]; name?: string }> {
   const ids = [
     ...request.renames.map((item) => item.id),
     ...request.deleteIds,
@@ -265,7 +278,7 @@ export async function curateLibraryValues(
     throw new NotFoundError("Library value not found", {
       code: ERROR_REASONS.LIBRARY_VALUE_NOT_FOUND,
     });
-  const before = structuredClone(rows.filter((row) => ids.includes(row.id)));
+  const summary = curationNames(rows, request);
   for (const item of request.renames) await renameLibraryValue(db, library, rows, item);
   const deleting = new Set(request.deleteIds);
   if (request.merge) await mergeLibraryValues(db, library, rows, request.merge, deleting);
@@ -277,7 +290,7 @@ export async function curateLibraryValues(
   );
   if (deleting.size)
     await db.query(`DELETE FROM form_library_values WHERE id=ANY($1::int[])`, [[...deleting]]);
-  return before;
+  return summary;
 }
 
 /** H11: retiring a required catalog must not strand a draft on an unanswerable question. */
