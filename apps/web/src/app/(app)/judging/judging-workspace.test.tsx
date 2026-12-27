@@ -1,5 +1,6 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import type { RoomView } from "@/lib/queue";
@@ -227,4 +228,37 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     expect(queueLinks()).toEqual([]);
     expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(false);
   });
+});
+
+it("keeps each room's teams when an action ends after changing room (H29, #2120)", async () => {
+  const rooms = [3, 4].map((id) => roomView(id, { next: [queueEntry(id * 10, "waiting")] }));
+  screen.net.reply(
+    "GET /api/queue/rooms",
+    rooms.map(({ room }) => room),
+  );
+  for (const view of rooms) screen.net.reply(`GET /api/queue/rooms/${view.room.id}/view`, view);
+  let finish!: () => void;
+  screen.net.reply(
+    "POST /api/queue/entries/30/manual-call",
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(json({}));
+      }),
+  );
+  const change = async (to: string) => {
+    await screen.click("combobox", text("roomLabel"));
+    await screen.click("option", new RegExp(to));
+  };
+  await open(QUEUE_OPERATE);
+  await screen.shows("Team 30");
+  await screen.click("button", text("call"));
+  await change("Room 4");
+  await screen.shows("Team 40");
+  await act(async () => finish());
+  await screen.shows(text("teamCalled"));
+  expect(pageText()).toContain("Team 40");
+
+  await change("Room 3");
+  await screen.shows("Team 30");
+  expect(pageText()).not.toContain("Team 40");
 });

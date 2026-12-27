@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   expireServerState,
+  invalidateServerState,
   peekServerState,
   readServerState,
   type ServerStateKey,
   serverStateEpoch,
   subscribeServerStateEpoch,
+  subscribeServerStateInvalidations,
   subscribeServerStateLanguage,
   subscribeServerStateWrites,
   writeServerState,
 } from "@/lib/server-state";
+import { useKeyedFetcher } from "./use-keyed-fetcher";
 
 const notReading = async () => ({ error: null });
 
@@ -51,12 +54,15 @@ export function useServerResource<T>(
   const stamp = `${epoch}:${keyValue}`;
   const [result, setResult] = useState<Result<T> | null>(null);
   const readRef = useRef<() => Promise<{ error: unknown }>>(notReading);
-  const fetcherRef = useRef(fetcher);
-  const keyRef = useRef(key);
+  const keyedFetcher = useKeyedFetcher(keyValue, fetcher);
+  const stableKey = useMemo(() => JSON.parse(keyValue) as ServerStateKey, [keyValue]);
+  const shownKeyRef = useRef<ServerStateKey | null>(null);
   useEffect(() => {
-    fetcherRef.current = fetcher;
-    keyRef.current = key;
-  }, [fetcher, key]);
+    shownKeyRef.current = stableKey;
+    return () => {
+      shownKeyRef.current = null;
+    };
+  }, [stableKey]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -64,7 +70,7 @@ export function useServerResource<T>(
     // A reload adds a read and never cancels the one in flight: with steady events none would
     // ever finish (H55).
     const read = () =>
-      readServerState(keyRef.current, (signal) => fetcherRef.current(signal)).then(
+      readServerState(stableKey, (signal) => keyedFetcher.current(signal)).then(
         (data) => {
           if (!cancelled) setResult({ stamp, data, error: null });
           return { error: null };
@@ -74,7 +80,7 @@ export function useServerResource<T>(
           // Data already on screen survives a failed revalidation.
           setResult((prev) => {
             const kept =
-              prev?.stamp === stamp ? prev.data : (peekServerState<T>(keyRef.current) ?? null);
+              prev?.stamp === stamp ? prev.data : (peekServerState<T>(stableKey) ?? null);
             return { stamp, data: kept, error: kept === null ? error : null };
           });
           return { error };
@@ -86,7 +92,22 @@ export function useServerResource<T>(
       cancelled = true;
       readRef.current = notReading;
     };
-  }, [stamp, enabled]);
+  }, [stamp, stableKey, keyedFetcher, enabled]);
+
+  useEffect(() => {
+    let subscribed = true;
+    const unsubscribe = subscribeServerStateInvalidations((invalidated) => {
+      // Whoever invalidates often reads in the same step; this read then joins that one.
+      if (invalidated === keyValue)
+        queueMicrotask(() => {
+          if (subscribed) void readRef.current();
+        });
+    });
+    return () => {
+      subscribed = false;
+      unsubscribe();
+    };
+  }, [keyValue]);
 
   useEffect(
     () =>
@@ -97,9 +118,14 @@ export function useServerResource<T>(
   );
 
   const revalidate = useCallback(() => {
-    expireServerState(keyRef.current);
+    // An action can end after its view closed or moved to another key.
+    if (shownKeyRef.current !== stableKey) {
+      invalidateServerState(stableKey);
+      return notReading();
+    }
+    expireServerState(stableKey);
     return readRef.current();
-  }, []);
+  }, [stableKey]);
   const refresh = useCallback(() => void revalidate(), [revalidate]);
   useEffect(
     () => (namedByAccount ? subscribeServerStateLanguage(refresh) : undefined),
@@ -107,21 +133,14 @@ export function useServerResource<T>(
   );
 
   const reload = useCallback(() => {
-    const currentStamp = `${serverStateEpoch()}:${JSON.stringify(keyRef.current)}`;
+    const currentStamp = `${serverStateEpoch()}:${keyValue}`;
     setResult((current) =>
       current?.stamp === currentStamp && current.data !== null ? current : null,
     );
     return revalidate();
-  }, [revalidate]);
+  }, [keyValue, revalidate]);
 
-  const mutate = useCallback((data: T) => {
-    writeServerState(keyRef.current, data);
-    setResult({
-      stamp: `${serverStateEpoch()}:${JSON.stringify(keyRef.current)}`,
-      data,
-      error: null,
-    });
-  }, []);
+  const mutate = useCallback((data: T) => writeServerState(stableKey, data), [stableKey]);
 
   const current = result?.stamp === stamp ? result : null;
   const cached = current === null && enabled ? (peekServerState<T>(key) ?? null) : null;

@@ -21,7 +21,7 @@ export const rolesApi = {
     eventAccess: boolean;
     templateKey?: string;
   }) => mutated(api.post<RoleDetail>("/api/roles", body)),
-  update: (roleId: number, body: { name: string; isVisible: boolean; eventAccess: boolean }) =>
+  update: (roleId: number, body: { name?: string; isVisible?: boolean; eventAccess?: boolean }) =>
     mutated(api.patch<RoleDetail>(`/api/roles/${roleId}`, body)),
   move: (roleId: number, position: number) =>
     mutated(api.patch<RoleDetail>(`/api/roles/${roleId}/position`, { position })),

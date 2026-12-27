@@ -100,15 +100,9 @@ export function useRoles() {
     }
   }
 
-  async function saveDetails(role: RoleSummary, patch: Partial<RoleDetailsPatch>) {
-    applyRole(
-      await rolesApi.update(role.id, {
-        name: role.name,
-        isVisible: role.isVisible,
-        eventAccess: role.eventAccess,
-        ...patch,
-      }),
-    );
+  // Only what changed: an Undo must not bring back the other details as they were (#2120).
+  async function saveDetails(roleId: number, patch: Partial<RoleDetailsPatch>) {
+    applyRole(await rolesApi.update(roleId, patch));
   }
 
   async function saveCapabilities(

@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import {
   setServerStateIdentity,
   setServerStateLanguage,
 } from "@/lib/server-state";
+import { setupReactRoot } from "@/test/react-root";
 import { useFoodIntolerances } from "./use-food-intolerances";
 import { useServerResource } from "./use-server-resource";
 import { useShirtSizes } from "./use-shirt-sizes";
@@ -102,4 +103,56 @@ it("reads again what the API names in the account's language, with the old names
   expect(named).toBe("Workshop");
   expect(readPlain).toHaveBeenCalledTimes(1);
   act(() => root.unmount());
+});
+
+describe("an action that ends after its view changed (#2120)", () => {
+  const dom = setupReactRoot();
+  let view: ReturnType<typeof useServerResource<string>>;
+  const stored: Record<number, string> = {};
+  const read = vi.fn(async (id: number) => stored[id]);
+
+  function Person({ id }: { id: number }) {
+    view = useServerResource(["late-person", id], () => read(id));
+    return null;
+  }
+  const show = (node: ReactNode) => act(async () => dom.root.render(node));
+
+  beforeEach(() => {
+    resetServerStateForTests();
+    read.mockClear();
+    Object.assign(stored, { 1: "Ada", 2: "Grace" });
+  });
+
+  it("stores its result under its own key", async () => {
+    await show(<Person id={1} />);
+    const { mutate } = view;
+    await show(<Person id={2} />);
+    await act(async () => mutate("Ada Lovelace"));
+    expect(view.data).toBe("Grace");
+    await show(<Person id={1} />);
+    expect(view.data).toBe("Ada Lovelace");
+  });
+
+  it("reloads its own key, not the one on screen", async () => {
+    await show(<Person id={1} />);
+    const { reload } = view;
+    await show(<Person id={2} />);
+    stored[1] = "Ada Lovelace";
+    await act(async () => reload());
+    expect(view.data).toBe("Grace");
+    expect(read).toHaveBeenCalledTimes(2);
+    await show(<Person id={1} />);
+    expect(view.data).toBe("Ada Lovelace");
+  });
+
+  it("updates the view opened since then, with one read", async () => {
+    await show(<Person key="old" id={1} />);
+    const { reload } = view;
+    await show(<Person key="new" id={1} />);
+    read.mockClear();
+    stored[1] = "Ada Lovelace";
+    await act(async () => reload());
+    expect(view.data).toBe("Ada Lovelace");
+    expect(read).toHaveBeenCalledOnce();
+  });
 });

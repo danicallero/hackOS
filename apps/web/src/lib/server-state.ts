@@ -20,6 +20,7 @@ let identity: string | number | null = null;
 let epoch = 0;
 const identityListeners = new Set<() => void>();
 const writeListeners = new Set<(serializedKey: string, data: unknown) => void>();
+const invalidationListeners = new Set<(serializedKey: string) => void>();
 const entries = new Map<string, Entry>();
 
 function serialize(key: ServerStateKey): string {
@@ -99,10 +100,21 @@ export function subscribeServerStateWrites(
   };
 }
 
+/** Open views of the key read again, whoever changed it (#2120). */
 export function invalidateServerState(key: ServerStateKey): void {
   const entry = entries.get(scopedKey(key));
   entry?.controller?.abort();
   entries.delete(scopedKey(key));
+  for (const listener of invalidationListeners) listener(serialize(key));
+}
+
+export function subscribeServerStateInvalidations(
+  listener: (serializedKey: string) => void,
+): () => void {
+  invalidationListeners.add(listener);
+  return () => {
+    invalidationListeners.delete(listener);
+  };
 }
 
 function expire(entry: Entry): void {

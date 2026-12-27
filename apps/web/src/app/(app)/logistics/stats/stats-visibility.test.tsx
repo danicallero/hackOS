@@ -1,5 +1,7 @@
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiFailure } from "@/test/network";
+import { invalidateServerState } from "@/lib/server-state";
+import { apiFailure, json, type SentRequest } from "@/test/network";
 import { pageText, setupScreen, text } from "@/test/screen";
 import { StatsVisibility } from "./stats-visibility";
 
@@ -83,4 +85,41 @@ describe("who sees each statistic (H27)", () => {
     );
     expect(pageText()).not.toContain(text("couldNotSaveStatisticsVisibility"));
   });
+});
+
+it("puts a removed role back in its own form after moving to another (H27, #2120)", async () => {
+  let access = [...rows, { ...row("overview", "allow"), scope_key: "application:2", role_id: 6 }];
+  net.reply("GET /api/statistics/access", () =>
+    json({
+      access,
+      roles: [
+        { id: 4, name: "Mentor", position: 3, general_state: "inherit" },
+        { id: 6, name: "Speaker", position: 4, general_state: "inherit" },
+      ],
+      scopes: [scope, "application:2"].map((key) => ({ key, panelKeys: ["overview"] })),
+    }),
+  );
+  net.reply("DELETE /api/statistics/access/4", () => {
+    access = access.filter(({ role_id }) => role_id !== 4);
+    return json({});
+  });
+  net.reply(ACCESS, ({ body }: SentRequest) => {
+    access = [...access, body as (typeof access)[number]];
+    return json({});
+  });
+  const show = (scopeKey: string) =>
+    screen.open(<StatsVisibility scopeKey={scopeKey} open onOpenChange={() => {}} />);
+  const dialog = () => document.querySelector('[role="dialog"]')?.textContent;
+
+  await act(async () => invalidateServerState(["statistics", "access"]));
+  await screen.click("button", text("removeStatisticsRole", { name: "Mentor" }));
+  await screen.find("button", text("undo"));
+  await show("application:2");
+  await screen.shows("Speaker");
+  await screen.click("button", text("undo"));
+  await screen.until(() => expect(net.writes().slice(1)).toEqual(rows.map((r) => [ACCESS, r])));
+  expect(dialog()).not.toContain("Mentor");
+
+  await show(scope);
+  await screen.until(() => expect(dialog()).toContain("Mentor"));
 });

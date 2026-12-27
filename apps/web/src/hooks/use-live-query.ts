@@ -14,10 +14,12 @@ import {
   peekServerState,
   readServerState,
   type ServerStateKey,
+  subscribeServerStateInvalidations,
   subscribeServerStateWrites,
 } from "@/lib/server-state";
 import type { SseResyncContext } from "@/lib/sse-broker";
 import { useEventSource } from "@/lib/use-event-source";
+import { useKeyedFetcher } from "./use-keyed-fetcher";
 
 const FALLBACK_POLL_MS = 15_000;
 const BACKGROUND_REVALIDATION_MS = 60_000;
@@ -91,10 +93,7 @@ export function useLiveQuery<T>(
   const staleAttemptsRef = useRef(0);
   const staleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetcherRef = useRef(fetcher);
-  useEffect(() => {
-    fetcherRef.current = fetcher;
-  }, [fetcher]);
+  const keyedFetcher = useKeyedFetcher(resourceKeyValue, fetcher);
 
   const telemetryScope = useMemo(() => telemetryScopeForRealtimeScope(scope), [scope]);
   const requestRef = useRef<{
@@ -103,6 +102,7 @@ export function useLiveQuery<T>(
     trigger: RealtimeRefetchTrigger;
   } | null>(null);
   const disposedRef = useRef(false);
+  const shownKeyRef = useRef(resourceKey);
   const refetchRef = useRef<(trigger?: RealtimeRefetchTrigger) => void>(() => undefined);
   const dataRef = useRef<T | null>(data);
   const waitingRef = useRef<Array<() => void>>([]);
@@ -110,8 +110,15 @@ export function useLiveQuery<T>(
     for (const settle of waitingRef.current.splice(0)) settle();
   }, []);
 
+  // An action can end after its view closed or moved to another key.
+  const isShown = useCallback(
+    () => !disposedRef.current && shownKeyRef.current === resourceKey,
+    [resourceKey],
+  );
+
   const refetch = useCallback(
     (trigger: RealtimeRefetchTrigger = "manual") => {
+      if (!isShown()) return;
       const current = requestRef.current;
       // No event invalidates the shared value after a disconnect or resume.
       if (trigger === "poll" || trigger === "visibility" || trigger === "retry") {
@@ -132,7 +139,7 @@ export function useLiveQuery<T>(
       requestRef.current = request;
       observeRefetch(telemetryScope, trigger);
 
-      readServerState(resourceKey, (signal) => fetcherRef.current(signal))
+      readServerState(resourceKey, (signal) => keyedFetcher.current(signal))
         .then((d) => {
           if (!request.cancelled) {
             dataRef.current = d;
@@ -178,7 +185,7 @@ export function useLiveQuery<T>(
           }
         });
     },
-    [telemetryScope, resourceKey, settleWaiting],
+    [telemetryScope, resourceKey, keyedFetcher, isShown, settleWaiting],
   );
 
   useEffect(() => {
@@ -196,11 +203,31 @@ export function useLiveQuery<T>(
     [enabled, resourceKeyValue],
   );
 
+  useEffect(() => {
+    if (!enabled) return;
+    let subscribed = true;
+    const unsubscribe = subscribeServerStateInvalidations((invalidated) => {
+      if (invalidated !== resourceKeyValue) return;
+      const before = requestRef.current;
+      // Whoever invalidates often refetches in the same step; that read is enough.
+      queueMicrotask(() => {
+        const current = requestRef.current;
+        if (!subscribed || (current && (current !== before || current.queuedTrigger))) return;
+        refetchRef.current("sse");
+      });
+    });
+    return () => {
+      subscribed = false;
+      unsubscribe();
+    };
+  }, [enabled, resourceKeyValue]);
+
   const queryKeyValue = JSON.stringify(queryKey);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKeyValue intentionally refetches when caller scope changes.
   useEffect(() => {
     disposedRef.current = false;
+    shownKeyRef.current = resourceKey;
     staleAttemptsRef.current = 0;
     if (staleTimerRef.current) clearTimeout(staleTimerRef.current);
     staleTimerRef.current = null;
@@ -322,6 +349,10 @@ export function useLiveQuery<T>(
   // A caller's refetch follows a local change that no SSE event invalidated.
   const refetchFresh = useCallback(
     (trigger: RealtimeRefetchTrigger = "manual") => {
+      if (!isShown()) {
+        invalidateServerState(resourceKey);
+        return Promise.resolve();
+      }
       if (trigger === "manual") {
         invalidateServerState(resourceKey);
         if (requestRef.current) requestRef.current.cancelled = true;
@@ -331,7 +362,7 @@ export function useLiveQuery<T>(
         refetch(trigger);
       });
     },
-    [refetch, resourceKey],
+    [isShown, refetch, resourceKey],
   );
 
   return {

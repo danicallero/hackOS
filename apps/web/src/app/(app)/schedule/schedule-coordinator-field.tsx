@@ -4,7 +4,7 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -35,25 +36,17 @@ const fullName = (person: { name?: string | null; surname?: string | null }) =>
 export function useCoordinators(scheduleId: number | undefined) {
   const { t } = useLocale();
   const [pending, setPending] = useState<PendingOwner[]>([]);
-  const [saved, setSaved] = useState<ScheduleOwner[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    if (scheduleId === undefined) return;
-    try {
-      const r = await logisticsApi.scheduleOwners(scheduleId);
-      setSaved(r.owners);
-      setError(null);
-    } catch (err) {
-      setError(err);
-    }
-  }, [scheduleId]);
-
-  useEffect(() => {
-    setSaved(null);
-    void load();
-  }, [load]);
+  const {
+    data,
+    error,
+    reload: load,
+  } = useServerResource(
+    ["schedule", "owners", scheduleId],
+    async (signal) => logisticsApi.scheduleOwners(scheduleId as number, signal),
+    { enabled: scheduleId !== undefined },
+  );
+  const saved = data?.owners ?? null;
 
   async function addSaved(input: { userId: number } | { freeTextName: string }) {
     if (scheduleId === undefined) return;

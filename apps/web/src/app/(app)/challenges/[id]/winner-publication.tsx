@@ -25,7 +25,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
     cause: unknown;
     /** Said on render: a load that depended on `t` would run again on a change of language and drop edits. */
     fallback: MessageKey;
-    retry: () => Promise<void>;
+    action: "load" | "save";
   } | null>(null);
   useUnsavedChangesGuard(state === "unsaved" || state === "error");
   const load = useCallback(async () => {
@@ -38,7 +38,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       setValue(toLocalInputValue(result.publishAt));
       setFailure(null);
     } catch (cause) {
-      setFailure({ cause, fallback: "couldNotLoadWinners", retry: load });
+      setFailure({ cause, fallback: "couldNotLoadWinners", action: "load" });
     }
   }, [challengeId]);
   useEffect(() => {
@@ -55,7 +55,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       setPublication(result);
       setState("saved");
     } catch (cause) {
-      setFailure({ cause, fallback: "couldNotSaveWinner", retry: save });
+      setFailure({ cause, fallback: "couldNotSaveWinner", action: "save" });
       setState("error");
     }
   }
@@ -65,7 +65,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
         <ContextualError
           message={apiErrorText(failure.cause, t, t(failure.fallback))}
           error={failure.cause}
-          onRetry={failure.retry}
+          onRetry={failure.action === "save" ? save : load}
         />
       )}
       {publication?.publishedAt ? (

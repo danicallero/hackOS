@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
 
@@ -115,5 +115,18 @@ describe("helper challenge alerts picker (H61)", () => {
     await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
     expect(mockHelpMutation.mock.calls[0][1]).toMatchObject({ challengeIds: [] });
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it("retries with the choice made after the failure (#2120)", async () => {
+    mockHelpMutation.mockRejectedValueOnce(new Error("save failed"));
+    await renderMobile(<HelperChallengePickerScreen />);
+    await fireEvent.press(screen.getByLabelText("helpDeskAlertAll"));
+    await fireEvent.press(screen.getByLabelText("confirm"));
+    await waitFor(() => expect(currentError()?.onRetry).toBeDefined());
+    await fireEvent.press(screen.getByLabelText("Best Beginner Hack"));
+
+    mockHelpMutation.mockResolvedValueOnce(mockProfile);
+    await act(async () => currentError()?.onRetry?.());
+    expect(mockHelpMutation.mock.calls[1][1]).toMatchObject({ challengeIds: [1] });
   });
 });

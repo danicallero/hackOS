@@ -188,6 +188,29 @@ describe("moving on while a save is on its way (H13, H14)", () => {
     expect(screen.net.writes().at(-1)?.[0]).toBe("POST /api/responses/5/revert-decision");
   });
 
+  it("refreshes what is behind the dialog when Undo is pressed after closing it (#2120)", async () => {
+    const changed = vi.fn();
+    const close = () => screen.open(<p>Record</p>, STAFF);
+    await screen.open(
+      <ReviewModal
+        open
+        response={responseRow(5)}
+        applicationId={7}
+        template={template as never}
+        onClose={() => {}}
+        onChanged={changed}
+      />,
+      STAFF,
+    );
+    await decide("accept");
+    await screen.find("button", text("undo"));
+    await close();
+    changed.mockClear();
+    await screen.click("button", text("undo"));
+    await screen.shows(text("acceptanceUndone"));
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
   it("never shows a rejection reason on the next applicant", async () => {
     const rejected = { status: "rejected_internal", rejection_reason: "" };
     await screen.open(
