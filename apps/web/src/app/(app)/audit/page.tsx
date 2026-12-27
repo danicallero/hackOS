@@ -2,15 +2,25 @@
 
 // H53
 
+import { auditAbout, auditOwnSlot } from "@hackos/shared/audit-about";
+import { AUDIT_AREAS, type AuditArea } from "@hackos/shared/audit-events";
+import {
+  type AuditNames,
+  auditActionLabel,
+  auditArea,
+  auditRefKey,
+} from "@hackos/shared/audit-sentence";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
-import { CubeIcon } from "@phosphor-icons/react/dist/csr/Cube";
 import { FingerprintIcon } from "@phosphor-icons/react/dist/csr/Fingerprint";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
+import { ShieldWarningIcon } from "@phosphor-icons/react/dist/csr/ShieldWarning";
+import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuditExportButton } from "@/components/audit/audit-export-button";
 import { AuditTable } from "@/components/audit/audit-table";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -25,12 +35,17 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { getActionLabel, getAuditEntityLabel } from "@/lib/audit-labels";
+import { useAuditReader } from "@/lib/audit-reader";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { type AuditVocabularyEntry, notificationsApi } from "@/lib/notifications";
+import {
+  type AuditFilters,
+  type AuditVocabularyEntry,
+  notificationsApi,
+} from "@/lib/notifications";
 import { useCan } from "@/lib/session";
 
+const NO_NAMES: AuditNames = {};
 const LIMIT = 50;
 const FILTER_DEBOUNCE_MS = 300;
 
@@ -50,8 +65,11 @@ function presetStart(period: Exclude<Period, "" | "custom">) {
 }
 
 interface FilterState {
-  actorQuery: string;
-  action: string;
+  search: string;
+  /** `entityType:action` pairs that read the same. */
+  events: string;
+  area: AuditArea | "";
+  sensitive: "true" | "";
   entityType: string;
   entityId: string;
   period: Period;
@@ -60,8 +78,10 @@ interface FilterState {
 }
 
 const EMPTY_FILTERS: FilterState = {
-  actorQuery: "",
-  action: "",
+  search: "",
+  events: "",
+  area: "",
+  sensitive: "",
   entityType: "",
   entityId: "",
   period: "",
@@ -71,12 +91,36 @@ const EMPTY_FILTERS: FilterState = {
 
 function hasActiveFilters(filters: FilterState) {
   return Boolean(
-    filters.actorQuery.trim() ||
-      filters.action ||
+    filters.search.trim() ||
+      filters.events ||
+      filters.area ||
+      filters.sensitive ||
       filters.entityType ||
       filters.entityId ||
       filters.period,
   );
+}
+
+/** H53: the list and its export ask for the same entries. */
+function auditFiltersOf(filters: FilterState, requestId: string | null): AuditFilters {
+  if (requestId) return { requestId };
+  const { period } = filters;
+  const custom = period === "custom";
+  const dateFrom = custom
+    ? fromDatetimeLocal(filters.dateFrom)
+    : period
+      ? presetStart(period)
+      : null;
+  return {
+    entityType: filters.entityType || undefined,
+    entityId: filters.entityId || undefined,
+    search: filters.search.trim() || undefined,
+    area: filters.area || undefined,
+    events: filters.events || undefined,
+    sensitive: filters.sensitive || undefined,
+    dateFrom: dateFrom ?? undefined,
+    dateTo: (custom && fromDatetimeLocal(filters.dateTo)) || undefined,
+  };
 }
 
 export default function AuditPage() {
@@ -86,7 +130,7 @@ export default function AuditPage() {
   const requestId = searchParams.get("request");
   const canRead = useCan(CAPABILITIES.AUDIT_READ);
   // H53: persisted so filters survive a visit to an entry and back.
-  const [filters, setFilters] = usePersistedState("audit-list:filters:v2", EMPTY_FILTERS);
+  const [filters, setFilters] = usePersistedState("audit-list:filters:v4", EMPTY_FILTERS);
   const debounced = useDebouncedValue(filters, FILTER_DEBOUNCE_MS);
   const [trackedRequest, setTrackedRequest] = useState<string | null>(null);
   const [offset, setOffset] = usePersistedState("audit-list:offset", 0);
@@ -125,26 +169,7 @@ export default function AuditPage() {
   });
   const vocabulary: AuditVocabularyEntry[] = vocabularyData?.items ?? [];
 
-  const dateFrom =
-    debounced.period === "custom"
-      ? fromDatetimeLocal(debounced.dateFrom)
-      : debounced.period
-        ? presetStart(debounced.period)
-        : null;
-  const dateTo = debounced.period === "custom" ? fromDatetimeLocal(debounced.dateTo) : null;
-
-  // H53
-  const query = {
-    requestId: requestId ?? undefined,
-    entityType: requestId ? undefined : debounced.entityType || undefined,
-    entityId: requestId ? undefined : debounced.entityId || undefined,
-    actorQuery: requestId ? undefined : debounced.actorQuery.trim() || undefined,
-    action: requestId ? undefined : debounced.action || undefined,
-    dateFrom: requestId ? undefined : (dateFrom ?? undefined),
-    dateTo: requestId ? undefined : (dateTo ?? undefined),
-    limit: LIMIT,
-    offset,
-  };
+  const query = { ...auditFiltersOf(debounced, requestId), limit: LIMIT, offset };
   const {
     data: page,
     error,
@@ -159,6 +184,9 @@ export default function AuditPage() {
   const items = page?.items ?? [];
   const total = page?.total ?? 0;
 
+  const names = page?.names ?? NO_NAMES;
+  const { words } = useAuditReader(names);
+
   if (!canRead) {
     return <AccessDenied ask={t("auditLogAccessDeniedDesc")} />;
   }
@@ -166,34 +194,55 @@ export default function AuditPage() {
   const hasFilters = hasActiveFilters(filters);
   const clearFilters = () => setFilters(EMPTY_FILTERS);
 
-  const actionOptions = Array.from(new Set(vocabulary.map((v) => v.action)))
-    .map((action) => ({ value: action, label: getActionLabel(action, t) }))
+  // Several codes can read the same; they are one choice.
+  const eventsByLabel = new Map<string, string[]>();
+  for (const { entity_type: type, action } of vocabulary) {
+    if (filters.area && auditArea(type) !== filters.area) continue;
+    const label = auditActionLabel(type, action, words);
+    if (label) eventsByLabel.set(label, [...(eventsByLabel.get(label) ?? []), `${type}:${action}`]);
+  }
+  const eventOptions = [...eventsByLabel]
+    .map(([label, events]) => ({ value: events.join(","), label }))
     .sort((a, b) => a.label.localeCompare(b.label, language));
-  const entityTypeOptions = Array.from(new Set(vocabulary.map((v) => v.entity_type)))
-    .map((entityType) => ({ value: entityType, label: getAuditEntityLabel(entityType, t) }))
-    .sort((a, b) => a.label.localeCompare(b.label, language));
+  // The one thing the list is narrowed to, named as its entries name it.
+  const [narrowed] = items;
+  const ownSlot = narrowed && auditOwnSlot(narrowed.entity_type);
+  const ownRef = ownSlot && auditAbout(narrowed)[ownSlot];
+  const narrowedName = (ownRef && names[auditRefKey(ownRef)]?.name) || t("auditOneThing");
 
   const filterDefinitions: FilterDefinition[] = [
     {
-      id: "action",
+      id: "area",
+      label: t("auditArea"),
+      icon: SquaresFourIcon,
+      type: "single",
+      value: filters.area,
+      resetValue: "",
+      // An action belongs to one area.
+      onChange: (area) =>
+        setFilters((f) => ({ ...f, area: area as FilterState["area"], events: "" })),
+      options: AUDIT_AREAS.map((area) => ({ value: area, label: words.areas[area] })),
+    },
+    {
+      id: "events",
       label: t("colAction"),
       icon: LightningIcon,
       type: "single",
-      value: filters.action,
+      value: filters.events,
       resetValue: "",
-      onChange: (action) => setFilters((f) => ({ ...f, action })),
-      options: actionOptions,
+      onChange: (events) => setFilters((f) => ({ ...f, events })),
+      options: eventOptions,
     },
     {
-      id: "entityType",
-      label: t("entityTypeLabel"),
-      icon: CubeIcon,
+      id: "sensitive",
+      label: t("auditShow"),
+      icon: ShieldWarningIcon,
       type: "single",
-      value: filters.entityType,
+      value: filters.sensitive,
       resetValue: "",
-      // A specific entity only makes sense within its own type.
-      onChange: (entityType) => setFilters((f) => ({ ...f, entityType, entityId: "" })),
-      options: entityTypeOptions,
+      onChange: (sensitive) =>
+        setFilters((f) => ({ ...f, sensitive: sensitive as FilterState["sensitive"] })),
+      options: [{ value: "true", label: t("auditSensitive") }],
     },
     ...(filters.entityId
       ? [
@@ -204,15 +253,8 @@ export default function AuditPage() {
             type: "single" as const,
             value: filters.entityId,
             resetValue: "",
-            onChange: (entityId: string) => setFilters((f) => ({ ...f, entityId })),
-            options: [
-              {
-                value: filters.entityId,
-                label:
-                  items.find((r) => r.entity_id === filters.entityId && r.entity_label)
-                    ?.entity_label ?? `#${filters.entityId}`,
-              },
-            ],
+            onChange: (entityId: string) => setFilters((f) => ({ ...f, entityId, entityType: "" })),
+            options: [{ value: filters.entityId, label: narrowedName }],
           },
         ]
       : []),
@@ -244,7 +286,15 @@ export default function AuditPage() {
 
   return (
     <PageLayout width="workspace">
-      <PageHeader title={t("auditLog")} />
+      <PageHeader
+        title={t("auditLog")}
+        secondaryActions={
+          <AuditExportButton
+            filters={() => auditFiltersOf(filters, requestId)}
+            disabled={total === 0}
+          />
+        }
+      />
 
       {vocabularyError != null && (
         <ContextualError
@@ -264,11 +314,11 @@ export default function AuditPage() {
       ) : (
         <ListToolbar
           search={{
-            id: "audit-actor",
-            label: t("auditSearchActor"),
-            placeholder: t("auditSearchActor"),
-            value: filters.actorQuery,
-            onValueChange: (actorQuery) => setFilters((f) => ({ ...f, actorQuery })),
+            id: "audit-search",
+            label: t("auditSearch"),
+            placeholder: t("auditSearch"),
+            value: filters.search,
+            onValueChange: (search) => setFilters((f) => ({ ...f, search })),
           }}
           filters={filterDefinitions}
           feedback={
@@ -304,6 +354,7 @@ export default function AuditPage() {
 
       <AuditTable
         items={items}
+        names={names}
         total={total}
         offset={offset}
         limit={LIMIT}

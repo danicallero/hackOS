@@ -294,34 +294,27 @@ export function cancelEntry(
 
 // H37
 
-/** Locked so a concurrent reassignment cannot interleave. */
-async function lockTargetRoom(
+/**
+ * The caller holds the lock of the entry's queue, which every change of the rooms that serve it takes
+ * first. Locking the room here, after the entries, could deadlock with a call.
+ */
+async function targetRoom(
   client: PoolClient,
   entry: QueueEntryRow,
   roomId: number,
 ): Promise<LocalizedRoom> {
-  const entryGroup = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id
-       FROM queue_group_challenges
-      WHERE challenge_id = $1
-      FOR SHARE`,
-    [entry.challenge_id],
+  const { rows } = await client.query<
+    LocalizedRoom & { queue_group_id: number | null; entry_group_id: number | null }
+  >(
+    `SELECT name, name_i18n, location, location_i18n, queue_group_id,
+            (SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $2)
+              AS entry_group_id
+       FROM rooms WHERE id = $1`,
+    [roomId, entry.challenge_id],
   );
-  const targetRoom = await client.query<LocalizedRoom>(
-    `SELECT name, name_i18n, location, location_i18n FROM rooms WHERE id = $1 FOR UPDATE`,
-    [roomId],
-  );
-  const room = targetRoom.rows[0];
-  if (!room) throw new NotFoundError("Room not found", { roomId });
-  const lockedMapping = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id
-       FROM room_queue_groups
-      WHERE room_id = $1
-      FOR UPDATE`,
-    [roomId],
-  );
-  const entryGroupId = entryGroup.rows[0]?.queue_group_id ?? null;
-  if (entryGroupId == null || lockedMapping.rows[0]?.queue_group_id !== entryGroupId) {
+  if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
+  const { queue_group_id: roomGroupId, entry_group_id: entryGroupId, ...room } = rows[0];
+  if (entryGroupId === null || roomGroupId !== entryGroupId) {
     throw new ConflictError("Room does not serve this queue", {
       entryId: entry.id,
       roomId,
@@ -450,7 +443,7 @@ export async function manualCall(
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
     scopedMarker = fixtureMarker;
     await assertQueueRoomScope(client, actorId, roomId);
-    const room = await lockTargetRoom(client, entry, roomId);
+    const room = await targetRoom(client, entry, roomId);
     assertManualCallTransition(entry, targetStatus, roomId);
     await assertTeamCanTakeRoom(client, entry, fixtureMarker);
     const skippedRest = await teamRestOnCall(client, entry, restConfirmed);

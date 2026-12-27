@@ -1,16 +1,17 @@
 import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
 import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
-import type { FilterMenuProps } from "@/components/filter-menu";
+import type { FilterMenuProps } from "@/components/filter-menu-props";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { SymbolView } from "@/components/symbol";
+import { FILTER_SYMBOL } from "@/lib/filter-shape";
 import { colors } from "@/theme/colors";
 import { MIN_TARGET } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
 
-export function FilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
+export function NativeFilterMenu({ items, accessibilityLabel, active, onSelect }: FilterMenuProps) {
   const sections = items.reduce<
     Array<{ title: string | undefined; items: FilterMenuProps["items"] }>
   >((groups, item) => {
@@ -56,8 +57,8 @@ export function FilterMenu({ items, accessibilityLabel, active, onSelect }: Filt
       )),
     ];
   };
-  const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
-    <ControlGroup key={title ?? "choice"} label={title}>
+  const renderChoice = (rows: FilterMenuProps["items"]) => (
+    <ControlGroup key={rows[0]?.id}>
       {rows.map((item) => (
         <Toggle
           key={item.id}
@@ -72,8 +73,8 @@ export function FilterMenu({ items, accessibilityLabel, active, onSelect }: Filt
   );
   const renderSection = (section: (typeof sections)[number]) => {
     if (section.items.every((item) => item.choice)) {
-      // Directly in the menu, not inside a Section: only there SwiftUI draws the group as side-by-side buttons with the title under the symbol.
-      return renderChoice(section.items, section.title);
+      // Directly in the menu, not inside a Section: only there SwiftUI draws the group as side-by-side buttons with the name under the symbol.
+      return renderChoice(section.items);
     }
     return section.title ? (
       <Section key={section.title} title={section.title}>
@@ -104,7 +105,7 @@ export function FilterMenu({ items, accessibilityLabel, active, onSelect }: Filt
               >
                 <SymbolView
                   accessible={false}
-                  name="line.3.horizontal.decrease"
+                  name={FILTER_SYMBOL}
                   size={19}
                   weight="semibold"
                   tintColor={active ? colors.accent : colors.label}

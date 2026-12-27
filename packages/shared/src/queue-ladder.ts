@@ -5,6 +5,11 @@ export interface QueueRoom extends LocalizedRoom {
   id: number;
 }
 
+/** H38: teams see their place, wait and rooms once the judging starts; null without a set start. */
+export interface HiddenPlaces {
+  startsAt: string | null;
+}
+
 export interface QueueEntry {
   entryId: number;
   repoId: number;
@@ -13,6 +18,8 @@ export interface QueueEntry {
   status: string;
   position: number | null;
   etaMinutes: number | null;
+  /** While it is set there is no place, wait or room to show. */
+  hidden?: HiddenPlaces | null;
   /** Not sent by the API: `withReadAt` adds it. */
   readAt?: number;
   room: QueueRoom | null;
@@ -140,7 +147,7 @@ function minutesLeft({ etaMinutes, readAt }: QueueWait, now: number): number | n
 }
 
 type EtaKey =
-  | "queueAnyMoment"
+  | "queueVerySoon"
   | "queueEtaMinutes"
   | "queueEtaHours"
   | "queueEtaHoursMinutes"
@@ -150,7 +157,7 @@ type EtaKey =
 type EtaTranslate = (key: EtaKey, vars?: Record<string, string>) => string;
 
 function formatMinutes(minutes: number, t: EtaTranslate) {
-  if (minutes <= 0) return t("queueAnyMoment");
+  if (minutes <= 0) return t("queueVerySoon");
   if (minutes < 60) return t("queueEtaMinutes", { minutes: String(minutes) });
   if (minutes > MAX_ETA_MINUTES) return t("queueEtaLong");
   const hours = Math.floor(minutes / 60);
@@ -178,13 +185,26 @@ export function formatEta(wait: QueueWait, { now, clock }: WaitClock, t: EtaTran
 }
 
 /**
- * The same on a line without a label: "Wait ~24 min, around 17:40". "Any moment" and "More than 3 h"
+ * The same on a line without a label: "Wait ~24 min, around 17:40". "Very soon" and "More than 3 h"
  * stand alone.
  */
 export function formatEtaLine(wait: QueueWait, at: WaitClock, t: EtaTranslate) {
   const eta = formatEta(wait, at, t);
   const minutes = minutesLeft(wait, at.now);
   return eta && minutes && minutes <= MAX_ETA_MINUTES ? t("queueEtaLine", { eta }) : eta;
+}
+
+type HiddenKey = "queueHiddenUntil" | "queueHiddenUntilJudging";
+
+/** What a team reads instead of its place: "You'll see your turn on Sunday 9 at 10:00". */
+export function hiddenPlacesText(
+  { startsAt }: HiddenPlaces,
+  t: (key: HiddenKey, vars?: Record<string, string>) => string,
+  format: { clock: (instant: string) => string; day: (instant: string) => string },
+) {
+  return startsAt
+    ? t("queueHiddenUntil", { day: format.day(startsAt), time: format.clock(startsAt) })
+    : t("queueHiddenUntilJudging");
 }
 
 /** `rest_ends_at` on the waiting entries of the room and queue reads (H30). */

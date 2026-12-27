@@ -64,12 +64,14 @@ export function fitText(
   { max, width, height, line, lines: most = Number.POSITIVE_INFINITY }: Room,
 ): Fitted {
   const words = text.split(/\s+/).filter(Boolean);
-  let size = Math.min(max, ...words.map((word) => fitSize(font, word, { max, room: width })));
-  const linesAt = (at: number) => wrappedLines(font, text, { size: at, room: width });
+  // Boxes are drawn in whole units: measured any wider, a full line would wrap.
+  const room = Math.floor(width);
+  let size = Math.min(max, ...words.map((word) => fitSize(font, word, { max, room })));
+  const linesAt = (at: number) => wrappedLines(font, text, { size: at, room });
   const fits = (at: number) => linesAt(at) <= Math.min(most, height / (at * line));
   while (size > 1 && !fits(size)) size -= 1;
   const lines = linesAt(size);
-  return { text, size, lines, width, height: text ? lines * size * line : 0 };
+  return { text, size, lines, width: room, height: text ? lines * size * line : 0 };
 }
 
 /** A fitted text as an element; nothing when there is no text. */

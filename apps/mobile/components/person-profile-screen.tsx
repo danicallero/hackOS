@@ -2,11 +2,7 @@ import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } fr
 import Stack from "expo-router/stack";
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import {
-  initialWindowMetrics,
-  SafeAreaInsetsContext,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -38,6 +34,7 @@ import {
   SkeletonProfileHeader,
   SkeletonSection,
 } from "@/components/skeleton";
+import { StatusBarRoom } from "@/components/status-bar-room";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
@@ -101,23 +98,19 @@ const seedEntry = (seed: PersonSeed): DirectoryEntry => ({
   challenges: [],
 });
 
+const PREVIEW_ENTRY = { starred: false, note: null } as DiaryEntry;
+
 type State =
   | { status: "loading" }
   | { status: "ready"; person: DirectoryEntry; helper: HelperDetail<DirectoryEntry> | null }
   | { status: "missing" }
   | { status: "error"; error: Error };
 
-/**
- * `ProfilePage` hides Android's status bar and the top inset drops to 0 with it. The page keeps
- * the bar's room, so its controls never touch the edge.
- */
 export function PersonProfileScreen(props: ComponentProps<typeof PersonProfile>) {
-  const insets = useSafeAreaInsets();
-  const barRoom = process.env.EXPO_OS === "android" ? (initialWindowMetrics?.insets.top ?? 0) : 0;
   return (
-    <SafeAreaInsetsContext.Provider value={{ ...insets, top: Math.max(insets.top, barRoom) }}>
+    <StatusBarRoom>
       <PersonProfile {...props} />
-    </SafeAreaInsetsContext.Provider>
+    </StatusBarRoom>
   );
 }
 
@@ -147,9 +140,13 @@ function PersonProfile({
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
   const { fontScale } = window;
-  const [state, setState] = useState<State>({ status: "loading" });
+  const previewed = preview?.person;
+  const [loaded, setLoaded] = useState<State>({ status: "loading" });
+  const state: State = previewed ? { status: "ready", person: previewed, helper: null } : loaded;
   const [loadError, setLoadError] = useState<Error | null>(null);
-  const [entry, setEntry] = useState<DiaryEntry | null>(null);
+  const [saved, setEntry] = useState<DiaryEntry | null>(null);
+  // A scan adds the person to the reader's contacts, with its star and note.
+  const entry = previewed ? PREVIEW_ENTRY : saved;
   const [busy, setBusy] = useState<"star" | "remove" | "note" | null>(null);
   const cv = useCvViewer();
   const [editingNote, setEditingNote] = useState(false);
@@ -172,7 +169,7 @@ function PersonProfile({
   const load = useCallback(async () => {
     const request = ++requestId.current;
     if (!Number.isSafeInteger(userId) || userId <= 0) {
-      setState({ status: "missing" });
+      setLoaded({ status: "missing" });
       return;
     }
     let personId = userId;
@@ -209,12 +206,12 @@ function PersonProfile({
       if (request !== requestId.current) return;
       personId = profileUserId(value);
       if ("profile" in value) {
-        setState({ status: "ready", person: value.profile, helper: value });
+        setLoaded({ status: "ready", person: value.profile, helper: value });
       } else {
         const helper =
           source === "requester" ? await readHelper(personId) : ((await alongside) ?? null);
         if (request !== requestId.current) return;
-        setState({
+        setLoaded({
           status: "ready",
           person: helper?.profile
             ? { ...helper.profile, ...value, cvUrl: value.cvUrl ?? helper.profile.cvUrl }
@@ -227,7 +224,7 @@ function PersonProfile({
       if (cause instanceof ApiError && (cause.status === 404 || cause.status === 403)) {
         const helper = await alongside;
         if (request !== requestId.current) return;
-        setState(
+        setLoaded(
           helper?.profile
             ? { status: "ready", person: helper.profile, helper }
             : { status: "missing" },
@@ -235,7 +232,7 @@ function PersonProfile({
       } else {
         const error = toError(cause);
         setLoadError(error);
-        setState((current) => (current.status === "ready" ? current : { status: "error", error }));
+        setLoaded((current) => (current.status === "ready" ? current : { status: "error", error }));
       }
     }
 
@@ -248,19 +245,14 @@ function PersonProfile({
     }
   }, [userId, source]);
 
-  const previewed = preview?.person;
+  const isPreview = previewed !== undefined;
   useEffect(() => {
-    if (previewed) {
-      setState({ status: "ready", person: previewed, helper: null });
-      // A scan adds the person to the reader's contacts, with its star and note.
-      setEntry({ starred: false, note: null } as DiaryEntry);
-      return;
-    }
-    setState({ status: "loading" });
+    if (isPreview) return;
+    setLoaded({ status: "loading" });
     setEntry(null);
     setLoadError(null);
     void load();
-  }, [load, previewed]);
+  }, [load, isPreview]);
 
   async function onRefresh() {
     await load();

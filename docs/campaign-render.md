@@ -280,7 +280,7 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
-  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+  --out renders/nimbora.png
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template activity --format screen --locale es --output mp4 --image photo=ana.png \

@@ -22,7 +22,7 @@ beforeEach(async () => {
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings
-        SET schedule_start_at = NULL, schedule_end_at = NULL,
+        SET schedule_start_at = now() - interval '1 hour', schedule_end_at = NULL,
             pre_call_notification_eta_minutes = 10
       WHERE id = 1`,
   );

@@ -39,6 +39,7 @@ import {
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { ReviewViewMenu, useReviewView } from "@/components/applications/review-view-menu";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
 import { MoreMenu } from "@/components/common/more-menu";
@@ -1025,6 +1026,7 @@ export function ReviewModal({
                   <InlineReviewPanel {...reviewComposerProps} />
                 </div>
               )}
+              <AuditHistory kind="response" id={response.id} />
               {showInlineReview && (
                 <div
                   aria-hidden="true"

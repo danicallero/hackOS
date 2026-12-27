@@ -15,7 +15,7 @@ export function PickRow({
   label: string;
   detail?: string;
   value: string;
-  icon: ComponentProps<typeof MenuRow>["icon"];
+  icon?: ComponentProps<typeof MenuRow>["icon"];
   saving: boolean;
   options: { id: string; title: string; selected: boolean }[];
   onSelect: (id: string) => void;

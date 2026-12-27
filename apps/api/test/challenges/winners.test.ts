@@ -3,7 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { createEntrant, createOwnedChallenge, createSponsor, groupOf } from "./fixtures.js";
+import { createEnterpriseOf, createEntrant, createOwnedChallenge, groupOf } from "./fixtures.js";
 
 /** H46 */
 
@@ -12,10 +12,10 @@ const getApp = useTestApp();
 /** Same enterprise, so the two challenges may share a queue group. */
 async function createSiblingChallenges(ownerUserId: number): Promise<[number, number]> {
   const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title)
+    `INSERT INTO challenges (enterprise_id, title)
      VALUES ($1, 'Sibling A'), ($1, 'Sibling B')
      RETURNING id`,
-    [await createSponsor(ownerUserId)],
+    [await createEnterpriseOf(ownerUserId)],
   );
   return [rows[0].id, rows[1].id];
 }
@@ -103,13 +103,13 @@ describe("challenge winners (H46)", () => {
     const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
       `ent-${crypto.randomUUID()}`,
     ]);
-    const sponsor = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprise.rows[0].id, owner],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise.rows[0].id,
+      owner,
+    ]);
     const challenge = await pool.query(
-      `INSERT INTO challenges (author, title) VALUES ($1, 'Native Challenge') RETURNING id`,
-      [sponsor.rows[0].id],
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Native Challenge') RETURNING id`,
+      [enterprise.rows[0].id],
     );
     const challengeId = challenge.rows[0].id;
     const repo = await pool.query(`INSERT INTO repos (name) VALUES ('Native Team') RETURNING id`);
