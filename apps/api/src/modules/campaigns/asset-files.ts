@@ -1,4 +1,4 @@
-import { createHash, type Hash } from "node:crypto";
+import { createHash, type Hash, randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import type { MultipartFile } from "@fastify/multipart";
 import { CAMPAIGN_VIDEO_MAX_MB, type CampaignAsset } from "@hackos/shared/campaigns";
@@ -39,6 +39,8 @@ export type FileFacts = Pick<
 /** A file received and checked. No object exists until `staged.publish`. */
 export interface ReceivedFile {
   facts: FileFacts;
+  /** What the addresses of a request and its retries share. */
+  retryPrefix: string;
   storageKey: string;
   staged: StagedObject;
 }
@@ -168,7 +170,9 @@ function typeOf(head: Buffer): FileType {
   };
 }
 
-async function receive(file: MultipartFile, storageKey: string): Promise<ReceivedFile> {
+async function receive(file: MultipartFile, retryPrefix: string): Promise<ReceivedFile> {
+  // A retry beside its first request must not complete or discard the same object.
+  const storageKey = `${retryPrefix}${randomUUID()}`;
   const rest = readingFrom(file);
   const head = await takeHead(rest);
   const { kind, mimeType, extension, maxBytes, receive: receiveContents } = typeOf(head);
@@ -178,6 +182,7 @@ async function receive(file: MultipartFile, storageKey: string): Promise<Receive
   );
   const stem = safeFileStem(file.filename ?? "", /\.[a-z][a-z0-9]{0,4}$/i) || kind;
   return {
+    retryPrefix,
     storageKey,
     staged,
     facts: {
@@ -202,7 +207,7 @@ export async function receiveCampaignFile(
   });
   if (!file) throw new BadRequestError("No file uploaded");
   try {
-    return await receive(file, `${campaignFilesPrefix(campaignId)}${uploadOperation(req)}`);
+    return await receive(file, `${campaignFilesPrefix(campaignId)}${uploadOperation(req)}/`);
   } catch (err) {
     // A browser reads the answer only after sending the whole file, so the rest is thrown away.
     req.raw.unpipe();
