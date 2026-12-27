@@ -9,7 +9,7 @@ import { surfaceVariants } from "@/components/ui/surface";
 import { formatClipLength, formatFileSize } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { AssetPreview } from "./asset-preview";
+import { AssetPreview, RetryPreview, useAssetPreview } from "./asset-preview";
 
 export function AssetTile({
   asset,
@@ -26,6 +26,7 @@ export function AssetTile({
 }) {
   const { t, language } = useLocale();
   const { fileName: name, madeFrom } = asset;
+  const preview = useAssetPreview(asset);
   return (
     <li className="group/row min-w-0 space-y-2">
       <div className="relative">
@@ -38,8 +39,13 @@ export function AssetTile({
             "block aspect-square w-full overflow-hidden bg-muted data-selected:border-primary data-selected:ring-1 data-selected:ring-primary",
           )}
         >
-          <AssetPreview asset={asset} />
+          <AssetPreview asset={asset} preview={preview} />
         </PlainButton>
+        <RetryPreview
+          asset={asset}
+          preview={preview}
+          className="absolute bottom-2 left-1/2 -translate-x-1/2"
+        />
         <span className="absolute top-2 left-2 grid size-8 place-items-center rounded-control bg-background/90">
           <Checkbox
             aria-label={t("campaignFileSelect", { name })}

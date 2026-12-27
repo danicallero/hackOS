@@ -10,6 +10,7 @@ import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inlin
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorText } from "@/lib/api-error-text";
 import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
 import { campaignName } from "@/lib/campaigns";
@@ -21,6 +22,7 @@ import { DeliveryList } from "./delivery-list";
 export function DeliveriesSection({ campaign }: { campaign: Campaign }) {
   const { t } = useLocale();
   const router = useRouter();
+  const mounted = useMounted();
   const nameId = useId();
   const canChange = useCan(CAPABILITIES.CAMPAIGNS_WRITE) && campaign.status === "active";
   const [naming, setNaming] = useState(false);
@@ -29,6 +31,7 @@ export function DeliveriesSection({ campaign }: { campaign: Campaign }) {
     try {
       const delivery = await deliveriesApi.createEmail(campaign.id, campaignName(name ?? ""));
       storeDelivery(delivery);
+      if (!mounted.current) return true;
       // The name is saved: its editor must be gone, or leaving would ask about unsaved changes.
       flushSync(() => setNaming(false));
       router.push(`/campaigns/${campaign.id}/deliveries/${delivery.id}`);

@@ -33,7 +33,9 @@ vi.mock("@/lib/session", () => ({
   useCan: (capability: string) => view.caps.has(capability),
   useMe: () => ({ email: "alba@example.com" }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND } = CAPABILITIES;
@@ -307,6 +309,28 @@ describe("sending an email (#1420)", () => {
     expect(posts("/send").at(-1)?.[1]).toEqual({ revision: 4, recipients: 122 });
   });
 
+  it("never offers the old number again when it changes on another page", async () => {
+    await openReview();
+    await press("next");
+    answerPost = () => {
+      stored.recipients = recipients(122);
+      throw refusal("campaign_send_recipients_changed");
+    };
+    let answerPages = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      answerPages = resolve;
+    });
+    get.mockImplementation((async (path: string) => {
+      if (path.endsWith("/recipients")) await waiting;
+      return answer(path);
+    }) as typeof api.get);
+    await press("campaignSendTo 121");
+    noButton("campaignSendTo 121");
+    await act(async () => answerPages());
+    button("campaignSendTo 122");
+    expect(get.mock.calls.at(-1)?.[1]).toMatchObject({ query: { offset: 0 } });
+  });
+
   it("cannot be sent to nobody", async () => {
     stored.recipients = recipients(0);
     await openReview();
@@ -383,6 +407,34 @@ describe("a send under way (#1420)", () => {
     await press("campaignSendStop");
     expect(posts("/send/stop")).toHaveLength(1);
     shows("campaignSendStop_requested");
+  });
+
+  it("does not say it was stopped when the last message had already gone out", async () => {
+    stored.delivery = underWay();
+    await open();
+    await press("campaignSendStop");
+    answerPost = () => sendOf({ status: "finished", waiting: 0, accepted: 121 });
+    await press("campaignSendStop");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.info).mock.calls[0]?.[0]).toBe("campaignSendHadFinished");
+    expect(row("campaignSendAccepted")).toBe("121");
+  });
+
+  it.each([
+    "campaign_audience_group_unavailable",
+    "campaign_audience_application_forbidden",
+  ])("keeps the text in the copy when its audience is refused: %s", async (reason) => {
+    stored.delivery = underWay();
+    await open();
+    answerPost = () => delivery({}, { id: 9, revision: 1, audience: null });
+    patch
+      .mockRejectedValueOnce(refusal(reason))
+      .mockResolvedValue(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    expect(lastChanges()).toEqual({ basedOn: 1, email: { en: text() } });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning).mock.calls[0]?.[0]).toBe("campaignEmailCreatedWithoutAudience");
+    expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/9");
   });
 
   it("takes its content to another email, with its audience", async () => {

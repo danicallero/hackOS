@@ -17,6 +17,7 @@ import { EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
 import type { Language } from "@hackos/shared/locale";
 import { api } from "@/lib/api";
 import { audienceFits, sameAudience } from "@/lib/campaign-audience";
+import { showsImage } from "@/lib/campaign-email-body";
 import { LANGS } from "@/lib/i18n";
 import { expireServerStatePrefix, type ServerStateKey, writeServerState } from "@/lib/server-state";
 
@@ -70,8 +71,11 @@ export const deliveriesApi = {
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, name }),
   save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, ...changes }),
-  approve: (delivery: DeliveryId, revision: number) =>
-    api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, { revision }),
+  approve: (delivery: DeliveryId, revision: number, confirmUnpublishedResult = false) =>
+    api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, {
+      revision,
+      ...(confirmUnpublishedResult && { confirmUnpublishedResult }),
+    }),
   withdraw: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/withdraw-approval`),
   cancel: (delivery: DeliveryId) =>
@@ -122,9 +126,33 @@ export interface EmailChanges {
 }
 
 /**
- * Only what the person changed since `from`, so saving over someone else's edit replaces nothing
- * but the languages both wrote, or the audience if both chose it.
+ * What the person changed since `from`, on top of `latest`: nothing of someone else's goes but the
+ * languages both wrote, or the audience if both chose it. A file that one of them removed stays
+ * while a language shows it.
  */
+export function rebaseDraft(
+  from: EmailDraftContent,
+  to: EmailDraftContent,
+  latest: EmailDraftContent,
+): EmailDraftContent {
+  const email: CampaignEmail = Object.fromEntries(
+    LANGS.map((language) => [
+      language,
+      (sameEmail(from.email[language], to.email[language]) ? latest : to).email[language],
+    ]),
+  );
+  const has = (files: readonly CampaignAsset[], id: number) => files.some((file) => file.id === id);
+  const added = to.files.filter(({ id }) => !has(latest.files, id));
+  const files = [...latest.files, ...added].filter(
+    ({ id }) =>
+      !has(from.files, id) ||
+      (has(to.files, id) && has(latest.files, id)) ||
+      LANGS.some((language) => showsImage(email[language]?.body ?? "", id)),
+  );
+  const { audience } = sameAudience(from.audience, to.audience) ? latest : to;
+  return { email, files, audience };
+}
+
 export function emailChanges(from: EmailDraftContent, to: EmailDraftContent): EmailChanges {
   const languages = LANGS.filter(
     (language) => !sameEmail(from.email[language], to.email[language]),
@@ -155,6 +183,7 @@ const FIELD_OF: Partial<Record<CampaignDeliveryProblem["reason"], EmailField>> =
   body_missing: "body",
   body_invalid: "body",
   image_not_attached: "body",
+  image_without_alt: "body",
 };
 
 /** `problems` are about what is saved: one goes away as soon as its field is written again. */

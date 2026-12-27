@@ -2,6 +2,7 @@
 
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
+import { AlertModal } from "@/components/common/alert-modal";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import type { EmailActions } from "./use-email-actions";
@@ -9,7 +10,10 @@ import type { EmailDraft } from "./use-email-draft";
 
 function blockedKey(delivery: CampaignDeliveryDetail, draft: EmailDraft) {
   if (draft.dirty) return "campaignEmailApproveSaveFirst";
-  const reasons = delivery.problems.map(({ reason }) => reason);
+  const reasons = delivery.problems
+    .map(({ reason }) => reason)
+    // The approver can accept it, and the API asks for that.
+    .filter((reason) => reason !== "result_not_public");
   if (reasons.includes("empty")) return "campaignDeliveryProblem_empty";
   if (reasons.length === 1 && reasons[0] === "audience_missing") {
     return "campaignDeliveryProblem_audience_missing";
@@ -41,6 +45,17 @@ export function EmailApproval({
         <SealCheckIcon aria-hidden="true" />
         {t("campaignEmailApprove")}
       </Button>
+      <AlertModal
+        open={actions.confirmingResult}
+        onOpenChange={(open) => !open && actions.stopConfirming()}
+        title={t("campaignEmailApproveResultTitle")}
+        description={t("campaignEmailApproveResultDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("campaignEmailApprove")}
+        warning
+        pending={actions.pending === "approve"}
+        onConfirm={() => void actions.approve(true)}
+      />
     </div>
   );
 }

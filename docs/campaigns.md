@@ -234,7 +234,7 @@ queued or running --cancel, archive, closed edition--> canceled
 Every language, format and output of the request is checked together, and nothing is
 queued unless all of it can be made. `campaign_render_invalid` lists each problem with its
 language, its part (`language`, `field` or `image`), its name and its reason: `missing`,
-`unknown`, `too_long`, `not_allowed`, `not_found`, `not_image`, `not_uploaded` (a rendered
+`unknown`, `too_long`, `not_allowed`, `not_number`, `not_found`, `not_image`, `not_uploaded` (a rendered
 file cannot be the image of another piece), `too_many_pixels` or `not_public`.
 
 What each template takes comes from `packages/shared/src/campaign-templates.ts`, which the
@@ -997,10 +997,12 @@ preview and its details: for a generated one, the piece, version, language and f
   a few MB at most. The panel plays the video by ranges. Making small versions on upload
   is the next step if campaigns grow to hundreds of large images.
 - **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
-  again and shows the reason, for example `campaign_result_not_public`.
+  again and shows the reason, for example `campaign_name_not_public`. A temporary failure
+  offers Retry.
 - **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
-  are checked before sending. They continue while the person changes view and stop, after a
-  warning, when they leave the campaign.
+  are checked before sending. Canceling one reads the list again, because it can be stored already.
+- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
+  the person changes view and stop, after a warning, when they leave the campaign.
 - **Selection** lasts across pages. One file is downloaded as it is, several as
   a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
   refusal can name the files at fault.
@@ -1020,9 +1022,13 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
   nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
   on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
   after a `campaign_template_changed`, to save with the new template version.
+- **Removing a language** happens at once, with Undo. The Undo goes away when the language is
+  added again or the form starts from another version.
 - **History** only reads. Starting from an old version loads it in the form, unsaved.
 - **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
   through the API and shown from memory, because `<img>` cannot send the viewed edition.
+  An upload is canceled when another image is chosen, its language is removed or the form
+  starts from another version, so it never replaces a later choice.
 - **Files** follow `campaign.render.changed` and are read again after a reconnection. They
   are made from the saved version, so unsaved changes have to be saved first. Asking and
   canceling need `campaigns:render`; downloading only needs `campaigns:read`.
@@ -1032,7 +1038,9 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
 `/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
 share and the preview. A social delivery only shows its files there. Under it goes who
 receives it. Saves send only the languages the person changed, and the audience if they changed
-it, so saving over someone else's edit keeps what only the other person wrote.
+it, so saving over someone else's edit keeps what only the other person wrote. Of the images, it
+only adds and removes the ones that person did (`rebaseDraft`), and one that a language still
+shows stays.
 
 - **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
   approval or the name changed just asks to save again. A canceled email cannot be saved, so
@@ -1042,7 +1050,11 @@ it, so saving over someone else's edit keeps what only the other person wrote.
 - **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
   its description, writes the `asset:<id>` and attaches the file. One that a language shows cannot be
   removed.
+- **Removing a language**, here and in a piece, can be undone from its toast, until the text starts
+  again or the editor is left.
 - **Problems** appear in their language, beside their field, until that field is written again.
+  `result_not_public` does not stop the approval: the API answers `campaign_result_not_public` and
+  the editor asks before approving it anyway (H60).
 - **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
   session and links that go nowhere. It follows the text after a 2.5 second pause, under the
   API's 30 a minute. The frame cannot read the images of a draft nor the event's font, so the
@@ -1061,7 +1073,8 @@ it, so saving over someone else's edit keeps what only the other person wrote.
   it. The button says the exact number, and that number is what it sends as `recipients`. If the API
   answers that it changed, the list is read again and the person confirms the new one.
 - **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
-  waits. Sending the same thing again starts from a copy, which keeps the audience.
+  waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
+  longer accepts that audience, the copy keeps the text and says that it has no recipients.
 - **Schedule** asks for the day and time on the event's clock and confirms the number in the same way.
   Until its time the email only reads, the page and the list say when it goes out, and whoever has
   `campaigns:send` can change the time or cancel the schedule. When the time comes the page reads the
