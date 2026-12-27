@@ -1040,7 +1040,7 @@ async function loadRoomTrack(
 ) {
   const [roomState, settingsRes, primaryRes] = await Promise.all([
     pool.query(`SELECT 1 FROM rooms WHERE id = $1`, [roomId]),
-    pool.query(`SELECT * FROM queue_settings WHERE id = 1`),
+    pool.query(`SELECT * FROM queue_settings WHERE event_key = current_edition()`),
     // H29, H46
     pool.query<{ queue_group_id: number }>(
       `SELECT rm.queue_group_id

@@ -464,7 +464,8 @@ Table certificate_approvals {
 
 Table certificate_settings {
   award_hours "numeric(5,2)" [note: '#1083 optional configured certificate/university award; NULL uses confirmed attendance. Individual approvals win.']
-  id integer [pk, not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   issuer_name text [not null, default: `'Asociación Universitaria Grupo de Programadores e Usuarios de Linux (GPUL)'::text`]
   issuer_tax_id text [default: `'G15659220'::text`]
   min_hours "numeric(5,2)"
@@ -660,6 +661,7 @@ Table editions {
   created_at "timestamp with time zone" [not null, default: `now()`]
   ends_at "timestamp with time zone"
   event_key text [pk, not null]
+  google_class_per_edition boolean [not null, default: `true`, note: 'H28: false keeps this edition on the un-suffixed GOOGLE_WALLET_EVENT_TICKET_CLASS_ID and legacy generic class IDs; true derives edition-specific class IDs using event_key.']
   hacking_ends_at "timestamp with time zone"
   hacking_starts_at "timestamp with time zone"
   helpdesk_event_access_only boolean [not null, default: `true`]
@@ -1113,7 +1115,8 @@ Table live_activity_settings {
   accreditation_tail_minutes integer
   deadline_closing_minutes integer
   deadline_lead_minutes integer
-  id integer [pk, not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   lead_minutes integer
   max_concurrent integer [not null, default: `2`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1165,7 +1168,8 @@ Table mentor_profiles {
 }
 
 Table notification_automation_settings {
-  id integer [pk, not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   schedule_reminder_lead_minutes integer
   schedule_reminders_enabled boolean [not null, default: `true`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1335,8 +1339,9 @@ Table queue_history {
 
 Table queue_settings {
   called_too_long_threshold_minutes integer [not null, default: `10`]
+  event_key text [pk, not null, default: `current_edition()`]
   handoff_buffer_minutes integer [not null, default: `5`]
-  id integer [pk, not null]
+  id integer [unique]
   pre_call_notification_eta_minutes integer [not null, default: `10`]
   schedule_end_at "timestamp with time zone"
   schedule_start_at "timestamp with time zone"
@@ -1585,7 +1590,8 @@ Table sponsor_activity_versions {
 }
 
 Table sponsor_faq {
-  id integer [pk, not null]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   items jsonb [not null, default: `'[]'::jsonb`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
@@ -1965,10 +1971,11 @@ Table wallet_settings {
   apple_options jsonb
   artwork jsonb [not null, default: `'{}'::jsonb`]
   background_color text
+  event_key text [pk, not null, default: `current_edition()`]
   foreground_color text
   google_class_options jsonb
   google_object_options jsonb
-  id integer [pk, not null, default: `1`]
+  id integer [unique]
   label_color text
   schedule_url text
   show_directions boolean
@@ -2043,6 +2050,7 @@ Ref: badge_id_history.user_id > users.id
 Ref: certificate_approvals.approved_by > users.id
 Ref: certificate_approvals.event_key > editions.event_key
 Ref: certificate_approvals.user_id > users.id
+Ref: certificate_settings.event_key > editions.event_key
 Ref: certificate_types.demo_challenge_id > challenges.id
 Ref: challenge_versions.challenge_id > challenges.id
 Ref: challenge_versions.editor_id > users.id
@@ -2120,12 +2128,14 @@ Ref: live_activity_kind_orders.user_id > users.id
 Ref: live_activity_kind_roles.kind > live_activity_kind_settings.kind
 Ref: live_activity_kind_roles.role_id > roles.id
 Ref: live_activity_sessions.device_id > live_activity_devices.id
+Ref: live_activity_settings.event_key > editions.event_key
 Ref: meal_scan_batch_items.activity_id > activities.id
 Ref: meal_scan_batch_items.batch_id > meal_scan_batches.id
 Ref: meal_scan_batches.activity_id > activities.id
 Ref: meal_scan_batches.submitted_by > users.id
 Ref: mentor_profiles.event_key > editions.event_key
 Ref: mentor_profiles.user_id > users.id
+Ref: notification_automation_settings.event_key > editions.event_key
 Ref: notification_outbox.user_id > users.id
 Ref: notification_preferences.user_id > users.id
 Ref: onboarding_step_states.event_key > editions.event_key
@@ -2151,6 +2161,7 @@ Ref: queue_groups.enterprise_id > enterprises.id
 Ref: queue_groups.event_key > editions.event_key
 Ref: queue_history.actor_id > users.id
 Ref: queue_history.queue_entry_id > queue_entries.id
+Ref: queue_settings.event_key > editions.event_key
 Ref: repos.created_by > users.id
 Ref: repos.event_key > editions.event_key
 Ref: review_fixture_accounts.user_id > users.id
@@ -2189,6 +2200,7 @@ Ref: sponsor_activities.event_key > editions.event_key
 Ref: sponsor_activities.schedule_id > schedule.id
 Ref: sponsor_activity_versions.activity_id > sponsor_activities.id
 Ref: sponsor_activity_versions.editor_id > users.id
+Ref: sponsor_faq.event_key > editions.event_key
 Ref: sponsor_merch.enterprise_id > enterprises.id
 Ref: sponsor_merch.event_key > editions.event_key
 Ref: sponsor_merch_versions.editor_id > users.id
@@ -2219,6 +2231,7 @@ Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id
+Ref: user_role_removals.event_key > editions.event_key
 Ref: user_role_removals.removed_by > users.id
 Ref: user_role_removals.role_id > roles.id
 Ref: user_role_removals.user_id > users.id
@@ -2234,3 +2247,4 @@ Ref: wallet_operations.actor_id > users.id
 Ref: wallet_pass_devices.pass_id > wallet_passes.id
 Ref: wallet_passes.event_key > editions.event_key
 Ref: wallet_passes.user_id > users.id
+Ref: wallet_settings.event_key > editions.event_key

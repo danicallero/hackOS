@@ -122,7 +122,9 @@ function challengeReadModel(row: Record<string, unknown>) {
 
 /** The scheduled start does not lock the panel. */
 export async function judgingStartsAt(): Promise<Date | null> {
-  const { rows } = await pool.query(`SELECT schedule_start_at FROM queue_settings WHERE id = 1`);
+  const { rows } = await pool.query(
+    `SELECT schedule_start_at FROM queue_settings WHERE event_key = current_edition()`,
+  );
   const raw = rows[0]?.schedule_start_at;
   return raw ? new Date(raw) : null;
 }

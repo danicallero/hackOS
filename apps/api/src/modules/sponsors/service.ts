@@ -715,9 +715,11 @@ export async function revealDueEnterprises(client: Queryable = pool): Promise<nu
   return rows.map((r: { id: number }) => Number(r.id));
 }
 
-/** H58: singleton row. */
+/** H58: one row per edition. */
 export async function getSponsorFaq(): Promise<{ items: FaqItem[] }> {
-  const { rows } = await pool.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
+  const { rows } = await pool.query(
+    `SELECT items FROM sponsor_faq WHERE event_key = current_edition()`,
+  );
   return { items: rows[0]?.items ?? [] };
 }
 
@@ -727,8 +729,8 @@ export async function updateSponsorFaq(
 ): Promise<{ items: FaqItem[] }> {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO sponsor_faq (id, items) VALUES (1, $1::jsonb)
-       ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items
+      `INSERT INTO sponsor_faq (event_key, items) VALUES (current_edition(), $1::jsonb)
+       ON CONFLICT (event_key) DO UPDATE SET items = EXCLUDED.items
        RETURNING items`,
       [JSON.stringify(items)],
     );
@@ -788,21 +790,22 @@ export const enterpriseTexts: LocalizedContentSource = {
 export const sponsorFaqTexts: LocalizedContentSource = {
   type: "sponsor_faq",
   async list(db) {
-    const { rows } = await db.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
+    const { rows } = await db.query(
+      `SELECT items FROM sponsor_faq WHERE event_key = current_edition()`,
+    );
     return rows.map((row) => ({ id: "1", label: "", content: { items: row.items } }));
   },
-  async edit(actorId, id, change) {
+  async edit(actorId, _id, change) {
     await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `SELECT items FROM sponsor_faq WHERE id = $1 FOR UPDATE`,
-        [id],
+        `SELECT items FROM sponsor_faq WHERE event_key = current_edition() FOR UPDATE`,
       );
       if (!rows[0]) throw new NotFoundError("Sponsor FAQ not found");
       const next = change({ items: rows[0].items });
-      await client.query(`UPDATE sponsor_faq SET items = $2::jsonb WHERE id = $1`, [
-        id,
-        JSON.stringify(next.items),
-      ]);
+      await client.query(
+        `UPDATE sponsor_faq SET items = $1::jsonb WHERE event_key = current_edition()`,
+        [JSON.stringify(next.items)],
+      );
       await audit(client, {
         actorId,
         entityType: "sponsor_faq",

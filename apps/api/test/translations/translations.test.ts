@@ -352,9 +352,10 @@ describe("every kind of content survives a review", () => {
       `INSERT INTO sponsor_activities (enterprise_id, title, primary_language) VALUES ($1, 'Texto', 'es')`,
       [company[0].id],
     );
-    await pool.query(`INSERT INTO sponsor_faq (id, items) VALUES (1, $1::jsonb)`, [
-      JSON.stringify([{ kind: "qa", heading: es, body: es }]),
-    ]);
+    await pool.query(
+      `UPDATE sponsor_faq SET items = $1::jsonb WHERE event_key = current_edition()`,
+      [JSON.stringify([{ kind: "qa", heading: es, body: es }])],
+    );
     await pool.query(
       `INSERT INTO sponsor_page_instructions (page_key, body) VALUES ('merch', $1)`,
       [es],

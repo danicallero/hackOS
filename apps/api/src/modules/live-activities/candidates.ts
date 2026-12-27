@@ -171,7 +171,7 @@ export async function loadLiveActivityContext(
   db: Queryable = pool,
 ): Promise<LiveActivityContext> {
   const { rows: settingsRows } = await db.query<{ max_concurrent: number }>(
-    `SELECT max_concurrent FROM live_activity_settings WHERE id = 1`,
+    `SELECT max_concurrent FROM live_activity_settings WHERE event_key = current_edition()`,
   );
   const priority = await readKindPriority(db);
   const users = await readUserFacts(db, userIds);
