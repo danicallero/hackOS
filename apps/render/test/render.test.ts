@@ -3,6 +3,8 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
+import { findWorkspaceRoot } from "../src/brand/library.js";
 import type { EngineJob, RenderEngine } from "../src/engine.js";
 import { RenderRequestError, renderCampaign } from "../src/render.js";
 
@@ -19,6 +21,11 @@ class RecordingEngine implements RenderEngine {
     await writeFile(job.outPath, html);
   }
 }
+
+const brand = {
+  brand: HACKUDC_2027,
+  brandRoots: { repo: findWorkspaceRoot(process.cwd()), brandDir: null },
+};
 
 describe("renderCampaign", () => {
   let dir: string;
@@ -39,7 +46,7 @@ describe("renderCampaign", () => {
 
   it("renders the template at the format size and reports how to reproduce it", async () => {
     const outPath = join(dir, "out", "story.png");
-    const result = await renderCampaign(request, { engine, outPath, timeoutMs: 1000 });
+    const result = await renderCampaign(request, { ...brand, engine, outPath, timeoutMs: 1000 });
 
     const [{ job, html }] = engine.jobs as [{ job: EngineJob; html: string }];
     expect(job).toMatchObject({ output: "png", outPath, stillAtSeconds: 2 });
@@ -53,6 +60,8 @@ describe("renderCampaign", () => {
     expect(result).toEqual({
       request,
       template: { id: "sample", version: 1 },
+      brand: "hackudc-2027",
+      assets: [],
       engine: { name: "recording", version: "1.2.3" },
       width: 1080,
       height: 1920,
@@ -68,7 +77,7 @@ describe("renderCampaign", () => {
     const outPath = join(dir, "screen.mp4");
     const result = await renderCampaign(
       { ...request, format: "screen", output: "mp4" },
-      { engine, outPath, timeoutMs: 1000 },
+      { ...brand, engine, outPath, timeoutMs: 1000 },
     );
     expect(result).toMatchObject({ width: 1920, height: 1080, durationSeconds: 4 });
   });
@@ -81,7 +90,7 @@ describe("renderCampaign", () => {
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(
       { ...request, ...change },
-      { engine, outPath: join(dir, "x.png"), timeoutMs: 1000 },
+      { ...brand, engine, outPath: join(dir, "x.png"), timeoutMs: 1000 },
     );
     await expect(attempt).rejects.toThrow(RenderRequestError);
     await expect(attempt).rejects.toThrow(message);
@@ -90,6 +99,7 @@ describe("renderCampaign", () => {
 
   it("refuses an output path whose extension does not match the output", async () => {
     const attempt = renderCampaign(request, {
+      ...brand,
       engine,
       outPath: join(dir, "story.mp4"),
       timeoutMs: 1000,
@@ -102,6 +112,7 @@ describe("renderCampaign", () => {
       throw new Error("Chrome crashed");
     };
     const attempt = renderCampaign(request, {
+      ...brand,
       engine,
       outPath: join(dir, "story.png"),
       timeoutMs: 1000,

@@ -7,6 +7,7 @@ import {
   type CampaignRenderResult,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
+import { type BrandLibrary, type BrandRoots, BrandStage } from "./brand/library.js";
 import type { RenderEngine } from "./engine.js";
 import { TEMPLATES } from "./templates/index.js";
 import type { CampaignTemplate } from "./templates/template.js";
@@ -16,13 +17,15 @@ export class RenderRequestError extends Error {}
 
 export interface RenderOptions {
   engine: RenderEngine;
+  brand: BrandLibrary;
+  brandRoots: BrandRoots;
   outPath: string;
   timeoutMs: number;
 }
 
 export async function renderCampaign(
   input: unknown,
-  { engine, outPath, timeoutMs }: RenderOptions,
+  { engine, brand, brandRoots, outPath, timeoutMs }: RenderOptions,
 ): Promise<CampaignRenderResult> {
   const parsed = campaignRenderRequestSchema.safeParse(input);
   if (!parsed.success) throw new RenderRequestError(parsed.error.message);
@@ -36,18 +39,22 @@ export async function renderCampaign(
   }
 
   const format = CAMPAIGN_FORMATS[request.format];
+  const stage = new BrandStage(brand, brandRoots);
   const html = template.compose({
     formatId: request.format,
     format,
     locale: request.locale,
     fields: request.fields,
+    brand: stage,
   });
   await mkdir(dirname(target), { recursive: true });
   // Next to the output, not in the system temp folder: renders write hundreds of MB of
   // frames and the hosts keep /tmp small.
   const projectDir = await mkdtemp(join(dirname(target), ".render-"));
+  let assets: CampaignRenderResult["assets"];
   try {
     await writeFile(join(projectDir, "index.html"), html);
+    assets = await stage.copyTo(projectDir);
     await engine.render(
       {
         projectDir,
@@ -64,6 +71,8 @@ export async function renderCampaign(
   return {
     request,
     template: { id: template.id, version: template.version },
+    brand: brand.id,
+    assets,
     engine: { name: engine.name, version: engine.version },
     width: format.width,
     height: format.height,

@@ -70,10 +70,15 @@ export const campaignRenderRequestSchema = z.object({
 
 export type CampaignRenderRequest = z.infer<typeof campaignRenderRequestSchema>;
 
-/** Everything needed to reproduce a result: the request plus template and engine versions. */
+/**
+ * Everything needed to reproduce a result: the request, template and engine versions, and
+ * the hash of every brand file the composition used.
+ */
 export interface CampaignRenderResult {
   request: CampaignRenderRequest;
   template: { id: string; version: number };
+  brand: string;
+  assets: { source: string; sha256: string }[];
   engine: { name: string; version: string };
   width: number;
   height: number;

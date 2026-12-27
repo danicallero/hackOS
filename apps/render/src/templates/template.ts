@@ -1,17 +1,20 @@
 import type { CampaignFormat, CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
+import type { BrandStage } from "../brand/library.js";
 
 export interface TemplateInput {
   formatId: CampaignFormatId;
   format: CampaignFormat;
   locale: Language;
   fields: Record<string, string>;
+  /** Brand files go through it, so the composition only links copies inside its folder. */
+  brand: BrandStage;
 }
 
 /**
  * A template returns the whole composition as one HTML string: fonts and images come
- * inline or from the registry, never from a path next to the compiled file, so the
- * same code works from `tsx`, a bundle or a container (#1258, #1561).
+ * from the brand library, never from a path next to the compiled file, so the same code
+ * works from `tsx`, a bundle or a container (#1258, #1561).
  */
 export interface CampaignTemplate {
   id: string;
