@@ -173,8 +173,9 @@ starting its new replica before draining the old one.
   bucket idempotently and sets prefix policy: **`enterprises/` is anonymously
   readable** (sponsor logos, H44), **`uploads/` is private** (application files,
   H12, served only through the API's owner-or-staff proxied-download route), and
-  so is **`profiles/`** (account photos and directory CVs, #934/#935, streamed
-  only through the API's access-checked photo and CV routes).
+  so are **`profiles/`** (account photos and directory CVs, #934/#935, streamed
+  only through the API's access-checked photo and CV routes) and
+  **`campaigns/`** (campaign images and videos, #1420).
 - **Network:** private Compose network plus the published host S3 API port
   (`S3_PUBLISH_PORT` → `minio:9000`). When the optional shared ingress network
   is enabled for a host-level tunnel, MinIO joins that network as well; the

@@ -106,7 +106,9 @@ Merchandising changes use the localized merchandising and instructions subjects.
 Campaign changes (`campaign`, #1420) keep the status and the names of the changed
 fields. The name and objective are never stored: they can announce something that
 is not public yet. Piece changes (`campaign_piece`) keep the campaign, the status
-and the version numbers; the content stays in the version history.
+and the version numbers; the content stays in the version history. File changes
+(`campaign_asset`) keep the campaign, the status, the kind and the size, never the
+file name.
 
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.
