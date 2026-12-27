@@ -111,6 +111,9 @@ export const pointer = {
   focusRingOffset: 2,
 } as const;
 
+/** The disclosure chevron of a row, whichever way it points. */
+export const CHEVRON_SIZE = 13;
+
 /** Apple HIG minimum touch target. */
 export const MIN_TARGET = 44;
 

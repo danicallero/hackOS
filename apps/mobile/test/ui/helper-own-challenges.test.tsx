@@ -39,9 +39,6 @@ jest.mock("@/components/help-desk/availability-timeline", () => ({
 }));
 jest.mock("@/components/help-desk/primitives", () => ({ TopicField: () => null }));
 jest.mock("@/components/app-text", () => ({ AppText: () => null }));
-jest.mock("@/components/project-ui", () => ({
-  NavRow: ({ title }: { title: string }) => <MockPressable accessibilityLabel={title} />,
-}));
 jest.mock("@/components/app-menu", () => ({
   MenuView: ({
     actions,
@@ -67,6 +64,7 @@ jest.mock("@/components/app-menu", () => ({
 }));
 jest.mock("@/components/native-ui", () => ({
   FloatingGlassButton: () => null,
+  InfoRow: ({ label }: { label: string }) => <MockPressable accessibilityLabel={label} />,
   MenuRow: ({
     accessibilityLabel,
     value,

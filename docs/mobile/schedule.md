@@ -137,7 +137,7 @@ Schedule managers also see how many said yes when the activity asks an
 RSVP (`GET /api/schedule/:id/rsvp`). The attendance switch stays disabled until those settings load.
 
 The schedule detail lists Speakers
-(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
+(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the person's mascot, as for the company's Representatives) as rows
 after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several get their own
 Companies list (logo, name; opens `companies/[id]`), from the item's optional
 `speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile

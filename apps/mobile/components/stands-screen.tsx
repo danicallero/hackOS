@@ -1,18 +1,15 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, useColorScheme, useWindowDimensions, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { Logo } from "@/components/company-logo";
+import { IconButton } from "@/components/glass-icon-button";
+import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
-import {
-  StandLinkResult,
-  StandLogo,
-  StandNfcModal,
-  useStandTagLink,
-} from "@/components/stand-tag-link";
+import { StandLinkResult, StandNfcModal, useStandTagLink } from "@/components/stand-tag-link";
 import { SymbolView } from "@/components/symbol";
 import { TitledPage } from "@/components/titled-page";
 import { apiFetch } from "@/lib/api";
@@ -24,9 +21,7 @@ import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { type } from "@/theme/tokens";
-
-const LOGO_SIZE = 40;
+import { CHEVRON_SIZE, space, type } from "@/theme/tokens";
 
 /** #935, R008: `sponsors:manage` only, like the web Company tags page. */
 export function StandsScreen() {
@@ -100,7 +95,11 @@ export function StandsScreen() {
       {nfcStatus === "unsupported" ? (
         <Text
           selectable
-          style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize, lineHeight: 20 }}
+          style={{
+            color: colors.secondaryLabel,
+            fontSize: type.subhead.fontSize,
+            lineHeight: type.subhead.lineHeight,
+          }}
         >
           {t("standsNfcUnavailable")}
         </Text>
@@ -110,30 +109,14 @@ export function StandsScreen() {
         <StandLinkResult
           outcome={outcome}
           action={
-            <PressableFeedback
-              accessibilityRole="button"
+            <ActionButton
+              size="compact"
+              label={t("standsLinkAnother")}
               accessibilityLabel={t("standsLinkNfcFor", { name: outcome.stand.name })}
               disabled={!nfcSupported || active !== null}
               onPress={() => void link(outcome.stand)}
-              style={{
-                alignItems: "center",
-                alignSelf: "flex-start",
-                flexDirection: "row",
-                gap: 6,
-                marginLeft: 30,
-                minHeight: 36,
-              }}
-            >
-              <Text
-                style={{
-                  color: colors.interactiveText,
-                  fontSize: type.subhead.fontSize,
-                  fontWeight: "600",
-                }}
-              >
-                {t("standsLinkAnother")}
-              </Text>
-            </PressableFeedback>
+              style={{ alignSelf: "flex-start", marginLeft: space.md }}
+            />
           }
         />
       ) : null}
@@ -153,7 +136,7 @@ export function StandsScreen() {
         <Section>
           {visible.map((stand, index) => (
             <View key={stand.enterpriseId}>
-              {index > 0 ? <Separator inset={16 + LOGO_SIZE + 12} /> : null}
+              {index > 0 ? <Separator inset={PERSON_TEXT_INSET} /> : null}
               <StandRow
                 stand={stand}
                 busy={active?.enterpriseId === stand.enterpriseId}
@@ -219,7 +202,7 @@ function StandRow({
           paddingVertical: 12,
         }}
       >
-        <StandLogo stand={stand} size={LOGO_SIZE} />
+        <Logo profile={stand} size={PERSON_PHOTO} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text
             numberOfLines={accessibilityText ? undefined : 1}
@@ -236,43 +219,15 @@ function StandRow({
           </Text>
         </View>
       </PressableFeedback>
-      <PressableFeedback
-        haptic="light"
-        accessibilityRole="button"
+      <IconButton
+        icon="wave.3.right"
         accessibilityLabel={t("standsLinkNfcFor", { name: stand.name })}
-        accessibilityState={{ disabled: disabled || busy, busy }}
-        disabled={disabled || busy}
+        accessibilityState={{ disabled: disabled || busy }}
+        tintColor={colors.interactiveText}
+        busy={busy}
+        disabled={disabled}
         onPress={onLink}
-        style={{
-          alignItems: "center",
-          height: 44,
-          justifyContent: "center",
-          width: 44,
-        }}
-      >
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.accentSurface,
-            borderRadius: 16,
-            height: 32,
-            justifyContent: "center",
-            width: 32,
-          }}
-        >
-          {busy ? (
-            <AppActivityIndicator color={colors.onAccentSurface} size="small" />
-          ) : (
-            <SymbolView
-              accessible={false}
-              name="wave.3.right"
-              size={15}
-              weight="semibold"
-              tintColor={colors.onAccentSurface}
-            />
-          )}
-        </View>
-      </PressableFeedback>
+      />
       <PressableFeedback
         feedback="none"
         {...press}
@@ -289,7 +244,7 @@ function StandRow({
         <SymbolView
           accessible={false}
           name="chevron.right"
-          size={13}
+          size={CHEVRON_SIZE}
           weight="semibold"
           tintColor={colors.tertiaryLabel}
         />

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetGround, SheetModal, useOnSheetSurface, useSheetScroll } from "@/components/app-sheet";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { InkContext, PAGE_INK, useInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent, useGlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -13,6 +14,7 @@ import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { CONTROL_INSET, colors, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
+import { useScreenGutter } from "@/theme/layout";
 import { zIndex } from "@/theme/tokens";
 
 const CONTROL_SIZE = 44;
@@ -132,6 +134,7 @@ export function SheetScaffold({
   const [dragging, setDragging] = useState(false);
   const painted = useOnSheetSurface();
   const tint = useInk().sheetTint;
+  const gutter = useScreenGutter();
   return (
     <GlassBackdrop>
       <GlassBackdropContent>
@@ -142,7 +145,7 @@ export function SheetScaffold({
           scrollEnabled={!dragging}
           contentContainerStyle={{
             gap: space.xxl,
-            padding: space.lg,
+            paddingHorizontal: gutter,
             paddingBottom: footerHeight + Math.max(space.xxxl, insets.bottom + space.lg),
             paddingTop: SHEET_BAR_HEIGHT + space.xs,
           }}
@@ -155,6 +158,8 @@ export function SheetScaffold({
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <SheetBar {...bar} />
         {footer}
+        {/* A route sheet covers the root host, so a failed action reports here. */}
+        <ErrorToastHost top={SHEET_BAR_HEIGHT} />
       </View>
     </GlassBackdrop>
   );

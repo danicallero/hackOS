@@ -71,13 +71,13 @@ jest.mock("@/components/pressable-feedback", () => ({
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
-  AppSwitch: ({
-    accessibilityLabel,
-    disabled,
-  }: {
-    accessibilityLabel: string;
-    disabled?: boolean;
-  }) => <MockPressable accessibilityLabel={accessibilityLabel} disabled={disabled} role="switch" />,
+  FieldRow: jest.requireActual("@/components/native-ui").FieldRow,
+  FieldInput: jest.requireActual("@/components/native-ui").FieldInput,
+  InfoRow: jest.requireActual("@/components/native-ui").InfoRow,
+  ToggleRow: jest.requireActual("@/components/native-ui").ToggleRow,
+  MenuRow: jest.requireActual("@/components/native-ui").MenuRow,
+  ROW_SYMBOL_INSET: jest.requireActual("@/components/native-ui").ROW_SYMBOL_INSET,
+  ROW_SYMBOL_SIZE: jest.requireActual("@/components/native-ui").ROW_SYMBOL_SIZE,
   FloatingGlassButton: () => null,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
@@ -471,15 +471,15 @@ describe("schedule form: attendance settings that did not load (H59)", () => {
     jest.mocked(fetchScheduleRsvp).mockRejectedValueOnce(new Error("not found"));
     await renderForm({ scheduleId: 42 });
     expect(await screen.findByText("scheduleRsvpLoadError")).toBeTruthy();
-    expect(await askSwitch()).toBeDisabled();
+    expect(await askSwitch()).toHaveProp("disabled", true);
   });
 
   it("takes it once they load, and always for a new activity", async () => {
     jest.mocked(fetchScheduleRsvp).mockResolvedValueOnce(settings);
     const view = await renderForm({ scheduleId: 42 });
-    expect(await askSwitch()).toBeEnabled();
+    expect(await askSwitch()).toHaveProp("disabled", false);
     await view.unmount();
     await renderForm();
-    expect(await askSwitch()).toBeEnabled();
+    expect(await askSwitch()).toHaveProp("disabled", false);
   });
 });

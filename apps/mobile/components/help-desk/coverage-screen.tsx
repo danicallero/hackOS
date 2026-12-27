@@ -1,18 +1,19 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { EmptyState, InfoRow } from "@/components/native-ui";
+import { SectionTitle } from "@/components/page-section";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
+import { StatTile, StatTiles } from "@/components/stat-tile";
 import { eventDayKey } from "@/lib/event-time";
 import { type CoverageReport, clockRange, coverageDays, dayLabel } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { has } from "@/lib/tabs";
 import { useHelpResource } from "@/lib/use-help-resource";
-import { colors, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { CoverageDayStrip } from "./coverage-chart";
 import { HelpPage } from "./primitives";
-import { GroupHeader, HelpGroup } from "./rows";
+import { HelpGroup } from "./rows";
 
 /** H67, H24. */
 export function HelpCoverageScreen() {
@@ -35,20 +36,20 @@ export function HelpCoverageScreen() {
       />
       {report ? (
         <>
-          <View>
-            <GroupHeader title={t("helpNow")} />
-            <View style={{ flexDirection: "row", gap: space.md }}>
-              <CoverageStat
+          <View style={{ gap: space.sm }}>
+            <SectionTitle>{t("helpNow")}</SectionTitle>
+            <StatTiles>
+              <StatTile
                 icon="calendar"
                 label={t("helpScheduledNowLabel")}
                 value={report.now.scheduled}
               />
-              <CoverageStat
+              <StatTile
                 icon="person.crop.circle.badge.checkmark"
                 label={t("insideVenue")}
                 value={report.now.available}
               />
-            </View>
+            </StatTiles>
           </View>
           {report.uncoveredTopics.length ? (
             <HelpGroup flush title={t("helpGaps")} count={report.uncoveredTopics.length}>
@@ -82,8 +83,8 @@ export function HelpCoverageScreen() {
             />
           ) : null}
           {days.map((day) => (
-            <View key={day.key}>
-              <GroupHeader title={dayLabel(day.runs[0].startsAt, language)} />
+            <View key={day.key} style={{ gap: space.sm }}>
+              <SectionTitle>{dayLabel(day.runs[0].startsAt, language)}</SectionTitle>
               <CoverageDayStrip slots={report.slots} dayKey={day.key} max={peak} />
               <HelpGroup flush>
                 {day.runs.map((run) => (
@@ -109,37 +110,5 @@ export function HelpCoverageScreen() {
         </>
       ) : null}
     </HelpPage>
-  );
-}
-
-function CoverageStat({
-  icon,
-  label,
-  value,
-}: {
-  icon: "calendar" | "person.crop.circle.badge.checkmark";
-  label: string;
-  value: number;
-}) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-      style={{ flex: 1, gap: space.xxs, paddingVertical: space.xs }}
-    >
-      <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
-      <Text
-        dynamicTypeRamp="title1"
-        style={{
-          ...type.title,
-          color: colors.label,
-          fontVariant: ["tabular-nums"],
-          fontWeight: "700",
-        }}
-      >
-        {value}
-      </Text>
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>{label}</Text>
-    </View>
   );
 }

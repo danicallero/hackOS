@@ -37,14 +37,16 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { EmptyArt } from "@/components/empty-art";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
-import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
+import { IconButton } from "@/components/glass-icon-button";
+import type { InkTextInputRef } from "@/components/ink-text-input";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
+import { FieldInput, FieldRow, ROW_SYMBOL_INSET } from "@/components/native-ui";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
-import { colors, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
 /**
  * The gutters and the frame's extra padding sit OUTSIDE the form's 440 pt cap. Put on the capped
@@ -110,7 +112,7 @@ export function AuthScreen({
       contentContainerStyle={{
         flexGrow: 1,
         ...authGutters(extra),
-        paddingTop: safe.top + 40,
+        paddingTop: safe.top + space.xxxl,
         paddingBottom: safe.bottom + 16,
       }}
       style={{ backgroundColor: backdrop ? colors.transparent : colors.background }}
@@ -120,7 +122,9 @@ export function AuthScreen({
           // Hung from the bottom over a footer of one height, so each screen's button and link
           // land where the previous screen's were.
           <>
-            <View style={{ flexGrow: 1, gap: 28, justifyContent: "flex-end" }}>{children}</View>
+            <View style={{ flexGrow: 1, gap: space.xxl, justifyContent: "flex-end" }}>
+              {children}
+            </View>
             <View style={{ height: windowHeight * 0.14 }} />
             <View style={{ justifyContent: "flex-end", minHeight: FLOW_FOOTER_HEIGHT }}>
               {footer}
@@ -128,7 +132,9 @@ export function AuthScreen({
           </>
         ) : (
           <>
-            <View style={{ flexGrow: 1, gap: 28, justifyContent: "center" }}>{children}</View>
+            <View style={{ flexGrow: 1, gap: space.xxl, justifyContent: "center" }}>
+              {children}
+            </View>
             <AuthFooter>{footer}</AuthFooter>
           </>
         )}
@@ -243,7 +249,7 @@ export function AuthHeader({
   const ink = useInk();
   const leading = align === "leading";
   return (
-    <View style={{ alignItems: leading ? "flex-start" : "center", gap: 14 }}>
+    <View style={{ alignItems: leading ? "flex-start" : "center", gap: space.md }}>
       <EmptyArt
         kind={art}
         fallback={
@@ -313,8 +319,6 @@ export function useRejectionShake(rejections: number) {
   return useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 }
 
-const FIELD_TEXT_INSET = space.lg + 22 + space.md;
-
 export function AuthFieldGroup({
   children,
   rejections = 0,
@@ -343,7 +347,7 @@ export function AuthFieldGroup({
               style={{
                 backgroundColor: ink.separator,
                 height: StyleSheet.hairlineWidth,
-                marginLeft: FIELD_TEXT_INSET,
+                marginLeft: ROW_SYMBOL_INSET,
               }}
             />
           ) : null}
@@ -397,80 +401,42 @@ export function AuthField({
 
   return (
     // The whole row takes the tap, and nothing in it moves with focus or typing.
-    <TapSurface
-      accessible={false}
-      onPress={() => nativeRef.current?.focus()}
-      style={{ flexDirection: "row", minHeight: 56, paddingLeft: space.lg }}
-    >
-      <View style={{ justifyContent: "center", height: 56, marginRight: space.md, width: 22 }}>
-        <SymbolView
-          accessible={false}
-          name={icon}
-          size={19}
-          tintColor={error || invalid ? errorColor : ink.secondaryLabel}
-        />
-      </View>
-      <View style={{ flex: 1 }}>
-        <InkTextInput
-          ref={nativeRef}
-          accessibilityLabel={label}
-          accessibilityHint={error ?? undefined}
-          aria-invalid={Boolean(error) || invalid}
-          placeholder={label}
-          secureTextEntry={secureTextEntry && !passwordVisible}
-          style={[
-            {
-              color: ink.label,
-              fontSize: type.body.fontSize,
-              minHeight: 56,
-            },
-            style,
-          ]}
-          onChangeText={(value) => {
-            typedText.current = value;
-            onChangeText?.(value);
-          }}
-          onEndEditing={(event) => {
-            typedText.current = event.nativeEvent.text;
-            onEndEditing?.(event);
-          }}
-          {...props}
-        />
-        {error ? (
-          <Text
-            selectable
-            accessibilityRole="alert"
-            style={{
-              color: errorColor,
-              fontSize: type.footnote.fontSize,
-              paddingBottom: space.md,
+    <TapSurface accessible={false} onPress={() => nativeRef.current?.focus()}>
+      <FieldRow
+        label={label}
+        error={error}
+        symbol={icon}
+        symbolColor={invalid ? errorColor : undefined}
+      >
+        <View style={{ alignItems: "center", flexDirection: "row" }}>
+          <FieldInput
+            ref={nativeRef}
+            accessibilityLabel={label}
+            accessibilityHint={error ?? undefined}
+            aria-invalid={Boolean(error) || invalid}
+            secureTextEntry={secureTextEntry && !passwordVisible}
+            style={[{ flex: 1, minHeight: MIN_TARGET }, style]}
+            onChangeText={(value) => {
+              typedText.current = value;
+              onChangeText?.(value);
             }}
-          >
-            {error}
-          </Text>
-        ) : null}
-      </View>
-      {canRevealPassword ? (
-        <PressableFeedback
-          accessibilityLabel={passwordVisible ? hidePasswordLabel : showPasswordLabel}
-          accessibilityRole="button"
-          onPress={() => setPasswordVisible((visible) => !visible)}
-          style={{
-            alignItems: "center",
-            alignSelf: "stretch",
-            justifyContent: "center",
-            minWidth: 52,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name={passwordVisible ? "eye.slash" : "eye"}
-            size={20}
-            tintColor={ink.secondaryLabel}
-            weight="medium"
+            onEndEditing={(event) => {
+              typedText.current = event.nativeEvent.text;
+              onEndEditing?.(event);
+            }}
+            {...props}
           />
-        </PressableFeedback>
-      ) : null}
+          {canRevealPassword ? (
+            <IconButton
+              icon={passwordVisible ? "eye.slash" : "eye"}
+              accessibilityLabel={(passwordVisible ? hidePasswordLabel : showPasswordLabel) ?? ""}
+              tintColor={ink.secondaryLabel}
+              iconSize={20}
+              onPress={() => setPasswordVisible((visible) => !visible)}
+            />
+          ) : null}
+        </View>
+      </FieldRow>
     </TapSurface>
   );
 }

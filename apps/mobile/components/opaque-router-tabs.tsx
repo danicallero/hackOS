@@ -4,6 +4,7 @@ import { Image, Platform, useColorScheme, View } from "react-native";
 import { type MenuAction, MenuPopover, MenuView, useMenuPopover } from "@/components/app-menu";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { GlassView } from "@/components/glass-view";
+import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   type RouterTabItem,
@@ -15,7 +16,6 @@ import {
   useSystemTabBarGlassHeight,
 } from "@/components/router-tabs";
 import { SymbolView } from "@/components/symbol";
-import { UserAvatar } from "@/components/user-avatar";
 import { apiImageSource } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -173,11 +173,11 @@ function AccountTabAvatar({
         width: TAB_AVATAR_FRAME,
       }}
     >
-      <UserAvatar
+      <PersonAvatar
         userId={userId}
         testID="account-tab-avatar"
         name={name}
-        image={image}
+        uri={image}
         size={TAB_AVATAR_SIZE}
         persist
       />
@@ -210,11 +210,11 @@ function OverflowAccountAvatar({
         width: size,
       }}
     >
-      <UserAvatar
+      <PersonAvatar
         userId={userId}
         testID="account-overflow-avatar"
         name={name}
-        image={image}
+        uri={image}
         size={size - 6}
         persist
       />

@@ -3,7 +3,7 @@ import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 
 export function ScannerErrorCard({
@@ -36,8 +36,8 @@ export function ScannerErrorCard({
           alignItems: "center",
           justifyContent: "center",
           flexDirection: "row",
-          gap: 9,
-          padding: 14,
+          gap: space.sm,
+          padding: space.lg,
         }}
       >
         <SymbolView

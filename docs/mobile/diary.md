@@ -127,7 +127,7 @@ ten particles in the accent color burst from the join (about
 The new person joins the list, and their profile (`/people/[id]`) opens, only
 once the overlay covers the screen (about 0.2 s in, or on an earlier skip), so
 the card never shows before the animation and the profile is already open
-underneath when it fades. The photos are the usual `UserAvatar` (initials until
+underneath when it fades. The photos are the usual `PersonAvatar` (the mascot until
 the authenticated photo draws), and every beat is a Reanimated transform driven
 by shared values, so the frames stay on the UI thread.  Haptics through
 `lib/haptics.ts`: light and medium as the photos approach, success at the

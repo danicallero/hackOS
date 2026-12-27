@@ -24,6 +24,7 @@ jest.mock("@/components/native-ui", () => {
       ),
     EmptyState: require("./native-ui-mocks").nativeUi.EmptyState,
     InfoRow: require("./native-ui-mocks").InfoRow,
+    GroupTitle: ({ title }: { title: string }) => ReactLib.createElement(Native.Text, null, title),
     Section: ({ title, children }: { title?: string; children: unknown }) =>
       ReactLib.createElement(
         Native.View,

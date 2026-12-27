@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuView } from "@/components/app-menu";
+import { PersonAvatar } from "@/components/person-avatar";
 import { SymbolView } from "@/components/symbol";
-import { UserAvatar } from "@/components/user-avatar";
 import { useLocale } from "@/lib/i18n";
 import { type PublicProfilePhoto, useProfilePhoto } from "@/lib/use-profile-photo";
 import { colors } from "@/theme/colors";
@@ -88,11 +88,11 @@ export function ProfilePhotoMenu({
           {bare ? (
             <View testID={testID} style={{ height: size, width: size }} />
           ) : (
-            <UserAvatar
+            <PersonAvatar
               userId={userId}
               testID={testID}
               name={name}
-              image={image}
+              uri={image}
               size={size}
               persist
             />

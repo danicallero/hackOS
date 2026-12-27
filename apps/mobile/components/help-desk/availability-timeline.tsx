@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { IconButton } from "@/components/glass-icon-button";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
 import {
   type AvailabilityInterval,
   clockRange,
@@ -15,7 +15,7 @@ import {
   type PlanDay,
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius } from "@/theme";
+import { colors, radius, space } from "@/theme";
 import { AppText } from "../app-text";
 
 const TRACK_HEIGHT = 40;
@@ -41,22 +41,20 @@ export function AvailabilityTimeline({
   const { t, language } = useLocale();
   const ink = useInk();
   return (
-    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
+    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: space.md }}>
       {days.map((day) => {
         const pieces = dayPieces(intervals, day.key);
         const dimmed = minutesBefore(day.key, notBefore);
         return (
           <View key={day.key} style={{ gap: 8 }}>
             <DayHeading label={day.label} summary={stretchSummary(pieces, language)}>
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityRole="button"
+              <IconButton
+                icon="plus.circle.fill"
                 accessibilityLabel={`${t("helpAddInterval")}, ${day.label}`}
-                hitSlop={12}
+                tintColor={ink.action}
+                iconSize={24}
                 onPress={() => onAdd(day, null)}
-              >
-                <SymbolView name="plus.circle.fill" size={24} tintColor={ink.action} />
-              </PressableFeedback>
+              />
             </DayHeading>
             <DayTrack
               dayLabel={day.label}
@@ -93,9 +91,7 @@ function DayHeading({
 }) {
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-      <AppText variant="subhead" style={{ fontWeight: "600" }}>
-        {label}
-      </AppText>
+      <AppText variant="headline">{label}</AppText>
       <AppText
         variant="subhead"
         tone="secondary"
@@ -263,7 +259,7 @@ export function AvailabilityOverview({
   language: string;
 }) {
   return (
-    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
+    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: space.md }}>
       {days.map((day) => {
         const pieces = dayPieces(intervals, day.key);
         return (

@@ -19,7 +19,6 @@ import { NfcReader } from "@/components/nfc-reader";
 import { PersonHeroPage } from "@/components/person-hero-page";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { formatMinutes, PresenceManagement } from "@/components/presence-management";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -659,27 +658,12 @@ export function PersonOperationsScreen({
       </Text>
     </View>
   ) : divergence.secondary?.reason === "invalid-window" ? (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={t("presenceFixStaleSession")}
+    <ActionButton
+      size="compact"
+      icon="exclamationmark.triangle.fill"
+      label={t("presenceFixStaleSession")}
       onPress={() => openPresenceDraft(divergence.secondary!.kind, divergence.secondary!.at)}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 6,
-      }}
-    >
-      <SymbolView
-        name="exclamationmark.triangle.fill"
-        tintColor={colors.warningText}
-        size={13}
-        accessible={false}
-      />
-      <Text style={{ ...type.footnote, color: colors.warningText, fontWeight: "600" }}>
-        {t("presenceFixStaleSession")}
-      </Text>
-    </PressableFeedback>
+    />
   ) : null;
 
   // A failed read cannot tell a missing value from an unread one; the notice above says it failed.

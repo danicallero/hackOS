@@ -19,7 +19,7 @@ import {
 import { showFailure } from "@/lib/show-failure";
 import { useLatestCallback } from "@/lib/use-latest-callback";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
-import { colors, space, type } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H51: shown once. Without a device, email is how reminders reach the person, so it shows on. */
@@ -79,14 +79,20 @@ export default function NotificationOnboardingScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          gap: 22,
+          gap: space.xxl,
           paddingVertical: 16,
           ...readable.content,
           paddingBottom: Math.max(32, insets.bottom + 16),
           paddingTop: 16 + topInset,
         }}
       >
-        <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
+        <View
+          style={{
+            justifyContent: "center",
+            minHeight: 44,
+            paddingHorizontal: MIN_TARGET + space.sm,
+          }}
+        >
           <Text
             accessibilityRole="header"
             selectable

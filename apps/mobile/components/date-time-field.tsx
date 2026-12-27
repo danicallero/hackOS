@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInk } from "@/components/form-ink";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -311,9 +312,7 @@ function WheelSheet({
         }}
       >
         <View style={{ alignItems: "flex-end", height: 48, justifyContent: "center" }}>
-          <PressableFeedback accessibilityRole="button" hitSlop={8} onPress={onClose}>
-            <Text style={{ ...type.headline, color: colors.interactiveText }}>{t("close")}</Text>
-          </PressableFeedback>
+          <ActionButton size="compact" label={t("close")} onPress={onClose} />
         </View>
         <View style={{ flexDirection: "row", gap: space.sm }}>
           {mode === "date" ? (

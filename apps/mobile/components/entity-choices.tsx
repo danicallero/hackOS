@@ -1,16 +1,17 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { CheckRow } from "@/components/check-row";
+import { Logo } from "@/components/company-logo";
 import { useInk } from "@/components/form-ink";
-import { Section, Separator } from "@/components/native-ui";
+import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
-import { NavRow } from "@/components/project-ui";
+import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { NO_EXTENT, SearchLead } from "@/components/searchable-picker";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { haptic } from "@/lib/haptics";
 import { byRelevance } from "@/lib/search-rank";
-import { space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 export interface PickerEntity {
   key: string;
@@ -24,23 +25,30 @@ export interface PickerEntity {
   locked?: boolean;
 }
 
-export const AVATAR = 44;
-
 export function EntityAvatar({ entity }: { entity: PickerEntity }) {
+  if (entity.kind === "company") {
+    return (
+      <Logo
+        profile={{
+          logoUrl: entity.photoUrl ?? null,
+          logoNegativeUrl: entity.logoNegativeUrl,
+        }}
+        size={PERSON_PHOTO}
+      />
+    );
+  }
   return (
     <PersonAvatar
-      size={AVATAR}
+      size={PERSON_PHOTO}
       userId={entity.userId}
       name={entity.name}
       uri={entity.photoUrl ?? null}
-      logoNegativeUrl={entity.logoNegativeUrl}
-      kind={entity.kind === "company" ? "sponsor" : "person"}
     />
   );
 }
 
 const separatorInset = (entity: PickerEntity) =>
-  entity.kind === "plain" ? undefined : space.lg + AVATAR + space.md;
+  entity.kind === "plain" ? undefined : PERSON_TEXT_INSET;
 
 function SkeletonChoice({ pictured }: { pictured: boolean }) {
   const ink = useInk();
@@ -60,9 +68,9 @@ function SkeletonChoice({ pictured }: { pictured: boolean }) {
           <View
             style={{
               backgroundColor: ink.fill,
-              borderRadius: AVATAR / 2,
-              height: AVATAR,
-              width: AVATAR,
+              borderRadius: PERSON_PHOTO / 2,
+              height: PERSON_PHOTO,
+              width: PERSON_PHOTO,
             }}
           />
         ) : null}
@@ -219,11 +227,12 @@ export function EntityChoices({
               {last && add ? (
                 <>
                   {section.rows.length || loading ? <Separator /> : null}
-                  <NavRow
-                    icon="plus.circle"
+                  <InfoRow
+                    symbol="plus.circle"
+                    iconColor={colors.accent}
                     chevron={false}
-                    title={add.title}
-                    lines={add.detail ? [add.detail] : undefined}
+                    label={add.title}
+                    detail={add.detail}
                     onPress={add.onPress}
                   />
                 </>

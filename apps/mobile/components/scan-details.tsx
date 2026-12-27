@@ -354,7 +354,7 @@ export function ManualLogDetails({
   const details = manualLogDetails(scan, people, activities, { language, t });
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
+      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
         {t("scannerManualLogHint")}
       </Text>
       <View
