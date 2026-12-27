@@ -55,6 +55,10 @@ describe("evaluated teams of a room (H36, H37)", () => {
     const older = await finished(30, "submitted");
     const draft = await finished(40, "draft");
     const latest = await finished(5, "submitted");
+    await pool.query(
+      `INSERT INTO judging_sheets (attempt_id, judge_id, scores) VALUES ($1, $2, '{"score": 7}')`,
+      [draft, operatorId],
+    );
     const untouched = await finished(20, null);
     await finished(1, "draft", otherRoom);
 
@@ -76,6 +80,10 @@ describe("evaluated teams of a room (H36, H37)", () => {
       [latest, "submitted"],
       [older, "submitted"],
     ]);
+    expect(view.json().evaluated[1]).toMatchObject({
+      scores: { score: 7 },
+      repo_members: [expect.objectContaining({ source: "native" })],
+    });
     const tv = await app.inject({ method: "GET", url: "/api/tv/rooms" });
     expect(tv.body).not.toContain("evaluated");
     expect(tv.body).not.toContain("review_status");

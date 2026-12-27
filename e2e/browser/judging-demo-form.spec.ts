@@ -80,7 +80,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
   const evaluate = async () => {
     await at(JUDGING_ANCHORS.bringIn, 1).click();
     await at(JUDGING_ANCHORS.start, 1).click();
-    await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Best hack");
+    await expect(demo.getByRole("combobox", { name: "Room" })).toContainText("Best hack");
     const criteria = at(JUDGING_ANCHORS.criteria);
     await expect(criteria).toContainText("Impact");
     await expect(criteria).toContainText("Works live");

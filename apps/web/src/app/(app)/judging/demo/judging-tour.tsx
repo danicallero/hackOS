@@ -14,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useLocale } from "@/lib/i18n";
 import { judgingAnchorSelector } from "../judging-anchors";
 import type { JudgingDemoEngine, JudgingDemoSnapshot } from "./engine";
@@ -162,18 +163,6 @@ function TourRing({
   );
 }
 
-function useIsWide(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(WIDE_QUERY);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => false,
-  );
-}
-
 /** Above the bottom edge, clear of the toasts at the top. */
 const SCREEN_BOTTOM = {
   getBoundingClientRect: () => new DOMRect(window.innerWidth / 2, window.innerHeight, 0, 0),
@@ -195,7 +184,7 @@ export function JudgingTour({
   const isLast = resolved === TOUR_STEPS.length - 1;
 
   const target = useTourTarget(selectors(step, snapshot));
-  const wide = useIsWide();
+  const wide = useMediaQuery(WIDE_QUERY);
   // Set on the step change, before the control is found, so the first move glides too.
   const [gliding, setGliding] = useState(false);
   const [glidingTo, setGlidingTo] = useState(step.id);

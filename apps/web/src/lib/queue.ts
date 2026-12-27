@@ -116,6 +116,8 @@ export interface RoomView {
 /** A team that finished presenting; this judge may still have to finish its evaluation. */
 export interface EvaluatedEntry extends QueueEntry {
   review_status: "draft" | "submitted" | null;
+  /** Of the sheet this judge fills in. */
+  scores?: Record<string, unknown> | null;
 }
 
 /** H30 occupancy or H38 eligibility. */

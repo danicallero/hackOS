@@ -121,7 +121,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Save a team's evaluation",
         description:
-          "Saves the answers and notes sent, on the caller's own sheet or, when the room has one scorer, on the shared one. The first judge to write becomes the room's scorer; for any other the save is refused with `not_the_scorer` until they take over. `privateNotes` are the caller's own next to a shared sheet and nobody else reads them. A sheet is complete once every required and weighted question is answered, and the team's result is recalculated from the complete sheets. It never ends the presentation. Returns the same as the read (H36, H44).",
+          "Saves the answers and notes sent, on the caller's own sheet or, when the room has one scorer, on the shared one. The first judge to write becomes the room's scorer; for any other the save is refused with `not_the_scorer` until they take over. `privateNotes` are the caller's own: nobody else reads them, and they are left out of the result, the history and the exports. A sheet is complete once every required and weighted question is answered, and the team's result is recalculated from the complete sheets. It never ends the presentation. Returns the same as the read (H36, H44).",
         params: entryIdParam,
         body: reviewPatchBody,
       },

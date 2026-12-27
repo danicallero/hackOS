@@ -39,6 +39,7 @@ export interface SheetRow {
   shared: boolean;
   scores: Answers;
   notes: string | null;
+  private_notes: string | null;
   completed_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -54,7 +55,7 @@ interface EntryContext {
 export interface SheetPatch {
   scores?: Answers;
   notes?: string;
-  /** H36: of a judge who watches the room's scorer. */
+  /** H36: read by nobody but the judge who writes them. */
   privateNotes?: string;
 }
 
@@ -159,9 +160,14 @@ export function scoringOf(configured: ScoringMode, sheets: SheetRow[]): ScoringM
   return scored ? "each_judge" : configured;
 }
 
-/** Private notes of the judges who watch the scorer are not part of the evaluation. */
+const holdsAnswers = (sheet: SheetRow) =>
+  Object.keys(sheet.scores).length > 0 || Boolean(sheet.notes);
+
+/** A judge's own sheet may hold only private notes, which are not an evaluation. */
 export const evaluationSheets = (scoring: ScoringMode, sheets: SheetRow[]) =>
-  sheets.filter((sheet) => sheet.shared === (scoring === "room_scorer"));
+  scoring === "room_scorer"
+    ? sheets.filter((sheet) => sheet.shared)
+    : sheets.filter((sheet) => !sheet.shared && holdsAnswers(sheet));
 
 interface PeerRow {
   judge_id: number;
@@ -195,7 +201,10 @@ async function sheetView(client: Queryable, entryId: number, judgeId: number) {
   const sheet = scoring === "room_scorer" ? shared : own;
   const complete = sheet?.completed_at != null;
   const isScorer = context.scorer === null || context.scorer.id === judgeId;
-  const others = scoring === "each_judge" ? sheets.filter((other) => other !== own) : [];
+  const others =
+    scoring === "each_judge"
+      ? evaluationSheets(scoring, sheets).filter((other) => other !== own)
+      : [];
   const judges = await judgesOf(client, others);
   return {
     attempt_id: entryId,
@@ -209,7 +218,7 @@ async function sheetView(client: Queryable, entryId: number, judgeId: number) {
     total: sheet ? weightedTotal(panel.questions, sheet.scores) : null,
     created_at: sheet?.created_at ?? null,
     updated_at: sheet?.updated_at ?? null,
-    private_notes: scoring === "room_scorer" ? (own?.notes ?? "") : null,
+    private_notes: scoring === "none" ? null : (own?.private_notes ?? ""),
     // H36: a colleague's answers only after the judge's own are in.
     peers: others.map((other) => ({
       ...(judges.get(other.judge_id ?? 0) ?? { judge_id: null, name: null, surname: null }),
@@ -469,12 +478,10 @@ async function savePrivateNotes(
   notes: string,
 ): Promise<void> {
   const { scoring } = await currentScoring(client, entryId);
-  if (scoring !== "room_scorer")
-    throw new BadRequestError("Private notes only go next to a shared sheet", { entryId });
-  // The shared sheet is what keeps a later change of the setting from counting these notes.
-  await openSheet(client, entryId, null);
+  // The shared sheet is what keeps a later change of the setting from counting the judge's own.
+  if (scoring === "room_scorer") await openSheet(client, entryId, null);
   const own = await openSheet(client, entryId, judgeId);
-  await client.query(`UPDATE judging_sheets SET notes = $2 WHERE id = $1`, [own.id, notes]);
+  await client.query(`UPDATE judging_sheets SET private_notes = $2 WHERE id = $1`, [own.id, notes]);
 }
 
 export async function saveEvaluation(

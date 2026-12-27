@@ -18,7 +18,7 @@ function render(
   access: { canOperate: boolean; canJudge: boolean },
   blocked = false,
   isPaused = false,
-  capacity?: { value: number; queueHref?: string },
+  capacity?: number,
 ) {
   const onManualCall = vi.fn();
   act(() =>
@@ -28,7 +28,7 @@ function render(
           {
             next: [entry],
             called: [],
-            state: capacity && { max_in_waiting_area: capacity.value },
+            state: capacity && { max_in_waiting_area: capacity },
             crossRoomSkips: blocked
               ? [{ entryId: 4, reason: "busy", blockingRoomName: "Room 2" }]
               : [],
@@ -36,7 +36,7 @@ function render(
         }
         pace={null}
         isPaused={isPaused}
-        roomOccupied={false}
+        toFinish={[]}
         {...access}
         canAdmin={false}
         busy={null}
@@ -46,7 +46,6 @@ function render(
         searchDisabled={false}
         onQuery={vi.fn()}
         onManualCall={onManualCall}
-        queueHref={capacity?.queueHref}
         onEntryAction={vi.fn()}
         onMoveToPosition={vi.fn()}
         onAddTop={vi.fn()}
@@ -82,17 +81,9 @@ it("offers no call while the room is paused", () => {
 });
 
 // H29, H46
-it("shows the teams the door takes, and links to the queue only for who may open it", () => {
-  const link = () => dom.container.querySelector('a[href="/queue/queues/8"]');
-  render({ canOperate: true, canJudge: true }, false, false, { value: 0 });
-  expect(dom.container.textContent).toContain("0/0");
-  expect(link()).toBeNull();
-  render({ canOperate: true, canJudge: true }, false, false, {
-    value: 3,
-    queueHref: "/queue/queues/8",
-  });
+it("shows how many teams the door takes", () => {
+  render({ canOperate: true, canJudge: true }, false, false, 3);
   expect(dom.container.textContent).toContain("0/3");
-  expect(link()?.getAttribute("aria-label")).toBe("changeInQueue");
 });
 
 it("lets an operator remind a team to wait at the door again", async () => {
@@ -106,6 +97,7 @@ it("lets an operator remind a team to wait at the door again", async () => {
         canJudge={false}
         canOperate
         canAdmin={false}
+        roomOccupied={false}
         minPosition={1}
         onEntryAction={onEntryAction}
         onMoveToPosition={vi.fn()}

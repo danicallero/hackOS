@@ -363,6 +363,47 @@ describe("one sheet per judge (H36)", () => {
   });
 });
 
+describe("private notes (H36)", () => {
+  const SECRET = "ask about the API";
+
+  it("removing the judge's account clears them and keeps the scores (H54)", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    await save(entryId, judgeA, { privateNotes: SECRET, scores: { idea: 8, demo: 3 } });
+    const { pool } = await import("../../src/db/pool.js");
+    const { runAccountRemoval } = await import("../../src/modules/account-removal/orchestrator.js");
+    const removed = await runAccountRemoval({
+      targetId: judgeA,
+      actorId: null,
+      source: "system",
+      requestedAction: "delete",
+      scheduleRetry: false,
+    });
+    expect(removed.status).toBe("completed");
+    const { rows } = await pool.query(
+      `SELECT judge_id, private_notes, scores FROM judging_sheets WHERE attempt_id = $1`,
+      [entryId],
+    );
+    expect(rows).toEqual([{ judge_id: null, private_notes: null, scores: { idea: 8, demo: 3 } }]);
+  });
+
+  it("only their judge reads them, and they are not an evaluation", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    const noted = await save(entryId, judgeA, { privateNotes: SECRET });
+    expect(noted.json()).toMatchObject({ private_notes: SECRET, status: "draft", notes: null });
+    expect((await read(entryId, judgeB)).peers).toEqual([]);
+
+    for (const judge of [judgeA, judgeB])
+      await save(entryId, judge, { scores: { idea: 8, demo: 3 } });
+    expect((await read(entryId, judgeA)).private_notes).toBe(SECRET);
+    const seen = [
+      await read(entryId, judgeB),
+      await versionsOf(entryId),
+      await teamResultOf(entryId),
+    ];
+    expect(JSON.stringify(seen)).not.toContain(SECRET);
+  });
+});
+
 describe("one scorer per room (H36)", () => {
   it("the first to write scores, the others watch and keep private notes", async () => {
     const { entryId } = await setupRoomEntry("room_scorer");

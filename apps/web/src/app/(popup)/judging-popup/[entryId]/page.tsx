@@ -3,7 +3,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useParams, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useState } from "react";
 import { ReviewForm } from "@/app/(app)/judging/review-form";
 import { EmptyState } from "@/components/common/empty-state";
 import { FullPageSpinner } from "@/components/layout/full-page-spinner";
@@ -16,7 +16,7 @@ import { toast } from "@/lib/toast";
 
 function JudgingPopupInner() {
   const { t } = useLocale();
-  const entryId = Number(useParams<{ entryId: string }>().entryId);
+  const openedId = Number(useParams<{ entryId: string }>().entryId);
   const roomId = Number(useSearchParams().get("roomId")) || null;
   const { can, me } = useSessionContext();
   // H40: a company's judge may hold no capability.
@@ -34,7 +34,16 @@ function JudgingPopupInner() {
     },
   );
   const [starting, setStarting] = useState(false);
-  const close = useCallback(() => window.close(), []);
+
+  // H36: a team that comes in takes every judge of the room to it.
+  const inRoomId = view.data?.active?.id ?? null;
+  const [shown, setShown] = useState<{ entryId: number; inRoom: number | null } | null>(null);
+  if (view.data && inRoomId !== (shown ? shown.inRoom : undefined))
+    setShown({
+      entryId: shown ? (inRoomId ?? shown.entryId) : openedId,
+      inRoom: inRoomId,
+    });
+  const entryId = shown?.entryId ?? openedId;
 
   if (roomId !== null && view.loading && !view.data) return <FullPageSpinner />;
   const entry: QueueEntry | undefined = [
@@ -61,7 +70,7 @@ function JudgingPopupInner() {
   };
   return (
     <ReviewForm
-      standalone
+      key={entry.id}
       entry={entry}
       challenge={null}
       panel={view.data.challenge?.judging_panel_criteria ?? null}
@@ -70,7 +79,6 @@ function JudgingPopupInner() {
       canJudge={canJudge && entry.status !== "called"}
       starting={starting}
       onStart={start}
-      onClose={close}
     />
   );
 }
