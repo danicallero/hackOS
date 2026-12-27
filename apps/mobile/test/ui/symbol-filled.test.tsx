@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { ANDROID_SYMBOL_NAMES, reminderSymbol, type SymbolName } from "@/lib/symbol-names";
 import { glyphOutline } from "../font-glyphs";
@@ -83,4 +83,15 @@ describe("H55: a symbol that says a state differs from its plain one on Android"
     await view.rerender(<SymbolView name="bell.fill" />);
     expect(mounts).toBe(before + 1);
   });
+});
+
+it("keeps the bell of a reminder that is on as large as the others on iOS (H48)", async () => {
+  jest.replaceProperty(Platform, "OS", "ios");
+  await render(<SymbolView name={reminderSymbol(true)} size={20} />);
+  const { style } = screen.getByTestId("drawing", { includeHiddenElements: true }).props;
+  const { height, width, marginHorizontal } = StyleSheet.flatten(style);
+  expect(height).toBe(20);
+  expect(width).toBeGreaterThan(20);
+  // It takes no more room in its row than a plain bell.
+  expect(width + 2 * marginHorizontal).toBe(20);
 });

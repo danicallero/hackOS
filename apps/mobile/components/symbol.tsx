@@ -18,6 +18,12 @@ const UNREAD = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 
+/**
+ * H48: SF Symbols are fitted into their box, so the waves would shrink the bell beside a plain one.
+ * They stand outside it instead, as a share of its size.
+ */
+const WAVES_ROOM = 0.5;
+
 const FILLED_WEIGHT = {
   ios: "regular" as const,
   android: {
@@ -31,7 +37,18 @@ export function SymbolView(props: SymbolViewProps) {
     ? { accessible: true, accessibilityLabel: props.accessibilityLabel }
     : UNREAD;
   if (Platform.OS !== "android") {
-    return <ExpoSymbolView type="hierarchical" {...props} {...reading} />;
+    const height = props.size ?? 24;
+    const extra = props.name === "bell.and.waves.left.and.right.fill" ? height * WAVES_ROOM : 0;
+    return (
+      <ExpoSymbolView
+        type="hierarchical"
+        {...props}
+        {...reading}
+        {...(extra > 0 && {
+          style: [{ height, marginHorizontal: -extra / 2, width: height + extra }, props.style],
+        })}
+      />
+    );
   }
   const { accessibilityLabel: _, style, ...drawing } = props;
   const size = props.size ?? 24;
