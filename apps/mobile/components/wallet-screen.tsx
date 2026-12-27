@@ -265,7 +265,11 @@ export default function WalletScreen({
       topInset={contentTopInset}
       action={
         action && (
-          <View ref={actionArea} collapsable={false} style={{ alignSelf: "stretch" }}>
+          <View
+            ref={actionArea}
+            collapsable={false}
+            style={{ alignItems: "center", alignSelf: "stretch" }}
+          >
             {action}
           </View>
         )

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderActions } from "@/components/header-actions";
 import {
@@ -12,15 +12,10 @@ import { RolePill } from "@/components/role-pill";
 import WalletScreen from "@/components/wallet-screen";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { iconForRole } from "@/lib/role-filters";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import {
-  ACCOUNT_WALLET_BUTTON_INSET,
-  ACCOUNT_WALLET_BUTTON_SIZE,
-  accountWalletChrome,
-} from "@/lib/wallet-reveal";
-import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { type, zIndex } from "@/theme/tokens";
+import { ACCOUNT_WALLET_BUTTON_INSET, accountWalletChrome } from "@/lib/wallet-reveal";
+import { zIndex } from "@/theme/tokens";
 
 /** `label` is how the native toolbar item is found: it has no view to measure. */
 export function useAccountWallet(label: string) {
@@ -87,19 +82,12 @@ export function WalletReveal({
       toolbar={toolbar}
       accessory={
         dark && me ? (
-          <Text
+          <RolePill
             accessibilityLabel={`${t("walletHolderRole")}: ${me.visibleRoleName ?? t("roleUnassigned")}`}
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            numberOfLines={1}
-            style={{
-              ...type.subhead,
-              color: colors.onStage,
-              fontWeight: "600",
-              lineHeight: ACCOUNT_WALLET_BUTTON_SIZE,
-            }}
-          >
-            {me.visibleRoleName ?? t("roleUnassigned")}
-          </Text>
+            colorScheme="dark"
+            icon={iconForRole(me.visibleRoleName ?? null)}
+            label={me.visibleRoleName ?? t("roleUnassigned")}
+          />
         ) : null
       }
     >
