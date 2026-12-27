@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import {
   CAMPAIGN_FORMATS,
+  type CampaignPublicFact,
   type CampaignRenderResult,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
@@ -41,6 +42,7 @@ export async function renderCampaign(
   const template = TEMPLATES.get(request.template);
   if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
   checkFields(template, request.fields);
+  checkConfirmedPublic(template, request.fields, request.confirmedPublic ?? []);
   const target = resolve(outPath);
   if (extname(target) !== `.${request.output}`) {
     throw new RenderRequestError(`The output path must end in .${request.output}`);
@@ -54,7 +56,7 @@ export async function renderCampaign(
     formatId: request.format,
     format,
     locale: request.locale,
-    fields: request.fields,
+    fields: withoutBlanks(request.fields),
     images,
     brand: stage,
   });
@@ -95,6 +97,10 @@ export async function renderCampaign(
   };
 }
 
+/** A blank field is one left out: a template would draw an empty shape for it. */
+const withoutBlanks = (fields: Record<string, string>) =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
+
 function checkFields(template: CampaignTemplate, fields: Record<string, string>) {
   const known = new Set([...template.requiredFields, ...template.optionalFields]);
   const unknown = Object.keys(fields).filter((name) => !known.has(name));
@@ -108,6 +114,36 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
   checkLengths(template, fields);
   checkValues(template, fields);
   checkRules(template, fields);
+}
+
+/**
+ * H60: no piece may reveal a result or a name that is not public yet. This layer has no
+ * database, so it cannot know; it refuses to guess and asks the caller to say so, and the
+ * result keeps that statement. Whoever calls it with real data checks it first
+ * (docs/campaign-render.md § What a piece reveals).
+ */
+function checkConfirmedPublic(
+  template: CampaignTemplate,
+  fields: Record<string, string>,
+  confirmed: readonly CampaignPublicFact[],
+) {
+  const byField = template.fieldReveals ?? {};
+  const revealed = new Set([
+    ...(template.reveals ?? []),
+    ...Object.keys(byField)
+      .filter((name) => fields[name]?.trim())
+      .map((name) => byField[name] as CampaignPublicFact),
+  ]);
+  const unconfirmed = [...revealed].filter((fact) => !confirmed.includes(fact));
+  if (unconfirmed.length > 0) {
+    throw new RenderRequestError(
+      `Template "${template.id}" reveals ${unconfirmed.join(", ")}; the request must confirm it is already public (confirmedPublic)`,
+    );
+  }
+  const unrelated = confirmed.filter((fact) => !revealed.has(fact));
+  if (unrelated.length > 0) {
+    throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`);
+  }
 }
 
 async function readImages(

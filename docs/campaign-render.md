@@ -11,8 +11,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown` and `meal` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the notice and winners pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown`, `meal`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -247,6 +247,75 @@ What there is to eat, when and where: one to three dishes, each drawn over its n
   served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
   last frame is the first.
 
+### `notice`
+
+An operational notice during the event (H50): a room change, the wifi down, dinner served.
+The words fill a panel the size of the screen so it can be read from across a room, and the
+character under it says them.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 48 | Arvo capitals, as large as the panel allows |
+| `level` (required) | | `info`, `change` or `urgent` |
+| `label` | 24 | A short word beside the sign, such as «Urgente» |
+| `detail` | 100 | One sentence under the headline |
+| `place`, `time` | 32, 24 | A card each, with a pin and a clock, as wide as its words |
+| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `announcement` |
+
+- **Levels.** Each has its own color, sign and character: a cream panel, a round «i» and
+  Emilia for `info`; yellow, a diamond with two arrows and Emilia on one leg for `change`;
+  red, a warning triangle, a striped tape and the crab with its claws up for `urgent`. The
+  shape says the level without the color.
+- **Motion.** The words are there from the first frame to the last, so a screen never shows
+  an empty notice; only the sign and the character move. No cycle is shorter than a second
+  and nothing blinks, below the three flashes a second that can trigger a seizure.
+- **Layout per shape.** Facts, character and QR code go in a row under the panel, the facts
+  side by side in wide formats and one over the other in the rest. The character stands on the
+  red streetlight and the panel's tail ends just over its head.
+
+### `winners`
+
+One prize and the project that won it (H60), over a trophy drawn for it
+(`apps/render/art/trophy.png`). It takes one optional image, `project`, shown whole; without it the medal takes its place.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `prize` (required) | 40 | The prize or category, on its card |
+| `project` (required) | 40 | The project, on the ribbon |
+| `position` | | `1`, `2` or `3`: the number on a gold, silver or bronze medal; a star without it |
+| `team` | 40 | The team's name, over the members' names on the same card; either one shows without the other |
+| `members` | 120 | The members' names, written as they should read; see below |
+| `sponsorLabel`, `sponsor` | 20, 32 | Who gives the prize, such as «Premio de Nimbora» |
+| `edition` | 14 | Red tag beside the lockup |
+
+It **reveals a result**, so it needs `--confirm-public winners`, and `members` needs
+`--confirm-public member-names` too (next section). The prize comes in first, then the
+project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
+confetti and the trophy close their own cycles, so a screen can loop it.
+
+## What a piece reveals
+
+No campaign or screen may show a winner before its publication (H60), or a member's name
+that person chose not to show (H18). A template declares it in the contract: `reveals` for
+what it always tells, `fieldReveals` for what one field tells. The render refuses the piece,
+before the engine starts, unless the request states in `confirmedPublic` that each of those
+facts is already public. The result keeps the request, so the statement stays with the file. A
+statement about something the piece does not show is refused too.
+
+**This is a statement, not a check.** The render command has no database and cannot know
+whether it is true. The API that asks for renders (second milestone) must not take
+`confirmedPublic` from the browser: it fills it in after looking these up:
+
+| Fact | What makes it true | Where that lives today |
+|---|---|---|
+| `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
+| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
+
+It must look again when the piece is delivered, not only when it is rendered, because a
+person can withdraw their name in between. Free text is outside this guard: a winner typed
+into a `notice`, a person's name used as `team` or a face in the project's photo is for
+whoever approves the piece to catch.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
@@ -260,6 +329,12 @@ What `activity`, `countdown` and `meal` share around those parts: `canvasAt` sca
 units to a format and gives its safe zone in those units, `fitText` measures a text to a box
 (width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
 `sceneDocument` writes the composition.
+
+### Stage (`src/blocks/stage.ts`)
+
+The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
+tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
+the page HyperFrames plays.
 
 ### QR code (`src/blocks/qr.ts`)
 
@@ -329,6 +404,16 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template notice --format screen --locale gl --output mp4 --field level=change \
+  --field headline="O obradoiro de Rust cambia de aula" --field label="Cambio de aula" \
+  --field place="Aula 2.1" --field time=17:30 --out renders/notice.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template winners --format story --locale es --output png --confirm-public winners \
+  --field prize="Premio del público" --field project=Marea --field position=1 \
+  --field team="Os Percebes" --image project=marea.png --out renders/winners.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template meal --format story --locale es --output png --field headline="¡A comer!" \
   --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
   --field dish1=Hamburguesa --field dish1Drawing=burger \
@@ -352,7 +437,7 @@ never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows, outside its set values or breaking its rule, wrong extension) or the engine
+allows, outside its set values or breaking its rule, a reveal nobody confirmed, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs: HyperFrames gets five seconds to close by
 itself, then every process it started (Chrome, FFmpeg) is killed, and only after that is the
