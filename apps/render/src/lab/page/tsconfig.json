@@ -8,5 +8,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["*.js"]
+  "include": ["*.js", "../../../test/lab-page.test.js"]
 }

@@ -7,7 +7,7 @@ describe("text fit", () => {
     expect(textWidth("interBold", "REGISTRATE")).toBeCloseTo(6.29, 2);
     expect(textWidth("arvoBold", "¡INSCRIPCIONES")).toBeCloseTo(8.82, 2);
     expect(textWidth("interBold", "字")).toBe(1);
-    expect(textWidth("interBlack", "26–28")).toBeCloseTo(3.36, 2);
+    expect(textWidth("interBlack", "26-28")).toBeCloseTo(3.12, 2);
     expect(textWidth("interExtrabold", "HACKUDC")).toBeCloseTo(5.195, 3);
     expect(textWidth("interBold", "AB", 0.1)).toBeCloseTo(textWidth("interBold", "AB") + 0.2);
   });

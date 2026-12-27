@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { callerSignal } from "../../lib/caller-signal.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { previewPiece } from "./piece-preview.js";
 import { cancelRender, getRender, listRenders, requestRenders } from "./renders.js";
@@ -26,7 +27,7 @@ export function registerCampaignRenderRoutes(app: FastifyInstance): void {
         body: requestRendersBody,
         summary: "Render a version of a piece",
         description:
-          "Asks for one file per combination of `languages`, `formats` and `outputs` and answers 202 at once with a render for each, in that order; a worker makes them in the background. A file that is already pending, or made and still active, is returned instead of made again. Everything is checked before any is queued: 400 `campaign_render_invalid` lists each problem in `details.problems` by language and field or image, results and names that are not public included. A version saved for another version of its template answers 409 `campaign_template_changed`. Up to 72 pending per person: 409 `campaign_render_limit`. Without a render worker in this deployment, 503 `campaign_render_not_configured` names the missing variables. Audited (H53, #1420).",
+          "Asks for one file per combination of `languages`, `formats` and `outputs` and answers 202 at once with a render for each, in that order; a worker makes them in the background. A file that is already pending, or made and still active, is returned instead of made again. Everything is checked before any is queued: 400 `campaign_render_invalid` lists each problem in `details.problems` by language and field or image, names their owners do not share included; a result that is not public yet can be made (H18, H60). A version saved for another version of its template answers 409 `campaign_template_changed`. Up to 72 pending per person: 409 `campaign_render_limit`. Without a render worker in this deployment, 503 `campaign_render_not_configured` names the missing variables. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
@@ -49,10 +50,10 @@ export function registerCampaignRenderRoutes(app: FastifyInstance): void {
         body: previewPieceBody,
         summary: "Preview a piece while it is written",
         description:
-          "Draws `variant`, saved or not, in one language and format with the current template, and answers a page without scripts that needs no other file, with the second a still is taken at in `stillAtSeconds`. Nothing is stored or queued, and it does not wait for renders in course. What cannot be drawn answers 400 `campaign_render_invalid` as a render does, except for results and names that are not public: the page only shows the words of the request. 503 `campaign_render_not_configured` without a render worker and 503 with the reason while it does not answer. Up to 90 a minute per person (#1420).",
+          "Draws `variant`, saved or not, in one language and format with the current template, and answers a page without scripts that needs no other file, with the second a still is taken at in `stillAtSeconds`. Nothing is stored or queued. The render worker draws one preview at a time, whatever it renders meanwhile, so this waits up to 20 s for its turn; closing the connection gives the turn up. What cannot be drawn answers 400 `campaign_render_invalid` as a render does, except for results and names that are not public: the page only shows the words of the request. 503 `campaign_render_not_configured` without a render worker and 503 with the reason while it does not answer. Up to 90 a minute per person (#1420).",
       },
     },
-    async (req) => previewPiece(actorOf(req), req.params, req.body),
+    async (req, reply) => previewPiece(actorOf(req), req.params, req.body, callerSignal(reply)),
   );
 
   r.get(

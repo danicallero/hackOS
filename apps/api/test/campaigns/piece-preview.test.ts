@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { campaignFiles } from "./files.js";
@@ -94,6 +94,33 @@ describe("previewing a piece (H53, #1420)", () => {
     setRenderConfig();
     const res = await preview(headers, piece);
     expect([res.statusCode, reason(res)]).toEqual([503, "campaign_render_not_configured"]);
+  });
+
+  it("waits for its turn while the render worker draws another preview", async () => {
+    const { headers, piece } = await producerWithPiece();
+    server().next(refuses(503, "busy", { "retry-after": "1" }), draws);
+    const res = await preview(headers, piece);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(server().jobs).toHaveLength(2);
+  });
+
+  it("stops the render worker when whoever asked leaves", async () => {
+    const { headers, piece } = await producerWithPiece();
+    server().next(() => {});
+    const app = await getApp();
+    const address = await app.listen({ port: 0, host: "127.0.0.1" });
+    const controller = new AbortController();
+    const asked = fetch(`${address}/api/campaigns${piece}/preview`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ language: "es", format: "story", variant: notice("Sin guardar") }),
+      signal: controller.signal,
+    });
+    const gone = expect(asked).rejects.toThrow();
+    await vi.waitFor(() => expect(server().jobs).toHaveLength(1), 5000);
+    controller.abort();
+    await gone;
+    await vi.waitFor(() => expect(server().cuts()).toBe(1), 5000);
   });
 
   it("is for whoever reads campaigns, up to 90 a minute", async () => {

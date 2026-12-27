@@ -171,6 +171,10 @@ it("renames, merges and deletes working values while preserving a submitted snap
     ).rows[0].values,
   ).toEqual(["React", "Javascript"]);
   expect((await manage({ deleteIds: [js.id] })).statusCode).toBe(200);
+  const { rows: audits } = await pool.query(
+    "SELECT after FROM audit_log WHERE entity_type = 'form_library' AND action = 'curate' ORDER BY id DESC LIMIT 1",
+  );
+  expect(audits[0].after).toMatchObject({ names: ["JavaScript"], deleteIds: [js.id] });
   expect(
     (await pool.query(`SELECT responses->'tech' AS values FROM repos WHERE id=$1`, [project.id]))
       .rows[0].values,

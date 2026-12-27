@@ -1,10 +1,7 @@
-import type { BrandStage } from "../brand/library.js";
+import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
 import { escapeHtml } from "../templates/template.js";
-import { at, type Box, img, need, px } from "./box.js";
 import { qrSvg } from "./qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "./text-fit.js";
-
-export { at, type Box, img, need, px } from "./box.js";
 
 /**
  * #1420: the parts of the 2027 registration poster (`cartel-registro-16x9`) that every
@@ -21,6 +18,28 @@ export const POSTER = {
   skyTop: "#d9edfb",
   red: "#bf2100",
 } as const;
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export const px = (value: number) => `${Math.round(value)}px`;
+export const at = (box: Box) =>
+  `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
+
+export function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
+  const placed = brand.use(asset);
+  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
+}
+
+export function need<T>(assets: Readonly<Record<string, T>>, name: string, library: BrandLibrary) {
+  const asset = assets[name];
+  if (!asset) throw new Error(`${library.id} has no ${name}`);
+  return asset;
+}
 
 /** Sizes of the poster's blocks, in the units of its 1920 × 1080 artboard. */
 export const LOCKUP = { width: 618, height: 132 };
@@ -125,7 +144,7 @@ export function addressCard(
   box: Box,
   { keepClear = PILL_PADDING, labelSize = INFO_SIZE }: { keepClear?: number; labelSize?: number },
 ): string {
-  const main = fields.cta ?? fields.infoLabel;
+  const main = fields.cta || fields.infoLabel;
   if (!main) return "";
   const room = box.width - PILL_PADDING - keepClear;
   const size = fitSize("interBold", main, { max: CTA_SIZE, room });
@@ -145,7 +164,7 @@ export function huggedCard(
   align: "left" | "center" | "right" = "left",
 ): Box {
   const words = Math.max(
-    textWidth("interBold", fields.cta ?? fields.infoLabel ?? "") * CTA_SIZE,
+    textWidth("interBold", fields.cta || fields.infoLabel || "") * CTA_SIZE,
     fields.cta ? textWidth("interRegular", fields.infoLabel ?? "") * labelSize : 0,
   );
   const width = Math.min(box.width, words + 2 * PILL_PADDING + 4);

@@ -21,8 +21,8 @@ export interface CampaignTemplateSpec {
   /** Fields that are a whole number from 1 to this, written in digits. */
   fieldMaxNumber?: Readonly<Record<string, number>>;
   /**
-   * What the piece tells the public just by existing (H60). The request has to say it is
-   * already public (`confirmedPublic`), or there is no render.
+   * What the piece tells the public just by existing (H60). The request has to say whether
+   * it is public already (`confirmedPublic` or `notPublicYet`), or there is no render.
    */
   reveals?: readonly CampaignPublicFact[];
   /** The same, only when the request fills the field. */

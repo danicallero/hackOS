@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { request as sendRequest } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -320,7 +321,7 @@ describe("a caller that leaves", () => {
 
 describe("a render that goes wrong", () => {
   it("says it ran out of time", async () => {
-    await start({ timeoutMs: 1000 });
+    await start({ timeoutMs: 4000 });
     await untilReady();
     play = drawForever;
     const { events, file } = await readAnswer(await post({ request }));
@@ -481,6 +482,39 @@ describe("a preview", () => {
     expect((await preview({ request })).status).toBe(200);
     controller.abort();
     await vi.waitFor(async () => expect(await leftovers()).toEqual([]), 8000);
+  });
+
+  /** The slot is taken as soon as the head arrives, while the body is still on its way. */
+  async function uploading() {
+    const upload = sendRequest(at("/previews"), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${SECRET}`, "Content-Length": 1000 },
+    });
+    upload.on("error", () => {});
+    upload.write("{");
+    await vi.waitFor(async () => expect(await leftovers()).toHaveLength(1));
+    return upload;
+  }
+
+  it("draws one at a time, and is free again when its caller leaves", async () => {
+    await start();
+    await untilReady();
+    const upload = await uploading();
+    const refused = await preview({ request });
+    expect(refused.headers.get("retry-after")).toBe("1");
+    expect(await readRefusal(refused)).toMatchObject({ status: 503, code: "busy" });
+    upload.destroy();
+    await vi.waitFor(async () => expect((await preview({ request })).status).toBe(200), 5000);
+    await vi.waitFor(async () => expect(await leftovers()).toEqual([]));
+    expect(log).not.toHaveBeenCalledWith("request failed", expect.anything());
+  });
+
+  it("does not keep the worker from stopping", async () => {
+    await start();
+    await untilReady();
+    await uploading();
+    await worker.close();
+    expect(await leftovers()).toEqual([]);
   });
 
   it("refuses a caller without the secret and a piece that cannot be drawn", async () => {

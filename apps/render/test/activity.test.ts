@@ -101,6 +101,19 @@ function blocks(layout: ActivityLayout, input: Record<string, string>): Record<s
 
 // #1420: one activity of the event.
 describe("activity template", () => {
+  it("shows the role when the speaker is blank", () => {
+    const { html } = compose({ ...needed, speaker: "", role: fields.role });
+    expect(html).toContain('id="role"');
+    expect(html).not.toContain('id="octopus"');
+  });
+
+  it("measures its words in the whole units they are drawn in", () => {
+    for (const [, format] of FORMATS) {
+      const { title } = activityLayout(format, fields, false).ticket.body;
+      expect(Number.isInteger(title.width)).toBe(true);
+    }
+  });
+
   it.each([
     ["screen", "wide", "x"],
     ["x-landscape", "wide", "x"],

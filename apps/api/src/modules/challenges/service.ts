@@ -164,8 +164,7 @@ export async function getChallenge(challengeId: number, fixtureMarker = false) {
             jsonb_build_object('id', ent.id, 'name', ent.name, 'logoUrl', ent.logo_url,
               'logoNegativeUrl', COALESCE(ent.logo_negative_url, ent.logo_url)) AS enterprise
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
       WHERE c.id = $1 AND c.is_test_account = $2`,
     [challengeId, fixtureMarker],
   );
@@ -261,9 +260,8 @@ export async function listOwnedChallenges(userId: number) {
   const { rows } = await pool.query(
     `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE mine.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [userId, fixtureMarker],
@@ -277,9 +275,8 @@ export async function listAssignedJudgeChallenges(userId: number) {
   const { rows } = await pool.query(
     `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM enterprise_judge_links j
-       JOIN sponsors author ON author.enterprise_id = j.enterprise_id
-       JOIN challenges c ON c.author = author.id
-       JOIN enterprises ent ON ent.id = author.enterprise_id
+       JOIN challenges c ON c.enterprise_id = j.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
       WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [userId, fixtureMarker],
@@ -291,8 +288,7 @@ export async function listAllChallenges(fixtureMarker = false) {
   const { rows } = await pool.query(
     `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
       WHERE c.is_test_account = $1 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [fixtureMarker],
@@ -300,28 +296,12 @@ export async function listAllChallenges(fixtureMarker = false) {
   return rows.map(challengeReadModel);
 }
 
-async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number): Promise<number> {
-  const enterprise = await db.query(
+async function assertCurrentEnterprise(db: Queryable, enterpriseId: number): Promise<void> {
+  const { rows } = await db.query(
     `SELECT id FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
     [enterpriseId],
   );
-  if (!enterprise.rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
-
-  const existing = await db.query(
-    `SELECT id
-       FROM sponsors
-      WHERE enterprise_id = $1
-      ORDER BY (user_id IS NOT NULL), id
-      LIMIT 1`,
-    [enterpriseId],
-  );
-  if (existing.rows[0]) return Number(existing.rows[0].id);
-
-  const created = await db.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id`,
-    [enterpriseId],
-  );
-  return Number(created.rows[0].id);
+  if (!rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
 /**
@@ -378,11 +358,11 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
   const result = await withTransaction(async (client) => {
     await assertFixtureEnterpriseScope(client, actorId, input.enterpriseId);
     const fixtureMarker = await isSyntheticOperator(client, actorId);
-    const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
+    await assertCurrentEnterprise(client, input.enterpriseId);
     const { title, titleI18n } = await newChallengeTitle(client, input);
     const { rows: inserted } = await client.query<{ id: number }>(
       `INSERT INTO challenges
-         (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
+         (enterprise_id, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
           prizes, judging_panel_criteria, target_seconds_per_team,
           mandatory, visibility, available_from, observations,
           is_test_account)
@@ -390,7 +370,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
                $11, 'hidden', $12, $13, $14)
        RETURNING id`,
       [
-        authorId,
+        input.enterpriseId,
         title,
         titleI18n ? JSON.stringify(titleI18n) : null,
         ...newChallengeValues(input),
@@ -404,7 +384,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       await setQueueWaitingCapacity(client, queueGroupId, input.maxInWaitingArea);
     }
     const { rows } = await client.query(
-      `SELECT author, ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1`,
+      `SELECT enterprise_id, ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1`,
       [challengeId],
     );
     const created = rows[0];
@@ -846,8 +826,8 @@ export async function deleteChallenge(challengeId: number, actorId: number) {
           EXISTS (SELECT 1 FROM challenge_winners WHERE challenge_id = $1) AS has_winners,
           EXISTS (
             SELECT 1
-              FROM room_queue_groups rqg
-              JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+              FROM rooms rm
+              JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
              WHERE qgc.challenge_id = $1
           ) AS assigned_to_room`,
       [challengeId],

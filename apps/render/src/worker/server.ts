@@ -5,7 +5,6 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import {
   CAMPAIGN_RENDER_JOB_MAX_BYTES,
-  type CampaignPiecePreview,
   type CampaignRenderRefusal,
   type CampaignRenderResult,
 } from "@hackos/shared/campaign-render";
@@ -67,6 +66,8 @@ export async function startRenderWorker({
 }: WorkerOptions): Promise<RenderWorker> {
   const { brand, brandRoots, workDir } = render;
   const slot = new Slot();
+  /** Apart from renders, so nobody waits for one, and one at a time, to leave them their memory. */
+  const previews = new Slot();
   let stopping = false;
   let checkTimer: NodeJS.Timeout | undefined;
   /** Why the last self-check failed; null once one has passed. */
@@ -112,7 +113,13 @@ export async function startRenderWorker({
       throw new Refusal(401, "unauthorized", "Missing or wrong secret");
     }
     if (route === "POST /previews") {
-      sendJson(response, 200, await preview(request));
+      if (stopping) throw new Refusal(503, "stopping", "The worker is stopping", 10);
+      if (previews.taken) throw new Refusal(503, "busy", "Another preview is in course", 1);
+      await previews.run((controller) => {
+        stopWithCaller(request, response, controller);
+        return previewTo(request, response, controller.signal);
+      });
+      response.end();
       return;
     }
     const found = await problems();
@@ -120,28 +127,26 @@ export async function startRenderWorker({
     if (found.length > 0) throw new Refusal(503, "not_ready", found.join("; "), 30);
     if (slot.taken) throw new Refusal(503, "busy", "Another render is in course", 5);
     await slot.run((controller) => {
-      // The render stops with its caller. Before the answer starts, a cancel has to cut the
-      // upload it may still be reading.
-      response.once("close", () => controller.abort());
-      controller.signal.addEventListener("abort", () => {
-        if (!response.headersSent) request.destroy();
-      });
-      if (response.closed) controller.abort();
+      stopWithCaller(request, response, controller);
       return renderTo(request, response, controller.signal);
     });
     // Ended only now, so a caller that sees the end finds the worker free.
     response.end();
   }
 
-  /** Only writes HTML, so it neither waits for a render in course nor needs Chrome. */
-  async function preview(request: IncomingMessage): Promise<CampaignPiecePreview> {
-    if (stopping) throw new Refusal(503, "stopping", "The worker is stopping", 10);
+  /** Only writes HTML, so it needs no Chrome. */
+  async function previewTo(
+    request: IncomingMessage,
+    response: ServerResponse,
+    signal: AbortSignal,
+  ): Promise<void> {
     const dir = await mkdtemp(join(workDir, "preview-"));
     try {
       const job = await storeJob(await readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES), dir);
-      return await previewOf(
-        await composePiece(job.request, { brand, brandRoots, images: job.images }),
-      );
+      signal.throwIfAborted();
+      const piece = await composePiece(job.request, { brand, brandRoots, images: job.images });
+      signal.throwIfAborted();
+      await writeJson(response, await previewOf(piece));
     } finally {
       await rm(dir, { recursive: true, force: true, maxRetries: 10 });
     }
@@ -215,12 +220,37 @@ export async function startRenderWorker({
       stopping = true;
       clearTimeout(checkTimer);
       const closed = new Promise((resolve) => server.close(resolve));
-      await slot.cancel();
+      await Promise.all([slot.cancel(), previews.cancel()]);
       const cut = setTimeout(() => server.closeAllConnections(), LAST_ANSWER_MS);
       await closed;
       clearTimeout(cut);
     },
   };
+}
+
+/**
+ * The work stops with its caller. Before the answer starts, a cancel has to cut the upload it may
+ * still be reading.
+ */
+function stopWithCaller(
+  request: IncomingMessage,
+  response: ServerResponse,
+  controller: AbortController,
+): void {
+  response.once("close", () => controller.abort());
+  controller.signal.addEventListener("abort", () => {
+    if (!response.headersSent) request.destroy();
+  });
+  if (response.closed) controller.abort();
+}
+
+/** Settles once it has left, or its caller has, and not before: until then it takes memory. */
+async function writeJson(response: ServerResponse, body: unknown): Promise<void> {
+  response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+  await new Promise<void>((resolve, reject) => {
+    response.once("close", resolve);
+    response.write(JSON.stringify(body), (error) => (error ? reject(error) : resolve()));
+  });
 }
 
 /** Compared as hashes, which have one length and take the same time whatever was sent. */
@@ -231,7 +261,8 @@ function isAuthorized({ headers }: IncomingMessage, secret: string): boolean {
 
 function refuse(response: ServerResponse, error: unknown, log: WorkerLog): void {
   const { status, retryAfterSeconds, ...refusal } = refusalOf(error);
-  if (status === 500) log("request failed", { error: refusal.message });
+  // Whoever writes leaves its previews halfway all the time.
+  if (status === 500 && !response.closed) log("request failed", { error: refusal.message });
   if (retryAfterSeconds) response.setHeader("Retry-After", retryAfterSeconds);
   sendJson(response, status, refusal satisfies CampaignRenderRefusal);
 }

@@ -20,6 +20,7 @@ export async function previewPiece(
   actorId: number,
   { id: campaignId, pieceId }: PieceParams,
   { language, format, variant }: PreviewPieceInput,
+  caller: AbortSignal,
 ): Promise<CampaignPiecePreview> {
   assertRenderConfigured();
   await getCampaign(actorId, campaignId);
@@ -35,13 +36,16 @@ export async function previewPiece(
   const { fields } = variant;
   const confirmedPublic = campaignRevealedFacts(template, fields);
   try {
-    return await previewRemotely({
-      request: {
-        ...{ template: template.id, format, locale: language, output: "png", fields },
-        ...(confirmedPublic.length > 0 && { confirmedPublic }),
+    return await previewRemotely(
+      {
+        request: {
+          ...{ template: template.id, format, locale: language, output: "png", fields },
+          ...(confirmedPublic.length > 0 && { confirmedPublic }),
+        },
+        images: await readImages(variant.images),
       },
-      images: await readImages(variant.images),
-    });
+      caller,
+    );
   } catch (error) {
     if (!(error instanceof RenderFailure)) throw error;
     throw new ServiceUnavailableError(error.message, {

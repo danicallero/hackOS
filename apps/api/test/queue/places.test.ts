@@ -237,6 +237,34 @@ describe("public TV", () => {
   });
 });
 
+describe("the first call of a room (H29)", () => {
+  const called = async (url: string, user?: number) =>
+    (await get(url, user)).map((view: { has_called: boolean }) => view.has_called);
+  const views = "/api/queue/rooms/views";
+
+  it("lists every room for operators before the start, and says which have called", async () => {
+    await judgingStartsIn(120);
+    const { roomId, challengeId } = await queueOf(2);
+    await queueOf(1);
+    expect(await called(views, operatorId)).toEqual([false, false]);
+    expect((await get(views, operatorId))[0].next).toHaveLength(2);
+
+    await callByHand(roomId);
+    expect(await called(views, operatorId)).toEqual([true, false]);
+    expect(await called("/api/tv/rooms")).toEqual([true]);
+
+    await sql(`UPDATE queue_entries SET status = 'waiting', assigned_room_id = NULL`);
+    expect(await called(views, operatorId), "its door is empty again").toEqual([true, false]);
+
+    await sql(
+      `INSERT INTO queue_history (queue_entry_id, previous_status, new_status, action)
+       SELECT id, 'waiting', 'cancelled', 'queue_clear' FROM queue_entries WHERE challenge_id = $1`,
+      [challengeId],
+    );
+    expect(await called(views, operatorId), "a rehearsal does not count").toEqual([false, false]);
+  });
+});
+
 describe("the warning before a call", () => {
   it("waits for the places to be shown", async () => {
     await sql(`UPDATE queue_settings SET pre_call_notification_eta_minutes = 30`);

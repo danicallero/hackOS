@@ -48,6 +48,14 @@ export const CONTENT_CAPABILITIES: Record<ContentType, readonly Capability[]> = 
   sponsor_faq: [CAPABILITIES.SPONSORS_MANAGE],
   sponsor_page: [CAPABILITIES.SPONSORS_MANAGE],
 };
+/** Singletons without an edition of their own: they only describe the current one. */
+export const CURRENT_EDITION_CONTENT: readonly ContentType[] = [
+  "certificate_type",
+  "event",
+  "onboarding",
+  "sponsor_faq",
+];
+
 export const TRANSLATION_CAPABILITIES: Capability[] = [
   ...new Set(Object.values(CONTENT_CAPABILITIES).flat()),
 ];
@@ -152,6 +160,14 @@ export function filledLanguages(values: Partial<Record<Language, string | null>>
   return TRANSLATION_SOURCE_ORDER.filter((item) => Boolean(values[item]?.trim()));
 }
 
+/** A text nobody has written yet lacks nothing. */
+export function missingLanguages(values: Partial<Record<Language, string | null>>): Language[] {
+  const written = filledLanguages(values);
+  return written.length === 0
+    ? []
+    : TRANSLATION_SOURCE_ORDER.filter((item) => !written.includes(item));
+}
+
 /** Text typed since a form opened or since its last approved translation. */
 export interface TextEdit {
   key: string;
@@ -194,6 +210,69 @@ export function translationPlan(
   const retranslate =
     behind.length > 0 || !isComplete ? behind : written.filter((item) => item !== source);
   return { source, retranslate };
+}
+
+/**
+ * What to ask for when someone translates a whole record: a complete text nobody touched only gets
+ * a new version when no other text needs one.
+ */
+export function translateAllPlan<T extends { values: LocalizedValues }>(
+  texts: readonly T[],
+  editedOf: (text: T) => readonly Language[],
+): (T & Pick<TranslatableText, "source" | "retranslate">)[] {
+  const needsWork = (text: T) =>
+    missingLanguages(text.values).length > 0 || editedOf(text).length > 0;
+  const isAnyPending = texts.some(needsWork);
+  return texts.map((text) =>
+    isAnyPending && !needsWork(text)
+      ? { ...text }
+      : { ...text, ...translationPlan(text.values, editedOf(text)) },
+  );
+}
+
+type KeyedText = Pick<TranslatableText, "key" | "values">;
+
+const MAX_POSTPONED_RECORDS = 50;
+
+/** A text without letters, such as the room "2.4", reads the same in every language. */
+export const lacksTranslation = ({ values }: Pick<KeyedText, "values">): boolean =>
+  missingLanguages(values).length > 0 &&
+  TRANSLATION_SOURCE_ORDER.some((item) => /\p{L}/u.test(values[item]));
+
+const missingTexts = (texts: readonly KeyedText[]): string[] =>
+  texts
+    .filter(lacksTranslation)
+    .map(({ key, values }) =>
+      JSON.stringify([key, ...TRANSLATION_SOURCE_ORDER.map((item) => values[item].trim())]),
+    );
+
+function readPostponed(stored: string | null): [string, string[]][] {
+  try {
+    const parsed: unknown = JSON.parse(stored ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Whether a saved record lacks a translation that nobody has left for later yet. */
+export function shouldOfferTranslations(
+  stored: string | null,
+  record: string,
+  texts: readonly KeyedText[],
+): boolean {
+  const postponed = readPostponed(stored).find(([id]) => id === record)?.[1] ?? [];
+  return missingTexts(texts).some((text) => !postponed.includes(text));
+}
+
+/** The next value of `stored`, so the same texts are not offered again until they change. */
+export function postponeTranslations(
+  stored: string | null,
+  record: string,
+  texts: readonly KeyedText[],
+): string {
+  const others = readPostponed(stored).filter(([id]) => id !== record);
+  return JSON.stringify([...others, [record, missingTexts(texts)]].slice(-MAX_POSTPONED_RECORDS));
 }
 
 function isLocalizedNode(node: object): boolean {
@@ -249,6 +328,9 @@ export function withLocalizedText<T>(root: T, field: string, target: Language, v
 
 type RequestedText = Pick<TranslatableText, "key" | "values" | "source">;
 
+/** `/api/translations/suggest` takes 30 a minute, and a form can hold hundreds of texts. */
+const MAX_REQUESTS_PER_REVIEW = 6;
+
 const isSameRequest = (kept: RequestedText, text: RequestedText) =>
   kept.source === text.source &&
   TRANSLATION_SOURCE_ORDER.every((language) => kept.values[language] === text.values[language]);
@@ -276,6 +358,24 @@ export class TranslationDrafts {
       }
     }
     return texts.flatMap((text) => this.kept.get(text.key)?.translation ?? []);
+  }
+
+  /** Separate requests, so a failure does not take away the texts that did arrive. */
+  async loadEach<T extends RequestedText>(
+    texts: readonly T[],
+    suggest: (texts: T[]) => Promise<TextTranslation[]>,
+  ): Promise<{ translations: TextTranslation[]; error: unknown }> {
+    const size = Math.max(1, Math.ceil(texts.length / MAX_REQUESTS_PER_REVIEW));
+    const groups = Array.from({ length: Math.ceil(texts.length / size) }, (_, index) =>
+      texts.slice(index * size, (index + 1) * size),
+    );
+    const results = await Promise.allSettled(groups.map((group) => this.load(group, suggest)));
+    return {
+      translations: results.flatMap((result) =>
+        result.status === "fulfilled" ? result.value : [],
+      ),
+      error: results.find((result) => result.status === "rejected")?.reason ?? null,
+    };
   }
 
   write(key: string, language: Language, draft: string): void {

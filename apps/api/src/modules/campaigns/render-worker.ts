@@ -10,10 +10,17 @@ import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { editionClosedFromDatabase } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
+import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
-import { RenderFailure, renderRemotely } from "./render-client.js";
+import {
+  RenderFailure,
+  renderRemotely,
+  UNREACHABLE_WAIT_SECONDS,
+  unavailable,
+} from "./render-client.js";
 import { RenderLost, type RenderTask, readImages, storeRender } from "./render-files.js";
 import {
   announceRenders,
@@ -75,8 +82,21 @@ async function assertStillRenderable(
   if (problems.length === 0) return;
   const isHidden = problems.some(({ reason }) => reason === "not_public");
   throw isHidden
-    ? giveUp(ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC, "It tells something that is not public")
+    ? giveUp(ERROR_REASONS.CAMPAIGN_NAME_NOT_PUBLIC, "It tells a name that is not public")
     : giveUp(ERROR_REASONS.CAMPAIGN_RENDER_REFUSED, "The version is not valid any more");
+}
+
+/** The render keeps with the file whether its result was public when it was made (H60). */
+async function statementsOf(template: CampaignTemplateSpec, { fields }: CampaignPieceVariant) {
+  const hidden = await unpublishedFields(pool, template, fields);
+  const isResultHidden = hidden.some(({ fact }) => fact === "winners");
+  const confirmedPublic = campaignRevealedFacts(template, fields).filter(
+    (fact) => fact !== "winners" || !isResultHidden,
+  );
+  return {
+    ...(confirmedPublic.length > 0 && { confirmedPublic }),
+    ...(isResultHidden && { notPublicYet: ["winners" as const] }),
+  };
 }
 
 async function jobFor(task: TaskRow): Promise<CampaignRenderJob> {
@@ -84,11 +104,10 @@ async function jobFor(task: TaskRow): Promise<CampaignRenderJob> {
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
   const { language: locale, format, output } = task;
-  const confirmedPublic = campaignRevealedFacts(template, variant.fields);
   return {
     request: {
       ...{ template: template.id, format, locale, output, fields: variant.fields },
-      ...(confirmedPublic.length > 0 && { confirmedPublic }),
+      ...(await statementsOf(template, variant)),
     },
     images: await readImages(variant.images),
   };
@@ -146,6 +165,13 @@ class LeaseKeeper {
   }
 }
 
+/** The piece is not to blame for the storage being out of reach, so it waits like the rest. */
+function asRenderFailure(error: unknown, lease: RenderLease): unknown {
+  if (!(error instanceof ServiceUnavailableError)) return error;
+  captureError("worker", error, { queue: QUEUE, renderId: lease.id });
+  return unavailable(error.message, UNREACHABLE_WAIT_SECONDS);
+}
+
 async function recordFailure(lease: RenderLease, error: unknown): Promise<void> {
   if (!(error instanceof RenderFailure)) {
     captureError("worker", error, { queue: QUEUE, renderId: lease.id });
@@ -163,7 +189,7 @@ async function recordFailure(lease: RenderLease, error: unknown): Promise<void> 
   await (next === "retry" ? recordBrokenTry(lease, final) : failRender(lease, final));
 }
 
-/** False when the render worker cannot take anything now, so asking for the next is useless. */
+/** False when the render worker or the storage cannot take anything now, so asking for the next is useless. */
 async function runRender(lease: RenderLease, stopping?: AbortSignal): Promise<boolean> {
   const lost = new AbortController();
   const keeper = new LeaseKeeper(lease, () => lost.abort());
@@ -193,8 +219,9 @@ async function runRender(lease: RenderLease, stopping?: AbortSignal): Promise<bo
       await requeueRender(lease, { seconds: 0, reason: null });
       return false;
     }
-    await recordFailure(lease, error);
-    return !(error instanceof RenderFailure && error.next === "wait");
+    const failure = asRenderFailure(error, lease);
+    await recordFailure(lease, failure);
+    return !(failure instanceof RenderFailure && failure.next === "wait");
   }
 }
 

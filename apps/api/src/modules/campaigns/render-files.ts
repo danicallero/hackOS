@@ -1,10 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { CampaignPieceVariant, CampaignRender } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { pool } from "../../db/pool.js";
-import { campaignFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
+import { renderFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
 import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
+import { ServiceUnavailableError } from "../../runtime/errors.js";
 import type { FileFacts } from "./asset-files.js";
 import { insertAsset } from "./assets.js";
 import { type MadeFile, RenderFailure } from "./render-client.js";
@@ -62,8 +64,8 @@ async function lockOwnRender(
 }
 
 /**
- * The key is the render's own: if a worker dies between storing the object and saving its row,
- * the next try writes over it instead of leaving a second one.
+ * Every try has its own address: a worker that lost the render discards what it stored, and that
+ * must never be the file of the one that took over.
  */
 export async function storeRender(
   lease: RenderLease,
@@ -73,7 +75,7 @@ export async function storeRender(
 ): Promise<void> {
   const { campaignId } = task;
   const facts = factsOf(task, made);
-  const storageKey = `${campaignFilesPrefix(campaignId)}render-${task.id}`;
+  const storageKey = `${renderFilesPrefix(campaignId, task.id)}${randomUUID()}`;
   const staged = await stageObject(storageKey, facts.mimeType, bytes);
   await recordStagedFile(campaignId, { storageKey, staged }, async (client) => {
     const { created_by: createdBy } = await lockOwnRender(client, campaignId, lease);
@@ -106,7 +108,9 @@ export async function readImages(
         `The image ${name} is not stored`,
       );
     }
-    read[name] = await object.Body.transformToString("base64");
+    read[name] = await object.Body.transformToString("base64").catch((error: unknown) => {
+      throw new ServiceUnavailableError(`The image ${name} was cut halfway: ${String(error)}`);
+    });
   }
   return read;
 }

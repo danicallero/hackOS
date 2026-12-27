@@ -7,7 +7,8 @@ const DURATION = 2;
 
 /**
  * #1420: every file of the brand library on one page, at its own proportions, to review
- * the library before templates use it; a sequence shows its first drawing. Static, so it renders as a still.
+ * the library before templates use it; a sequence shows its first drawing. Static, so it
+ * renders as a still.
  */
 export const brandSheetTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES["brand-sheet"],

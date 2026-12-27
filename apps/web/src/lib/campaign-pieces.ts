@@ -152,10 +152,10 @@ export const piecesApi = {
     );
     return assets.filter(({ kind, origin }) => kind === "image" && origin === "uploaded");
   },
-  uploadImage: (campaignId: number, file: File) => {
+  uploadImage: (campaignId: number, file: File, signal: AbortSignal) => {
     const body = new FormData();
     body.append("file", file);
-    return apiUpload<CampaignAsset>(assetsPath(campaignId), body);
+    return apiUpload<CampaignAsset>(assetsPath(campaignId), body, { signal });
   },
   downloadFile: (campaignId: number, assetId: number, fallbackName: string) =>
     apiDownload(campaignFilePath(campaignId, assetId), fallbackName),

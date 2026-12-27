@@ -47,6 +47,7 @@ export const sponsorTemplate: CampaignTemplate = {
     headline: "¡Bienvenido, patrocinador!",
     sponsor: "Nimbora",
     package: "admin",
+    lead: "Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte.",
     edition: "5ª edición",
   },
   compose: composeSponsor,
@@ -76,6 +77,8 @@ export const packageName = (value: string): string => value.replace(/[<>/]/g, ""
 const TAB = { height: 80, size: 46, padding: 36, slant: 44 };
 const NAME_SIZE = 84;
 const TAB_LEFT = 14;
+/** The tab without a package on it. */
+const PLAIN_TAB_WIDTH = 220;
 /** The space kept clear around the logo. */
 const CLEAR = 36;
 const NAME_LINE = 1.1;
@@ -185,12 +188,15 @@ function folderIn(box: Box, fields: Record<string, string>, aside: number): Fold
     width: width - 80,
     height: open - box.top + 24,
   };
-  const tag = `<${packageName(fields.package ?? "")}>`;
+  const packageLabel = packageName(fields.package ?? "");
+  const tag = `<${packageLabel}>`;
   const size = fitSize("interBold", tag, {
     max: TAB.size,
     room: width * 0.7 - 2 * TAB.padding - TAB.slant,
   });
-  const tabWidth = textWidth("interBold", tag) * size + 2 * TAB.padding;
+  const tabWidth = packageLabel
+    ? textWidth("interBold", tag) * size + 2 * TAB.padding
+    : PLAIN_TAB_WIDTH;
   return {
     box,
     back,
@@ -422,7 +428,7 @@ function folderFront(
   const tag = packageName(fields.package ?? "");
   const tab = tag
     ? `<path id="tab" d="${tabPath(folder)}"/>`
-    : `<path id="tab" class="plain" d="${tabPath({ ...folder, tab: { ...folder.tab, width: 220 } })}"/>`;
+    : `<path id="tab" class="plain" d="${tabPath(folder)}"/>`;
   const label = tag
     ? `<div id="package" style="left:${px(folder.back.left + TAB_LEFT + TAB.padding)};top:${px(folder.cover.open - TAB.height + 6)};font-size:${px(folder.tab.size)}"><i>&lt;</i>${escapeHtml(tag)}<i>&gt;</i></div>`
     : "";
