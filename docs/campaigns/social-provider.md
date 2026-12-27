@@ -195,7 +195,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 
 ### What is built
 
-`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), Zernio behind it (`zernio.ts`) and `GET /api/campaigns/channels`. The schedule, the worker and the webhook are in [Publication](../campaigns.md#publication). Decisions that are not in the contract:
+`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), Zernio behind it (`zernio.ts`) and `GET /api/campaigns/channels`. The schedule, the worker and the webhook are in [Publication](./social-posts.md#publication). Decisions that are not in the contract:
 
 - **Step 2 of the reconciliation has less time.** It repeats the call only within 15 minutes of the post's time, not 23 hours, and after every check passes again.
 - **Webhook events are not saved.** An event only makes the next look come sooner, so its id is kept in Valkey for 15 minutes, longer than its signature is valid. If Valkey is down, a copy costs one more read.
@@ -213,8 +213,8 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 | Next step of #1420 | Takes from here |
 |---|---|
 | Connector | Operations, errors, channels, webhook, fake provider |
-| Channel selection | Built: [Social post](../campaigns.md#social-post) |
-| Scheduled posts | Built: [Publication](../campaigns.md#publication) |
+| Channel selection | Built: [Social post](./social-posts.md#social-post) |
+| Scheduled posts | Built: [Publication](./social-posts.md#publication) |
 
 ## Not confirmed
 

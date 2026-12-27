@@ -154,7 +154,7 @@ mandatory (non-optional) category (H51). `helpdesk` (H64-H66 request,
 claim, release and cancel notices; in-app and push only) is operational like
 `queue.staff` and is not listed there, so it follows the defaults. So is
 `campaigns` (a scheduled [email](./campaigns.md#scheduling-an-email) or
-[post](./campaigns.md#publication) that could not go out). Turning
+[post](./campaigns/social-posts.md#publication) that could not go out). Turning
 `queue.staff` on (preferences or onboarding) needs `queue:operate`,
 `queue:admin` or `judge:panel`.
 
