@@ -73,7 +73,10 @@ interface Checked {
   template: CampaignTemplateSpec;
 }
 
-/** Everything the render would refuse, in one go; empty when it can be asked for. */
+/**
+ * Everything the render would refuse, in one go; empty when it can be asked for. A result that is
+ * not public yet can be prepared (H60); a name its owner hides cannot (H18).
+ */
 export async function variantProblems(
   db: Queryable,
   { campaignId, template }: Checked,
@@ -90,11 +93,9 @@ export async function variantProblems(
       ...problem,
     })),
     ...(await assetProblems(db, campaignId, images)),
-    ...unpublished.map((name) => ({
-      part: "field" as const,
-      name,
-      reason: "not_public" as const,
-    })),
+    ...unpublished
+      .filter(({ fact }) => fact === "member-names")
+      .map(({ name }) => ({ part: "field" as const, name, reason: "not_public" as const })),
   ];
 }
 

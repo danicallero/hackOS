@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { CampaignRender } from "@hackos/shared/campaigns";
 import type { PoolClient } from "pg";
-import { campaignFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
+import { renderFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
 import { stageObject } from "../../lib/storage.js";
 import type { FileFacts } from "./asset-files.js";
 import { insertAsset } from "./assets.js";
@@ -72,7 +72,7 @@ export async function storeRender(
 ): Promise<void> {
   const { campaignId } = task;
   const facts = factsOf(task, made);
-  const storageKey = `${campaignFilesPrefix(campaignId)}render-${task.id}/${randomUUID()}`;
+  const storageKey = `${renderFilesPrefix(campaignId, task.id)}${randomUUID()}`;
   const staged = await stageObject(storageKey, facts.mimeType, bytes);
   await recordStagedFile(campaignId, { storageKey, staged }, async (client) => {
     const { created_by: createdBy } = await lockOwnRender(client, campaignId, lease);

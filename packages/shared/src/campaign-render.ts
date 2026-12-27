@@ -79,6 +79,11 @@ export const campaignRenderRequestSchema = z.object({
    * it: whoever has the database does, before asking for the render.
    */
   confirmedPublic: z.array(z.enum(CAMPAIGN_PUBLIC_FACTS)).optional(),
+  /**
+   * The caller's statement that this is not public yet and that it keeps the file to itself
+   * until then. A name is never drawn that way: only its owner decides whether it shows (H18).
+   */
+  notPublicYet: z.array(z.literal("winners")).optional(),
 });
 
 export type CampaignRenderRequest = z.infer<typeof campaignRenderRequestSchema>;
@@ -157,7 +162,9 @@ export interface CampaignRenderRefusal {
     | "stopping";
   message: string;
   /** Names of what an `invalid_request` is about. */
-  parts?: Partial<Record<"fields" | "images" | "confirmedPublic", readonly string[]>>;
+  parts?: Partial<
+    Record<"fields" | "images" | "confirmedPublic" | "notPublicYet", readonly string[]>
+  >;
 }
 
 /**
