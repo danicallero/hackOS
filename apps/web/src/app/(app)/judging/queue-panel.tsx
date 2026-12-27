@@ -10,7 +10,6 @@ import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
@@ -20,13 +19,13 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Lane, LaneSection } from "@/components/common/live-bar";
 import { Modal } from "@/components/common/modal";
 import { MoreMenu } from "@/components/common/more-menu";
+import { QueueSettingsLink } from "@/components/queue/queue-settings-link";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import { hasWaitedTooLong } from "@/lib/judging-workspace";
@@ -64,7 +63,7 @@ export function QueuePanel({
   onAddWaiting,
   onReEnter,
   onOpenReview,
-  onSaveQuota,
+  queueHref,
 }: {
   view: RoomView;
   pace: RoomPace | null;
@@ -87,8 +86,8 @@ export function QueuePanel({
   onAddWaiting: (entry: QueueSearchResult) => void;
   onReEnter: (entry: QueueSearchResult, position: "top" | "bottom") => void;
   onOpenReview: (entry: QueueSearchResult) => void;
-  /** Absent for those who may not change the room's capacity. */
-  onSaveQuota?: (quota: number) => Promise<void>;
+  /** Absent for those who may not open the queue. */
+  queueHref?: string;
 }) {
   const { t } = useLocale();
   const now = useNow(30_000);
@@ -107,9 +106,7 @@ export function QueuePanel({
         emptyArt="queueGoToDoor"
         count={quota !== undefined ? `${calledEntries.length}/${quota}` : calledEntries.length}
         action={
-          onSaveQuota && quota !== undefined ? (
-            <DoorCapacity quota={quota} onSave={onSaveQuota} />
-          ) : undefined
+          queueHref && quota !== undefined ? <QueueSettingsLink href={queueHref} /> : undefined
         }
         numbered
         entries={calledEntries}
@@ -407,68 +404,6 @@ export function CalledEntryActions({
         />
       )}
     </div>
-  );
-}
-
-function DoorCapacity({
-  quota,
-  onSave,
-}: {
-  quota: number;
-  onSave: (quota: number) => Promise<void>;
-}) {
-  const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(String(quota));
-  const next = Number(value);
-  const valid = /^\d+$/.test(value) && Number.isSafeInteger(next);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(opening) => {
-        setOpen(opening);
-        if (opening) setValue(String(quota));
-      }}
-    >
-      <PopoverTrigger asChild>
-        <IconButton variant="ghost" size="icon-xs" label={t("roomCapacityChange")}>
-          <PencilSimpleIcon aria-hidden="true" />
-        </IconButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" aria-label={t("roomCapacityChange")} className="w-56 space-y-3">
-        <Label htmlFor="room-capacity" required>
-          {t("waitingRoomCapacity")}
-        </Label>
-        <Input
-          id="room-capacity"
-          aria-required
-          type="number"
-          min={0}
-          step={1}
-          inputMode="numeric"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-invalid={!valid}
-          aria-describedby={valid ? undefined : "room-capacity-error"}
-        />
-        {!valid && <FieldError id="room-capacity-error">{t("wholeNumberFromZero")}</FieldError>}
-        <div className="flex justify-end">
-          <Button
-            disabled={valid && next === quota}
-            onClick={async () => {
-              if (!valid) {
-                document.getElementById("room-capacity")?.focus();
-                return;
-              }
-              await onSave(next);
-              setOpen(false);
-            }}
-          >
-            {t("saveChanges")}
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }
 

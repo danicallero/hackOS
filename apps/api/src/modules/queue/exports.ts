@@ -75,9 +75,8 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
      SELECT turn.queue_group_id, qg.display_name AS queue,
             COALESCE(assigned.name, CASE WHEN turn.status = 'waiting' THEN (
               SELECT string_agg(serving.name, ' / ' ORDER BY serving.name, serving.id)
-                FROM room_queue_groups rqg
-                JOIN rooms serving ON serving.id = rqg.room_id
-               WHERE rqg.queue_group_id = turn.queue_group_id) END) AS rooms,
+                FROM rooms serving
+               WHERE serving.queue_group_id = turn.queue_group_id) END) AS rooms,
             p.position, p.call_rank, r.id AS project_id, r.name AS project, turn.status,
             CASE WHEN turn.status = 'waiting' THEN rest.rest_ends_at END AS rest_ends_at,
             (SELECT timezone FROM editions WHERE event_key = current_edition()) AS timezone

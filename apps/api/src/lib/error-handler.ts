@@ -1,8 +1,8 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { isDatabaseUnreachable, POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
-import { AppError, ServiceUnavailableError } from "../runtime/errors.js";
+import { AppError, ConflictError, ServiceUnavailableError } from "../runtime/errors.js";
 import { errorsCaptured } from "../runtime/logging.js";
-import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
+import { dbTimeoutsTotal, isClosedAccountViolation, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
 
 function setRetryAfter(err: AppError, reply: FastifyReply): void {
@@ -40,11 +40,18 @@ function noConnectionAsServiceUnavailable(err: unknown, log: FastifyBaseLogger):
   return new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
 }
 
+function closedAccountAsConflict(err: unknown): unknown {
+  if (!isClosedAccountViolation(err)) return err;
+  return new ConflictError("This account is closed or being removed", {
+    code: "account_removal_pending",
+  });
+}
+
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((rawErr, req, reply) => {
     // The edition write guard trigger (migration 1001) is a business error.
     const err = noConnectionAsServiceUnavailable(
-      editionClosedFromDatabase(rawErr) ?? rawErr,
+      editionClosedFromDatabase(rawErr) ?? closedAccountAsConflict(rawErr),
       req.log,
     );
     if (err instanceof AppError) {

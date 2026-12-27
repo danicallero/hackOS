@@ -18,6 +18,12 @@ export function isUniqueViolation(err: unknown, constraint?: string): boolean {
   return constraint === undefined || e.constraint === constraint;
 }
 
+/** H54: the h54_require_active_user_reference trigger. */
+export function isClosedAccountViolation(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  return e?.code === "23514" && e.message === "user account is closed or being removed";
+}
+
 export const dbTimeoutsTotal = new client.Counter({
   name: "hackos_db_query_timeouts_total",
   help: "Queries aborted by statement_timeout or idle_in_transaction_session_timeout",
