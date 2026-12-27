@@ -1,4 +1,5 @@
 import { ActionSheetIOS, Alert, type AlertButton, type AlertOptions, Platform } from "react-native";
+import { anchorTag, type PopoverAnchor } from "@/lib/popover-anchor";
 
 /**
  * Android draws the dialog itself (`AlertHost`): the system Alert there is Material and the app's
@@ -93,7 +94,12 @@ interface SheetAction {
 }
 
 /** HIG Action sheets. Android stacks every action and Cancel in the app's own dialog. */
-export function chooseAction(title: string, actions: SheetAction[], cancel: string): void {
+export function chooseAction(
+  title: string,
+  actions: SheetAction[],
+  cancel: string,
+  anchor: PopoverAnchor,
+): void {
   if (Platform.OS === "ios") {
     const destructive = actions.findIndex((action) => action.destructive);
     ActionSheetIOS.showActionSheetWithOptions(
@@ -102,6 +108,7 @@ export function chooseAction(title: string, actions: SheetAction[], cancel: stri
         options: [...actions.map((action) => action.text), cancel],
         cancelButtonIndex: actions.length,
         destructiveButtonIndex: destructive < 0 ? undefined : destructive,
+        anchor: anchorTag(anchor),
       },
       (index) => actions[index]?.onPress(),
     );
@@ -127,11 +134,13 @@ export function confirmDestructive({
   confirm,
   cancel,
   onConfirm,
+  anchor,
 }: {
   title: string;
   confirm: string;
   cancel: string;
   onConfirm: () => void;
+  anchor: PopoverAnchor;
 }): void {
-  chooseAction(title, [{ text: confirm, destructive: true, onPress: onConfirm }], cancel);
+  chooseAction(title, [{ text: confirm, destructive: true, onPress: onConfirm }], cancel, anchor);
 }

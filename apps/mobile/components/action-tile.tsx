@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
+import { type GestureResponderEvent, Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -25,7 +25,7 @@ export interface ActionTileProps {
   dimmed?: boolean;
   /** A small control over the tile's corner, outside its fading. */
   accessory?: ReactNode;
-  onPress: () => void;
+  onPress: (event?: GestureResponderEvent) => void;
 }
 
 /** One of a few equal actions under a page's title: the icon over its label. */

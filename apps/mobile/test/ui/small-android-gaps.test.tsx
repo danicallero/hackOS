@@ -45,7 +45,7 @@ it("starts a picker right under its bar, which already pushes it down (H55)", as
 it("offers every reason to report and a way out (H18)", async () => {
   mockMutation.mockResolvedValue({});
   await renderMobile(<AlertHost />);
-  await act(async () => reportContent({ projectId: 5 }, (key) => key));
+  await act(async () => reportContent({ projectId: 5 }, (key) => key, null));
   expect(screen.getAllByRole("button")).toHaveLength(5);
   expect(screen.getByText("cancel")).toBeTruthy();
   await fireEvent.press(screen.getByText("reportReasonSpam"));

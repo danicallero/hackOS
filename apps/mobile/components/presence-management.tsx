@@ -836,6 +836,7 @@ function SignalEditor({
   userId: number;
 }) {
   useColorScheme();
+  const opened = useRef(draft);
   const { t } = useLocale();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -884,6 +885,7 @@ function SignalEditor({
   return (
     <ModalSheet
       title={draft.signal ? t("presenceEditSignal") : t("presenceAddSignal")}
+      dirty={JSON.stringify(draft) !== JSON.stringify(opened.current)}
       closes="cancel"
       onClose={onClose}
       action={{

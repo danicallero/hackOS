@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { type ColorValue, Linking, Text, View } from "react-native";
+import { type ColorValue, type GestureResponderEvent, Linking, Text, View } from "react-native";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { useInk } from "@/components/form-ink";
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
@@ -338,7 +338,7 @@ export function QuietAction({
   disabled = false,
 }: {
   label: string;
-  onPress: () => void;
+  onPress: (event: GestureResponderEvent) => void;
   busy?: boolean;
   disabled?: boolean;
 }) {

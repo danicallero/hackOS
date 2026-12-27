@@ -158,6 +158,7 @@ export function AnnouncementFormModal({
     t,
   );
 
+  const [opened, setOpened] = useState<string | null>(null);
   const initialRef = useRef({ initial, initialRecipients });
   initialRef.current = { initial, initialRecipients };
   const ready = visible && !placeholder;
@@ -166,6 +167,7 @@ export function AnnouncementFormModal({
     const next = initialRef.current.initial ?? emptyAnnouncementForm();
     setValues(next);
     setRecipients(initialRef.current.initialRecipients ?? []);
+    setOpened(JSON.stringify([next, initialRef.current.initialRecipients ?? []]));
     setTargetingModeState(targetingModeOf(next));
     setScheduledSend(Boolean(next.publishAt));
     setScheduledExpiry(Boolean(next.expiresAt));
@@ -317,6 +319,7 @@ export function AnnouncementFormModal({
   return (
     <>
       <FormModalShell
+        dirty={ready && opened !== null && JSON.stringify([values, recipients]) !== opened}
         visible={visible}
         onClose={onClose}
         onSave={save}

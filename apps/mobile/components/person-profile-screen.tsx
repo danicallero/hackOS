@@ -556,7 +556,9 @@ function PersonProfile({
                 ) : null}
                 <QuietAction
                   label={t("reportContent")}
-                  onPress={() => preview || reportContent({ userId: person.userId }, t)}
+                  onPress={(event) =>
+                    preview || reportContent({ userId: person.userId }, t, event.currentTarget)
+                  }
                 />
               </View>
             </RevealView>

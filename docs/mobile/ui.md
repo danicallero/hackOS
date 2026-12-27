@@ -122,6 +122,13 @@ iOS 26 draws a sheet that floats (any detent below 1) about 4 % smaller than its
 
 On Android 12+ a `SheetModal` is glass over the page below (`SheetSurface`), tinted by its `tint`; full-screen ones and earlier versions stay opaque. A route sheet's bar is opaque there: `glassSheetOptions` paints it in the color of the `contentStyle` it is given, so pass the color the content really has.
 
+A form passes `dirty` to `FormModalShell` (required) or `ModalSheet`; Cancel, the swipe and
+Android's Back then ask before discarding (`lib/discard-guard.ts`).
+
+An action or share sheet names the control that opened it, which iPad points the popover at:
+`chooseAction`/`confirmDestructive` take it, and files are shared through `shareFile`
+(`lib/popover-anchor.ts`).
+
 ## Page titles
 
 `PageTitle` and `PageBarTitle` (`components/page-title.tsx`, H55) are the title of every page. The app draws it on the line where the page's rows start, at every window size. Whether the page has Back decides where it stands:
