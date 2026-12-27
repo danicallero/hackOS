@@ -810,6 +810,7 @@ export function ScheduleFormModal({
           </Section>
           <Section>
             <ToggleRow
+              disabled={Boolean(scheduleId) && !rsvpStored}
               symbol="person.crop.circle.badge.checkmark"
               label={t("scheduleRsvpAsk")}
               onChange={(enabled) => {
@@ -851,7 +852,11 @@ export function ScheduleFormModal({
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
         {failedRead?.error ? (
-          <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
+          <RequestFeedback
+            error={failedRead.error}
+            message={failedRead === rsvpRead ? t("scheduleRsvpLoadError") : undefined}
+            onRetry={failedRead.retry}
+          />
         ) : null}
         <Section>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.lg }}>

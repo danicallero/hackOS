@@ -758,6 +758,23 @@ it("locks participant edits and offers no submission when the server closes edit
   expect(screen.queryByRole("button", { name: "projectSubmit" })).toBeNull();
 });
 
+it("states once that a closed project was sent, under its drawing, with the day (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor
+      reload={async () => {}}
+      project={{
+        ...project,
+        canEdit: false,
+        submissionStatus: "submitted",
+        submittedAt: "2026-12-27T18:30:00.000Z",
+      }}
+    />,
+  );
+  expect(await screen.findByText(/2026/)).toBeTruthy();
+  expect(screen.getAllByText("projectEditingClosed")).toHaveLength(1);
+});
+
 it("labels a submitted project's action Resubmit and shows the server deadline (H20)", async () => {
   mockApi.mockResolvedValue([]);
   await renderMobile(

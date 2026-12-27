@@ -152,7 +152,7 @@ a phone: one 24-hour line per hacking day (`planDays` from `suggestedInterval`:
 hacking window, else event window, always including its last day), the stated
 stretches marked on it and listed beside the day, the time before hacking
 dimmed, the hours under the last line. A stretch crossing midnight continues on
-the next day's line (`dayPieces`). Touching a free spot starts a two-hour
+the next day's line (`dayPieces`). Without event dates or stated hours the section is not shown. Touching a free spot starts a two-hour
 stretch at that half hour (`slotInterval`), the day's plus adds one at the usual
 hour, and touching a stretch opens it; the sheet sets one stretch by clock
 (`DateTimeField timeOnly`; an end at or before the start means the next day,

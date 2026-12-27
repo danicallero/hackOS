@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuView } from "@/components/app-menu";
+import { useInk } from "@/components/form-ink";
 import { PersonAvatar } from "@/components/person-avatar";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -33,6 +34,7 @@ export function ProfilePhotoMenu({
   trigger?: ReactNode;
 }) {
   const { t } = useLocale();
+  const onDark = useInk().scheme === "dark";
   const { pending, run } = useProfilePhoto(publicProfile);
   const busy = pending !== null;
   const label = image ? t("profilePhotoChange") : t("profilePhotoAdd");
@@ -116,10 +118,11 @@ export function ProfilePhotoMenu({
             </View>
           ) : (
             <View
+              testID="profile-photo-camera"
               style={{
                 alignItems: "center",
-                backgroundColor: colors.elevatedSurface,
-                borderColor: colors.background,
+                backgroundColor: onDark ? colors.onBackdrop : colors.elevatedSurface,
+                borderColor: onDark ? colors.onBackdrop : colors.background,
                 borderRadius: badge / 2,
                 borderWidth: 2,
                 bottom: -2,
@@ -134,7 +137,7 @@ export function ProfilePhotoMenu({
                 accessible={false}
                 name="camera.fill"
                 size={Math.round(badge * 0.5)}
-                tintColor={colors.label}
+                tintColor={onDark ? colors.onBackdropInverse : colors.label}
               />
             </View>
           )}

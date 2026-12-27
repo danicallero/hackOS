@@ -242,3 +242,9 @@ challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn
 push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
 data from `sampleQueueEntry`; a test asserts it renders each ladder step. The tutorial does not
 change the queue state machine.
+
+## The state of a sent project
+
+`ProjectStatus` (`components/project-ui.tsx`, H20) shows a sent or winning project as the web does: the
+drawing, the state under it and the day it was sent. Once it can no longer be edited, the lock stands
+over the drawing, at the column's trailing edge. A draft keeps its state beside the name, with the save state.

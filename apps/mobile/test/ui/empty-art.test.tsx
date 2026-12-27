@@ -41,6 +41,21 @@ describe("the mascot on empty screens (H55)", () => {
     expect(drawn("lost")).toBeTruthy();
   });
 
+  it("crops part of a drawing with a clip path: a nested svg moves what follows it", async () => {
+    const cropped = [...new Set(Object.values(art).flat())].filter((one) => one.includes("<svg"));
+    expect(cropped).toHaveLength(3);
+    for (const drawing of cropped) {
+      mockBrand.BRAND_ARTWORK = { emptyArt: { stand: [drawing] } };
+      const { toJSON, unmount } = await renderMobile(
+        <EmptyState icon="hammer" art="stand" title="Empty" />,
+      );
+      const tree = JSON.stringify(toJSON());
+      expect(tree.match(/"type":"RNSVGSvgView[^"]*"/g)).toHaveLength(1);
+      expect(tree).toContain('"type":"RNSVGClipPath"');
+      await unmount();
+    }
+  });
+
   it("keeps the symbol without a mascot and inside a section, and draws her over a wash", async () => {
     mockBrand.BRAND_ARTWORK = null;
     await renderMobile(<EmptyState icon="hammer" art="build" title="No projects" />);
