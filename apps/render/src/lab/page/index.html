@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Template lab</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/lab.css" />
+    <script type="module" src="/lab.js"></script>
+  </head>
+  <body>
+    <main>
+      <form id="form" aria-label="Piece">
+        <h1>Template lab</h1>
+        <div class="choices">
+          <label class="wide">Template <select id="template"></select></label>
+          <label>Format <select id="format"></select></label>
+          <label>Language <select id="locale"></select></label>
+        </div>
+        <div id="controls"></div>
+        <button type="button" id="reset">Back to the sample values</button>
+      </form>
+      <section aria-label="Preview">
+        <div id="stage"></div>
+        <p id="problem" role="status"></p>
+        <footer>
+          <p id="facts"></p>
+          <label><input type="checkbox" id="safe" /> Safe area</label>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

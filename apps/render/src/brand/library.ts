@@ -123,6 +123,11 @@ export class BrandStage {
     return [...this.staged.values()].map(({ source }) => describeSource(source));
   }
 
+  /** Path on disk of each file, by the name the composition links it with. */
+  files(): ReadonlyMap<string, string> {
+    return new Map([...this.staged].map(([path, { name }]) => [name, path]));
+  }
+
   async copyTo(projectDir: string): Promise<UsedAsset[]> {
     this.checkFiles();
     await mkdir(join(projectDir, "assets"), { recursive: true });

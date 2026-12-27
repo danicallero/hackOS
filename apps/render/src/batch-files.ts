@@ -6,6 +6,7 @@ import {
   campaignBatchRequestSchema,
 } from "@hackos/shared/campaign-render";
 import {
+  issueLines,
   type PreparedRender,
   prepareRender,
   type RenderOptions,
@@ -33,9 +34,7 @@ export async function prepareBatch(
 ): Promise<BatchFile[]> {
   const parsed = campaignBatchRequestSchema.safeParse(input);
   if (!parsed.success) {
-    throw invalid(
-      parsed.error.issues.map(({ path, message }) => `${path.join(".") || "request"}: ${message}`),
-    );
+    throw invalid(issueLines(parsed.error));
   }
   const files: BatchFile[] = [];
   const names = new Set<string>();
