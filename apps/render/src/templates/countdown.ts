@@ -169,7 +169,7 @@ const WORDS = {
 function heightsOf(fields: Record<string, string>, arrangement: "wide" | "stack") {
   const { date, place, pill, gap } = WORDS[arrangement];
   const when = (fields.date ? date : 0) + (fields.place ? place : 0);
-  const address = (fields.cta ?? fields.infoLabel) ? pill : 0;
+  const address = fields.cta || fields.infoLabel ? pill : 0;
   return { when, address, all: when + address + (when > 0 && address > 0 ? gap : 0) };
 }
 
