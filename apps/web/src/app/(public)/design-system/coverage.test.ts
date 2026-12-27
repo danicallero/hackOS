@@ -44,6 +44,7 @@ const INTERNAL: Record<string, string> = {
   VerificationBanner: "session-bound shell banner; the Banner page shows ShellBanner",
   EditionNotice: "edition-bound shell banner; the Banner page shows ShellBanner",
   PageState: "reads the session for its way back; the empty-state page shows its body",
+  DefaultBack: "context a shell fills with the back link; renders nothing",
   AccessDenied: "PageState with the shared title",
   StateColumn: "layout behind PageState and FullPageError",
   PageInstructions: "reads the signed-in account to remember its open state",

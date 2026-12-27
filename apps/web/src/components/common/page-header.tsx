@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext } from "react";
+import { createContext, useContext } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { CountChip } from "@/components/common/count-chip";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
@@ -20,8 +20,11 @@ export function BackRow({ children }: { children: React.ReactNode }) {
 }
 
 /** Descriptions are only for policy or risk copy. */
+/** The way back a shell gives a page that names none, where there is no sidebar to leave by. */
+export const DefaultBack = createContext<React.ReactNode>(undefined);
+
 export function PageHeader({
-  context,
+  context: ownContext,
   leading,
   title,
   richTitle,
@@ -69,6 +72,8 @@ export function PageHeader({
   nav?: React.ReactNode;
   className?: string;
 }) {
+  const defaultBack = useContext(DefaultBack);
+  const context = ownContext ?? defaultBack;
   const hosted = useContext(HeaderHostContext) !== undefined;
   const actionsRow = useCompactActions<HTMLDivElement>();
   const sticky = useStickyTop<HTMLElement>();

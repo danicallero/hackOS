@@ -3,6 +3,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { CountChip } from "@/components/common/count-chip";
 import { PageLayout } from "@/components/common/page-layout";
+import { SideColumn } from "@/components/common/property-list";
 import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top";
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
@@ -94,7 +95,7 @@ export function RecordLayout({
             heading (docs/design-web.md, side-by-side columns). */}
           {aside && (
             <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-top-offset)+1.5rem)] lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
-              {aside}
+              <SideColumn value={true}>{aside}</SideColumn>
             </aside>
           )}
           <div
