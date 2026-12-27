@@ -813,7 +813,7 @@ export function ConnectionsGraph({
           className="absolute inset-0"
           style={{
             opacity: shown ? 1 : 0,
-            transition: reduced ? undefined : "opacity var(--motion-base) var(--ease-out)",
+            transition: reduced ? undefined : "opacity var(--motion-base) var(--ease-fade)",
           }}
         >
           <g ref={worldRef}>
@@ -823,7 +823,7 @@ export function ConnectionsGraph({
           <g
             style={{
               opacity: settled ? 1 : 0,
-              transition: reduced ? undefined : "opacity var(--motion-base) var(--ease-out)",
+              transition: reduced ? undefined : "opacity var(--motion-base) var(--ease-fade)",
             }}
             fontFamily="inherit"
             fontSize={placed.fontSize}

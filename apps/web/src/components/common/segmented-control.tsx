@@ -2,6 +2,7 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useRef } from "react";
+import { useSlidingMark } from "@/hooks/use-sliding-mark";
 import { cn } from "@/lib/utils";
 
 interface SegmentedOption<V extends string> {
@@ -32,6 +33,7 @@ export function SegmentedControl<V extends string>({
 }) {
   const name = useId();
   const listRef = useRef<HTMLFieldSetElement | null>(null);
+  useSlidingMark(listRef, "label:has(:checked)", "::before");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the selection changing is what scrolls it into view
   useEffect(() => {
@@ -59,7 +61,7 @@ export function SegmentedControl<V extends string>({
       {items.map((item) => (
         <label
           key={item.value}
-          className="relative inline-flex h-full min-h-0 flex-none cursor-pointer items-center justify-center gap-(--space-related) rounded-mark border border-transparent px-2 py-1 type-label whitespace-nowrap text-foreground/60 transition-[color,background-color,box-shadow] hover:text-foreground has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-floating has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          className="relative isolate inline-flex h-full min-h-0 flex-none cursor-pointer items-center justify-center gap-(--space-related) rounded-mark border border-transparent px-2 py-1 type-label whitespace-nowrap text-foreground/60 transition-[color,box-shadow] before:absolute before:-inset-px before:-z-1 before:rounded-mark hover:text-foreground has-[:checked]:before:bg-background has-[:checked]:text-foreground has-[:checked]:before:shadow-floating has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
         >
           <input
             type="radio"

@@ -35,8 +35,8 @@
 ::view-transition-group(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: calc(var(--motion-slow) * 2);
-  animation-timing-function: ease-in-out;
+  animation-duration: var(--motion-travel);
+  animation-timing-function: var(--ease-move);
 }
 /* The card grows from its top; its picture is cut, never stretched. */
 ::view-transition-image-pair(auth-card) {

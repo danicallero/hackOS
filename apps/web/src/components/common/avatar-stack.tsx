@@ -3,6 +3,7 @@
 import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverHint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export interface StackPerson {
@@ -59,9 +60,11 @@ export function AvatarStack({
   );
   if (nested)
     return (
-      <span role="img" aria-label={name} title={name} className={stack}>
-        {photos}
-      </span>
+      <HoverHint text={name}>
+        <span role="img" aria-label={name} className={stack}>
+          {photos}
+        </span>
+      </HoverHint>
     );
   return (
     <Popover>

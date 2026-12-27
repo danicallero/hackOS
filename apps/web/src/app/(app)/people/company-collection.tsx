@@ -41,7 +41,7 @@ function ProgressRing({ collected, total }: { collected: number; total: number }
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - ratio)}
           className={cn(
-            "transition-[stroke-dashoffset] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none",
+            "transition-[stroke-dashoffset] duration-(--motion-base) ease-(--ease-move) motion-reduce:transition-none",
             ratio === 1 ? "stroke-success" : "stroke-primary",
           )}
         />

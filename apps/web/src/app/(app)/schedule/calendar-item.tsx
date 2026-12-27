@@ -7,6 +7,7 @@ import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { PlainButton } from "@/components/common/plain-button";
 import { timeBlockClass, timeBlockTitleClass } from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { SNAP_MINUTES } from "@/lib/timeline-geometry";
@@ -70,55 +71,65 @@ export function CalendarItem({
 
   if (!canEdit)
     return (
-      <span role="img" aria-label={label} title={label} className={className} style={style}>
-        {body}
-      </span>
+      <HoverHint text={label}>
+        <span
+          data-travels={item.id}
+          role="img"
+          aria-label={label}
+          className={className}
+          style={style}
+        >
+          {body}
+        </span>
+      </HoverHint>
     );
 
   const startsHere = piece.span.start >= row * 1440;
   const endsHere = piece.span.end <= (row + 1) * 1440;
   return (
-    <PlainButton
-      type="button"
-      data-item-id={item.id}
-      className={cn(
-        className,
-        "group/block cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] focus-inset",
-        dragging && "border-dashed opacity-40",
-      )}
-      style={style}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        const box = event.currentTarget.getBoundingClientRect();
-        const y = event.clientY - box.top;
-        const edge = Math.min(
-          event.pointerType === "touch" ? TOUCH_EDGE_PX : EDGE_PX,
-          box.height / 3,
-        );
-        onDragStart(
-          event,
-          y <= edge && startsHere ? "start" : y >= box.height - edge && endsHere ? "end" : "move",
-        );
-      }}
-      onClick={(event) => {
-        if (event.detail === 0) onEdit();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-        event.preventDefault();
-        onNudge(
-          event.shiftKey ? "end" : event.altKey ? "start" : "move",
-          event.key === "ArrowDown" ? SNAP_MINUTES : -SNAP_MINUTES,
-        );
-      }}
-      aria-label={label}
-      aria-describedby={hintId}
-      title={label}
-    >
-      {body}
-      {startsHere && <EdgeGrip className="top-0" />}
-      {endsHere && <EdgeGrip className="bottom-0" />}
-    </PlainButton>
+    <HoverHint text={label}>
+      <PlainButton
+        type="button"
+        data-item-id={item.id}
+        data-travels={item.id}
+        className={cn(
+          className,
+          "group/block cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] focus-inset",
+          dragging && "border-dashed opacity-40",
+        )}
+        style={style}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          const box = event.currentTarget.getBoundingClientRect();
+          const y = event.clientY - box.top;
+          const edge = Math.min(
+            event.pointerType === "touch" ? TOUCH_EDGE_PX : EDGE_PX,
+            box.height / 3,
+          );
+          onDragStart(
+            event,
+            y <= edge && startsHere ? "start" : y >= box.height - edge && endsHere ? "end" : "move",
+          );
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) onEdit();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          event.preventDefault();
+          onNudge(
+            event.shiftKey ? "end" : event.altKey ? "start" : "move",
+            event.key === "ArrowDown" ? SNAP_MINUTES : -SNAP_MINUTES,
+          );
+        }}
+        aria-label={label}
+        aria-describedby={hintId}
+      >
+        {body}
+        {startsHere && <EdgeGrip className="top-0" />}
+        {endsHere && <EdgeGrip className="bottom-0" />}
+      </PlainButton>
+    </HoverHint>
   );
 }
 

@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnsavedChangesContext } from "@/hooks/use-unsaved-changes-guard";
+import { hintOf } from "@/test/hint";
 import EventSettingsPage from "./page";
 
 // #932
@@ -223,7 +224,7 @@ describe("EventSettingsPage", () => {
   it("gives the narrow way back the page's name and keeps one h1", async () => {
     search = "tab=wallet";
     await render();
-    expect(backLink()?.getAttribute("title")).toBe("eventSettings");
+    expect(await hintOf(backLink() as Element)).toBe("eventSettings");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 });

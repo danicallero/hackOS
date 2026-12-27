@@ -19,7 +19,12 @@ import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
 import { Dot } from "@/components/common/dot";
-import { DragHandle, LIFTED, SortableOverlay } from "@/components/common/drag-handle";
+import {
+  DragHandle,
+  LIFTED,
+  SortableOverlay,
+  sortTransition,
+} from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { KeyFacts } from "@/components/common/record-layout";
@@ -420,7 +425,10 @@ function SortablePanel({
     <div
       ref={setNodeRef}
       data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition: sortTransition(transition),
+      }}
       className={cn(
         "relative flex min-w-0 flex-col motion-reduce:transition-none!",
         width === 2 && "@3xl:col-span-2",

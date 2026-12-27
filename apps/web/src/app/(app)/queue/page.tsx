@@ -18,6 +18,7 @@ import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
@@ -271,18 +272,19 @@ export default function QueueOperationsPage() {
             }
             toolbar={
               <>
-                <label
-                  className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
-                  htmlFor="arrival-hints"
-                  title={t("arrivalHintsDescription")}
-                >
-                  <Switch
-                    id="arrival-hints"
-                    checked={arrivalHints}
-                    onCheckedChange={setArrivalHints}
-                  />
-                  {t("arrivalHints")}
-                </label>
+                <HoverHint text={t("arrivalHintsDescription")}>
+                  <label
+                    className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
+                    htmlFor="arrival-hints"
+                  >
+                    <Switch
+                      id="arrival-hints"
+                      checked={arrivalHints}
+                      onCheckedChange={setArrivalHints}
+                    />
+                    {t("arrivalHints")}
+                  </label>
+                </HoverHint>
                 {searchToggle}
               </>
             }
