@@ -6,9 +6,9 @@ import {
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { UPLOAD_MAX_MB } from "@hackos/shared/forms";
+import { intlLocales } from "@hackos/shared/intl";
 import { ApiError, api, apiDownload, apiFileError, apiUpload } from "@/lib/api";
 import { API_URL } from "@/lib/env";
-import { LOCALE_CODES } from "@/lib/locale";
 import { expireServerStatePrefix, type ServerStateKey } from "@/lib/server-state";
 import type { Language } from "@/lib/types";
 import { getViewedEdition } from "@/lib/viewed-edition";
@@ -110,7 +110,7 @@ export function uploadRefusal(file: File): ApiError | null {
 
 export function formatFileSize(bytes: number, language: Language): string {
   const large = bytes >= MB;
-  return new Intl.NumberFormat(LOCALE_CODES[language], {
+  return new Intl.NumberFormat(intlLocales(language), {
     style: "unit",
     unit: large ? "megabyte" : "kilobyte",
     maximumFractionDigits: large ? 1 : 0,
