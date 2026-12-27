@@ -33,7 +33,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { groupApplicationFields } from "@/lib/application-field-groups";
-import { validateFieldOnBlur } from "@/lib/application-validation";
+import { isLeftBlank, validateFieldOnBlur } from "@/lib/application-validation";
 import { API_URL } from "@/lib/env";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, pickText, useLocale } from "@/lib/i18n";
@@ -491,6 +491,7 @@ export function ProjectEditor({
                           });
                         }}
                         onBlur={(value) => {
+                          if (isLeftBlank(value)) return;
                           const message = validateFieldOnBlur(field, value, t, language);
                           setFieldErrors((previous) => {
                             const next = { ...previous };

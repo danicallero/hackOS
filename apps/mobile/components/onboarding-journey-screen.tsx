@@ -74,13 +74,9 @@ const TITLES: Record<JourneyStep, MessageKey> = {
   rsvp: "onboardingStepRsvp",
   notifications: "onboardingStepNotifications",
 };
-const BLURBS: Record<JourneyStep, MessageKey> = {
-  dietary: "onboardingDescDietary",
-  dietary_review: "onboardingDescDietaryReview",
+const BLURBS: Partial<Record<JourneyStep, MessageKey>> = {
   networking: "onboardingDescNetworking",
   mentor_profile: "onboardingDescMentor",
-  rsvp: "onboardingDescRsvp",
-  notifications: "onboardingDescNotifications",
 };
 const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   dietary: "fork.knife",
@@ -336,9 +332,17 @@ function Intro({
       }
     >
       <Points>
-        {steps.map((item) => (
-          <PointRow key={item} icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
-        ))}
+        {steps.map((item) => {
+          const blurb = BLURBS[item];
+          return (
+            <PointRow
+              key={item}
+              icon={ICONS[item]}
+              title={t(TITLES[item])}
+              body={blurb ? t(blurb) : undefined}
+            />
+          );
+        })}
       </Points>
     </StepPage>
   );
@@ -671,7 +675,7 @@ function NotificationChoices({
           />
         </Section>
       )}
-      <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
+      <Section title={t("emailLabel")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
             {position > 0 ? <Separator /> : null}

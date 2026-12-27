@@ -630,6 +630,7 @@ export function ProjectEditor({
     try {
       // Retry runs this again: it must save the name on screen, not the one that failed (#2120).
       const current = latest.current;
+      setNameMissing(!current.name.trim());
       await current.draft.flush();
       await current.saveName(current.name);
       await action();
@@ -703,12 +704,12 @@ export function ProjectEditor({
     : null;
   const state = projectStateOf(project);
   const saveCaption = !canEdit
-    ? { label: t("projectEditingClosed"), tone: "neutral" as const }
+    ? t("projectEditingClosed")
     : draft.state === "saved"
-      ? { label: t("projectSaved"), tone: "success" as const }
+      ? t("projectSaved")
       : draft.state === "saving"
-        ? { label: t("projectSaving"), tone: "neutral" as const }
-        : { label: t("projectUnsaved"), tone: "warning" as const };
+        ? t("projectSaving")
+        : t("projectUnsaved");
   return (
     <WashInk>
       <DetailPage
@@ -740,9 +741,11 @@ export function ProjectEditor({
             >
               <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
               {canEdit ? (
-                <LockedMark label={saveCaption.label} showLock={false} />
+                <Text style={[type.footnote, { color: colors.washSecondaryLabel }]}>
+                  {saveCaption}
+                </Text>
               ) : (
-                <LockedMark label={saveCaption.label} />
+                <LockedMark label={saveCaption} />
               )}
             </View>
           }
@@ -755,10 +758,11 @@ export function ProjectEditor({
                   setName(next);
                   setNameMissing(false);
                 }}
-                onEndEditing={() => {
+                onSubmitEditing={() => {
                   setNameMissing(!name.trim());
                   void saveName(name).catch(failed);
                 }}
+                submitBehavior="blurAndSubmit"
                 editable={!blocked}
                 multiline
                 placeholder={t("projectName")}

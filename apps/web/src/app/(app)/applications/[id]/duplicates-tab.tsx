@@ -22,7 +22,7 @@ import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { surfaceVariants } from "@/components/ui/surface";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
-import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
+import { applicationStatusLabel } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
 import { pickText, type Translate, useLocale } from "@/lib/i18n";
@@ -191,7 +191,11 @@ export function DuplicatesTab({
       header: t("statusColumn"),
       cell: (row) => {
         const status = caseStatus(row, t);
-        return <StatusBadge tone={status.tone}>{status.label}</StatusBadge>;
+        return row.status === "pending" ? (
+          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+        ) : (
+          <span className="text-sm">{status.label}</span>
+        );
       },
     },
     {
@@ -524,9 +528,9 @@ function ComparePanel({
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="truncate type-row-title">{response.name}</span>
-                  <StatusBadge tone={applicationStatusTone(response.status)} className="shrink-0">
+                  <span className="shrink-0 text-sm">
                     {applicationStatusLabel(response.status, t)}
-                  </StatusBadge>
+                  </span>
                 </div>
                 <div className="truncate type-meta">{response.email}</div>
               </div>

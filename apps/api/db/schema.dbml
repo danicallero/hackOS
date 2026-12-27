@@ -524,7 +524,6 @@ Table challenge_winners {
 }
 
 Table challenges {
-  author integer [not null, note: 'Unused: kept for the previous release. The company is in enterprise_id.']
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   criteria text
@@ -720,34 +719,6 @@ Table email_verification_tokens {
   used_at "timestamp with time zone"
   user_id integer
   wildcard_authorized boolean [not null, default: `false`, note: 'Durable proof that a wildcard holder authorized this deferred group grant.']
-}
-
-Table enterprise_invite_link_redemptions {
-  email text [not null]
-  id integer [pk, increment, not null]
-  link_id integer [not null]
-  name text
-  redeemed_at "timestamp with time zone" [not null, default: `now()`]
-  redeemed_ip inet
-  redeemed_user_agent text
-  user_id integer
-
-  indexes {
-  (link_id, user_id) [unique]
-  }
-}
-
-Table enterprise_invite_links {
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  created_by integer
-  enterprise_id integer [not null]
-  expires_at "timestamp with time zone"
-  id integer [pk, increment, not null]
-  max_redeems integer
-  redeemed_count integer [not null, default: `0`]
-  revoked_at "timestamp with time zone"
-  token text [unique, not null]
-  updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
 Table enterprise_judge_links {
@@ -1411,7 +1382,6 @@ Table review_fixture_queues {
   repo_id integer [unique]
   room_id integer [unique, note: 'H18: synthetic judging room owned by the fixture; deleted only after its inferred scope is verified synthetic-only.']
   slot text [not null, default: `'main'::text`, note: 'H18: which of the account\'s synthetic projects the pointers describe; \'main\' is the original single-project graph.']
-  sponsor_id integer [unique]
   updated_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
 
   indexes {
@@ -1602,15 +1572,6 @@ Table sponsor_activities {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
-Table sponsor_activity_versions {
-  action text [not null]
-  activity_id integer [not null]
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  editor_id integer
-  id integer [pk, increment, not null]
-  snapshot jsonb [not null]
-}
-
 Table sponsor_faq {
   event_key text [pk, not null, default: `current_edition()`]
   id integer [unique]
@@ -1673,7 +1634,7 @@ Table sponsors {
   enterprise_id integer [not null]
   id integer [pk, increment, not null]
   joined_at "timestamp with time zone" [not null, default: `now()`]
-  user_id integer
+  user_id integer [not null]
 }
 
 Table statistics_scope_panel_role_access {
@@ -2080,7 +2041,6 @@ Ref: challenge_versions.editor_id > users.id
 Ref: challenge_winners.challenge_id > challenges.id
 Ref: challenge_winners.repo_id > repos.id
 Ref: challenge_winners.set_by > users.id
-Ref: challenges.author > sponsors.id
 Ref: challenges.enterprise_id > enterprises.id
 Ref: challenges.event_key > editions.event_key
 Ref: check_in_logs.event_key > editions.event_key
@@ -2099,10 +2059,6 @@ Ref: diary_entries.owner_id > users.id
 Ref: diary_entries.target_user_id > users.id
 Ref: email_verification_tokens.enterprise_id > enterprises.id
 Ref: email_verification_tokens.user_id > users.id
-Ref: enterprise_invite_link_redemptions.link_id > enterprise_invite_links.id
-Ref: enterprise_invite_link_redemptions.user_id > users.id
-Ref: enterprise_invite_links.created_by > users.id
-Ref: enterprise_invite_links.enterprise_id > enterprises.id
 Ref: enterprise_judges.added_by > users.id
 Ref: enterprise_judges.enterprise_id > enterprises.id
 Ref: enterprise_judges.user_id > users.id
@@ -2196,7 +2152,6 @@ Ref: review_fixture_queues.fixture_key > review_fixture_accounts.fixture_key
 Ref: review_fixture_queues.queue_entry_id > queue_entries.id
 Ref: review_fixture_queues.repo_id > repos.id
 Ref: review_fixture_queues.room_id > rooms.id
-Ref: review_fixture_queues.sponsor_id > sponsors.id
 Ref: role_capabilities.role_id > roles.id
 Ref: role_grant_rules.enterprise_id > enterprises.id
 Ref: role_grant_rules.role_id > roles.id
@@ -2224,8 +2179,6 @@ Ref: sessions.user_id > users.id
 Ref: sponsor_activities.enterprise_id > enterprises.id
 Ref: sponsor_activities.event_key > editions.event_key
 Ref: sponsor_activities.schedule_id > schedule.id
-Ref: sponsor_activity_versions.activity_id > sponsor_activities.id
-Ref: sponsor_activity_versions.editor_id > users.id
 Ref: sponsor_faq.event_key > editions.event_key
 Ref: sponsor_merch.enterprise_id > enterprises.id
 Ref: sponsor_merch.event_key > editions.event_key

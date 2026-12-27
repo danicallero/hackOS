@@ -71,6 +71,7 @@ function Button({
   onClickCapture,
   onAuxClickCapture,
   onKeyDownCapture,
+  onPointerDownCapture,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
@@ -102,9 +103,19 @@ function Button({
       data-loading={loading || undefined}
       className={cn(buttonVariants({ variant, size, flush, iconOnly, className }))}
       {...props}
-      disabled={asChild ? undefined : disabled || loading}
-      aria-disabled={asChild && unavailable ? true : props["aria-disabled"]}
+      // A native `disabled` drops the focus of the button that was just pressed.
+      disabled={asChild || loading ? undefined : disabled}
+      aria-disabled={(asChild && unavailable) || loading ? true : props["aria-disabled"]}
       aria-busy={loading || props["aria-busy"]}
+      // Menus open on the press, before there is any click to block.
+      onPointerDownCapture={(event) => {
+        if (unavailable) {
+          event.preventDefault()
+          event.stopPropagation()
+          return
+        }
+        onPointerDownCapture?.(event)
+      }}
       onClickCapture={(event) => {
         if (unavailable) {
           event.preventDefault()
@@ -122,7 +133,8 @@ function Button({
         onAuxClickCapture?.(event)
       }}
       onKeyDownCapture={(event) => {
-        if (unavailable && (event.key === "Enter" || event.key === " ")) {
+        const opensMenu = event.key === "ArrowDown" && props["aria-haspopup"] !== undefined
+        if (unavailable && (event.key === "Enter" || event.key === " " || opensMenu)) {
           event.preventDefault()
           event.stopPropagation()
           return

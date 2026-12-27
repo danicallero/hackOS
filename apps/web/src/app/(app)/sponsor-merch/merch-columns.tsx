@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Translate } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 export const LOCATIONS = ["totebag", "stand"] as const;
 export type Location = (typeof LOCATIONS)[number];
@@ -29,20 +28,9 @@ export function merchColumns(
   t: Translate,
   save: (row: Item, patch: Partial<Draft>) => Promise<void>,
 ): SheetColumn<Item, Draft>[] {
-  const tag = (location: Location) => (
-    <span
-      className={cn(
-        "type-label text-(--brand-ink) inline-flex rounded-full px-2.5 py-0.5",
-        location === "stand" ? "bg-(--brand-blue)" : "bg-(--brand-yellow)",
-      )}
-    >
-      {t(locationKey(location))}
-    </span>
-  );
-  const editor = (grid: string, row: Item) => ({
+  const editor = (grid: string) => ({
     grid,
     errorMessage: t("merchSaveError"),
-    errorTitle: row.item,
   });
   const saved = async (row: Item, patch: Partial<Draft>) => {
     await save(row, patch);
@@ -54,21 +42,21 @@ export function merchColumns(
       id: "location",
       label: t("merchLocation"),
       width: "w-36",
-      cell: (row) => tag(row.location),
+      cell: (row) => t(locationKey(row.location)),
       detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineSelectCell
-            {...editor(grid, row)}
+            {...editor(grid)}
             framed={inPanel}
             fieldLabel={t("merchLocation")}
             value={row.location}
             options={[...LOCATIONS]}
             labelForOption={(value) => t(locationKey(value as Location))}
-            renderValue={inPanel ? undefined : (value) => tag(value as Location)}
+            renderValue={inPanel ? undefined : (value) => t(locationKey(value as Location))}
             onSave={(next) => saved(row, { location: next as Location })}
           />
         ) : (
-          <span className="block py-1">{tag(row.location)}</span>
+          <span className="block py-1">{t(locationKey(row.location))}</span>
         ),
       draft: ({ draft, patch }) => (
         <Select
@@ -97,7 +85,7 @@ export function merchColumns(
       detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineTextCell
-            {...editor(grid, row)}
+            {...editor(grid)}
             multiline
             framed={inPanel}
             maxLength={500}
@@ -131,7 +119,7 @@ export function merchColumns(
       detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineTextCell
-            {...editor(grid, row)}
+            {...editor(grid)}
             multiline
             framed={inPanel}
             maxLength={5000}

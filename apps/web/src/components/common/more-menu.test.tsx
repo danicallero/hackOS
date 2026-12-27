@@ -53,7 +53,12 @@ describe("MoreMenu (H72)", () => {
         </MoreMenu>,
       ),
     );
-    expect(trigger().disabled).toBe(true);
+    expect(trigger().getAttribute("aria-disabled")).toBe("true");
+    act(() => {
+      trigger().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      trigger().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowDown" }));
+    });
+    expect(document.querySelector("[role=menu]")).toBeNull();
     expect(trigger().querySelectorAll("svg")).toHaveLength(1);
   });
 });

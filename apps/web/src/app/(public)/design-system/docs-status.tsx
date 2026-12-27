@@ -37,9 +37,9 @@ import { PersonStatus } from "./people-demo";
 import { designSystemHref, SAMPLE_PEOPLE } from "./samples";
 
 const TONE_LABEL = {
-  neutral: "queueStatusWaiting",
+  neutral: "hiddenOption",
   brand: "queueStatusPresenting",
-  success: "confirmed",
+  success: "designSystemSampleOnTarget",
   warning: "pendingVerification",
   danger: "queueStatusDisqualified",
   info: "challengeReviewDraft",
@@ -136,7 +136,9 @@ function BadgePreview() {
   const { t } = useLocale();
   return (
     <Preview>
-      <BadgeLine badge={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>} />
+      <BadgeLine
+        badge={<StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>}
+      />
     </Preview>
   );
 }
@@ -144,7 +146,7 @@ function BadgePreview() {
 /** Drawn with the real header, whose `state` is the only place that contains a status. */
 export function StatusPlacement({ misplaced = false }: { misplaced?: boolean }) {
   const { t } = useLocale();
-  const status = <StatusBadge tone="success">{t("confirmed")}</StatusBadge>;
+  const status = <StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>;
   return (
     <PageHeader
       headingLevel={2}
@@ -212,6 +214,26 @@ function BadgeGuideline({ metadata }: { metadata?: boolean }) {
         )
       }
     />
+  );
+}
+
+function ExpectedState({ every = false }: { every?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <ul className="w-full divide-y divide-border">
+      {SAMPLE_PEOPLE.slice(0, 3).map((person) => (
+        <li key={person.id} className="flex min-h-control items-center gap-3 text-sm">
+          <span className="min-w-0 flex-1 truncate">{person.name}</span>
+          <RowStatus>
+            {every && person.confirmed ? (
+              <StatusBadge tone="success">{t("confirmed")}</StatusBadge>
+            ) : (
+              <PersonStatus confirmed={person.confirmed} />
+            )}
+          </RowStatus>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -293,6 +315,11 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsRuleStatusException",
+      do: { text: "dsRuleStatusExceptionDo", demo: <ExpectedState /> },
+      dont: { text: "dsRuleStatusExceptionDont", demo: <ExpectedState every /> },
+    },
+    {
       rule: "dsRuleStatusChosen",
       why: "dsRuleStatusChosenWhy",
       do: { text: "dsRuleStatusChosenDo", demo: <RoomStatus status="paused" /> },
@@ -321,38 +348,39 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
   ],
 };
 
-function CountHeading({ count }: { count: number }) {
+function PendingTabs({ count = 4 }: { count?: number }) {
   const { t } = useLocale();
   return (
-    <p className="heading-pair type-section-title">
-      {t("rooms")}
-      <CountChip>{count}</CountChip>
-    </p>
+    <div className="w-full min-w-0">
+      <UnderlineNav
+        label={t("helpDeskTitle")}
+        items={[
+          { label: t("rooms"), href: designSystemHref("count-chip"), current: true },
+          {
+            label: t("helpDeskRequests"),
+            href: designSystemHref("underline-nav"),
+            current: false,
+            count,
+          },
+        ]}
+      />
+    </div>
   );
 }
 
 function CountVariants() {
-  const { t } = useLocale();
   return (
     <Preview className="block space-y-3">
       <MatrixRow label="1, 12, 128">
         {[1, 12, 128].map((count) => (
-          <CountHeading key={count} count={count} />
+          <CountChip key={count}>{count}</CountChip>
         ))}
       </MatrixRow>
       <MatrixRow label="PartOfTotal">
         <EvaluatedSample />
       </MatrixRow>
       <MatrixRow label="UnderlineNav">
-        <div className="w-full min-w-0">
-          <UnderlineNav
-            label={t("judging")}
-            items={[
-              { label: t("rooms"), href: designSystemHref("count-chip"), current: true, count: 4 },
-              { label: t("projects"), href: designSystemHref("underline-nav"), current: false },
-            ]}
-          />
-        </div>
+        <PendingTabs />
       </MatrixRow>
     </Preview>
   );
@@ -381,13 +409,22 @@ function EvaluatedSample({ bare = false }: { bare?: boolean }) {
   );
 }
 
-function CountGuideline({ sentence }: { sentence?: boolean }) {
+function ListedTotal() {
   const { t } = useLocale();
   return (
-    <p className="heading-pair type-section-title">
-      {t(sentence ? "designSystemSampleCountSentence" : "judgingQueue")}
-      {!sentence && <CountChip>{4}</CountChip>}
-    </p>
+    <div className="w-full">
+      <p className="heading-pair type-section-title">
+        {t("rooms")}
+        <CountChip>{2}</CountChip>
+      </p>
+      <ul className="divide-y divide-border text-sm">
+        {["2.1", "2.2"].map((room) => (
+          <li key={room} className="flex min-h-control items-center">
+            {room}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -398,7 +435,7 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
   accessibility: "dsDocCountChipA11y",
   preview: (
     <Preview>
-      <CountHeading count={12} />
+      <PendingTabs />
     </Preview>
   ),
   variants: <CountVariants />,
@@ -410,8 +447,8 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
-      do: { text: "dsDocCountChipDo1", demo: <CountGuideline /> },
-      dont: { text: "dsDocCountChipDont1", demo: <CountGuideline sentence /> },
+      do: { text: "dsDocCountChipDo1", demo: <PendingTabs /> },
+      dont: { text: "dsDocCountChipDont1", demo: <ListedTotal /> },
     },
     {
       rule: "dsRulePartOfTotal",

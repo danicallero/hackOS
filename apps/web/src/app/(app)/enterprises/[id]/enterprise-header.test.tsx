@@ -36,15 +36,22 @@ describe("company page back link (H73)", () => {
 });
 
 describe("company page publication (H45)", () => {
-  const visible = { ...enterprise, visibility: "visible" } as Enterprise;
-  const render = (canManage: boolean) =>
+  const render = (visibility: Enterprise["visibility"], canManage: boolean) =>
     renderToStaticMarkup(
-      <EnterpriseHeader enterprise={visible} canManage={canManage} onEdit={vi.fn()} />,
+      <EnterpriseHeader
+        enterprise={{ ...enterprise, visibility, available_from: null } as Enterprise}
+        canManage={canManage}
+        onEdit={vi.fn()}
+      />,
     );
 
   it("is staff's to set, so a representative is not shown it", () => {
-    expect(render(false)).not.toContain("visibleLabel");
-    expect(render(true)).toContain("visibleLabel");
+    expect(render("hidden", false)).not.toContain("hiddenOption");
+    expect(render("hidden", true)).toContain("hiddenOption");
+  });
+
+  it("flags nothing on a published page", () => {
+    expect(render("visible", true)).not.toContain('data-slot="status-badge"');
   });
 });
 

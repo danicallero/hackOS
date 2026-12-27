@@ -7,7 +7,6 @@ import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
-import { CountChip } from "@/components/common/count-chip";
 import { Dot } from "@/components/common/dot";
 import { FilterChip } from "@/components/common/filter-chip";
 import { Button } from "@/components/ui/button";
@@ -133,17 +132,9 @@ export function FilterMenu({
                 active.length > 0 ? `${t("filtersLabel")}: ${active.length}` : t("filtersLabel")
               }
               variant="outline"
-              className="relative shrink-0"
+              className="shrink-0"
             >
               <FunnelIcon aria-hidden="true" />
-              {active.length > 0 && (
-                <CountChip
-                  aria-hidden="true"
-                  className="absolute -top-1 -right-1 h-4 min-w-4 border-0 bg-primary px-1 font-normal text-primary-foreground"
-                >
-                  {active.length}
-                </CountChip>
-              )}
             </IconButton>
           ) : (
             <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">

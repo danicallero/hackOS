@@ -312,7 +312,6 @@ export function GeneralScannerScreen() {
         clipList
         placeholder={{
           art: "scan",
-          body: t("panePlaceholderScanBody"),
           icon: "qrcode.viewfinder",
           title: t("panePlaceholderScanTitle"),
         }}
@@ -372,7 +371,6 @@ export function GeneralScannerScreen() {
                   ? setPeopleOpen(true)
                   : router.push("/scan/people")
               }
-              hint={null}
               onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
               onValue={(value) => void resolve(value)}
             />

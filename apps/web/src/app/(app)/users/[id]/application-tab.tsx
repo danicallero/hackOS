@@ -13,7 +13,11 @@ import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
+import {
+  applicationStatusLabel,
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@/lib/application-workflow";
 import {
   type ApplicationForm,
   type FormSection,
@@ -162,9 +166,13 @@ export function ApplicationTab({ userId }: { userId: number }) {
               </p>
             </div>
             <RowStatus>
-              <StatusBadge tone={applicationStatusTone(r.status)}>
-                {applicationStatusLabel(r.status, t)}
-              </StatusBadge>
+              {applicationStatusNeedsAction(r.status, "staff") ? (
+                <StatusBadge tone={applicationStatusTone(r.status)}>
+                  {applicationStatusLabel(r.status, t)}
+                </StatusBadge>
+              ) : (
+                <span className="text-sm">{applicationStatusLabel(r.status, t)}</span>
+              )}
             </RowStatus>
             <Button
               type="button"

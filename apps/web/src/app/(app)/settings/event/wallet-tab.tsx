@@ -17,7 +17,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { Disclosure } from "@/components/common/disclosure-button";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -82,8 +82,7 @@ function PassFrontFieldsEditor({
         const shown = visibility[key] !== false;
         return (
           <div key={key} className="space-y-3 border-b border-border py-4 last:border-b-0">
-            <SwitchRow
-              plain
+            <CheckboxRow
               id={`pass-visible-${key}`}
               label={t(titleKey)}
               labelClassName="font-medium"

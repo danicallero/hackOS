@@ -62,10 +62,7 @@ export function MyEnterprises() {
 
   return (
     <PageLayout width="workspace">
-      <PageHeader
-        title={t("myEnterprises")}
-        count={data && data.length > 1 ? data.length : undefined}
-      />
+      <PageHeader title={t("myEnterprises")} />
       {body}
     </PageLayout>
   );

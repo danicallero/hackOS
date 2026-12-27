@@ -10,5 +10,7 @@ it("shows a paused room as a neutral state with its own icon, never as a warning
   expect(paused).toContain('data-tone="neutral"');
   expect(paused).toContain("<svg");
   expect(paused).toContain("roomStatusPaused");
-  expect(renderToStaticMarkup(<RoomStatus status="active" />)).toContain('data-tone="success"');
+  const active = renderToStaticMarkup(<RoomStatus status="active" />);
+  expect(active).toContain("roomStatusActive");
+  expect(active).not.toContain('data-slot="status-badge"');
 });

@@ -8,7 +8,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { zodResolver } from "@hookform/resolvers/zod";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useFieldArray, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
@@ -19,6 +19,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useSaveError } from "@/hooks/use-save-error";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -42,9 +43,7 @@ type Values = z.infer<typeof schema>;
 export function ShirtSizesManager() {
   const { t } = useLocale();
   const { data: config, loading, error, reload, mutate } = useEventSettingsResource();
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { shirtSizes: [] },
   });

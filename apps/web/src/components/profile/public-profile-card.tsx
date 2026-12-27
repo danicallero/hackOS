@@ -9,7 +9,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
 import { overLimit } from "@/components/common/character-count";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -259,8 +259,7 @@ export function PublicProfileCard({
               <p className="text-muted-foreground truncate text-sm">{me.email}</p>
             </div>
           </div>
-          <SwitchRow
-            plain
+          <CheckboxRow
             labelClassName="font-semibold"
             checked={settings.directoryVisible}
             onCheckedChange={(directoryVisible) => update({ directoryVisible })}
@@ -484,8 +483,7 @@ function CvField({
         <Hint id={hintId}>{t(locked ? "cvFromApplication" : "cvFileHint")}</Hint>
       )}
       {cv && (
-        <SwitchRow
-          plain
+        <CheckboxRow
           label={t("publicProfileShareCv")}
           labelClassName="font-medium"
           checked={shareCv}

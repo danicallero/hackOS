@@ -18,15 +18,9 @@ import {
   View,
 } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import {
-  ActionButton,
-  EmptyState,
-  InfoRow,
-  Section,
-  Separator,
-  StatusPill,
-} from "@/components/native-ui";
+import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { QueueStatus, queueStatusLabel } from "@/components/queue-status";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SearchField } from "@/components/search-field";
@@ -823,36 +817,11 @@ function memberCandidateName(candidate: MemberCandidate): string {
   return [candidate.name, candidate.surname].filter(Boolean).join(" ") || candidate.email;
 }
 
-function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]): string {
-  switch (status) {
-    case "called":
-      return t("queueStatusCalled");
-    case "in_room":
-      return t("queueStatusInRoom");
-    case "presenting":
-      return t("queueStatusPresenting");
-    case "completed":
-      return t("queueStatusCompleted");
-    case "disqualified":
-      return t("queueStatusDisqualified");
-    default:
-      return t("queueStatusWaiting");
-  }
-}
-
 function historyActionLabel(row: HistoryRow, t: ReturnType<typeof useLocale>["t"]): string {
   return t("teamDetailHistoryTransition", {
     from: queueStatusLabel(row.previous_status, t),
     to: queueStatusLabel(row.new_status, t),
   });
-}
-
-function statusTone(status: string): "neutral" | "accent" | "success" | "warning" | "destructive" {
-  if (status === "called") return "success";
-  if (status === "waiting") return "accent";
-  if (status === "disqualified") return "destructive";
-  if (status === "completed") return "neutral";
-  return "warning";
 }
 
 function QueueTabBar({
@@ -994,11 +963,7 @@ function QueueDetailView({
         <TitleLine
           align="flex-start"
           style={{ paddingHorizontal: 16, paddingVertical: 14 }}
-          trailing={
-            <StatusPill tone={statusTone(queue.status)}>
-              {queueStatusLabel(queue.status, t)}
-            </StatusPill>
-          }
+          trailing={<QueueStatus status={queue.status} t={t} />}
         >
           <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
             {t("teamDetailChallenge")}

@@ -42,12 +42,13 @@ export function EnterpriseHeader({
   const scheduled = enterprise.visibility === "hidden" && isScheduled(enterprise.available_from);
   const publication = scheduled
     ? `${t("dataStatusScheduled")} ${formatEventDate(enterprise.available_from, language, "dayMonthTime")}`
-    : t(enterprise.visibility === "visible" ? "visibleLabel" : "hiddenOption");
-  const state = (
-    <StatusBadge tone={scheduled ? "warning" : visibilityTone(enterprise.visibility)}>
-      {publication}
-    </StatusBadge>
-  );
+    : t("hiddenOption");
+  const state =
+    enterprise.visibility === "visible" ? undefined : (
+      <StatusBadge tone={scheduled ? "warning" : visibilityTone(enterprise.visibility)}>
+        {publication}
+      </StatusBadge>
+    );
   return (
     <CompanyRecordHeader
       company={{

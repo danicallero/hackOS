@@ -142,11 +142,12 @@ export default function ProjectsPage() {
     {
       id: "status",
       header: t("inviteStatus"),
-      cell: (project) => (
-        <StatusBadge tone={project.submissionStatus === "submitted" ? "success" : "neutral"}>
-          {t(project.submissionStatus === "submitted" ? "projectShipped" : "dataStatusDraft")}
-        </StatusBadge>
-      ),
+      cell: (project) =>
+        project.submissionStatus === "submitted" ? (
+          <span className="text-sm">{t("projectShipped")}</span>
+        ) : (
+          <StatusBadge>{t("dataStatusDraft")}</StatusBadge>
+        ),
     },
     ...(canReviews
       ? [

@@ -136,16 +136,18 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
 
   if (part === "ask") {
     // Someone who is not competing hears that helping is not judging.
-    const second = attendsAsParticipant(me)
-      ? ({ title: "mentorWhy2Title", body: "mentorWhy2Body" } as const)
-      : ({ title: "mentorWhyNotJudgingTitle", body: "mentorWhyNotJudgingBody" } as const);
+    const second = attendsAsParticipant(me) ? "mentorWhy2Title" : "mentorWhyNotJudgingTitle";
     return (
       <Why
         key={part}
         title={t(offering ? "mentorAskTitleOffering" : "mentorAskTitle")}
         points={[
-          { icon: "hand.raised", title: "mentorWhy1Title", body: "mentorWhy1Body" },
-          { icon: "person.2", ...second },
+          {
+            icon: "hand.raised",
+            title: "mentorWhy1Title",
+            body: "mentorWhy1Body",
+          },
+          { icon: "person.2", title: second },
         ]}
         choices={
           <>
@@ -224,7 +226,6 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
             <DetailRow icon="calendar" label={t("helpSchedule")} value={t("mentorNoHours")} />
           )}
         </Section>
-        <Lead text="mentorPreviewMore" />
       </GuidePage>
     );
   }

@@ -67,7 +67,12 @@ export function EventSummary({
           className={judged ? "flex flex-wrap items-baseline gap-x-3 gap-y-1" : "space-y-1"}
         >
           <p className={judged ? "type-row-title" : "type-figure text-balance"}>{title}</p>
-          {state && <StatusBadge tone={state.tone}>{state.text}</StatusBadge>}
+          {state &&
+            (state.tone === "warning" || state.tone === "danger" ? (
+              <StatusBadge tone={state.tone}>{state.text}</StatusBadge>
+            ) : (
+              <span className="text-sm">{state.text}</span>
+            ))}
         </div>
         <p className="type-meta">{facts.join(", ")}</p>
       </div>

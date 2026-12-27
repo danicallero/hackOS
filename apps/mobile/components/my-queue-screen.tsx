@@ -192,14 +192,7 @@ export default function QueueScreen({
         {data === null && !loading && error ? (
           <RequestFeedback error={error} onRetry={() => void load()} />
         ) : null}
-        {empty ? (
-          <EmptyState
-            icon="list.number"
-            art="queue"
-            title={t("queueEmptyTitle")}
-            description={t("queueEmpty")}
-          />
-        ) : null}
+        {empty ? <EmptyState icon="list.number" art="queue" title={t("queueEmptyTitle")} /> : null}
         {items[0] ? (
           <View style={{ alignItems: "center" }}>
             <EmptyArt kind={QUEUE_ART[items[0].step]} />

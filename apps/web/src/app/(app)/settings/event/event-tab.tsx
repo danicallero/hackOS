@@ -4,7 +4,7 @@
 
 import { Controller } from "react-hook-form";
 import { z } from "zod";
-import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow, FieldRow, RowGroup } from "@/components/common/form-rows";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { AnnotatedSection } from "@/components/common/settings-layout";
@@ -268,7 +268,8 @@ export function EventTab({
               control={form.control}
               name="projectGithubRequired"
               render={({ field }) => (
-                <SwitchRow
+                <CheckboxRow
+                  framed
                   id="project-github-required"
                   label={t("projectGithubRequired")}
                   checked={field.value}

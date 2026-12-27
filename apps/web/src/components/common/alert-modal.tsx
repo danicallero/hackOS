@@ -28,7 +28,7 @@ export function AlertModal({
 }: {
   open?: boolean;
   title: string;
-  description: string;
+  description?: string;
   cancelLabel: string;
   confirmLabel: string;
   pending?: boolean;
@@ -95,6 +95,7 @@ export function AlertModal({
         <AlertDialog.Content
           {...focusRestore}
           data-slot="alert-dialog-content"
+          {...(shown.description ? {} : { "aria-describedby": undefined })}
           className={cn(
             overlayVariants({ elevation: "modal" }),
             "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border sm:max-w-(--modal-width-md)",
@@ -109,9 +110,11 @@ export function AlertModal({
               <AlertDialog.Title className="type-section-title text-balance">
                 {shown.title}
               </AlertDialog.Title>
-              <AlertDialog.Description className="text-muted-foreground text-pretty text-sm wrap-anywhere">
-                {shown.description}
-              </AlertDialog.Description>
+              {shown.description && (
+                <AlertDialog.Description className="text-muted-foreground text-pretty text-sm wrap-anywhere">
+                  {shown.description}
+                </AlertDialog.Description>
+              )}
             </div>
             {children}
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">

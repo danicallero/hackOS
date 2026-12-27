@@ -35,14 +35,12 @@ import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { scanFrameSize } from "@/theme/layout-screens";
 import { type, zIndex } from "@/theme/tokens";
 
 export function QrCamera({
   onValue,
   onClose,
-  hint,
   scanningEnabled = true,
   autoStartNfc = false,
   nfcSessionKey = 0,
@@ -53,7 +51,6 @@ export function QrCamera({
 }: {
   onValue: (value: string) => void;
   onClose?: () => void;
-  hint?: string | null;
   scanningEnabled?: boolean;
   autoStartNfc?: boolean;
   nfcSessionKey?: number;
@@ -125,7 +122,6 @@ export function QrCamera({
         <CameraPreview
           onValue={onValue}
           onClose={onClose}
-          hint={hint}
           scanningEnabled={scanningEnabled && !nfcVisible}
           nfcSessionPending={nfcSessionPending}
           requestCameraOnFocus={requestCameraOnFocus}
@@ -140,7 +136,6 @@ export function QrCamera({
               onValue(value);
             }}
             onClose={() => setCameraVisible(false)}
-            hint={hint}
             scanningEnabled={scanningEnabled}
             nfcSessionPending={false}
             requestCameraOnFocus
@@ -161,7 +156,6 @@ export function QrCamera({
 function CameraPreview({
   onValue,
   onClose,
-  hint,
   scanningEnabled = true,
   onNfc,
   nfcSessionPending,
@@ -170,7 +164,6 @@ function CameraPreview({
   onNfc?: () => void;
   onValue: (value: string) => void;
   onClose?: () => void;
-  hint?: string | null;
   scanningEnabled?: boolean;
   nfcSessionPending: boolean;
   requestCameraOnFocus: boolean;
@@ -450,15 +443,6 @@ function CameraPreview({
           strokeLinecap="round"
         />
       </Svg>
-      {hint === null ? null : (
-        <Text
-          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-          pointerEvents="none"
-          style={[styles.hint, { top: height / 2 + frameSize / 2 + 24 }]}
-        >
-          {hint ?? t("scannerQrHint")}
-        </Text>
-      )}
       {onNfc ? (
         <GlassIconButton
           icon="wave.3.right"
@@ -532,15 +516,6 @@ const FRAME_RADIUS = 28;
 const PERMISSION_ACTION = { minWidth: 200 } as const;
 const styles = StyleSheet.create({
   black: { flex: 1 },
-  hint: {
-    color: "white",
-    fontSize: type.callout.fontSize,
-    fontWeight: "600",
-    left: 28,
-    position: "absolute",
-    right: 28,
-    textAlign: "center",
-  },
   cameraControl: {
     position: "absolute",
     right: 22,

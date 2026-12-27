@@ -27,17 +27,26 @@ interface ValidationField {
 }
 
 /** Mirrors the server's H11 rules without making an incomplete draft invalid while typing. */
+function isEmptyAnswer(value: unknown): boolean {
+  return (
+    value == null ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/** Leaving these is not a mistake yet: what is required is said on submit. */
+export function isLeftBlank(value: unknown): boolean {
+  return value === false || isEmptyAnswer(value);
+}
+
 export function validateFieldOnBlur(
   field: ValidationField & { kind?: string; required?: boolean },
   value: unknown,
   t: Translate,
   lang: Language,
 ): string | null {
-  const empty =
-    value == null ||
-    (typeof value === "string" && value.trim() === "") ||
-    (Array.isArray(value) && value.length === 0);
-  if (empty) return field.required ? t("fieldRequired") : null;
+  if (isEmptyAnswer(value)) return field.required ? t("fieldRequired") : null;
   if (field.kind === "checkbox") {
     if (typeof value !== "boolean") return t("fieldMustBeBoolean");
     if (field.required && !value) return t("fieldRequired");

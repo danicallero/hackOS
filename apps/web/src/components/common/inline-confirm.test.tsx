@@ -82,7 +82,7 @@ describe("InlineConfirm", () => {
 
     const [cancel, confirm] = container.querySelectorAll("button");
     expect(cancel?.disabled).toBe(true);
-    expect(confirm?.disabled).toBe(true);
+    expect(confirm?.getAttribute("aria-disabled")).toBe("true");
     act(() => {
       cancel?.click();
       confirm?.click();

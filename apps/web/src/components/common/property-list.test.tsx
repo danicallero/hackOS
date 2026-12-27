@@ -111,7 +111,9 @@ describe("PropertyList (H55 T2)", () => {
     await act(async () => user.clear(input));
     await act(async () => user.type(input, "2{Enter}"));
     expect(onSave).toHaveBeenCalledWith("2");
-    expect(toast.error).toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(input.value).toBe("2");
+    expect(toast.error).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 

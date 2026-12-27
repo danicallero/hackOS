@@ -7,7 +7,6 @@ import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
 import { EmptyState } from "@/components/common/empty-state";
@@ -37,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAppForm } from "@/hooks/use-app-form";
 import { apiErrorText } from "@/lib/api-error-text";
 import { roleSummary } from "@/lib/capability-presentation";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -99,9 +99,7 @@ function PermissionsPageContent() {
   }, [legacyRole, searchParams, router]);
 
   const schema = createSchema(t);
-  const form = useForm<CreateValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<CreateValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: "",

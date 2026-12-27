@@ -20,7 +20,6 @@ import {
   SkeletonSection,
 } from "@/components/common/skeletons";
 import { StarButton } from "@/components/common/star-button";
-import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
@@ -135,18 +134,19 @@ export function CompanyView({ company, context }: { company: Company; context: R
           company={company}
           context={context}
           about={about}
-          state={
-            album.entry ? (
-              <StatusBadge tone="success">
-                {t("diaryCollectedOn", {
-                  date: eventDateFormat(language, "date", event?.timezone).format(
-                    new Date(album.entry.createdAt),
-                  ),
-                })}
-              </StatusBadge>
-            ) : undefined
+          facts={
+            album.entry
+              ? [
+                  t("diaryCollectedOn", {
+                    date: eventDateFormat(language, "date", event?.timezone).format(
+                      new Date(album.entry.createdAt),
+                    ),
+                  }),
+                ]
+              : album.uncollected
+                ? [t("diaryCompanyVisitBooth")]
+                : undefined
           }
-          facts={album.uncollected && !album.entry ? [t("diaryCompanyVisitBooth")] : undefined}
           secondaryActions={
             album.entry ? (
               <>

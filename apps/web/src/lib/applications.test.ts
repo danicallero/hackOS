@@ -8,13 +8,18 @@ const form = (overrides: Partial<ApplicationForm>) =>
 
 describe("windowState (H11)", () => {
   it("reads open until the window closes", () => {
-    expect(windowState(form({}), t, now)).toEqual({ label: "windowOpen", tone: "success" });
+    expect(windowState(form({}), t, now)).toEqual({
+      label: "windowOpen",
+      tone: "success",
+      exception: false,
+    });
   });
 
   it("reads as a waitlist while the form is open in waitlist mode", () => {
     expect(windowState(form({ waitlist_enabled: true }), t, now)).toEqual({
       label: "windowWaitlist",
       tone: "info",
+      exception: true,
     });
   });
 

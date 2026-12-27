@@ -768,6 +768,27 @@ function scan(file) {
       !file.startsWith(docSite)
     )
       report(node, "box around a status (SidePanelEditor state, PageHeader state, Property)");
+    // docs/ui-standard.md §3: the expected state takes no badge.
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText(source) === "StatusBadge" &&
+      !file.startsWith(docSite)
+    ) {
+      const tone = attributeOf(node, "tone")?.initializer;
+      const choice = tone && ts.isJsxExpression(tone) ? tone.expression : undefined;
+      if (
+        choice &&
+        ts.isConditionalExpression(choice) &&
+        [choice.whenTrue, choice.whenFalse]
+          .map((branch) => (ts.isStringLiteral(branch) ? branch.text : ""))
+          .sort((a, b) => a.localeCompare(b))
+          .join() === "neutral,success"
+      )
+        report(
+          node,
+          "badge on both a state and its opposite (badge the exception, text otherwise)",
+        );
+    }
     // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&

@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
@@ -18,6 +17,7 @@ import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/
 import { TranslateButton } from "@/components/common/translation-review";
 import { FieldError } from "@/components/ui/field-error";
 import { Form, FormField, FormItem } from "@/components/ui/form";
+import { useAppForm } from "@/hooks/use-app-form";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
@@ -115,9 +115,7 @@ export function IntolerancesManager() {
     onDeleted: () => load(),
   });
 
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: EMPTY,
   });
@@ -162,9 +160,11 @@ export function IntolerancesManager() {
       setEditing(undefined);
       void load();
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveEntry")), t("toastSaveDietaryNeed"));
+      form.setError("root.save", { message: apiErrorText(err, t, t("couldNotSaveEntry")) });
     }
   }
+
+  const saveError = form.formState.errors.root?.save?.message;
 
   const columns: Column<Intolerance>[] = [
     {
@@ -250,6 +250,9 @@ export function IntolerancesManager() {
                             {fieldState.invalid && (
                               <FieldError id={errorId}>{t("allLanguagesRequired")}</FieldError>
                             )}
+                            {column === "label" && saveError && (
+                              <FieldError>{saveError}</FieldError>
+                            )}
                           </FormItem>
                         );
                       }}
@@ -330,6 +333,7 @@ export function IntolerancesManager() {
                 )}
               />
             ))}
+            {saveError && <FieldError>{saveError}</FieldError>}
             <TranslateButton
               texts={reviewTextsOf(form.watch(), t)}
               onApply={(approved) => {

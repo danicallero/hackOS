@@ -1934,12 +1934,8 @@ describe("self-service account removal (H54)", () => {
 
     expect(removed.statusCode).toBe(200);
     expect(
-      (
-        await pool.query(
-          `SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id IS NOT NULL`,
-          [enterprise[0].id],
-        )
-      ).rowCount,
+      (await pool.query(`SELECT 1 FROM sponsors WHERE enterprise_id = $1`, [enterprise[0].id]))
+        .rowCount,
     ).toBe(0);
     expect(
       (await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [challenge[0].id]))

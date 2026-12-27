@@ -59,7 +59,6 @@ function ProjectViews({ keepNotes, start = "overview" }: { keepNotes?: boolean; 
         items={VIEWS.map((value) => ({
           value,
           label: t(VIEW_LABEL[value]),
-          count: value === "team" ? TEAM.length : undefined,
           unsaved: value === "notes" && edited,
         }))}
       />
@@ -168,7 +167,7 @@ function PlainViews({
 
 function SharedState({ buried = false }: { buried?: boolean }) {
   const { t } = useLocale();
-  const state = <StatusBadge tone="success">{t("designSystemSampleSubmitted")}</StatusBadge>;
+  const state = <StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>;
   return (
     <div className="w-full space-y-2">
       <div className="flex items-center gap-3">
@@ -544,9 +543,11 @@ function PeopleList({ initial = [] }: { initial?: readonly string[] }) {
                   }}
                 />
                 <span className="min-w-0 flex-1">{person.name}</span>
-                <StatusBadge tone={person.confirmed ? "success" : "warning"}>
-                  {t(person.confirmed ? "confirmed" : "designSystemSamplePending")}
-                </StatusBadge>
+                {person.confirmed ? (
+                  <span>{t("confirmed")}</span>
+                ) : (
+                  <StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>
+                )}
               </Label>
             </li>
           ))}

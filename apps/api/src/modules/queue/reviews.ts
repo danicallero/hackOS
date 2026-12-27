@@ -67,7 +67,7 @@ export async function challengeSponsorUserIds(
     `SELECT DISTINCT mine.user_id
        FROM challenges c
        JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
-      WHERE c.id = $1 AND c.is_test_account = false AND mine.user_id IS NOT NULL`,
+      WHERE c.id = $1 AND c.is_test_account = false`,
     [challengeId],
   );
   return rows.map((r) => Number(r.user_id));

@@ -68,28 +68,38 @@ function Breathing({ active, children }: { active: boolean; children: ReactNode 
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-function StateCapsule({ step }: { step: QueueStep }) {
+const CAPSULE_STEPS: readonly QueueStep[] = ["getReady", "goToDoor", "enterNow"];
+
+function StepState({ step }: { step: QueueStep }) {
   const { t } = useLocale();
   const look = LOOK[step];
+  const capsule = CAPSULE_STEPS.includes(step);
   return (
     <View
       accessible={false}
       style={{
         alignItems: "center",
         alignSelf: "flex-start",
-        backgroundColor: toneSurface(look.tone).background,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
         flexDirection: "row",
         gap: space.xs,
-        paddingHorizontal: space.md,
-        paddingVertical: space.xxs,
+        ...(capsule
+          ? {
+              backgroundColor: toneSurface(look.tone).background,
+              borderCurve: "continuous" as const,
+              borderRadius: radius.full,
+              paddingHorizontal: space.md,
+              paddingVertical: space.xxs,
+            }
+          : null),
       }}
     >
       <Breathing active={URGENT_STEPS.includes(step)}>
         <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
       </Breathing>
-      <Text numberOfLines={1} style={[type.footnote, { color: colors.label, fontWeight: "600" }]}>
+      <Text
+        numberOfLines={1}
+        style={[type.footnote, { color: colors.label, fontWeight: capsule ? "600" : "400" }]}
+      >
         {t(QUEUE_STEP_NAME[step])}
       </Text>
     </View>
@@ -192,7 +202,7 @@ export const QueueRow = memo(function QueueRow({
           padding: space.lg,
         }}
       >
-        <TitleLine align="flex-start" gap={space.md} trailing={<StateCapsule step={step} />}>
+        <TitleLine align="flex-start" gap={space.md} trailing={<StepState step={step} />}>
           <View style={{ gap: space.hair }}>
             {item.room ? (
               <>
@@ -289,7 +299,7 @@ export const QueueRow = memo(function QueueRow({
         <TitleLine
           align="flex-start"
           gap={space.md}
-          trailing={done ? null : <StateCapsule step={step} />}
+          trailing={done ? null : <StepState step={step} />}
         >
           <View style={{ gap: space.hair }}>
             <Text

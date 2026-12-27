@@ -1,5 +1,7 @@
 "use client";
 
+import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type Ref, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import {
   commitAndNavigateEditableTableCell,
@@ -12,6 +14,7 @@ import { VALUE_FIELD } from "@/components/common/inline-text-form";
 import { PlainButton } from "@/components/common/plain-button";
 import { VALUE_BLEED, VALUE_CONTROL, ValueTrigger } from "@/components/common/property-list";
 import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
@@ -30,7 +33,6 @@ import { useRefocusAfterSave } from "@/hooks/use-refocus-after-save";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 // H59, H72: `grid` is the data-attribute prefix that keeps one table's keyboard navigation to
@@ -40,11 +42,10 @@ interface CellProps {
   grid: string;
   fieldLabel: string;
   errorMessage: string;
-  errorTitle: string;
 }
 
 /**
- * `false` is a failure the caller has already reported, `error` a reason to show at the field, and
+ * A failed save throws, and its reason is shown at the cell. `false` keeps the draft open, `error` a reason to show at the field, and
  * `undo` what puts back exactly what was there when saving the old text again would not.
  */
 export type CellSaveResult =
@@ -71,7 +72,6 @@ export function useInlineCell({
   grid,
   fieldLabel,
   errorMessage,
-  errorTitle,
   value,
   required = false,
   parse = trimmed,
@@ -93,6 +93,8 @@ export function useInlineCell({
     setDraft(next);
     setError(null);
   }
+
+  const changed = editing && draft !== value;
 
   function close() {
     setDraft(value);
@@ -139,12 +141,38 @@ export function useInlineCell({
       savedToast(fieldLabel, hadValue ? restore : undefined);
       return true;
     } catch (err) {
-      toast.error(apiErrorText(err, t, errorMessage), errorTitle);
+      setError(apiErrorText(err, t, errorMessage));
       return false;
     } finally {
       setSaving(false);
       setFailed(!saved);
     }
+  }
+
+  /** Leaving never saves: an untouched cell closes, a draft stays with its Save and Cancel. */
+  function leave() {
+    if (!saving && draft === value) close();
+  }
+
+  /** The Save and Cancel under the cell, which give the focus back to it. */
+  function actions(save: () => Promise<boolean>, from: () => HTMLElement | null) {
+    if (!changed) return undefined;
+    const refocus = () => {
+      const node = from();
+      return node ? editableTableCellFocus(node, grid) : undefined;
+    };
+    return {
+      saving,
+      save: () => {
+        const returnFocus = refocus();
+        void save().then((saved) => saved && returnFocus && focusWhenSettled(returnFocus));
+      },
+      discard: () => {
+        const returnFocus = refocus();
+        close();
+        if (returnFocus) focusWhenSettled(returnFocus);
+      },
+    };
   }
 
   /** The cell's address is read before the editor goes. */
@@ -154,7 +182,8 @@ export function useInlineCell({
     { navigates = true, commits = true }: { navigates?: boolean; commits?: boolean } = {},
   ) {
     const returnFocus = editableTableCellFocus(event.currentTarget, grid);
-    if (navigates && editableTableEditingNavigationDirection(event)) {
+    // A changed draft is saved by Enter or Save only, so these keys keep their own meaning.
+    if (navigates && draft === value && editableTableEditingNavigationDirection(event)) {
       void commitAndNavigateEditableTableCell(event, grid, async () => {
         const saved = await save();
         if (!saved) focusWhenSettled(returnFocus);
@@ -179,6 +208,8 @@ export function useInlineCell({
     errorId,
     inputRef,
     commit,
+    leave,
+    actions,
     handleKeyDown,
     fieldProps: {
       "aria-label": fieldLabel,
@@ -228,9 +259,73 @@ function useCellFrame(line: boolean) {
   return frame;
 }
 
+interface CellActions {
+  saving: boolean;
+  save: () => void;
+  discard: () => void;
+}
+
+function CellButtons({ actions }: { actions: CellActions }) {
+  const { t } = useLocale();
+  return (
+    <div className="flex justify-end gap-1">
+      <IconButton
+        size="icon-xs"
+        variant="ghost"
+        label={t("saveChanges")}
+        loading={actions.saving}
+        onClick={actions.save}
+      >
+        <FloppyDiskIcon aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        size="icon-xs"
+        variant="ghost"
+        label={t("cancelEditing")}
+        disabled={actions.saving}
+        onClick={actions.discard}
+      >
+        <XIcon aria-hidden="true" />
+      </IconButton>
+    </div>
+  );
+}
+
+/** A save that failed on a control with no open editor says why under its cell. */
+export function CellError({
+  anchor,
+  error,
+  errorId,
+  onDismiss,
+}: {
+  anchor: React.RefObject<HTMLElement | null>;
+  error: string | null;
+  errorId: string;
+  onDismiss: () => void;
+}) {
+  return (
+    <Popover open={Boolean(error)}>
+      <PopoverAnchor virtualRef={anchor as React.RefObject<HTMLElement>} />
+      <PopoverContent
+        role="presentation"
+        align="start"
+        sideOffset={cellListOffset(anchor.current)}
+        hideWhenDetached
+        className="w-auto max-w-64 px-2 py-1.5"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={onDismiss}
+      >
+        <FieldError id={errorId}>{error}</FieldError>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /**
- * Holds an open editor and its error. The error floats under the field, because a cell would clip
- * it or grow the row; `framed` leaves it in the flow of a panel.
+ * Holds an open editor, its error and, once the draft changes, its Save and Cancel. They float
+ * under the field, because a cell would clip them or grow the row; `framed` leaves them in the
+ * flow of a panel.
  */
 export function InlineCellEditor({
   ref,
@@ -239,6 +334,7 @@ export function InlineCellEditor({
   line = false,
   minWidth,
   framed = false,
+  actions,
   children,
   ...props
 }: Omit<React.ComponentProps<"div">, "ref" | "className" | "style"> & {
@@ -250,11 +346,14 @@ export function InlineCellEditor({
   /** For fields that cannot be narrower than this. */
   minWidth?: string;
   framed?: boolean;
+  /** Present while the draft differs from the value. */
+  actions?: (frame: () => HTMLElement | null) => CellActions | undefined;
 }) {
   const frame = useCellFrame(line);
+  const buttons = actions?.(() => frame.current);
   useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(ref, () => frame.current);
   return (
-    <Popover open={Boolean(error) && !framed}>
+    <Popover open={Boolean(error || buttons) && !framed}>
       <PopoverAnchor asChild>
         <div
           {...props}
@@ -270,6 +369,7 @@ export function InlineCellEditor({
               {error}
             </FieldError>
           )}
+          {framed && buttons && <CellButtons actions={buttons} />}
         </div>
       </PopoverAnchor>
       <PopoverContent
@@ -280,8 +380,15 @@ export function InlineCellEditor({
         className="w-auto max-w-64 px-2 py-1.5"
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
+        // React bubbles a portal's events to the row, which would open the record.
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Escape" && !buttons?.saving) buttons?.discard();
+        }}
       >
-        <FieldError id={errorId}>{error}</FieldError>
+        {error && <FieldError id={errorId}>{error}</FieldError>}
+        {buttons && <CellButtons actions={buttons} />}
       </PopoverContent>
     </Popover>
   );
@@ -359,8 +466,7 @@ export function InlineTextCell({
     placeholder: inputPlaceholder,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       editor.change(event.target.value),
-    onBlur: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      void editor.commit(event.currentTarget.value),
+    onBlur: editor.leave,
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const field = event.currentTarget;
       editor.handleKeyDown(event, () => editor.commit(field.value), {
@@ -370,9 +476,17 @@ export function InlineTextCell({
     },
   };
 
+  const actions = (frame: () => HTMLElement | null) =>
+    editor.actions(() => editor.commit(editor.draft), frame);
+
   if (multiline) {
     return (
-      <InlineCellEditor error={editor.error} errorId={editor.errorId} framed={framed}>
+      <InlineCellEditor
+        error={editor.error}
+        errorId={editor.errorId}
+        framed={framed}
+        actions={actions}
+      >
         <Textarea
           {...fieldProps}
           onFocus={(event) => {
@@ -392,7 +506,13 @@ export function InlineTextCell({
     );
   }
   return (
-    <InlineCellEditor error={editor.error} errorId={editor.errorId} framed={framed} line={!framed}>
+    <InlineCellEditor
+      error={editor.error}
+      errorId={editor.errorId}
+      framed={framed}
+      line={!framed}
+      actions={actions}
+    >
       <Input
         {...fieldProps}
         inputMode={inputMode}
@@ -418,7 +538,6 @@ export function InlineSelectCell({
   required = false,
   fieldLabel,
   errorMessage,
-  errorTitle,
   wrap = false,
   framed = false,
   className,
@@ -442,60 +561,75 @@ export function InlineSelectCell({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const trigger = useRefocusAfterSave(saving);
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
 
   async function change(next: string) {
+    setError(null);
     setSaving(true);
     try {
       if ((await onSave(next === NO_VALUE ? null : next)) !== false) setOpen(false);
     } catch (err) {
-      toast.error(apiErrorText(err, t, errorMessage), errorTitle);
+      setError(apiErrorText(err, t, errorMessage));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Select
-      value={value ?? (required ? "" : NO_VALUE)}
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) setOpen(next);
-      }}
-      onValueChange={(next) => void change(next)}
-    >
-      <SelectTrigger
-        ref={trigger}
-        size={wrap || framed ? "content" : "default"}
-        disabled={saving}
-        // A combobox takes no name from its content, so the label repeats the visible value.
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? t("notSet"))}`}
-        {...editableTablePopupProps(grid, { open, onOpen: () => setOpen(true) })}
-        className={cn(
-          "max-w-none border-0 bg-transparent shadow-none",
-          framed
-            ? cn(VALUE_CONTROL, attachedTrigger, "items-start")
-            : cn(
-                CELL_TRIGGER,
-                "flex w-[calc(100%+1rem)] px-2 py-0.5 ring-0! disabled:cursor-progress disabled:opacity-100 data-[size=default]:h-auto",
-                "data-[size=content]:min-h-0 data-[size=content]:py-0.5",
-              ),
-          className,
-        )}
+    <>
+      <CellError
+        anchor={trigger}
+        error={error}
+        errorId={errorId}
+        onDismiss={() => setError(null)}
+      />
+      <Select
+        value={value ?? (required ? "" : NO_VALUE)}
+        open={open}
+        onOpenChange={(next) => {
+          if (saving) return;
+          if (next) setError(null);
+          setOpen(next);
+        }}
+        onValueChange={(next) => void change(next)}
       >
-        <SelectValue placeholder={emptyLabel}>
-          {renderValue && value ? renderValue(value) : undefined}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent attached={framed} sideOffset={cellListOffset(trigger.current)}>
-        {emptyLabel !== undefined && !required && (
-          <SelectItem value={NO_VALUE}>{emptyLabel}</SelectItem>
-        )}
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {labelForOption(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+        <SelectTrigger
+          ref={trigger}
+          size={wrap || framed ? "content" : "default"}
+          disabled={saving}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          // A combobox takes no name from its content, so the label repeats the visible value.
+          aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? t("notSet"))}`}
+          {...editableTablePopupProps(grid, { open, onOpen: () => setOpen(true) })}
+          className={cn(
+            "max-w-none border-0 bg-transparent shadow-none",
+            framed
+              ? cn(VALUE_CONTROL, attachedTrigger, "items-start")
+              : cn(
+                  CELL_TRIGGER,
+                  "flex w-[calc(100%+1rem)] px-2 py-0.5 ring-0! disabled:cursor-progress disabled:opacity-100 data-[size=default]:h-auto",
+                  "data-[size=content]:min-h-0 data-[size=content]:py-0.5",
+                ),
+            className,
+          )}
+        >
+          <SelectValue placeholder={emptyLabel}>
+            {renderValue && value ? renderValue(value) : undefined}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent attached={framed} sideOffset={cellListOffset(trigger.current)}>
+          {emptyLabel !== undefined && !required && (
+            <SelectItem value={NO_VALUE}>{emptyLabel}</SelectItem>
+          )}
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {labelForOption(option)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
   );
 }

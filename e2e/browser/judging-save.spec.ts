@@ -22,10 +22,7 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await page.getByRole("tab", { name: webEn.projectLabel, exact: true }).click();
   await expect(page.getByText(/^42 /)).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-view.png", fullPage: true });
-  for (const technology of ["TypeScript", "PostgreSQL"])
-    await expect(
-      page.getByRole("listitem").filter({ hasText: new RegExp(`^${technology}$`) }),
-    ).toBeVisible();
+  await expect(page.getByText("TypeScript, PostgreSQL", { exact: true }).last()).toBeVisible();
   expect(patches).toHaveLength(0);
   await page.getByRole("button", { name: "6", exact: true }).click();
   await expect.poll(() => patches).toEqual([{ scores: { score: 6 } }]);
