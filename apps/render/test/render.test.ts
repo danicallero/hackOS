@@ -45,6 +45,16 @@ describe("renderCampaign", () => {
   });
   afterEach(() => rm(dir, { recursive: true, force: true }));
 
+  it("draws a blank field as one left out", async () => {
+    const { subtitle: _, ...fields } = request.fields;
+    const outPath = join(dir, "blank.png");
+    const render = (given: Record<string, string>) =>
+      renderCampaign({ ...request, fields: given }, { ...brand, engine, outPath, timeoutMs: 1000 });
+    await render(fields);
+    await render({ ...fields, subtitle: "  " });
+    expect(engine.jobs[1]?.html).toBe(engine.jobs[0]?.html);
+  });
+
   it("renders the template at the format size and reports how to reproduce it", async () => {
     const outPath = join(dir, "out", "story.png");
     const result = await renderCampaign(request, { ...brand, engine, outPath, timeoutMs: 1000 });
@@ -93,6 +103,11 @@ describe("renderCampaign", () => {
       { template: "announcement", fields: { headline: "a".repeat(41) } },
       "fewer characters in headline (40)",
     ],
+    ...["0", "-3", "03", "1.5", "3 ", "tres", "1000"].map((number): [string, object, string] => [
+      `"${number}" as what is left`,
+      { template: "countdown", fields: { number, after: "días" } },
+      "a whole number from 1 to 999 in number",
+    ]),
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(
       { ...request, ...change },

@@ -13,8 +13,8 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the notice and winners pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown`, `meal`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -146,6 +146,117 @@ galleries behind. It takes one image, `logo` (required).
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
 
+### `information`
+
+An informative post with 2 to 6 short numbered points: the mentors, the prizes, how to get
+there, where people come from. The points are the windows of one of A Coruña's galleries, drawn
+with the edition's own art, and a drawing stands on the cornice. It takes one optional image, `photo` (a group photo, a map).
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | Arvo capitals, as large as their place allows |
+| `item1`, `item2` (required), `item3` … `item6` | 28 | The heading of each point |
+| `item1Detail` … `item6Detail` | 50 | A line under the heading |
+| `item1Figure` … `item6Figure` | 7 | A big red figure: a prize, a percentage |
+| `lead` | 100 | A short introduction |
+| `illustration` | | `lighthouse` (the default), `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`, for how to get there) |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+| `qr` | 80 | What the QR code opens; without it, the web address. With neither there is no code. The shorter, the better it scans |
+
+- **Points.** Numbered in the order they come, without gaps: with `item4` left out, `item5` is
+  number 4. A point with only a detail or a figure is drawn too.
+- **The layout follows the text.** The piece is tried from its roomiest arrangement to its
+  densest, and the first one whose points read comfortably is used; if none does, the one with
+  the largest text. Between them change the size of the poster's parts, the height of the
+  drawings, the gallery's carved fans and balustrade, one or two columns, and the figure beside
+  the text or over it. A short list gives its spare height to the drawings. No text goes under
+  20 px in the six formats with six points at their maximum length.
+- **Layout per shape.** Wide formats put the text on the left and the gallery on the right;
+  near-square ones put the drawings beside the headline; taller ones, under it.
+- **The photo** is shown whole, in its proportions; one more extreme than 2:1 or 7:10 gets a mat.
+  With a photo the drawing is only added when the request names one.
+- **10 seconds**, two more than the others, because there is more to read. The gallery is there
+  from the first frame with its windows unlit; they light up one by one by 2.6 s and the still is
+  taken at 5 s. From 8.8 s everything goes back, so the last frame is the first.
+
+### `activity`
+
+One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
+the 2027 poster. The navy stub says when and where, with the time as the largest text of the
+piece; the rest of the ticket says what it is and who gives it. A laptop stands by the ticket,
+a gull flies by and A Coruña's galleries are behind. It takes one optional image, `photo`.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `title` (required) | 60 | What it is, in Arvo, on as many lines as make it largest |
+| `day` (required) | 18 | «Sábado 27», in capitals on one line |
+| `time` (required) | 13 | «17:30», or «19:00 - 20:00» on one line or two |
+| `place` (required) | 32 | The room, with the map icon, on up to two lines |
+| `kind` | 20 | The pill over the title: talk, workshop, tournament |
+| `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
+| `lead` | 110 | A short paragraph under the ticket |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
+  middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
+  that place on the ticket.
+- **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
+  between the words and the address under it. Near-square ones lay it down too, with the laptop
+  on top; taller ones stand it up with the stub on top and have no room for the laptop.
+- **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
+  of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
+  back into the stub, so the last frame is the first.
+
+### `countdown`
+
+How much is left until something, on a tear-off calendar that two gulls carry over the sea
+beside the Tower of Hercules, with the date in large letters. It is not the
+places-left counter: that one is a dark photo with an amber number, this one a light scene
+with a red number on paper.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `number` (required) | | A whole number from 1 to 999 |
+| `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
+| `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
+| `date`, `place` | 28, 36 | The date in Arvo and the place under it; either one shows without the other |
+| `edition` | 14 | Red tag by the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **The number is the request's.** The template never reads the clock: the same request must
+  give the same file on any day, so whoever asks for the piece works out what is left. The words
+  around it are fields because their order and number change with the language: «Faltan 3
+  días», «Falta 1 día», «3 days to go».
+- **Layout per shape.** Wide formats go calendar, words, lighthouse from left to right; the
+  others put the calendar over the words, with the lighthouse along the right side.
+- **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
+  and the next, and it lands on the real number at 3.3 s. The words around the number come with
+  that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
+  9.2 s the gulls take the calendar away, so the last frame is the first; the date
+  and the address are on screen the whole time.
+
+### `meal`
+
+What there is to eat, when and where: one to three dishes, each drawn over its name.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 32 | «¡A comer!», «Hora de cenar» |
+| `day`, `time` (required) | 18, 13 | On the navy card, with the time as its largest text |
+| `place` | 32 | On the same card, with the map icon |
+| `dish1` (required), `dish2`, `dish3` | 32 each | The name of each dish, all at one size |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`; a dish without one shows its name alone |
+| `edition` | 14 | Red tag beside the lockup |
+
+- **Layout per shape.** Wide and near-square formats stand the dishes on one table with their
+  names written on it. Taller ones give each dish a shelf, with the drawing on alternate sides;
+  a single dish keeps the table and takes the whole width.
+- **8 seconds.** The day, the time and the place are on screen the whole time. The dishes are
+  served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
+  last frame is the first.
+
 ### `notice`
 
 An operational notice during the event (H50): a room change, the wifi down, dinner served.
@@ -209,7 +320,7 @@ browser: it fills it in after looking these up
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has a public profile; the surname only when that profile shows it | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts` |
+| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts`, on `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
 too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed
@@ -224,6 +335,13 @@ The poster's colors, the lockup with its edition tag, the speech bubble, the QR 
 address card, with their CSS, so every 2027 piece draws them alike.
 
 ### Scene (`src/blocks/scene.ts`)
+
+What `activity`, `countdown` and `meal` share around those parts: `canvasAt` scales a canvas in design
+units to a format and gives its safe zone in those units, `fitText` measures a text to a box
+(width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
+`sceneDocument` writes the composition.
+
+### Stage (`src/blocks/stage.ts`)
 
 The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
 tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
@@ -282,7 +400,19 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
-  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+  --out renders/nimbora.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template activity --format screen --locale es --output mp4 --image photo=ana.png \
+  --field title="Contenedores desde cero" --field kind=Taller --field day="Sábado 27" \
+  --field time=17:30 --field place="Laboratorio 1.2" --field speaker="Ana Ferreiro" \
+  --field role="Ingeniera de plataforma, Nimbora" --field cta=www.hackudc.com \
+  --out renders/activity-screen.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template countdown --format story --locale es --output mp4 --field before=Faltan \
+  --field number=3 --field after=días \
+  --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template notice --format screen --locale gl --output mp4 --field level=change \
@@ -295,6 +425,19 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field team="Os Percebes" --image project=marea.png --out renders/winners.png
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template meal --format story --locale es --output png --field headline="¡A comer!" \
+  --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
+  --field dish1=Hamburguesa --field dish1Drawing=burger \
+  --field dish2=Tortilla --field dish2Drawing=tortilla --out renders/meal.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template information --format instagram-post --locale es --output png \
+  --image photo=map.png --field illustration=compass --field headline="¿Cómo llegar?" \
+  --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
+  --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
+  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
@@ -305,7 +448,7 @@ never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows or outside its set values, a reveal nobody confirmed, wrong extension) or the engine
+allows, outside its set values or breaking its rule, a reveal nobody confirmed, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs: HyperFrames gets five seconds to close by
 itself, then every process it started (Chrome, FFmpeg) is killed, and only after that is the
@@ -489,8 +632,9 @@ ships: the brand folder is mounted read-only on `/brand`.
 - **User and files.** The `node` user (uid 1000), no capabilities, `no-new-privileges`, a
   read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
   HyperFrames refuses to start with less than 1 GiB free.
-- **Network.** Only an `internal` network of its own: no internet, and no way to the database,
-  Valkey or MinIO. Only the `worker` service joins it, and calls `http://render:3002`.
+- **Network.** Only an `internal` network of its own: no internet, and none of the networks of the
+  database, Valkey or MinIO. It can still reach the ports the host publishes. Only the `worker`
+  service joins it, and calls `http://render:3002`.
 - **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
@@ -533,8 +677,8 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 ## Not done yet
 
 - The worker has not been checked on the ARM64 staging host.
-- The places-left counter and information templates come in their own PRs, as
-  does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
+- The places-left counter comes in its own PR, as does a 1.91:1 format for LinkedIn and link
+  previews; `sample` stays as a neutral smoke test.
 - The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from
   the page come in the next lab PR.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

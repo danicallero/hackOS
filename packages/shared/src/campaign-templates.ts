@@ -18,6 +18,8 @@ export interface CampaignTemplateSpec {
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
   fieldValues?: Readonly<Record<string, readonly string[]>>;
+  /** Fields that are a whole number from 1 to this, written in digits. */
+  fieldMaxNumber?: Readonly<Record<string, number>>;
   /**
    * What the piece tells the public just by existing (H60). The request has to say it is
    * already public (`confirmedPublic`), or there is no render.
@@ -126,6 +128,130 @@ export const CAMPAIGN_TEMPLATES = {
     reveals: ["winners"],
     fieldReveals: { members: "member-names" },
   },
+  activity: {
+    id: "activity",
+    version: 2,
+    requiredFields: ["title", "day", "time", "place"],
+    optionalFields: ["kind", "speaker", "role", "lead", "edition", "infoLabel", "cta"],
+    optionalImages: ["photo"],
+    fieldMaxLength: {
+      title: 60,
+      day: 18,
+      time: 13,
+      place: 32,
+      kind: 20,
+      speaker: 36,
+      role: 48,
+      lead: 110,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+    },
+  },
+  meal: {
+    id: "meal",
+    version: 1,
+    requiredFields: ["headline", "day", "time", "dish1"],
+    optionalFields: [
+      "place",
+      "dish1Drawing",
+      "dish2",
+      "dish2Drawing",
+      "dish3",
+      "dish3Drawing",
+      "edition",
+    ],
+    fieldMaxLength: {
+      headline: 32,
+      day: 18,
+      time: 13,
+      place: 32,
+      dish1: 32,
+      dish2: 32,
+      dish3: 32,
+      edition: 14,
+    },
+    fieldValues: {
+      dish1Drawing: ["burger", "tortilla", "churros"],
+      dish2Drawing: ["burger", "tortilla", "churros"],
+      dish3Drawing: ["burger", "tortilla", "churros"],
+    },
+  },
+  countdown: {
+    id: "countdown",
+    version: 2,
+    requiredFields: ["number", "after"],
+    optionalFields: ["before", "date", "place", "edition", "infoLabel", "cta"],
+    fieldMaxLength: {
+      before: 16,
+      after: 16,
+      date: 28,
+      place: 36,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+    },
+    fieldMaxNumber: { number: 999 },
+  },
+  information: {
+    id: "information",
+    version: 2,
+    requiredFields: ["headline", "item1", "item2"],
+    optionalFields: [
+      "lead",
+      "item3",
+      "item4",
+      "item5",
+      "item6",
+      "item1Detail",
+      "item2Detail",
+      "item3Detail",
+      "item4Detail",
+      "item5Detail",
+      "item6Detail",
+      "item1Figure",
+      "item2Figure",
+      "item3Figure",
+      "item4Figure",
+      "item5Figure",
+      "item6Figure",
+      "illustration",
+      "edition",
+      "infoLabel",
+      "cta",
+      "qr",
+    ],
+    optionalImages: ["photo"],
+    fieldMaxLength: {
+      headline: 40,
+      lead: 100,
+      item1: 28,
+      item2: 28,
+      item3: 28,
+      item4: 28,
+      item5: 28,
+      item6: 28,
+      item1Detail: 50,
+      item2Detail: 50,
+      item3Detail: 50,
+      item4Detail: 50,
+      item5Detail: 50,
+      item6Detail: 50,
+      item1Figure: 7,
+      item2Figure: 7,
+      item3Figure: 7,
+      item4Figure: 7,
+      item5Figure: 7,
+      item6Figure: 7,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+      qr: 80,
+    },
+    fieldValues: {
+      illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"],
+    },
+  },
 } as const satisfies Record<string, CampaignTemplateSpec>;
 
 export type CampaignTemplateId = keyof typeof CAMPAIGN_TEMPLATES;
@@ -138,8 +264,8 @@ export function campaignTemplate(id: string): CampaignTemplateSpec | null {
 
 export interface CampaignInputProblem {
   name: string;
-  reason: "unknown" | "missing" | "too_long" | "not_allowed";
-  /** With `too_long`. */
+  reason: "unknown" | "missing" | "too_long" | "not_allowed" | "not_number";
+  /** With `too_long` and `not_number`. */
   max?: number;
   /** With `not_allowed`. */
   allowed?: readonly string[];
@@ -148,13 +274,20 @@ export interface CampaignInputProblem {
 const named = (names: readonly string[], reason: "unknown" | "missing"): CampaignInputProblem[] =>
   names.map((name) => ({ name, reason }));
 
+const isWholeNumber = (value: string, highest: number) =>
+  /^[1-9]\d*$/.test(value) && Number(value) <= highest;
+
 function textProblem(
-  { fieldMaxLength, fieldValues }: CampaignTemplateSpec,
+  { fieldMaxLength, fieldValues, fieldMaxNumber }: CampaignTemplateSpec,
   name: string,
   value: string,
 ): CampaignInputProblem | null {
   const max = fieldMaxLength?.[name] ?? CAMPAIGN_FIELD_MAX_LENGTH;
   if (value.length > max) return { name, reason: "too_long", max };
+  const highest = fieldMaxNumber?.[name];
+  if (highest !== undefined && !isWholeNumber(value, highest)) {
+    return { name, reason: "not_number", max: highest };
+  }
   const allowed = fieldValues?.[name];
   return allowed && !allowed.includes(value) ? { name, reason: "not_allowed", allowed } : null;
 }
