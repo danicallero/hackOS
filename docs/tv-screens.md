@@ -223,7 +223,8 @@ default rather than disappearing, so a malformed payload never blanks a wall:
 ```
 
 `label` replaces the phase's own label for any target. `target: "auto"` defers to the shared hacking/judging phase logic in
-`components/public/timer.tsx` (the same countdown the public site runs). A
+`components/public/timer.tsx` (the same countdown the public site runs). With
+more than 48 hours left it reads in days, `61d 08:55:37`; from 48 hours down, in hours. A
 target whose date isn't configured falls back to that phase logic too. When no
 phase is left to count, the countdown block leaves the top bar on every screen
 instead of freezing on `--:--:--`.

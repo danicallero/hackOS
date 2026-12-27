@@ -84,7 +84,7 @@ export function CountdownHeader({
       : phase.label);
   const digits = cn(
     "block shrink-0 font-display leading-none font-bold",
-    stacked ? "text-[5.4em]" : "text-[4em]",
+    stacked ? "text-[5.4em]" : "text-[4em] data-days:text-[2.8em]",
   );
   return (
     <TvHeaderCountdown>

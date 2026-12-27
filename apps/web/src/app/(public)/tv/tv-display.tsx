@@ -2,7 +2,6 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
-import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announcementContent } from "@/components/public/announcement-content";
 import type {
@@ -149,7 +148,7 @@ function WifiView({
     <TvScreen announcement={announcement}>
       {({ portrait }) => (
         <>
-          <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name}>
+          <TvHeader eventName={event.name}>
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
           <TvBody className="p-0">
