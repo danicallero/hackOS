@@ -587,6 +587,8 @@ Table campaign_publications {
   event_key text [not null, default: `current_edition()`]
   finished_at "timestamp with time zone"
   id integer [pk, increment, not null]
+  is_declared boolean [not null, default: `false`]
+  is_doubt_told boolean [not null, default: `false`]
   lease_token uuid
   provider_post_id text
   provider_reason text

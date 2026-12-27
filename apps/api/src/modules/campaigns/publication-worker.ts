@@ -17,7 +17,6 @@ import { AppError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { lockDeliveryToSend } from "./deliveries.js";
-import { tellWhoCanPublish } from "./publication-notice.js";
 import {
   cancelScheduledOfClosedEditions,
   claimNextPublication,
@@ -115,10 +114,7 @@ async function proceed(
     if ("refusal" in checked) {
       // One in doubt may be out already, so a refusal says nothing about it.
       const result = claim.calledAt ? stillInDoubt(claim) : failed(checked.refusal);
-      const isSaved = await release(client, claim, result);
-      if (isSaved && result.error === ERROR_REASONS.CAMPAIGN_PUBLICATION_UNAUTHORIZED) {
-        await tellWhoCanPublish(client, claim);
-      }
+      await release(client, claim, result);
       return null;
     }
     return (await markPublishing(client, claim, content)) ? checked.delivery : null;

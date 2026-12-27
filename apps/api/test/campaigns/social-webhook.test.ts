@@ -85,6 +85,17 @@ describe("the social provider's webhook (#1420)", () => {
     expect(fake.posts).toHaveLength(0);
   });
 
+  it("leaves closed what a person has closed", async () => {
+    const { publication, act, now } = await inDoubt(false);
+    const { key } = await savedPublication(publication.id);
+    expect((await act("resolve", { outcome: "published" })).statusCode).toBe(200);
+    const before = looks();
+    expect((await deliver(about(key))).statusCode).toBe(202);
+    await work();
+    expect(looks()).toBe(before);
+    expect(await now()).toMatchObject({ status: "published" });
+  });
+
   it("does not make hackOS send again a post it does not find yet", async () => {
     const { publication, now } = await inDoubt(false);
     const { key } = await savedPublication(publication.id);

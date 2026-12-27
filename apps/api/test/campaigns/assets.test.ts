@@ -219,6 +219,28 @@ describe("campaign uploads (H53, #1420)", () => {
     expect([stored.exif, stored.xmp, stored.iptc]).toEqual([undefined, undefined, undefined]);
   });
 
+  it("keeps no comment of a JPEG, and one without any as it is (H54)", async () => {
+    const { headers, id } = await editorWithCampaign();
+    const plain = await sharp(await png(40, 30))
+      .jpeg()
+      .toBuffer();
+    const text = Buffer.from("Ana Example, Rúa Falsa 1");
+    const head = Buffer.from([0xff, 0xfe, 0, text.length + 2]);
+    const commented = Buffer.concat([plain.subarray(0, 2), head, text, plain.subarray(2)]);
+    const stored = async (bytes: Buffer) => {
+      const asset = await uploaded(headers, id, { bytes });
+      return (await call(headers, "GET", `/${id}/assets/${asset.id}/file`)).rawPayload;
+    };
+    const cleaned = await stored(commented);
+    expect(cleaned.includes(text)).toBe(false);
+    expect(await sharp(cleaned).metadata()).toMatchObject({
+      format: "jpeg",
+      width: 40,
+      height: 30,
+    });
+    expect(await stored(plain)).toEqual(plain);
+  });
+
   it("says that a video tells where it was taken (H54)", async () => {
     const { headers, id } = await editorWithCampaign();
     const placed = await uploaded(headers, id, { bytes: mp4({ hasPlace: true }) });

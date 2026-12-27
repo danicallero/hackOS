@@ -646,9 +646,16 @@ corrects the result to a failure, which it can do.
 
 **Whoever chose the time still answers for it.** Both checks also need the person who asked for the
 publication, or the last one who rescheduled it, to have `campaigns:send`. If they lost it or closed
-their account, it ends as `failed` with `campaign_publication_unauthorized`, and everyone who can
-publish is told (category `campaigns`, template `campaign.postNotPublished`). Any of them can publish
-it again.
+their account, it ends as `failed` with `campaign_publication_unauthorized`.
+
+**Somebody hears about it.** Everyone who can publish is told, in category `campaigns`:
+
+| Notice | When |
+|---|---|
+| `campaign.postNotPublished` | It ends as `failed`, whatever the reason, which the notice says. Also if the provider corrects a published one |
+| `campaign.postInDoubt` | It is still `unknown` 5 minutes after it was sent, once. The first looks settle most doubts |
+
+Any of them can publish it again.
 
 **Late posts.** A post that has not been sent 15 minutes after its time
 (`CAMPAIGN_PUBLICATION_WINDOW_MINUTES`), because the worker, the provider or the configuration were
@@ -672,7 +679,7 @@ because the provider can correct it, and for 8 days at one without a result. Fro
 only waits for a person.
 
 **Webhook.** `POST /api/campaigns/channels/webhook` only makes the next look come sooner. The signature
-is checked over the raw body, an event is used once, and nothing in it is believed or saved. Without
+is checked over the raw body, an event is used once, and nothing in it is believed or saved. It never reopens what a person said it is `published`. Without
 it, everything reaches the same state later.
 
 | Around it | Effect |
