@@ -53,7 +53,8 @@ export async function readSettings(
   db: pg.Pool | pg.PoolClient = pool,
 ): Promise<CertificateSettings> {
   const { rows } = await db.query(
-    `SELECT min_hours, min_review_hours, award_hours, issuer_name, issuer_tax_id FROM certificate_settings WHERE id = 1`,
+    `SELECT min_hours, min_review_hours, award_hours, issuer_name, issuer_tax_id
+       FROM certificate_settings WHERE event_key = current_edition()`,
   );
   const row = rows[0];
   return {
@@ -70,7 +71,12 @@ export async function updateSettings(
   patch: Partial<CertificateSettings>,
 ): Promise<CertificateSettings> {
   return withTransaction(async (client) => {
-    await client.query(`SELECT id FROM certificate_settings WHERE id = 1 FOR UPDATE`);
+    await client.query(
+      `INSERT INTO certificate_settings (event_key) VALUES (current_edition()) ON CONFLICT (event_key) DO NOTHING`,
+    );
+    await client.query(
+      `SELECT event_key FROM certificate_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     const before = await readSettings(client);
     const next = { ...before, ...patch };
     if (
@@ -81,7 +87,7 @@ export async function updateSettings(
       throw new BadRequestError("The review threshold must not exceed the automatic threshold");
     }
     await client.query(
-      `UPDATE certificate_settings SET min_hours = $1, issuer_name = $2, min_review_hours = $3, award_hours = $4, issuer_tax_id = $5 WHERE id = 1`,
+      `UPDATE certificate_settings SET min_hours = $1, issuer_name = $2, min_review_hours = $3, award_hours = $4, issuer_tax_id = $5 WHERE event_key = current_edition()`,
       [next.minHours, next.issuerName, next.minReviewHours, next.awardHours, next.issuerTaxId],
     );
     if (next.awardHours !== before.awardHours) {
@@ -931,7 +937,9 @@ async function insertCertificate(
   opts: IssueOptions,
 ): Promise<CertificateRow & { created: boolean }> {
   return withTransaction(async (client) => {
-    await client.query(`SELECT id FROM certificate_settings WHERE id=1 FOR SHARE`);
+    await client.query(
+      `SELECT event_key FROM certificate_settings WHERE event_key = current_edition() FOR SHARE`,
+    );
     const settings = await readSettings(client);
     const { definition, pre } = await lockedDefinition(client, opts);
     if (!definition.enabled) throw new ConflictError("This certificate type is disabled");

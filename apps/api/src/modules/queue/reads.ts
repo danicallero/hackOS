@@ -628,18 +628,15 @@ export async function roomAssignments(roomId: number) {
     [roomId],
   );
 
-  // H46: the owning company's members and outside judges.
+  // H46: every member of the owning company judges.
   const judgeAssignments = await pool.query(
-    `SELECT j.user_id, u.name, u.surname, u.email,
-            j.added_at AS assigned_at, j.added_by AS assigned_by,
-            rm.enterprise_id, rm.queue_group_id,
-            a.name AS assigned_by_name, a.surname AS assigned_by_surname, a.email AS assigned_by_email
+    `SELECT s.user_id, u.name, u.surname, u.email,
+            s.joined_at AS assigned_at, rm.enterprise_id, rm.queue_group_id
        FROM rooms rm
-       JOIN enterprise_judge_links j ON j.enterprise_id = rm.enterprise_id
-       JOIN users u ON u.id = j.user_id
+       JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
+       JOIN users u ON u.id = s.user_id
           AND u.account_state = 'active'
           AND u.is_test_account = false
-       LEFT JOIN users a ON a.id = j.added_by
       WHERE rm.id = $1 AND rm.queue_group_id IS NOT NULL
       ORDER BY u.name ASC NULLS LAST, u.surname ASC NULLS LAST, u.email ASC`,
     [roomId],
@@ -1100,7 +1097,7 @@ async function loadRoomTrack(
 ) {
   const [roomState, settingsRes, primaryRes] = await Promise.all([
     pool.query(`SELECT 1 FROM rooms WHERE id = $1`, [roomId]),
-    pool.query(`SELECT * FROM queue_settings WHERE id = 1`),
+    pool.query(`SELECT * FROM queue_settings WHERE event_key = current_edition()`),
     // H29, H46
     pool.query<{ queue_group_id: number }>(
       `SELECT rm.queue_group_id

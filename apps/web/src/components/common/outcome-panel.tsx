@@ -19,7 +19,6 @@ export function OutcomePanel({
     <Surface
       padding="spacious"
       role="status"
-      data-enter=""
       className="flex max-w-(--page-width-form) items-center gap-4 bg-background max-sm:flex-col max-sm:text-center"
     >
       {/* The drawing rises over its own box. */}

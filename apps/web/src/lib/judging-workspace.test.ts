@@ -97,7 +97,7 @@ describe("judging workspace H29-H40", () => {
     const judge = { operate: false, judge: true, admin: false, exportData: false };
     expect(workspaceAccess(judge).canListChallenges).toBe(false);
     expect(workspaceAccess({ ...judge, manageChallenges: true }).canListChallenges).toBe(true);
-    expect(workspaceAccess({ ...judge, isEnterpriseJudge: true }).canListChallenges).toBe(true);
+    expect(workspaceAccess({ ...judge, isSponsorRep: true }).canListChallenges).toBe(true);
     expect(workspaceAccess({ ...judge, admin: true }).canListChallenges).toBe(true);
   });
 
@@ -114,7 +114,7 @@ describe("judging workspace H29-H40", () => {
         judge: false,
         admin: false,
         exportData: false,
-        isEnterpriseJudge: true,
+        isSponsorRep: true,
       }),
     ).toEqual({
       canUse: true,

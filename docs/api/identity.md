@@ -122,7 +122,7 @@ generated route ledger records the resulting boundary.
 
 ## editions (multi-edition · H8, H53)
 
-The edition catalog and lifecycle: `GET /api/me/editions` (editions the caller may view; clients show a selector only when there is more than one), `GET/POST /api/editions`, `PATCH /api/editions/:eventKey` and `POST /api/editions/:eventKey/activate|close|reopen` (event:manage, audited, idempotent). Closing stops submissions (drafts become `not_submitted`), cancels pending queue entries and open/claimed help requests, ends judging sessions and help windows, and notifies nobody. See [multi-edition plan](../multi-edition-plan.md) and [Edition scope](access.md#edition-scope-multi-edition).
+The edition catalog and lifecycle: `GET /api/me/editions` (editions the caller may view; clients show a selector only when there is more than one), `GET/POST /api/editions`, `PATCH /api/editions/:eventKey` and `POST /api/editions/:eventKey/activate|close|reopen` (event:manage, audited, idempotent). `DELETE /api/editions/:eventKey` removes a non-current edition with no data, along with its settings and role removals; `GET /api/editions` marks those `deletable`. Closing stops submissions (drafts become `not_submitted`), cancels pending queue entries and open/claimed help requests, ends judging sessions and help windows, and notifies nobody. See [multi-edition plan](../multi-edition-plan.md) and [Edition scope](access.md#edition-scope-multi-edition).
 
 ## onboarding (HackUDC 2027 onboarding)
 

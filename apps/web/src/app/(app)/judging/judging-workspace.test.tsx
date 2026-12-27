@@ -1,5 +1,6 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import type { EvaluatedEntry, RoomView } from "@/lib/queue";
@@ -38,8 +39,8 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     expect(screen.net.sent.filter(({ path }) => path.startsWith("/api/queue"))).toEqual([]);
   });
 
-  it("opens for a sponsor's judge without any capability", async () => {
-    await screen.open(desk, [], { isEnterpriseJudge: true });
+  it("opens for a company's member without any capability", async () => {
+    await screen.open(desk, [], { isSponsorRep: true });
     await screen.shows("Team 21");
     expect(pageText()).not.toContain(text("judgingAccessDeniedDesc"));
   });
@@ -205,28 +206,54 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
   });
 
   it("sends a company to its own queues only", async () => {
-    const rep = { isSponsorRep: true, isEnterpriseJudge: true };
+    const rep = { isSponsorRep: true };
     screen.net.reply("GET /api/queue/groups", { groups: [{ id: 3 }] });
     await screen.open(desk, [], rep);
     await screen.until(() => expect(queueLinks()).toEqual(["/queue/queues/3"]));
   });
 
-  it("hides it from a company in another one's room, and from who only judges", async () => {
+  it("hides it from a company in another one's room", async () => {
     screen.net.reply("GET /api/queue/groups", { groups: [{ id: 4 }] });
-    await screen.open(desk, [], { isSponsorRep: true, isEnterpriseJudge: true });
+    await screen.open(desk, [], { isSponsorRep: true });
     await screen.until(() =>
       expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(true),
     );
     await screen.shows("Team 21");
     expect(queueLinks()).toEqual([]);
   });
+});
 
-  it("neither offers it nor asks for the queues to a judge without a company", async () => {
-    await screen.open(desk, [], { isEnterpriseJudge: true });
-    await screen.shows("Team 21");
-    expect(queueLinks()).toEqual([]);
-    expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(false);
-  });
+it("keeps each room's teams when an action ends after changing room (H29, #2120)", async () => {
+  const rooms = [3, 4].map((id) => roomView(id, { next: [queueEntry(id * 10, "waiting")] }));
+  screen.net.reply(
+    "GET /api/queue/rooms",
+    rooms.map(({ room }) => room),
+  );
+  for (const view of rooms) screen.net.reply(`GET /api/queue/rooms/${view.room.id}/view`, view);
+  let finish!: () => void;
+  screen.net.reply(
+    "POST /api/queue/entries/30/manual-call",
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(json({}));
+      }),
+  );
+  const change = async (to: string) => {
+    await screen.click("combobox", text("roomLabel"));
+    await screen.click("option", new RegExp(to));
+  };
+  await open(QUEUE_OPERATE);
+  await screen.shows("Team 30");
+  await screen.click("button", text("call"));
+  await change("Room 4");
+  await screen.shows("Team 40");
+  await act(async () => finish());
+  await screen.shows(text("teamCalled"));
+  expect(pageText()).toContain("Team 40");
+
+  await change("Room 3");
+  await screen.shows("Team 30");
+  expect(pageText()).not.toContain("Team 40");
 });
 
 describe("after the presentation (H33, H36, H37)", () => {

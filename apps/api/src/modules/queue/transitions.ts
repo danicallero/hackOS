@@ -94,7 +94,7 @@ async function roomMayCall(
     const { rows: settingsRows } = await client.query(
       `SELECT (schedule_start_at IS NULL OR schedule_start_at <= now())
               AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
-         FROM queue_settings WHERE id = 1`,
+         FROM queue_settings WHERE event_key = current_edition()`,
     );
     // H29, H35, #544: re-checked under the room lock against a racing pause or window
     // close.

@@ -17,6 +17,7 @@ import {
   onboardingEmailLocked,
 } from "@/lib/notification-onboarding";
 import { showFailure } from "@/lib/show-failure";
+import { useLatestCallback } from "@/lib/use-latest-callback";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -59,11 +60,12 @@ export default function NotificationOnboardingScreen() {
       await refetch();
       router.back();
     } catch (cause) {
-      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void save());
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void retry());
     } finally {
       setSaving(false);
     }
   }
+  const retry = useLatestCallback(save);
 
   const topInset = process.env.EXPO_OS === "android" ? insets.top : 0;
   const labels = {

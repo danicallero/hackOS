@@ -21,12 +21,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -241,12 +241,11 @@ export function ActivityRow({
             onSave={saveAudiences}
           />
         ) : (
-          <span
-            className="block truncate"
-            {...titleWhenCut(audienceSummary(item.audiences ?? [], t, audienceRoles.names))}
-          >
-            {audienceSummary(item.audiences ?? [], t, audienceRoles.names)}
-          </span>
+          <HoverHint text={audienceSummary(item.audiences ?? [], t, audienceRoles.names)} whenCut>
+            <span className="block truncate">
+              {audienceSummary(item.audiences ?? [], t, audienceRoles.names)}
+            </span>
+          </HoverHint>
         );
       case "scannable":
         return canEdit ? (
@@ -283,9 +282,9 @@ export function ActivityRow({
             onSave={savePublishAt}
           />
         ) : canEdit ? (
-          <span className="text-muted-foreground block truncate" title={publishAtDisabledHint}>
-            {t("notSet")}
-          </span>
+          <HoverHint text={publishAtDisabledHint}>
+            <span className="text-muted-foreground block truncate">{t("notSet")}</span>
+          </HoverHint>
         ) : item.publishAt ? (
           formatEventDate(item.publishAt, language, "dateTime")
         ) : (
@@ -299,9 +298,9 @@ export function ActivityRow({
             onSave={saveLocation}
           />
         ) : location ? (
-          <span className="block truncate" {...titleWhenCut(location)}>
-            {location}
-          </span>
+          <HoverHint text={location} whenCut>
+            <span className="block truncate">{location}</span>
+          </HoverHint>
         ) : null;
       case "item":
         return (
@@ -331,9 +330,9 @@ export function ActivityRow({
         return canEdit ? (
           <EditableOwnersCell item={item} onUpdate={onUpdate} />
         ) : ownerNames(item) ? (
-          <span className="block truncate" {...titleWhenCut(ownerNames(item))}>
-            {ownerNames(item)}
-          </span>
+          <HoverHint text={ownerNames(item)} whenCut>
+            <span className="block truncate">{ownerNames(item)}</span>
+          </HoverHint>
         ) : null;
       case "notes":
         return canEdit ? (
@@ -343,9 +342,9 @@ export function ActivityRow({
             onSave={saveNotes}
           />
         ) : item.notes ? (
-          <span className="block truncate" {...titleWhenCut(item.notes)}>
-            {item.notes}
-          </span>
+          <HoverHint text={item.notes} whenCut>
+            <span className="block truncate">{item.notes}</span>
+          </HoverHint>
         ) : null;
       default:
         return null;

@@ -25,7 +25,7 @@ export async function assertJudgingWishOpen(
   // H21: staff correct a project whatever the participants' windows say.
   if (!participant) return;
   const { rows } = await db.query<{ opens_at: Date }>(
-    `SELECT wish_opens_at AS opens_at FROM queue_settings WHERE id = 1 AND wish_opens_at > now()`,
+    `SELECT wish_opens_at AS opens_at FROM queue_settings WHERE event_key = current_edition() AND wish_opens_at > now()`,
   );
   if (rows[0])
     throw new ConflictError("Teams cannot choose when to present yet", {
@@ -43,7 +43,7 @@ export async function readJudgingWishes(db: Queryable, repoIds: number[]) {
     `SELECT GREATEST(schedule_start_at, CASE WHEN schedule_start_at IS NOT NULL THEN now() END) AS starts_at,
             CASE WHEN wish_opens_at > now() THEN wish_opens_at END AS opens_at,
             current_edition() AS event
-       FROM queue_settings WHERE id = 1`,
+       FROM queue_settings WHERE event_key = current_edition()`,
   );
   const { starts_at: startsAt, opens_at: opensAt, event } = rows[0]!;
   const { rows: placed } = await db.query<{ repo_id: number }>(HAS_PLACE_SQL, [repoIds]);

@@ -455,6 +455,7 @@
       "adopted": "{actor} changed the key of the edition {edition}",
       "closed": "{actor} closed the edition {edition}",
       "created": "{actor} created the edition {edition}",
+      "deleted": "{actor} deleted the edition {edition}",
       "reopened": "{actor} reopened the edition {edition}",
       "updated": "{actor} edited the edition {edition}"
     },

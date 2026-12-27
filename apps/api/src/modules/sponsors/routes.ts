@@ -29,14 +29,12 @@ import {
   requireSponsorPortalAccess,
 } from "../sponsor-access/access.js";
 import {
-  addJudgeBody,
   addMemberBody,
   bulkVisibilityBody,
   CONTENT_TYPE_EXT,
   createEnterpriseBody,
   enterpriseIdParam,
   enterpriseProfileResponse,
-  judgeParams,
   memberParams,
   OWNER_EDITABLE_KEYS,
   publicSponsorsQuery,
@@ -49,7 +47,6 @@ import {
   updateEnterpriseBody,
 } from "./schemas.js";
 import {
-  addEnterpriseJudge,
   addEnterpriseMember,
   createEnterprise,
   getEnterprise,
@@ -61,7 +58,6 @@ import {
   listJudgeCandidates,
   listPublicSponsors,
   listUserEnterprises,
-  removeEnterpriseJudge,
   removeEnterpriseMember,
   reorderEnterprises,
   setEnterpriseLogo,
@@ -337,23 +333,20 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Judges belong to an enterprise, not a room (H46).
-  const judgePolicy = {
-    kind: "contextual",
-    policy: "enterprise-judge-manage",
-    resource: enterpriseParam,
-  } as const;
-
   r.get(
     "/api/enterprises/:id/judges",
     {
-      ...access(judgePolicy),
+      ...access({
+        kind: "contextual",
+        policy: "enterprise-judge-manage",
+        resource: enterpriseParam,
+      }),
       preHandler: requireEnterpriseJudgeManager(enterpriseParam),
       schema: {
         params: enterpriseIdParam,
         summary: "List enterprise judges",
         description:
-          "Everyone who judges the enterprise (H46): all its members plus the outside judges added with POST, flagged `external`. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives. `photoUrl` is null unless the caller may read that photo (GET /api/users/:id/photo).",
+          "Everyone who judges the enterprise (H46), which is all its members. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives. `photoUrl` is null unless the caller may read that photo (GET /api/users/:id/photo).",
       },
     },
     async (req) => ({
@@ -367,58 +360,20 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/judge-candidates",
     {
-      ...access(judgePolicy),
-      preHandler: requireEnterpriseJudgeManager(enterpriseParam),
+      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
+      preHandler: manage,
       schema: {
         params: enterpriseIdParam,
         querystring: z.object({
           ...optionalPageQuery,
           q: z.string().trim().min(1).max(200).optional(),
         }),
-        summary: "List judge candidates",
+        summary: "List member candidates",
         description:
-          "Accounts that may be added to the enterprise's judge roster (H46). Deliberately unscoped: an enterprise may bring outside judges who are neither its representatives nor event participants. Optional `q` matches name, surname and email, ignoring case and accents. Without `limit` the first 500 accounts are returned; with `limit` (1..200) and `offset` the response is one page of all matches plus `total`.",
+          "Accounts that may be added as members of the enterprise, who all judge it (H43, H46), under global sponsor administration. Any account qualifies, whether or not it takes part in the event. Optional `q` matches name, surname and email, ignoring case and accents. Without `limit` the first 500 accounts are returned; with `limit` (1..200) and `offset` the response is one page of all matches plus `total`.",
       },
     },
-    async (req) => listJudgeCandidates(actor(req.userId), req.query, req.query.q),
-  );
-
-  r.post(
-    "/api/enterprises/:id/judges",
-    {
-      ...access(judgePolicy),
-      preHandler: [requireEnterpriseJudgeManager(enterpriseParam), idempotencyGuard],
-      schema: {
-        params: enterpriseIdParam,
-        body: addJudgeBody,
-        summary: "Add enterprise judge",
-        description:
-          "Adds an account to the enterprise's judge roster (H46). The add is silent — the judge is not asked to confirm and gains the judging workspace on their next login. 409 if they are already on the roster.",
-      },
-    },
-    async (req, reply) => {
-      const judge = await addEnterpriseJudge(req.params.id, req.body.userId, req.userId);
-      reply.code(201);
-      return judge;
-    },
-  );
-
-  r.delete(
-    "/api/enterprises/:id/judges/:userId",
-    {
-      ...access(judgePolicy),
-      preHandler: [requireEnterpriseJudgeManager(enterpriseParam), idempotencyGuard],
-      schema: {
-        params: judgeParams,
-        summary: "Remove enterprise judge",
-        description:
-          "Removes an account from the enterprise's judge roster (H46), revoking its judging access to the enterprise's rooms and challenges.",
-      },
-    },
-    async (req) => {
-      await removeEnterpriseJudge(req.params.id, req.params.userId, req.userId);
-      return { removed: true as const };
-    },
+    async (req) => listJudgeCandidates(req.params.id, actor(req.userId), req.query, req.query.q),
   );
 
   // #935: company tags never sit on a person's profile and are staff-only (sponsors:manage).

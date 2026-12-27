@@ -191,7 +191,11 @@ export function ApplicationTab({ userId }: { userId: number }) {
           askShirtSize={reviewed.askShirtSize}
           askFoodIntolerances={reviewed.askFoodIntolerances}
           reviewHiddenFields={reviewed.reviewHiddenFields}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            // Decisions leave the refresh for when the dialog closes (H14).
+            void applications.reload();
+          }}
           onChanged={applications.reload}
         />
       )}

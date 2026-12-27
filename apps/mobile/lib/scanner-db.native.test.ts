@@ -149,7 +149,7 @@ function snapshot(name: string): ScannerSnapshot {
         email: `${name.toLowerCase()}@example.test`,
         role: "Participant",
         hasCapabilities: false,
-        isEnterpriseJudge: false,
+        isSponsorRep: false,
         eventAccess: true,
         ticketToken: `ticket-${name}`,
         badgeId: `badge-${name}`,

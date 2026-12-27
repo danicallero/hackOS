@@ -12,7 +12,6 @@ const EARLIER = "2027-02-20T09:00:00Z";
 const account = (facts: Partial<Me> = {}) =>
   ({
     hasEventAccess: false,
-    isEnterpriseJudge: false,
     isSponsorRep: false,
     capabilities: [],
     ...facts,
@@ -112,7 +111,6 @@ describe("nextSteps (H12, H15, H20, H38)", () => {
 
   it.each([
     ["a volunteer", account({ hasEventAccess: true })],
-    ["a judge without access", account({ isEnterpriseJudge: true })],
     ["a sponsor representative without access", account({ isSponsorRep: true })],
     ["staff without access", account({ capabilities: ["judge:panel"] as Me["capabilities"] })],
   ])("never asks %s to apply", (_who, me) => {

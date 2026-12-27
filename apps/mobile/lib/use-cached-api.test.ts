@@ -221,3 +221,35 @@ describe("useCachedApi failed revalidation without a persisted copy", () => {
     expect(result.current.staleSince).not.toBeNull();
   });
 });
+
+describe("an action that ends after the view moved to another key (#2120)", () => {
+  it("leaves the read and the data on screen alone", async () => {
+    const second = deferred<string>();
+    const fetchers: Record<string, jest.Mock> = {
+      "late:1": jest.fn().mockResolvedValue("one"),
+      "late:2": jest.fn((_signal?: AbortSignal) => second.promise),
+    };
+    const { result, rerender } = await renderHook(
+      ({ cacheKey }: { cacheKey: string }) => useCachedApi<string>(cacheKey, fetchers[cacheKey]),
+      { initialProps: { cacheKey: "late:1" } },
+    );
+    await act(async () => result.current.load());
+    const first = result.current;
+
+    await act(async () => rerender({ cacheKey: "late:2" }));
+    let reading!: Promise<void>;
+    await act(async () => {
+      reading = result.current.load();
+      await first.load();
+      first.setData("changed late");
+    });
+    expect(fetchers["late:1"]).toHaveBeenCalledTimes(1);
+    expect(fetchers["late:2"].mock.calls[0][0].aborted).toBe(false);
+
+    await act(async () => {
+      second.resolve("two");
+      await reading;
+    });
+    expect(result.current.data).toBe("two");
+  });
+});

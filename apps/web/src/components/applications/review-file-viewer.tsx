@@ -13,8 +13,8 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkIconButton } from "@/components/ui/link-button";
 import { Surface } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
 
@@ -92,12 +92,9 @@ export function ApplicationFileViewer({
       className={cn("flex min-h-0 flex-col space-y-3 overflow-hidden", className)}
     >
       <div className="flex items-start justify-between gap-3">
-        <p
-          className="type-section-title min-w-0 truncate text-balance"
-          {...titleWhenCut(file.label)}
-        >
-          {file.label}
-        </p>
+        <HoverHint text={file.label} whenCut>
+          <p className="type-section-title min-w-0 truncate text-balance">{file.label}</p>
+        </HoverHint>
         <div className="flex shrink-0 items-center gap-1">
           {file.href && (
             <>

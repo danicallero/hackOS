@@ -23,6 +23,7 @@ import {
   recordReviewed,
   suggestTranslations,
 } from "@/lib/translations";
+import { useLatestCallback } from "@/lib/use-latest-callback";
 import { useRead } from "@/lib/use-read";
 import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
@@ -326,11 +327,17 @@ export function TranslationReviewSheet({
       if (onContinue && items === ready) onContinue();
       else if (items === ready || items.length === pending.length) onClose();
     } catch (cause) {
-      showFailure(cause, t("couldNotApproveTranslation"), () => void approve(items));
+      showFailure(cause, t("couldNotApproveTranslation"), () =>
+        retryApproval(items === ready ? null : items.map(({ id }) => id)),
+      );
     } finally {
       setSaving(false);
     }
   }
+
+  const retryApproval = useLatestCallback((ids: string[] | null) => {
+    void approve(ids ? (targets ?? []).filter(({ id }) => ids.includes(id)) : ready);
+  });
 
   async function retranslate(item: TargetText) {
     const text = requested.find(({ key }) => key === item.key);

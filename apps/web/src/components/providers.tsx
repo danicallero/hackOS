@@ -10,6 +10,7 @@ import { MaintenanceGate } from "@/components/layout/maintenance-gate";
 import { RouteFocus } from "@/components/layout/route-focus";
 import { Toaster } from "@/components/ui/sileo";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useExitCutShort } from "@/hooks/use-exit-cut-short";
 import { LocaleProvider } from "@/lib/i18n";
 import { usePageZoom } from "@/lib/page-zoom";
 import { SessionProvider } from "@/lib/session";
@@ -25,6 +26,7 @@ setUndoLabel(ToastUndoLabel);
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   usePageZoom();
+  useExitCutShort();
   // The kiosk TV (H41) is never touched by anyone, so a banner that only
   // dismisses on click would sit there forever, permanently covering rooms.
   const isKiosk = pathname?.startsWith("/tv");

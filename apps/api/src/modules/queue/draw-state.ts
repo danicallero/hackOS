@@ -80,7 +80,7 @@ async function readSettings(client: Queryable, fixtureMarker: boolean) {
               WHERE entity_type = 'queue_draw' AND entity_id = scope.audit_id) AS last_draw_id
        FROM queue_settings qs
       CROSS JOIN (SELECT current_edition() || CASE WHEN $1 THEN ':fixture' ELSE '' END AS audit_id) scope
-      WHERE qs.id = 1`,
+      WHERE qs.event_key = current_edition()`,
     [fixtureMarker],
   );
   return rows[0]!;

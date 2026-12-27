@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { setupReactRoot } from "@/test/react-root";
 import { ProjectsSectionHeader } from "./section-navigation";
 
-const session = vi.hoisted(() => ({ manages: false, isEnterpriseJudge: false }));
+const session = vi.hoisted(() => ({ manages: false, isSponsorRep: false }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/projects" }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/session", () => ({
@@ -11,7 +11,7 @@ vi.mock("@/lib/session", () => ({
     status: "authenticated",
     isPureApplicant: false,
     canAny: () => session.manages,
-    me: { isEnterpriseJudge: session.isEnterpriseJudge, isSponsorRep: false },
+    me: { isSponsorRep: session.isSponsorRep },
   }),
 }));
 vi.mock("@/hooks/use-unread-count", () => ({ useUnreadCount: () => 0 }));
@@ -34,9 +34,9 @@ describe("Projects views (H17)", () => {
   const dom = setupReactRoot();
 
   it.each([
-    ["staff", { manages: true, isEnterpriseJudge: false }, "manageProjects"],
-    ["a challenge judge", { manages: false, isEnterpriseJudge: true }, "projectsFromMyChallenges"],
-    ["anyone else", { manages: false, isEnterpriseJudge: false }, undefined],
+    ["staff", { manages: true, isSponsorRep: false }, "manageProjects"],
+    ["a company's member", { manages: false, isSponsorRep: true }, "projectsFromMyChallenges"],
+    ["anyone else", { manages: false, isSponsorRep: false }, undefined],
   ])("names the management view for %s", async (_who, state, label) => {
     Object.assign(session, state);
     await act(async () => dom.root.render(<ProjectsSectionHeader />));

@@ -65,7 +65,7 @@ export async function authorizeRoomCapacity(
 }
 
 /**
- * H46: gated like the judge roster, to global queue/sponsor admins or the enterprise's
+ * H46: gated like the list of judges, to global queue/sponsor admins or the enterprise's
  * own reps.
  */
 export function registerQueueGroupRoutes(app: FastifyInstance): void {

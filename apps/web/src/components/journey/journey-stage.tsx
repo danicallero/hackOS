@@ -21,6 +21,7 @@ import {
   type JourneyDockHost,
 } from "@/components/journey/journey-dock";
 import { Spinner } from "@/components/ui/spinner";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -208,23 +209,24 @@ function JourneyProgress<Id extends string>({
       <ol className="flex gap-(--space-related)">
         {segments.map((item, index) => (
           <li key={item.id} className="min-w-0 flex-1">
-            <PlainButton
-              type="button"
-              title={item.label}
-              aria-label={item.status ? `${item.label}, ${item.status}` : item.label}
-              aria-current={index === position ? "step" : undefined}
-              onClick={() => onOpen?.(item.id)}
-              className="journey-segment button-interaction flex h-(--target-min) w-full items-center rounded-control pointer-coarse:h-(--target-touch)"
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "block w-full rounded-full",
-                  index === position ? "h-2" : "h-1",
-                  item.done ? "journey-hue-fill" : "journey-track",
-                )}
-              />
-            </PlainButton>
+            <HoverHint text={item.label}>
+              <PlainButton
+                type="button"
+                aria-label={item.status ? `${item.label}, ${item.status}` : item.label}
+                aria-current={index === position ? "step" : undefined}
+                onClick={() => onOpen?.(item.id)}
+                className="journey-segment button-interaction flex h-(--target-min) w-full items-center rounded-control pointer-coarse:h-(--target-touch)"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "block w-full rounded-full",
+                    index === position ? "h-2" : "h-1",
+                    item.done ? "journey-hue-fill" : "journey-track",
+                  )}
+                />
+              </PlainButton>
+            </HoverHint>
           </li>
         ))}
       </ol>

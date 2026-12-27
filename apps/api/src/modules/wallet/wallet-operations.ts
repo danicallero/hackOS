@@ -29,7 +29,9 @@ export async function createWalletOperation(
     await ensureWalletSettings(client);
     // H28/H53: serialize broadcasts and quotas; persist delivery work in the
     // same transaction as its audit. Providers are called outside this lock.
-    await client.query(`SELECT id FROM wallet_settings WHERE id=1 FOR UPDATE`);
+    await client.query(
+      `SELECT event_key FROM wallet_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     const previous = await client.query(
       `SELECT *, (kind=$3 AND translations IS NOT DISTINCT FROM $4::jsonb) AS same FROM wallet_operations WHERE actor_id=$1 AND request_key=$2`,
       [actorId, requestKey, kind, translations ?? null],
@@ -181,10 +183,11 @@ async function deliverToGoogle(
     return;
   }
   if (delivery.google_object_type === "event_ticket") {
-    let refreshed = refreshedClasses.get(delivery.operation_id);
+    const classKey = `${delivery.operation_id}:${delivery.event_key}`;
+    let refreshed = refreshedClasses.get(classKey);
     if (!refreshed) {
-      refreshed = refreshGoogleEventTicketClass();
-      refreshedClasses.set(delivery.operation_id, refreshed);
+      refreshed = refreshGoogleEventTicketClass(delivery.event_key);
+      refreshedClasses.set(classKey, refreshed);
     }
     await refreshed;
   }

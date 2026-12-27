@@ -206,9 +206,12 @@ test("a tooltip appears only for a text that is cut", async ({ page }) => {
       .filter({ hasText: `Workshop ${id}` })
       .getByRole("button", { name: /^Edit Location:/ });
   await place(1).hover();
-  await expect(place(1)).not.toHaveAttribute("title");
+  // A hint takes half a second to open, so its absence is read after the other one shows.
+  const hint = page.locator("[data-slot=tooltip-content]");
+  await page.waitForTimeout(700);
+  await expect(hint).toHaveCount(0);
   await place(2).hover();
-  await expect(place(2)).toHaveAttribute("title", LONG);
+  await expect(hint).toContainText(LONG);
 });
 
 // H59

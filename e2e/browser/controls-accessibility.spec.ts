@@ -148,7 +148,8 @@ test("reduced motion suppresses overlay animation without breaking focus", async
   await page.keyboard.press("Enter");
   const panel = page.getByRole("dialog", { name: "Edit project" });
   await expect(panel).toHaveCSS("animation-name", "none");
-  await expect(panel).toHaveCSS("transition-property", "none");
+  await expect(panel).toHaveCSS("transition-property", "opacity");
+  await expect(panel).toHaveCSS("translate", /^(none|0px)$/);
   await expect(panel.locator(":focus")).toHaveCount(1);
   await panel.getByRole("combobox", { name: "Editor width" }).click();
   await expect(page.getByRole("listbox")).toHaveCSS("animation-name", "none");

@@ -21,7 +21,6 @@ export function useNavVisibility() {
     isNavItemVisible(item, {
       can,
       canAny,
-      isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
       isSponsorRep: me?.isSponsorRep ?? false,
       isPureApplicant,
       // True while `me` loads so the sidebar does not flash empty.

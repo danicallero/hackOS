@@ -714,7 +714,7 @@ function scan(file) {
       /(?:type-meta|text-muted-foreground)/.test(className) &&
       !hintOwners.some((path) => file.startsWith(path))
     )
-      report(node, "hand-made field help (Hint)");
+      report(node, "hand-made field help (HoverHint)");
     if (
       tag === "SidePanelEditor" &&
       !/cancel=\{false\}/.test(attribute("cancel")) &&
@@ -1145,6 +1145,23 @@ function scan(file) {
       /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
     )
       report(node, "motion utility");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "title" &&
+      /^(?!iframe$|svg$)(?:[a-z]|\w+Primitive\.|PlainButton$|Link$|TableCell$|TableRow$)/.test(
+        node.parent.parent.tagName.getText(source),
+      )
+    )
+      report(node, "browser hint (HoverHint)");
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(source) === "HoverHint" &&
+      ts.isJsxElement(node.parent) &&
+      node.parent.openingElement.attributes.properties.some(
+        (property) => ts.isJsxAttribute(property) && property.name.getText(source) === "asChild",
+      )
+    )
+      report(node, "HoverHint inside an asChild trigger, which loses its props (put it outside)");
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&

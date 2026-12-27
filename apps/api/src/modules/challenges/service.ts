@@ -126,7 +126,9 @@ function challengeReadModel(row: Record<string, unknown>) {
 
 /** The scheduled start does not lock the panel. */
 export async function judgingStartsAt(): Promise<Date | null> {
-  const { rows } = await pool.query(`SELECT schedule_start_at FROM queue_settings WHERE id = 1`);
+  const { rows } = await pool.query(
+    `SELECT schedule_start_at FROM queue_settings WHERE event_key = current_edition()`,
+  );
   const raw = rows[0]?.schedule_start_at;
   return raw ? new Date(raw) : null;
 }
@@ -276,21 +278,6 @@ export async function listOwnedChallenges(userId: number) {
        JOIN enterprises ent ON ent.id = c.enterprise_id
        JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE mine.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
-      ORDER BY c.id`,
-    [userId, fixtureMarker],
-  );
-  return rows.map(challengeReadModel);
-}
-
-/** H46 */
-export async function listAssignedJudgeChallenges(userId: number) {
-  const fixtureMarker = await isSyntheticOperator(pool, userId);
-  const { rows } = await pool.query(
-    `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
-       FROM enterprise_judge_links j
-       JOIN challenges c ON c.enterprise_id = j.enterprise_id
-       JOIN enterprises ent ON ent.id = c.enterprise_id
-      WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [userId, fixtureMarker],
   );

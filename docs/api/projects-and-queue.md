@@ -37,12 +37,10 @@ live here. Every queue action writes exactly one history row and emits
 exactly one broadcast (`plan/07` invariant 5).
 
 Judges are **enterprise-scoped**, not room-scoped. Every member of a company
-judges it (H46); `enterprise_judges` only holds outside judges. The view
-`enterprise_judge_links` (`enterprise_id`, `user_id`, `member`) is the union of
-both and the only thing that decides who judges: a judge reaches every
-challenge that enterprise authored and every room currently serving one.
+judges it (H46), and nobody else does through a company: `sponsors` decides it.
+A member reaches every challenge that enterprise authored and every room currently serving one.
 Contextual queue guards resolve the chain `rooms.queue_group_id →
-queue_groups.enterprise_id → enterprise_judge_links`. People are managed on the
+queue_groups.enterprise_id → sponsors`. People are managed on the
 enterprise (sponsors module); the queue module has no room-scoped judge routes.
 
 ### Evaluation sheets (H36, H44)

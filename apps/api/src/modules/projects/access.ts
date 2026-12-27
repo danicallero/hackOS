@@ -63,20 +63,20 @@ export async function repositoryAccessForUser(
     };
   }
 
-  // H46: judging a company reaches all its challenges.
+  // H46: a company's members judge all its challenges.
   const { rows } = await pool.query<{ id: number }>(
     `SELECT DISTINCT c.id
-       FROM enterprise_judge_links j
-       JOIN challenges c ON c.enterprise_id = j.enterprise_id
-      WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()`,
+       FROM sponsors s
+       JOIN challenges c ON c.enterprise_id = s.enterprise_id
+      WHERE s.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()`,
     [userId, fixtureMarker],
   );
   const challengeIds = new Set(rows.map((row) => Number(row.id)));
   if (challengeIds.size === 0) {
-    // A declared judge or sponsor gets an empty list; an unrelated account gets 403.
+    // A company member gets an empty list; an unrelated account gets 403.
     const relationship = await pool.query(
-      `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
-        WHERE j.user_id = $1 AND e.event_key = current_edition()
+      `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
+        WHERE s.user_id = $1 AND e.event_key = current_edition()
        LIMIT 1`,
       [userId],
     );

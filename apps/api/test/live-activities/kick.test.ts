@@ -1,9 +1,9 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { allowLiveActivities, participantInQueue, resetJudgingWindow } from "./fixtures.js";
+import { allowLiveActivities, participantInQueue } from "./fixtures.js";
 
 /** #966 */
 
@@ -21,14 +21,9 @@ async function kickJobs() {
 
 beforeEach(async () => {
   app = await getApp();
-  await resetJudgingWindow();
   const { getQueue } = await import("../../src/lib/queues.js");
   const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/lib/live-activities-kick.js");
   await getQueue(LIVE_ACTIVITIES_QUEUE).obliterate({ force: true });
-});
-
-afterAll(async () => {
-  await resetJudgingWindow();
 });
 
 describe("early Live Activity tick", () => {

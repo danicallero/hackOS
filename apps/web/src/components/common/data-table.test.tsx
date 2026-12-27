@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PageLayout } from "@/components/common/page-layout";
 import { ToolbarSortSlot } from "@/components/common/toolbar-sort-slot";
+import { hintOf } from "@/test/hint";
 import {
   type Column,
   constantColumnIds,
@@ -264,7 +265,7 @@ describe("DataTable accessibility and interactions", () => {
     },
   ];
 
-  it("does not treat screen-reader-only text as truncated (H63)", () => {
+  it("does not treat screen-reader-only text as truncated (H63)", async () => {
     const widths = (wide: number) => ({
       configurable: true,
       get(this: HTMLElement) {
@@ -287,10 +288,10 @@ describe("DataTable accessibility and interactions", () => {
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
     delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
 
-    expect(container.querySelector("tbody td")?.getAttribute("title")).toBeNull();
+    expect(await hintOf(container.querySelector("tbody td") as Element)).toBeNull();
   });
 
-  it("separates the visible lines of a truncated cell (H63)", () => {
+  it("separates the visible lines of a truncated cell (H63)", async () => {
     Object.defineProperties(HTMLTableCellElement.prototype, {
       clientWidth: { configurable: true, get: () => 20 },
       scrollWidth: { configurable: true, get: () => 120 },
@@ -305,7 +306,7 @@ describe("DataTable accessibility and interactions", () => {
       />,
     );
 
-    expect(container.querySelector("tbody td")?.getAttribute("title")).toBe("Ada mentor");
+    expect(await hintOf(container.querySelector("tbody td") as Element)).toBe("Ada mentor");
   });
 
   it("reveals overflowing cell text on keyboard focus and touch", async () => {
@@ -327,7 +328,7 @@ describe("DataTable accessibility and interactions", () => {
     expect(cell?.getAttribute("tabindex")).toBe("0");
     expect(cell?.getAttribute("aria-label")).toBeNull();
     expect(cell?.textContent).toBe("Ada");
-    expect(cell?.getAttribute("title")).toBe("Ada");
+    expect(await hintOf(cell as Element)).toBe("Ada");
     expect(cell?.isConnected).toBe(true);
     act(() => cell?.focus());
     expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Ada");
@@ -358,7 +359,7 @@ describe("DataTable accessibility and interactions", () => {
       />,
     );
     const [first, second] = [...container.querySelectorAll<HTMLElement>("tbody td")];
-    expect(second.getAttribute("title")).toBe("Badge 1");
+    expect(await hintOf(second as Element)).toBe("Badge 1");
     expect(container.querySelector("tbody td[tabindex]")).toBeNull();
     await act(async () => userEvent.click(second));
     expect(routerPush).toHaveBeenCalledExactlyOnceWith("/people/1");

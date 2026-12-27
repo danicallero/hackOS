@@ -74,7 +74,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     admin: can(CAPABILITIES.QUEUE_ADMIN),
     exportData: can(CAPABILITIES.JUDGING_EXPORT),
     manageChallenges: can(CAPABILITIES.SPONSORS_MANAGE) || can(CAPABILITIES.CHALLENGES_MANAGE),
-    isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
+    isSponsorRep: me?.isSponsorRep ?? false,
   });
   const { canOperate, canAdmin, canPause } = access;
   // The demo's page decides who enters it.
@@ -148,7 +148,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     {
       enabled: canUse && activeRoomId != null,
       queryKey: [activeRoomId, effectiveChallengeId],
-      resourceKey: [cacheScope, "room-pace", activeRoomId],
+      resourceKey: [cacheScope, "room-pace", activeRoomId, effectiveChallengeId],
       identityKey: me?.id ?? null,
     },
   );
@@ -170,7 +170,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
 
   const managesAllQueues = canAdmin || can(CAPABILITIES.SPONSORS_MANAGE);
   const isRep = Boolean(me?.isSponsorRep) && !managesAllQueues;
-  // A representative may also judge for another company, whose rooms the API refuses them.
+  // A representative who also runs the queue sees other companies' rooms, whose queues the API refuses them.
   const ownQueues = useLiveQuery<QueueGroup[]>(
     () => api.listQueueGroups(),
     source.queueScope,
@@ -234,7 +234,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const refreshLive = useCallback(() => {
     if (activeRoomId) {
       invalidateServerState([cacheScope, "room-view", activeRoomId]);
-      invalidateServerState([cacheScope, "room-pace", activeRoomId]);
+      invalidateServerState([cacheScope, "room-pace", activeRoomId, effectiveChallengeId]);
     }
     if (effectiveChallengeId)
       invalidateServerState([cacheScope, "challenge-progress", effectiveChallengeId]);

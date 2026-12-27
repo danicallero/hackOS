@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { useSidebar } from "@/components/ui/sidebar";
+import { HoverHint } from "@/components/ui/tooltip";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -182,12 +183,14 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap"
     >
-      <span role="note" title={t("judgingDemoNotice")}>
-        <StatusBadge tone="info">
-          {t("judgingDemoBadge")}
-          <span className="sr-only">: {t("judgingDemoNotice")}</span>
-        </StatusBadge>
-      </span>
+      <HoverHint text={t("judgingDemoNotice")}>
+        <span role="note">
+          <StatusBadge tone="info">
+            {t("judgingDemoBadge")}
+            <span className="sr-only">: {t("judgingDemoNotice")}</span>
+          </StatusBadge>
+        </span>
+      </HoverHint>
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
         type="button"

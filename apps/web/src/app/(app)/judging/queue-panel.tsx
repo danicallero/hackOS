@@ -12,7 +12,7 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
@@ -27,6 +27,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useNow } from "@/hooks/use-now";
+import { useTravel } from "@/hooks/use-travel";
 import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { hasWaitedTooLong } from "@/lib/judging-workspace";
@@ -99,9 +100,12 @@ export function QueuePanel({
   const trimmed = query.trim();
   const [searchOpen, setSearchOpen] = useState(trimmed !== "");
   const quota = view.state?.max_in_waiting_area;
+  const lists = useRef<HTMLDivElement>(null);
+  const places = [calledEntries, waitingEntries].map((entries) => entries.map(({ id }) => id));
+  useTravel(lists, JSON.stringify(places));
 
   return (
-    <Lane>
+    <Lane ref={lists}>
       <QueueList
         {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
         title={t("judgingAtDoor")}
@@ -528,7 +532,7 @@ function QueueList<Entry extends QueueEntry>({
           {entries.map((entry) => {
             const meta = renderMeta?.(entry);
             return (
-              <li key={entry.id} className="py-2.5">
+              <li key={entry.id} data-travels={entry.id} className="relative py-2.5">
                 <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
                   <div className="min-w-0 flex-1 basis-22">
                     <p className="truncate type-label">

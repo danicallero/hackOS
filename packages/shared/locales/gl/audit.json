@@ -455,6 +455,7 @@
       "adopted": "{actor} cambiou a clave da edición {edition}",
       "closed": "{actor} pechou a edición {edition}",
       "created": "{actor} creou a edición {edition}",
+      "deleted": "{actor} eliminou a edición {edition}",
       "reopened": "{actor} volveu abrir a edición {edition}",
       "updated": "{actor} editou a edición {edition}"
     },

@@ -13,13 +13,13 @@ import { PageLayout } from "@/components/common/page-layout";
 import { KeyFacts } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 
 type FixtureAccount = {
@@ -124,9 +124,9 @@ function ReviewAccounts() {
       className: "font-mono text-xs",
       cell: (account) =>
         account.email && (
-          <span className="block truncate" {...titleWhenCut(account.email)}>
-            {account.email}
-          </span>
+          <HoverHint text={account.email} whenCut>
+            <span className="block truncate">{account.email}</span>
+          </HoverHint>
         ),
     },
     { id: "status", header: t("statusColumn"), width: "w-36", cell: availability },

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactElement } from "react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ariaKeyShortcuts,
   formatShortcut,
@@ -51,18 +51,15 @@ export function ShortcutTooltip({
   children: ReactElement;
 }) {
   const apple = useIsApplePlatform();
-  // Self-provided, as in upstream shadcn, so shared controls work in any tree.
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild aria-keyshortcuts={ariaKeyShortcuts(SHORTCUTS[shortcut], apple)}>
-          {children}
-        </TooltipTrigger>
-        <TooltipContent side={side} hidden={hidden} className="flex items-center gap-2">
-          {label}
-          <ShortcutKbd shortcut={shortcut} />
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip>
+      <TooltipTrigger asChild aria-keyshortcuts={ariaKeyShortcuts(SHORTCUTS[shortcut], apple)}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side={side} hidden={hidden} className="flex items-center gap-2">
+        {label}
+        <ShortcutKbd shortcut={shortcut} />
+      </TooltipContent>
+    </Tooltip>
   );
 }

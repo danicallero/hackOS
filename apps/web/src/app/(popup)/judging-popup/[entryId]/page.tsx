@@ -20,7 +20,7 @@ function JudgingPopupInner() {
   const roomId = Number(useSearchParams().get("roomId")) || null;
   const { can, me } = useSessionContext();
   // H40: a company's judge may hold no capability.
-  const canJudge = can(CAPABILITIES.JUDGE_PANEL) || Boolean(me?.isEnterpriseJudge);
+  const canJudge = can(CAPABILITIES.JUDGE_PANEL) || Boolean(me?.isSponsorRep);
   // Live, so the window knows when the presentation starts and ends (H32, H36).
   const view = useLiveQuery<RoomView>(
     (signal) => getRoomView(Number(roomId), signal),

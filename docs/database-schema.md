@@ -40,12 +40,12 @@ longer exists.
 
 | Question | The truth | Do not use |
 |---|---|---|
-| Is this account live? | `users.account_state = 'active'` | `users.anonymized_at`: unused, dropped in the next release (#2045). Anonymizing deletes the row |
+| Is this account live? | `users.account_state = 'active'` | Whether the row exists: a removal in progress keeps it. Anonymizing deletes it |
 | What may this person do? | View `user_effective_capabilities` | A role name, or `role_capabilities` on its own |
 | May they enter the event? | View `user_event_access` | Having a row in `tickets`: it stays when access is lost |
 | Are they a participant, mentor, sponsor or staff? | View `event_attendance_kinds` | The first role found |
-| Which edition is running? | `editions.is_current` | `editions.status`: several can be `active`. `event_config`: unused, dropped in the next release (#2045) |
-| Event name, dates and settings | View `edition_settings`: one row per edition, read with `readEventSettings()` (`lib/event-info.ts`) | `event_config` and `editions.settings_snapshot`: unused |
+| Which edition is running? | `editions.is_current` | `editions.status`: several can be `active` |
+| Event name, dates and settings | View `edition_settings`: one row per edition, read with `readEventSettings()` (`lib/event-info.ts`) | |
 | Diet, shirt size, national ID | `users` | The application answers |
 | University | The newest application answer (`lib/user-university.ts`) | `users`: it has no such column |
 | What did they answer? | `application_responses.responses`, read with its own form version | The current form in `applications` |
@@ -57,9 +57,9 @@ longer exists.
 | Which challenges does a project enter? | `project_challenges` | `queue_entries`: it only exists once queues are generated |
 | Where is a project in the queue? | `queue_entries.status`; the number people see comes from `queue/positions.ts` | `position` (a sort key) or `queue_history` |
 | Is a room paused? | `rooms.is_paused` | |
-| How many teams wait at a door? | `rooms.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The column of the same name in `challenges`: unused, dropped in the next release (#2045) |
+| How many teams wait at a door? | `rooms.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
-| Whose name shows in the gallery? | `user_public_profiles.directory_visible` with `consented_at` | `users.gallery_show_name`: unused, dropped in the next release (#2045) |
+| Whose name shows in the gallery? | `user_public_profiles.directory_visible` with `consented_at` | |
 | Whose challenge is it? | `challenges.enterprise_id` | `challenges.author`: unused, dropped in the next release (#2045) |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
 | Which company holds a slot? | `schedule.claimed_enterprise_id` | `schedule_enterprises`: companies shown on the item |
@@ -101,7 +101,6 @@ is recording the exit of someone still inside.
 | A challenge is inserted | Creates its queue: one `queue_groups` and one `queue_group_challenges` row |
 | A challenge is inserted | Fills `author` for the previous release with a `sponsors` row that has no person, until that column is dropped (#2045) |
 | The last challenge leaves a queue group | Deletes the group |
-| The current edition is saved | Copies it to `event_config` for the previous release, and the other way round, until that table is dropped (#2045) |
 | `users.badge_id` changes | Sets or clears `badge_assigned_at` and `badge_event_key` |
 | `users.email` changes | Keeps the old and new address in `user_email_history` |
 | A role, its access or an account changes | Revokes "accepted spot" certificates of people left without access |
@@ -193,7 +192,6 @@ erDiagram
 |---|---|---|
 | `editions` | One year of the event: `draft`, `active` or `closed`, with its name, dates and settings. `is_current` marks the one running | event, editions, onboarding, TV, help desk |
 | `edition_settings` | View: the settings of each edition in `editions` | Nobody |
-| `event_config` | Unused: a copy of the current edition for the previous release, dropped in the next one (#2045) | Triggers |
 
 - **Each edition keeps its own settings**: dates, venue, Wi-Fi, project rules,
   pass, TV language, shirt sizes, onboarding. Changing edition only moves
@@ -231,8 +229,8 @@ erDiagram
 | `email_verification_tokens` | A one-use link sent by email. `type` says which: account or company invitation, place confirmation, removal of an unverified account | account, applications, account removal |
 | `user_invite_links` | A reusable invitation link, for staff, sponsors or participants, with the roles it gives | identity, sponsors |
 | `user_invite_link_redemptions` | One use of that link | identity |
-| `enterprise_invite_links` | Nothing: unused, dropped in the next release (#2045) | Nobody |
-| `enterprise_invite_link_redemptions` | Nothing: unused, dropped in the next release (#2045) | Nobody |
+| `enterprise_invite_links` | Nothing: unused and empty, dropped in the release after migration 1045 (#2045) | Nobody |
+| `enterprise_invite_link_redemptions` | Nothing: unused and empty, dropped in the release after migration 1045 (#2045) | Nobody |
 
 ## Applications
 
@@ -273,7 +271,6 @@ Deep dives: [applications](./api/applications.md),
 erDiagram
   enterprises ||--o{ sponsors : "is represented by"
   users |o--o{ sponsors : represents
-  enterprises ||--o{ enterprise_judges : "judges with"
   enterprises ||--o{ challenges : offers
   enterprises ||--o{ sponsor_activities : prepares
   schedule |o--o| sponsor_activities : shows
@@ -283,25 +280,23 @@ erDiagram
 |---|---|---|
 | `enterprises` | A company in one edition. Next year it is a new row | sponsors |
 | `sponsors` | A representative. A row with no `user_id` is nobody: only the previous release uses it, and it goes with `challenges.author` (#2045). Leave it out of every count | sponsors, invitations; trigger on `challenges` |
-| `enterprise_judges` | A judge who does not represent the company | sponsors |
+| `enterprise_judges` | Nothing: unused, dropped in the next release (#2045) with the view `enterprise_judge_links` | Nobody |
 | `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
 | `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
-| `sponsor_activity_versions` | Nothing: unused, dropped in the next release (#2045). Changes are in `audit_log` | Nobody |
+| `sponsor_activity_versions` | Nothing: unused and empty, dropped in the release after migration 1045 (#2045). Changes are in `audit_log` | Nobody |
 | `sponsor_slot_settings` | How many slots each company may take in an edition | sponsors |
 | `sponsor_merch` | Something the company brings to the tote bag or the stand | sponsors |
 | `sponsor_merch_versions` | A copy after each change. It outlives the item, to restore it | sponsors |
 | `sponsor_page_instructions` | Text, due date and sharing of one planning page, per edition | sponsors |
 | `sponsor_faq` | The only row: questions and answers for sponsors | sponsors |
 
-- **Who can judge for a company:** view `enterprise_judge_links`, which joins
-  representatives and extra judges. `enterprise_judges` alone misses the
-  representatives.
+- **Who can judge for a company:** everyone in `sponsors` with a `user_id`.
 - A company's own slot limit is `enterprises.slot_claim_limit`; empty means the
   edition's limit.
 
 | View | Answers |
 |---|---|
-| `enterprise_judge_links` | Everyone who may judge for each company, and whether they represent it |
+| `enterprise_judge_links` | Nothing: unused, dropped with `enterprise_judges` (#2045) |
 
 Deep dives: [sponsors](./sponsors.md), [sponsor planning](./sponsor-planning.md).
 
@@ -326,7 +321,6 @@ erDiagram
 | `project_form_versions` | A saved project form. The newest one is in use, in every edition | projects |
 | `project_submission_versions` | The project, team and challenges at the moment of submitting. The gallery shows the last one | projects |
 | `project_files` | A file uploaded to a project | projects |
-| `project_edit_requests` | Nothing: unused, dropped in the next release (#2045) | Nobody |
 | `github_accounts` | The GitHub account of a person | github |
 | `github_user_installations` | A GitHub App installation that person controls | github |
 | `github_repo_links` | The repository linked to a project, one each | github |
@@ -382,8 +376,6 @@ erDiagram
   place at a time, and a room has one team inside.
 - A team that does not show up goes back to `waiting`. The no-show is only in
   `queue_history` and `call_count`.
-- `queue_entries.priority` is unused and always 0; it goes in the next release
-  (#2045).
 
 Deep dives: [queue groups](./queue-groups.md),
 [judging timing](./project-lifecycle-audit.md),

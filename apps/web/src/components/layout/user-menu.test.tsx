@@ -216,7 +216,7 @@ describe("UserMenu identity tooltip (docs/ui-standard.md §3)", () => {
   it("shows the full name and email when the row cuts them", async () => {
     widths(240);
     await act(async () => root.render(<Menu />));
-    await act(async () => trigger().focus());
+    await act(async () => userEvent.setup().tab());
     const tooltip = document.querySelector('[role="tooltip"]');
     expect(tooltip?.textContent).toContain("lucia@example.com");
     expect(tooltip?.textContent).toContain("Lucía Fernández Otero");
