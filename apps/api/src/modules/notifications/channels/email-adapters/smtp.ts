@@ -23,6 +23,9 @@ export function smtpTransportOptions(mail: MailConfig) {
   };
 }
 
+/** SES removes the header before the message leaves and repeats the tag in its events. */
+export const SES_TRACKING_TAG = "hackos-message";
+
 interface Handover {
   onHandover?: () => void;
 }
@@ -59,7 +62,23 @@ function transportFor(mail: MailConfig) {
   return pooledTransport;
 }
 
-export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promise<void> {
+/**
+ * SES answers `250 Ok <message id>` (https://docs.aws.amazon.com/ses/latest/dg/troubleshoot-smtp.html),
+ * the `mail.messageId` of its events
+ * (https://docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html).
+ */
+const sesMessageId = (response: string): string | null =>
+  /^250 ok ([\w-]{1,200})$/i.exec(response.trim())?.[1] ?? null;
+
+function sesHeaders(mail: MailConfig, message: MailMessage): Record<string, string> {
+  if (!mail.sesConfigurationSet) return {};
+  const headers = { "X-SES-CONFIGURATION-SET": mail.sesConfigurationSet };
+  if (!mail.reportsResults || !message.trackingKey) return headers;
+  return { ...headers, "X-SES-MESSAGE-TAGS": `${SES_TRACKING_TAG}=${message.trackingKey}` };
+}
+
+/** Returns the id SES gave to the message when it reports results, or null. */
+export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promise<string | null> {
   const from = message.from ?? { address: mail.fromAddress, name: mail.fromName };
   let wasHandedOver = false;
   const handover: Handover = {
@@ -82,11 +101,12 @@ export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promi
       ...message.headers,
       "Auto-Submitted": "auto-generated",
       "X-Auto-Response-Suppress": "All",
-      ...(mail.sesConfigurationSet ? { "X-SES-CONFIGURATION-SET": mail.sesConfigurationSet } : {}),
+      ...sesHeaders(mail, message),
     },
   });
   try {
-    await sending;
+    const answer = await sending;
+    return mail.reportsResults ? sesMessageId(answer.response) : null;
   } catch (err) {
     if (isPermanentRecipientRejection(err)) {
       throw new PermanentDispatchError(`SMTP relay rejected the recipient: ${err.message}`);

@@ -38,6 +38,7 @@ export const AUDIT_EVENTS = {
       "rsvp.updated",
       "meal_plan.updated",
       "staff_notes_updated",
+      "promotional_mail.address_failed",
       "promotional_mail.allowed",
       "promotional_mail.stopped",
       "user.photo_removed",

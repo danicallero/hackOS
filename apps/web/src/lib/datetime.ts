@@ -29,6 +29,26 @@ export function fromDatetimeLocal(
   return wallClockToInstant(value, timeZone);
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * H45: what a clock change does to a written time. `fromDatetimeLocal` moves a skipped one forward
+ * and takes the first of a repeated one, so a form can say so before anyone confirms it.
+ */
+export function clockChangeOf(
+  written: string,
+  at: string,
+  timeZone: string = getEventTimeZone(),
+): "skipped" | "repeated" | null {
+  const wall = written.slice(0, "0000-00-00T00:00".length);
+  if (instantToWallClock(at, timeZone) !== wall) return "skipped";
+  const ms = Date.parse(at);
+  const setBack = zoneOffsetMinutes(ms, timeZone) - zoneOffsetMinutes(ms + DAY_MS, timeZone);
+  if (setBack <= 0) return null;
+  const again = new Date(ms + setBack * 60_000).toISOString();
+  return instantToWallClock(again, timeZone) === wall ? "repeated" : null;
+}
+
 /** So publication-time fields say which clock a scheduled reveal uses (H45, H48). */
 export function getTimeZoneLabel(): string {
   const zone = getEventTimeZone();

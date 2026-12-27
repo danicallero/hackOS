@@ -1,6 +1,6 @@
 "use client";
 
-import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import type { CampaignDeliveryDetail, CampaignScheduledSend } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -15,11 +15,12 @@ import {
   emailChanges,
   storeDelivery,
 } from "@/lib/campaign-deliveries";
+import { sendsApi } from "@/lib/campaign-sends";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EmailDraft } from "./use-email-draft";
 
-type Action = "save" | "approve" | "withdraw" | "copy";
+type Action = "save" | "approve" | "withdraw" | "unschedule" | "copy";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
 export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
@@ -28,6 +29,9 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,
   ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
   ERROR_REASONS.CAMPAIGN_DELIVERY_SENT,
+  ERROR_REASONS.CAMPAIGN_DELIVERY_SCHEDULED,
+  ERROR_REASONS.CAMPAIGN_SEND_NOT_SCHEDULED,
+  ERROR_REASONS.CAMPAIGN_SCHEDULED_SEND_NOT_FOUND,
 ];
 
 /** The audience can stop being usable after it was saved, and the API then refuses the whole copy. */
@@ -40,6 +44,7 @@ const FAILED: Record<Action, MessageKey> = {
   save: "couldNotSaveCampaignEmail",
   approve: "couldNotApproveCampaignEmail",
   withdraw: "couldNotWithdrawCampaignEmail",
+  unschedule: "couldNotUnscheduleCampaignSend",
   copy: "couldNotCreateCampaignEmail",
 };
 
@@ -120,6 +125,12 @@ export function useEmailActions(
       done(withdrawn, "campaignEmailWasWithdrawn", "campaignEmailWithdraw");
     });
 
+  const unschedule = (waiting: CampaignScheduledSend) =>
+    run("unschedule", async () => {
+      const scheduledSend = await sendsApi.unschedule(delivery, waiting);
+      done({ ...delivery, scheduledSend }, "campaignWasUnscheduled", "campaignUnschedule");
+    });
+
   /** The way out of a canceled email: another one with what is on screen. */
   const copyToNew = () =>
     run("copy", async () => {
@@ -186,6 +197,7 @@ export function useEmailActions(
     save,
     approve,
     withdraw,
+    unschedule,
     copyToNew,
     rename,
   };

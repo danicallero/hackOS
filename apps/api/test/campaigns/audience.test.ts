@@ -134,6 +134,7 @@ describe("campaign audience: who is in it (H51, #1420)", () => {
         review_account: none,
         account_closed: none,
         no_verified_address: none,
+        address_bounced: none,
         no_consent: none,
         duplicate_address: none,
       },
@@ -278,6 +279,7 @@ describe("campaign audience: who is left out (H51, H54, #1420)", () => {
       review_account: none,
       account_closed: { from: 5, to: 9 },
       no_verified_address: { from: 5, to: 9 },
+      address_bounced: none,
       no_consent: { from: 10, to: 14 },
       duplicate_address: { from: 5, to: 9 },
     });

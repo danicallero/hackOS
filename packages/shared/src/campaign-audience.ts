@@ -78,6 +78,8 @@ export const CAMPAIGN_AUDIENCE_LEFT_OUT_REASONS = [
   "review_account",
   "account_closed",
   "no_verified_address",
+  /** Their address refused an earlier campaign email for good (#1420). */
+  "address_bounced",
   /** H51: they never said yes to promotional email, or took it back. */
   "no_consent",
   "duplicate_address",
