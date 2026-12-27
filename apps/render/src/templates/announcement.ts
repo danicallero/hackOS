@@ -48,7 +48,7 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  */
 export const announcementTemplate: CampaignTemplate = {
   id: "announcement",
-  version: 3,
+  version: 4,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
   requiredFields: ["headline"],
