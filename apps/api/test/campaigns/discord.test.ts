@@ -224,6 +224,21 @@ describe("publishing in Discord (#1420)", () => {
     });
   });
 
+  it.each([
+    ["an invisible character", "Doors\u202e open", "Doors open"],
+    ["the accents over the fifth", `Z${"\u0335".repeat(9)}`, `Z${"\u0335".repeat(5)}`],
+  ])("finds one from which Discord dropped %s, instead of sending it twice", async (_what, text, kept) => {
+    const at = new Date();
+    const { id } = fake.say(channelId, kept);
+    const sent = { channelId, text, files: 0, at };
+    expect(await provider.findPost({ key: randomUUID(), sent })).toMatchObject({
+      ...{ outcome: "found", post: { providerPostId: id } },
+    });
+    fake.messages = [];
+    fake.say(channelId, "Doors closed");
+    expect(await provider.findPost({ key: randomUUID(), sent })).toEqual({ outcome: "not_found" });
+  });
+
   it("says that it is not there only when it can be sure", async () => {
     const input = attempt();
     const find = (at?: Date) => provider.findPost({ key: input.key, sent: sentOf(input, at) });

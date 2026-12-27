@@ -23,6 +23,9 @@ const firstIdOf = (time: number) => (BigInt(time - DISCORD_EPOCH_MS) << 22n).toS
 /** Discord takes up to 25 characters, and the 36 of a UUID are 22 in base64. */
 const nonceOf = (key: string) => Buffer.from(key.replaceAll("-", ""), "hex").toString("base64url");
 
+/** Discord drops some invisible characters and piled up accents, so what it keeps is compared without. */
+const visible = (text: string) => text.replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
+
 /** The names are neutral: ours may say what is about to be announced. */
 async function requestBody({ key, text, thread, media }: PublishInput): Promise<FormData> {
   const form = new FormData();
@@ -100,7 +103,7 @@ export function createDiscordProvider(
     );
     const [first, ...others] = messages.filter(
       ({ author, content, attachments }) =>
-        author.id === botId && content === text && attachments.length === files,
+        author.id === botId && visible(content) === visible(text) && attachments.length === files,
     );
     if (first && others.length === 0) {
       return { outcome: "found", post: publishedPost(first.id, urlOf(channelId, first.id)) };
