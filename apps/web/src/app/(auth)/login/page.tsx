@@ -29,7 +29,12 @@ import type { InviteLookup } from "@/lib/types";
 
 type Values = { email: string; password: string };
 
-type AuthError = { code?: string; status?: number; message?: string };
+type AuthError = {
+  code?: string;
+  status?: number;
+  message?: string;
+  error?: { details?: { code?: string } };
+};
 
 /** H4 */
 function localizedSignInError(error: AuthError, t: Translate): string {
@@ -40,6 +45,7 @@ function localizedSignInError(error: AuthError, t: Translate): string {
     error,
   });
 
+  if (error.error?.details?.code === "account_removal_pending") return t("accountBeingRemoved");
   if (code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401) {
     return t("incorrectCredentials");
   }

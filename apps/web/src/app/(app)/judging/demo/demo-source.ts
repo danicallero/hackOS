@@ -54,21 +54,14 @@ export function createDemoSource(
         respond(() => engine.entryAction(entryId, action, body)),
       moveQueueEntryToPosition: (entryId, position) =>
         respond(() => engine.moveTo(entryId, position)),
-      setRoomWaitingQuota: (_roomId, quota) =>
-        respond(() => engine.setWaitingQuota(quota ?? undefined)),
       pauseRoom: () => respond(() => engine.setPaused(true)),
       resumeRoom: () => respond(() => engine.setPaused(false)),
       getReview: (entryId) => respond(() => engine.review(entryId)),
       saveReview: (entryId, patch) => respond(() => engine.saveReview(entryId, patch)),
-      getReviewVersions: (entryId) => respond(() => engine.reviewVersions(entryId)),
       openSession: (entryId) => respond(() => engine.openSession(entryId)),
       closeSession: (entryId) => respond(() => engine.closeSession(entryId)),
       getSessions: (entryId) => respond(() => engine.activeSessions(entryId)),
-      getReviewFieldLeases: (entryId) => respond(() => engine.reviewLeases(entryId)),
-      acquireReviewFieldLease: (entryId, field) =>
-        respond(() => engine.acquireLease(entryId, field)),
-      releaseReviewFieldLease: (entryId, field) =>
-        respond(() => engine.releaseLease(entryId, field)),
+      takeOverScoring: () => Promise.reject(new Error("Every judge scores in the demo")),
       getProject: (repoId) =>
         respond(() => {
           const project = buildDemoProject(
@@ -82,10 +75,6 @@ export function createDemoSource(
           return project;
         }),
       getProjectQueues: (repoId) => respond(() => projectQueues(repoId)),
-      timing: {
-        get: () => respond(() => engine.timing()),
-        update: (_challengeId, timing) => respond(() => engine.setTiming(timing)),
-      },
     },
   };
 

@@ -5,7 +5,6 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../db/pool.js";
 import { NotFoundError } from "../runtime/errors.js";
-import { audit } from "./audit.js";
 import { requireCapability } from "./capabilities.js";
 import { mergeSourceIds } from "./catalog-merge.js";
 import { type CatalogValue, findDuplicateNames } from "./duplicate-names.js";
@@ -16,7 +15,6 @@ import { routeAccessOption } from "./route-policy.js";
 interface LibraryScope {
   where: string;
   params: unknown[];
-  auditEntityId?: string;
 }
 
 export interface DuplicateLibrary {
@@ -26,7 +24,6 @@ export interface DuplicateLibrary {
   capability: (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
   library: "universities" | "degrees" | "help_topics" | "form_library_values";
   table: string;
-  auditEntityType: "form_library" | "help_topic" | "university" | "university_degree";
   scope?: (db: Queryable, req: FastifyRequest) => Promise<LibraryScope>;
 }
 
@@ -56,9 +53,8 @@ async function suggestDuplicates(
 /** Returns whether any pair was new. */
 async function dismissDuplicates(
   db: Queryable,
-  actorId: number,
-  { library, table, auditEntityType }: DuplicateLibrary,
-  { where, params, auditEntityId }: LibraryScope,
+  { library, table }: DuplicateLibrary,
+  { where, params }: LibraryScope,
   requested: readonly number[],
 ): Promise<boolean> {
   const ids = [...new Set(requested)].sort((a, b) => a - b);
@@ -81,18 +77,10 @@ async function dismissDuplicates(
      ON CONFLICT DO NOTHING`,
     [library, ids],
   );
-  if (!rowCount) return false;
-  await audit(db, {
-    actorId,
-    entityType: auditEntityType,
-    entityId: auditEntityId ?? (ids[0] as number),
-    action: "duplicates_dismissed",
-    after: { ids },
-  });
-  return true;
+  return Boolean(rowCount);
 }
 
-/** H12, H16, H61, H53 */
+/** H12, H16, H61 */
 export function registerDuplicateRoutes(app: FastifyInstance, catalog: DuplicateLibrary): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const { path, params, capability, scope = wholeTable } = catalog;
@@ -121,18 +109,12 @@ export function registerDuplicateRoutes(app: FastifyInstance, catalog: Duplicate
         body: dismissBody,
         summary: "Say that values of a library are not duplicates",
         description:
-          "Records that all the values in `ids` are different from each other, so no organiser gets two of them in one suggestion again. They can still be merged by hand. 404 `library_value_not_found` when any of them no longer exists, and then nothing changes. Audited once; repeating it changes nothing (H12, H16, H61, H53).",
+          "Records that all the values in `ids` are different from each other, so no organiser gets two of them in one suggestion again. They can still be merged by hand. 404 `library_value_not_found` when any of them no longer exists, and then nothing changes. Repeating it changes nothing (H12, H16, H61).",
       },
     },
     async (req, reply) => {
       const changed = await withTransaction(async (client) =>
-        dismissDuplicates(
-          client,
-          req.userId as number,
-          catalog,
-          await scope(client, req),
-          req.body.ids,
-        ),
+        dismissDuplicates(client, catalog, await scope(client, req), req.body.ids),
       );
       req.domainUnchanged = !changed;
       return reply.code(204).send();

@@ -39,6 +39,7 @@ import {
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { ReviewViewMenu, useReviewView } from "@/components/applications/review-view-menu";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
 import { MoreMenu } from "@/components/common/more-menu";
@@ -52,6 +53,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -141,11 +143,13 @@ function ReviewStatusRow({
         </span>
       )}
       {reviewedByMe && (
-        <span title={t("reviewedByYou")} className="inline-flex shrink-0">
-          <StatusBadge tone="success" className="text-xs">
-            <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
-          </StatusBadge>
-        </span>
+        <HoverHint text={t("reviewedByYou")}>
+          <span className="inline-flex shrink-0">
+            <StatusBadge tone="success" className="text-xs">
+              <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
+            </StatusBadge>
+          </span>
+        </HoverHint>
       )}
       {canRevealReviews && response.review_count > 0 && (
         <Button
@@ -679,6 +683,8 @@ export function ReviewModal({
     try {
       await api.post(`/api/responses/${response.id}/revert-decision`, { decision: "review" });
       if (mountedRef.current) updateModalStatus("review");
+      // The record behind the dialog shows the status too, and stays after it closes.
+      void onChangedRef.current();
       toast.success(t("acceptanceUndone"), { compactTitle: t("toastUndoAcceptance") });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailed")), t("toastUndoAcceptance"));
@@ -1025,6 +1031,7 @@ export function ReviewModal({
                   <InlineReviewPanel {...reviewComposerProps} />
                 </div>
               )}
+              <AuditHistory kind="response" id={response.id} />
               {showInlineReview && (
                 <div
                   aria-hidden="true"

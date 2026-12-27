@@ -332,8 +332,6 @@ Table application_responses {
   draft_reminded_at "timestamp with time zone"
   draft_reminders_sent smallint [not null, default: `0`]
   id integer [pk, increment, not null]
-  referrer_application_id integer
-  referrer_user_id integer
   rejection_reason text
   responses jsonb [not null, default: `'{}'::jsonb`]
   return_on_send boolean [not null, default: `false`]
@@ -376,6 +374,7 @@ Table attempt_review {
   notes text
   scores jsonb [not null, default: `'{}'::jsonb`]
   status text [not null, default: `'draft'::text`]
+  total numeric [note: 'H44: weighted score out of 100, averaged over the complete sheets.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -387,6 +386,7 @@ Table attempt_review_versions {
   id integer [pk, increment, not null]
   new jsonb
   previous jsonb
+  sheet_id integer [note: 'H36: NULL for a change made before sheets existed.']
 }
 
 Table attendance_certificates {
@@ -466,7 +466,8 @@ Table certificate_approvals {
 
 Table certificate_settings {
   award_hours "numeric(5,2)" [note: '#1083 optional configured certificate/university award; NULL uses confirmed attendance. Individual approvals win.']
-  id integer [pk, not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   issuer_name text [not null, default: `'Asociación Universitaria Grupo de Programadores e Usuarios de Linux (GPUL)'::text`]
   issuer_tax_id text [default: `'G15659220'::text`]
   min_hours "numeric(5,2)"
@@ -523,22 +524,23 @@ Table challenge_winners {
 }
 
 Table challenges {
-  author integer [not null]
+  author integer [not null, note: 'Unused: kept for the previous release. The company is in enterprise_id.']
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   criteria text
   criteria_i18n jsonb
   description text [not null, default: `''::text`]
   description_i18n jsonb
+  enterprise_id integer [not null, note: 'H43: the company the challenge belongs to.']
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   is_test_account boolean [not null, default: `false`, note: 'Synthetic review-fixture queue marker; ordinary event operations exclude marked rows.']
   judging_panel_criteria jsonb
   mandatory boolean [not null, default: `false`, note: 'When true, every project is enrolled regardless of manual challenge selection (issue #851).']
-  max_in_waiting_area integer [not null, default: `2`, note: 'Unused: the capacity is in queue_groups.max_in_waiting_area.']
   observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
+  scoring text [not null, default: `'each_judge'::text`]
   target_seconds_per_team integer
   title text [not null]
   title_i18n jsonb
@@ -554,7 +556,6 @@ Table check_in_logs {
   checked_in_at "timestamp with time zone" [not null, default: `now()`]
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
-  notes text
   staff_id integer
   user_id integer
 }
@@ -663,6 +664,7 @@ Table editions {
   created_at "timestamp with time zone" [not null, default: `now()`]
   ends_at "timestamp with time zone"
   event_key text [pk, not null]
+  google_class_per_edition boolean [not null, default: `true`, note: 'H28: false keeps this edition on the un-suffixed GOOGLE_WALLET_EVENT_TICKET_CLASS_ID and legacy generic class IDs; true derives edition-specific class IDs using event_key.']
   hacking_ends_at "timestamp with time zone"
   hacking_starts_at "timestamp with time zone"
   helpdesk_event_access_only boolean [not null, default: `true`]
@@ -689,7 +691,6 @@ Table editions {
   require_sponsor_shirt_size boolean [not null, default: `false`]
   require_staff_dietary boolean [not null, default: `false`]
   require_staff_shirt_size boolean [not null, default: `false`]
-  settings_snapshot jsonb [note: 'Unused: each edition keeps its settings in its own columns.']
   shirt_sizes "text[]" [not null, default: `'{XS,S,M,L,XL,XXL}'::text[]`]
   show_start_countdown boolean [not null, default: `false`]
   starts_at "timestamp with time zone"
@@ -775,7 +776,6 @@ Table enterprises {
   created_at "timestamp with time zone" [not null, default: `now()`]
   description text
   description_i18n jsonb [note: 'H44: {"en","es","gl"} description; description mirrors the first non-empty one.']
-  director_id integer
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   kind text [not null, default: `'sponsor'::text`, note: 'H45: label for the optional public ?kind= filter; does not affect ordering.']
@@ -802,51 +802,6 @@ Table event_attendance_kinds {
   user_id integer
 
   Note: 'Read-only database view.'
-}
-
-Table event_config {
-  event_ends_at "timestamp with time zone"
-  event_key text [not null, default: `'default'::text`]
-  event_starts_at "timestamp with time zone"
-  hacking_ends_at "timestamp with time zone"
-  hacking_starts_at "timestamp with time zone"
-  helpdesk_event_access_only boolean [not null, default: `true`]
-  id integer [pk, not null]
-  meal_plan_cutoff_hours integer [not null, default: `24`, note: '#933: meal plans lock this many hours before each meal starts.']
-  name text
-  onboarding_config jsonb [not null, default: `'{}'::jsonb`]
-  onboarding_revision integer [not null, default: `1`]
-  pass_back_fields jsonb [not null, default: `'[]'::jsonb`]
-  pass_field_labels jsonb [not null, default: `'{}'::jsonb`]
-  pass_field_visibility jsonb [not null, default: `'{}'::jsonb`]
-  pass_front_fields jsonb [not null, default: `'[]'::jsonb`]
-  presence_auto_entry_at "timestamp with time zone"
-  presence_certainty_window_minutes integer [not null, default: `720`]
-  project_draft_visibility text [not null, default: `'team_only'::text`]
-  project_drafts_open_at "timestamp with time zone"
-  project_gallery_audience text [not null, default: `'staff'::text`]
-  project_gallery_opens_at "timestamp with time zone"
-  project_github_required boolean [not null, default: `false`]
-  project_max_team_size integer
-  project_submissions_close_at "timestamp with time zone"
-  require_sponsor_dietary boolean [not null, default: `false`]
-  require_sponsor_shirt_size boolean [not null, default: `false`]
-  require_staff_dietary boolean [not null, default: `false`]
-  require_staff_shirt_size boolean [not null, default: `false`]
-  shirt_sizes "text[]" [not null, default: `'{XS,S,M,L,XL,XXL}'::text[]`]
-  show_start_countdown boolean [not null, default: `false`]
-  tagline text
-  tagline_i18n jsonb [note: 'H49: {"en","es","gl"} tagline; tagline mirrors the first non-empty one.']
-  timezone text [not null, default: `'Europe/Madrid'::text`]
-  tv_language text
-  updated_at "timestamp with time zone" [not null, default: `now()`]
-  venue_latitude "double precision"
-  venue_longitude "double precision"
-  venue_name text
-  wifi_password text
-  wifi_ssid text
-
-  Note: 'Unused: a copy of the current edition for the previous release. The settings are in editions.'
 }
 
 Table event_email_reminders {
@@ -1071,6 +1026,8 @@ Table judging_field_leases {
   indexes {
   (queue_entry_id, field_key) [pk]
   }
+
+  Note: 'Unused: kept for the previous release. Sheets have one writer.'
 }
 
 Table judging_session {
@@ -1080,6 +1037,21 @@ Table judging_session {
   queue_entry_id integer [not null]
   room_id integer
   started_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table judging_sheets {
+  attempt_id integer [not null]
+  completed_at "timestamp with time zone" [note: 'H36: when every required and weighted question was answered.']
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  id integer [pk, increment, not null]
+  judge_id integer
+  notes text
+  private_notes text [note: 'H36: only the sheet\'s judge reads them; never part of the result, its history or an export.']
+  scores jsonb [not null, default: `'{}'::jsonb`]
+  shared boolean [not null, default: `false`, note: 'H36: filled in by the room\'s scorer. Next to a shared sheet, a judge\'s own sheet only holds private notes.']
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'H36: one evaluation sheet per judge and team, or one shared by the room.'
 }
 
 Table library_duplicate_dismissals {
@@ -1163,7 +1135,8 @@ Table live_activity_settings {
   accreditation_tail_minutes integer
   deadline_closing_minutes integer
   deadline_lead_minutes integer
-  id integer [pk, not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   lead_minutes integer
   max_concurrent integer [not null, default: `2`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1215,7 +1188,8 @@ Table mentor_profiles {
 }
 
 Table notification_automation_settings {
-  id integer [pk, not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   schedule_reminder_lead_minutes integer
   schedule_reminders_enabled boolean [not null, default: `true`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1239,6 +1213,9 @@ Table notification_outbox {
 Table notification_preferences {
   category text [not null]
   channel notification_channel [not null]
+  consented_at "timestamp with time zone" [note: 'H51: when the person last gave consent, in their settings or by verifying the address they signed up with; kept after a withdrawal, and an undo restores it.']
+  decided_at "timestamp with time zone" [note: 'H51: last change of a promotional choice; absent for other categories.']
+  decided_via text [note: 'H51: where that change was made: account settings, the sign-up form, the link in an email, the mail app\'s one-click unsubscribe, or a spam complaint.']
   enabled boolean [not null, default: `true`]
   user_id integer [not null]
 
@@ -1270,18 +1247,6 @@ Table project_challenges {
   indexes {
   (repo_id, challenge_id) [pk]
   }
-}
-
-Table project_edit_requests {
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  decided_at "timestamp with time zone"
-  decided_by integer
-  decision_reason text
-  id bigint [pk, increment, not null]
-  reason text [not null]
-  repo_id integer [not null]
-  requested_by integer
-  status text [not null, default: `'pending'::text`]
 }
 
 Table project_eligibility {
@@ -1349,7 +1314,6 @@ Table queue_entries {
   presentation_paused_seconds "double precision" [not null, default: `0`]
   presentation_started_at "timestamp with time zone"
   presentation_total_seconds integer
-  priority integer [not null, default: `0`]
   repo_id integer [not null]
   room_entered_at "timestamp with time zone"
   status queue_status [not null, default: `'waiting'::queue_status`]
@@ -1373,7 +1337,8 @@ Table queue_groups {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
-  max_in_waiting_area integer [default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46). NULL only until the previous release is gone: it counts as 2.']
+  max_in_waiting_area integer [not null, default: `2`, note: 'Called teams that may wait at the door of each room of this queue (H29, H46).']
+  scoring text [note: 'H46: only for a shared queue; NULL uses the challenge\'s.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
@@ -1395,10 +1360,10 @@ Table queue_history {
 
 Table queue_settings {
   called_too_long_threshold_minutes integer [not null, default: `10`]
+  event_key text [pk, not null, default: `current_edition()`]
   handoff_buffer_minutes integer [not null, default: `5`]
-  id integer [pk, not null]
+  id integer [unique]
   pre_call_notification_eta_minutes integer [not null, default: `10`]
-  requeue_prompt_default text [not null, default: `'ask'::text`]
   schedule_end_at "timestamp with time zone"
   schedule_start_at "timestamp with time zone"
   wish_opens_at "timestamp with time zone" [note: 'From when teams can choose when to present (H20); NULL means from the creation of the project.']
@@ -1410,20 +1375,15 @@ Table repos {
   demo_url text
   description text [not null, default: `''::text`]
   draft_revision integer [not null, default: `0`]
-  eligibility_override boolean
   event_key text [not null, default: `current_edition()`]
   github_url text
   id integer [pk, increment, not null]
   is_test_account boolean [not null, default: `false`, note: 'Synthetic review-fixture project marker; ordinary event operations exclude marked rows.']
-  lock_reason text
-  locked_at "timestamp with time zone"
   name text [not null]
   presentation_timing_preference text [not null, default: `'no_preference'::text`]
   responses jsonb [not null, default: `'{}'::jsonb`]
   submission_status text [not null, default: `'submitted'::text`]
   submitted_at "timestamp with time zone"
-  submitted_via text [default: `'native'::text`]
-  team_size_exception boolean [not null, default: `false`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   Note: 'A project/team. Deliberately independent from application_responses — registration teams and submission teams need not match.'
@@ -1523,6 +1483,7 @@ Table rooms {
   queue_assigned_at "timestamp with time zone"
   queue_assigned_by integer
   queue_group_id integer [note: 'H46: the queue the room serves now, always one of its company.']
+  scorer_id integer [note: 'H36: who fills in the shared sheet of the room\'s teams.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -1651,7 +1612,8 @@ Table sponsor_activity_versions {
 }
 
 Table sponsor_faq {
-  id integer [pk, not null]
+  event_key text [pk, not null, default: `current_edition()`]
+  id integer [unique]
   items jsonb [not null, default: `'[]'::jsonb`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
@@ -1909,7 +1871,6 @@ Table user_roles {
 
 Table users {
   account_state text [not null, default: `'active'::text`, note: 'H54 lifecycle gate: identity-bearing writers are rejected after removal_pending commits.']
-  anonymized_at "timestamp with time zone"
   badge_assigned_at "timestamp with time zone" [note: 'H23/H54 current physical badge assignment boundary for stale offline scan rejection.']
   badge_event_key text
   badge_id text [unique]
@@ -1921,9 +1882,6 @@ Table users {
   email_verified boolean [not null, default: `false`]
   food_intolerance_notes text
   food_intolerances "integer[]" [not null, default: `'{}'::integer[]`]
-  gallery_consented_at "timestamp with time zone"
-  gallery_show_name boolean [not null, default: `true`]
-  gallery_show_photo boolean [not null, default: `false`]
   id integer [pk, increment, not null]
   image text
   is_test_account boolean [not null, default: `false`, note: 'Synthetic reviewer/QA fixture marker; ordinary event surfaces exclude marked rows.']
@@ -1934,6 +1892,7 @@ Table users {
   notification_onboarded_at "timestamp with time zone"
   photo_key text [note: '#934: private object key of the account photo (profiles/<id>/photo/…); never a public URL.']
   photo_updated_at "timestamp with time zone"
+  promotional_mail_asked_at "timestamp with time zone" [note: 'H1, H51: the sign-up form asked for promotional email and the address is not verified yet, so it is not consent. Cleared when it is verified, or by another sign-up that does not ask.']
   removal_action text [note: 'H54 action selected while the user row is locked; retries cannot change the mode.']
   removal_expires_at "timestamp with time zone" [note: 'H54 fixed pending-exit recovery deadline; later sign-ins cannot extend it.']
   removal_idempotency_key text [note: 'H54 transient self-service replay key; it is deleted with the user and is not an identity map.']
@@ -2034,10 +1993,11 @@ Table wallet_settings {
   apple_options jsonb
   artwork jsonb [not null, default: `'{}'::jsonb`]
   background_color text
+  event_key text [pk, not null, default: `current_edition()`]
   foreground_color text
   google_class_options jsonb
   google_object_options jsonb
-  id integer [pk, not null, default: `1`]
+  id integer [unique]
   label_color text
   schedule_url text
   show_directions boolean
@@ -2094,13 +2054,12 @@ Ref: application_responses.application_form_version_id > application_form_versio
 Ref: application_responses.application_id > application_form_versions.application_id
 Ref: application_responses.application_id > applications.id
 Ref: application_responses.confirmation_token_id > email_verification_tokens.id
-Ref: application_responses.referrer_application_id > application_responses.id
-Ref: application_responses.referrer_user_id > users.id
 Ref: application_responses.user_id > users.id
 Ref: applications.event_key > editions.event_key
 Ref: attempt_review.attempt_id > queue_entries.id
 Ref: attempt_review_versions.attempt_id > queue_entries.id
 Ref: attempt_review_versions.author_id > users.id
+Ref: attempt_review_versions.sheet_id > judging_sheets.id
 Ref: attendance_certificates.event_key > editions.event_key
 Ref: attendance_certificates.issued_by > users.id
 Ref: attendance_certificates.revoked_by > users.id
@@ -2114,6 +2073,7 @@ Ref: badge_id_history.user_id > users.id
 Ref: certificate_approvals.approved_by > users.id
 Ref: certificate_approvals.event_key > editions.event_key
 Ref: certificate_approvals.user_id > users.id
+Ref: certificate_settings.event_key > editions.event_key
 Ref: certificate_types.demo_challenge_id > challenges.id
 Ref: challenge_versions.challenge_id > challenges.id
 Ref: challenge_versions.editor_id > users.id
@@ -2121,6 +2081,7 @@ Ref: challenge_winners.challenge_id > challenges.id
 Ref: challenge_winners.repo_id > repos.id
 Ref: challenge_winners.set_by > users.id
 Ref: challenges.author > sponsors.id
+Ref: challenges.enterprise_id > enterprises.id
 Ref: challenges.event_key > editions.event_key
 Ref: check_in_logs.event_key > editions.event_key
 Ref: check_in_logs.staff_id > users.id
@@ -2145,9 +2106,7 @@ Ref: enterprise_invite_links.enterprise_id > enterprises.id
 Ref: enterprise_judges.added_by > users.id
 Ref: enterprise_judges.enterprise_id > enterprises.id
 Ref: enterprise_judges.user_id > users.id
-Ref: enterprises.director_id > users.id
 Ref: enterprises.event_key > editions.event_key
-Ref: event_config.event_key > editions.event_key
 Ref: event_email_reminders.created_by > users.id
 Ref: food_intolerances.proposed_by > users.id
 Ref: form_libraries.application_id > applications.id
@@ -2186,27 +2145,28 @@ Ref: judging_field_leases.queue_entry_id > queue_entries.id
 Ref: judging_session.judge_id > users.id
 Ref: judging_session.queue_entry_id > queue_entries.id
 Ref: judging_session.room_id > rooms.id
+Ref: judging_sheets.attempt_id > queue_entries.id
+Ref: judging_sheets.judge_id > users.id
 Ref: live_activity_devices.user_id > users.id
 Ref: live_activity_kind_opt_outs.user_id > users.id
 Ref: live_activity_kind_orders.user_id > users.id
 Ref: live_activity_kind_roles.kind > live_activity_kind_settings.kind
 Ref: live_activity_kind_roles.role_id > roles.id
 Ref: live_activity_sessions.device_id > live_activity_devices.id
+Ref: live_activity_settings.event_key > editions.event_key
 Ref: meal_scan_batch_items.activity_id > activities.id
 Ref: meal_scan_batch_items.batch_id > meal_scan_batches.id
 Ref: meal_scan_batches.activity_id > activities.id
 Ref: meal_scan_batches.submitted_by > users.id
 Ref: mentor_profiles.event_key > editions.event_key
 Ref: mentor_profiles.user_id > users.id
+Ref: notification_automation_settings.event_key > editions.event_key
 Ref: notification_outbox.user_id > users.id
 Ref: notification_preferences.user_id > users.id
 Ref: onboarding_step_states.event_key > editions.event_key
 Ref: onboarding_step_states.user_id > users.id
 Ref: project_challenges.challenge_id > challenges.id
 Ref: project_challenges.repo_id > repos.id
-Ref: project_edit_requests.decided_by > users.id
-Ref: project_edit_requests.repo_id > repos.id
-Ref: project_edit_requests.requested_by > users.id
 Ref: project_files.repo_id > repos.id
 Ref: project_files.uploaded_by > users.id
 Ref: project_form_versions.created_by > users.id
@@ -2226,6 +2186,7 @@ Ref: queue_groups.enterprise_id > enterprises.id
 Ref: queue_groups.event_key > editions.event_key
 Ref: queue_history.actor_id > users.id
 Ref: queue_history.queue_entry_id > queue_entries.id
+Ref: queue_settings.event_key > editions.event_key
 Ref: repos.created_by > users.id
 Ref: repos.event_key > editions.event_key
 Ref: review_fixture_accounts.user_id > users.id
@@ -2247,6 +2208,7 @@ Ref: rooms.enterprise_id > queue_groups.enterprise_id
 Ref: rooms.event_key > editions.event_key
 Ref: rooms.queue_assigned_by > users.id
 Ref: rooms.queue_group_id > queue_groups.id
+Ref: rooms.scorer_id > users.id
 Ref: scanner_revoked_badges.event_key > editions.event_key
 Ref: scanner_revoked_tickets.event_key > editions.event_key
 Ref: schedule.claimed_enterprise_id > enterprises.id
@@ -2264,6 +2226,7 @@ Ref: sponsor_activities.event_key > editions.event_key
 Ref: sponsor_activities.schedule_id > schedule.id
 Ref: sponsor_activity_versions.activity_id > sponsor_activities.id
 Ref: sponsor_activity_versions.editor_id > users.id
+Ref: sponsor_faq.event_key > editions.event_key
 Ref: sponsor_merch.enterprise_id > enterprises.id
 Ref: sponsor_merch.event_key > editions.event_key
 Ref: sponsor_merch_versions.editor_id > users.id
@@ -2294,6 +2257,7 @@ Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id
+Ref: user_role_removals.event_key > editions.event_key
 Ref: user_role_removals.removed_by > users.id
 Ref: user_role_removals.role_id > roles.id
 Ref: user_role_removals.user_id > users.id
@@ -2309,3 +2273,4 @@ Ref: wallet_operations.actor_id > users.id
 Ref: wallet_pass_devices.pass_id > wallet_passes.id
 Ref: wallet_passes.event_key > editions.event_key
 Ref: wallet_passes.user_id > users.id
+Ref: wallet_settings.event_key > editions.event_key

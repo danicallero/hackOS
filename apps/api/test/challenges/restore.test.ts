@@ -53,6 +53,7 @@ async function seedHistory() {
     criteria: "Old criteria",
     prizes: [{ name: "Gold" }],
     judgingPanelCriteria: panel("Impact"),
+    scoring: "room_scorer",
     targetSeconds: 300,
     maxInWaitingArea: 3,
   });
@@ -63,6 +64,7 @@ async function seedHistory() {
     criteria: null,
     prizes: null,
     judgingPanelCriteria: panel("Reach"),
+    scoring: "none",
     targetSeconds: 600,
     maxInWaitingArea: 5,
   });
@@ -107,6 +109,7 @@ describe("restore a challenge version (H74)", () => {
       max_in_waiting_area: 3,
       visibility: "visible",
       mandatory: true,
+      scoring: "room_scorer",
     });
     expect(after.judging_panel_criteria[0].label.en).toBe("Impact");
     expect(after.available_from).toEqual(before.available_from);
@@ -121,7 +124,7 @@ describe("restore a challenge version (H74)", () => {
   it("leaves a shared queue's waiting capacity alone when restoring an old version (H46)", async () => {
     const { admin, id, first } = await seedHistory();
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title) SELECT author, 'Second' FROM challenges WHERE id = $1
+      `INSERT INTO challenges (enterprise_id, title) SELECT enterprise_id, 'Second' FROM challenges WHERE id = $1
        RETURNING id`,
       [id],
     );

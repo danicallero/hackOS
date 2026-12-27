@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   type ColorValue,
   FlatList,
-  Modal,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -14,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { WindowModal } from "@/components/window-modal";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
 import { colors } from "@/theme/colors";
@@ -84,7 +84,7 @@ export function PhotoCarousel({
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(initialIndex);
   return (
-    <Modal
+    <WindowModal
       visible
       animationType="fade"
       presentationStyle="fullScreen"
@@ -139,6 +139,6 @@ export function PhotoCarousel({
           onPress={onClose}
         />
       </View>
-    </Modal>
+    </WindowModal>
   );
 }

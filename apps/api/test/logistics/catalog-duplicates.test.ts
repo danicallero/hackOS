@@ -66,21 +66,18 @@ describe.each([
   {
     library: "universities",
     path: "/api/universities",
-    entity: "university",
     seed: catalogValues("universities"),
     merge: mergeInto("/api/universities"),
   },
   {
     library: "degrees",
     path: "/api/degrees",
-    entity: "university_degree",
     seed: catalogValues("university_degrees"),
     merge: mergeInto("/api/degrees"),
   },
   {
     library: "help desk categories",
     path: "/api/helpdesk/topics",
-    entity: "help_topic",
     seed: (names: readonly string[]) =>
       insertNames(
         `INSERT INTO help_topics (name, name_key)
@@ -93,18 +90,16 @@ describe.each([
   {
     library: "a question of the project form",
     path: PROJECT_PATH,
-    entity: "form_library",
     seed: libraryValues(PROJECT_LIBRARY, "($1, NULL, true, 'tech')"),
     merge: curate(PROJECT_PATH),
   },
   {
     library: "a question of an application",
     path: FORM_PATH,
-    entity: "form_library",
     seed: libraryValues(FORM_LIBRARY, `($1, ${APPLICATION}, false, 'tech')`),
     merge: curate(FORM_PATH),
   },
-])("suggesting duplicates in $library", ({ path, entity, seed, merge }) => {
+])("suggesting duplicates in $library", ({ path, seed, merge }) => {
   const groups = async () => {
     const response = await send("GET", `${path}/duplicates`);
     expect(response.statusCode, response.body).toBe(200);
@@ -120,15 +115,11 @@ describe.each([
     expect(await groups()).toEqual([[udc, short, full]]);
   });
 
-  it("stops suggesting a dismissed group to everyone, audited once", async () => {
+  it("stops suggesting a dismissed group to everyone", async () => {
     const ids = await seed(CORUNA);
     const answers = await Promise.all([dismiss(ids), dismiss([...ids].reverse())]);
     expect(answers.map((answer) => answer.statusCode)).toEqual([204, 204]);
     expect(await groups()).toEqual([]);
-    const { rows } = await pool.query(
-      "SELECT actor_id, entity_type, after FROM audit_log WHERE action = 'duplicates_dismissed'",
-    );
-    expect(rows).toEqual([{ actor_id: manager, entity_type: entity, after: { ids } }]);
     const [later] = await seed(["Universidade da Corunha"]);
     expect(await groups()).toEqual([[ids[1], later]]);
   });

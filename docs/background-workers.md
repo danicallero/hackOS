@@ -43,7 +43,7 @@ queue no matter how many times scheduling runs (idempotent scheduling).
 | `announcements-publisher` | `notifications/announcements-publisher.ts` | **15 s** | announcements whose `publish_at` has passed → reveals their configured screen placement and, when selected, fans out inbox/email/push through each recipient's preferences exactly once |
 | `applications-expirer` | `applications/expirer.ts` | **60 s** | accepted responses whose confirmation window elapsed → `expired` (`expireDueConfirmations`, re-exported by `applications/service.ts` from `applications/expirations.ts`; skipped while the current edition is closed), then H15 confirmation reminders at half the window, 48 h and 24 h before the deadline (`sendDueConfirmationReminders` in `applications/confirmation-reminders.ts`, same edition guard; see [notifications](notifications.md#lifecycle-reminders-h1-h12-h52)), then scoped wallet tokens dead for over a day (`purgeExpiredWalletAccessTokens`, issue #369), then expired `idempotency_keys` rows in 1000-row batches (`purgeExpiredIdempotencyKeys`, issue #994; window in [idempotency-matrix](idempotency-matrix.md#retention)); both purges run regardless of edition status |
 | `queue-pump` | `queue/pump.ts` | **5 s**; no-op while the current edition is closed | discovers the rooms that can take a call (not paused, below their waiting-area cap, a waiting team that is not [resting](queue-groups.md#rest-between-rooms) in the queue they serve), tops each up (`fillRoom` → one transactional `callNextForRoom` in `queue/transitions.ts` per slot) and emits pre-call warnings through one locked claim transaction per queue group |
-| `presence-event-end-closer` | `logistics/presence-closer.ts` | **60 s**; no-op while the current edition is closed | once the current edition's `ends_at` passes, force-closes every still-open door session with an audited `out` at that instant (`scanned_by NULL` = system actor), and finalizes pending account removals after that valid event-end exit or after the latest accrued H24 certainty window expires. An `out` outside the certainty window credits no hours; it restores the in/out invariant while the expiry path preserves only already-guaranteed minutes. |
+| `presence-event-end-closer` | `logistics/presence-closer.ts` | **60 s**; no-op while the current edition is closed | once the current edition's `ends_at` passes, force-closes every still-open door session with an `out` at that instant (`scanned_by NULL` = system actor), not audited one by one, and finalizes pending account removals after that valid event-end exit or after the latest accrued H24 certainty window expires. An `out` outside the certainty window credits no hours; it restores the in/out invariant while the expiry path preserves only already-guaranteed minutes. |
 | `event-email-reminders` | `reminders/event-reminders.ts` | **15 s** | claims the pending pre-event email schedule, fans out to active real event-access holders, then records its queued recipient count; expired events are skipped |
 | `lifecycle-reminders` | `reminders/lifecycle-reminders.ts` | **10 min** | up to 200 unverified accounts and 200 stale draft applications per tick, each claimed `FOR UPDATE SKIP LOCKED`: queues the next of three escalating reminder emails five days after sign-up / last draft edit / previous reminder, and advances the counter in the same transaction (see [notifications](notifications.md#lifecycle-reminders-h1-h12-h52)) |
 | `expired-sessions-purger` | `notifications/expired-sessions.ts` | **24 h** | `sessions` that expired more than seven days ago; deleting a session cascades to the `push_tokens` it registered, so an abandoned app install stops counting as a mobile device (see [notifications](notifications.md)) |
@@ -268,8 +268,7 @@ samples takes 10 minutes per team (8-minute target plus 2-minute setup).
 `queue/estimates.ts` reads its inputs in one query for any number of queues.
 Project status, participant queue status, room views, TV, Live Activities,
 operator room pace, the pre-call pump and the judging demo all use them; never
-write the arithmetic again. `queue_group_pace()` is no longer read and stays only
-for the release that may be rolled back to.
+write the arithmetic again.
 
 **What the wait means.** The minutes until the team is *called*, when a place
 frees at a room's door ([capacity](./queue-groups.md#waiting-room-capacity)), not
@@ -332,7 +331,7 @@ Room pause still lets the current presentation finish and never stops its clock.
 The panel counts setup from `room_entered_at` while in-room and freezes that
 value at the original start, including after timer resumes. Unknown legacy
 entry times are omitted. Reset transitions, including project re-enqueue and challenge removal, clear
-the clock and setup fields. Completion (manual or by review submit) folds an
+the clock and setup fields. Completion folds an
 open timer pause into `presentation_paused_seconds`.
 Learned cycle durations retain wall time, including interruptions, because
 those interruptions consume room throughput; active presentation estimates

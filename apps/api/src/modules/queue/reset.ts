@@ -14,7 +14,6 @@ export interface JudgingDataResetResult {
     reviewVersions: number;
     judgingSessions: number;
     winners: number;
-    judgeAssignments: number;
     queueGroupsRemoved: number;
     queueGroupsRecreated: number;
     queueGroupMembers: number;
@@ -56,7 +55,6 @@ const IN_EDITION = {
   entryChildren: `queue_entry_id IN (SELECT id FROM queue_entries WHERE event_key = current_edition())`,
   attemptChildren: `attempt_id IN (SELECT id FROM queue_entries WHERE event_key = current_edition())`,
   challenge_winners: `challenge_id IN (SELECT id FROM challenges WHERE event_key = current_edition())`,
-  enterprise_judges: `enterprise_id IN (SELECT id FROM enterprises WHERE event_key = current_edition())`,
   queue_groups: `event_key = current_edition()`,
   groupChildren: `queue_group_id IN (SELECT id FROM queue_groups WHERE event_key = current_edition())`,
   rooms: `event_key = current_edition()`,
@@ -77,9 +75,8 @@ async function countWhere(
 
 async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
   const { rows: challenges } = await client.query(
-    `SELECT c.id, c.title, s.enterprise_id
+    `SELECT c.id, c.title, c.enterprise_id
        FROM challenges c
-       JOIN sponsors s ON s.id = c.author
       WHERE c.event_key = current_edition()
       ORDER BY c.id
       FOR UPDATE OF c`,
@@ -90,10 +87,9 @@ async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
   // Ids are pre-allocated so one statement creates every group and its link.
   await client.query(
     `WITH src AS (
-       SELECT c.id AS challenge_id, c.title, s.enterprise_id,
+       SELECT c.id AS challenge_id, c.title, c.enterprise_id,
               nextval(pg_get_serial_sequence('queue_groups', 'id'))::int AS group_id
          FROM challenges c
-         JOIN sponsors s ON s.id = c.author
         WHERE c.id = ANY($1::int[])
      ), created AS (
        INSERT INTO queue_groups (id, enterprise_id, display_name) OVERRIDING SYSTEM VALUE
@@ -124,9 +120,9 @@ export async function resetJudgingData(
         attempt_review_versions,
         challenge_winners,
         challenges,
-        enterprise_judges,
         idempotency_keys,
         judging_session,
+        judging_sheets,
         notification_outbox,
         notification_preferences,
         queue_entries,
@@ -157,7 +153,6 @@ export async function resetJudgingData(
       ),
       judgingSessions: await countWhere(client, "judging_session", IN_EDITION.entryChildren),
       winners: await countWhere(client, "challenge_winners", IN_EDITION.challenge_winners),
-      judgeAssignments: await countWhere(client, "enterprise_judges", IN_EDITION.enterprise_judges),
       queueGroupsRemoved: await countWhere(client, "queue_groups", IN_EDITION.queue_groups),
       queueGroupsRecreated: 0,
       queueGroupMembers: await countWhere(
@@ -201,11 +196,10 @@ export async function resetJudgingData(
     await client.query(`DELETE FROM queue_history WHERE ${IN_EDITION.entryChildren}`);
     await client.query(`DELETE FROM queue_entries WHERE ${IN_EDITION.queue_entries}`);
     await client.query(`DELETE FROM challenge_winners WHERE ${IN_EDITION.challenge_winners}`);
-    await client.query(`DELETE FROM enterprise_judges WHERE ${IN_EDITION.enterprise_judges}`);
     await client.query(
       `UPDATE rooms
           SET is_paused = true, queue_group_id = NULL, enterprise_id = NULL,
-              enterprise_assigned_at = NULL, enterprise_assigned_by = NULL
+              enterprise_assigned_at = NULL, enterprise_assigned_by = NULL, scorer_id = NULL
         WHERE ${IN_EDITION.rooms}`,
     );
     await client.query(`DELETE FROM queue_groups WHERE ${IN_EDITION.queue_groups}`);
@@ -233,7 +227,7 @@ export async function resetJudgingData(
              wish_opens_at = NULL,
              pre_call_notification_eta_minutes = 10,
              called_too_long_threshold_minutes = 10
-       WHERE id = 1
+       WHERE event_key = current_edition()
          AND current_edition() = (SELECT event_key FROM editions WHERE is_current)
     `);
 

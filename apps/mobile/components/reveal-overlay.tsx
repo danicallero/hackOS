@@ -1,7 +1,7 @@
 import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Platform, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -20,6 +20,7 @@ import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
 import { NoticeSurface } from "@/components/status-notice";
+import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
@@ -234,7 +235,7 @@ export function RevealOverlay({
 
   if (!present) return null;
   return (
-    <Modal
+    <WindowModal
       transparent
       statusBarTranslucent
       navigationBarTranslucent
@@ -359,7 +360,7 @@ export function RevealOverlay({
           ) : null}
         </Animated.View>
       </GestureHandlerRootView>
-    </Modal>
+    </WindowModal>
   );
 }
 

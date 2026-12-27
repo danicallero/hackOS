@@ -13,6 +13,7 @@ export interface RoomRow extends Required<LocalizedRoom> {
   queue_assigned_at: Date | null;
   queue_assigned_by: number | null;
   max_in_waiting_area: number | null;
+  scorer_id: number | null;
 }
 
 /**

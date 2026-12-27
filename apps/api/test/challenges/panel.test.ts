@@ -25,13 +25,13 @@ async function seedChallenge(ownerUserId: number): Promise<number> {
   const ent = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
   ]);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [ent.rows[0].id, ownerUserId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    ent.rows[0].id,
+    ownerUserId,
+  ]);
   const ch = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, 'My Challenge') RETURNING id`,
-    [sponsor.rows[0].id],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'My Challenge') RETURNING id`,
+    [ent.rows[0].id],
   );
   return ch.rows[0].id;
 }
@@ -195,6 +195,13 @@ describe("judging panel builder (H44)", () => {
       headers: asUser(admin),
     });
     expect(preview.json().locked).toBe(true);
+
+    const read = await a.inject({
+      method: "GET",
+      url: `/api/challenges/${challengeId}`,
+      headers: asUser(admin),
+    });
+    expect(read.json().evaluation_started).toBe(true);
   });
 
   it("holds the panel lock check against a concurrent first evaluation (H44, H46)", async () => {

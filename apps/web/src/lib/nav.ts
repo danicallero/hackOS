@@ -44,10 +44,8 @@ export interface NavItem {
   /** Omit = visible to all (H8/H55). */
   capability?: Capability;
   anyCapability?: Capability[];
-  /** Association-based, not a capability (H55). */
+  /** Association-based, not a capability: a company's members, who also judge (H46/H55). */
   sponsorVisible?: boolean;
-  /** Association-based: judge of at least one room (H55). */
-  judgeVisible?: boolean;
   hideForPureApplicant?: boolean;
   /** H18: hidden from people without a place while the gallery will not open to them. */
   hideWithoutGallery?: boolean;
@@ -107,8 +105,6 @@ export interface NavVisibilityContext {
   canAny: (...capabilities: Capability[]) => boolean;
   /** H55 */
   isSponsorRep: boolean;
-  /** H55 */
-  isEnterpriseJudge: boolean;
   isPureApplicant: boolean;
   /** Includes being eligible to self-create one (#424). */
   hasProject: boolean;
@@ -124,7 +120,6 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   if (ctx.isSponsorRep && item.hideForSponsorRepWithout === "project" && !ctx.hasProject)
     return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
-  if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
   if (item.statisticsVisible && ctx.hasStatisticsPanels) return true;
   if (item.capability) return ctx.can(item.capability);
   if (item.anyCapability) return ctx.canAny(...item.anyCapability);
@@ -489,14 +484,13 @@ export const WORKSPACES: Workspace[] = [
         ],
       },
       {
-        // H8/H55: the API scopes GET /api/repos by challenge for room judges and sponsor reps.
-        // judge:panel alone opens nothing: the page admits room judges only.
+        // H8/H55: the API scopes GET /api/repos by challenge for sponsor reps.
+        // judge:panel alone opens nothing: the page does not admit it.
         title: "manageProjects",
         href: "/projects",
         icon: FolderSimpleIcon,
         anyCapability: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT],
         sponsorVisible: true,
-        judgeVisible: true,
         activePaths: ["/projects/settings"],
         subItems: PROJECT_SETTINGS_SUBITEMS,
       },
@@ -534,8 +528,8 @@ export const WORKSPACES: Workspace[] = [
         href: "/queue",
         icon: ListNumbersIcon,
         subItems: [
-          sub("allRoomsOverview", "/queue?tab=rooms", ListNumbersIcon),
-          sub("judgingQueues", "/queue?tab=queues", ListNumbersIcon),
+          sub("rooms", "/queue?tab=rooms", ListNumbersIcon),
+          sub("queueTeamQueues", "/queue?tab=queues", ListNumbersIcon),
           sub("roomConfigurationTitle", "/queue?tab=configuration", ListNumbersIcon, {
             capability: CAPABILITIES.QUEUE_ADMIN,
           }),
@@ -558,7 +552,7 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.QUEUE_ADMIN,
           CAPABILITIES.JUDGE_PANEL,
         ],
-        judgeVisible: true,
+        sponsorVisible: true,
       },
     ],
   },

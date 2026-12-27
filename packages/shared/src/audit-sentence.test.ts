@@ -52,6 +52,64 @@ const PAIRS = [AUDIT_EVENTS, RETIRED_AUDIT_EVENTS].flatMap((events) =>
   ),
 );
 
+/** The actions whose sentence names no person or thing. */
+const NAMELESS = {
+  onlyOne: [
+    "certificate_settings/certificate_settings.update",
+    "enterprise/reordered",
+    "event_config/onboarding.config_updated",
+    "event_config/updated",
+    "event_email_reminder/cancelled",
+    "event_email_reminder/expired",
+    "event_email_reminder/queued",
+    "event_email_reminder/scheduled",
+    "helpdesk_schedule/replaced",
+    "live_activity_settings/update",
+    "notification_automation_settings/update",
+    "project_form/update",
+    "queue_draw/draw",
+    "queue_draw/redraw",
+    "queue_reset/reset",
+    "queue_settings/update",
+    "review_fixture_generation/regenerated",
+    "sponsor_faq/updated",
+    "sponsor_page_instructions/updated",
+    "sponsor_slot_settings/update",
+    "wallet_settings/artwork_reset",
+    "wallet_settings/reset_to_environment",
+    "wallet_settings/updated",
+    "wallet_artwork/uploaded",
+  ],
+  everyone: [
+    "activity_export/export",
+    "application_batch_export/export",
+    "audit_export/export",
+    "certificate_export/export",
+    "presence_export/export",
+    "project_export/export",
+    "stand_codes/stand_codes.exported",
+    "wallet_operation/alert_queued",
+  ],
+  keptOutOnPurpose: [
+    "anonymous_participant/anonymized",
+    "content_report/content_report.actioned",
+    "content_report/content_report.created",
+    "content_report/content_report.dismissed",
+  ],
+  hasNoName: [
+    "announcement/fixture_scope_marked",
+    "data_subject_request/fixture_scope_marked",
+    "email/test_email_sent",
+    "invite/accept",
+    "statistics_scope_panel/access_changed",
+    "statistics_scope_role_access/access_removed",
+    "user_invite_link/accept",
+    "user_invite_link/create",
+    "user_invite_link/update",
+    "user_invite_link/withdraw",
+  ],
+};
+
 describe("audit sentences (H53)", () => {
   it.each(Object.keys(LANGUAGES))("says every action of the catalogue in %s", (language) => {
     const words = LANGUAGES[language]!;
@@ -79,9 +137,9 @@ describe("audit sentences (H53)", () => {
   });
 
   it.each(Object.keys(LANGUAGES))("only uses slots it can fill in %s", (language) => {
-    const { said, self, bare, areas, fields } = LANGUAGES[language]!;
-    const known = new Set<string>(["actor", "value", ...AUDIT_SLOTS]);
-    const unknown = [said, self, bare]
+    const { said, self, bare, cases, areas, fields } = LANGUAGES[language]!;
+    const known = new Set<string>(["actor", "value", "things", ...AUDIT_SLOTS]);
+    const unknown = [said, self, bare, ...Object.values(cases)]
       .flatMap((sentences) => Object.values(sentences as Record<string, Record<string, string>>))
       .flatMap((actions) => Object.values(actions))
       .flatMap((text) => [...text.matchAll(/\{(\w+)\}/g)].map(([, slot]) => slot!))
@@ -91,12 +149,23 @@ describe("audit sentences (H53)", () => {
     expect(Object.keys(fields).sort()).toEqual(Object.keys(AUDIT_FIELDS).sort());
   });
 
-  it("has a sentence without the value wherever one quotes a value", () => {
+  it.each(Object.keys(LANGUAGES))("names what it is about in %s", (language) => {
+    const said = LANGUAGES[language]!.said as Record<string, Record<string, string>>;
+    const nameless = Object.entries(AUDIT_EVENTS).flatMap(([type, { actions }]) =>
+      actions
+        .map((action) => `${type}/${action}`)
+        .filter((pair) => !/\{(?!actor\})\w+\}/.test(said[type]![pair.slice(type.length + 1)]!)),
+    );
+    // An action that names nothing has to be here, under why it cannot.
+    expect(nameless.sort()).toEqual(Object.values(NAMELESS).flat().sort());
+  });
+
+  it("has a sentence without the value wherever one quotes a value or several things", () => {
     const { said, bare } = LANGUAGES.es!;
     const missing = Object.entries(said as Record<string, Record<string, string>>).flatMap(
       ([type, actions]) =>
         Object.entries(actions)
-          .filter(([action, text]) => text.includes("{value}") && !bare[type]?.[action])
+          .filter(([action, text]) => /\{(?:value|things)\}/.test(text) && !bare[type]?.[action])
           .map(([action]) => `${type}/${action}`),
     );
     expect(missing).toEqual([]);
@@ -256,6 +325,118 @@ describe("audit sentences (H53)", () => {
       auditSentenceText(auditSentence(row, reader("es", names), people.slice(0, count)));
     expect(text(2)).toBe("Ana López añadió a Pau y Marta al rol");
     expect(text(4)).toBe("Ana López añadió a Pau, Marta y 2 más al rol");
+  });
+});
+
+describe("sentences about several things (H53)", () => {
+  const topics = {
+    entity_type: "help_topic",
+    action: "merged",
+    before: { names: ["ReactJS", "React.js"] },
+    after: { mergedIds: [5, 6] },
+  };
+
+  it("names what was merged and into what", () => {
+    const names = { "topic:2": { name: "React" } };
+    expect(say(topics, names)).toBe(
+      "Ana López juntó ReactJS y React.js con el tema de ayuda React",
+    );
+    expect(say(topics, names, "gl")).toBe(
+      "Ana López xuntou ReactJS e React.js co tema de axuda React",
+    );
+    expect(say(topics, names, "en")).toBe(
+      "Ana López merged ReactJS and React.js into the help topic React",
+    );
+  });
+
+  it("looks up the ids of an old entry, and says less when nobody knows them", () => {
+    const row = { entity_type: "university", action: "merged", after: { mergedIds: [5, 6] } };
+    const names = { "university:2": { name: "UDC" } };
+    const gone = { "university:6": { name: null, gone: true } } as const;
+    expect(say(row, { ...names, "university:5": { name: "Coruña", gone: true }, ...gone })).toBe(
+      "Ana López juntó Coruña y 1 más con la universidad UDC",
+    );
+    expect(say(row, { ...names, ...gone })).toBe("Ana López juntó varias universidades en UDC");
+  });
+
+  it("says what was done to a list of answers", () => {
+    const row = { entity_type: "form_library", entity_id: "a-b", action: "curate" };
+    const names = { "library:a-b": { name: "Ciudad" }, "answer:9": { name: "A Coruña" } };
+    const curate = (after: object) => say({ ...row, after }, names);
+    const merge = { sourceIds: [7], targetId: 9 };
+    const none = { renames: [], deleteIds: [] };
+    expect(curate({ ...none, names: ["Coruña"], name: "A Coruña", merge })).toBe(
+      "Ana López juntó Coruña con A Coruña en la lista Ciudad",
+    );
+    expect(curate({ ...none, names: ["Lugoo"], name: "Lugo", renames: [{ id: 3 }] })).toBe(
+      "Ana López cambió Lugoo por Lugo en la lista Ciudad",
+    );
+    expect(curate({ ...none, names: ["Vigo", "Ourense"], deleteIds: [1, 2] })).toBe(
+      "Ana López quitó Vigo y Ourense de la lista Ciudad",
+    );
+    expect(curate({ ...none, merge })).toBe("Ana López cambió las respuestas de la lista Ciudad");
+    expect(say({ ...row, action: "propose", after: { id: 9, name: "[private]" } }, names)).toBe(
+      "Ana López añadió A Coruña a la lista Ciudad",
+    );
+  });
+
+  it("names the activities of a bulk change and which way it went", () => {
+    const names = Object.fromEntries(
+      ["Charla", "Cena", "Taller", "Cierre"].map((name, id) => [`schedule:${id}`, { name }]),
+    );
+    const bulk = (action: string, after: object) =>
+      say({ entity_type: "schedule", entity_id: "batch:x", action, after }, names);
+    expect(bulk("set_visibility", { ids: [0, 1], visibility: "shown", updated: 2 })).toBe(
+      "Ana López mostró Charla y Cena en el programa",
+    );
+    expect(bulk("set_visibility", { ids: [0, 1, 2, 3], visibility: "hidden" })).toBe(
+      "Ana López ocultó Charla, Cena y 2 más del programa",
+    );
+    expect(bulk("set_publish_at", { ids: [0], publishAt: null, updated: 1 })).toBe(
+      "Ana López quitó la fecha de publicación de Charla",
+    );
+    const dated = {
+      entity_type: "schedule",
+      entity_id: "batch:publish_at",
+      action: "set_publish_at",
+      before: { rows: [{ id: 0, publish_at: null }] },
+      after: { ids: [0], publishAt: "2026-03-01T12:00:00.000Z", updated: 1 },
+    };
+    expect(say(dated, names)).toBe("Ana López programó la publicación de Charla para el 12:00");
+  });
+
+  it("names both applicants of a duplicate case", () => {
+    const names = {
+      "user:7": { name: "Pau Ruiz" },
+      "user:8": { name: null, gone: true },
+      "application:3": { name: "Hackers" },
+    } as const;
+    const row = {
+      entity_type: "application_duplicate_case",
+      about: { application: { kind: "application", id: "3" } } as const,
+      things: [{ kind: "user", id: "7" } as const, { kind: "user", id: "8" } as const],
+    };
+    expect(say({ ...row, action: "merge_proposed" }, names)).toBe(
+      "Ana López propuso juntar las solicitudes de Pau Ruiz y una persona que ya no está en hackOS para Hackers",
+    );
+    expect(say({ ...row, action: "cancelled", before: { status: "dismissed" } }, names)).toBe(
+      "Ana López volvió a marcar como repetidas las solicitudes de Pau Ruiz y una persona que ya no está en hackOS para Hackers",
+    );
+    expect(say({ ...row, things: [], action: "dismissed" }, names)).toBe(
+      "Ana López descartó que dos solicitudes fueran de la misma persona",
+    );
+  });
+
+  it("says which question of the project a file answers", () => {
+    const row = {
+      entity_type: "project",
+      action: "file_upload",
+      after: { key: "[private]", fieldKey: "logo" },
+    };
+    const names = { "project:2": { name: "Marea" }, "question:logo": { name: "Logotipo" } };
+    expect(say(row, names)).toBe(
+      "Ana López subió un archivo a la pregunta Logotipo del proyecto Marea",
+    );
   });
 });
 

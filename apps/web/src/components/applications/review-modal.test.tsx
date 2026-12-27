@@ -188,6 +188,29 @@ describe("moving on while a save is on its way (H13, H14)", () => {
     expect(screen.net.writes().at(-1)?.[0]).toBe("POST /api/responses/5/revert-decision");
   });
 
+  it("refreshes what is behind the dialog when Undo is pressed after closing it (#2120)", async () => {
+    const changed = vi.fn();
+    const close = () => screen.open(<p>Record</p>, STAFF);
+    await screen.open(
+      <ReviewModal
+        open
+        response={responseRow(5)}
+        applicationId={7}
+        template={template as never}
+        onClose={() => {}}
+        onChanged={changed}
+      />,
+      STAFF,
+    );
+    await decide("accept");
+    await screen.find("button", text("undo"));
+    await close();
+    changed.mockClear();
+    await screen.click("button", text("undo"));
+    await screen.shows(text("acceptanceUndone"));
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
   it("never shows a rejection reason on the next applicant", async () => {
     const rejected = { status: "rejected_internal", rejection_reason: "" };
     await screen.open(
@@ -216,6 +239,34 @@ describe("notes and answers of an application (H13, H14)", () => {
     expect(screen.net.writes()).toEqual([
       ["PATCH /api/responses/5/staff-notes", { staff_notes: "Bring a laptop" }],
     ]);
+  });
+
+  it("sends the hidden answer keys and reports a rejected standard review view", async () => {
+    screen.net.reply("PATCH /api/applications/7", () => apiFailure(403, "forbidden"));
+    await review({ responses: { why: "Private answer" } }, [CAPABILITIES.APPLICATIONS_MANAGE]);
+
+    await screen.click("button", text("moreActions"));
+    const submenu = await screen.find("menuitem", text("customizeReviewView"));
+    await act(async () => {
+      submenu.focus();
+      await screen.user.keyboard("{ArrowRight}");
+    });
+    await screen.click("menuitemcheckbox", "Why");
+    await act(async () => {
+      submenu.focus();
+      await screen.user.keyboard("{ArrowRight}");
+    });
+    const save = await screen.find("menuitem", text("saveStandardReviewView"));
+    await act(async () => {
+      save.focus();
+      await screen.user.keyboard("{Enter}");
+    });
+
+    await screen.shows(text("apiErrorForbidden"));
+    expect(screen.net.writes()).toEqual([
+      ["PATCH /api/applications/7", { review_hidden_fields: ["why"] }],
+    ]);
+    expect(pageText()).not.toContain(text("standardReviewViewSaved"));
   });
 
   it("saves every answer of the form, not only the edited one", async () => {

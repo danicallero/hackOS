@@ -30,6 +30,66 @@ beforeEach(async () => {
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
 });
 
+describe("evaluated teams of a room (H36, H37)", () => {
+  it("lists the unsubmitted evaluations first, then the latest, and never on the TV", async () => {
+    const challengeId = await createChallenge();
+    const roomId = await createRoom();
+    const otherRoom = await createRoom();
+    await assignChallengeToRoom(roomId, challengeId);
+    await assignChallengeToRoom(otherRoom, challengeId);
+    const { pool } = await import("../../src/db/pool.js");
+    const finished = async (minutesAgo: number, review: string | null, room = roomId) => {
+      const { repoId } = await createRepoWithTeam();
+      const { rows } = await pool.query(
+        `INSERT INTO queue_entries (challenge_id, repo_id, status, assigned_room_id, completed_at)
+         VALUES ($1, $2, 'completed', $3, now() - make_interval(mins => $4)) RETURNING id`,
+        [challengeId, repoId, room, minutesAgo],
+      );
+      if (review)
+        await pool.query(
+          `INSERT INTO attempt_review (attempt_id, scores, status) VALUES ($1, '{}', $2)`,
+          [rows[0].id, review],
+        );
+      return rows[0].id;
+    };
+    const older = await finished(30, "submitted");
+    const draft = await finished(40, "draft");
+    const latest = await finished(5, "submitted");
+    await pool.query(
+      `INSERT INTO judging_sheets (attempt_id, judge_id, scores) VALUES ($1, $2, '{"score": 7}')`,
+      [draft, operatorId],
+    );
+    const untouched = await finished(20, null);
+    await finished(1, "draft", otherRoom);
+
+    const view = await app.inject({
+      method: "GET",
+      url: `/api/queue/rooms/${roomId}/view`,
+      headers: asUser(operatorId),
+    });
+    expect(
+      view
+        .json()
+        .evaluated.map((e: { id: number; review_status: string | null }) => [
+          e.id,
+          e.review_status,
+        ]),
+    ).toEqual([
+      [untouched, null],
+      [draft, "draft"],
+      [latest, "submitted"],
+      [older, "submitted"],
+    ]);
+    expect(view.json().evaluated[1]).toMatchObject({
+      scores: { score: 7 },
+      repo_members: [expect.objectContaining({ source: "native" })],
+    });
+    const tv = await app.inject({ method: "GET", url: "/api/tv/rooms" });
+    expect(tv.body).not.toContain("evaluated");
+    expect(tv.body).not.toContain("review_status");
+  });
+});
+
 describe("challenge progress (H40)", () => {
   it("counts entries by status", async () => {
     const challengeId = await createChallenge();
@@ -57,19 +117,19 @@ describe("challenge progress (H40)", () => {
     expect(body.disqualified).toBe(1);
   });
 
-  it("lets a sponsor rep view progress for their own challenge without a judge roster row/capabilities, but not others' (H46)", async () => {
+  it("lets a sponsor rep view progress for their own challenge without capabilities, but not others' (H46)", async () => {
     const { pool } = await import("../../src/db/pool.js");
     const owner = await createUser();
     const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
       `Ent ${crypto.randomUUID()}`,
     ]);
-    const ownerSponsor = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprise.rows[0].id, owner],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise.rows[0].id,
+      owner,
+    ]);
     const challenge = await pool.query(
-      `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-      [ownerSponsor.rows[0].id, "Sponsor Challenge"],
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+      [enterprise.rows[0].id, "Sponsor Challenge"],
     );
     const challengeId = challenge.rows[0].id;
 
@@ -106,7 +166,7 @@ describe("challenge progress (H40)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [challengeId],
     );
     const { repoId, memberIds } = await createRepoWithTeam(undefined, "Synthetic team");
@@ -155,7 +215,7 @@ describe("challenge progress (H40)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [challengeIds[1]],
     );
     await mergeChallengesIntoOneGroup(challengeIds);
@@ -206,7 +266,10 @@ describe("room view (H41)", () => {
       headers: asUser(operatorId),
     });
     expect(bulk.statusCode).toBe(200);
-    expect(bulk.json()).toEqual([body]);
+    const { evaluated, scorer, ...shared } = body;
+    expect(evaluated).toEqual([]);
+    expect(scorer).toBeNull();
+    expect(bulk.json()).toEqual([shared]);
     expect(
       (await app.inject({ method: "GET", url: "/api/queue/rooms/views" })).statusCode,
     ).toBeGreaterThanOrEqual(401);
@@ -441,7 +504,7 @@ describe("participant view (H38)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [syntheticChallengeId],
     );
     const realRoomId = await createRoom({ name: "Real queue room" });

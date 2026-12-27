@@ -1,6 +1,5 @@
 "use client";
 
-import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { createContext, useContext } from "react";
 import { EventLockup } from "@/components/common/brand";
 import type { PublicAnnouncement } from "@/components/public/public-types";
@@ -14,8 +13,9 @@ import { TV_OUTLINE, TV_TONE } from "./tv-blocks";
  * H41: nobody can scroll a TV, and views size in `em` because rem stays pinned to the browser root.
  */
 import { TvMark } from "./tv-mark";
+import { TvVisitor } from "./tv-visitor";
 
-/** The widest header (lockup, mode title, countdown, clock) needs this much on one row. */
+/** The widest header (lockup, countdown, clock) needs this much on one row. */
 const ONE_ROW_HEADER_EM = 100;
 
 const TvStackedHeader = createContext(false);
@@ -86,13 +86,9 @@ function TvClock({ className }: { className?: string }) {
 }
 
 export function TvHeader({
-  title,
-  icon: Icon,
   eventName,
   children,
 }: {
-  title?: string;
-  icon?: PhosphorIcon;
   eventName?: string | null;
   children?: React.ReactNode;
 }) {
@@ -112,19 +108,8 @@ export function TvHeader({
           <EventLockup className="h-[3.4em] shrink-0" />
           <TvMark />
           <span className="sr-only">{eventName}</span>
+          <TvVisitor />
         </div>
-        {title && (
-          <div
-            className={cn(
-              TV_TONE.cream,
-              "flex shrink-0 items-center gap-[0.5em] border-l-[0.14em] border-(--brand-ink)",
-              "px-[2em]",
-            )}
-          >
-            {Icon && <Icon className="size-[1.6em] shrink-0" aria-hidden="true" />}
-            <h1 className="font-display text-[1.6em] font-bold text-balance">{title}</h1>
-          </div>
-        )}
         {children}
         <div
           className={cn(

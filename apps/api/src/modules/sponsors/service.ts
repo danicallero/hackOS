@@ -57,9 +57,8 @@ export const ENTERPRISE_HAS_REAL = `(
     WHERE marker_sponsor.enterprise_id = e.id AND marker_user.is_test_account = false
   )
   OR EXISTS (
-    SELECT 1 FROM sponsors marker_author
-    JOIN challenges marker_challenge ON marker_challenge.author = marker_author.id
-    WHERE marker_author.enterprise_id = e.id AND marker_challenge.is_test_account = false
+    SELECT 1 FROM challenges marker_challenge
+    WHERE marker_challenge.enterprise_id = e.id AND marker_challenge.is_test_account = false
   )
 )`;
 
@@ -180,8 +179,7 @@ export async function getEnterpriseProfile(
     pool.query(
       `SELECT c.id, c.title, c.description
          FROM challenges c
-         JOIN sponsors sp ON sp.id = c.author
-        WHERE sp.enterprise_id = $1
+        WHERE c.enterprise_id = $1
           AND ($2::boolean OR (c.visibility = 'visible' AND c.is_test_account = false))
         ORDER BY c.title, c.id`,
       [enterpriseId, seesHiddenChallenges],
@@ -445,7 +443,7 @@ export async function listEnterpriseMembers(
        JOIN users u ON u.id = s.user_id
       WHERE s.enterprise_id = $1
         AND u.account_state = 'active'
-      ORDER BY u.name NULLS LAST, u.email`,
+      ORDER BY u.name NULLS LAST, u.surname NULLS LAST, u.email`,
     [enterpriseId],
   );
   return rows.map((r: Record<string, unknown>) => ({
@@ -537,9 +535,6 @@ export async function addEnterpriseMember(
     await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, actorId, {
       enterpriseId,
     });
-    await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED, actorId, {
-      enterpriseId,
-    });
     const ticketAccess = await reconcileTicketAccess(client, userId);
     await audit(client, {
       actorId,
@@ -571,29 +566,16 @@ export async function removeEnterpriseMember(
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
-    // H43: a row that authors challenges stays as the enterprise's unlinked anchor.
-    const { rowCount: anchored } = await client.query(
-      `UPDATE sponsors SET user_id = NULL
-        WHERE enterprise_id = $1 AND user_id = $2
-          AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
-      [enterpriseId, userId],
-    );
     const { rowCount: deleted } = await client.query(
       `DELETE FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
       [enterpriseId, userId],
     );
-    if (!anchored && !deleted) {
+    if (!deleted) {
       throw new NotFoundError("User is not affiliated with this company", {
         enterpriseId,
         userId,
       });
     }
-    // H46: leaving the company ends judging it, including a former outside entry.
-    await client.query(`DELETE FROM enterprise_judges WHERE enterprise_id = $1 AND user_id = $2`, [
-      enterpriseId,
-      userId,
-    ]);
-    await revokeJudgeRuleIfUnlinked(client, userId, enterpriseId, actorId);
     // H8: a representative of several companies keeps the role while any remains.
     const { rows: remaining } = await client.query(
       `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
@@ -632,150 +614,32 @@ export interface EnterpriseJudge {
   surname: string | null;
   email: string;
   addedAt: Date;
-  addedBy: number | null;
-  /** Without portal access. */
-  external: boolean;
 }
 
-function judgeRow(r: Record<string, unknown>): EnterpriseJudge {
-  return {
-    userId: Number(r.user_id),
-    name: (r.name as string | null) ?? null,
-    surname: (r.surname as string | null) ?? null,
-    email: String(r.email),
-    addedAt: r.added_at as Date,
-    addedBy: r.added_by == null ? null : Number(r.added_by),
-    external: r.external === true,
-  };
-}
-
-/** H46 */
+/** H46: every member judges. */
 export async function listEnterpriseJudges(
   enterpriseId: number,
   actorId: number | null,
 ): Promise<EnterpriseJudge[]> {
-  await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId);
-  const { rows } = await pool.query(
-    `SELECT j.user_id, u.name, u.surname, u.email, j.added_at, j.added_by,
-            NOT j.member AS external
-       FROM enterprise_judge_links j
-       JOIN users u ON u.id = j.user_id
-      WHERE j.enterprise_id = $1
-        AND u.account_state = 'active'
-      ORDER BY u.name NULLS LAST, u.surname NULLS LAST, u.email`,
-    [enterpriseId],
-  );
-  return rows.map(judgeRow);
+  const members = await listEnterpriseMembers(enterpriseId, actorId);
+  return members.map(({ userId, name, surname, email, joinedAt }) => ({
+    userId,
+    name,
+    surname,
+    email,
+    addedAt: joinedAt,
+  }));
 }
 
-/** Any account can be added, silently: no invitation or consent step. */
-export async function addEnterpriseJudge(
-  enterpriseId: number,
-  userId: number,
-  actorId: number | null,
-): Promise<EnterpriseJudge> {
-  await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId);
-  const { judge, ticketAccess } = await withTransaction(async (client) => {
-    await lockActiveUser(client, userId);
-    if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
-    const { rows } = await client.query(
-      `INSERT INTO enterprise_judges (enterprise_id, user_id, added_by)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (enterprise_id, user_id) DO NOTHING
-       RETURNING user_id`,
-      [enterpriseId, userId, actorId],
-    );
-    if (!rows[0]) {
-      throw new ConflictError("User is already a judge for this company", {
-        enterpriseId,
-        userId,
-      });
-    }
-    // H8: a genuine "became a judge" event fires the grant rule. Anonymization and event reset delete
-    // enterprise_judges rows incidentally and deliberately do not.
-    await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED, actorId, {
-      enterpriseId,
-    });
-    const ticketAccess = await reconcileTicketAccess(client, userId);
-    await audit(client, {
-      actorId,
-      entityType: "enterprise",
-      entityId: enterpriseId,
-      action: "judge_added",
-      after: { userId },
-    });
-    const { rows: judges } = await client.query(
-      `SELECT j.user_id, u.name, u.surname, u.email, j.added_at, j.added_by,
-              NOT j.member AS external
-         FROM enterprise_judge_links j
-         JOIN users u ON u.id = j.user_id
-        WHERE j.enterprise_id = $1 AND j.user_id = $2
-          AND u.account_state = 'active'`,
-      [enterpriseId, userId],
-    );
-    return { judge: judgeRow(judges[0]), ticketAccess };
-  });
-  await publishEnterprisePersonChange(userId, ticketAccess);
-  return judge;
-}
-
-/** H8 */
-async function revokeJudgeRuleIfUnlinked(
-  client: Parameters<typeof lockRoleGraph>[0],
-  userId: number,
-  enterpriseId: number,
-  actorId: number | null,
-): Promise<void> {
-  const { rowCount } = await client.query(
-    `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
-      WHERE j.user_id = $1 AND e.event_key = current_edition() LIMIT 1`,
-    [userId],
-  );
-  if (rowCount) return;
-  await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_REMOVED, actorId, {
-    enterpriseId,
-  });
-}
-
-export async function removeEnterpriseJudge(
-  enterpriseId: number,
-  userId: number,
-  actorId: number | null,
-): Promise<void> {
-  await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId);
-  if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
-  const ticketAccess = await withTransaction(async (client) => {
-    await lockActiveUser(client, userId);
-    const { rowCount } = await client.query(
-      `DELETE FROM enterprise_judges WHERE enterprise_id = $1 AND user_id = $2`,
-      [enterpriseId, userId],
-    );
-    if (!rowCount) {
-      throw new NotFoundError("User is not a judge for this company", { enterpriseId, userId });
-    }
-    await revokeJudgeRuleIfUnlinked(client, userId, enterpriseId, actorId);
-    const ticketAccess = await reconcileTicketAccess(client, userId);
-    await audit(client, {
-      actorId,
-      entityType: "enterprise",
-      entityId: enterpriseId,
-      action: "judge_removed",
-      before: { userId },
-    });
-    return ticketAccess;
-  });
-  await publishEnterprisePersonChange(userId, ticketAccess);
-}
-
-/** Unscoped: judges need not be representatives or participants. */
+/** Any account may join a company, whether or not it takes part in the event. */
 export async function listJudgeCandidates(
+  enterpriseId: number,
   actorId: number,
   page: OptionalPage,
   search?: string,
 ): Promise<{ users: Array<Record<string, unknown>>; total?: number }> {
+  await assertEnterpriseScope(pool, actorId, enterpriseId);
+  await getEnterprise(enterpriseId);
   const syntheticOperator = await isSyntheticOperator(pool, actorId);
   const params: unknown[] = [syntheticOperator, search ? likeTokens(search) : null];
   const filter = `FROM users
@@ -851,9 +715,11 @@ export async function revealDueEnterprises(client: Queryable = pool): Promise<nu
   return rows.map((r: { id: number }) => Number(r.id));
 }
 
-/** H58: singleton row. */
+/** H58: one row per edition. */
 export async function getSponsorFaq(): Promise<{ items: FaqItem[] }> {
-  const { rows } = await pool.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
+  const { rows } = await pool.query(
+    `SELECT items FROM sponsor_faq WHERE event_key = current_edition()`,
+  );
   return { items: rows[0]?.items ?? [] };
 }
 
@@ -863,8 +729,8 @@ export async function updateSponsorFaq(
 ): Promise<{ items: FaqItem[] }> {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO sponsor_faq (id, items) VALUES (1, $1::jsonb)
-       ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items
+      `INSERT INTO sponsor_faq (event_key, items) VALUES (current_edition(), $1::jsonb)
+       ON CONFLICT (event_key) DO UPDATE SET items = EXCLUDED.items
        RETURNING items`,
       [JSON.stringify(items)],
     );
@@ -923,23 +789,23 @@ export const enterpriseTexts: LocalizedContentSource = {
 
 export const sponsorFaqTexts: LocalizedContentSource = {
   type: "sponsor_faq",
-  currentEditionOnly: true,
   async list(db) {
-    const { rows } = await db.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
+    const { rows } = await db.query(
+      `SELECT items FROM sponsor_faq WHERE event_key = current_edition()`,
+    );
     return rows.map((row) => ({ id: "1", label: "", content: { items: row.items } }));
   },
-  async edit(actorId, id, change) {
+  async edit(actorId, _id, change) {
     await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `SELECT items FROM sponsor_faq WHERE id = $1 FOR UPDATE`,
-        [id],
+        `SELECT items FROM sponsor_faq WHERE event_key = current_edition() FOR UPDATE`,
       );
       if (!rows[0]) throw new NotFoundError("Sponsor FAQ not found");
       const next = change({ items: rows[0].items });
-      await client.query(`UPDATE sponsor_faq SET items = $2::jsonb WHERE id = $1`, [
-        id,
-        JSON.stringify(next.items),
-      ]);
+      await client.query(
+        `UPDATE sponsor_faq SET items = $1::jsonb WHERE event_key = current_edition()`,
+        [JSON.stringify(next.items)],
+      );
       await audit(client, {
         actorId,
         entityType: "sponsor_faq",

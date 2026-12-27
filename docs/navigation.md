@@ -36,20 +36,18 @@ record. CSV exports require `logistics:stats`.
 ## Principle
 
 Every navigation decision is a function of **effective capabilities,
-role-derived event access, and association facts** (is this account on an
-enterprise judge roster? a linked sponsor rep?),
-never of the illustrative `role` string (`apps/api/src/modules/access/role.ts`
+role-derived event access, and association facts** (is this account a member of
+a company?), never of the illustrative `role` string (`apps/api/src/modules/access/role.ts`
 computes a single-priority `role` for *display* only — admin > judge > sponsor
 > staff > participant — and explicitly says it must never gate a permission
 check). A multi-capability account keeps every relevant destination
 simultaneously; nothing is hidden to make room for something else, and there
 is no role switcher.
 
-`GET /api/me` also returns `isEnterpriseJudge`, `isSponsorRep`, and the
-effective capability set precisely so navigation can check association and
-permission facts independently — the single `role` field collapses a sponsor
-rep who also judges to `"judge"`, which would hide their sponsor workspace if
-nav gated on `role` instead. The mobile My Projects tab needs only event access (`canSeeMyQueue` in
+`GET /api/me` also returns `isSponsorRep` (a member of a company, who also
+judges its challenges, H46) and the effective capability set, so navigation can
+check association and permission facts independently: a role name says nothing
+about belonging to a company. The mobile My Projects tab needs only event access (`canSeeMyQueue` in
 `apps/mobile/lib/tabs.ts`), no capability or role name.
 
 ## Web: personal area + workspaces
@@ -160,7 +158,7 @@ never over-grants access.
 | Overview | Stats (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
 | Participation | People (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
-| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Plan and Room configuration tabs: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
+| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Plan and Room setup tabs: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Event | Schedule (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Schedule: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Translations (`/translations`), Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Translations: any capability that edits multilingual content (`TRANSLATION_CAPABILITIES`), each content type gated by its own; Roles: `permissions:manage` |
 
@@ -358,8 +356,8 @@ component API reference.
 `apps/mobile/lib/tabs.ts` computes `primaryTabs()`/`overflowTabs()` from
 effective capabilities plus the `/api/me` accreditation and queue-membership
 facts. Every platform uses the custom Expo Router shell in
-`components/router-tabs.tsx`, with iOS 26+ Liquid Glass surfaces and solid
-surfaces on earlier iOS and Android. Five total destinations are rendered
+`components/router-tabs.tsx`, with iOS 26+ Liquid Glass surfaces, a
+live blur on Android 12+ and solid surfaces on earlier versions. Five total destinations are rendered
 directly on compact layouts; tablet-width layouts can fit up to six before the
 separate `Others` circle is needed. The full route registry remains mounted so
 hidden destinations stay routable:
@@ -544,31 +542,28 @@ the four tabs; the review modal walks the list as it was when opened.
 
 ## Association-aware domain pages
 
-Several domain pages gate access on association facts (`isEnterpriseJudge`,
-`isSponsorRep`) in addition to capabilities, because a judge or sponsor
-rep can be granted access to a domain without holding the matching
+Several domain pages gate access on the association fact `isSponsorRep`
+in addition to capabilities, because a member of a company can be granted access to a domain without holding the matching
 capability directly — the backend already authorizes them through the
-association (`enterprise_judge_links`, sponsor-rep links), so the frontend gate must
+association (`sponsors`), so the frontend gate must
 check the same fact or it strands them on a client-side "no access" screen
 despite a working API.
 
 - `apps/web/src/app/(app)/judging/judging-workspace.tsx` — `canUse`/`canJudge`
   (`apps/web/src/lib/judging-workspace.ts#workspaceAccess`) fold in
-  `isEnterpriseJudge` alongside `judge:panel`/`queue:operate`/`queue:admin`.
+  `isSponsorRep` alongside `judge:panel`/`queue:operate`/`queue:admin`.
 - `apps/web/src/app/(app)/projects/page.tsx` — `canView` folds in
-  `isEnterpriseJudge` for judges (rather than `judge:panel` alone) and
-  `isSponsorRep` for sponsors (rather than `me?.role === "sponsor"`, which
-  collapses to `"judge"` for a sponsor rep who also judges — see
+  `isSponsorRep`; `judge:panel` alone does not open it (see
   [Principle](#principle)). `GET /api/repos`
   (`resolveRepoScope` in `apps/api/src/modules/projects/routes.ts`) scopes
-  correctly for both already; only the frontend gate needs to match.
+  correctly already; only the frontend gate needs to match.
 - `apps/web/src/app/(app)/sponsor-logistics/layout.tsx` and
   `apps/web/src/app/(app)/enterprises/page.tsx` gate on `isSponsorRep`.
   `apps/web/src/app/(app)/queue/rooms/page.tsx` does not: pooling a
   room into an enterprise is `queue:admin` only.
 - Queue operations (`/queue`) is one destination with three tabs (`?tab=rooms`
   the default, `?tab=queues`, and administrator-only `?tab=configuration`):
-  all rooms overview, the queues themselves, and room editing (H46). The Queues tab is the only place a judging
+  the rooms, the queues themselves, and room setup (H46). The Queues tab is the only place a judging
   queue that no room serves is reachable, and the only place a queue is named
   or merged into a shared one. For `queue:admin` it is also where the rooms are
   planned ([queue-operator.md](queue-operator.md#queues-and-plan)); `?tab=plan` opens
@@ -604,8 +599,8 @@ Editions (`/settings/event?tab=editions`, `event:manage`) lists the installation
 
 Judging hours are in Event settings (`/settings/event?tab=dates`) and retain
 the `queue:admin` gate. `/queue/settings` redirects to the judging alerts
-(`/settings/event?tab=notifications`). `/queue/rooms` remains available as the room configuration page;
-it is embedded in Queue operations' Room configuration tab and has no sidebar entry of its own.
+(`/settings/event?tab=notifications`). `/queue/rooms` remains available as the room setup page;
+it is embedded in Queue operations' Room setup tab and has no sidebar entry of its own.
 
 The Home overview keeps the active countdown without a separate milestones list.
 Public and authenticated event views share a sponsor logo grid, sorted by ascending

@@ -1,27 +1,24 @@
 # Queue operator console
 
-The **All rooms overview** tab in Queue operations is the room-first console for queue
+The **Rooms** tab in Queue operations is the room-first console for queue
 operators. Its live bar counts active rooms, teams at the door, and teams in
-judging queues. Active rooms and paused rooms are shown in separate groups; each room lane
-then answers two questions in order: who is waiting at the door, and which teams
-are next in the queue?
+judging queues. Active rooms and paused rooms are shown in separate groups. Until its first
+call a room is one line: its name, its queue, the teams waiting and its **Pause room** or
+**Resume room** button. From then on it is a lane that answers two questions in order: who is
+waiting at the door, and which teams are next in the queue? A call from before the queue was
+cleared does not count, and a door that empties again keeps the lane.
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
-**Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
+**Room setup** tab; `/queue/rooms` remains the standalone stable URL.
 Event-wide judging hours belong to Event settings → Dates and times, and so does
 the [rest between rooms](#rest-between-rooms).
 
-Room configuration supports inline name, location and enterprise edits in the
-desktop table. At narrow widths, each row shows the room name and actions,
-with location, enterprise and status below. Use the side panel to edit those
-details in the narrow list. **Create
-room** sits with the search and filter controls on desktop. On mobile, use the plus button
-at the right edge of the title row. The Queue operations tabs wrap their labels
-on mobile. **Edit** opens the side panel from a row button at desktop widths
-or from the actions menu in a stacked row. **Delete room** lives in the actions
-menu and requires confirmation. The side panel
-shows room status, editable room details and the enterprise assignment,
-including the queue it serves when assigned.
+Room setup is a table with the location, the company, the queue and the status of each
+room. A column with the same value in every room is hidden. At narrow widths each row has
+the room name and actions, with the rest below. Nothing is edited in a row: pressing it
+opens the side panel with the name, the location and the company. The queue is chosen on
+the queue's own page. **Create room** is in the title row, and **Delete room** in the
+actions menu, with a confirmation.
 
 Judging shows **No judging rooms available** after a successful room lookup
 returns an empty list. A failed setup request shows its error.
@@ -31,7 +28,7 @@ paused. **Open judging desk** links to `/judging`, where an operator can resume
 the selected room (H35). With no paused rooms, that group and action are absent.
 
 Each room of the overview has its own **Pause room** or **Resume room** button, and
-so does each row of Room configuration. Pausing names the room and asks first;
+so does each row of Room setup. Pausing names the room and asks first;
 resuming does not ask.
 
 Outside the judging hours (H39) an open room calls nobody by itself, though a team can still
@@ -45,8 +42,14 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
+On the judging desk, **End presentation** empties the room and the same button then says
+**Bring in** and the name of the first team at the door (H33, H36). Neither submits the evaluation: each
+judge's own unfinished ones wait under **To finish**, the rest under **Evaluated**. **Open** edits
+one without calling anybody; **Call back** sends the team to the door again with a new
+presentation clock and the same evaluation (H37), asking first when the team is resting.
+
 Queue administrators can also pause or resume every room of the edition at once,
-from **More actions** on the All rooms overview tab. The confirmation says how many
+from **More actions** on the Rooms tab. The confirmation says how many
 rooms change; rooms already in that state are left alone and get no audit record.
 Each room behaves as when it is paused or resumed alone: a team inside finishes,
 called teams go back to the top of their queue in the order they were called, also
@@ -66,13 +69,15 @@ waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
 intentionally omitted from this operational view.
 
-Each queue has one waiting room capacity (H46), set on the queue page. A
-challenge with a queue of its own can also change it from the challenge page; in
-a shared queue the challenge page only shows it and links to the queue. When
-several rooms serve the queue, whoever can change the queue's can give one room
-its own capacity, on the queue page or with the pencil beside **At the door** in
-the judging desk: queue and sponsor administrators, and representatives of the
-company in the rooms serving its queues.
+The queue page is the only place that changes how many teams wait at the door and the
+times of a queue (H39, H46). The judging desk and the challenge page show both and link
+to the queue, for whoever may open it: queue and sponsor administrators, and
+representatives of the company that owns it. Who only judges sees the values without the
+link. The [plan](#queues-and-plan) can try other numbers, which change the queue when it is
+applied.
+
+Each queue has one waiting room capacity (H46). When several rooms serve it, whoever can
+change the queue's can also give one room its own, on the same page.
 Changing the queue's leaves that room as it is; emptying the room's on the queue
 page returns it to the queue's.
 
@@ -93,7 +98,7 @@ Adding a team to a waiting area, prioritizing it, or sending it to the end of
 the queue are exceptional actions shown in the team lookup when the row has
 room for them.
 
-The search icon beside the Rooms / Judging queues tabs opens a shared team
+The search icon of the Rooms and Queues tabs opens a shared team
 lookup. It searches the teams currently visible to the operator, then loads
 every active queue membership for the selected team, including its position,
 plain-text queue status, and approximate call time when available. Teams at the
@@ -156,7 +161,7 @@ are. Empty, teams can choose from the creation of the project.
 
 ## Queues and plan
 
-**Judging queues** lists every queue of the event in one table: its company, its teams, its
+The **Queues** tab lists every queue of the event in one table: its company, its teams, its
 rooms and when it ends (H29, H39, H46). The answer is on top: between which two times the
 judging ends, a usual day and a bad one, and whether there is time. During the judging the
 teams already evaluated come first. A queue without enough rooms says how many it lacks beside
@@ -247,8 +252,11 @@ asks to confirm. The rules are in
 
 ## Data contract
 
-The board consumes the live `RoomView[]` projection returned by
-`GET /api/tv/rooms` through `getAllRoomViews()`. It deliberately searches the
+The board consumes the live `RoomView[]` projection of `GET /api/queue/rooms/views`
+through `getOperatorRoomViews()`, which has every room also before the judging starts.
+A judge without `queue:operate` or `queue:admin` gets the public `GET /api/tv/rooms`,
+which leaves a room out until teams can see their places or it calls one. `has_called` says
+whether the room has made its first call. The team lookup deliberately searches the
 projection already on screen instead of calling the per-challenge search API.
 That matters for shared queues: `RoomView.next` is already deduplicated by the
 queue group, while a per-challenge search would miss teams belonging to the
@@ -361,75 +369,115 @@ database connection and should be run during a quiet operational window.
 
 ## Judging panel layout and evaluation
 
-The top bar of `/judging` holds the room selector, live figures (scored,
-average time per team, estimated finish, judging close and pacing target),
-**Track timing**, **Demo mode**, and a direct **Pause** or **Resume** control.
-The **More actions** menu holds exports and view preferences, not room state.
-The bar stays visible in both layouts. Below `md` the page title sits above it,
-beside the sidebar button.
+One line at the top of `/judging` holds the room selector, how many teams are evaluated, the
+estimated finish with a link to the queue's times, and **More actions**. The page has no visible title
+of its own (its `h1` is for screen readers), so the team's name is the only big one. A shortened
+presentation time, too little time left and a lost connection appear only when they happen. **More
+actions** holds **Pause room**, **Send the team back to the door**, **Demo mode**, the exports, **Hide
+the sidebar** and the evaluation-window preference; a paused room shows **Resume** beside it.
 
-While nobody is inside, the right column says what the room is waiting for:
+The page is always one team's: its name, its members, its links and two halves of the same width
+(`team-page.tsx`).
+
+| Half | Holds |
+|---|---|
+| Left | Three tabs: **Private notes**, **Project** and **Queue** |
+| Right | The evaluation, or a clock to read from across the room where only the queue is used |
+
+With nobody in the room yet, the left is the queue and the right the project of the team about to
+come in. Under `lg` the right half is one more tab, the first one. The project shows what the team
+wrote (`project-panel.tsx`): the description, the video and images, the short answers with its
+challenges and its commits and pull requests during the hacking window (`projects:read`), and then
+the long answers.
+
+The bar at the bottom stays in view whatever is open (`team-stage.tsx`): the clock, with its pause
+button beside it, what is happening, who is at the door and for how long, and one main button, always
+in the same corner, that says the step that comes now (`stage-actions.tsx`).
+
+| Room | Main button |
+|---|---|
+| Empty, a team at the door | **Bring in** and its name, with **Mark no-show** beside it |
+| Empty, nobody at the door | **Call** and the name of the first one that can be called |
+| A team preparing | **Start presentation**, and the whole bar is yellow until it is pressed |
+| Presenting | **End presentation** |
+
+The button ignores presses for a second after the step changes, so a double press or another
+judge's never triggers the one that follows. When two judges press at once, the second one's
+request answers 409, that desk reads the room again and shows no error.
+
+Every judge in the room has the same team. One that comes in takes all the desks to it
+(`use-desk-team.ts`), also those reading another evaluation and the companion window. What was
+typed is already saved, and what was left unfinished waits under **To finish**. When the room
+is left empty the form stays open. While another team's evaluation is open, the bar still names the
+one in the room and **Back to** returns to it.
+
+Number keys score the question in focus, or the first one without a score; 1 and 0 typed together
+are a 10, and Enter goes to the next question (`use-score-keys.ts`). They do nothing while
+writing, or in the moment after the team changes.
+
+With nobody in the room, at the door or in the queue, the page says why, beside the evaluated teams:
 
 | State | Shown |
 |---|---|
 | Queue with evaluated teams and none left, here or in another room | **No teams left to evaluate**, with a link to Reviews for `queue:admin` and sponsor representatives |
-| Room paused, as every room starts | **Room paused** and **Resume** |
-| Otherwise | The next team, to notify or bring in |
+| Room paused, as every room starts | **Room paused** |
+| Otherwise | **Nobody in the room** |
 
-A paused room with a team inside keeps that team on screen and says it is paused in a
-notice under the top bar. On phones that notice also holds **Resume**.
-
-The right column is the team in the room. Its header carries the team name and a
-small **Open project** link, then the preparation time as text, one thin
-presentation bar with `elapsed / target` above it and its alerts (Wrap up, Time
-limit exceeded, Timer paused) beside the time, and the Start/Pause and Re-queue
-actions aligned to the bar. Below: members (one per line), *Presenting for*
-(every challenge the project is queued in, the one in the room first, each with its
-state as a dot and label), commits and pull requests during the hacking window
-(`projects:read`) beside the links (repository and any URL-validated or **Judging
-panel link** question, never a YouTube video, which stays embedded in the project
-information). The card never shows project information: the summary, answers,
-technologies and demo video appear only in **View project**. The card scrolls inside its own container.
-
-By default the right column stacks the project (top) and the evaluation form
-(bottom), each scrolling inside its own container, with the queues on the left.
-**View project** is a standing preference (remembered per browser): while a
-team is in the room, the queue hides, the sidebar collapses, the project fills the
-left with its details unfolded and the evaluation form sits on the right; when the
-team leaves, for example after the evaluation is submitted, the queue view returns
-with a short transition, and View project comes back with the next team. A
-project link opens the project in a new tab first and the evaluation follows in its
-own small window (`/judging-popup/:entryId`, Document Picture-in-Picture where
+With the preference on, a project link opens the project in a new tab first and the evaluation
+follows in its own small window (`/judging-popup/:entryId`, Document Picture-in-Picture where
 available); it closes when you return to the judging tab.
 
 Criteria read in the judge's language, or in English where they are not translated.
-Numeric criteria start unanswered and a cleared one is unanswered again, so a
-required one blocks the submission until a judge scores it. An unticked yes/no
-criterion counts as No. Criteria added to a judging form start as required.
+No criterion starts answered, a yes or no one included, and a cleared one is
+unanswered again.
 
-Submitting asks for confirmation when a criterion has no answer, optional ones
-included, or when the presentation has not started: it lists what is missing and says
-that the team's turn ends (H36). Missing required criteria still block the button. The
-companion window does not check the start, because it reads the team's status only once.
+There is nothing to submit and no confirmation (H36). Everything saves as it is typed. The
+evaluation always says two things:
+
+| | Shown |
+|---|---|
+| How far it is, beside its title (`sheet-status.tsx`) | **Not filled in**, **n answers left** or **Complete** |
+| Whether it is kept, under the form | **Saving…**, **Saved**, **Unsaved changes**, **Offline**, **Conflict** or **Not saved** |
+
+Once the team has finished, each required answer without one says **Missing**.
+
+Under **To finish**, a team without any answer says **Not filled in**. A complete one shows its total or its
+first two scores.
+Completing an evaluation does not end the presentation.
+
+With a weighted form it also shows the total out of 100 once every weighted criterion
+has a score, and each criterion says what part of the total it decides.
+
+How a challenge is judged is chosen in its form (H44):
+
+| Kind | Judging desk |
+|---|---|
+| Just the queue | The team, its clock and who comes next; no form, and nothing is left to finish |
+| Notes | One text field |
+| Score sheet | The criteria |
+| Weighted score | The same, with a total |
+
+Each judge fills in their own evaluation and sees the others' once theirs is
+complete. Private notes are each judge's own in every kind with an evaluation, and nobody else reads
+them (`judging_sheets.private_notes`). Where one judge scores for the room, the rest watch the answers arrive and can take over with **Take over scoring**; whoever was scoring turns
+into a watcher, and is shown any text that had not been saved.
 
 ### Unsaved evaluations
 
 An answer or note stays in the judge's browser until the server confirms it, so a
 reload, a closed tab or a lost connection loses nothing (H36). `lib/review-draft.ts`
 stores one draft per person, edition and evaluation; `useReviewEdits` uses it in the
-judging desk, its companion window and `/queue/reviews/:entryId`. The demo stores nothing.
+judging desk and its companion window. The demo stores nothing.
 
-- On return the edits are put back over the latest version. The desk saves them by
-  itself; the evaluation page waits for its Save button.
+- On return the edits are put back over the latest version and saved.
 - Each edit remembers what the server held when it began. If that answer is different
-  now, or the evaluation was submitted meanwhile, nothing is sent until the judge
-  chooses the latest version or their own changes. A change to another answer is not a
+  now, nothing is sent until the judge chooses the latest version or their own changes. A change to another answer is not a
   conflict. The same check runs after every lost connection.
+- A number out of its range is not sent until it is corrected.
 - An answer the form no longer accepts is not sent; the form says so and shows its text.
 - Drafts of evaluations that are not open are saved when the desk opens or the
   connection returns. The desk lists those that cannot be saved.
-- A draft is removed when saved, when the judge leaves the evaluation page without
-  saving, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
+- A draft is removed when saved, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
   An expired session keeps it for the same person.
 - With storage blocked or full the edits live in memory only, and the offline notice
   asks to keep the form open.

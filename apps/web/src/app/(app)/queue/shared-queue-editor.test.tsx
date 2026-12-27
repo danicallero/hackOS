@@ -11,18 +11,24 @@ const queue = vi.hoisted(() => ({
   updateQueueGroup: vi.fn(),
 }));
 vi.mock("@/lib/queue", () => queue);
-vi.mock("@/components/forms/questionnaire-builder", () => ({
-  JudgingPanelBuilder: ({
-    value,
-    onChange,
-  }: {
-    value: { key: string }[];
-    onChange: (next: { key: string }[]) => void;
-  }) => (
-    <button type="button" data-testid="builder" onClick={() => onChange([...value])}>
-      {value.map((question) => question.key).join(",")}
-    </button>
+type Form = { questions: { key: string }[]; scoring: string };
+vi.mock("@/components/forms/judging-form-editor", () => ({
+  JudgingFormEditor: ({ value, onChange }: { value: Form; onChange: (next: Form) => void }) => (
+    <>
+      <button
+        type="button"
+        data-testid="builder"
+        onClick={() => onChange({ ...value, questions: [...value.questions] })}
+      >
+        {value.questions.map((question) => question.key).join(",")}
+      </button>
+      <button type="button" onClick={() => onChange({ ...value, scoring: "room_scorer" })}>
+        one scorer
+      </button>
+    </>
   ),
+}));
+vi.mock("@/components/forms/questionnaire-builder", () => ({
   TryJudgingForm: () => null,
   normalizeQuestions: (questions: unknown) => questions,
 }));
@@ -40,6 +46,7 @@ const merged = (keys: string[]) => ({
   questions: keys.map((key) => ({ key })),
   duplicatesDropped: 0,
   renamedKeys: [],
+  scoring: "each_judge",
 });
 
 let container: HTMLDivElement;
@@ -110,6 +117,12 @@ describe("SharedQueueEditor", () => {
     expect(builder()?.textContent).toBe("q1,q2");
     await act(async () => button("addSharedQueue")?.click());
     expect(queue.mergeQueueGroups).toHaveBeenCalled();
+  });
+
+  it("sends who scores only when it differs from what the merge gives (H36, H46)", async () => {
+    await act(async () => button("one scorer")?.click());
+    await act(async () => button("addSharedQueue")?.click());
+    expect(queue.updateQueueGroup).toHaveBeenCalledWith(40, { scoring: "room_scorer" });
   });
 
   it("drops a failed preview's error when the original selection is restored (H46)", async () => {

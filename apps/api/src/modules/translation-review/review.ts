@@ -3,6 +3,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import {
   type ApproveTranslations,
   CONTENT_CAPABILITIES,
+  CURRENT_EDITION_CONTENT,
   collectLocalizedTexts,
   type TranslatableContent,
   type TranslationChange,
@@ -32,12 +33,7 @@ import { rsvpTexts } from "../rsvps/settings.js";
 import { sponsorPageTexts } from "../sponsor-access/pages.js";
 import { enterpriseTexts, sponsorFaqTexts } from "../sponsors/service.js";
 import { sponsorActivityTexts } from "../sponsors/sponsor-slots.js";
-import {
-  analyzeTexts,
-  type MemoryPair,
-  recordReview,
-  rememberPairs,
-} from "../translations/memory.js";
+import { analyzeTexts, type MemoryPair, rememberPairs } from "../translations/memory.js";
 
 const SOURCES: readonly LocalizedContentSource[] = [
   announcementTexts,
@@ -61,7 +57,7 @@ const mayEdit = (context: AuthorizationContext, source: LocalizedContentSource) 
   userHasAnyCapability(context, CONTENT_CAPABILITIES[source.type]);
 
 const inViewedEdition = (source: LocalizedContentSource) =>
-  !source.currentEditionOnly || requestEditionOverride() === null;
+  !CURRENT_EDITION_CONTENT.includes(source.type) || requestEditionOverride() === null;
 
 /** H50: every multilingual text the caller may edit, with what each one still needs. */
 export async function listTranslatableContent(
@@ -151,7 +147,6 @@ export async function approveTranslations(
     const record = (await source.list(pool, actorId)).find((item) => item.id === id);
     if (!record) throw new NotFoundError("Content not found");
     applyChanges(record.content, changes);
-    await recordReview(actorId, pairs, { type, id });
   } else {
     await source.edit(actorId, id, (content) => {
       const next = applyChanges(content, changes);
@@ -159,6 +154,6 @@ export async function approveTranslations(
         throw new ConflictError("Nothing to save", { code: ERROR_REASONS.TRANSLATION_CHANGED });
       return next;
     });
-    await rememberPairs(pool, pairs);
   }
+  await rememberPairs(pool, pairs);
 }

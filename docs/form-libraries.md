@@ -98,7 +98,7 @@ The first letter of a word, its numbers and symbols such as `+` and `#` always c
 "Valencia" and "Palencia", or "C" and "C++", are never suggested. Initials that can stand
 for several names are suggested once with each of them.
 
-A dismissal is shared by every organiser and audited (`duplicates_dismissed`). It is stored
+A dismissal is shared by every organiser. It is stored
 as pairs in `library_duplicate_dismissals`: no group contains two values that someone said
 are different, but a new value can still be suggested with either. Values that are deleted
 or merged take their pairs with them (a trigger on each table). Dismissing a value that no

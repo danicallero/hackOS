@@ -665,13 +665,6 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
     expect(outs.rows[0].scanned_by).toBeNull();
     expect(outs.rows[0].notes).toBe("Automatic exit at event end");
 
-    const audits = await pool.query(
-      `SELECT * FROM audit_log
-        WHERE entity_type = 'presence' AND action = 'event_end_auto_exit' AND entity_id = $1`,
-      [String(uid)],
-    );
-    expect(audits.rows).toHaveLength(1);
-
     const again = await runPresenceEventEndCloserOnce();
     expect(again.closed).toEqual([]);
   });
@@ -756,7 +749,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
     expect(again.finalized).toEqual([]);
   });
 
-  it("finalizes from an expired certainty window and preserves only accrued activity time", async () => {
+  it("finalizes from an expired certainty window and preserves only the time activities and help requests confirmed", async () => {
     const uid = await createUser({ emailVerified: false });
     await addUnverifiedCredential(uid);
     const activity = await createMeal("Accrued presence meal");
@@ -777,6 +770,11 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
        VALUES ($1, $2, $3, now() - interval '13 hours')`,
       [uid, activity, doorStaff],
     );
+    await pool.query(
+      `INSERT INTO help_requests (requester_id, description, location, routing, status, resolved_at)
+       VALUES ($1, 'Sample', 'Hall', 'none', 'resolved', now() - interval '12 hours 30 minutes')`,
+      [uid],
+    );
 
     const removal = await app.inject({
       method: "POST",
@@ -789,7 +787,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
     const { rows: anonymous } = await pool.query(
       `SELECT guaranteed_presence_minutes FROM anonymous_participants`,
     );
-    expect(anonymous).toEqual([{ guaranteed_presence_minutes: 660 }]);
+    expect(anonymous).toEqual([{ guaranteed_presence_minutes: 690 }]);
     expect((await pool.query(`SELECT 1 FROM users WHERE id = $1`, [uid])).rowCount).toBe(0);
   });
 });

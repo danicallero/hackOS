@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import type { I18nText, Question } from "@hackos/shared/questions";
+import { onlyWeightsDiffer } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -25,6 +26,7 @@ import {
   lockEvaluationEntriesForGroup,
 } from "../queue/evaluation-lock.js";
 import { challengeQueueGroupId } from "../queue/groups.js";
+import { recalculateResults } from "../queue/sheets.js";
 import {
   DEFAULT_WAITING_CAPACITY,
   QUEUE_WAITING_CAPACITY_SQL,
@@ -60,6 +62,7 @@ function snapshotOf(row: Record<string, unknown>) {
     prizes: row.prizes,
     observations: row.observations,
     judging_panel_criteria: row.judging_panel_criteria,
+    scoring: row.scoring,
     target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
     mandatory: row.mandatory,
@@ -81,6 +84,7 @@ const editableColumns = (challenge: string) =>
     "prizes",
     "observations",
     "judging_panel_criteria",
+    "scoring",
     "target_seconds_per_team",
     "mandatory",
     "visibility",
@@ -122,7 +126,9 @@ function challengeReadModel(row: Record<string, unknown>) {
 
 /** The scheduled start does not lock the panel. */
 export async function judgingStartsAt(): Promise<Date | null> {
-  const { rows } = await pool.query(`SELECT schedule_start_at FROM queue_settings WHERE id = 1`);
+  const { rows } = await pool.query(
+    `SELECT schedule_start_at FROM queue_settings WHERE event_key = current_edition()`,
+  );
   const raw = rows[0]?.schedule_start_at;
   return raw ? new Date(raw) : null;
 }
@@ -150,7 +156,13 @@ async function lockQueue(db: Queryable, challengeId: number): Promise<number | n
 }
 
 /** Only meaningful after `lockPanel` in the same transaction. */
-async function assertPanelUnlocked(db: Queryable, challengeId: number): Promise<void> {
+async function assertPanelUnlocked(
+  db: Queryable,
+  challengeId: number,
+  before: unknown,
+  after: unknown,
+): Promise<void> {
+  if (onlyWeightsDiffer(before, after)) return;
   if (await evaluationStarted(db, challengeId)) {
     throw new ConflictError("Judging panel is locked: a team has already been evaluated", {
       code: "panel_locked",
@@ -164,13 +176,15 @@ export async function getChallenge(challengeId: number, fixtureMarker = false) {
             jsonb_build_object('id', ent.id, 'name', ent.name, 'logoUrl', ent.logo_url,
               'logoNegativeUrl', COALESCE(ent.logo_negative_url, ent.logo_url)) AS enterprise
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
       WHERE c.id = $1 AND c.is_test_account = $2`,
     [challengeId, fixtureMarker],
   );
   if (!rows[0]) throw new NotFoundError("Challenge not found", { challengeId });
-  return challengeReadModel(rows[0]);
+  return {
+    ...challengeReadModel(rows[0]),
+    evaluation_started: await evaluationStarted(pool, challengeId),
+  };
 }
 
 /** #856: UNION (not UNION ALL) so someone both planning and entered gets one alert per channel. */
@@ -261,26 +275,9 @@ export async function listOwnedChallenges(userId: number) {
   const { rows } = await pool.query(
     `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE mine.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
-      ORDER BY c.id`,
-    [userId, fixtureMarker],
-  );
-  return rows.map(challengeReadModel);
-}
-
-/** H46 */
-export async function listAssignedJudgeChallenges(userId: number) {
-  const fixtureMarker = await isSyntheticOperator(pool, userId);
-  const { rows } = await pool.query(
-    `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
-       FROM enterprise_judge_links j
-       JOIN sponsors author ON author.enterprise_id = j.enterprise_id
-       JOIN challenges c ON c.author = author.id
-       JOIN enterprises ent ON ent.id = author.enterprise_id
-      WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [userId, fixtureMarker],
   );
@@ -291,8 +288,7 @@ export async function listAllChallenges(fixtureMarker = false) {
   const { rows } = await pool.query(
     `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprises ent ON ent.id = author.enterprise_id
+       JOIN enterprises ent ON ent.id = c.enterprise_id
       WHERE c.is_test_account = $1 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [fixtureMarker],
@@ -300,28 +296,12 @@ export async function listAllChallenges(fixtureMarker = false) {
   return rows.map(challengeReadModel);
 }
 
-async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number): Promise<number> {
-  const enterprise = await db.query(
+async function assertCurrentEnterprise(db: Queryable, enterpriseId: number): Promise<void> {
+  const { rows } = await db.query(
     `SELECT id FROM enterprises WHERE id = $1 AND event_key = current_edition()`,
     [enterpriseId],
   );
-  if (!enterprise.rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
-
-  const existing = await db.query(
-    `SELECT id
-       FROM sponsors
-      WHERE enterprise_id = $1
-      ORDER BY (user_id IS NOT NULL), id
-      LIMIT 1`,
-    [enterpriseId],
-  );
-  if (existing.rows[0]) return Number(existing.rows[0].id);
-
-  const created = await db.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id`,
-    [enterpriseId],
-  );
-  return Number(created.rows[0].id);
+  if (!rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
 /**
@@ -355,6 +335,7 @@ function newChallengeValues(input: CreateChallengeBody) {
     input.mandatory ?? false,
     input.availableFrom ?? null,
     input.observations ?? "",
+    input.scoring ?? "each_judge",
   ];
 }
 
@@ -378,19 +359,19 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
   const result = await withTransaction(async (client) => {
     await assertFixtureEnterpriseScope(client, actorId, input.enterpriseId);
     const fixtureMarker = await isSyntheticOperator(client, actorId);
-    const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
+    await assertCurrentEnterprise(client, input.enterpriseId);
     const { title, titleI18n } = await newChallengeTitle(client, input);
     const { rows: inserted } = await client.query<{ id: number }>(
       `INSERT INTO challenges
-         (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
+         (enterprise_id, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
           prizes, judging_panel_criteria, target_seconds_per_team,
-          mandatory, visibility, available_from, observations,
+          mandatory, visibility, available_from, observations, scoring,
           is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10,
-               $11, 'hidden', $12, $13, $14)
+               $11, 'hidden', $12, $13, $14, $15)
        RETURNING id`,
       [
-        authorId,
+        input.enterpriseId,
         title,
         titleI18n ? JSON.stringify(titleI18n) : null,
         ...newChallengeValues(input),
@@ -404,7 +385,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       await setQueueWaitingCapacity(client, queueGroupId, input.maxInWaitingArea);
     }
     const { rows } = await client.query(
-      `SELECT author, ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1`,
+      `SELECT enterprise_id, ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1`,
       [challengeId],
     );
     const created = rows[0];
@@ -628,6 +609,7 @@ function challengeColumns(patch: ChallengePatch, before: { title: string }): Col
   const plain: Column[] = [
     ["observations", patch.observations],
     ["target_seconds_per_team", patch.targetSeconds],
+    ["scoring", patch.scoring],
     ["mandatory", patch.mandatory],
     ["visibility", patch.visibility],
     ["available_from", patch.availableFrom ?? null],
@@ -708,7 +690,13 @@ async function editChallenge(
     if (!before) throw new NotFoundError("Challenge not found", { challengeId });
 
     const patch = await edit.patchFor(client, before);
-    if (patch.judgingPanelCriteria !== undefined) await assertPanelUnlocked(client, challengeId);
+    if (patch.judgingPanelCriteria !== undefined)
+      await assertPanelUnlocked(
+        client,
+        challengeId,
+        before.judging_panel_criteria,
+        patch.judgingPanelCriteria,
+      );
     assertOwnerMayEdit(access, before, patch, challengeId);
 
     // Before the update, whose RETURNING reads the queue's value.
@@ -727,6 +715,7 @@ async function editChallenge(
       values,
     );
     const after = updatedRows[0];
+    if (patch.judgingPanelCriteria !== undefined) await recalculateResults(client, [challengeId]);
 
     await client.query(
       `INSERT INTO challenge_versions (challenge_id, editor_id, snapshot)

@@ -23,12 +23,33 @@ withdrawing from the waitlist. Those change what organizers act on.
 
 Consent is the other exception. A person's own change is audited when it grants or
 withdraws consent to share their data: directory visibility, sharing their CV,
-publishing as a helper or mentor, and declining networking in onboarding
+publishing as a helper or mentor, allowing or stopping promotional email, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 
-Approving a translation is audited when it adds something: how many and into which languages,
-never the text. So is every real change of what the venue screens show.
+### What stays out
+
+An entry has to help settle a dispute: somebody decided, changed or saw something that matters to
+another person or to the event. These do not, and would bury the ones that do:
+
+| Not audited | Where it can still be seen |
+| --- | --- |
+| What the venue screens show: view, blocks and language | On the screens; another tap undoes it |
+| Nudging a called team (`notify_enter`, `remind_waiting_room`) | `queue_history` |
+| Each team of a draw, a redraw or a cleared queue | One `queue_draw` or `queue_group.clear` entry, and `queue_history` per team |
+| The first judge to score for a room (taking over from another is audited) | The evaluation |
+| Automatic exits when the event ends | `time_logs`, with their note |
+| Adding a pass to a phone, replacing its Google object, refreshing passes | `wallet_passes`, `wallet_operations` |
+| Files a team uploads to its project | `project_files`; submitting is audited |
+| A value somebody types in a question library (curating it is audited) | The library |
+| Saying two library values are not duplicates, naming a stand tag | The current data |
+| Approving a translation whose text does not change (editing the text is audited) | `translation_memory` |
+| Offering the fixed removal PIN to a test account | Nowhere: it is only for store reviewers |
+
+A new action belongs here when nobody would ever ask who did it. Migration `1049` deleted the entries
+that earlier releases had written of these. When an action stops being audited, move it to
+`RETIRED_AUDIT_EVENTS`: the previous release can still write it during a deploy, and needs its
+sentence.
 
 `apps/api/test/audit-coverage.test.ts` follows the calls of every route that changes something and
 fails when one neither reaches `audit()` nor is in its list of exceptions, each under a reason. It
@@ -112,7 +133,8 @@ The database refuses to change what an entry says, who did it or when (migration
 lets the saves of one edit join within 35 minutes, and a person, an IP, a device or a request be
 cleared. It refuses to delete entries, or to clean their content and reason (migration `1037`),
 unless the scrub of an account is doing it (`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
-disable `h53_protect_audit_entry` for its own transaction and say why.
+disable `h53_protect_audit_entry` for its own transaction and say why; one that must delete them sets
+`hackos.audit_erasure`, as `1049` does.
 
 ## What is kept, and for how long
 
@@ -186,6 +208,15 @@ the entries listed beside it. Web and API share one catalogue in `packages/share
 Retired actions stay in the catalogue, because their entries are still read. An action that is
 in neither list reads "hizo un cambio que hackOS ya no registra", never as a code.
 
+An action done to several things at once names them with `{things}`: "juntó ReactJS y React.js con el
+tema de ayuda React". `auditThings()` takes the names the entry recorded or, in entries written
+before, the ids it kept. An action that reads differently depending on what was done has its
+sentences in `cases` (`AUDIT_CASES`). When nobody knows the names any more, the entry reads with
+its `bare` sentence.
+
+The test also fails when a sentence names nothing. The few that cannot are in its `NAMELESS` list,
+each under its reason.
+
 **To add an action:** add the pair to `audit-events.ts`, its sentence to the three `audit.json`
 and, when it stores a new field, the field to `audit-fields.ts` with its type and its name.
 Write a sentence that says all there is to say; if the payload lacks what it needs, fix the
@@ -203,7 +234,12 @@ query per kind of thing whatever the number of entries. The response carries the
   audience from everybody. A search does not match them either.
 
 A queue turn and an application answer do not name their project or form, so the API adds them in
-`about`.
+`about`. It also adds the applicants of a duplicate case in `things`, and in `about` the one whose
+application was kept. A list of answers is named by its question, and a project file by the
+question it answers, never by its file name.
+
+Something merged into another left no deletion behind: its last name comes from the entries that
+created or renamed it.
 
 ## Reading and navigation
 
@@ -214,7 +250,8 @@ grants access to what an entry is about: a name is a link only when the reader m
 Filters of the list: `search` matches the name of whoever did it and of any person or thing an
 entry is about, ignoring case and accents; `area` and `events` (`entityType:action` pairs) narrow
 it to a part of hackOS or to an action; the others are `requestId`, `entityType` with `entityId`,
-`actorId`, `subjectUserId`, `userId` (about, by or initiated by a person) and the dates.
+`actorId`, `subjectUserId`, `userId` (about, by or initiated by a person), `about` (the history of
+one thing, below) and the dates.
 `sensitive` keeps what is worth a second look: permissions and roles, exports, deletions, privacy
 requests and edition changes (`sensitiveAuditEvents()`).
 
@@ -240,6 +277,18 @@ An entry's page shows, in this order and only when there is something to say:
 `/audit?entityType=…&entityId=…` seeds those filters and then leaves `/audit`, so removing the chip
 never fights the link. A person's Logs tab (`/users/:id`) reads their whole trail (`userId`) in the
 same table, with one Relation filter (about this person, done by this person).
+
+### History on each page
+
+A role, a room, a queue, a project, an application form, a person's application and the event
+settings end with a folded "Historial" (`components/audit/audit-history.tsx`), which shows the
+entries about that thing in the same table. It asks for them when it opens, ten at a time, and it is
+only there for who has `AUDIT_READ`; the API answers 403 to everybody else.
+
+`GET /api/audit?about=role:3` (or `about=settings`) reads it. `AUDIT_HISTORIES` in
+`packages/shared/src/audit-about.ts` says which entries belong to each kind. They are found by the
+id they are stored under, with the index on `entity_type` and `entity_id`: what a decision did to
+one application is in that application's history, not in the form's.
 
 ## Validation
 

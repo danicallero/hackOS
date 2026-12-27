@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
+import { motionCurve, motionMs } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** dnd-kit's KeyboardSensor: Space/Enter picks up, arrows move, Escape cancels. */
@@ -43,6 +44,10 @@ export function DragHandle({
 
 type Sortable = ReturnType<typeof useSortable>;
 
+/** dnd-kit asks for no time at all while it puts a dropped row back in the page. */
+export const sortTransition = (transition: Sortable["transition"]) =>
+  transition && !transition.includes(" 0ms") ? "var(--sort-transition)" : transition;
+
 /**
  * Rows of a vertical list only travel up and down: following the pointer sideways scrolls narrow
  * screens. Translate, not Transform, because dnd-kit scales rows of different heights into each
@@ -54,7 +59,7 @@ export function sortableRowStyle({
 }: Pick<Sortable, "transform" | "transition">): React.CSSProperties {
   return {
     transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
-    transition,
+    transition: sortTransition(transition),
   };
 }
 
@@ -106,10 +111,10 @@ export function SortableItem({
 }
 
 /** Without dnd-kit's default scale, which reads as a jump on short rows. */
-const dragOverlayDropAnimation = {
-  duration: 200,
-  easing: "cubic-bezier(0.2, 0, 0, 1)",
-};
+const dropAnimation = () => ({
+  duration: motionMs("--motion-base"),
+  easing: motionCurve("--ease-move"),
+});
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeReducedMotion(onChange: () => void) {
@@ -141,7 +146,7 @@ export function SortableOverlay({
   const reducedMotion = useReducedDragMotion();
   if (typeof document === "undefined") return null;
   return createPortal(
-    <DragOverlay zIndex={zIndex} dropAnimation={reducedMotion ? null : dragOverlayDropAnimation}>
+    <DragOverlay zIndex={zIndex} dropAnimation={reducedMotion ? null : dropAnimation()}>
       {children}
     </DragOverlay>,
     document.body,

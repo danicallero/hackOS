@@ -9,6 +9,7 @@ const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
   Calendar: "opens inside DateTimeInput",
+  Fold: "what Collapsible and Accordion open with",
   TimeList: "opens inside DateTimeInput",
   SelectionBar: "ListToolbar shows it while rows are selected; its page draws that state",
   SelectionStatus: "announces the count of ListToolbar's selection bar; shown inside it",
@@ -16,6 +17,8 @@ const INTERNAL: Record<string, string> = {
   FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
   AuthFrame: "owns the window with its header and footer; the sign-in pattern shows it in a frame",
   FooterMascot: "stands on the AuthFrame footer; the sign-in pattern shows it",
+  Emilia: "the standing mascot; the sign-in pattern and the motion page show it",
+  Part: "one movable piece of a mascot drawing",
   CardMascot: "looks over the card on a phone; AuthFrame places it",
   AuthLoading: "placeholder card while an invitation or link is checked",
   AuthCardFooter: "link to another card's route; the AuthCard page changes cards in place",
@@ -43,6 +46,7 @@ const INTERNAL: Record<string, string> = {
   VerificationBanner: "session-bound shell banner; the Banner page shows ShellBanner",
   EditionNotice: "edition-bound shell banner; the Banner page shows ShellBanner",
   PageState: "reads the session for its way back; the empty-state page shows its body",
+  DefaultBack: "context a shell fills with the back link; renders nothing",
   AccessDenied: "PageState with the shared title",
   StateColumn: "layout behind PageState and FullPageError",
   PageInstructions: "reads the signed-in account to remember its open state",
@@ -71,12 +75,13 @@ const INTERNAL: Record<string, string> = {
   CityPicker: "searches cities through the API",
   LibraryPicker: "loads an event library through the API",
   LibraryManager: "edits an event library through the API",
+  SavedTranslationReviewProvider: "opens TranslationReview above the pages",
   TranslationReview: "requests translations through the API",
   TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",
   WalletButtons: "issues wallet passes through the API",
   RsvpAudienceRows: "audience rows bound to the RSVP settings model",
-  BuilderRowMenu: "question actions of the builders; shown through JudgingPanelBuilder",
+  BuilderRowMenu: "question actions of the builders; shown through JudgingFormEditor",
   BuilderRowPreview: "drag copy of BuilderRow; exists only during a drag",
   FaqItemsDisplay: "sponsor FAQ model",
   Dialog: "banned outside Modal and AlertModal, which wrap it and are documented",
@@ -110,13 +115,7 @@ function componentExports(file: string): string[] {
   const listed = [...text.matchAll(/export \{([^}]*)\}/g)].flatMap((match) =>
     match[1]
       .split(",")
-      .map(
-        (name) =>
-          name
-            .trim()
-            .split(/\s+as\s+/)
-            .pop() ?? "",
-      )
+      .map((name) => name.trim().split(" as ").pop() ?? "")
       .filter((name) => /^[A-Z][a-z]/.test(name)),
   );
   return [...new Set([...direct, ...listed])].filter((name) => !name.endsWith("Context"));
@@ -142,6 +141,7 @@ describe("design-system coverage", () => {
     ),
     ...[
       ["components/forms", "questionnaire-builder.tsx"],
+      ["components/forms", "judging-form-editor.tsx"],
       ["components/forms", "sponsor-page-settings.tsx"],
       ["app/(app)/help-desk", "section-header.tsx"],
     ].map(([dir, file]) => ({ dir, file, names: componentExports(join(SRC, dir, file)) })),

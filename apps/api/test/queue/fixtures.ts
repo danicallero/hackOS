@@ -16,15 +16,15 @@ export async function createChallenge(
      RETURNING id`,
     [`ent-${crypto.randomUUID()}`, overrides.eventKey ?? null],
   );
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    ownerId,
+  ]);
   const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title, judging_panel_criteria)
+    `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria)
      VALUES ($1, $2, $3) RETURNING id`,
     [
-      sponsor.rows[0].id,
+      enterprise.rows[0].id,
       overrides.title ?? `Challenge ${crypto.randomUUID().slice(0, 8)}`,
       overrides.judgingPanelCriteria ? JSON.stringify(overrides.judgingPanelCriteria) : null,
     ],
@@ -43,17 +43,17 @@ export async function createEnterpriseChallenges(
     `ent-${crypto.randomUUID()}`,
   ]);
   const enterpriseId = Number(enterprise.rows[0].id);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterpriseId, repId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    repId,
+  ]);
   const challengeIds: number[] = [];
   for (let i = 0; i < count; i++) {
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title, judging_panel_criteria)
+      `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria)
        VALUES ($1, $2, $3) RETURNING id`,
       [
-        sponsor.rows[0].id,
+        enterpriseId,
         `Challenge ${i + 1} ${crypto.randomUUID().slice(0, 8)}`,
         panels[i] ? JSON.stringify(panels[i]) : null,
       ],
@@ -164,11 +164,11 @@ export async function mergeChallengesIntoOneGroup(challengeIds: number[]): Promi
 
 export async function addChallengeJudge(challengeId: number, userId: number): Promise<number> {
   const { rows } = await pool.query(
-    `INSERT INTO enterprise_judges (enterprise_id, user_id)
-     SELECT author.enterprise_id, $2
-       FROM challenges c JOIN sponsors author ON author.id = c.author
-      WHERE c.id = $1
-     ON CONFLICT (enterprise_id, user_id) DO NOTHING
+    `INSERT INTO sponsors (enterprise_id, user_id)
+     SELECT c.enterprise_id, $2 FROM challenges c
+      WHERE c.id = $1 AND NOT EXISTS (
+        SELECT 1 FROM sponsors s WHERE s.enterprise_id = c.enterprise_id AND s.user_id = $2
+      )
      RETURNING enterprise_id`,
     [challengeId, userId],
   );

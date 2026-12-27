@@ -84,16 +84,17 @@ for (const [state, width] of [
       ),
     );
     const rules = await page.evaluate(() =>
-      [document.querySelector("main section h2")?.textContent ?? "", "Members"].map((title) => {
+      ["Properties", "To do"].map((title) => {
         const heading = [...document.querySelectorAll("main section h2")].find(
           (h) => h.textContent === title,
         );
-        const rule = heading?.parentElement?.parentElement?.getBoundingClientRect();
+        const rule = heading?.closest(".border-b")?.getBoundingClientRect();
         return rule && { top: rule.top, bottom: rule.bottom };
       }),
     );
     expect(rules[0]).toBeTruthy();
-    expect(rules[1]).toEqual(rules[0]);
+    // Stacked on the narrow layout, so only side by side columns share a rule.
+    if (width >= 1024) expect(rules[1]).toEqual(rules[0]);
     const gaps = await page.evaluate(() =>
       [...document.querySelectorAll("main [data-page-section] + [data-page-section]")].map(
         (section) =>

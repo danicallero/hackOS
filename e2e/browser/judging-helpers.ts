@@ -16,7 +16,12 @@ export async function setupJudging(
       required: true,
     },
   ];
-  const challenge = { id: 41, title: "Challenge", judging_panel_criteria: panel };
+  const challenge = {
+    id: 41,
+    title: "Challenge",
+    judging_panel_criteria: panel,
+    scoring: "each_judge",
+  };
   const room = { id: 7, name: "Room Alpha", slug: "alpha", status: "active" };
   const entry = {
     id: 501,
@@ -28,11 +33,17 @@ export async function setupJudging(
     ...options.entry,
   };
   let review = {
+    attempt_id: 501,
+    scoring: "each_judge",
+    scorer: null,
+    editable: true,
     scores: {} as Record<string, unknown>,
     notes: null as string | null,
+    private_notes: null,
     status: "draft",
+    total: null,
+    peers: [],
   };
-  let notesLeased = false;
   const state = { rejectSave: false };
   const patches: Array<Record<string, unknown>> = [];
   await page.route("**/api/**", async (route) => {
@@ -133,35 +144,23 @@ export async function setupJudging(
         byStatus: { in_room: 1 },
         avgEvaluationMinutes: null,
       };
-    if (path.endsWith("/leases")) {
-      if (request.method() === "PUT") notesLeased = true;
-      if (request.method() === "DELETE") notesLeased = false;
-      body =
-        request.method() === "GET"
-          ? []
-          : { field: "notes", judge_id: 1, expires_at: new Date(Date.now() + 30000).toISOString() };
-    }
     if (path.endsWith("/review")) {
       if (request.method() === "PATCH") {
         const patch = request.postDataJSON();
         patches.push(patch);
-        if (state.rejectSave || ("notes" in patch && !notesLeased)) {
+        if (state.rejectSave) {
           return route.fulfill({
-            status: 409,
+            status: 500,
             contentType: "application/json",
-            body: JSON.stringify({
-              error: {
-                code: "conflict",
-                message: "reworded server text",
-                details: { code: "review_field_lease_required" },
-              },
-            }),
+            body: JSON.stringify({ error: { code: "internal", message: "reworded server text" } }),
           });
         }
+        const scores = { ...review.scores, ...patch.scores };
         review = {
-          scores: { ...review.scores, ...patch.scores },
+          ...review,
+          scores,
           notes: patch.notes ?? review.notes,
-          status: patch.submit ? "submitted" : "draft",
+          status: typeof scores.score === "number" ? "submitted" : "draft",
         };
       }
       body = review;

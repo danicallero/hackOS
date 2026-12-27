@@ -1,3 +1,4 @@
+import type { ScoringMode } from "@hackos/shared/judging-scores";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
 import { paceFigures, roomsInUseCount } from "@hackos/shared/queue-estimate";
@@ -39,6 +40,7 @@ async function roomQueueLabels(roomIds: number[]) {
       queue_group_name: string;
       challenge_count: number;
       judging_panel_criteria: unknown[] | null;
+      scoring: ScoringMode;
     }
   >();
   if (roomIds.length === 0) return labels;
@@ -46,13 +48,14 @@ async function roomQueueLabels(roomIds: number[]) {
     `SELECT rm.id AS room_id, c.id, c.title, qg.id AS queue_group_id, qg.display_name,
             e.name AS enterprise_name,
             COALESCE(qg.judging_panel_criteria, c.judging_panel_criteria) AS judging_panel_criteria,
+            COALESCE(qg.scoring, c.scoring, 'each_judge') AS scoring,
             (SELECT COUNT(*)::int FROM queue_group_challenges q
               WHERE q.queue_group_id = qg.id) AS challenge_count
        FROM rooms rm
        JOIN queue_groups qg ON qg.id = rm.queue_group_id
        JOIN enterprises e ON e.id = qg.enterprise_id
        LEFT JOIN LATERAL (
-         SELECT ch.id, ch.title, ch.judging_panel_criteria
+         SELECT ch.id, ch.title, ch.judging_panel_criteria, ch.scoring
            FROM queue_group_challenges qgc
            JOIN challenges ch ON ch.id = qgc.challenge_id AND ch.is_test_account = false
           WHERE qgc.queue_group_id = qg.id
@@ -81,6 +84,7 @@ async function roomQueueLabels(roomIds: number[]) {
       judging_panel_criteria: Array.isArray(row.judging_panel_criteria)
         ? row.judging_panel_criteria
         : null,
+      scoring: row.scoring,
     });
   }
   return labels;
@@ -261,6 +265,63 @@ export async function roomView(roomId: number, opts: { includeCrossRoomSkips?: b
   return view;
 }
 
+/** H36, H37: the judging desk's view. Evaluations are staff data, so never on the TV feed. */
+export async function judgingRoomView(roomId: number, judgeId: number) {
+  const view = await roomView(roomId, { includeCrossRoomSkips: true });
+  // Read second: a team that finishes between both reads must not be missing from both.
+  const [evaluated, scorer] = await Promise.all([
+    evaluatedInRoom(roomId, judgeId),
+    roomScorer(roomId),
+  ]);
+  return { ...view, evaluated, scorer };
+}
+
+/**
+ * Of the sheet the judge ($2) fills in for the entry `qe`: the shared one if there is one, else
+ * their own. An evaluation without sheets is from the previous release and was everybody's.
+ */
+const JUDGE_SHEET_STATUS_SQL = `
+  SELECT CASE WHEN count(*) = 0 THEN ar.status
+              WHEN bool_or(s.shared) THEN
+                CASE WHEN bool_or(s.shared AND s.completed_at IS NOT NULL) THEN 'submitted' ELSE 'draft' END
+              WHEN bool_or(s.judge_id = $2 AND s.completed_at IS NOT NULL) THEN 'submitted'
+              WHEN bool_or(s.judge_id = $2) THEN 'draft'
+         END AS status,
+         COALESCE(max(s.scores::text) FILTER (WHERE s.shared),
+                  max(s.scores::text) FILTER (WHERE s.judge_id = $2))::jsonb AS scores
+    FROM judging_sheets s
+   WHERE s.attempt_id = qe.id
+     AND (s.shared OR s.scores <> '{}'::jsonb OR s.notes <> '')`;
+
+/** H36 */
+async function roomScorer(roomId: number) {
+  const { rows } = await pool.query<{ id: number; name: string; surname: string }>(
+    `SELECT u.id, u.name, u.surname FROM rooms rm JOIN users u ON u.id = rm.scorer_id
+      WHERE rm.id = $1`,
+    [roomId],
+  );
+  return rows[0] ?? null;
+}
+
+/** The judge's sheets still to finish first, then the latest team out of the room. */
+async function evaluatedInRoom(roomId: number, judgeId: number) {
+  const { rows } = await pool.query(
+    `SELECT ${QUEUE_ENTRY_SELECT}, sheet.status AS review_status, sheet.scores
+       FROM queue_entries qe
+       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
+       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
+       JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
+       JOIN rooms rm ON rm.id = qe.assigned_room_id AND rm.queue_group_id = qgc.queue_group_id
+       LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
+       LEFT JOIN LATERAL (${JUDGE_SHEET_STATUS_SQL}) sheet ON true
+      WHERE qe.assigned_room_id = $1 AND qe.status = 'completed'
+        AND qe.event_key = current_edition()
+      ORDER BY sheet.status IS NOT DISTINCT FROM 'submitted', qe.completed_at DESC NULLS LAST, qe.id`,
+    [roomId, judgeId],
+  );
+  return rows;
+}
+
 function groupBy<Row, Value>(rows: Row[], key: (row: Row) => unknown, value: (row: Row) => Value) {
   const byKey = new Map<number, Value[]>();
   for (const row of rows) {
@@ -282,6 +343,23 @@ export async function roomStates(roomIds: number[]) {
     [roomIds],
   );
   return new Map<number, Record<string, unknown>>(rows.map((row) => [Number(row.room_id), row]));
+}
+
+/** H29. A call from before the queue was cleared was a rehearsal. */
+async function roomsThatCalled(roomIds: number[]) {
+  const { rows } = await pool.query<{ room_id: number }>(
+    `SELECT DISTINCT (h.metadata->>'roomId')::int AS room_id
+       FROM queue_entries qe
+       JOIN queue_history h ON h.queue_entry_id = qe.id
+                           AND h.action IN ('call_next', 'manual_call')
+      WHERE qe.event_key = current_edition()
+        AND h.metadata->>'roomId' = ANY($1::text[])
+        AND NOT EXISTS (SELECT 1 FROM queue_history cleared
+                         WHERE cleared.queue_entry_id = qe.id AND cleared.id > h.id
+                           AND cleared.action = 'queue_clear')`,
+    [roomIds.map(String)],
+  );
+  return new Set(rows.map((row) => row.room_id));
 }
 
 async function activeEntryByRoom(roomIds: number[]) {
@@ -359,6 +437,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
   // H29, H41, H46
   const labelByRoom = await roomQueueLabels(present);
   const queues = await queueByRoom(present);
+  const calledBefore = await roomsThatCalled(present);
 
   // H30, #203: explains why a waiting team was not called into this room, without mutating.
   const skipsByRoom = opts.includeCrossRoomSkips
@@ -378,6 +457,10 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
     called: queues.get(roomId)?.called ?? [],
     next: queues.get(roomId)?.next ?? [],
     firstWaitingPosition: queues.get(roomId)?.firstWaitingPosition ?? 1,
+    has_called:
+      calledBefore.has(roomId) ||
+      activeByRoom.has(roomId) ||
+      Boolean(queues.get(roomId)?.called.length),
     crossRoomSkips: skipsByRoom.get(roomId) ?? [],
   }));
 }
@@ -549,18 +632,15 @@ export async function roomAssignments(roomId: number) {
     [roomId],
   );
 
-  // H46: the owning company's members and outside judges.
+  // H46: every member of the owning company judges.
   const judgeAssignments = await pool.query(
-    `SELECT j.user_id, u.name, u.surname, u.email,
-            j.added_at AS assigned_at, j.added_by AS assigned_by,
-            rm.enterprise_id, rm.queue_group_id,
-            a.name AS assigned_by_name, a.surname AS assigned_by_surname, a.email AS assigned_by_email
+    `SELECT s.user_id, u.name, u.surname, u.email,
+            s.joined_at AS assigned_at, rm.enterprise_id, rm.queue_group_id
        FROM rooms rm
-       JOIN enterprise_judge_links j ON j.enterprise_id = rm.enterprise_id
-       JOIN users u ON u.id = j.user_id
+       JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
+       JOIN users u ON u.id = s.user_id
           AND u.account_state = 'active'
           AND u.is_test_account = false
-       LEFT JOIN users a ON a.id = j.added_by
       WHERE rm.id = $1 AND rm.queue_group_id IS NOT NULL
       ORDER BY u.name ASC NULLS LAST, u.surname ASC NULLS LAST, u.email ASC`,
     [roomId],
@@ -576,9 +656,36 @@ export async function roomAssignments(roomId: number) {
   };
 }
 
+/** H41, H45: who sits where, naming only companies and challenges that are public. */
+async function publicRoomHosts(roomIds: number[]) {
+  const { rows } = await pool.query<{
+    room_id: number;
+    enterprise_name: string | null;
+    challenges: string[];
+  }>(
+    `SELECT rm.id AS room_id, e.name AS enterprise_name,
+            ARRAY(SELECT c.title
+                    FROM queue_group_challenges qgc
+                    JOIN challenges c ON c.id = qgc.challenge_id
+                   WHERE qgc.queue_group_id = rm.queue_group_id
+                     AND c.visibility = 'visible' AND c.is_test_account = false
+                   ORDER BY c.id) AS challenges
+       FROM rooms rm
+       LEFT JOIN enterprises e ON e.id = rm.enterprise_id AND e.visibility = 'visible'
+      WHERE rm.id = ANY($1::int[])`,
+    [roomIds],
+  );
+  return new Map(
+    rows.map((row) => [
+      Number(row.room_id),
+      { enterprise_name: row.enterprise_name, challenges: row.challenges },
+    ]),
+  );
+}
+
 /**
  * H41: mapped field by field so a new operational field cannot leak to the public screens. H38:
- * before the judging starts, only the rooms with somebody called or inside.
+ * before the judging starts, a room with nobody called or inside says nothing about its queue.
  */
 export async function publicRoomViews() {
   const places = await readPlaces(pool);
@@ -613,25 +720,32 @@ export async function publicRoomViews() {
       eventKey: view.room.event_key as string,
       synthetic: false,
     }) !== null;
-  const shown = views.filter((view) => !hides(view) || view.active || view.called.length > 0);
-  return shown.map((view) => ({
+  const idle = (view: (typeof views)[number]) =>
+    hides(view) && !view.active && view.called.length === 0;
+  const hosts = await publicRoomHosts(realRoomIds);
+  return views.map((view) => ({
     room: {
       id: view.room.id,
       ...roomTextsOf(view.room),
     },
     state: { is_paused: view.state?.is_paused ?? true },
-    challenge: view.challenge
-      ? {
-          id: view.challenge.id,
-          title: view.challenge.title,
-          enterprise_name: view.challenge.enterprise_name,
-          // H46: the TV clusters rooms by queue group.
-          queue_group_id: view.challenge.queue_group_id,
-        }
-      : null,
+    /** Judging has not reached this room: the wall shows where it is and who sits there. */
+    idle: idle(view),
+    host: hosts.get(Number(view.room.id)) ?? null,
+    challenge:
+      view.challenge && !idle(view)
+        ? {
+            id: view.challenge.id,
+            title: view.challenge.title,
+            enterprise_name: view.challenge.enterprise_name,
+            // H46: the TV clusters rooms by queue group.
+            queue_group_id: view.challenge.queue_group_id,
+          }
+        : null,
     active: entry(view.active),
     called: view.called.map((value: Record<string, unknown>) => entry(value)),
     next: hides(view) ? [] : view.next.map((value: Record<string, unknown>) => entry(value)),
+    has_called: view.has_called,
     crossRoomSkips: [],
   }));
 }
@@ -661,9 +775,8 @@ WITH viewer AS (
      FROM sponsors s
      JOIN users u ON u.id = s.user_id
    UNION ALL
-   SELECT s.enterprise_id, c.is_test_account AS marker
-     FROM sponsors s
-     JOIN challenges c ON c.author = s.id
+   SELECT enterprise_id, is_test_account AS marker
+     FROM challenges
  ), visible_queue_groups AS (
    SELECT qgc.queue_group_id
      FROM queue_group_challenges qgc
@@ -684,8 +797,7 @@ WITH viewer AS (
    UNION ALL
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
-     JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
-     JOIN challenges c ON c.author = s.id
+     JOIN challenges c ON c.enterprise_id = rm.enterprise_id
    UNION ALL
    SELECT rm.id AS room_id, u.is_test_account AS marker
      FROM rooms rm
@@ -696,8 +808,7 @@ WITH viewer AS (
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
      JOIN queue_groups qg ON qg.id = rm.queue_group_id
-     JOIN sponsors s ON s.enterprise_id = qg.enterprise_id
-     JOIN challenges c ON c.author = s.id
+     JOIN challenges c ON c.enterprise_id = qg.enterprise_id
    UNION ALL
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
@@ -1023,7 +1134,7 @@ async function loadRoomTrack(
 ) {
   const [roomState, settingsRes, primaryRes] = await Promise.all([
     pool.query(`SELECT 1 FROM rooms WHERE id = $1`, [roomId]),
-    pool.query(`SELECT * FROM queue_settings WHERE id = 1`),
+    pool.query(`SELECT * FROM queue_settings WHERE event_key = current_edition()`),
     // H29, H46
     pool.query<{ queue_group_id: number }>(
       `SELECT rm.queue_group_id

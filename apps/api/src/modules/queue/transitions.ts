@@ -94,7 +94,7 @@ async function roomMayCall(
     const { rows: settingsRows } = await client.query(
       `SELECT (schedule_start_at IS NULL OR schedule_start_at <= now())
               AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
-         FROM queue_settings WHERE id = 1`,
+         FROM queue_settings WHERE event_key = current_edition()`,
     );
     // H29, H35, #544: re-checked under the room lock against a racing pause or window
     // close.
@@ -600,7 +600,7 @@ export async function completePresentation(
     await lockQueueGroupForEntry(client, entryId);
     const entry = await lockEntry(client, entryId);
     await assertEntryFixtureScope(client, actorId, entryId);
-    assertFrom(entry, ["presenting"], "complete");
+    assertFrom(entry, ["presenting", "in_room"], "complete");
     const res = await client.query(
       `UPDATE queue_entries
           SET status = 'completed', completed_at = now(), precalled_at = NULL,
@@ -612,7 +612,7 @@ export async function completePresentation(
     await writeQueueHistory(client, {
       entryId,
       actorId,
-      previousStatus: "presenting",
+      previousStatus: entry.status,
       newStatus: "completed",
       action: "complete",
     });

@@ -32,7 +32,7 @@ describe("browser refetch-storm telemetry (H38, #544)", () => {
           line.includes('topic="user"') &&
           line.includes(`trigger="${trigger}"`),
       )
-      .map((line) => line.replace(/\{[^}]*\}/, ""));
+      .map((line) => line.replace(/\{[^{}]*\}/, ""));
     expect(samples).toEqual(
       expect.arrayContaining([
         "hackos_browser_refetch_storms_total 1",

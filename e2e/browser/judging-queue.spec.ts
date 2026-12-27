@@ -40,7 +40,6 @@ test("propagates an external judging transition without a page reload", async ({
           language: "en",
           capabilities: ["queue:operate"],
           role: "staff",
-          isEnterpriseJudge: false,
           isSponsorRep: false,
           hasEventAccess: true,
           hasProject: false,
@@ -50,7 +49,7 @@ test("propagates an external judging transition without a page reload", async ({
         }),
       });
     }
-    if (url.pathname === "/api/tv/rooms") {
+    if (url.pathname === "/api/queue/rooms/views") {
       const current = { ...entry, status, assigned_room_id: status === "called" ? 7 : null };
       return route.fulfill({
         contentType: "application/json",
@@ -72,6 +71,7 @@ test("propagates an external judging transition without a page reload", async ({
             called: status === "called" ? [current] : [],
             next: status === "waiting" ? [current] : [],
             crossRoomSkips: [],
+            has_called: true,
           },
         ]),
       });

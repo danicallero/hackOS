@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import type { HelperCard } from "@/lib/help-desk";
@@ -108,14 +109,18 @@ function HelpDeskNavigation() {
           current: active,
           badge:
             href === "/help-desk/helpers" && directory.data ? (
-              <CountChip title={t("helpDeskAvailableCount", { count: available })}>
-                <Dot
-                  tone={available > 0 ? "success" : "neutral"}
-                  className={available > 0 ? undefined : "opacity-50"}
-                />
-                <span aria-hidden="true">{available}</span>
-                <span className="sr-only">{t("helpDeskAvailableCount", { count: available })}</span>
-              </CountChip>
+              <HoverHint text={t("helpDeskAvailableCount", { count: available })}>
+                <CountChip>
+                  <Dot
+                    tone={available > 0 ? "success" : "neutral"}
+                    className={available > 0 ? undefined : "opacity-50"}
+                  />
+                  <span aria-hidden="true">{available}</span>
+                  <span className="sr-only">
+                    {t("helpDeskAvailableCount", { count: available })}
+                  </span>
+                </CountChip>
+              </HoverHint>
             ) : undefined,
         }))}
     />

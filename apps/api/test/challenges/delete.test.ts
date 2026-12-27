@@ -15,10 +15,9 @@ async function seedRoom(name: string): Promise<number> {
 }
 
 async function enterpriseOf(challengeId: number): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT s.enterprise_id FROM challenges c JOIN sponsors s ON s.id = c.author WHERE c.id = $1`,
-    [challengeId],
-  );
+  const { rows } = await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [
+    challengeId,
+  ]);
   return Number(rows[0].enterprise_id);
 }
 
@@ -85,8 +84,8 @@ describe("challenge delete (H44)", () => {
     ids.push(await createOwnedChallenge(await createUser(), "Shared 1"));
     for (const title of ["Shared 2", "Shared 3"]) {
       const { rows } = await pool.query(
-        `INSERT INTO challenges (author, title)
-         SELECT author, $2 FROM challenges WHERE id = $1 RETURNING id`,
+        `INSERT INTO challenges (enterprise_id, title)
+         SELECT enterprise_id, $2 FROM challenges WHERE id = $1 RETURNING id`,
         [ids[0], title],
       );
       ids.push(Number(rows[0].id));

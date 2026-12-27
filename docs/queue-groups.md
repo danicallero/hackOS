@@ -18,7 +18,7 @@ from which queue it serves.
 > `/queue/rooms`), and — only when that enterprise runs exactly one queue —
 > the server wires the room to serve it automatically. An enterprise running
 > several queues gets no automatic link; which of its pooled rooms serves
-> which queue is decided per-queue from that queue's own page (Judging queues
+> which queue is decided per-queue from that queue's own page (Queues
 > → a queue → Rooms), by admins and the enterprise's own reps alike. A room
 > can be pooled into an enterprise while serving none of its queues — the
 > enterprise may hold more rooms than it currently needs.
@@ -124,13 +124,10 @@ all read it from there.
   function `room_change_queue()` does it, whoever moves the room.
 - Restoring a challenge version skips the capacity while its queue is shared.
 
-`challenges.max_in_waiting_area` is no longer read. It stays for the release
-that may have to be rolled back to (#2045).
-
 ## Invariants enforced in the database
 
 1. **A group never spans enterprises.** Every member challenge's owning
-   enterprise (`challenges.author → sponsors.enterprise_id`) must equal
+   enterprise (`challenges.enterprise_id`) must equal
    `queue_groups.enterprise_id`. A plain FK cannot express that cross-table
    equality, so it is a deferrable `CONSTRAINT TRIGGER`
    (`queue_group_enterprise_guard`) on inserts/updates of
@@ -141,7 +138,7 @@ that may have to be rolled back to (#2045).
    and its first member row are legitimately written by a single statement
    (the backfill below), which a `BEFORE` trigger's snapshot would not see.
 
-   Re-pointing `challenges.author` at a sponsor of another enterprise would
+   Moving a challenge to another enterprise would
    break the same invariant from the other side; there is no product surface
    for that today, so it is deliberately not guarded.
 
@@ -290,7 +287,7 @@ first call on the figures are those of the draw, because the places can no longe
 The same answer has `plan`, before and after the draw and until the first call
 (`queue/queue-plan.ts`). It uses the estimate of the judging desk (H39), so it follows
 every change of rooms or times. It only warns: queues can always be generated. The web
-does not read it: the **Judging queues** tab works out the same from [the plan](#the-plan).
+does not read it: the **Queues** tab works out the same from [the plan](#the-plan).
 
 | Question | Answer |
 |---|---|
@@ -306,7 +303,7 @@ and few teams to the others. Run it when you change a weight.
 
 ### The plan
 
-The **Judging queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+The **Queues** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
 `GET /api/queue/planner` (`queue/planner.ts`). It opens on the event; **Plan** turns the
 fields on, and `hasPlan` says when what is on screen differs from the event. The menu of each
 queue sends only ids, so it never writes a planned value. Without `queue:admin` the tab is
@@ -343,8 +340,9 @@ team or a public screen asks there:
 - Review accounts (H54), other editions and a closed edition are never hidden.
 
 Hidden means not sent. `GET /api/queue/me` answers `hidden: { startsAt }` with no position, estimate,
-total or rooms, and the project reads answer a null position. `/api/tv/rooms` leaves out every room
-with nobody called or inside, and the upcoming teams of the rest. Pre-call warnings wait too. Staff
+total or rooms, and the project reads answer a null position. `/api/tv/rooms` marks every room
+with nobody called or inside as `idle`, without its queue, and leaves out the upcoming teams of the
+rest; an idle room still names its company and challenges when they are public (H45). Pre-call warnings wait too. Staff
 reads are never cut, also for staff who take part, except on their own participant screens. Entry ids
 follow the project, not the drawn order.
 
@@ -364,7 +362,7 @@ next, manual calls and every queue read use it.
 | Question | Answer |
 |---|---|
 | How long | `queue_settings.handoff_buffer_minutes`, 5 by default, 0 for no rest |
-| From when | `completed_at` of the last completed presentation, whether a judge completes it or submits the evaluation |
+| From when | `completed_at` of the last completed presentation |
 | What does not count | a no-show, a disqualification, a cancellation, or a team sent back or put in the queue again |
 | Who rests | the team, and any other team that shares a member with it, in any queue |
 | Automatic calls | pass over the team, which keeps its place, and call the next one |
@@ -422,7 +420,7 @@ Two separate route pairs now cover what one used to:
 - **`PUT /api/queue/groups/:queueGroupId/rooms`** — points a *queue* at the
   rooms that serve it, chosen from `GET /api/enterprises/:id/assignable-rooms`
   (which now returns exactly the enterprise's pooled rooms, not "unassigned
-  rooms"). Same grant as the judge roster
+  rooms"). Same grant as the list of judges
   (`assertCanManageEnterpriseJudging`: `queue:admin`, `sponsors:manage`, or a
   rep of the group's enterprise) — so an enterprise with several queues
   routes each of its pooled rooms to whichever queue it wants, including
@@ -436,7 +434,7 @@ room, which is admin-only regardless of caller.
 
 Merging is the only thing that produces a group with more than one challenge.
 It lives in `queue/group-merge.ts` behind seven routes, all gated by the same
-grant as the judge roster (`assertCanManageEnterpriseJudging`: `queue:admin`,
+grant as the list of judges (`assertCanManageEnterpriseJudging`: `queue:admin`,
 `sponsors:manage`, or a rep of the enterprise):
 
 | Route | Does |
@@ -474,7 +472,7 @@ The merge itself, in one transaction:
    400 instead of a `23514`.
 3. **Locks affected queue entries, then refuses once judging has started** — a
    submitted `attempt_review` or a `completed` entry gives a 409. Merely being
-   called or presenting does not freeze configuration. Review submission and
+   called or presenting does not freeze configuration. Saving a sheet and
    manual completion take the same queue-group-then-entry lock order, so a
    structural edit cannot pass a stale check while the first evaluation is
    committing.
@@ -510,7 +508,8 @@ orphaned by a rename.
 Everything that reads a panel resolves through the group: `judging.ts`'s
 answer validation, `reviews.ts`'s overview and detail, `exports.ts`'s CSV
 columns, and `roomView`'s `challenge.judging_panel_criteria`, which is what
-the web judging panel renders. A judge therefore fills exactly one form per
+the web judging panel renders. `queue_groups.scoring` resolves the same way. A
+judge therefore fills exactly one form per
 called team, whichever of the group's challenges that team applied to.
 
 ## Naming
@@ -558,7 +557,7 @@ Room → **enterprise** pooling lives on `/queue/rooms` (admin-only, `queue:admi
 — a venue-planning decision, not a judging one. Room → **queue** linking
 (routing an enterprise's pooled rooms to its specific queues, including
 **unlinking** a room an enterprise would rather leave idle) stays queue-side,
-on a queue's own page (Judging queues → a queue → Rooms), reachable by both
+on a queue's own page (Queues → a queue → Rooms), reachable by both
 `queue:admin` and the enterprise's own reps.
 
 ## Presentation and preparation times
@@ -569,7 +568,8 @@ challenges, 8 and 2 minutes by default. `queue_group_timing()` holds that rule:
 `GET /api/queue/groups` (`presentationSeconds`, `preparationSeconds`), the room
 pace and the challenge all return its result, and the web only shows it. The
 queue page edits them for a queue with one challenge; for a shared queue it
-shows them and edits each challenge in its row.
+shows them and edits each challenge in its row. The judging desk and the challenge
+page show the same values and link to the queue.
 
 ## Queue generation and bulk work
 

@@ -23,8 +23,10 @@ export const ERROR_REASONS = {
   AVAILABILITY_BEFORE_WINDOW: "availability_before_window",
   /** 409: the scanned ticket was revoked. */
   TICKET_REVOKED: "ticket_revoked",
-  /** 409: a judge saves a text field without holding its editing lease. */
-  REVIEW_FIELD_LEASE_REQUIRED: "review_field_lease_required",
+  /** 409: another judge is the scorer of the room (H36). */
+  NOT_THE_SCORER: "not_the_scorer",
+  /** 409: the challenge only uses the queue, so there is no sheet to fill in (H44). */
+  JUDGED_WITHOUT_FORM: "judged_without_form",
   /** 409: a team member is busy in another judging room. */
   TEAM_MEMBER_BUSY: "team_member_busy",
   /** 409: the team is resting between rooms and nobody confirmed the call (H30, H37). */
@@ -158,6 +160,8 @@ export const ERROR_REASONS = {
   DUPLICATE_MERGE_NEEDS_STAFF: "duplicate_merge_needs_staff",
   /** 409: a removal needs one accepted application, or both with the same DNI (H13). */
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
+  /** 404: the unsubscribe link was not issued by hackOS (H51). */
+  UNSUBSCRIBE_LINK_INVALID: "unsubscribe_link_invalid",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
   /** 409: a shared queue has one waiting room capacity, edited on the queue (H46). */

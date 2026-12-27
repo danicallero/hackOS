@@ -10,17 +10,13 @@ export function useCanUseJudging(): boolean {
     judge: can(CAPABILITIES.JUDGE_PANEL),
     admin: can(CAPABILITIES.QUEUE_ADMIN),
     exportData: false,
-    isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
+    isSponsorRep: me?.isSponsorRep ?? false,
   }).canUse;
 }
 
 /** H44 */
 export function useCanUseJudgingDemo(): boolean {
-  const { canAny, me } = useSessionContext();
+  const { canAny } = useSessionContext();
   const canJudge = useCanUseJudging();
-  return (
-    canJudge ||
-    canAny(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE) ||
-    Boolean(me?.isSponsorRep)
-  );
+  return canJudge || canAny(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE);
 }

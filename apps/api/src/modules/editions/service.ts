@@ -1,4 +1,9 @@
-import type { EditionStatus, EditionSummary, MyEditionsResponse } from "@hackos/shared/editions";
+import type {
+  AdminEditionSummary,
+  EditionStatus,
+  EditionSummary,
+  MyEditionsResponse,
+} from "@hackos/shared/editions";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type pg from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
@@ -131,6 +136,42 @@ const COPIED_RULES = `timezone, tv_language, pass_field_labels, pass_field_visib
   helpdesk_event_access_only, project_draft_visibility, project_gallery_audience,
   project_max_team_size, project_github_required`;
 
+async function editionReferenceTables(db: Queryable): Promise<{ table: string; column: string }[]> {
+  const { rows } = await db.query<{ table_name: string; column_name: string }>(
+    `SELECT format('%I.%I', n.nspname, cls.relname) AS table_name,
+            quote_ident(a.attname) AS column_name
+       FROM pg_constraint c
+       JOIN pg_class cls ON cls.oid = c.conrelid
+       JOIN pg_namespace n ON n.oid = cls.relnamespace
+       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+      WHERE c.confrelid = 'public.editions'::regclass
+        AND c.contype = 'f'
+        AND c.confdeltype <> 'c'
+      ORDER BY 1`,
+  );
+  return rows.map((row) => ({ table: row.table_name, column: row.column_name }));
+}
+
+export async function listAdminEditions(db: Queryable = pool): Promise<AdminEditionSummary[]> {
+  const editions = await listEditions(db);
+  const refs = await editionReferenceTables(db);
+  const used = new Set<string>();
+  if (refs.length > 0 && editions.length > 0) {
+    const union = refs
+      .map(
+        (ref) =>
+          `SELECT DISTINCT ${ref.column} AS event_key FROM ${ref.table} WHERE ${ref.column} IS NOT NULL`,
+      )
+      .join(" UNION ");
+    const { rows } = await db.query<{ event_key: string }>(union);
+    for (const row of rows) used.add(row.event_key);
+  }
+  return editions.map((edition) => ({
+    ...edition,
+    deletable: !edition.isCurrent && !used.has(edition.eventKey),
+  }));
+}
+
 /** False when the key is taken. */
 async function insertDraftEdition(client: pg.PoolClient, input: EditionInput): Promise<boolean> {
   const { rowCount } = await client.query(
@@ -139,7 +180,54 @@ async function insertDraftEdition(client: pg.PoolClient, input: EditionInput): P
      ON CONFLICT (event_key) DO NOTHING`,
     [input.eventKey, input.name.trim(), input.startsAt ?? null, input.endsAt ?? null],
   );
-  return rowCount === 1;
+  if (rowCount !== 1) return false;
+  // Copy non-date operational rules from the current edition. Judging dates, Wallet overrides/artwork
+  // and sponsor FAQ start empty/default for the new edition.
+  await client.query(
+    `UPDATE queue_settings dst
+        SET handoff_buffer_minutes = src.handoff_buffer_minutes,
+            pre_call_notification_eta_minutes = src.pre_call_notification_eta_minutes,
+            called_too_long_threshold_minutes = src.called_too_long_threshold_minutes
+       FROM queue_settings src
+       JOIN editions cur ON cur.event_key = src.event_key AND cur.is_current
+      WHERE dst.event_key = $1`,
+    [input.eventKey],
+  );
+  await client.query(
+    `UPDATE certificate_settings dst
+        SET min_hours = src.min_hours,
+            min_review_hours = src.min_review_hours,
+            award_hours = src.award_hours,
+            issuer_name = src.issuer_name,
+            issuer_tax_id = src.issuer_tax_id
+       FROM certificate_settings src
+       JOIN editions cur ON cur.event_key = src.event_key AND cur.is_current
+      WHERE dst.event_key = $1`,
+    [input.eventKey],
+  );
+  await client.query(
+    `UPDATE live_activity_settings dst
+        SET max_concurrent = src.max_concurrent,
+            lead_minutes = src.lead_minutes,
+            deadline_lead_minutes = src.deadline_lead_minutes,
+            deadline_closing_minutes = src.deadline_closing_minutes,
+            accreditation_lead_minutes = src.accreditation_lead_minutes,
+            accreditation_tail_minutes = src.accreditation_tail_minutes
+       FROM live_activity_settings src
+       JOIN editions cur ON cur.event_key = src.event_key AND cur.is_current
+      WHERE dst.event_key = $1`,
+    [input.eventKey],
+  );
+  await client.query(
+    `UPDATE notification_automation_settings dst
+        SET schedule_reminders_enabled = src.schedule_reminders_enabled,
+            schedule_reminder_lead_minutes = src.schedule_reminder_lead_minutes
+       FROM notification_automation_settings src
+       JOIN editions cur ON cur.event_key = src.event_key AND cur.is_current
+      WHERE dst.event_key = $1`,
+    [input.eventKey],
+  );
+  return true;
 }
 
 export async function createEdition(actorId: number, input: EditionInput): Promise<EditionSummary> {
@@ -507,11 +595,6 @@ async function applyClosingEffects(
       WHERE qe.id = js.queue_entry_id AND qe.event_key = $1 AND js.ended_at IS NULL`,
     [eventKey],
   );
-  await client.query(
-    `DELETE FROM judging_field_leases l USING queue_entries qe
-      WHERE qe.id = l.queue_entry_id AND qe.event_key = $1`,
-    [eventKey],
-  );
   const { requests, recipients } = await cancelOpenHelpRequests(client, eventKey);
   // H62/H67
   const helpWindowsClosed = await endWindowsAndDropFuture(
@@ -572,6 +655,54 @@ export async function reopenEdition(actorId: number, eventKey: string): Promise<
   });
   if (result.changed) await announce(result.edition);
   return result.edition;
+}
+
+/** Deletes a non-current edition that has no data in any edition-scoped table (#2079, H53). */
+export async function deleteEdition(
+  actorId: number,
+  eventKey: string,
+): Promise<{ deleted: true; eventKey: string }> {
+  const deleted = await withTransaction(async (client) => {
+    await lockEventSettings(client);
+    const target = await lockEdition(client, eventKey);
+    if (target.is_current) {
+      throw new ConflictError("The current edition cannot be deleted", { edition: eventKey });
+    }
+    const refs = await editionReferenceTables(client);
+    if (refs.length > 0) {
+      const union = refs
+        .map(
+          (ref) =>
+            `SELECT '${ref.table}' AS table_name WHERE EXISTS (SELECT 1 FROM ${ref.table} WHERE ${ref.column} = $1)`,
+        )
+        .join(" UNION ALL ");
+      const { rows } = await client.query<{ table_name: string }>(union, [eventKey]);
+      if (rows.length > 0) {
+        throw new ConflictError("Only unused editions can be deleted", {
+          edition: eventKey,
+          tables: rows.map((row) => row.table_name),
+        });
+      }
+    }
+    try {
+      await client.query("DELETE FROM editions WHERE event_key = $1", [eventKey]);
+    } catch (err) {
+      if ((err as { code?: string })?.code === "23503") {
+        throw new ConflictError("Only unused editions can be deleted", { edition: eventKey });
+      }
+      throw err;
+    }
+    await audit(client, {
+      actorId,
+      entityType: "edition",
+      entityId: eventKey,
+      action: "deleted",
+      before: toSummary(target),
+    });
+    return toSummary(target);
+  });
+  await announce(deleted);
+  return { deleted: true, eventKey };
 }
 
 /**

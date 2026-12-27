@@ -14,7 +14,9 @@ jest.mock("react-native-screens/experimental", () => ({
     return children;
   },
 }));
-jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
+jest.mock("@/theme/colors", () => ({
+  colors: new Proxy({}, { get: (_, name) => (name === "primaryAction" ? "#0057b8" : "#171717") }),
+}));
 jest.mock("@/lib/server-events", () => ({ subscribeToServerEvent: () => () => {} }));
 const mockTint: string | null = null;
 jest.mock("@/lib/image-tint", () => ({
@@ -762,7 +764,7 @@ it.each([
   );
   const withdraw = await screen.findByRole("button", { name: "projectWithdraw" });
   const surface = within(withdraw).getByTestId("tile-surface");
-  expect(surface).not.toHaveStyle({ backgroundColor: "#171717" });
+  expect(surface).not.toHaveStyle({ backgroundColor: "#0057b8" });
 });
 
 const settle = (overrides: Record<string, unknown>) =>

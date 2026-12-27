@@ -61,8 +61,7 @@ describe("Winner publication H60", () => {
     const rep = await createUser();
     await pool.query(
       `INSERT INTO sponsors (enterprise_id, user_id)
-       SELECT s.enterprise_id, $1 FROM challenges c JOIN sponsors s ON s.id = c.author
-        WHERE c.id = $2`,
+       SELECT enterprise_id, $1 FROM challenges WHERE id = $2`,
       [rep, challengeId],
     );
     const base = `/api/challenges/${challengeId}/winners`;

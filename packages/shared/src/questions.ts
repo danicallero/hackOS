@@ -42,24 +42,30 @@ const baseShape = {
   required: z.boolean().default(false),
 };
 
+/** H44: its part of the total. Only the proportion between weights matters. */
+const weight = z.number().positive().max(1000).optional();
+
 export const questionSchema = z.discriminatedUnion("kind", [
   z.object({
     ...baseShape,
     kind: z.literal("scale"),
     min: z.number().int().default(0),
     max: z.number().int().default(10),
+    weight,
   }),
   z.object({
     ...baseShape,
     kind: z.literal("integer"),
     min: z.number().int().optional(),
     max: z.number().int().optional(),
+    weight,
   }),
   z.object({
     ...baseShape,
     kind: z.literal("float"),
     min: z.number().optional(),
     max: z.number().optional(),
+    weight,
   }),
   z.object({ ...baseShape, kind: z.literal("boolean") }),
   z.object({
@@ -106,6 +112,17 @@ export const questionnaireSchema = z.array(questionSchema).superRefine((question
         code: "custom",
         message: "max must be greater than min",
         path: [i, "max"],
+      });
+    }
+    if (
+      (q.kind === "integer" || q.kind === "float") &&
+      q.weight !== undefined &&
+      (q.min === undefined || q.max === undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "a weighted question needs a minimum and a maximum",
+        path: [i, "weight"],
       });
     }
   });
@@ -208,4 +225,24 @@ export function validateAnswers(
     }
   }
   return errors;
+}
+
+/** H44: weights may change once teams are evaluated; nothing else of the form may. */
+export function onlyWeightsDiffer(before: unknown, after: unknown): boolean {
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  // A form saved before a setting existed lacks the default its next save adds.
+  const withDefaults = (question: unknown) => questionSchema.safeParse(question).data ?? question;
+  const bare = (questions: unknown[]) =>
+    JSON.stringify(
+      questions.map((question) =>
+        Object.entries({ ...(withDefaults(question) as Question), weight: undefined }).sort(
+          ([a], [b]) => a.localeCompare(b),
+        ),
+      ),
+      (_key, value) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+          : value,
+    );
+  return bare(before) === bare(after);
 }

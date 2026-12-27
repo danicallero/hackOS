@@ -5,6 +5,7 @@ import { GENERIC_LOST_ART, type MascotArtKind } from "@hackos/shared/mascot-art"
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { boil } from "@/components/common/boiling-line";
 import { EMPTY_ICONS } from "@/components/common/empty-icons";
+import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
@@ -197,7 +198,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
 export const EMPTY_ART_KINDS = [...Object.keys(ART), "lost"] as EmptyArtKind[];
 
 /** Wider than the canvas: a filter cuts off whatever a drawing overhangs beyond its region. */
-const FILTER_REGION = { x: -20, y: -20, width: 160, height: 130 };
+const FILTER_REGION = { x: -30, y: -30, width: 180, height: 150 };
 
 /** How many drawings a kind takes turns with. */
 export const emptyArtVariants = (kind: EmptyArtKind) => MASCOT[kind]?.length ?? 1;
@@ -214,10 +215,12 @@ export function Sketch({
 }) {
   const id = `empty-art${useId().replace(/\W/g, "-")}`;
   const svg = useRef<SVGSVGElement>(null);
+  const motion = useDrawingMotion();
   useEffect(() => (svg.current ? boil(svg.current) : undefined), []);
   return (
     <svg
       ref={svg}
+      {...motion}
       viewBox={viewBox}
       overflow="visible"
       aria-hidden="true"

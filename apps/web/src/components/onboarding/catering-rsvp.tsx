@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Markdown } from "@/components/common/markdown";
@@ -260,13 +260,11 @@ function RsvpRow({
             {t("rsvpReadDescription")}
             <span className="sr-only">: {item.name}</span>
           </DisclosureButton>
-          {described && (
-            <div id={descriptionId}>
-              <Markdown className="text-muted-foreground max-w-prose text-sm">
-                {item.description}
-              </Markdown>
-            </div>
-          )}
+          <DisclosureRegion id={descriptionId} open={described}>
+            <Markdown className="text-muted-foreground max-w-prose text-sm">
+              {item.description}
+            </Markdown>
+          </DisclosureRegion>
         </>
       )}
       <div

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import {
   DrawnHeaderActions,
   type HeaderFilter,
@@ -145,61 +146,65 @@ export function HelpRequestPage({
   const refreshControl = usePullRefresh(refresh, undefined, top);
   return (
     <RequestPageContext.Provider value={page}>
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <HelpBackdrop tone={tone} />
-        <ScrollEdge active={page.scrolled}>
-          <ScrollView
-            style={{ flex: 1, ...bleed.scroll }}
-            contentInsetAdjustmentBehavior="never"
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            refreshControl={refreshControl}
-            contentContainerStyle={bleed.content}
-            onScroll={(event) => page.onOffset(event.nativeEvent.contentOffset.y)}
-            scrollEventThrottle={16}
-          >
-            {/* The wash belongs to the whole page; only the content is bounded. */}
-            <HelpHero tone={tone} />
-            <View
-              style={{
-                ...layout.content,
-                gap: space.xxl,
-                paddingBottom: bottom + space.xxxl,
-                paddingTop: top,
-              }}
-            >
-              <HelpInk tinted>{children}</HelpInk>
-            </View>
-          </ScrollView>
-        </ScrollEdge>
-        <PageBarTitle
-          page={page}
-          title={title}
-          subtitle={subtitle}
-          end={barEnd}
-          besideBarItems={besideBarItems}
-          padded
-          backdrop={<HelpBackdrop tone={tone} />}
-          hero={<HelpMesh tone={tone} />}
-        />
-        <Stack.Screen
-          options={{
-            ...transparentDetailHeaderOptions,
-            title,
-            // Android draws its glass back circle as `headerLeft` instead (H55).
-            headerBackVisible: Platform.OS === "ios",
-            scrollEdgeEffects: { top: "soft" },
-            ...(trailing
-              ? {
-                  headerRight: () => (
-                    <DrawnHeaderActions actions={[{ id: "trailing", control: trailing }]} />
-                  ),
-                }
-              : null),
-          }}
-        />
-        <EntryBackToolbar fallback={HELP_DESK} />
-      </View>
+      <GlassBackdrop>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <GlassBackdropContent>
+            <HelpBackdrop tone={tone} />
+            <ScrollEdge active={page.scrolled}>
+              <ScrollView
+                style={{ flex: 1, ...bleed.scroll }}
+                contentInsetAdjustmentBehavior="never"
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+                refreshControl={refreshControl}
+                contentContainerStyle={bleed.content}
+                onScroll={(event) => page.onOffset(event.nativeEvent.contentOffset.y)}
+                scrollEventThrottle={16}
+              >
+                {/* The wash belongs to the whole page; only the content is bounded. */}
+                <HelpHero tone={tone} />
+                <View
+                  style={{
+                    ...layout.content,
+                    gap: space.xxl,
+                    paddingBottom: bottom + space.xxxl,
+                    paddingTop: top,
+                  }}
+                >
+                  <HelpInk tinted>{children}</HelpInk>
+                </View>
+              </ScrollView>
+            </ScrollEdge>
+          </GlassBackdropContent>
+          <PageBarTitle
+            page={page}
+            title={title}
+            subtitle={subtitle}
+            end={barEnd}
+            besideBarItems={besideBarItems}
+            padded
+            backdrop={<HelpBackdrop tone={tone} />}
+            hero={<HelpMesh tone={tone} />}
+          />
+          <Stack.Screen
+            options={{
+              ...transparentDetailHeaderOptions,
+              title,
+              // Android draws its glass back circle as `headerLeft` instead (H55).
+              headerBackVisible: Platform.OS === "ios",
+              scrollEdgeEffects: { top: "soft" },
+              ...(trailing
+                ? {
+                    headerRight: () => (
+                      <DrawnHeaderActions actions={[{ id: "trailing", control: trailing }]} />
+                    ),
+                  }
+                : null),
+            }}
+          />
+          <EntryBackToolbar fallback={HELP_DESK} />
+        </View>
+      </GlassBackdrop>
     </RequestPageContext.Provider>
   );
 }

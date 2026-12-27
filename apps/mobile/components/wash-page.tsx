@@ -19,7 +19,7 @@ import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { ACTION_HEIGHT } from "@/components/native-ui";
-import { useBackMenuTitle } from "@/components/navigation";
+import { useBackMenuTitle, useWashStackBack } from "@/components/navigation";
 import { PageTitle } from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed, useScrollBleed } from "@/components/side-bleed";
@@ -63,6 +63,7 @@ export function WashPage({
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
+  useWashStackBack();
   // The page stays mounted under the one opened from it, which has a clock of its own color.
   const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);

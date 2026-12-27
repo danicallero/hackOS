@@ -32,7 +32,7 @@ export async function topUpRoom(roomId: number): Promise<void> {
   const { rows } = await pool.query(
     `SELECT 1
        FROM rooms rm
-       JOIN queue_settings qs ON qs.id = 1
+       JOIN queue_settings qs ON qs.event_key = rm.event_key
       WHERE rm.id = $1
         AND rm.is_paused = false
         AND (qs.schedule_start_at IS NULL OR qs.schedule_start_at <= now())
@@ -86,7 +86,7 @@ async function callWaitingTeams(): Promise<void> {
   const { rows: rooms } = await pool.query(
     `SELECT rm.id
        FROM rooms rm
-       JOIN queue_settings qs ON qs.id = 1
+       JOIN queue_settings qs ON qs.event_key = rm.event_key
        LEFT JOIN queue_groups qg ON qg.id = rm.queue_group_id
       WHERE rm.is_paused = false
         AND rm.event_key = current_edition()
@@ -135,7 +135,7 @@ async function openWindowPreCallThreshold(client: PoolClient): Promise<number | 
     `SELECT pre_call_notification_eta_minutes,
             (schedule_start_at IS NULL OR schedule_start_at <= now())
             AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
-       FROM queue_settings WHERE id = 1 FOR SHARE`,
+       FROM queue_settings WHERE event_key = current_edition() FOR SHARE`,
   );
   const settings = rows[0] as
     | { pre_call_notification_eta_minutes: number; window_open: boolean }
@@ -276,7 +276,7 @@ async function emitPreCallWarnings(): Promise<void> {
       `SELECT pre_call_notification_eta_minutes,
               (schedule_start_at IS NULL OR schedule_start_at <= now())
               AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
-         FROM queue_settings WHERE id = 1`,
+         FROM queue_settings WHERE event_key = current_edition()`,
     )
   ).rows[0];
   if (!settings?.window_open || (await readPlaces(pool)).hidden) return;

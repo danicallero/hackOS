@@ -209,14 +209,6 @@ export async function setStandTagLabel(
       `UPDATE sponsor_stand_tags SET label = $2 WHERE id = $1 RETURNING ${TAG_COLUMNS}`,
       [tagId, label],
     );
-    await audit(db, {
-      actorId,
-      entityType: "enterprise",
-      entityId: enterpriseId,
-      action: "stand_tag.labelled",
-      before: { tagId, label: before.label },
-      after: { tagId, label },
-    });
     return { tag: toTag(updated[0]), changed: true };
   });
 }
@@ -288,8 +280,7 @@ export async function visibleSponsorCards(
             COALESCE((
               SELECT jsonb_agg(jsonb_build_object('id', c.id, 'name', c.title) ORDER BY c.title, c.id)
                 FROM challenges c
-                JOIN sponsors s ON s.id = c.author
-               WHERE s.enterprise_id = e.id
+               WHERE c.enterprise_id = e.id
                  AND c.visibility = 'visible'
                  AND c.is_test_account = false
             ), '[]'::jsonb) AS challenges

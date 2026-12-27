@@ -22,13 +22,13 @@ async function ownedChallenge(ownerUserId: number, title: string): Promise<numbe
   const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
   ]);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerUserId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    ownerUserId,
+  ]);
   const challenge = await pool.query(
-    `INSERT INTO challenges (author, title, judging_panel_criteria) VALUES ($1, $2, $3::jsonb) RETURNING id`,
-    [sponsor.rows[0].id, title, JSON.stringify(SCALE)],
+    `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria) VALUES ($1, $2, $3::jsonb) RETURNING id`,
+    [enterprise.rows[0].id, title, JSON.stringify(SCALE)],
   );
   return challenge.rows[0].id;
 }

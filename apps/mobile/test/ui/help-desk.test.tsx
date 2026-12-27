@@ -524,6 +524,23 @@ it("submits a request with no topic as unspecified (H64/H65)", async () => {
   });
 });
 
+it("retries with the text written after the failure (H64, #2120)", async () => {
+  mockMutate.mockReset().mockRejectedValueOnce(new ApiError("down", 503));
+  await render(<NewHelpRequestScreen />);
+  await fireEvent.changeText(screen.getByLabelText("What do you need?"), "Need help");
+  await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 5");
+  await fireEvent.press(screen.getByLabelText("Send request"));
+  await waitFor(() => expect(currentError()?.onRetry).toBeDefined());
+  await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 9");
+
+  mockMutate.mockResolvedValueOnce({ ...mockRequest, id: 42 });
+  await act(async () => currentError()?.onRetry?.());
+  expect(mockMutate).toHaveBeenLastCalledWith(
+    "/api/helpdesk/requests",
+    expect.objectContaining({ location: "Desk 9" }),
+  );
+});
+
 it("blocks sending while the help desk is closed and says so (H64)", async () => {
   mockOverrides["/api/helpdesk/schedule"] = {
     data: { open: false, nextChangeAt: null, windows: [], configured: true },

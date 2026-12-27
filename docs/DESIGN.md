@@ -215,8 +215,7 @@ Every UI change, web or mobile:
 The system never does these. Treat a diff that introduces one as a bug:
 
 1. No role-based UI. `me.role` is display-only; gating is always by
-   capability or association fact (`queue:status`, `isEnterpriseJudge`,
-   `isSponsorRep`).
+   capability or association fact (`queue:status`, `isSponsorRep`).
 2. No hardcoded colors (hex/oklch) or off-token spacing in components.
 3. No hardcoded user-facing strings — everything through the i18n dictionary,
    all three locales at once.

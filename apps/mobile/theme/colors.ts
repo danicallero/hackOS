@@ -105,10 +105,15 @@ const SPECS = {
     ios: () => Color.ios.separator,
     android: () => schemeHex("#c6c6c8", "#38383a"),
   },
+  /** Cards on a page with a wash let its colour through. (H55) */
+  washCard: {
+    ios: () => iosDynamic("rgba(255, 255, 255, 0.78)", "rgba(255, 255, 255, 0.11)"),
+    android: () => schemeHex("rgba(255, 255, 255, 0.78)", "rgba(255, 255, 255, 0.11)"),
+  },
   /** Card over a tinted page: near-white in light so text keeps its contrast, a faint lift in dark. */
   glassCard: {
     ios: () => iosDynamic("rgba(255, 255, 255, 0.74)", "rgba(255, 255, 255, 0.13)"),
-    android: () => schemeHex("#ffffff", "#1c1c1e"),
+    android: () => schemeHex("rgba(255, 255, 255, 0.74)", "rgba(255, 255, 255, 0.13)"),
   },
   /** White ink and a faint card for a form on a dark painted backdrop, in either appearance. */
   onBackdrop: { ios: () => "#ffffff", android: () => "#ffffff" },
@@ -288,6 +293,16 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   shadow: string;
   glassLightSurface: string;
   glassDarkSurface: string;
+  /** Over a live blur on Android: thick enough for a label on any page behind it. */
+  glassLightVeil: string;
+  glassDarkVeil: string;
+  glassLightThickVeil: string;
+  glassDarkThickVeil: string;
+  glassLightSheen: string;
+  glassDarkSheen: string;
+  glassLightRim: string;
+  glassDarkRim: string;
+  glassShadow: string;
 };
 
 const androidCache = new Map<string, ColorValue>();
@@ -328,6 +343,15 @@ function buildPalette(): Palette {
     shadow: "#000000",
     glassLightSurface,
     glassDarkSurface,
+    glassLightVeil: "rgba(255, 255, 255, 0.4)",
+    glassDarkVeil: "rgba(30, 30, 32, 0.6)",
+    glassLightThickVeil: "rgba(250, 250, 252, 0.72)",
+    glassDarkThickVeil: "rgba(38, 38, 40, 0.78)",
+    glassLightRim: "rgba(255, 255, 255, 0.8)",
+    glassDarkRim: "rgba(255, 255, 255, 0.16)",
+    glassShadow: "0 0 1px rgba(0, 0, 0, 0.18), 0 4px 16px rgba(0, 0, 0, 0.12)",
+    glassLightSheen: "linear-gradient(to bottom, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0))",
+    glassDarkSheen: "linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0))",
   } as Palette;
 
   for (const [name, spec] of Object.entries(SPECS) as [keyof typeof SPECS, ColorSpec][]) {

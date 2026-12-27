@@ -73,13 +73,14 @@
                   },
                   "react-native": {
                     "importNames": [
+                      "Modal",
                       "Pressable",
                       "TouchableOpacity",
                       "TouchableHighlight",
                       "TouchableNativeFeedback",
                       "TouchableWithoutFeedback"
                     ],
-                    "message": "Every control reacts to touch the same way (H55): use PressableFeedback from @/components/pressable-feedback. A tap on something that is not a control (a sheet's scrim, a full-screen moment) is TapSurface, from the same file."
+                    "message": "A Modal is WindowModal from @/components/window-modal: a bare one keeps the glass of the page below and can crash Android's renderer. Every control reacts to touch the same way (H55): use PressableFeedback from @/components/pressable-feedback. A tap on something that is not a control (a sheet's scrim, a full-screen moment) is TapSurface, from the same file."
                   }
                 }
               }
@@ -125,13 +126,14 @@
                   },
                   "react-native": {
                     "importNames": [
+                      "Modal",
                       "Pressable",
                       "TouchableOpacity",
                       "TouchableHighlight",
                       "TouchableNativeFeedback",
                       "TouchableWithoutFeedback"
                     ],
-                    "message": "Every control reacts to touch the same way (H55): use PressableFeedback from @/components/pressable-feedback. A tap on something that is not a control (a sheet's scrim, a full-screen moment) is TapSurface, from the same file."
+                    "message": "A Modal is WindowModal from @/components/window-modal: a bare one keeps the glass of the page below and can crash Android's renderer. Every control reacts to touch the same way (H55): use PressableFeedback from @/components/pressable-feedback. A tap on something that is not a control (a sheet's scrim, a full-screen moment) is TapSurface, from the same file."
                   }
                 }
               }

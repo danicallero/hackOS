@@ -10,6 +10,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyRecordHeader } from "@/components/sponsors/company-record-header";
 import { IconButton } from "@/components/ui/icon-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { isScheduled, textForDisplay, visibilityTone } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
@@ -23,8 +24,6 @@ export function EnterpriseHeader({
   enterprise,
   canManage,
   onEdit,
-  about,
-  properties,
   headingLevel = 1,
   backHref,
   backLabel,
@@ -33,9 +32,6 @@ export function EnterpriseHeader({
   enterprise: Enterprise;
   canManage: boolean;
   onEdit: (kind: EnterpriseDialogKind) => void;
-  about?: React.ReactNode;
-  /** Beside the name, and below it on a phone. */
-  properties?: React.ReactNode;
   headingLevel?: 1 | 2;
   backHref?: string;
   backLabel?: string;
@@ -53,29 +49,27 @@ export function EnterpriseHeader({
     </StatusBadge>
   );
   return (
-    <div className="grid items-start gap-x-(--column-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <CompanyRecordHeader
-        company={{
-          name: enterprise.name,
-          logoUrl: enterprise.logo_url,
-          logoNegativeUrl: enterprise.logo_negative_url,
-          website: enterprise.website,
-        }}
-        context={
-          backHref ? (
-            <BackLink href={backHref} label={backLabel ?? t("enterprises")} useOrigin={!embedded} />
-          ) : !embedded && ownCompanyId !== enterprise.id ? (
-            <BackLink href="/enterprises" label={t("enterprises")} />
-          ) : undefined
-        }
-        about={about}
-        headingLevel={headingLevel}
-        logo={
+    <CompanyRecordHeader
+      company={{
+        name: enterprise.name,
+        logoUrl: enterprise.logo_url,
+        logoNegativeUrl: enterprise.logo_negative_url,
+        website: enterprise.website,
+      }}
+      context={
+        backHref ? (
+          <BackLink href={backHref} label={backLabel ?? t("enterprises")} useOrigin={!embedded} />
+        ) : !embedded && ownCompanyId !== enterprise.id ? (
+          <BackLink href="/enterprises" label={t("enterprises")} />
+        ) : undefined
+      }
+      headingLevel={headingLevel}
+      logo={
+        <HoverHint text={t("uploadLogo")}>
           <PlainButton
             type="button"
             onClick={() => onEdit("logo")}
             aria-label={`${t("uploadLogo")}: ${initials(enterprise.name)}`}
-            title={t("uploadLogo")}
             className="button-interaction group relative block rounded-surface"
           >
             <CompanyMark
@@ -88,11 +82,10 @@ export function EnterpriseHeader({
               <CameraIcon aria-hidden="true" className="size-3" />
             </span>
           </PlainButton>
-        }
-        state={canManage && state}
-      />
-      {properties && <div className="min-w-0 max-lg:mt-4">{properties}</div>}
-    </div>
+        </HoverHint>
+      }
+      state={canManage && state}
+    />
   );
 }
 

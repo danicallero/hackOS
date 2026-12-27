@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
-  addChallengeJudge,
   assignQueueGroupToRoom,
   createEnterpriseChallenges,
   createRepoWithTeam,
@@ -172,8 +171,7 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
     await editRoom(roomIds[0]!, 5);
     await editRoom(roomIds[1]!, 6);
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title)
-       SELECT id, 'Other' FROM sponsors WHERE enterprise_id = $1 RETURNING id`,
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Other') RETURNING id`,
       [enterpriseId],
     );
     const otherQueueId = await queueGroupOf(rows[0].id);
@@ -356,16 +354,12 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
   });
 
   it("refuses who can only judge or operate the room", async () => {
-    const { queueId, challengeId, roomIds } = await seedQueue(2);
-    const judge = await createUser();
-    await addChallengeJudge(challengeId, judge);
-    const view = await request("GET", `/api/queue/rooms/${roomIds[0]}/view`, undefined, judge);
-    expect(view.statusCode).toBe(200);
+    const { queueId, roomIds } = await seedQueue(2);
     const staff = await createUserWithCapabilities([
       CAPABILITIES.JUDGE_PANEL,
       CAPABILITIES.QUEUE_OPERATE,
     ]);
-    for (const userId of [judge, staff, await createUser()]) {
+    for (const userId of [staff, await createUser()]) {
       expect((await editRoom(roomIds[0]!, 5, userId)).statusCode).toBe(403);
       expect((await editQueue(queueId, 5, userId)).statusCode).toBe(403);
     }

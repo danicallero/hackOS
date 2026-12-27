@@ -244,7 +244,6 @@ describe("enterprise-backed lookups (bugs 5 and 6)", () => {
       "../../src/modules/directory/service.js"
     );
     const sponsorUser = await createUser();
-    const judgeUser = await createUser();
     const mk = async (key: string | null) =>
       (
         await pool.query(
@@ -258,32 +257,20 @@ describe("enterprise-backed lookups (bugs 5 and 6)", () => {
       past,
       sponsorUser,
     ]);
-    await pool.query("INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)", [
-      past,
-      judgeUser,
-    ]);
     expect(await computeMembershipFlags(pool, sponsorUser)).toEqual({
-      isEnterpriseJudge: false,
       isSponsorRep: false,
       soleSponsorEnterpriseId: null,
     });
-    expect((await computeMembershipFlags(pool, judgeUser)).isEnterpriseJudge).toBe(false);
 
     const now = await mk(null);
     await pool.query("INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)", [
       now,
       sponsorUser,
     ]);
-    await pool.query("INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)", [
-      now,
-      judgeUser,
-    ]);
     expect(await computeMembershipFlags(pool, sponsorUser)).toEqual({
-      isEnterpriseJudge: true,
       isSponsorRep: true,
       soleSponsorEnterpriseId: now,
     });
-    expect((await computeMembershipFlags(pool, judgeUser)).isEnterpriseJudge).toBe(true);
 
     const rep = await createUser();
     await grantAttendeeRole(rep, "participant");

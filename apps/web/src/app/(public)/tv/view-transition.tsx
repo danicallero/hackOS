@@ -1,9 +1,8 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { motionMs } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-
-const LEAVE_MS = 700;
 
 /** Reduced motion swaps instantly. */
 export function ViewTransition({
@@ -27,7 +26,7 @@ export function ViewTransition({
   const leavingKey = leaving?.key;
   useEffect(() => {
     if (leavingKey === undefined) return;
-    const timer = window.setTimeout(() => setLeaving(null), LEAVE_MS);
+    const timer = window.setTimeout(() => setLeaving(null), motionMs("--tv-motion-enter"));
     return () => window.clearTimeout(timer);
   }, [leavingKey]);
   const layers = [
@@ -43,10 +42,10 @@ export function ViewTransition({
           aria-hidden={layer.out || undefined}
           inert={layer.out}
           className={cn(
-            "tv-stagger flex flex-col",
+            "flex flex-col",
             layer.out
-              ? "pointer-events-none absolute inset-0 motion-safe:animate-[tv-view-out_700ms_var(--tv-ease-in-out)_both]"
-              : "min-h-0 flex-1 motion-safe:animate-[tv-view-slide_800ms_var(--tv-ease-out)_both]",
+              ? "pointer-events-none absolute inset-0 motion-safe:animate-[tv-view-out_var(--tv-motion-enter)_var(--tv-ease-in-out)_both]"
+              : "min-h-0 flex-1 motion-safe:animate-[tv-view-slide_var(--tv-motion-move)_var(--tv-ease-out)_both]",
           )}
         >
           {layer.node}

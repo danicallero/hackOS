@@ -5,6 +5,7 @@ import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
@@ -141,23 +142,7 @@ export function RoleEditor({
     }
   }
 
-  // Split by the saved state, not the pending one, so a row never moves under the pointer.
-  const groups = useMemo(() => {
-    const allowed = new Set(
-      role.capabilities.filter((c) => c.state === "allow").map((c) => c.capability),
-    );
-    const matching = filterCapabilityGroups(capQuery, t);
-    return [
-      {
-        label: "capabilitiesAllowedByRole" as const,
-        capabilities: matching.flatMap((g) => g.capabilities.filter((cap) => allowed.has(cap))),
-      },
-      ...matching.map((g) => ({
-        label: g.label,
-        capabilities: g.capabilities.filter((cap) => !allowed.has(cap)),
-      })),
-    ].filter((g) => g.capabilities.length > 0);
-  }, [capQuery, role, t]);
+  const groups = useMemo(() => filterCapabilityGroups(capQuery, t), [capQuery, t]);
 
   const lowerRoles = useMemo(
     () =>
@@ -343,6 +328,7 @@ export function RoleEditor({
 
   return (
     <RecordLayout
+      beside="toolbar"
       header={
         <PageHeader
           context={<BackLink href="/permissions" label={t("rolesTitle")} />}
@@ -384,7 +370,7 @@ export function RoleEditor({
         />
       }
       aside={
-        <PropertyList title={t("propertiesTitle")} heading>
+        <PropertyList title={t("propertiesTitle")}>
           <TextProperty
             label={t("name")}
             value={role.name}
@@ -413,6 +399,7 @@ export function RoleEditor({
       {tab === "capabilities" && capabilitiesSection}
       {tab === "members" && membersSection}
       {tab === "grantRules" && grantRulesSection}
+      <AuditHistory kind="role" id={role.id} />
       {deleteModal}
       {resetModal}
     </RecordLayout>
@@ -438,7 +425,7 @@ function CapabilityGroup({
   onChange,
 }: {
   label: string;
-  capabilities: string[];
+  capabilities: readonly string[];
   caps: CapabilityStateMap;
   inheritedFrom?: (cap: string) => string | undefined;
   disabled: boolean;

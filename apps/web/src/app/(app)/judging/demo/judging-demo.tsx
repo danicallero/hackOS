@@ -10,7 +10,7 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
-import { useSidebar } from "@/components/ui/sidebar";
+import { HoverHint } from "@/components/ui/tooltip";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -55,8 +55,6 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
     enabled: canUse,
   });
   const [run, setRun] = useState(0);
-  const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
-  const initialSidebar = useRef(sidebarOpen);
 
   if (!canUse) return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
   if (form.error)
@@ -94,11 +92,7 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
       definition={form.data}
       judgingForm={judgingForm}
       fromBuilder={fromBuilder}
-      onReset={() => {
-        // View project collapses the sidebar; a new run starts without it.
-        setSidebarOpen(initialSidebar.current);
-        setRun((current) => current + 1);
-      }}
+      onReset={() => setRun((current) => current + 1)}
     >
       {children}
     </JudgingDemoRun>
@@ -182,12 +176,14 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap"
     >
-      <span role="note" title={t("judgingDemoNotice")}>
-        <StatusBadge tone="info">
-          {t("judgingDemoBadge")}
-          <span className="sr-only">: {t("judgingDemoNotice")}</span>
-        </StatusBadge>
-      </span>
+      <HoverHint text={t("judgingDemoNotice")}>
+        <span role="note">
+          <StatusBadge tone="info">
+            {t("judgingDemoBadge")}
+            <span className="sr-only">: {t("judgingDemoNotice")}</span>
+          </StatusBadge>
+        </span>
+      </HoverHint>
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
         type="button"

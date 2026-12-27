@@ -7,13 +7,13 @@ The runtime has **643 non-HEAD application route rows** plus the single Better A
 | Policy kind | Rows |
 | --- | ---: |
 | public | 33 |
-| token | 16 |
+| token | 20 |
 | authenticated | 118 |
-| capability | 354 |
-| contextual | 122 |
+| capability | 356 |
+| contextual | 116 |
 | **total** | **643** |
 
-Public/token snapshot: public rows are health, telemetry, public content/announcement/TV/invalidation only; token rows are invite and reusable account-link lookup/acceptance, confirmation, duplicate-application merge links, verification resend, scoped wallet access, and Apple PassKit protocol flows, and the GitHub App webhook signature. The sole exemption is Better Auth's generated `/api/auth/*` catch-all.
+Public/token snapshot: public rows are health, telemetry, public content/announcement/TV/invalidation only; token rows are invite and reusable account-link lookup/acceptance, confirmation, duplicate-application merge links, promotional unsubscribe links, verification resend, scoped wallet access, and Apple PassKit protocol flows, and the GitHub App webhook signature. The sole exemption is Better Auth's generated `/api/auth/*` catch-all.
 
 | Method | Path | Policy |
 | --- | --- | --- |
@@ -132,6 +132,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/directory/:userId/cv` | contextual:directory-person-access (params.userId) |
 | GET | `/api/editions` | capability:event:manage |
 | POST | `/api/editions` | capability:event:manage + email-verification:caller + edition:global |
+| DELETE | `/api/editions/:eventKey` | capability:event:manage + email-verification:caller + edition:global |
 | PATCH | `/api/editions/:eventKey` | capability:event:manage + email-verification:caller + edition:global |
 | POST | `/api/editions/:eventKey/activate` | capability:event:manage + email-verification:caller + edition:global |
 | POST | `/api/editions/:eventKey/close` | capability:event:manage + email-verification:caller + edition:global |
@@ -152,10 +153,8 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | DELETE | `/api/enterprises/:id/activities/:activityId` | contextual:enterprise-access (params.id) + email-verification:caller |
 | PATCH | `/api/enterprises/:id/activities/:activityId` | contextual:enterprise-access (params.id) + email-verification:caller |
 | GET | `/api/enterprises/:id/assignable-rooms` | contextual:enterprise-judge-manage (params.id) |
-| GET | `/api/enterprises/:id/judge-candidates` | contextual:enterprise-judge-manage (params.id) |
+| GET | `/api/enterprises/:id/judge-candidates` | capability:sponsors:manage |
 | GET | `/api/enterprises/:id/judges` | contextual:enterprise-judge-manage (params.id) |
-| POST | `/api/enterprises/:id/judges` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
-| DELETE | `/api/enterprises/:id/judges/:userId` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
 | POST | `/api/enterprises/:id/logo` | contextual:enterprise-access (params.id) + email-verification:caller |
 | GET | `/api/enterprises/:id/members` | contextual:enterprise-access (params.id) |
 | POST | `/api/enterprises/:id/members` | capability:sponsors:manage + email-verification:caller |
@@ -442,10 +441,6 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/queue/entries/:entryId/resume-timer` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
 | GET | `/api/queue/entries/:entryId/review` | contextual:queue-entry-judge (params.entryId) |
 | PATCH | `/api/queue/entries/:entryId/review` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
-| DELETE | `/api/queue/entries/:entryId/review/leases` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
-| GET | `/api/queue/entries/:entryId/review/leases` | contextual:queue-entry-judge (params.entryId) |
-| PUT | `/api/queue/entries/:entryId/review/leases` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
-| GET | `/api/queue/entries/:entryId/review/versions` | contextual:queue-entry-judge (params.entryId) |
 | POST | `/api/queue/entries/:entryId/send-back` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
 | DELETE | `/api/queue/entries/:entryId/session` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
 | POST | `/api/queue/entries/:entryId/session` | contextual:queue-entry-judge (params.entryId) + email-verification:caller |
@@ -483,6 +478,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/queue/rooms/:roomId/pace` | contextual:room-read (params.roomId) |
 | POST | `/api/queue/rooms/:roomId/pause` | contextual:room-operate (params.roomId) + email-verification:caller |
 | POST | `/api/queue/rooms/:roomId/resume` | contextual:room-operate (params.roomId) + email-verification:caller |
+| POST | `/api/queue/rooms/:roomId/scorer` | contextual:room-operate (params.roomId) + email-verification:caller |
 | PATCH | `/api/queue/rooms/:roomId/state` | contextual:room-capacity-manage (params.roomId) + email-verification:caller |
 | GET | `/api/queue/rooms/:roomId/view` | contextual:room-read (params.roomId) |
 | POST | `/api/queue/rooms/pause-all` | capability:queue:admin + email-verification:caller |
@@ -610,6 +606,10 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/universities/:id/merge` | capability:intolerances:manage + email-verification:caller + edition:global |
 | GET | `/api/universities/duplicates` | capability:intolerances:manage |
 | POST | `/api/universities/duplicates/dismiss` | capability:intolerances:manage + email-verification:caller + edition:global |
+| POST | `/api/unsubscribe` | token:promotional-unsubscribe + edition:global |
+| GET | `/api/unsubscribe/:token` | token:promotional-unsubscribe + edition:global |
+| POST | `/api/unsubscribe/:token` | token:promotional-unsubscribe + edition:global |
+| POST | `/api/unsubscribe/undo` | token:promotional-unsubscribe + edition:global |
 | GET | `/api/unverified-account-removal` | token:unverified-account-removal + email-verification:none + edition:global |
 | POST | `/api/unverified-account-removal` | token:unverified-account-removal + email-verification:none + edition:global |
 | GET | `/api/users` | capability:anyOf(users:read,accredit:scan,activity:scan) |

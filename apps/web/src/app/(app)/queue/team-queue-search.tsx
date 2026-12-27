@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useWaitClock } from "@/hooks/use-wait-clock";
 import { type Translate, useLocale } from "@/lib/i18n";
 import {
@@ -45,7 +46,6 @@ import {
   type RoomView,
 } from "@/lib/queue";
 import { normalizeSearchText } from "@/lib/search-text";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 
 /** `readAt`: when the estimate arrived. */
@@ -269,9 +269,9 @@ export function TeamQueueSearch({
                 className="button-interaction flex w-full min-w-0 items-center rounded-control px-3 py-2 text-left text-sm"
                 onClick={() => selectTeam(candidate)}
               >
-                <span className="min-w-0 truncate" {...titleWhenCut(candidate.repoName)}>
-                  {candidate.repoName}
-                </span>
+                <HoverHint text={candidate.repoName} whenCut>
+                  <span className="min-w-0 truncate">{candidate.repoName}</span>
+                </HoverHint>
               </PlainButton>
             ))
           ) : (
@@ -283,12 +283,9 @@ export function TeamQueueSearch({
       {selectedTeam && (
         <div className="space-y-3" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
-            <h3
-              className="type-subheading min-w-0 truncate"
-              {...titleWhenCut(selectedTeam.repoName)}
-            >
-              {selectedTeam.repoName}
-            </h3>
+            <HoverHint text={selectedTeam.repoName} whenCut>
+              <h3 className="type-subheading min-w-0 truncate">{selectedTeam.repoName}</h3>
+            </HoverHint>
             {!loading && <span className="type-meta">{t("queueTeamQueues")}</span>}
           </div>
           {loading ? (
@@ -316,12 +313,11 @@ export function TeamQueueSearch({
                     className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 flex-1 sm:min-w-56">
-                      <p
-                        className="min-w-0 truncate type-label"
-                        {...titleWhenCut(entry.queue_name ?? entry.title)}
-                      >
-                        {entry.queue_name ?? entry.title}
-                      </p>
+                      <HoverHint text={entry.queue_name ?? entry.title} whenCut>
+                        <p className="min-w-0 truncate type-label">
+                          {entry.queue_name ?? entry.title}
+                        </p>
+                      </HoverHint>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-meta">
                         {entry.position != null && (
                           <span>{t("queueTeamPosition", { position: entry.position })}</span>

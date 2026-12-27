@@ -5,22 +5,23 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
 import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
-import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
+import { PageTitle } from "@/components/common/page-title";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { UnderlineNav } from "@/components/common/underline-nav";
 import { useManualCall } from "@/components/common/use-manual-call";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
+import { ApiError } from "@/lib/api";
 import type { Challenge } from "@/lib/challenges";
 import { useCompanionWindowPreference } from "@/lib/companion-window";
+import { formatEventClock } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { workspaceAccess } from "@/lib/judging-workspace";
 import type {
@@ -35,15 +36,19 @@ import type {
 import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 import { entryLabel, queueErrorToastContent } from "./helpers";
+import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
 import { IdleStage } from "./judging-stage";
 import { PendingReviewDrafts } from "./pending-review-drafts";
-import { PresentationPanel } from "./presentation-panel";
+import { EntryLinks, ProjectPanel } from "./project-panel";
 import { QueuePanel } from "./queue-panel";
 import { ReviewForm } from "./review-form";
+import { BigTeamClock } from "./team-clock";
+import { DeskHalves, TeamHeader } from "./team-page";
+import { StageBar } from "./team-stage";
+import { useDeskTeam } from "./use-desk-team";
 import { useFocusPreference, useFocusSidebar, useReviewWindow } from "./use-judging-layout";
 
 function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
@@ -62,7 +67,7 @@ function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
 }
 
 export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactNode }) {
-  const isMobile = useIsMobile();
+  const wide = useMediaQuery("(min-width: 1024px)");
   const { can, me } = useSessionContext();
   const { t } = useLocale();
   const source = useJudgingSource();
@@ -73,7 +78,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     admin: can(CAPABILITIES.QUEUE_ADMIN),
     exportData: can(CAPABILITIES.JUDGING_EXPORT),
     manageChallenges: can(CAPABILITIES.SPONSORS_MANAGE) || can(CAPABILITIES.CHALLENGES_MANAGE),
-    isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
+    isSponsorRep: me?.isSponsorRep ?? false,
   });
   const { canOperate, canAdmin, canPause } = access;
   // The demo's page decides who enters it.
@@ -92,18 +97,10 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<QueueSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [selectedReviewEntry, setSelectedReviewEntry] = useState<QueueEntry | null>(null);
   // #1014: the review form saves on leaving an entry and reports only what it cannot
   // save, so only that asks before switching.
   const [reviewEditsAtRisk, setReviewEditsAtRisk] = useState(false);
-  const { focusMode, changeFocusMode } = useFocusPreference(!demo);
-  const selectReviewEntry = async (entry: QueueEntry | null) => {
-    if (!(await confirmDiscardUnsavedChanges(reviewEditsAtRisk))) return false;
-    setSelectedReviewEntry(entry);
-    return true;
-  };
   const [actionError, setActionError] = useState<string | null>(null);
-  const [mobileTab, setMobileTab] = useState<"stage" | "queue">("queue");
 
   const activeRoomId = rooms.find((room) => room.id === roomId)?.id ?? rooms[0]?.id ?? null;
 
@@ -117,6 +114,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       EVENTS.QUEUE_ROOM_CHANGED,
       EVENTS.QUEUE_NOTIFY_ENTER,
       EVENTS.QUEUE_TEAM_CALLED,
+      EVENTS.QUEUE_REVIEW_CHANGED,
     ],
     {
       enabled: canUse && activeRoomId != null,
@@ -145,7 +143,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     {
       enabled: canUse && activeRoomId != null,
       queryKey: [activeRoomId, effectiveChallengeId],
-      resourceKey: [cacheScope, "room-pace", activeRoomId],
+      resourceKey: [cacheScope, "room-pace", activeRoomId, effectiveChallengeId],
       identityKey: me?.id ?? null,
     },
   );
@@ -167,7 +165,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
 
   const managesAllQueues = canAdmin || can(CAPABILITIES.SPONSORS_MANAGE);
   const isRep = Boolean(me?.isSponsorRep) && !managesAllQueues;
-  // A representative may also judge for another company, whose rooms the API refuses them.
+  // A representative who also runs the queue sees other companies' rooms, whose queues the API refuses them.
   const ownQueues = useLiveQuery<QueueGroup[]>(
     () => api.listQueueGroups(),
     source.queueScope,
@@ -179,10 +177,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     },
   );
   const roomQueueId = roomView.data?.challenge?.queue_group_id ?? null;
-  const canEditCapacity =
-    roomQueueId !== null &&
-    (managesAllQueues ||
-      (isRep && (demo || Boolean(ownQueues.data?.some((queue) => queue.id === roomQueueId)))));
+  const canOpenQueue =
+    !demo &&
+    (managesAllQueues || (isRep && ownQueues.data?.some((queue) => queue.id === roomQueueId)));
+  const queueHref =
+    roomQueueId !== null && canOpenQueue ? `/queue/queues/${roomQueueId}` : undefined;
 
   const activeChallenge = useMemo(
     () => challenges.find((c) => c.id === effectiveChallengeId) ?? null,
@@ -190,9 +189,6 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   );
 
   const activeId = roomView.data?.active?.id ?? null;
-  useEffect(() => {
-    if (activeId !== null) setMobileTab("stage");
-  }, [activeId]);
 
   const loadRooms = useCallback(async () => {
     if (!canUse) {
@@ -227,11 +223,10 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     void roomView.refetch();
   }, [activeRoomId, cacheScope, roomView]);
 
-  // No queue event covers a timing change, which affects pace.
   const refreshLive = useCallback(() => {
     if (activeRoomId) {
       invalidateServerState([cacheScope, "room-view", activeRoomId]);
-      invalidateServerState([cacheScope, "room-pace", activeRoomId]);
+      invalidateServerState([cacheScope, "room-pace", activeRoomId, effectiveChallengeId]);
     }
     if (effectiveChallengeId)
       invalidateServerState([cacheScope, "challenge-progress", effectiveChallengeId]);
@@ -244,12 +239,17 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   useEffect(() => source.subscribe?.(() => onLocalChange()), [source]);
 
   const mutate = useCallback(
-    async (key: string, action: () => Promise<unknown>, success: string, undo?: () => void) => {
+    async (
+      key: string,
+      action: () => Promise<unknown>,
+      success: string | null,
+      undo?: () => void,
+    ) => {
       setBusy(key);
       setActionError(null);
       try {
         if ((await action()) === false) return;
-        toast.success(success, { compactTitle: t("judging"), undo });
+        if (success) toast.success(success, { compactTitle: t("judging"), undo });
         refreshRoomView();
       } catch (err) {
         showQueueError(t, err, t("queueActionFailed"));
@@ -305,16 +305,35 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     };
   }, [api, effectiveChallengeId, roomView.data, search, t]);
 
-  const reviewTarget = selectedReviewEntry ?? roomView.data?.active ?? null;
+  const { shown: reviewTarget, ended, open: openTeam, tab, setTab } = useDeskTeam(roomView.data);
   const reviewTargetId = reviewTarget?.id ?? null;
+  const selectReviewEntry = async (entry: QueueEntry | null) => {
+    if (!(await confirmDiscardUnsavedChanges(reviewEditsAtRisk))) return false;
+    // Beside the form the list stays, to go from one evaluation to the next.
+    openTeam(entry, entry && wide ? "queue" : null);
+    return true;
+  };
+  // H44: judged without a form, unless this team was evaluated before the choice changed.
+  const scoring = roomView.data?.challenge?.scoring;
+  const hasForm =
+    scoring !== "none" ||
+    roomView.data?.evaluated?.some(
+      (entry) => entry.id === reviewTargetId && entry.review_status !== null,
+    ) === true;
+  const hasComeIn = reviewTargetId === activeId || reviewTarget?.status === "completed";
   const reviewable =
+    canJudge && activeRoomId != null && reviewTarget != null && hasForm && hasComeIn;
+  // The room's shared sheet is for its scorer to finish.
+  const scorerId = roomView.data?.scorer?.id;
+  const fillsIn =
     canJudge &&
-    activeRoomId != null &&
-    reviewTarget != null &&
-    (reviewTarget.status === "in_room" ||
-      reviewTarget.status === "presenting" ||
-      selectedReviewEntry != null);
+    scoring !== "none" &&
+    (scoring !== "room_scorer" || scorerId === undefined || scorerId === me?.id);
+  const toFinish = fillsIn
+    ? (roomView.data?.evaluated ?? []).filter((entry) => entry.review_status !== "submitted")
+    : [];
 
+  const { focusMode, changeFocusMode } = useFocusPreference(!demo);
   const { windowOnLinks, changeWindowOnLinks } = useCompanionWindowPreference();
   const { windowOpen, moveReviewToWindow } = useReviewWindow(
     reviewable,
@@ -325,20 +344,16 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     windowOnLinks && !demo,
   );
 
-  // View project is a standing preference: it applies whenever a team is in the room
-  // or a past evaluation is open.
-  const focusing = focusMode && canJudge && reviewTarget != null && !windowOpen;
-  const lastReviewEntryRef = useRef<QueueEntry | null>(null);
-  if (reviewTarget && !windowOpen) lastReviewEntryRef.current = reviewTarget;
-  useFocusSidebar(focusing);
+  useFocusSidebar(focusMode && reviewable && wide && !windowOpen);
 
+  const title = t(demo ? "judgingDemoTitle" : "judging");
   if (!canUse) {
     return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
   }
   if (!roomsLoading && !roomsError && rooms.length === 0) {
     return (
       <PageState
-        title={t(demo ? "judgingDemoTitle" : "judging")}
+        title={title}
         description={t("noJudgingRoomsAvailable")}
         art="lost"
         artVariant={LOST_MAP_VARIANT}
@@ -362,11 +377,6 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const resumeRoom = () =>
     activeRoomId && mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed"));
 
-  const reviewEntry = reviewTarget;
-  const showForm = reviewEntry != null && !windowOpen;
-  const closeReview = async () => {
-    if (await confirmDiscardUnsavedChanges(reviewEditsAtRisk)) setSelectedReviewEntry(null);
-  };
   const entryAction = (
     entry: QueueEntry,
     action: Parameters<typeof api.entryAction>[1],
@@ -380,53 +390,181 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         api.moveQueueEntryToPosition(entry.id, position, "Judging panel: moved team to position"),
       t("queueTeamMoved"),
     );
-  const projectPanel = active && (
-    <PresentationPanel
-      entry={active}
-      challenge={activeChallenge}
+  /** False when another judge of the room did it first: this desk catches up and says nothing. */
+  const roomStep = async (
+    entry: QueueEntry,
+    action: Parameters<typeof api.entryAction>[1],
+    body?: Record<string, unknown>,
+  ) => {
+    try {
+      await api.entryAction(entry.id, action, body);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 409 || activeRoomId === null) throw err;
+      const now = (await api.getRoomView(activeRoomId)).active;
+      const overtaken =
+        action === "bring-in"
+          ? now !== null
+          : now?.id !== entry.id ||
+            now.status !== entry.status ||
+            Boolean(now.presentation_paused_at) !== Boolean(entry.presentation_paused_at);
+      if (!overtaken) throw err;
+      refreshRoomView();
+      return false;
+    }
+  };
+  const blocked = new Set((view?.crossRoomSkips ?? []).map((skip) => skip.entryId));
+  const canCall = (canOperate || canJudge) && !isPaused;
+  const stageProps = {
+    active,
+    next: view?.called[0] ?? null,
+    waiting: (canCall && view?.next.find((entry) => !blocked.has(entry.id))) || null,
+    onCall: (entry: QueueEntry) => handleManualCall(entry, "called"),
+    canJudge,
+    busy,
+    preparationSeconds: pace.data?.configuredPreparationSeconds ?? null,
+    presentationMinutes: pace.data?.effectiveMinutesPerTeam ?? null,
+    onStageAction: (
+      entry: QueueEntry,
+      action: Parameters<typeof api.entryAction>[1],
+      success: string,
+      body?: Record<string, unknown>,
+    ) =>
+      void mutate(
+        `${action}-${entry.id}`,
+        () => roomStep(entry, action, body),
+        // The bar already says what the room has just become.
+        action === "send-back" || action === "no-show" ? success : null,
+      ),
+  };
+  const queue = view && (
+    <QueuePanel
+      view={view}
+      toFinish={toFinish}
+      pace={pace.data}
+      isPaused={isPaused}
+      canOperate={canOperate}
       canJudge={canJudge}
+      canAdmin={canAdmin}
       busy={busy}
-      preparationSeconds={pace.data?.configuredPreparationSeconds ?? null}
-      detailsOpen={focusing}
-      onExternalOpen={() => void moveReviewToWindow()}
+      query={search}
+      results={searchResults}
+      searching={searching}
+      searchDisabled={!effectiveChallengeId}
+      onQuery={setSearch}
+      onManualCall={handleManualCall}
       onEntryAction={entryAction}
-    />
-  );
-  const renderForm = (entry: QueueEntry) => (
-    <ReviewForm
-      key={entry.id}
-      entry={entry}
-      challenge={activeChallenge}
-      panel={view?.challenge?.judging_panel_criteria ?? null}
-      roomId={activeRoomId}
-      canJudge={
-        canJudge &&
-        (active?.status === "in_room" ||
-          active?.status === "presenting" ||
-          selectedReviewEntry != null)
+      onMoveToPosition={moveToPosition}
+      onAddTop={(entry) =>
+        mutate(
+          `move-top-${entry.id}`,
+          () =>
+            api.entryAction(entry.id, "move-top", {
+              reason: "Search: moved to top of queue",
+            }),
+          t("teamMovedTop"),
+        )
       }
-      onClose={selectedReviewEntry ? closeReview : undefined}
-      onUnsavedEditsAtRisk={setReviewEditsAtRisk}
+      onAddWaiting={(entry) =>
+        activeRoomId &&
+        mutate(
+          `add-waiting-${entry.id}`,
+          () =>
+            manualCall.call({
+              entryId: entry.id,
+              team: entryLabel(entry, t),
+              targetStatus: "called",
+              roomId: activeRoomId,
+              reason: "Search: to waiting room",
+            }),
+          t("teamAddedWaiting"),
+        )
+      }
+      onReEnter={(entry, position) =>
+        mutate(
+          `re-enter-${entry.id}-${position}`,
+          () =>
+            api.entryAction(entry.id, "re-enter", {
+              position,
+              reason: "Recovered from manual search",
+            }),
+          t("teamReentered"),
+        )
+      }
+      onOpenReview={selectReviewEntry}
     />
   );
-  const formEntry = reviewEntry ?? lastReviewEntryRef.current;
-
-  const queueCount = view?.next.length ?? 0;
-  const stage = !view ? null : active ? (
-    focusing && formEntry ? (
-      <div className="grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full xl:grid-cols-2">
-        <div className="relative min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
-        <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
-      </div>
-    ) : (
-      <div className="space-y-(--space-within-section)">
-        {projectPanel}
-        {showForm && formEntry && <div className="min-h-96">{renderForm(formEntry)}</div>}
-      </div>
-    )
-  ) : showForm && reviewEntry ? (
-    <div className="min-h-96 xl:h-full">{renderForm(reviewEntry)}</div>
-  ) : (
+  // H44: judged somewhere else, the turn's clock is what this desk is for.
+  const bigClock = !reviewable && active !== null && active.id === reviewTargetId && !windowOpen;
+  const renderTeam = (entry: QueueEntry, room: RoomView) => {
+    const halves = (
+      main?: React.ComponentProps<typeof DeskHalves>["main"],
+      privateNotes?: React.ReactNode,
+    ) => (
+      <DeskHalves
+        wide={wide}
+        tab={tab}
+        onTab={setTab}
+        main={main}
+        notes={privateNotes}
+        project={<ProjectPanel key={entry.id} entry={entry} />}
+        queue={queue}
+        queueCount={room.called.length + room.next.length}
+      />
+    );
+    if (reviewable && !windowOpen)
+      return (
+        <ReviewForm
+          key={entry.id}
+          entry={entry}
+          challenge={activeChallenge}
+          panel={room.challenge?.judging_panel_criteria ?? null}
+          roomId={activeRoomId}
+          scorerId={scorerId}
+          canJudge={reviewable}
+          onUnsavedEditsAtRisk={setReviewEditsAtRisk}
+          layout={({ status, form, notes }) =>
+            halves({ title: t("scoring"), status, body: form }, notes)
+          }
+        />
+      );
+    return halves(
+      bigClock && active
+        ? {
+            title: t("judgingClock"),
+            body: (
+              <BigTeamClock
+                entry={active}
+                preparationSeconds={stageProps.preparationSeconds}
+                presentationMinutes={stageProps.presentationMinutes}
+              />
+            ),
+          }
+        : undefined,
+    );
+  };
+  const whereIs = (entry: QueueEntry) => {
+    if (entry.id === activeId) return t("judgingInRoom");
+    if (entry.status === "completed") {
+      const time = entry.completed_at && formatEventClock(entry.completed_at);
+      return time ? t("judgingPresentedAt", { time }) : t("evaluationFilterEvaluated");
+    }
+    return t(entry.status === "called" ? "judgingAtDoor" : "judgingQueue");
+  };
+  const teamActions = (entry: QueueEntry) => {
+    if (entry.status !== "completed") return null;
+    return (
+      <Button
+        {...judgingAnchor(JUDGING_ANCHORS.callBack, entry.id)}
+        variant="outline"
+        disabled={busy != null || !canCall}
+        loading={busy === `manual-${entry.id}`}
+        onClick={() => handleManualCall(entry, "called")}
+      >
+        {t("callTeamBack")}
+      </Button>
+    );
+  };
+  const idle = (
     <IdleStage
       isPaused={isPaused}
       isFinished={isFinished}
@@ -434,9 +572,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     />
   );
 
-  const headerActions = (only?: "menu" | "room") => (
+  const headerActions = (
     <JudgingHeaderActions
-      only={only}
       hasRoom={activeRoomId !== null && view != null}
       isPaused={isPaused}
       canPause={canPause}
@@ -444,7 +581,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       canExport={canExport}
       challengeId={effectiveChallengeId}
       judgingForm={
-        view?.challenge
+        view?.challenge && view.challenge.scoring !== "none"
           ? {
               title: view.challenge.title,
               questions: view.challenge.judging_panel_criteria ?? [],
@@ -460,6 +597,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
       }
       onResume={resumeRoom}
+      sendBack={active ? { active, canJudge, onStageAction: stageProps.onStageAction } : undefined}
     />
   );
 
@@ -469,7 +607,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       activeRoomId={activeRoomId}
       roomsLoading={roomsLoading}
       onSelectRoom={async (id) => {
-        if (await selectReviewEntry(null)) setRoomId(id);
+        if (!(await selectReviewEntry(null))) return;
+        setRoomId(id);
       }}
     />
   );
@@ -477,31 +616,25 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   return (
     // At xl the stage and rail scroll on their own, never the outer page.
     <div className="flex min-h-0 flex-col gap-4 xl:flex-1" data-wide data-judging-page>
-      <PageHeader
-        title={t(demo ? "judgingDemoTitle" : "judging")}
-        // Phones put the room under the title so a long name gets its own line.
-        titleControl={isMobile ? undefined : roomSelect}
-        nav={
-          isMobile ? (
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              {roomSelect}
-              <div className="flex shrink-0 items-center gap-2">{headerActions("room")}</div>
-            </div>
-          ) : undefined
-        }
-        secondaryActions={headerActions(isMobile ? "menu" : undefined)}
-      />
-      {view && (
-        <JudgingLiveBar
-          trailing={demoControls}
-          connected={roomView.connected}
-          hasConnected={roomView.hasConnected}
-          progress={progress.data}
-          pace={pace.data}
-          challengeId={effectiveChallengeId}
-          onTimingSaved={refreshLive}
-        />
-      )}
+      {/* The only title in sight is the team's: the sidebar already says where this is. */}
+      <header className="flex shrink-0 flex-wrap items-center gap-x-(--space-within-section) gap-y-1">
+        <PageTitle title={title} />
+        <h1 className="sr-only">{title}</h1>
+        <div className="min-w-0 max-md:flex-1 max-md:pl-(--shell-trigger-room)">{roomSelect}</div>
+        <div className="flex shrink-0 items-center gap-2 md:order-last">{headerActions}</div>
+        {view && (
+          <div className="min-w-0 max-md:basis-full md:flex-1">
+            <JudgingLiveBar
+              connected={demo || roomView.connected}
+              hasConnected={roomView.hasConnected}
+              progress={progress.data}
+              pace={pace.data}
+              queueHref={queueHref}
+            />
+          </div>
+        )}
+        {demoControls && <div className="order-last basis-full">{demoControls}</div>}
+      </header>
 
       {/* The room says which evaluation is open, and that one saves its own. */}
       {canJudge && view && <PendingReviewDrafts openEntryId={reviewTargetId} />}
@@ -523,117 +656,42 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       ) : !view ? (
         <EmptyState inline art="queueGoToDoor" title={t("noRoomSelected")} />
       ) : (
-        <Tabs
-          value={mobileTab}
-          onValueChange={(tab) => setMobileTab(tab as typeof mobileTab)}
-          className="contents"
-        >
-          <UnderlineNav
-            label={t("judging")}
-            className="lg:hidden"
-            value={mobileTab}
-            onValueChange={setMobileTab}
-            items={[
-              { value: "queue", label: t("judgingQueue"), count: queueCount },
-              { value: "stage", label: t("judgingTeamTab") },
-            ]}
-          />
-          <div
-            className={cn(
-              "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-0 xl:flex-1",
-              focusing ? "lg:grid-cols-1" : "lg:grid-cols-[22.5rem_minmax(0,1fr)]",
-            )}
-          >
-            {!focusing && (
-              <TabsContent
-                value="queue"
-                forceMount
-                tabIndex={-1}
-                className={cn(
-                  "relative min-w-0 lg:border-r lg:pr-8 xl:-ml-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pl-1",
-                  mobileTab !== "queue" && "max-lg:hidden",
-                )}
-              >
-                <QueuePanel
-                  view={view}
-                  pace={pace.data}
-                  isPaused={isPaused}
-                  roomOccupied={active != null}
-                  canOperate={canOperate}
-                  canJudge={canJudge}
-                  canAdmin={canAdmin}
-                  busy={busy}
-                  query={search}
-                  results={searchResults}
-                  searching={searching}
-                  searchDisabled={!effectiveChallengeId}
-                  onQuery={setSearch}
-                  onManualCall={handleManualCall}
-                  onEntryAction={entryAction}
-                  onMoveToPosition={moveToPosition}
-                  onAddTop={(entry) =>
-                    mutate(
-                      `move-top-${entry.id}`,
-                      () =>
-                        api.entryAction(entry.id, "move-top", {
-                          reason: "Search: moved to top of queue",
-                        }),
-                      t("teamMovedTop"),
-                    )
-                  }
-                  onAddWaiting={(entry) =>
-                    activeRoomId &&
-                    mutate(
-                      `add-waiting-${entry.id}`,
-                      () =>
-                        manualCall.call({
-                          entryId: entry.id,
-                          team: entryLabel(entry, t),
-                          targetStatus: "called",
-                          roomId: activeRoomId,
-                          reason: "Search: to waiting room",
-                        }),
-                      t("teamAddedWaiting"),
-                    )
-                  }
-                  onReEnter={(entry, position) =>
-                    mutate(
-                      `re-enter-${entry.id}-${position}`,
-                      () =>
-                        api.entryAction(entry.id, "re-enter", {
-                          position,
-                          reason: "Recovered from manual search",
-                        }),
-                      t("teamReentered"),
-                    )
-                  }
-                  onSaveQuota={
-                    canEditCapacity && activeRoomId
-                      ? (quota) =>
-                          mutate(
-                            "room-capacity",
-                            () => api.setRoomWaitingQuota(activeRoomId, quota),
-                            t("roomCapacitySaved"),
-                          )
-                      : undefined
-                  }
-                  onOpenReview={selectReviewEntry}
-                />
-              </TabsContent>
-            )}
-            <TabsContent
-              value="stage"
-              forceMount
-              tabIndex={-1}
-              className={cn(
-                "relative min-w-0 xl:-mx-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:px-1",
-                mobileTab !== "stage" && "max-lg:hidden",
+        <>
+          {reviewTarget === null ? (
+            // With the queue empty, the evaluated teams are still there to open or call back.
+            <div className="grid min-h-0 flex-1 content-start gap-(--column-gap) lg:grid-cols-2">
+              {idle}
+              {Boolean(view.evaluated?.length) && (
+                <div className="min-w-0 lg:order-first">{queue}</div>
               )}
-            >
-              {stage}
-            </TabsContent>
-          </div>
-        </Tabs>
+            </div>
+          ) : (
+            <>
+              <TeamHeader
+                entry={reviewTarget}
+                where={whereIs(reviewTarget)}
+                back={active && active.id !== reviewTargetId ? active : null}
+                onBack={() => void selectReviewEntry(null)}
+                links={
+                  <EntryLinks
+                    key={reviewTarget.id}
+                    entry={reviewTarget}
+                    onExternalOpen={() => void moveReviewToWindow()}
+                  />
+                }
+                actions={teamActions(reviewTarget)}
+              />
+              {renderTeam(reviewTarget, view)}
+            </>
+          )}
+          <StageBar
+            {...stageProps}
+            shownId={reviewTargetId}
+            ended={ended}
+            bigClock={bigClock}
+            onOpenTeam={() => void selectReviewEntry(null)}
+          />
+        </>
       )}
       {manualCall.question}
     </div>

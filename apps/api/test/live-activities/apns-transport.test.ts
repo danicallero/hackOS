@@ -99,7 +99,7 @@ describe("createApnsTransport", () => {
       "apns-topic": "org.example.app.push-type.liveactivity",
       "apns-priority": "10",
     });
-    expect(String(req.headers.authorization)).toMatch(/^bearer .+\..+\..+$/);
+    expect(String(req.headers.authorization)).toMatch(/^bearer [^.]+\.[^.]+\.[^.]+$/);
     respond(req, 200);
     await expect(first).resolves.toEqual({ status: 200, reason: undefined });
     expect(req.written).toBe(JSON.stringify(push.payload));

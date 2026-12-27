@@ -160,8 +160,8 @@ describe("availability replacement (H62)", () => {
     ({ availability, suggestedInterval: window }) as unknown as MyHelperProfile;
   const iso = (day: number, hour: number, minute = 0) =>
     `2027-02-${day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00.000Z`;
-  const expectSaved = (intervals: { startsAt: string; endsAt: string }[]) =>
-    expect(api.put).toHaveBeenCalledWith("/api/me/helper-profile/availability", { intervals });
+  const saving = (intervals: { startsAt: string; endsAt: string }[]) =>
+    ["/api/me/helper-profile/availability", { intervals }] as const;
 
   it("draws only hacking days even when an old interval lies outside them", async () => {
     await act(async () =>
@@ -179,11 +179,15 @@ describe("availability replacement (H62)", () => {
     await lines.press(0, 1000);
     await lines.move(2, 1000);
     await lines.release(2, 1000);
-    expectSaved([{ startsAt: iso(26, 10), endsAt: iso(27, 10) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(26, 10), endsAt: iso(27, 10) }]),
+    );
     vi.mocked(api.put).mockClear();
     await act(async () => root.render(<Editor key="resize-limit" initial={withWindow([first])} />));
     await dragSegment(1195, 2300, 2);
-    expectSaved([{ startsAt: iso(27, 10), endsAt: iso(28, 10) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 10), endsAt: iso(28, 10) }]),
+    );
   });
 
   it("caps a drag at 24 real hours when the clock goes back", async () => {
@@ -198,7 +202,9 @@ describe("availability replacement (H62)", () => {
     await lines.press(0, 1000);
     await lines.move(2, 1000);
     await lines.release(2, 1000);
-    expectSaved([{ startsAt: "2027-10-30T08:00:00.000Z", endsAt: "2027-10-31T08:00:00.000Z" }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: "2027-10-30T08:00:00.000Z", endsAt: "2027-10-31T08:00:00.000Z" }]),
+    );
   });
 
   it("allows the last hacking day through midnight but rejects later dates in the dialog", async () => {
@@ -222,7 +228,9 @@ describe("availability replacement (H62)", () => {
     await lines.press(1, 1000);
     await lines.move(1, 1250);
     await lines.release(1, 1250);
-    expectSaved([{ startsAt: iso(27, 10), endsAt: iso(27, 12, 30) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 10), endsAt: iso(27, 12, 30) }]),
+    );
   });
 
   it("marks a stretch across midnight by dragging onto the next day line", async () => {
@@ -234,7 +242,9 @@ describe("availability replacement (H62)", () => {
     await lines.press(1, 2100);
     await lines.move(2, 300);
     await lines.release(2, 300);
-    expectSaved([{ startsAt: iso(27, 21), endsAt: iso(28, 3) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 21), endsAt: iso(28, 3) }]),
+    );
     expect(container.textContent).toContain("09:00 PM–03:00 AM");
   });
 
@@ -245,7 +255,9 @@ describe("availability replacement (H62)", () => {
     await lines.press(0, 300);
     await lines.move(0, 1200);
     await lines.release(0, 1200);
-    expectSaved([{ startsAt: iso(26, 9), endsAt: iso(26, 12) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(26, 9), endsAt: iso(26, 12) }]),
+    );
   });
 
   it("extends an overlapped stretch to cover the new one", async () => {
@@ -256,7 +268,9 @@ describe("availability replacement (H62)", () => {
     await lines.press(1, 1900);
     await lines.move(1, 2100);
     await lines.release(1, 2100);
-    expectSaved([{ startsAt: iso(27, 8), endsAt: iso(27, 21) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 8), endsAt: iso(27, 21) }]),
+    );
   });
 
   it("opens the add dialog for a plain press on an empty line", async () => {
@@ -303,14 +317,18 @@ describe("availability replacement (H62)", () => {
     vi.mocked(api.put).mockResolvedValue(withWindow([first]));
     await act(async () => root.render(<Editor initial={withWindow([first])} />));
     await dragSegment(1195, 1300);
-    expectSaved([{ startsAt: iso(27, 10), endsAt: iso(27, 13) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 10), endsAt: iso(27, 13) }]),
+    );
   });
 
   it("moves a whole stretch by dragging its middle, onto the next day if dropped there", async () => {
     vi.mocked(api.put).mockResolvedValue(withWindow([first]));
     await act(async () => root.render(<Editor initial={withWindow([first])} />));
     await dragSegment(1100, 1200);
-    expectSaved([{ startsAt: iso(27, 11), endsAt: iso(27, 13) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 11), endsAt: iso(27, 13) }]),
+    );
   });
 
   it("opens the edit dialog when a stretch is pressed without dragging", async () => {
@@ -326,7 +344,9 @@ describe("availability replacement (H62)", () => {
     await dragSegment(1100, 1200, 1, 0);
     expect(api.put).not.toHaveBeenCalled();
     await dragSegment(1100, 1200, 1, 300);
-    expectSaved([{ startsAt: iso(27, 11), endsAt: iso(27, 13) }]);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 11), endsAt: iso(27, 13) }]),
+    );
     await dragSegment(1100, 1100, 1, 0);
     expect(dialog()).toBeTruthy();
   });

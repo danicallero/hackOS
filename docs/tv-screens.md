@@ -51,10 +51,10 @@ screen cannot grant judging access.
 | Mode | Shows |
 | --- | --- |
 | `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (one-colour logos on ink, see § Sponsor logos) and the Wi-Fi name, password and QR |
-| `rooms` | Tells teams when to come up (H41). One block per queue. The teams that must be at each door lead, all of them named (up to four); then the one team called next, at the bottom of its queue. Who is presenting is small beside the room name, because that team is already inside. Up to 15 rooms per page, 10 in portrait or while a notice is on, paged every 15 s without splitting a shared queue. Before the judging starts it only lists rooms with a team called or inside, without the next one (`docs/queue-groups.md`) |
+| `rooms` | Tells teams when to come up (H41). One block per queue. The teams that must be at each door lead, all of them named (up to four); then the one team called next, at the bottom of its queue. Who is presenting is small beside the room name, because that team is already inside. Up to 15 rooms per page, 10 in portrait or while a notice is on, paged every 15 s without splitting a shared queue. Before the judging starts it lists every room with its location and, where public, its company and challenges; once a team is called or inside, only those rooms take the screen, without the next one (`docs/queue-groups.md`) |
 | `schedule` | What is on now in one block, with how far along it is (up to three at once; with nothing running, what starts next), and the rest of the programme in the other (`agendaAt()`). Finished activities leave the screen; only another day is named |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
-| `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
+| `wifi` | Full-screen: a Wi-Fi drawing in the pen of our illustrations (`WifiArt`) whose signal fills from the dot outwards, the network name as the headline, the password on a yellow plate and the join QR, without labels |
 | `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people; named only as their public profile allows, else by GitHub username). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
@@ -72,7 +72,7 @@ only the people the view can name carry one; every other person has a null label
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
   org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
-  straight links (lower opacity on hubs), every person the same single flat color (no glow), radius from
+  straight links (the fewer on screen, the thicker and more opaque, from 5 px down to 1 px per 1000 px of height; lower opacity on hubs), every person the same single flat color (no glow), radius from
   `personRadius(degree)` (power law `2.9*d^0.568` through a tanh soft cap at 34 px at 1000 px
   height: leaf ~5.8 px diameter, 4 → 12.6, 10 → 20.8, 50 → 44.6, 120 → 58.4; fixed scale, never
   normalized to the snapshot; no controls). Communities steer only the camera and dimming, never color.
@@ -90,7 +90,13 @@ only the people the view can name carry one; every other person has a null label
   home section, used for the camera, is only a tally of where its people sit. Communities of 3+ people become
   sections, biggest first, at most 12. Graphs under 6 people, or with no 3-person
   community, only show the overview.
-- Layout (`layoutGraph`, community-aware): `detectSections` communities (hub votes
+- Layout of a small graph (up to 24 nodes, people and companies): stress majorization, so
+  distance on screen follows the number of links between two nodes and the best connected
+  person ends up in the middle. It tries up to 16 deterministic starting points and keeps the one
+  with the fewest crossed links and lines through a node (`countTangles`); logos keep
+  extra distance from each other. Once something is on screen it only relaxes from
+  there. Marks are up to 1.6 times bigger with few nodes (`markScale`).
+- Layout of a bigger graph (`layoutGraph`, community-aware): `detectSections` communities (hub votes
   diluted by degree so hubs do not merge groups) get anchors on an ellipse around the
   center, biggest first (`communityAnchors`); people gravitate to their anchor. Logos are
   never the center of gravity: each sits on a ring outside the community ring
@@ -100,14 +106,16 @@ only the people the view can name carry one; every other person has a null label
   repel lightly, and company links are very weak springs (stiffness 0.004 vs 0.6 inside a
   group), so spokes never collapse people onto a logo; a final pass still guarantees every
   logo clears every other node. Links inside a group are short and stiff, across groups
-  long and weak. Known nodes keep their previous positions and only relax. The view fits
-  the bounds with a ~6% margin (never less than a logo radius); logos draw on top of
+  long and weak. Known nodes keep their previous positions and only relax. `fitToBox` centers
+  the result with a ~6% margin (never less than a logo radius), stretches one axis at
+  most 1.5 times the other, caps the length of a link so two people never sit in opposite
+  corners, and turns the graph on its side on a portrait screen; logos draw on top of
   people. Link opacity (`linkAlpha`) comes from the most connected person at either end:
   hub bundles are faint, the overview is quiet, the focused section is at full strength.
-  Company links take a third argument, the company's degree: in the overview their alpha is
-  `min(0.03, 3 / companyDegree)` (~0.014 at 220 scans, so ~2000 spokes stay a faint haze), in
-  focus 0.4 (only where both ends are lit, i.e. the logos of the focused section), otherwise
-  0.006. Edges are `<line>`s that carry `stroke-opacity`, not CSS `opacity` (a group opacity
+  Company links are fainter than links between people, so the groups read first: in the
+  overview `min(0.03, 3 / companyDegree)`, raised to `24 / links` (people: `5 / sqrt(links)`), both
+  capped at 0.95; in focus 0.6 (only where both ends are lit), otherwise 0.02. Only the links
+  the overview draws count, so hidden people never thin them out. Edges are `<line>`s that carry `stroke-opacity`, not CSS `opacity` (a group opacity
   per line forces an offscreen layer each: ~1300 translucent lines took the overview from
   ~20 ms to ~145 ms per frame in software GL), and the animation loop only rewrites edges whose
   opacity or width actually change. At 500 people (332 visible, 885 person-person and 1314
@@ -139,7 +147,7 @@ only the people the view can name carry one; every other person has a null label
   is all origin: that made logos appear in the top-left corner on load). An update that
   replaces nearly every id (the hourly id rotation) is a crossfade in place: new nodes
   fade in at their final spot at full size, old ones fade out where they are. Names are placed only once the camera settles, by
-  `selectLabels` (only the section's top 9 people by degree, `namedPeople` in
+  `selectLabels` (each on the side of its dot where it hides the least of the links; only the section's top 9 people by degree, `namedPeople` in
   `@hackos/shared/tv-connections`; ones that do not fit are dropped, never overlapped, in small plain text with no
   stroke, halo or box; the overview names nobody; every node is an obstacle;
   collision-free, inside the frame), and fade in. Nothing else is drawn on the canvas: no caption.
@@ -223,7 +231,8 @@ default rather than disappearing, so a malformed payload never blanks a wall:
 ```
 
 `label` replaces the phase's own label for any target. `target: "auto"` defers to the shared hacking/judging phase logic in
-`components/public/timer.tsx` (the same countdown the public site runs). A
+`components/public/timer.tsx` (the same countdown the public site runs). With
+more than 48 hours left it reads in days, `61d 08:55:37`; from 48 hours down, in hours. A
 target whose date isn't configured falls back to that phase logic too. When no
 phase is left to count, the countdown block leaves the top bar on every screen
 instead of freezing on `--:--:--`.
@@ -246,7 +255,7 @@ calls `setLanguage` there, driven by the venue config it already fetches.
 null means "no override", the wall falls back to Spanish) alongside the Wi-Fi
 fields, so it survives control-page reloads and applies even when nobody is
 at the control page. `GET /api/tv/config` serves it publicly; `PATCH
-/api/tv/config` (capability `TV_CONTROL`, audited under `event_config`)
+/api/tv/config` (capability `TV_CONTROL`)
 sets it from the **Display language** section of `/tv/control` and broadcasts
 `tv.config.changed` on the `tv` topic, mirrored to the public wall like every
 other TV change.
@@ -377,10 +386,10 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   endpoints must be visible, so turning sharing off removes every incident edge,
   and `degree` and `totals` count visible people only.
 - **Labels.** The body is public, so it carries only the person names the wall can
-  draw: the API runs the same `detectSections` on the bounded snapshot and keeps the
-  display name (surname only if `show_surname`, else initial) of the nine most connected
-  people of each section (`namedPeople`). Everyone else's `label` is null, and a graph
-  with no sections names nobody. Company label is its name.
+  draw (`wallNamedPeople`, over the bounded snapshot), as display name (surname only if
+  `show_surname`, else initial): everyone when the graph has at most 30 people; above that,
+  the nine most connected of each section (`namedPeople`), or of the whole graph when it has
+  no sections. Everyone else's `label` is null. Company label is its name.
   No photos. Company nodes (only) also carry `logoUrl` and `logoNegativeUrl`
   (`string | null`): the already-public sponsor logo fields, in the same form
   as `/api/public/sponsors` and the sponsors TV mode
@@ -408,7 +417,7 @@ blocks (ink, red, blue, cream, yellow) separated by one hairline or an ink gap;
 yellow marks the countdown (the door block on `rooms` stays cream on purpose), red is
 the single live accent. The clock is always 24 h. Arvo has no tabular figures,
 so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
-`--tv-motion-update/move/scene/attention` and `--tv-ease-in-out` in
+`--tv-motion-enter/update/move/mark` and `--tv-ease-in-out` in
 `styles/theme.css` are slower than the app's, because a wall is read from far
 away. `TvMark` (the little TV with antennas) sits next to the event lockup in
 the header.

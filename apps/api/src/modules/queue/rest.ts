@@ -29,7 +29,7 @@ export const RESTING_TEAMS_SQL = `
     ) team
     JOIN repos resting_repo ON resting_repo.id = team.repo_id
                            AND resting_repo.is_test_account = done_repo.is_test_account
-   WHERE qs.id = 1 AND qs.handoff_buffer_minutes > 0
+   WHERE qs.event_key = current_edition() AND qs.handoff_buffer_minutes > 0
    GROUP BY team.repo_id, qs.handoff_buffer_minutes`;
 
 /** Uncorrelated, so a query resolves the resting teams once however many it checks. */

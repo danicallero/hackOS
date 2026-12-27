@@ -22,6 +22,8 @@ export async function enqueueQueueRepos(
   client: pg.PoolClient,
   actorId: number,
   pairs: GenerationPair[],
+  /** H53: false when a draw records in one entry where every team went. */
+  { audited = true }: { audited?: boolean } = {},
 ): Promise<Map<string, QueueGenerationOutcome | null>> {
   const outcomes = new Map<string, QueueGenerationOutcome | null>();
   const uniquePairs = pairs.filter((pair) => {
@@ -127,6 +129,7 @@ export async function enqueueQueueRepos(
       };
     }),
   );
+  if (!audited) return outcomes;
   await auditMany(
     client,
     actionable.map((pair) => {

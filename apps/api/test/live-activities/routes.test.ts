@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import {
   asUser,
@@ -14,7 +14,6 @@ import {
   createScannableActivity,
   openJudgingWindow,
   participantInQueue,
-  resetJudgingWindow,
   sessionsOf,
 } from "./fixtures.js";
 
@@ -25,11 +24,6 @@ let app: App;
 
 beforeEach(async () => {
   app = await getApp();
-  await resetJudgingWindow();
-});
-
-afterAll(async () => {
-  await resetJudgingWindow();
 });
 
 async function deviceRow(deviceId: string) {

@@ -11,7 +11,6 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { subscribe } from "../../lib/sse.js";
 import { readablePhotoUrls } from "../directory/photo-links.js";
 import { actor } from "./actor.js";
-import { broadcastReviewChanged } from "./broadcast.js";
 import {
   requireAllQueuesExport,
   requireChallengeExport,
@@ -19,23 +18,15 @@ import {
   requireEntryJudgeOrCapability,
   requireReviewEntryAccess,
   requireReviewScopeAccess,
+  requireRoomJudgeOrCapability,
 } from "./contextual-access.js";
 import { exportAllQueuesCsv, exportEvaluationsCsv, exportQueueCsv } from "./exports.js";
 import {
-  getAttemptReview,
   joinJudgingSession,
   leaveJudgingSession,
   listActiveJudgingSessions,
-  listAttemptReviewVersions,
   searchChallengeQueue,
-  upsertAttemptReview,
 } from "./judging.js";
-import {
-  acquireReviewFieldLease,
-  listReviewFieldLeases,
-  releaseReviewFieldLease,
-  releaseReviewFieldLeases,
-} from "./review-leases.js";
 import {
   assertEntryInScope,
   exportReviewsCsv,
@@ -48,14 +39,16 @@ import {
 import {
   challengeIdParam,
   entryIdParam,
-  reviewLeaseBody,
+  reviewCorrectionBody,
   reviewMessageBody,
   reviewPatchBody,
   reviewsPageQuery,
   reviewsQuery,
+  roomIdParam,
   searchQuery,
   sessionJoinBody,
 } from "./schemas.js";
+import { readSheet, saveEvaluation, takeOverScoring } from "./sheets.js";
 
 /** H36, H37, H40 */
 export function registerJudgingRoutes(app: FastifyInstance): void {
@@ -85,11 +78,11 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read a team's evaluation",
         description:
-          "The attempt's evaluation with its answers and notes, for the judge panel (H36).",
+          "The evaluation as the caller may see it: their own sheet, or the shared one when the room has one scorer. `status` is `submitted` once the sheet is complete, `total` its weighted score out of 100 (null without weights or while one is missing), `editable` whether the caller may write on it and `scorer` who fills in the shared one. `peers` lists the other judges' sheets; their `answers` are null until both sheets are complete. `scoring` is `none` when the challenge is judged without a form (H36, H44).",
         params: entryIdParam,
       },
     },
-    async (req) => getAttemptReview(req.params.entryId),
+    async (req) => readSheet(req.params.entryId, actor(req.userId)),
   );
 
   typed.get(
@@ -114,8 +107,6 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       subscribe(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${req.params.entryId}`, req, reply),
   );
 
-  // #850: text answers and notes need a server-enforced editing lease; other answers keep
-  // H36's field-level merge.
   typed.patch(
     "/api/queue/entries/:entryId/review",
     {
@@ -130,118 +121,34 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Save a team's evaluation",
         description:
-          "Upserts answers and notes. Numeric and select answers merge per field (H36); text answers and notes need a short-lived editing lease held by the caller (#850).",
+          "Saves the answers and notes sent, on the caller's own sheet or, when the room has one scorer, on the shared one. The first judge to write becomes the room's scorer; for any other the save is refused with `not_the_scorer` until they take over. `privateNotes` are the caller's own: nobody else reads them, and they are left out of the result, the history and the exports. A sheet is complete once every required and weighted question is answered, and the team's result is recalculated from the complete sheets. It never ends the presentation. Returns the same as the read (H36, H44).",
         params: entryIdParam,
         body: reviewPatchBody,
       },
     },
-    async (req) =>
-      upsertAttemptReview(req.params.entryId, actor(req.userId), req.body, {
-        enforceFieldLeases: true,
-      }),
+    async (req) => saveEvaluation(req.params.entryId, actor(req.userId), req.body),
   );
 
-  typed.get(
-    "/api/queue/entries/:entryId/review/leases",
+  // H36
+  typed.post(
+    "/api/queue/rooms/:roomId/scorer",
     {
-      preHandler: judgePanel,
+      preHandler: [requireRoomJudgeOrCapability(CAPABILITIES.JUDGE_PANEL), idempotencyGuard],
       config: {
         routeAccessPolicy: {
           kind: "contextual",
-          policy: "queue-entry-judge",
-          resource: { source: "params", field: "entryId" },
+          policy: "room-operate",
+          resource: { source: "params", field: "roomId" },
         },
       },
       schema: {
-        params: entryIdParam,
-        summary: "Active text-field editing leases",
+        summary: "Take over scoring in a room",
         description:
-          "Lists unexpired editing leases for private notes and text answers on this evaluation. Leases expire automatically after inactivity.",
+          "Makes the caller the room's scorer, the only one who fills in the shared sheets of its teams. Any judge of the room can do it at any time and it needs no answer from the previous scorer, whose desk is told. Repeating it changes nothing (H36).",
+        params: roomIdParam,
       },
     },
-    async (req) => listReviewFieldLeases(req.params.entryId),
-  );
-
-  typed.put(
-    "/api/queue/entries/:entryId/review/leases",
-    {
-      preHandler: judgePanel,
-      config: {
-        routeAccessPolicy: {
-          kind: "contextual",
-          policy: "queue-entry-judge",
-          resource: { source: "params", field: "entryId" },
-        },
-      },
-      schema: {
-        params: entryIdParam,
-        body: reviewLeaseBody,
-        summary: "Acquire or refresh a text-field editing lease",
-        description:
-          "Claims one private-notes or text-answer field for this judge for a short lease. A different active owner receives a conflict; abandoned leases expire automatically.",
-      },
-    },
-    async (req) => {
-      const lease = await acquireReviewFieldLease(
-        req.params.entryId,
-        actor(req.userId),
-        req.body.field,
-      );
-      await broadcastReviewChanged(req.params.entryId);
-      return lease;
-    },
-  );
-
-  typed.delete(
-    "/api/queue/entries/:entryId/review/leases",
-    {
-      preHandler: judgePanel,
-      config: {
-        routeAccessPolicy: {
-          kind: "contextual",
-          policy: "queue-entry-judge",
-          resource: { source: "params", field: "entryId" },
-        },
-      },
-      schema: {
-        params: entryIdParam,
-        body: reviewLeaseBody,
-        summary: "Release a text-field editing lease",
-        description:
-          "Releases the caller's lease for one private-notes or text-answer field. Releasing another judge's lease is a no-op.",
-      },
-    },
-    async (req) => {
-      const released = await releaseReviewFieldLease(
-        req.params.entryId,
-        actor(req.userId),
-        req.body.field,
-      );
-      if (released) {
-        await broadcastReviewChanged(req.params.entryId);
-      }
-      return released;
-    },
-  );
-
-  typed.get(
-    "/api/queue/entries/:entryId/review/versions",
-    {
-      preHandler: judgePanel,
-      config: {
-        routeAccessPolicy: {
-          kind: "contextual",
-          policy: "queue-entry-judge",
-          resource: { source: "params", field: "entryId" },
-        },
-      },
-      schema: {
-        summary: "List evaluation versions",
-        description: "Saved versions of the attempt's evaluation, for the judge panel (H36).",
-        params: entryIdParam,
-      },
-    },
-    async (req) => listAttemptReviewVersions(req.params.entryId),
+    async (req) => takeOverScoring(req.params.roomId, actor(req.userId)),
   );
 
   // H36
@@ -280,20 +187,11 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Leave the judging session",
-        description:
-          "Removes the caller's presence and releases their editing leases on the evaluation (H36).",
+        description: "Removes the caller's presence on the evaluation (H36).",
         params: entryIdParam,
       },
     },
-    async (req) => {
-      const judgeId = actor(req.userId);
-      const session = await leaveJudgingSession(req.params.entryId, judgeId);
-      const released = await releaseReviewFieldLeases(pool, req.params.entryId, judgeId);
-      if (released.length && !session) {
-        await broadcastReviewChanged(req.params.entryId);
-      }
-      return session;
-    },
+    async (req) => leaveJudgingSession(req.params.entryId, actor(req.userId)),
   );
 
   typed.get(
@@ -527,16 +425,19 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         params: entryIdParam,
-        body: reviewPatchBody,
+        body: reviewCorrectionBody,
         summary: "Update a review from the overview",
         description:
-          "Edits an evaluation's answers, notes or submitted state out of band. Answers are validated against the challenge's judging panel; submitting requires every required question answered. Every save is versioned and audited.",
+          "Corrects a sheet of the evaluation outside the judging desk: the one in `sheetId`, or else the shared one or the caller's own. Answers are validated against the challenge's judging panel and the team's result is recalculated. Every save is versioned and audited.",
       },
     },
     async (req) => {
       const scope = await resolveReviewScope(getRequestAuthorizationContext(req));
       await assertEntryInScope(scope, req.params.entryId);
-      return upsertAttemptReview(req.params.entryId, actor(req.userId), req.body, { audit: true });
+      const { sheetId, ...patch } = req.body;
+      return saveEvaluation(req.params.entryId, actor(req.userId), patch, {
+        correction: { sheetId },
+      });
     },
   );
 

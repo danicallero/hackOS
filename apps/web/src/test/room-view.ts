@@ -1,4 +1,4 @@
-import type { QueueEntry, RoomView } from "@/lib/queue";
+import type { AttemptReview, QueueEntry, RoomView } from "@/lib/queue";
 
 export const queueEntry = (id: number, status: string, patch: Partial<QueueEntry> = {}) =>
   ({
@@ -26,6 +26,24 @@ export const roomView = (id: number, patch: Partial<RoomView> = {}): RoomView =>
   active: null,
   called: [],
   next: [],
+  has_called: true,
   crossRoomSkips: [],
+  ...patch,
+});
+
+export const attemptReview = (patch: Partial<AttemptReview> = {}): AttemptReview => ({
+  attempt_id: 20,
+  scoring: "each_judge",
+  scorer: null,
+  editable: true,
+  sheet_id: null,
+  scores: {},
+  notes: null,
+  status: "draft",
+  total: null,
+  created_at: null,
+  updated_at: null,
+  private_notes: null,
+  peers: [],
   ...patch,
 });

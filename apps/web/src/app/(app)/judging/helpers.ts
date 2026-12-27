@@ -29,6 +29,13 @@ export function entryLabel(entry: QueueEntry, t: Translate): string {
   return entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
 }
 
+export function judgeName(
+  judge: { name?: string | null; surname?: string | null } | null,
+  t: Translate,
+): string {
+  return `${judge?.name ?? t("judgeFallback")} ${judge?.surname ?? ""}`.trim();
+}
+
 export function secondsLabel(value: number | null | undefined): string {
   if (value == null) return "";
   const rounded = Math.floor(value);

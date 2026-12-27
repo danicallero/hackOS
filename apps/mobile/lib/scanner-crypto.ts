@@ -97,7 +97,7 @@ const BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
  * it rather than relying on the (Android-incompatible) string overload.
  */
 function base64ToBytes(base64: string): Uint8Array {
-  const clean = base64.replace(/=+$/, "");
+  const clean = base64.replace(/={1,2}$/, "");
   const bytes: number[] = [];
   let buffer = 0;
   let bits = 0;

@@ -243,7 +243,6 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     capability: CAPABILITIES.HELPDESK_MANAGE,
     library: "help_topics",
     table: "help_topics",
-    auditEntityType: "help_topic",
   });
 
   // H61/H62

@@ -27,6 +27,8 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
   "a person's own content, drafts and account": [
     "PUT /api/applications/:id/response",
     "POST /api/applications/:applicationId/upload/:fieldKey",
+    "POST /api/form-libraries/:id/proposals",
+    "POST /api/me/projects/:id/uploads",
     "POST /api/me/diary/scan",
     "PATCH /api/me/diary/:entryId",
     "DELETE /api/me/diary/:entryId",
@@ -35,7 +37,6 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/helpdesk/requests",
     "PATCH /api/helpdesk/requests/:id",
     "POST /api/helpdesk/requests/:id/cancel",
-    "POST /api/auth/resend-verification",
   ],
   "a person's own reading state, preferences and devices": [
     "PATCH /api/me/ui-prefs",
@@ -49,19 +50,27 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/me/notifications/:id/unread",
     "DELETE /api/me/notifications/:id",
     "PUT /api/me/local-reminders",
-    "PUT /api/me/notification-preferences",
-    "POST /api/me/notification-preferences/onboarding",
     "POST /api/me/push-tokens",
     "POST /api/me/push-tokens/unregister",
     "POST /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
     "DELETE /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
   ],
   "who has a judging page open, gone in seconds": [
-    "PUT /api/queue/entries/:entryId/review/leases",
-    "DELETE /api/queue/entries/:entryId/review/leases",
     "POST /api/queue/entries/:entryId/session",
     "DELETE /api/queue/entries/:entryId/session",
   ],
+  // A dismissal only stops a suggestion.
+  suggestions: [
+    "POST /api/projects/form/libraries/:id/manage/duplicates/dismiss",
+    "POST /api/applications/:applicationId/libraries/:id/manage/duplicates/dismiss",
+    "POST /api/helpdesk/topics/duplicates/dismiss",
+    "POST /api/universities/duplicates/dismiss",
+    "POST /api/degrees/duplicates/dismiss",
+    "POST /api/translations/reviewed",
+  ],
+  "a name for a company's own use": ["PATCH /api/enterprises/:id/stand-tags/:tagId"],
+  "audited by the module of each text, out of sight here": ["POST /api/translations/approve"],
+  "venue screens": ["PATCH /api/tv/mode", "DELETE /api/tv/mode", "PATCH /api/tv/config"],
   "technical reports": ["POST /api/telemetry/refetch-storm", "POST /api/wallet/apple/v1/log"],
 };
 

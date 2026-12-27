@@ -57,6 +57,16 @@ deployment, set `E2E_WEB_URL`; Playwright will then skip starting Next.js:
 E2E_WEB_URL=https://web.example.test pnpm test:ui:browser
 ```
 
+The gallery spec serves its own HTTP fixture because browser routes cannot
+intercept server-rendered requests. Each CI shard points Next.js at the fixture
+on port 3100. To run it locally with a fresh Next.js server, choose free ports
+and run one browser project at a time (all projects share the fixture port).
+
+```sh
+API_URL=http://127.0.0.1:3100 E2E_GALLERY_API_PORT=3100 E2E_WEB_PORT=3101 \
+  pnpm test:ui:browser project-gallery.spec.ts --project=chromium
+```
+
 The current smoke flow deliberately exercises client-side validation, so it
 does not require a seeded account or a live API. Authenticated flows should
 use a dedicated test account and API fixture rather than production data.
@@ -68,7 +78,7 @@ onboarding screen. Onboarding scenarios explicitly override the profile route
 to exercise incomplete, hidden, shared and deferred states.
 
 The judging save and alignment specs share `e2e/browser/judging-helpers.ts`: it
-installs the room/project API fixtures, review saves and note leases, and
+installs the room/project API fixtures and review saves, and
 returns per-test review state and failure controls. Presentation timing, deck
 visibility and challenge memberships remain scenario-specific (#1135).
 

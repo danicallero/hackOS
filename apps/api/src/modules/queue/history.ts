@@ -2,7 +2,18 @@ import type { AuditActionOf } from "@hackos/shared/audit-events";
 import type { Queryable } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 
-type QueueAction = AuditActionOf<"queue_entry">;
+/** H53: nudges, and moves of a whole queue, which has one entry of its own. */
+const HISTORY_ONLY = [
+  "notify_enter",
+  "remind_waiting_room",
+  "queue_clear",
+  "queue_redraw",
+] as const;
+type AuditedAction = AuditActionOf<"queue_entry">;
+type QueueAction = AuditedAction | (typeof HISTORY_ONLY)[number];
+
+const isAudited = (action: QueueAction): action is AuditedAction =>
+  !(HISTORY_ONLY as readonly string[]).includes(action);
 
 /** H53: without an actor the queue moved by itself, also inside somebody's request. */
 const executor = (actorId: number | null) =>
@@ -22,7 +33,7 @@ export async function writeQueueHistory(
     action: QueueAction;
     reason?: string | null;
     metadata?: Record<string, unknown> | null;
-    /** H53: false only when the caller writes a richer audit for this same action. */
+    /** H53: false only when the caller writes a richer audit for this same change. */
     audit?: false;
   },
 ): Promise<void> {
@@ -40,7 +51,7 @@ export async function writeQueueHistory(
       params.metadata ? JSON.stringify(params.metadata) : null,
     ],
   );
-  if (params.audit !== false) {
+  if (params.audit !== false && isAudited(params.action)) {
     await audit(client, {
       ...executor(params.actorId),
       entityType: "queue_entry",
@@ -85,16 +96,20 @@ export async function writeQueueHistories(
   );
   await auditMany(
     client,
-    entries
-      .filter((entry) => entry.audit !== false)
-      .map((entry) => ({
-        ...executor(entry.actorId),
-        entityType: "queue_entry" as const,
-        entityId: entry.entryId,
-        action: entry.action,
-        before: { status: entry.previousStatus },
-        after: { ...entry.metadata, status: entry.newStatus },
-        reason: entry.reason ?? undefined,
-      })),
+    entries.flatMap(({ action, ...entry }) =>
+      entry.audit === false || !isAudited(action)
+        ? []
+        : [
+            {
+              ...executor(entry.actorId),
+              entityType: "queue_entry" as const,
+              entityId: entry.entryId,
+              action,
+              before: { status: entry.previousStatus },
+              after: { ...entry.metadata, status: entry.newStatus },
+              reason: entry.reason ?? undefined,
+            },
+          ],
+    ),
   );
 }

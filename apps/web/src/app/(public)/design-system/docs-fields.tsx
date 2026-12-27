@@ -10,17 +10,15 @@ import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell"
 import { CountChip } from "@/components/common/count-chip";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { DragHandle } from "@/components/common/drag-handle";
+import { EvaluationsTable } from "@/components/common/evaluations-table";
 import { FileLink } from "@/components/common/file-link";
 import { FileUploadField } from "@/components/common/file-upload-field";
 import { ProjectImagesField } from "@/components/common/project-images-field";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import { QuestionField } from "@/components/common/question-field";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
-import {
-  JudgingPanelBuilder,
-  PrizeBuilder,
-  TryJudgingForm,
-} from "@/components/forms/questionnaire-builder";
+import { JudgingFormEditor } from "@/components/forms/judging-form-editor";
+import { PrizeBuilder, TryJudgingForm } from "@/components/forms/questionnaire-builder";
 import { CommandGroup } from "@/components/ui/command";
 import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
@@ -35,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import type { Prize, Visibility } from "@/lib/challenges";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
+import type { JudgingForm } from "@/lib/judging-form";
 import { Field, Held } from "./doc-field";
 import {
   booleanProp,
@@ -552,12 +551,7 @@ function QuestionSample({
 }: {
   question: Question;
   initial?: AnswerValue;
-} & Partial<
-  Pick<
-    React.ComponentProps<typeof QuestionField>,
-    "disabled" | "readOnly" | "framed" | "lockedMessage"
-  >
->) {
+} & Partial<Pick<React.ComponentProps<typeof QuestionField>, "disabled" | "framed" | "aside">>) {
   return (
     <div className="w-full min-w-0 max-w-lg">
       <Held initial={initial}>
@@ -656,13 +650,8 @@ function QuestionStates() {
       <MatrixRow label="disabled">
         <QuestionSample question={scale} initial={7} disabled />
       </MatrixRow>
-      <MatrixRow label="readOnly, lockedMessage">
-        <QuestionSample
-          question={short_text}
-          initial="GreenRoutes"
-          readOnly
-          lockedMessage={t("designSystemSampleLocked")}
-        />
+      <MatrixRow label="aside">
+        <QuestionSample question={scale} initial={7} aside={t("shareOfTotal", { share: 40 })} />
       </MatrixRow>
     </Preview>
   );
@@ -675,9 +664,8 @@ function QuestionPlayground({ values }: { values: PlaygroundValues }) {
       question={short_text}
       initial="GreenRoutes"
       disabled={values.disabled === true}
-      readOnly={values.readOnly === true}
       framed={values.framed === true}
-      lockedMessage={String(values.lockedMessage)}
+      aside={String(values.aside)}
     />
   );
 }
@@ -712,16 +700,14 @@ export const QUESTION_FIELD_DOC: ComponentDoc = {
       description: "dsPropDisabled",
       required: true,
     },
-    booleanProp("readOnly", "dsPropQuestionFieldReadOnly"),
     {
-      name: "lockedMessage",
-      type: "string | null",
-      sample: "designSystemSampleLocked",
-      description: "dsPropQuestionFieldLocked",
+      name: "aside",
+      type: "ReactNode",
+      sample: "designSystemSampleShare",
+      description: "dsPropQuestionFieldAside",
     },
     prop("error", "string", "dsPropQuestionFieldError"),
     prop("framed", "boolean", "dsPropQuestionFieldFramed", "true"),
-    prop("onFocus / onBlur", "() => void", "dsPropQuestionFieldFocus"),
   ],
   guidelines: [
     {
@@ -731,30 +717,192 @@ export const QUESTION_FIELD_DOC: ComponentDoc = {
       dont: { text: "dsRuleQuestionScaleDont", demo: <ScaleQuestion explained={false} /> },
     },
   ],
-  related: ["template-field-control", "scale-buttons", "builder-row", "form-rows"],
+  related: ["judging-form-editor", "evaluations-table", "scale-buttons", "template-field-control"],
 };
 
-function useJudgingQuestions(): Question[] {
-  const { scale, boolean, long_text } = useQuestions();
-  return [scale, boolean, long_text];
+function useJudgingForm(weighted = true): JudgingForm {
+  const { scale, float, long_text } = useQuestions();
+  const weights = weighted ? [60, 40] : [];
+  return {
+    scoring: "each_judge",
+    questions: [
+      { ...scale, weight: weights[0] },
+      { ...float, required: true, weight: weights[1] },
+      long_text,
+    ],
+  };
 }
 
-function PanelBuilderDemo({ disabled }: { disabled?: boolean }) {
-  const initial = useJudgingQuestions();
-  const { t } = useLocale();
+function FormEditorDemo({
+  form,
+  ...props
+}: {
+  form?: JudgingForm;
+  started?: boolean;
+  disabled?: boolean;
+}) {
+  const weighted = useJudgingForm();
   return (
-    <Held initial={initial}>
-      {(questions, setQuestions) => (
-        <div className="w-full min-w-0 space-y-4">
-          <JudgingPanelBuilder value={questions} onChange={setQuestions} disabled={disabled} />
-          {!disabled && (
-            <TryJudgingForm title={t("designSystemSampleRoom")} questions={questions} />
-          )}
+    <Held initial={form ?? weighted}>
+      {(value, setValue) => (
+        <div className="w-full min-w-0">
+          <JudgingFormEditor value={value} onChange={setValue} {...props} />
         </div>
       )}
     </Held>
   );
 }
+
+const QUEUE_ONLY: JudgingForm = { questions: [], scoring: "none" };
+const NOTES_ONLY: JudgingForm = { questions: [], scoring: "each_judge" };
+
+/** Without a range nobody knows what a 7 is worth. */
+function RangeDemo({ bounded }: { bounded: boolean }) {
+  const { integer, scale } = useQuestions();
+  return (
+    <FormEditorDemo
+      form={{
+        scoring: "each_judge",
+        questions: [bounded ? scale : { ...integer, min: undefined, required: true }],
+      }}
+    />
+  );
+}
+
+export const JUDGING_FORM_EDITOR_DOC: ComponentDoc = {
+  purpose: "dsDocJudgingFormPurpose",
+  usage: "dsDocJudgingFormUsage",
+  accessibility: "dsDocJudgingFormA11y",
+  playground: (values) => (
+    <FormEditorDemo started={values.started === true} disabled={values.disabled === true} />
+  ),
+  preview: (
+    <Preview className="block">
+      <FormEditorDemo />
+    </Preview>
+  ),
+  variantNotes: [{ label: "TryJudgingForm", text: "dsVariantBuilderTry" }],
+  variants: (
+    <Preview className="block space-y-8">
+      <MatrixRow label='scoring: "none"'>
+        <FormEditorDemo form={QUEUE_ONLY} />
+      </MatrixRow>
+      <MatrixRow label="questions: []">
+        <FormEditorDemo form={NOTES_ONLY} />
+      </MatrixRow>
+      <MatrixRow label="TryJudgingForm">
+        <TryDemo />
+      </MatrixRow>
+    </Preview>
+  ),
+  states: (
+    <Preview className="block space-y-8">
+      <MatrixRow label="started">
+        <FormEditorDemo started />
+      </MatrixRow>
+    </Preview>
+  ),
+  props: [
+    requiredProp("value", "{ questions: Question[]; scoring: ScoringMode }", "dsPropJudgingForm"),
+    requiredProp("onChange", "(value: JudgingForm) => void", "dsPropSelectOnvaluechange"),
+    booleanProp("started", "dsPropJudgingFormStarted"),
+    booleanProp("disabled", "dsPropDisabled"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleJudgingFormRange",
+      why: "dsRuleJudgingFormRangeWhy",
+      do: { text: "dsRuleJudgingFormRangeDo", demo: <RangeDemo bounded /> },
+      dont: { text: "dsRuleJudgingFormRangeDont", demo: <RangeDemo bounded={false} /> },
+    },
+  ],
+  related: ["question-field", "evaluations-table", "radio-group", "builder-row"],
+};
+
+function TryDemo() {
+  const { t } = useLocale();
+  const { questions } = useJudgingForm();
+  return <TryJudgingForm title={t("designSystemSampleRoom")} questions={questions} />;
+}
+
+const SHEETS = [
+  { key: 1, name: "Ada Lovelace", scores: { scale: 8, float: 7.5 }, total: 78 },
+  { key: 2, name: "Grace Hopper", scores: { scale: 6 }, total: null },
+];
+
+function EvaluationsDemo({ result = false }: { result?: boolean }) {
+  const { t } = useLocale();
+  const { questions } = useJudgingForm();
+  const sheets = SHEETS.map((sheet) => ({
+    ...sheet,
+    notes: sheet.key === 1 ? t("designSystemSampleScaleHelp") : null,
+  }));
+  return (
+    <div className="w-full min-w-0">
+      <EvaluationsTable
+        questions={questions.slice(0, 2)}
+        evaluations={
+          result
+            ? [{ ...SHEETS[0], key: "result", name: t("reviewResult"), notes: null }, ...sheets]
+            : sheets
+        }
+      />
+    </div>
+  );
+}
+
+/** A blank drawn as a zero drags the team down. */
+function BlankAsZero() {
+  const { questions } = useJudgingForm();
+  return (
+    <div className="w-full min-w-0">
+      <EvaluationsTable
+        questions={questions.slice(0, 2)}
+        evaluations={SHEETS.map((sheet) => ({
+          ...sheet,
+          scores: { float: 0, ...sheet.scores },
+          total: sheet.total ?? 36,
+          notes: null,
+        }))}
+      />
+    </div>
+  );
+}
+
+export const EVALUATIONS_TABLE_DOC: ComponentDoc = {
+  purpose: "dsDocEvaluationsPurpose",
+  usage: "dsDocEvaluationsUsage",
+  accessibility: "dsDocEvaluationsA11y",
+  preview: (
+    <Preview>
+      <EvaluationsDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <MatrixRow label={'key: "result"'}>
+        <EvaluationsDemo result />
+      </MatrixRow>
+    </Preview>
+  ),
+  props: [
+    requiredProp("questions", "Question[]", "dsPropEvaluationsQuestions"),
+    requiredProp("evaluations", "EvaluationColumn[]", "dsPropEvaluationsColumns"),
+    prop("evaluations[].action", "ReactNode", "dsPropEvaluationsAction"),
+    requiredProp("evaluations[].scores", "Record<string, unknown>", "dsPropEvaluationsScores"),
+    requiredProp("evaluations[].total", "number | null", "dsPropEvaluationsTotal"),
+    requiredProp("evaluations[].notes", "string | null", "dsPropEvaluationsNotes"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleEvaluationsBlank",
+      why: "dsRuleEvaluationsBlankWhy",
+      do: { text: "dsRuleEvaluationsBlankDo", demo: <EvaluationsDemo /> },
+      dont: { text: "dsRuleEvaluationsBlankDont", demo: <BlankAsZero /> },
+    },
+  ],
+  related: ["question-field", "judging-form-editor", "data-table"],
+};
 
 function PrizeDemo() {
   return (
@@ -816,25 +964,14 @@ export const BUILDER_ROW_DOC: ComponentDoc = {
   playground: (values) => <RowPlayground values={values} />,
   preview: (
     <Preview>
-      <PanelBuilderDemo />
+      <ClosedRows titled />
     </Preview>
   ),
-  variantNotes: [
-    { label: "JudgingPanelBuilder", text: "dsVariantBuilderPanel" },
-    { label: "TryJudgingForm", text: "dsVariantBuilderTry" },
-    { label: "PrizeBuilder", text: "dsVariantBuilderPrize" },
-  ],
+  variantNotes: [{ label: "PrizeBuilder", text: "dsVariantBuilderPrize" }],
   variants: (
     <Preview className="block">
       <MatrixRow label="PrizeBuilder">
         <PrizeDemo />
-      </MatrixRow>
-    </Preview>
-  ),
-  states: (
-    <Preview className="block">
-      <MatrixRow label="disabled">
-        <PanelBuilderDemo disabled />
       </MatrixRow>
     </Preview>
   ),
@@ -864,7 +1001,7 @@ export const BUILDER_ROW_DOC: ComponentDoc = {
       dont: { text: "dsRuleBuilderTitleDont", demo: <ClosedRows titled={false} /> },
     },
   ],
-  related: ["question-field", "sortable-item", "more-menu", "multilingual-input"],
+  related: ["judging-form-editor", "sortable-item", "more-menu", "multilingual-input"],
 };
 
 function PublicationDemo({ id, initial }: { id: string; initial: "visible" | "scheduled" }) {

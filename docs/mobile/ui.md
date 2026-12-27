@@ -120,7 +120,7 @@ Every sheet that can be pulled down shows the iOS drag handle. Router sheets use
 
 iOS 26 draws a sheet that floats (any detent below 1) about 4 % smaller than its content, so a line of one pixel can land between two and vanish (#1977). `Separator` makes up for it; a line that is drawn or animated apart takes the same style from `hairline()` (`components/native-ui.tsx`). Never draw one with a border or a `hairlineWidth` of its own: `test/ui/separator.test.tsx` fails.
 
-Android's sheet bar is opaque. `glassSheetOptions` paints it in the color of the `contentStyle` it is given, so pass the color the content really has.
+On Android 12+ a `SheetModal` is glass over the page below (`SheetSurface`), tinted by its `tint`; full-screen ones and earlier versions stay opaque. A route sheet's bar is opaque there: `glassSheetOptions` paints it in the color of the `contentStyle` it is given, so pass the color the content really has.
 
 ## Page titles
 

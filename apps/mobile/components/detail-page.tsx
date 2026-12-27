@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
@@ -136,44 +137,46 @@ export function DetailPage({
     </SideBleed>
   ) : null;
   return (
-    <>
-      {wash}
-      <ScrollEdge enabled={nativeEdge} active={page.scrolled}>
-        <Scroll
-          testID={testID}
-          onScroll={(event) => {
-            const offset = event.nativeEvent.contentOffset.y;
-            onScrollOffset?.(offset);
-            page.onOffset(offset);
-          }}
-          scrollEventThrottle={16}
-          contentInsetAdjustmentBehavior="never"
-          refreshControl={onRefresh ? refreshControl : undefined}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingBottom: Math.max(40, bottom + space.xxl),
-            paddingLeft: pane ? 0 : side.left,
-            paddingRight: pane ? pane.paddingRight : side.right,
-            paddingTop: pane ? pane.top : insets.top + PAGE_TOP_GAP,
-          }}
-          // H55: a scroll view clips the hero it draws, so on a padded route it takes the column back.
-          style={{
-            flex: 1,
-            marginLeft: padded && !pane ? -side.left : 0,
-            marginRight: pane ? -pane.bleedRight : padded ? -side.right : 0,
-          }}
-        >
-          {hero}
-          <HeadingContext.Provider value={page}>
-            <View
-              testID={testID ? `${testID}-content` : undefined}
-              style={[{ flexGrow: 1, gap: space.xxl }, column.content]}
-            >
-              <InkContext.Provider value={ink}>{children}</InkContext.Provider>
-            </View>
-          </HeadingContext.Provider>
-        </Scroll>
-      </ScrollEdge>
+    <GlassBackdrop>
+      <GlassBackdropContent>
+        {wash}
+        <ScrollEdge enabled={nativeEdge} active={page.scrolled}>
+          <Scroll
+            testID={testID}
+            onScroll={(event) => {
+              const offset = event.nativeEvent.contentOffset.y;
+              onScrollOffset?.(offset);
+              page.onOffset(offset);
+            }}
+            scrollEventThrottle={16}
+            contentInsetAdjustmentBehavior="never"
+            refreshControl={onRefresh ? refreshControl : undefined}
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingBottom: Math.max(40, bottom + space.xxl),
+              paddingLeft: pane ? 0 : side.left,
+              paddingRight: pane ? pane.paddingRight : side.right,
+              paddingTop: pane ? pane.top : insets.top + PAGE_TOP_GAP,
+            }}
+            // H55: a scroll view clips the hero it draws, so on a padded route it takes the column back.
+            style={{
+              flex: 1,
+              marginLeft: padded && !pane ? -side.left : 0,
+              marginRight: pane ? -pane.bleedRight : padded ? -side.right : 0,
+            }}
+          >
+            {hero}
+            <HeadingContext.Provider value={page}>
+              <View
+                testID={testID ? `${testID}-content` : undefined}
+                style={[{ flexGrow: 1, gap: space.xxl }, column.content]}
+              >
+                <InkContext.Provider value={ink}>{children}</InkContext.Provider>
+              </View>
+            </HeadingContext.Provider>
+          </Scroll>
+        </ScrollEdge>
+      </GlassBackdropContent>
       {title ? (
         <PageBarTitle
           page={page}
@@ -192,7 +195,7 @@ export function DetailPage({
         />
       ) : null}
       {page.scrolled ? barAccessory?.(page.shown) : null}
-    </>
+    </GlassBackdrop>
   );
 }
 

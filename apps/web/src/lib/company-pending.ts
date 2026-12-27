@@ -25,12 +25,7 @@ export const CHALLENGE_STEP_COPY: Record<ChallengeStep, MessageKey> = {
   addDescription: "nextActionChallengeDescription",
   addCriteria: "nextActionChallengeCriteria",
   addPrize: "nextActionChallengePrize",
-  addJudgingCriterion: "nextActionChallengeJudging",
   schedulePublish: "nextActionChallengePublish",
-};
-
-const CHALLENGE_STEP_TAB: Partial<Record<ChallengeStep, string>> = {
-  addJudgingCriterion: "judging",
 };
 
 /** H45: for a representative a finished challenge is simply ready. */
@@ -61,8 +56,6 @@ function challengeItem(
   dueDate: string | null,
 ): PendingItem {
   const step = challengeNextAction(challenge, canPublish);
-  const href = `/challenges/${challenge.id}`;
-  const tab = step && CHALLENGE_STEP_TAB[step];
   return {
     key: `challenge-${challenge.id}`,
     group: "challenges",
@@ -73,7 +66,7 @@ function challengeItem(
       : !canPublish && challengeState(challenge) !== "public"
         ? "companyChallengeReady"
         : CHALLENGE_DONE[challengeState(challenge)],
-    href: tab ? `${href}?tab=${tab}` : href,
+    href: `/challenges/${challenge.id}`,
     dueDate: step ? dueDate : null,
   };
 }

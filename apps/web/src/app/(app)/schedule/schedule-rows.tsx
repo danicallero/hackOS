@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type DayGroup, type ScheduleDraft, scheduleTimeOfDay } from "./schedule-model";
@@ -35,33 +36,40 @@ export function DayGroupHeaderRow({
     data: { date: group.date, label: group.label },
   });
   return (
-    <TableRow
-      ref={droppable ? setNodeRef : undefined}
-      className={cn(
-        "hover:bg-transparent has-aria-expanded:bg-transparent",
-        isOver && "ring-primary/40 ring-2",
-      )}
-      title={droppable ? t("dropOnDayHint", { day: group.label }) : undefined}
-    >
-      <TableCell colSpan={colSpan} className="bg-muted/50 text-muted-foreground py-1.5 type-label">
-        {onToggle ? (
-          <PlainButton
-            type="button"
-            aria-expanded={!collapsed}
-            onClick={onToggle}
-            className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded-control"
-          >
-            <CaretDownIcon
-              aria-hidden="true"
-              className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
-            />
-            <span>{group.label}</span>
-          </PlainButton>
-        ) : (
-          group.label
+    <HoverHint text={droppable ? t("dropOnDayHint", { day: group.label }) : undefined}>
+      <TableRow
+        ref={droppable ? setNodeRef : undefined}
+        className={cn(
+          "hover:bg-transparent has-aria-expanded:bg-transparent",
+          isOver && "ring-primary/40 ring-2",
         )}
-      </TableCell>
-    </TableRow>
+      >
+        <TableCell
+          colSpan={colSpan}
+          className="bg-muted/50 text-muted-foreground py-1.5 type-label"
+        >
+          {onToggle ? (
+            <PlainButton
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={onToggle}
+              className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded-control"
+            >
+              <CaretDownIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-3 transition-transform duration-(--motion-base)",
+                  collapsed && "-rotate-90",
+                )}
+              />
+              <span>{group.label}</span>
+            </PlainButton>
+          ) : (
+            group.label
+          )}
+        </TableCell>
+      </TableRow>
+    </HoverHint>
   );
 }
 

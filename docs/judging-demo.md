@@ -5,9 +5,9 @@ practising the queue, the waiting room, presentations and evaluations. It is
 available to anyone who can open Judging or write judging forms (sponsor
 representatives, `sponsors:manage` and `challenges:manage`).
 
-| Opened from | Form | Leave demo |
+| Opened from | Form | **Leave** |
 |---|---|---|
-| Graduation cap in Judging's top bar, same tab | The room's, saved | Judging |
+| **Demo mode** in Judging's **More actions**, same tab | The room's, saved | Judging |
 | **Try in the demo** in the section of any judging form, new tab | As it stands in the editor, saved or not | Closes the tab |
 | `/judging/demo`, or any of the above while the form has no questions | The demo's own | Judging, or Challenges for who cannot open it |
 
@@ -24,7 +24,7 @@ The screens are the real ones. Components under
 
 | Member | Live | Demo |
 |---|---|---|
-| `api` | `@/lib/queue`, projects and timing routes | the engine |
+| `api` | `@/lib/queue` and projects routes | the engine |
 | `demo` | `false` | `true` |
 | `cacheScope` | `"judging"` | `"judging-demo-<n>"`, new for each run |
 | `queueScope`, `reviewScope(entryId)` | realtime scopes | empty: no stream |
@@ -34,16 +34,12 @@ The screens are the real ones. Components under
 A new request in the judging workspace goes into `JudgingApi`, with an answer in
 `demo/demo-source.ts`. TypeScript fails until both exist.
 
-`TrackTiming` is shared with the challenge page, so it takes its source as the
-optional `source` prop.
-
 The demo differs from the live workspace only in these points:
 
 - everyone can evaluate; queue operation and administration follow the person's
   own capabilities;
 - there are no exports, and no companion evaluation window, because another
-  document cannot see the simulation;
-- View project is not remembered.
+  document cannot see the simulation.
 
 ## Trying a judging form
 
@@ -73,8 +69,7 @@ const engine = new JudgingDemoEngine(content, judge, now?);
 | `entryAction(id, action, body)` | `bring-in`, `start`, `pause-timer`, `complete`, `no-show`… with the API's names and bodies |
 | `moveTo(id, rank)` | Move to a place in the queue |
 | `setPaused(paused)` | Pause or resume the room |
-| `saveReview(id, patch)` | Save or submit an evaluation |
-| `setTiming(…)` | Change the target and preparation times |
+| `saveReview(id, patch)` | Save an evaluation, complete once nothing required is missing |
 | `tick()` | The pump's periodic pass; `JudgingDemo` calls it every 5 seconds |
 | `roomView()`, `pace()`, `progress()`, `search()`, `review()`… | Reads, in the API's shapes |
 
@@ -89,7 +84,7 @@ already evaluated. The target is 6 minutes, preparation 2 minutes, and judging
 closes in two hours. Entry ids are the same in every run: 1-7 in queue order,
 8 the evaluated team.
 
-Not simulated: other judges' edits, the queue history and rooms that share a
+Not simulated: other judges, one judge scoring for the room, the queue history and rooms that share a
 queue.
 
 ## Content
@@ -132,13 +127,14 @@ carry `data-entry-id`.
 | `room`, `stats`, `view-project`, `pause-room` | Top bar | |
 | `waiting-room` | Called teams | |
 | `notify`, `bring-in`, `entry-menu` | Actions of a called team | yes |
+| `evaluated` | Teams that finished presenting | |
+| `open-evaluated`, `call-back` | Actions of a finished team | yes |
 | `queue`, `search` | Waiting teams and their search | |
 | `call`, `skip` | Actions of a waiting team | yes |
 | `project` | Project card | when a team is inside |
-| `open-project`, `timers`, `start`, `timer-toggle`, `send-back` | Project card | yes |
+| `open-project`, `timers`, `start`, `timer-toggle`, `end-presentation`, `send-back` | Project card | yes |
 | `review` | Evaluation form | yes |
 | `criteria`, `notes` | Parts of the form | |
-| `save-draft`, `submit-review` | Form actions | yes |
 | `demo-banner`, `demo-tour`, `demo-reset`, `demo-exit` | Demo notice | |
 
 `view-project`, and `pause-room` while the room is paused, are in the page twice, one for

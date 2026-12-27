@@ -928,17 +928,16 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     enterpriseId: number,
     opts: { visibility?: string; test?: boolean } = {},
   ): Promise<number> {
-    // The author may be any sponsor row of the enterprise.
     const owner = await createUser();
-    const { rows: sp } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterpriseId, owner],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterpriseId,
+      owner,
+    ]);
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title, visibility, is_test_account)
+      `INSERT INTO challenges (enterprise_id, title, visibility, is_test_account)
        VALUES ($1, $2, $3, $4) RETURNING id`,
       [
-        sp[0].id,
+        enterpriseId,
         `Challenge ${crypto.randomUUID().slice(0, 6)}`,
         opts.visibility ?? "visible",
         opts.test ?? false,
@@ -1545,10 +1544,9 @@ describe("H64-H66 requester profile for helpers", () => {
       ent[0].id,
       sponsor,
     ]);
-    const { rows: sp } = await pool.query(`SELECT id FROM sponsors WHERE user_id = $1`, [sponsor]);
     const { rows: ch } = await pool.query(
-      `INSERT INTO challenges (author, title, visibility) VALUES ($1, 'Mine', 'visible') RETURNING id`,
-      [sp[0].id],
+      `INSERT INTO challenges (enterprise_id, title, visibility) VALUES ($1, 'Mine', 'visible') RETURNING id`,
+      [ent[0].id],
     );
     const limited = await call("PUT", "/api/me/helper-profile", sponsor, {
       published: true,

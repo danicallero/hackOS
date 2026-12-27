@@ -40,9 +40,8 @@ async function judgesChallenge(userId: number, challengeId: number): Promise<boo
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+       JOIN sponsors s
+         ON s.enterprise_id = c.enterprise_id AND s.user_id = $1
       WHERE c.id = $2
       LIMIT 1`,
     [userId, challengeId],
@@ -55,8 +54,8 @@ async function judgesRoomEnterprise(userId: number, roomId: number): Promise<boo
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM rooms rm
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = rm.enterprise_id AND j.user_id = $1
+       JOIN sponsors s
+         ON s.enterprise_id = rm.enterprise_id AND s.user_id = $1
       WHERE rm.id = $2 AND rm.queue_group_id IS NOT NULL
       LIMIT 1`,
     [userId, roomId],
@@ -85,9 +84,8 @@ async function judgesEntry(userId: number, entryId: number): Promise<boolean> {
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+       JOIN sponsors s
+         ON s.enterprise_id = c.enterprise_id AND s.user_id = $1
       WHERE qe.id = $2
       LIMIT 1`,
     [userId, entryId],
@@ -100,9 +98,8 @@ async function judgesRepoChallenge(userId: number, repoId: number): Promise<bool
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+       JOIN sponsors s
+         ON s.enterprise_id = c.enterprise_id AND s.user_id = $1
       WHERE qe.repo_id = $2
       LIMIT 1`,
     [userId, repoId],
@@ -154,13 +151,12 @@ export const requireRoomJudgeOrCapability = judgeOrCapabilityGuard(
   judgesRoomEnterprise,
 );
 
-/** H46: the owning sponsor representative may read the room. */
+/** H46: the owning company's members may read the room, even while it serves no queue. */
 export const requireRoomAccessOrCapability = judgeOrCapabilityGuard(
   "roomId",
   "room",
   (userId, id, marker) => assertQueueRoomScope(pool, userId, id, marker),
-  async (userId, roomId) =>
-    (await judgesRoomEnterprise(userId, roomId)) || ownsRoomEnterprise(userId, roomId),
+  ownsRoomEnterprise,
 );
 
 /** H46 */
@@ -234,8 +230,8 @@ async function loadAccessibleRoomIdsAnyEdition(req: FastifyRequest): Promise<num
   const { rows } = await pool.query(
     `SELECT DISTINCT rm.id AS room_id
        FROM rooms rm
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = rm.enterprise_id AND j.user_id = $1
+       JOIN sponsors s
+         ON s.enterprise_id = rm.enterprise_id AND s.user_id = $1
       WHERE rm.id = ANY($2::int[]) AND rm.queue_group_id IS NOT NULL
       ORDER BY rm.id ASC`,
     [userId, scopedRoomIds],

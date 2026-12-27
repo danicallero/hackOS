@@ -7,7 +7,7 @@ import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { ActionButton } from "@/components/native-ui";
 import { SheetScaffold } from "@/components/sheet-scaffold";
-import { colors, ROW_MIN_HEIGHT, space } from "@/theme";
+import { ROW_MIN_HEIGHT, space } from "@/theme";
 
 export interface SheetConfirm {
   label: string;
@@ -80,10 +80,15 @@ export function TitledGlassSheet({
   // Android has no native formSheet detents: the sheet rests at half height and drags to full.
   if (process.env.EXPO_OS === "android") {
     return (
-      <SheetModal animationType="slide" onRequestClose={onClose} resizable={!fullHeight} visible>
-        <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
-          {content}
-        </GestureHandlerRootView>
+      <SheetModal
+        animationType="slide"
+        glass
+        onRequestClose={onClose}
+        resizable={!fullHeight}
+        tint={tint}
+        visible
+      >
+        <GestureHandlerRootView style={{ flex: 1 }}>{content}</GestureHandlerRootView>
       </SheetModal>
     );
   }

@@ -1,7 +1,7 @@
 import { Image, type ImageSource } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
-import { Modal, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FloatingGlassButton } from "@/components/native-ui";
+import { WindowModal } from "@/components/window-modal";
 import { useLocale } from "@/lib/i18n";
 import type { ProfileRect } from "@/lib/profile-page";
 import {
@@ -176,7 +177,13 @@ export function ProfilePhotoViewer({
   });
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
+    <WindowModal
+      visible
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={close}
+    >
       <GestureHandlerRootView style={{ flex: 1 }}>
         <StatusBar style="light" hidden={Platform.OS === "android"} animated />
         <Animated.View
@@ -236,6 +243,6 @@ export function ProfilePhotoViewer({
           </>
         ) : null}
       </GestureHandlerRootView>
-    </Modal>
+    </WindowModal>
   );
 }

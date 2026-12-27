@@ -9,14 +9,18 @@ import {
 } from "@hackos/shared/activity-kinds";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
+import {
+  channelEnabled,
+  emailLocked,
+  PROMOTIONAL_CATEGORY,
+} from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { Dot } from "@/components/common/dot";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
@@ -57,6 +61,7 @@ import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
+import { PromotionalMailSection } from "./promotional-mail-section";
 
 const LIMIT = 20;
 const PERSONAL_STREAM = REALTIME_SCOPES.PERSONAL;
@@ -634,6 +639,12 @@ export function PreferencesTab() {
         </div>
       </PageSection>
 
+      <PromotionalMailSection
+        enabled={enabledFor(PROMOTIONAL_CATEGORY, "email")}
+        disabled={busy || pendingRemovalCount > 0}
+        onChange={(enabled) => void toggle(PROMOTIONAL_CATEGORY, "email", enabled)}
+      />
+
       <PageSection
         prominent
         title={t("activeReminders")}
@@ -648,8 +659,8 @@ export function PreferencesTab() {
         }
       >
         <div className="space-y-4">
-          {reminderPickerOpen && (
-            <div id={reminderPickerId} className="grid gap-4 sm:grid-cols-2">
+          <DisclosureRegion id={reminderPickerId} open={reminderPickerOpen}>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
@@ -687,7 +698,7 @@ export function PreferencesTab() {
                 )}
               </div>
             </div>
-          )}
+          </DisclosureRegion>
           {pendingRemovalCount > 0 && (
             <Alert icon={<Spinner />}>
               <span className="tabular-nums">

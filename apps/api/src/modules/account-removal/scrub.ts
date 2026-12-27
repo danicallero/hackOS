@@ -10,6 +10,8 @@ import {
   type PresenceEvent,
 } from "../../lib/estimate.js";
 
+import { HELP_CHECKPOINTS_SQL } from "../../lib/help-checkpoints.js";
+
 import { queueEntryFixtureMarkers } from "../queue/broadcast.js";
 
 import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
@@ -20,27 +22,41 @@ import { detachFromAuditLog } from "./audit-trace.js";
 
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
 
+/** H24: the same signals as `loadEvents` in `logistics/presence.ts`, for every edition. */
+async function presenceSignals(
+  client: pg.PoolClient,
+  userId: number,
+): Promise<(PresenceEvent & { eventKey: string | null })[]> {
+  const { rows } = await client.query<{
+    event_key: string | null;
+    t: string;
+    kind: PresenceEvent["kind"];
+  }>(
+    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
+       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
+       UNION ALL
+     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
+       FROM activity_logs al LEFT JOIN activities a ON a.id = al.activity_id
+      WHERE al.user_id = $1
+       UNION ALL
+     SELECT hc.event_key, extract(epoch FROM hc.resolved_at) * 1000 AS t, 'help' AS kind
+       FROM (${HELP_CHECKPOINTS_SQL}) hc WHERE hc.user_id = $1`,
+    [userId],
+  );
+  return rows.map((row) => ({ eventKey: row.event_key, t: Number(row.t), kind: row.kind }));
+}
+
 export async function guaranteedMinutesAtRemoval(
   client: pg.PoolClient,
   userId: number,
   eventKey: string | null = null,
 ): Promise<number> {
-  const { rows: timeRows } = await client.query<{ t: string; kind: PresenceEvent["kind"] }>(
-    `SELECT extract(epoch FROM scanned_at) * 1000 AS t, kind
-       FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out') AND ($2::text IS NULL OR event_key = $2)
-      UNION ALL
-     SELECT extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
-       FROM activity_logs al
-       LEFT JOIN activities a ON a.id = al.activity_id
-      WHERE al.user_id = $1 AND ($2::text IS NULL OR a.event_key = $2)`,
-    [userId, eventKey],
-  );
+  const signals = await presenceSignals(client, userId);
+  const events = signals.filter((signal) => eventKey === null || signal.eventKey === eventKey);
   const { rows: eventRows } = await client.query<{ gap: number }>(
     `SELECT presence_certainty_window_minutes AS gap FROM editions WHERE is_current`,
   );
   const { rows: nowRows } = await client.query<{ now: Date }>(`SELECT clock_timestamp() AS now`);
-  const events = timeRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
   const cutoff = nowRows[0]?.now.getTime() ?? Date.now();
   const gap = Number(eventRows[0]?.gap ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) * 60_000;
   return Math.floor(guaranteedPresenceMs(events, cutoff, { suspiciousGapMs: gap }) / 60_000);
@@ -60,33 +76,17 @@ export async function guaranteedMinutesPerEdition(
     [userId],
   );
   if (rows.length === 0) return [];
-  const { rows: timeRows } = await client.query<{
-    event_key: string;
-    t: string;
-    kind: PresenceEvent["kind"];
-  }>(
-    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
-       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
-       UNION ALL
-     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
-       FROM activity_logs al JOIN activities a ON a.id = al.activity_id
-      WHERE al.user_id = $1`,
-    [userId],
-  );
+  const signals = await presenceSignals(client, userId);
   const { rows: clock } = await client.query<{ now: Date }>("SELECT clock_timestamp() AS now");
   const cutoff = clock[0]?.now.getTime() ?? Date.now();
-  const byEdition = new Map<string, PresenceEvent[]>();
-  for (const row of timeRows) {
-    const events = byEdition.get(row.event_key) ?? [];
-    events.push({ t: Number(row.t), kind: row.kind });
-    byEdition.set(row.event_key, events);
-  }
   return rows.map(({ event_key, gap }) => ({
     eventKey: event_key,
     minutes: Math.floor(
-      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, {
-        suspiciousGapMs: gap * 60_000,
-      }) / 60_000,
+      guaranteedPresenceMs(
+        signals.filter((signal) => signal.eventKey === event_key),
+        cutoff,
+        { suspiciousGapMs: gap * 60_000 },
+      ) / 60_000,
     ),
   }));
 }
@@ -308,11 +308,6 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
   // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
-    `DELETE FROM enterprise_invite_link_redemptions
-      WHERE user_id = $1`,
-    [userId],
-  );
-  await client.query(
     `DELETE FROM user_invite_link_redemptions
       WHERE user_id = $1`,
     [userId],
@@ -350,9 +345,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE university_degrees SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
   ]);
-  await client.query(`UPDATE enterprise_invite_links SET created_by = NULL WHERE created_by = $1`, [
-    userId,
-  ]);
   await client.query(`UPDATE user_invite_links SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
@@ -363,8 +355,9 @@ export async function scrubRelationships(
   await client.query(
     `UPDATE rooms
         SET queue_assigned_by = NULLIF(queue_assigned_by, $1),
-            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1)
-      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by)`,
+            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1),
+            scorer_id = NULLIF(scorer_id, $1)
+      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by, scorer_id)`,
     [userId],
   );
   await client.query(`UPDATE queue_groups SET created_by = NULL WHERE created_by = $1`, [userId]);
@@ -372,6 +365,17 @@ export async function scrubRelationships(
   await client.query(`UPDATE attempt_review_versions SET author_id = NULL WHERE author_id = $1`, [
     userId,
   ]);
+  await client.query(
+    `DELETE FROM judging_sheets own
+      WHERE own.judge_id = $1
+        AND EXISTS (SELECT 1 FROM judging_sheets s WHERE s.attempt_id = own.attempt_id AND s.shared)`,
+    [userId],
+  );
+  // H36: nobody but the judge could read them.
+  await client.query(
+    `UPDATE judging_sheets SET judge_id = NULL, private_notes = NULL WHERE judge_id = $1`,
+    [userId],
+  );
   await client.query(`UPDATE judging_session SET judge_id = NULL WHERE judge_id = $1`, [userId]);
   await client.query(`UPDATE food_intolerances SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
@@ -403,18 +407,6 @@ export async function scrubRelationships(
       WHERE $1 = ANY(speaker_user_ids)`,
     [userId],
   );
-  // Nothing writes these versions any more; erase what earlier releases stored until #2045 drops them.
-  await client.query(`UPDATE sponsor_activity_versions SET editor_id = NULL WHERE editor_id = $1`, [
-    userId,
-  ]);
-  await client.query(
-    `UPDATE sponsor_activity_versions
-        SET snapshot = jsonb_set(snapshot, '{speaker_user_ids}', COALESCE(
-              (SELECT jsonb_agg(v) FROM jsonb_array_elements(snapshot->'speaker_user_ids') v
-                WHERE v <> to_jsonb($1::int)), '[]'::jsonb))
-      WHERE snapshot->'speaker_user_ids' @> to_jsonb($1::int)`,
-    [userId],
-  );
   await client.query(
     `UPDATE schedule
         SET slot_template = jsonb_set(slot_template, '{content,speakerUserIds}', COALESCE(
@@ -439,17 +431,9 @@ export async function scrubRelationships(
     [userId],
   );
   await client.query(`UPDATE submissions SET invited_by = NULL WHERE invited_by = $1`, [userId]);
+  // H46: unused, but it keeps its rows until the next release drops it (#2045).
   await client.query(`UPDATE enterprise_judges SET added_by = NULL WHERE added_by = $1`, [userId]);
-
   await client.query(`DELETE FROM enterprise_judges WHERE user_id = $1`, [userId]);
-  // challenges.author is NO ACTION, so the sponsor row stays without the person link.
-  await client.query(
-    `UPDATE sponsors
-        SET user_id = NULL
-      WHERE user_id = $1
-        AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
-    [userId],
-  );
   await client.query(`DELETE FROM sponsors WHERE user_id = $1`, [userId]);
   for (const table of [
     "announcement_reads",

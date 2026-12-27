@@ -112,7 +112,7 @@ export async function readQueueEstimates(
             ) AS called,
             serving.rooms
        FROM unnest($1::int[]) AS g(id)
-      CROSS JOIN (SELECT schedule_start_at FROM queue_settings WHERE id = 1) qs
+      CROSS JOIN (SELECT schedule_start_at FROM queue_settings WHERE event_key = current_edition()) qs
       CROSS JOIN (
         SELECT (SELECT timezone FROM editions WHERE event_key = current_edition()) AS name
       ) zone

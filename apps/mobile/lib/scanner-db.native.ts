@@ -61,7 +61,7 @@ interface PersonPayload {
   email: string;
   role: ScannerPerson["role"];
   hasCapabilities: boolean;
-  isEnterpriseJudge: boolean;
+  isSponsorRep: boolean;
   eventAccess: boolean;
   name: string | null;
   surname: string | null;
@@ -565,7 +565,7 @@ export async function applyScannerSnapshot(
           email: person.email ?? "",
           role: person.role,
           hasCapabilities: person.hasCapabilities,
-          isEnterpriseJudge: person.isEnterpriseJudge,
+          isSponsorRep: person.isSponsorRep,
           eventAccess: person.eventAccess,
           name: person.name,
           surname: person.surname,

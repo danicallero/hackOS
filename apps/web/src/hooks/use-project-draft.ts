@@ -21,13 +21,6 @@ export function useProjectDraft(
   const sequence = useRef(0);
   const pending = useRef<Promise<boolean> | null>(null);
   const conflict = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   const change = useCallback((key: string, value: unknown) => {
     local.current = { ...local.current, [key]: value };
@@ -53,7 +46,6 @@ export function useProjectDraft(
           : await nativeProjects.saveDraft(project.id, answers, revision.current);
         invalidateProjectReads(project.id);
         revision.current = saved.revision;
-        if (!mounted.current) return false;
         if (ownedSequence !== sequence.current) {
           setState("unsaved");
           return false;
@@ -63,7 +55,6 @@ export function useProjectDraft(
         setState("saved");
         return true;
       } catch (cause) {
-        if (!mounted.current) return false;
         conflict.current = cause instanceof ApiError && cause.status === 409;
         setError({
           cause,
@@ -81,6 +72,11 @@ export function useProjectDraft(
     return request;
   }, [project.id, t, staff]);
 
+  /** Ends with the save under way, if any. */
+  const settled = useCallback(async () => {
+    await pending.current;
+  }, []);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: every answer edit restarts the autosave debounce.
   useEffect(() => {
     if (state !== "unsaved" || conflict.current) return;
@@ -97,5 +93,5 @@ export function useProjectDraft(
     return () => window.removeEventListener("beforeunload", guard);
   }, [state]);
 
-  return { values, state, error, change, save };
+  return { values, state, error, change, save, settled };
 }

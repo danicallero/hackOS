@@ -219,10 +219,31 @@ describe("staff who also take part", () => {
 });
 
 describe("public TV", () => {
+  it("says who sits in each room only where company and challenge are public", async () => {
+    await judgingStartsIn(120);
+    const { challengeId } = await queueOf(1);
+    const host = async () => {
+      const { invalidateSharedCache } = await import("../../src/lib/shared-cache.js");
+      await invalidateSharedCache("tv");
+      return (await get("/api/tv/rooms"))[0].host;
+    };
+    await sql(`UPDATE enterprises SET visibility = 'hidden'`);
+    await sql(`UPDATE challenges SET visibility = 'hidden'`);
+    expect(await host()).toEqual({ enterprise_name: null, challenges: [] });
+    await sql(`UPDATE enterprises SET visibility = 'visible'`);
+    await sql(`UPDATE challenges SET visibility = 'visible' WHERE id = $1`, [challengeId]);
+    expect(await host()).toEqual({
+      enterprise_name: expect.any(String),
+      challenges: [expect.any(String)],
+    });
+  });
+
   it("names nobody before the start except a team that was called", async () => {
     await judgingStartsIn(120);
     const { roomId } = await queueOf(3);
-    expect(await get("/api/tv/rooms")).toEqual([]);
+    expect(await get("/api/tv/rooms")).toMatchObject([
+      { idle: true, challenge: null, active: null, called: [], next: [] },
+    ]);
     await callByHand(roomId);
     const { invalidateSharedCache } = await import("../../src/lib/shared-cache.js");
     await invalidateSharedCache("tv");
@@ -234,6 +255,37 @@ describe("public TV", () => {
     const { publishPlacesChanged } = await import("../../src/modules/queue/places-reveal.js");
     await publishPlacesChanged();
     expect((await get("/api/tv/rooms"))[0].next.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the first call of a room (H29)", () => {
+  const called = async (url: string, user?: number) =>
+    (await get(url, user)).map((view: { has_called: boolean }) => view.has_called);
+  const views = "/api/queue/rooms/views";
+
+  it("lists every room for operators before the start, and says which have called", async () => {
+    await judgingStartsIn(120);
+    const { roomId, challengeId } = await queueOf(2);
+    await queueOf(1);
+    expect(await called(views, operatorId)).toEqual([false, false]);
+    expect((await get(views, operatorId))[0].next).toHaveLength(2);
+
+    await callByHand(roomId);
+    expect(await called(views, operatorId)).toEqual([true, false]);
+    expect((await get("/api/tv/rooms")).map((view: { idle: boolean }) => view.idle)).toEqual([
+      false,
+      true,
+    ]);
+
+    await sql(`UPDATE queue_entries SET status = 'waiting', assigned_room_id = NULL`);
+    expect(await called(views, operatorId), "its door is empty again").toEqual([true, false]);
+
+    await sql(
+      `INSERT INTO queue_history (queue_entry_id, previous_status, new_status, action)
+       SELECT id, 'waiting', 'cancelled', 'queue_clear' FROM queue_entries WHERE challenge_id = $1`,
+      [challengeId],
+    );
+    expect(await called(views, operatorId), "a rehearsal does not count").toEqual([false, false]);
   });
 });
 

@@ -15,18 +15,15 @@ import {
   logScan,
   openJudgingWindow,
   participantInQueue,
-  resetJudgingWindow,
 } from "./fixtures.js";
 
 /** #966 */
 
 beforeEach(async () => {
   await truncateAll();
-  await resetJudgingWindow();
 });
 
 afterAll(async () => {
-  await resetJudgingWindow();
   const { stopQueues } = await import("../../src/lib/queues.js");
   const { closeValkey } = await import("../../src/lib/valkey.js");
   const { pool } = await import("../../src/db/pool.js");

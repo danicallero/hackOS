@@ -147,7 +147,7 @@ function Block({
       {flash && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-(--brand-cream) motion-safe:animate-[tv-wash_2400ms_cubic-bezier(0.65,0,0.35,1)_forwards]"
+          className="pointer-events-none absolute inset-0 bg-(--brand-cream) motion-safe:animate-[tv-wash_var(--tv-motion-mark)_var(--tv-ease-in-out)_forwards]"
         />
       )}
     </div>
@@ -278,6 +278,45 @@ function GroupBlock({
   );
 }
 
+/** H41: with no judging under way, a room is its name and who sits in it. */
+function IdleRoomCell({ room }: { room: RoomView }) {
+  const { language } = useLocale();
+  const { name, location } = resolveRoom(room.room, language);
+  const enterprise = room.host?.enterprise_name;
+  const challenges = room.host?.challenges ?? [];
+  return (
+    <article className={cn("flex min-h-0 min-w-0 flex-col bg-(--brand-ink) p-[0.4em]", SEAM)}>
+      <div className={cn(TV_TONE.cream, "shrink-0 px-[1.1em] py-[0.5em]")}>
+        <h2 className="font-display text-[2.7em] leading-[1.2] font-bold">
+          <MarqueeText text={name} />
+        </h2>
+        {location && (
+          <p className="text-[1.2em] opacity-70">
+            <MarqueeText text={location} />
+          </p>
+        )}
+      </div>
+      <div
+        className={cn(
+          TV_TONE[enterprise || challenges.length > 0 ? "blue" : "cream"],
+          "flex min-h-0 flex-1 flex-col justify-center overflow-hidden px-[1.1em] py-[0.5em]",
+        )}
+      >
+        {enterprise && (
+          <p className="font-display text-[2.2em] leading-[1.2] font-bold">
+            <MarqueeText text={enterprise} />
+          </p>
+        )}
+        {challenges.map((title) => (
+          <p key={title} className="text-[1.4em] font-semibold">
+            <MarqueeText text={title} />
+          </p>
+        ))}
+      </div>
+    </article>
+  );
+}
+
 function PageMarks({ count, current }: { count: number; current: number }) {
   return (
     <div className="flex shrink-0 justify-end gap-[0.4em] bg-(--brand-ink) px-[1.1em] pt-0 pb-[0.6em]">
@@ -307,7 +346,16 @@ export function RoomsView({
 }) {
   const { t } = useLocale();
   const now = useNow(1000);
-  const groups = useMemo(() => groupRoomsByQueue(rooms), [rooms]);
+  // A team called ahead of the judging hours takes the wall: only live rooms then.
+  const live = useMemo(() => rooms.filter((room) => !room.idle), [rooms]);
+  const idle = live.length === 0;
+  const groups = useMemo(
+    () =>
+      idle
+        ? rooms.map((room) => ({ id: `room-${room.room.id}`, challenge: null, rooms: [room] }))
+        : groupRoomsByQueue(live),
+    [idle, live, rooms],
+  );
   return (
     <TvScreen announcement={announcement}>
       {({ portrait }) => {
@@ -358,15 +406,19 @@ export function RoomsView({
                             gridTemplateColumns: `repeat(${tracks}, minmax(0, 1fr))`,
                           }}
                         >
-                          {row.map((group) => (
-                            <GroupBlock
-                              key={group.id}
-                              group={group}
-                              columns={columns}
-                              doorNames={doorNames}
-                              t={t}
-                            />
-                          ))}
+                          {row.map((group) =>
+                            idle && group.rooms[0] ? (
+                              <IdleRoomCell key={group.id} room={group.rooms[0]} />
+                            ) : (
+                              <GroupBlock
+                                key={group.id}
+                                group={group}
+                                columns={columns}
+                                doorNames={doorNames}
+                                t={t}
+                              />
+                            ),
+                          )}
                         </div>
                       );
                     })}

@@ -22,7 +22,7 @@ import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 /** An email typed in, or a diary contact (#935) invited by account. */
 interface Recipient {

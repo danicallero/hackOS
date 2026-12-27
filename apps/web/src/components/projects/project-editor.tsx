@@ -5,7 +5,8 @@ import { isSimpleEmail } from "@hackos/shared/forms";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Celebration } from "@/components/common/celebration";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
@@ -95,6 +96,23 @@ export function ProjectEditor({
   const [error, setError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<MessageKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // A read that arrives while the page is open, such as after an Undo pressed from a previous visit.
+  const [readProject, setReadProject] = useState(initialProject);
+  if (readProject !== initialProject) {
+    setReadProject(initialProject);
+    setProject(initialProject);
+    setStatus(initialProject.submissionStatus);
+    setMembers(initialProject.members);
+    setChallenges(initialProject.challenges);
+    if (!initialProject.canEdit) setEditing(false);
+  }
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   async function submit() {
     const errors: Record<string, string> = {};
     for (const field of project.template) {
@@ -117,13 +135,26 @@ export function ProjectEditor({
       await reloadAfterTransition(saved.submissionStatus, false);
       setJustSubmitted(saved.submissionStatus === "submitted");
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveDraft")));
+      const message = apiErrorText(cause, t, t("couldNotSaveDraft"));
+      if (mounted.current) setError(message);
+      else toast.error(message, t("projectSubmitCta"));
     } finally {
       setBusy(false);
     }
   }
   const latestSubmit = useRef(submit);
   latestSubmit.current = submit;
+  async function undoWithdrawal() {
+    if (mounted.current) return latestSubmit.current();
+    try {
+      await draft.settled();
+      await nativeProjects.submit(project.id);
+      invalidateProjectReads(project.id);
+      toast.success(t("projectSubmittedTitle"));
+    } catch (cause) {
+      toast.error(apiErrorText(cause, t, t("couldNotSaveProject")), t("projectSubmitCta"));
+    }
+  }
   /** Submission flags (edit, withdraw) flip server-side, so the working copy is read again. */
   async function reloadAfterTransition(
     nextStatus: NativeProject["submissionStatus"],
@@ -143,7 +174,7 @@ export function ProjectEditor({
       await reloadAfterTransition("draft", true);
       toast.success(t("projectWithdrawDesc"), {
         compactTitle: t("toastWithdrawSubmission"),
-        undo: () => void latestSubmit.current(),
+        undo: () => void undoWithdrawal(),
       });
     } catch (cause) {
       const message = apiErrorText(cause, t, t("couldNotSaveDraft"));
@@ -318,15 +349,18 @@ export function ProjectEditor({
         ? t("projectDetailsTitle")
         : null,
   }));
-  const deleteAction = (
-    <DeleteProjectAction
-      project={{ ...project, members }}
-      staff={staff}
-      canManage={can(CAPABILITIES.PROJECTS_EDIT)}
-      disabled={busy || draft.state === "saving"}
-    >
-      {returnAction}
-    </DeleteProjectAction>
+  const footer = (
+    <>
+      {staff && <AuditHistory kind="project" id={project.id} />}
+      <DeleteProjectAction
+        project={{ ...project, members }}
+        staff={staff}
+        canManage={can(CAPABILITIES.PROJECTS_EDIT)}
+        disabled={busy || draft.state === "saving"}
+      >
+        {returnAction}
+      </DeleteProjectAction>
+    </>
   );
   return (
     <>
@@ -635,7 +669,7 @@ export function ProjectEditor({
             onSave={() => void draft.save()}
             onSubmit={staff ? undefined : () => void submit()}
           />
-          {deleteAction}
+          {footer}
         </PageLayout>
       ) : (
         <ProjectRecord
@@ -650,7 +684,7 @@ export function ProjectEditor({
               <GithubActivity projectId={project.id} />
             ) : null
           }
-          footer={deleteAction}
+          footer={footer}
           review={
             staff && (incomplete.length > 0 || status === "draft") ? (
               <PageSection prominent title={t("projectReviewTitle")}>

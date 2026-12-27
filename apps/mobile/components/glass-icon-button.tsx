@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { type ColorValue, type StyleProp, View, type ViewStyle } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
+import { useGlassBackdrop } from "@/components/glass-backdrop";
 import {
   GlassView,
   type GlassViewProps,
@@ -185,11 +186,14 @@ export function GlassIconButton({
     tintColor ?? (colorScheme === "dark" ? colors.onBackdrop : undefined),
   );
   const onWash = Boolean(ink.scheme);
+  const backdrop = useGlassBackdrop();
   const filled = prominent && !button.disabled && !onWash;
   const tint = filled ? colors.primaryActionText : ownTint;
   const realGlass = isRealLiquidGlassAvailable();
   const symbol = <ButtonSymbol {...button} fades={!realGlass} tintColor={tint} />;
-  if (flat) {
+  // An opaque disc on a wash is a black hole in it.
+  const noGlassOnWash = onWash && !realGlass && !backdrop;
+  if (flat || noGlassOnWash) {
     return (
       <CirclePress
         {...button}

@@ -23,6 +23,7 @@ import {
   recordReviewed,
   suggestTranslations,
 } from "@/lib/translations";
+import { useLatestCallback } from "@/lib/use-latest-callback";
 import { useRead } from "@/lib/use-read";
 import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
@@ -101,12 +102,11 @@ function TextAction({
 }
 
 /** Apart, to take the sheet's ink and not that of the page under it. */
-function SavedNote() {
-  const { t } = useLocale();
+function ReviewNote({ text }: { text: string }) {
   const ink = useInk();
   return (
     <Text style={{ ...type.subhead, color: ink.secondaryLabel, paddingHorizontal: space.lg }}>
-      {t("savedMissingTranslations")}
+      {text}
     </Text>
   );
 }
@@ -243,6 +243,7 @@ export function TranslationReviewSheet({
   tint,
   keepsWritten = false,
   onSave,
+  onContinue,
   onApply,
   onClose,
 }: {
@@ -255,6 +256,8 @@ export function TranslationReviewSheet({
   keepsWritten?: boolean;
   /** For a record already saved: approving saves there, and what is left can wait. */
   onSave?: (changes: TranslationChange[]) => Promise<unknown>;
+  /** The form waits to be saved: goes on with it, with or without the translations. */
+  onContinue?: () => void;
   onApply: (approved: ReviewedText[]) => void;
   onClose: () => void;
 }) {
@@ -321,13 +324,20 @@ export function TranslationReviewSheet({
               : item,
           ) ?? null,
       );
-      if (items === ready || items.length === pending.length) onClose();
+      if (onContinue && items === ready) onContinue();
+      else if (items === ready || items.length === pending.length) onClose();
     } catch (cause) {
-      showFailure(cause, t("couldNotApproveTranslation"), () => void approve(items));
+      showFailure(cause, t("couldNotApproveTranslation"), () =>
+        retryApproval(items === ready ? null : items.map(({ id }) => id)),
+      );
     } finally {
       setSaving(false);
     }
   }
+
+  const retryApproval = useLatestCallback((ids: string[] | null) => {
+    void approve(ids ? (targets ?? []).filter(({ id }) => ids.includes(id)) : ready);
+  });
 
   async function retranslate(item: TargetText) {
     const text = requested.find(({ key }) => key === item.key);
@@ -360,24 +370,32 @@ export function TranslationReviewSheet({
     ? pending.filter((item) => item.current.trim() === "" || item.isTyped)
     : pending;
 
-  const later = { label: t(onSave ? "later" : "close"), onPress: onClose };
+  const later = onContinue
+    ? { label: t("saveWithoutTranslating"), onPress: onContinue }
+    : { label: t(onSave ? "later" : "close"), onPress: onClose };
   const confirm =
     ready.length > 0
       ? {
           busy: saving,
-          label: onSave
-            ? t("saveTranslations")
-            : t("approveAllTranslations", { count: String(ready.length) }),
+          label: onContinue
+            ? t("saveWithTranslations")
+            : onSave
+              ? t("saveTranslations")
+              : t("approveAllTranslations", { count: String(ready.length) }),
           onPress: () => void approve(ready),
-          ...(onSave ? { secondary: later } : {}),
+          ...(onSave || onContinue ? { secondary: later } : {}),
         }
       : {
-          ...(pending.length > 0 || targets === null ? later : { ...later, label: t("close") }),
+          ...(onContinue || pending.length > 0 || targets === null
+            ? later
+            : { ...later, label: t("close") }),
           busy: saving,
         };
   const content = (
     <>
-      {onSave ? <SavedNote /> : null}
+      {onSave || onContinue ? (
+        <ReviewNote text={t(onSave ? "savedMissingTranslations" : "unsavedMissingTranslations")} />
+      ) : null}
       {loadError ? (
         <RequestFeedback
           error={loadError}

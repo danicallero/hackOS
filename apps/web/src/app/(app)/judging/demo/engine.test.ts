@@ -1,5 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { buildDemoContent } from "./content";
 import { JudgingDemoEngine, type JudgingDemoEvent } from "./engine";
@@ -155,6 +155,21 @@ describe("queue order (H33, H34)", () => {
     expect(engine.roomView().next.at(-1)).toMatchObject({ id: 8, completed_at: null });
   });
 
+  it("keeps an ended presentation at hand and calls the team back with its evaluation", () => {
+    present(1);
+    engine.saveReview(1, { scores: { innovation: 8 } });
+    engine.entryAction(1, "complete");
+    expect(engine.roomView().evaluated?.map((e) => [e.id, e.review_status])).toEqual([
+      [1, "draft"],
+      [8, "submitted"],
+    ]);
+    engine.entryAction(1, "manual-call", { targetStatus: "called", restConfirmed: true });
+    expect(ids().called).toContain(1);
+    const called = engine.roomView().called.find((entry) => entry.id === 1);
+    expect(called).toMatchObject({ completed_at: null, presentation_started_at: null });
+    expect(engine.review(1).scores).toMatchObject({ innovation: 8 });
+  });
+
   it("removes a disqualified team from the queue", () => {
     engine.entryAction(3, "disqualify");
     expect(ids().waiting).toEqual([4, 5, 6, 7]);
@@ -205,47 +220,45 @@ describe("timers (H37, H39)", () => {
     engine.entryAction(1, "bring-in");
     expect(engine.entryAction(1, "start").presentation_total_seconds).toBeLessThan(360);
   });
-
-  it("uses a changed target from the next start", () => {
-    engine.setTiming({ targetSeconds: 240, preparationSeconds: 60 });
-    expect(engine.timing()).toMatchObject({ targetSeconds: 240, estimated_cycle_minutes: "5" });
-    engine.entryAction(1, "bring-in");
-    expect(engine.entryAction(1, "start").presentation_total_seconds).toBe(240);
-  });
 });
 
 describe("evaluation (H36)", () => {
   const complete = { innovation: 8, execution: 6 };
 
-  it("keeps drafts apart from submitted evaluations", () => {
+  it("completes an evaluation with its last answer and leaves the team presenting", () => {
     present(1);
     engine.saveReview(1, { scores: { innovation: 8 }, notes: "Good" });
     expect(engine.review(1)).toMatchObject({ status: "draft", notes: "Good" });
-    expect(ids().active).toBe(1);
-    const missing = conflictOf(() => engine.saveReview(1, { submit: true }));
-    expect(missing.status).toBe(400);
+    engine.saveReview(1, { scores: complete });
+    expect(engine.review(1).status).toBe("submitted");
+    expect(engine.getSnapshot()).toMatchObject({
+      activeId: 1,
+      reviewedIds: expect.arrayContaining([1]),
+      finishedOne: false,
+    });
+    engine.saveReview(1, { scores: { innovation: null } });
     expect(engine.review(1).status).toBe("draft");
   });
 
-  it("finishes the presentation when the evaluation is submitted", () => {
+  it("finishes the team when its presentation ends", () => {
     present(1);
     now += 4 * MINUTE;
-    engine.saveReview(1, { scores: complete, submit: true });
+    engine.entryAction(1, "complete");
     expect(engine.getSnapshot()).toMatchObject({
       activeId: null,
       completedIds: [1, 8],
-      submittedIds: expect.arrayContaining([1]),
       finishedOne: true,
     });
     expect(engine.progress()).toMatchObject({ evaluated: 2 });
-    expect(engine.reviewVersions(1)).toHaveLength(1);
   });
 
-  it("records nothing when a save changes nothing", () => {
+  it("changes nothing when a save changes nothing", () => {
     present(1);
     engine.saveReview(1, { scores: { innovation: 8 } });
+    const events = vi.fn();
+    engine.subscribe(events);
     engine.saveReview(1, { scores: { innovation: 8 } });
-    expect(engine.reviewVersions(1)).toHaveLength(1);
+    expect(events).not.toHaveBeenCalled();
   });
 
   it("rejects an answer outside the scale", () => {

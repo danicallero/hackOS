@@ -73,30 +73,16 @@ describe("typed judging panel answers (H44)", () => {
     expect(bad.statusCode).toBe(400);
   });
 
-  it("blocks submit while a required answer is missing, then allows it", async () => {
+  it("is complete once every required answer is in", async () => {
     const entryId = await setupEntry();
-    // `works` is required.
-    await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judge),
-      payload: { scores: { impact: 5 } },
-    });
-    const early = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judge),
-      payload: { submit: true },
-    });
-    expect(early.statusCode).toBe(400);
-
-    const ok = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judge),
-      payload: { scores: { works: false }, submit: true },
-    });
-    expect(ok.statusCode).toBe(200);
-    expect(ok.json().status).toBe("submitted");
+    const save = (scores: Record<string, unknown>) =>
+      app.inject({
+        method: "PATCH",
+        url: `/api/queue/entries/${entryId}/review`,
+        headers: asUser(judge),
+        payload: { scores },
+      });
+    expect((await save({ impact: 5 })).json().status).toBe("draft");
+    expect((await save({ works: false })).json().status).toBe("submitted");
   });
 });

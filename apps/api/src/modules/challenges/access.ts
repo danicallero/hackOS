@@ -13,7 +13,7 @@ import type {
 } from "../../lib/route-policy.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
 
-export type ChallengeAccess = "admin" | "owner" | "assigned_judge";
+export type ChallengeAccess = "admin" | "owner";
 
 export interface ChallengeResource {
   id: number;
@@ -28,16 +28,14 @@ function challengeIdFrom(request: FastifyRequest, locator: ContextualResourceLoc
 }
 
 /**
- * H44: ownership is challenges.author -> sponsors.id -> sponsors.enterprise_id; the user needs a
- * sponsor row on that enterprise.
+ * H44: the user needs a sponsor row on the challenge's enterprise.
  */
 async function ownsChallenge(userId: number, challengeId: number): Promise<boolean> {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE c.id = $1 AND mine.user_id = $2 AND c.is_test_account = $3`,
     [challengeId, userId, fixtureMarker],
   );
@@ -104,21 +102,11 @@ async function assertCanViewPanel(
   ) {
     return;
   }
-  const assigned = await pool.query(
-    `SELECT 1
-       FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
-      WHERE c.id = $2 AND c.is_test_account = $3
-      LIMIT 1`,
-    [userId, challengeId, fixtureMarker],
-  );
-  if (assigned.rowCount) return;
+  if (await ownsChallenge(userId, challengeId)) return;
   throw new ForbiddenError("Not allowed to view this panel", { challengeId });
 }
 
-/** H44/H46: admin access is global; sponsor and judge links are exact. */
+/** H44/H46: admin access is global; a company member's is exact. */
 export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> = {
   name: "challenge-access",
   async resolve(request, locator) {
@@ -126,8 +114,8 @@ export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> 
     const fixtureMarker =
       request.userId == null ? false : await isSyntheticOperator(pool, request.userId);
     const { rows } = await pool.query(
-      `SELECT c.id, author.enterprise_id
-         FROM challenges c JOIN sponsors author ON author.id = c.author
+      `SELECT c.id, c.enterprise_id
+         FROM challenges c
         WHERE c.id = $1 AND c.is_test_account = $2`,
       [id, fixtureMarker],
     );
@@ -139,7 +127,7 @@ export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> 
   },
 };
 
-/** Assigned judges may view, never alter, a challenge. */
+/** `judge:panel` and `queue:operate` may view, never alter, a challenge. */
 export function requireChallengeEdit(locator: ContextualResourceLocator): preHandlerHookHandler {
   return async (request) => {
     const challenge = await challengeAccessPolicy.resolve(request, locator);
@@ -168,8 +156,8 @@ export const requireChallengeListAccess: preHandlerHookHandler = async (request)
   const userId = await requireActiveChallengeUser(request.userId);
   if (await isChallengeAdmin(getRequestAuthorizationContext(request))) return;
   const relationship = await pool.query(
-    `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
-      WHERE j.user_id = $1 AND e.event_key = current_edition()
+    `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
+      WHERE s.user_id = $1 AND e.event_key = current_edition()
      LIMIT 1`,
     [userId],
   );

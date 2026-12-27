@@ -16,7 +16,7 @@ import type { Language } from "@/lib/types";
 import { ProjectCarousel } from "./project-carousel";
 import { ProjectVideo } from "./project-video";
 
-function ProjectText({ text, projectName }: { text: string; projectName: string }) {
+export function ProjectText({ text, projectName }: { text: string; projectName: string }) {
   return (
     <div className="space-y-3 type-prose [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h2]:mt-6 [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mt-4 [&_h3]:font-medium [&_a]:underline [&_a]:text-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">
       <ReactMarkdown>{normalizeProjectMarkdown(text, projectName)}</ReactMarkdown>
@@ -27,6 +27,78 @@ function ProjectText({ text, projectName }: { text: string; projectName: string 
 function optionText(field: TemplateField, value: unknown, language: Language) {
   const option = field.options?.find((candidate) => candidate.value === value);
   return textForDisplay(option?.label, language) || String(value);
+}
+
+/** H16: hides the unanswered ones, which are the team's to leave blank. */
+export const answeredFields = (project: NativeProject) =>
+  project.template.filter((field) => {
+    const value = project.responses[field.key];
+    return (
+      (value !== undefined &&
+        value !== null &&
+        value !== "" &&
+        (!Array.isArray(value) || value.length > 0)) ||
+      project.files?.some((file) => file.fieldKey === field.key)
+    );
+  });
+
+export function ProjectAnswer({
+  project,
+  field,
+  language,
+}: {
+  project: NativeProject;
+  field: TemplateField;
+  language: Language;
+}) {
+  const value = project.responses[field.key];
+  const label = textForDisplay(field.label, language);
+  const files = project.files?.filter((file) => file.fieldKey === field.key) ?? [];
+  const text = optionText(field, value ?? "", language);
+  const url = field.validation?.text_condition === "url" ? externalUrlHref(text) : null;
+  return field.project_video ? (
+    <ProjectVideo value={value} title={label} />
+  ) : files.length ? (
+    <div className="space-y-3">
+      {files.some((file) => file.mimeType.startsWith("image/")) && (
+        <ProjectCarousel
+          fit="contain"
+          images={files.filter((file) => file.mimeType.startsWith("image/"))}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        {files
+          .filter((file) => !file.mimeType.startsWith("image/"))
+          .map((file) => (
+            <LinkButton
+              key={file.objectKey}
+              variant="outline"
+              href={projectAssetUrl(file.url)}
+              newTab
+            >
+              <FileIcon aria-hidden="true" />
+              <span className="truncate">{file.fileName}</span>
+            </LinkButton>
+          ))}
+      </div>
+    </div>
+  ) : Array.isArray(value) ? (
+    <ul className="flex flex-wrap gap-2">
+      {value.map((item) => (
+        <li key={String(item)} className="rounded-full bg-muted px-3 py-1">
+          {optionText(field, item, language)}
+        </li>
+      ))}
+    </ul>
+  ) : field.key === projectDescriptionField(project.template)?.key ? (
+    <ProjectText text={text} projectName={project.name} />
+  ) : url ? (
+    <LinkButton variant="outline" href={url} newTab>
+      {label}
+    </LinkButton>
+  ) : (
+    <LinkifiedText text={text} className="whitespace-pre-wrap" />
+  );
 }
 
 /** H16: keeps the organizer's section order and hides unanswered questions. */
@@ -44,17 +116,7 @@ export function ProjectAnswers({
   omitFieldKeys?: string[];
 }) {
   const description = projectDescriptionField(project.template);
-  const visible = project.template.filter((field) => {
-    if (omitFieldKeys.includes(field.key)) return false;
-    const value = project.responses[field.key];
-    return (
-      (value !== undefined &&
-        value !== null &&
-        value !== "" &&
-        (!Array.isArray(value) || value.length > 0)) ||
-      project.files?.some((file) => file.fieldKey === field.key)
-    );
-  });
+  const visible = answeredFields(project).filter((field) => !omitFieldKeys.includes(field.key));
   if (!visible.length && (description || !project.description)) return null;
   const intro = !description && project.description && (
     <div className="min-w-0 text-sm wrap-anywhere text-pretty">
@@ -82,60 +144,13 @@ export function ProjectAnswers({
             )}
             <dl className="space-y-(--space-within-section)">
               {group.fields.map((field) => {
-                const value = project.responses[field.key];
-                const label = textForDisplay(field.label, language);
-                const files = project.files?.filter((file) => file.fieldKey === field.key) ?? [];
-                const text = optionText(field, value ?? "", language);
-                const url =
-                  field.validation?.text_condition === "url" ? externalUrlHref(text) : null;
-                const about = field.key === description?.key;
                 return (
                   <div key={field.key} className="min-w-0 space-y-2 pb-2">
-                    <dt className="type-label text-balance text-muted-foreground">{label}</dt>
+                    <dt className="type-label text-balance text-muted-foreground">
+                      {textForDisplay(field.label, language)}
+                    </dt>
                     <dd className="min-w-0 text-sm wrap-anywhere text-pretty">
-                      {field.project_video ? (
-                        <ProjectVideo value={value} title={label} />
-                      ) : files.length ? (
-                        <div className="space-y-3">
-                          {files.some((file) => file.mimeType.startsWith("image/")) && (
-                            <ProjectCarousel
-                              fit="contain"
-                              images={files.filter((file) => file.mimeType.startsWith("image/"))}
-                            />
-                          )}
-                          <div className="flex flex-wrap gap-2">
-                            {files
-                              .filter((file) => !file.mimeType.startsWith("image/"))
-                              .map((file) => (
-                                <LinkButton
-                                  key={file.objectKey}
-                                  variant="outline"
-                                  href={projectAssetUrl(file.url)}
-                                  newTab
-                                >
-                                  <FileIcon aria-hidden="true" />
-                                  <span className="truncate">{file.fileName}</span>
-                                </LinkButton>
-                              ))}
-                          </div>
-                        </div>
-                      ) : Array.isArray(value) ? (
-                        <ul className="flex flex-wrap gap-2">
-                          {value.map((item) => (
-                            <li key={String(item)} className="rounded-full bg-muted px-3 py-1">
-                              {optionText(field, item, language)}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : about ? (
-                        <ProjectText text={text} projectName={project.name} />
-                      ) : url ? (
-                        <LinkButton variant="outline" href={url} newTab>
-                          {label}
-                        </LinkButton>
-                      ) : (
-                        <LinkifiedText text={text} className="whitespace-pre-wrap" />
-                      )}
+                      <ProjectAnswer project={project} field={field} language={language} />
                     </dd>
                   </div>
                 );
