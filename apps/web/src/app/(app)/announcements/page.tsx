@@ -115,7 +115,8 @@ export default function AnnouncementsPage() {
   const [deleting, setDeleting] = useState<Announcement | null>(null);
   const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const { open: createOpen, value: hasCreated, key: createKey } = useOverlayPresence(creating);
   const [editingItem, setEditingItem] = useState<Announcement | null>(null);
   const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
 
@@ -235,7 +236,7 @@ export default function AnnouncementsPage() {
       setDeleting(a);
     },
   });
-  const openCreate = () => setCreateOpen(true);
+  const openCreate = () => setCreating(true);
 
   return (
     <PageLayout width="workspace">
@@ -354,20 +355,22 @@ export default function AnnouncementsPage() {
         </AlertModal>
       )}
 
-      <AnnouncementFormModal
-        key="create"
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title={t("toastCreateAnnouncement")}
-        initial={EMPTY_ANNOUNCEMENT_FORM}
-        submitLabel={t("toastCreateAnnouncement")}
-        onSubmit={async (values: AnnouncementInput) => {
-          await notificationsApi.createAnnouncement(values);
-          toast.success(t("announcementCreated"), { compactTitle: t("toastCreateAnnouncement") });
-          setCreateOpen(false);
-          void load();
-        }}
-      />
+      {hasCreated && (
+        <AnnouncementFormModal
+          key={`create-${createKey}`}
+          open={createOpen}
+          onOpenChange={setCreating}
+          title={t("toastCreateAnnouncement")}
+          initial={EMPTY_ANNOUNCEMENT_FORM}
+          submitLabel={t("toastCreateAnnouncement")}
+          onSubmit={async (values: AnnouncementInput) => {
+            await notificationsApi.createAnnouncement(values);
+            toast.success(t("announcementCreated"), { compactTitle: t("toastCreateAnnouncement") });
+            setCreating(false);
+            void load();
+          }}
+        />
+      )}
 
       {edited && (
         <AnnouncementFormModal
