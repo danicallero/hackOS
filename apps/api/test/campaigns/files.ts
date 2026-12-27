@@ -174,10 +174,11 @@ export async function storedKeys(campaignId: number): Promise<string[]> {
   return (page.Contents ?? []).map((object) => object.Key as string);
 }
 
-/** MinIO lists unfinished uploads only by their exact key. */
+/** MinIO finds unfinished uploads by their exact key or lists them all, never by a prefix. */
 export async function unfinishedUploads(campaignId: number, key: string): Promise<number> {
   const operation = createHash("sha256").update(key).digest("hex").slice(0, 32);
-  const Prefix = `campaigns/${campaignId}/${operation}`;
-  const page = await s3.send(new ListMultipartUploadsCommand({ Bucket: config.S3_BUCKET, Prefix }));
-  return page.Uploads?.length ?? 0;
+  const page = await s3.send(new ListMultipartUploadsCommand({ Bucket: config.S3_BUCKET }));
+  const uploads = page.Uploads ?? [];
+  return uploads.filter(({ Key }) => Key?.startsWith(`campaigns/${campaignId}/${operation}/`))
+    .length;
 }
