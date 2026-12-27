@@ -507,11 +507,6 @@ async function applyClosingEffects(
       WHERE qe.id = js.queue_entry_id AND qe.event_key = $1 AND js.ended_at IS NULL`,
     [eventKey],
   );
-  await client.query(
-    `DELETE FROM judging_field_leases l USING queue_entries qe
-      WHERE qe.id = l.queue_entry_id AND qe.event_key = $1`,
-    [eventKey],
-  );
   const { requests, recipients } = await cancelOpenHelpRequests(client, eventKey);
   // H62/H67
   const helpWindowsClosed = await endWindowsAndDropFuture(

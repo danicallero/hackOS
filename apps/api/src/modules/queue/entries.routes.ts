@@ -237,7 +237,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Complete the presentation",
         description:
-          "Closes the presentation and frees the room, which is refilled right after (H32). The evaluation is not submitted: judges can keep editing it (H36).",
+          "Closes the presentation, also when its clock was never started, and frees the room, which is refilled right after (H32). Judges can keep filling in their sheets (H36).",
         params: entryIdParam,
       },
     },

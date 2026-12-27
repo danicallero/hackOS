@@ -600,7 +600,7 @@ export async function completePresentation(
     await lockQueueGroupForEntry(client, entryId);
     const entry = await lockEntry(client, entryId);
     await assertEntryFixtureScope(client, actorId, entryId);
-    assertFrom(entry, ["presenting"], "complete");
+    assertFrom(entry, ["presenting", "in_room"], "complete");
     const res = await client.query(
       `UPDATE queue_entries
           SET status = 'completed', completed_at = now(), precalled_at = NULL,
@@ -612,7 +612,7 @@ export async function completePresentation(
     await writeQueueHistory(client, {
       entryId,
       actorId,
-      previousStatus: "presenting",
+      previousStatus: entry.status,
       newStatus: "completed",
       action: "complete",
     });

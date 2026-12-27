@@ -8,11 +8,12 @@ import { toCsv } from "../../lib/csv.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
-import { RESOLVED_PANEL_SQL } from "./criteria-merge.js";
+import { RESOLVED_PANEL_SQL, RESOLVED_SCORING_SQL } from "./criteria-merge.js";
 import { assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { notifyTeamMessage } from "./notify.js";
 import type { ReviewSortKey } from "./schemas.js";
+import { readEvaluationSheets } from "./sheets.js";
 
 /**
  * H46 confidentiality, two strictly separate audiences:
@@ -192,8 +193,8 @@ function reviewOrderBy(sort: string | undefined): string {
   );
 }
 
-/** The first numeric question of the panel decides the nota (shared/questions). */
-export const NOTA_SQL = `(
+/** H44: the weighted total or, without weights, the first numeric question (shared/questions). */
+export const NOTA_SQL = `COALESCE(listed.review_total, (
   SELECT CASE WHEN jsonb_typeof(listed.scores -> (q.elem ->> 'key')) = 'number'
               THEN (listed.scores ->> (q.elem ->> 'key'))::numeric END
     FROM jsonb_array_elements(
@@ -203,7 +204,7 @@ export const NOTA_SQL = `(
    WHERE q.elem ->> 'kind' IN ('scale', 'integer', 'float')
    ORDER BY q.ord
    LIMIT 1
-)`;
+))`;
 
 /**
  * `challengeId` and `roomId` narrow entries before the best review is picked; other
@@ -259,7 +260,7 @@ function reviewListedCte(
               qe.repo_id, r.name AS repo_name,
               qe.assigned_room_id, room.name AS room_name,
               room.name_i18n AS room_name_i18n,
-              ar.status, ar.scores, ar.updated_at,
+              ar.status, ar.scores, ar.total AS review_total, ar.updated_at,
               COALESCE(judges.names, '{}') AS judges,
               COALESCE(judges.ids, '{}') AS judge_ids
          FROM queue_entries qe
@@ -590,7 +591,8 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
             r.id AS repo_id, r.name AS repo_name, r.description, r.github_url, r.demo_url,
             room.id AS room_id, room.name AS room_name, room.location AS room_location,
             room.name_i18n AS room_name_i18n, room.location_i18n AS room_location_i18n,
-            ar.status AS review_status, ar.scores, ar.notes, ar.updated_at
+            ar.status AS review_status, ar.scores, ar.notes, ar.total, ar.updated_at,
+            ${RESOLVED_SCORING_SQL} AS scoring
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
        ${QUEUE_GROUP_LABEL_JOIN}
@@ -628,6 +630,8 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
     ? (row.judging_panel_criteria as Question[])
     : [];
 
+  const evaluation = await readEvaluationSheets(entryId, row.scoring);
+
   return {
     entryId: row.entry_id,
     status: row.status,
@@ -661,8 +665,11 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
       status: row.review_status ?? null,
       scores: (row.scores as Record<string, unknown> | null) ?? {},
       notes: row.notes ?? null,
+      total: row.total === null ? null : Number(row.total),
       updatedAt: isoOrNull(row.updated_at),
     },
+    scoring: evaluation.scoring,
+    sheets: evaluation.sheets,
     versions: versionRows.map(reviewVersionView),
   };
 }

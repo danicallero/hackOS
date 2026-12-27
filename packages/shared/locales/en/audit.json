@@ -265,7 +265,8 @@
       "update_translations": "{actor} edited the translations of the room {room}",
       "queue_state": "{actor} changed how many teams wait at the door of the room {room}",
       "pause": "{actor} paused the room {room}",
-      "resume": "{actor} reopened the room {room}"
+      "resume": "{actor} reopened the room {room}",
+      "take_scoring": "{actor} took over scoring in the room {room}"
     },
     "room_judge": {
       "assign": "{actor} assigned a judge to a room",

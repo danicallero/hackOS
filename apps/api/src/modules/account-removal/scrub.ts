@@ -363,8 +363,9 @@ export async function scrubRelationships(
   await client.query(
     `UPDATE rooms
         SET queue_assigned_by = NULLIF(queue_assigned_by, $1),
-            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1)
-      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by)`,
+            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1),
+            scorer_id = NULLIF(scorer_id, $1)
+      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by, scorer_id)`,
     [userId],
   );
   await client.query(`UPDATE queue_groups SET created_by = NULL WHERE created_by = $1`, [userId]);
@@ -372,6 +373,14 @@ export async function scrubRelationships(
   await client.query(`UPDATE attempt_review_versions SET author_id = NULL WHERE author_id = $1`, [
     userId,
   ]);
+  // H36: only the judge could read the notes next to a shared sheet.
+  await client.query(
+    `DELETE FROM judging_sheets own
+      WHERE own.judge_id = $1
+        AND EXISTS (SELECT 1 FROM judging_sheets s WHERE s.attempt_id = own.attempt_id AND s.shared)`,
+    [userId],
+  );
+  await client.query(`UPDATE judging_sheets SET judge_id = NULL WHERE judge_id = $1`, [userId]);
   await client.query(`UPDATE judging_session SET judge_id = NULL WHERE judge_id = $1`, [userId]);
   await client.query(`UPDATE food_intolerances SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,

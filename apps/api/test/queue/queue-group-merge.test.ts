@@ -498,7 +498,7 @@ describe("judging-form merge", () => {
   });
 
   it("scores every team in the group against the one merged form", async () => {
-    const { upsertAttemptReview } = await import("../../src/modules/queue/judging.js");
+    const { saveEvaluation } = await import("../../src/modules/queue/sheets.js");
     const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2, [
       [scale("innovation", "Innovation")],
       [scale("demo", "Demo quality")],
@@ -509,21 +509,21 @@ describe("judging-form merge", () => {
     // only ever belonged to the first — one form, not two.
     const { repoId } = await createRepoWithTeam();
     const entryId = await enqueueRepo(challengeIds[1]!, repoId, 1);
-    const review = await upsertAttemptReview(entryId, adminId, { scores: { innovation: 7 } });
+    const review = await saveEvaluation(entryId, adminId, { scores: { innovation: 7 } });
     expect(review.scores).toEqual({ innovation: 7 });
   });
 
   it("still validates a 1:1 group against its own challenge's form", async () => {
-    const { upsertAttemptReview } = await import("../../src/modules/queue/judging.js");
+    const { saveEvaluation } = await import("../../src/modules/queue/sheets.js");
     const { challengeIds } = await createEnterpriseChallenges(2, [
       [scale("innovation", "Innovation")],
       [scale("demo", "Demo quality")],
     ]);
     const { repoId } = await createRepoWithTeam();
     const entryId = await enqueueRepo(challengeIds[1]!, repoId, 1);
-    await expect(
-      upsertAttemptReview(entryId, adminId, { scores: { innovation: 7 } }),
-    ).rejects.toThrow(/unknown question "innovation"/);
+    await expect(saveEvaluation(entryId, adminId, { scores: { innovation: 7 } })).rejects.toThrow(
+      /unknown question "innovation"/,
+    );
   });
 
   it("lets the admin edit the merged form and the name in review", async () => {
@@ -638,7 +638,7 @@ describe("splitting back apart", () => {
 describe("concurrency and idempotency", () => {
   it("serializes a form edit behind the first submitted evaluation", async () => {
     const { pool } = await import("../../src/db/pool.js");
-    const { upsertAttemptReview } = await import("../../src/modules/queue/judging.js");
+    const { saveEvaluation } = await import("../../src/modules/queue/sheets.js");
     const { updateQueueGroup } = await import("../../src/modules/queue/group-merge.js");
     const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2, [
       [scale("innovation", "Innovation")],
@@ -655,14 +655,13 @@ describe("concurrency and idempotency", () => {
     await blocker.query("BEGIN");
     await blocker.query(`SELECT id FROM queue_entries WHERE id = $1 FOR UPDATE`, [entryId]);
 
-    const submitting = upsertAttemptReview(entryId, adminId, {
+    const submitting = saveEvaluation(entryId, adminId, {
       scores: { innovation: 8, demo: 7 },
-      submit: true,
     });
     let editing: ReturnType<typeof updateQueueGroup> | undefined;
     let synchronizationComplete = false;
     try {
-      await waitForBlockedQuery("SELECT qe.id, qe.challenge_id, qe.status");
+      await waitForBlockedQuery("SELECT 1 FROM queue_entries WHERE id");
       editing = updateQueueGroup({
         queueGroupId: groupId,
         criteria: [scale("replacement", "Replacement")],

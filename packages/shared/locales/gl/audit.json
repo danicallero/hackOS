@@ -265,7 +265,8 @@
       "update_translations": "{actor} editou as traducións da sala {room}",
       "queue_state": "{actor} cambiou cantos equipos agardan na porta da sala {room}",
       "pause": "{actor} parou a sala {room}",
-      "resume": "{actor} volveu abrir a sala {room}"
+      "resume": "{actor} volveu abrir a sala {room}",
+      "take_scoring": "{actor} pasou a puntuar na sala {room}"
     },
     "room_judge": {
       "assign": "{actor} asignou un xuíz a unha sala",

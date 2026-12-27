@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
+import { onlyWeightsDiffer } from "@hackos/shared/judging-scores";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -25,6 +26,7 @@ import {
   lockEvaluationEntriesForGroup,
 } from "../queue/evaluation-lock.js";
 import { challengeQueueGroupId } from "../queue/groups.js";
+import { recalculateResults } from "../queue/sheets.js";
 import {
   DEFAULT_WAITING_CAPACITY,
   QUEUE_WAITING_CAPACITY_SQL,
@@ -60,6 +62,7 @@ function snapshotOf(row: Record<string, unknown>) {
     prizes: row.prizes,
     observations: row.observations,
     judging_panel_criteria: row.judging_panel_criteria,
+    scoring: row.scoring,
     target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
     mandatory: row.mandatory,
@@ -81,6 +84,7 @@ const editableColumns = (challenge: string) =>
     "prizes",
     "observations",
     "judging_panel_criteria",
+    "scoring",
     "target_seconds_per_team",
     "mandatory",
     "visibility",
@@ -150,7 +154,13 @@ async function lockQueue(db: Queryable, challengeId: number): Promise<number | n
 }
 
 /** Only meaningful after `lockPanel` in the same transaction. */
-async function assertPanelUnlocked(db: Queryable, challengeId: number): Promise<void> {
+async function assertPanelUnlocked(
+  db: Queryable,
+  challengeId: number,
+  before: unknown,
+  after: unknown,
+): Promise<void> {
+  if (onlyWeightsDiffer(before, after)) return;
   if (await evaluationStarted(db, challengeId)) {
     throw new ConflictError("Judging panel is locked: a team has already been evaluated", {
       code: "panel_locked",
@@ -335,6 +345,7 @@ function newChallengeValues(input: CreateChallengeBody) {
     input.mandatory ?? false,
     input.availableFrom ?? null,
     input.observations ?? "",
+    input.scoring ?? "each_judge",
   ];
 }
 
@@ -364,10 +375,10 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       `INSERT INTO challenges
          (enterprise_id, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
           prizes, judging_panel_criteria, target_seconds_per_team,
-          mandatory, visibility, available_from, observations,
+          mandatory, visibility, available_from, observations, scoring,
           is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10,
-               $11, 'hidden', $12, $13, $14)
+               $11, 'hidden', $12, $13, $14, $15)
        RETURNING id`,
       [
         input.enterpriseId,
@@ -608,6 +619,7 @@ function challengeColumns(patch: ChallengePatch, before: { title: string }): Col
   const plain: Column[] = [
     ["observations", patch.observations],
     ["target_seconds_per_team", patch.targetSeconds],
+    ["scoring", patch.scoring],
     ["mandatory", patch.mandatory],
     ["visibility", patch.visibility],
     ["available_from", patch.availableFrom ?? null],
@@ -688,7 +700,13 @@ async function editChallenge(
     if (!before) throw new NotFoundError("Challenge not found", { challengeId });
 
     const patch = await edit.patchFor(client, before);
-    if (patch.judgingPanelCriteria !== undefined) await assertPanelUnlocked(client, challengeId);
+    if (patch.judgingPanelCriteria !== undefined)
+      await assertPanelUnlocked(
+        client,
+        challengeId,
+        before.judging_panel_criteria,
+        patch.judgingPanelCriteria,
+      );
     assertOwnerMayEdit(access, before, patch, challengeId);
 
     // Before the update, whose RETURNING reads the queue's value.
@@ -707,6 +725,7 @@ async function editChallenge(
       values,
     );
     const after = updatedRows[0];
+    if (patch.judgingPanelCriteria !== undefined) await recalculateResults(client, [challengeId]);
 
     await client.query(
       `INSERT INTO challenge_versions (challenge_id, editor_id, snapshot)

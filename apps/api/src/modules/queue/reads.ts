@@ -1,3 +1,4 @@
+import type { ScoringMode } from "@hackos/shared/judging-scores";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
 import { paceFigures, roomsInUseCount } from "@hackos/shared/queue-estimate";
@@ -39,6 +40,7 @@ async function roomQueueLabels(roomIds: number[]) {
       queue_group_name: string;
       challenge_count: number;
       judging_panel_criteria: unknown[] | null;
+      scoring: ScoringMode;
     }
   >();
   if (roomIds.length === 0) return labels;
@@ -46,13 +48,14 @@ async function roomQueueLabels(roomIds: number[]) {
     `SELECT rm.id AS room_id, c.id, c.title, qg.id AS queue_group_id, qg.display_name,
             e.name AS enterprise_name,
             COALESCE(qg.judging_panel_criteria, c.judging_panel_criteria) AS judging_panel_criteria,
+            COALESCE(qg.scoring, c.scoring, 'each_judge') AS scoring,
             (SELECT COUNT(*)::int FROM queue_group_challenges q
               WHERE q.queue_group_id = qg.id) AS challenge_count
        FROM rooms rm
        JOIN queue_groups qg ON qg.id = rm.queue_group_id
        JOIN enterprises e ON e.id = qg.enterprise_id
        LEFT JOIN LATERAL (
-         SELECT ch.id, ch.title, ch.judging_panel_criteria
+         SELECT ch.id, ch.title, ch.judging_panel_criteria, ch.scoring
            FROM queue_group_challenges qgc
            JOIN challenges ch ON ch.id = qgc.challenge_id AND ch.is_test_account = false
           WHERE qgc.queue_group_id = qg.id
@@ -81,6 +84,7 @@ async function roomQueueLabels(roomIds: number[]) {
       judging_panel_criteria: Array.isArray(row.judging_panel_criteria)
         ? row.judging_panel_criteria
         : null,
+      scoring: row.scoring,
     });
   }
   return labels;
@@ -262,26 +266,54 @@ export async function roomView(roomId: number, opts: { includeCrossRoomSkips?: b
 }
 
 /** H36, H37: the judging desk's view. Evaluations are staff data, so never on the TV feed. */
-export async function judgingRoomView(roomId: number) {
+export async function judgingRoomView(roomId: number, judgeId: number) {
   const view = await roomView(roomId, { includeCrossRoomSkips: true });
   // Read second: a team that finishes between both reads must not be missing from both.
-  return { ...view, evaluated: await evaluatedInRoom(roomId) };
+  const [evaluated, scorer] = await Promise.all([
+    evaluatedInRoom(roomId, judgeId),
+    roomScorer(roomId),
+  ]);
+  return { ...view, evaluated, scorer };
 }
 
-/** Evaluations still to submit first, then the latest team out of the room. */
-async function evaluatedInRoom(roomId: number) {
+/**
+ * Of the sheet the judge ($2) fills in for the entry `qe`: the shared one if there is one, else
+ * their own. An evaluation without sheets is from the previous release and was everybody's.
+ */
+const JUDGE_SHEET_STATUS_SQL = `
+  SELECT CASE WHEN count(*) = 0 THEN ar.status
+              WHEN bool_or(s.shared) THEN
+                CASE WHEN bool_or(s.shared AND s.completed_at IS NOT NULL) THEN 'submitted' ELSE 'draft' END
+              WHEN bool_or(s.judge_id = $2 AND s.completed_at IS NOT NULL) THEN 'submitted'
+              WHEN bool_or(s.judge_id = $2) THEN 'draft'
+         END AS status
+    FROM judging_sheets s WHERE s.attempt_id = qe.id`;
+
+/** H36 */
+async function roomScorer(roomId: number) {
+  const { rows } = await pool.query<{ id: number; name: string; surname: string }>(
+    `SELECT u.id, u.name, u.surname FROM rooms rm JOIN users u ON u.id = rm.scorer_id
+      WHERE rm.id = $1`,
+    [roomId],
+  );
+  return rows[0] ?? null;
+}
+
+/** The judge's sheets still to finish first, then the latest team out of the room. */
+async function evaluatedInRoom(roomId: number, judgeId: number) {
   const { rows } = await pool.query(
-    `SELECT qe.*, r.name AS repo_name, ar.status AS review_status
+    `SELECT qe.*, r.name AS repo_name, sheet.status AS review_status
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
        JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
        JOIN rooms rm ON rm.id = qe.assigned_room_id AND rm.queue_group_id = qgc.queue_group_id
        LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
+       LEFT JOIN LATERAL (${JUDGE_SHEET_STATUS_SQL}) sheet ON true
       WHERE qe.assigned_room_id = $1 AND qe.status = 'completed'
         AND qe.event_key = current_edition()
-      ORDER BY ar.status IS NOT DISTINCT FROM 'submitted', qe.completed_at DESC NULLS LAST, qe.id`,
-    [roomId],
+      ORDER BY sheet.status IS NOT DISTINCT FROM 'submitted', qe.completed_at DESC NULLS LAST, qe.id`,
+    [roomId, judgeId],
   );
   return rows;
 }

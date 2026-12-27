@@ -258,8 +258,9 @@ describe("room view (H41)", () => {
       headers: asUser(operatorId),
     });
     expect(bulk.statusCode).toBe(200);
-    const { evaluated, ...shared } = body;
+    const { evaluated, scorer, ...shared } = body;
     expect(evaluated).toEqual([]);
+    expect(scorer).toBeNull();
     expect(bulk.json()).toEqual([shared]);
     expect(
       (await app.inject({ method: "GET", url: "/api/queue/rooms/views" })).statusCode,

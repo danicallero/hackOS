@@ -125,6 +125,7 @@ export async function resetJudgingData(
         enterprise_judges,
         idempotency_keys,
         judging_session,
+        judging_sheets,
         notification_outbox,
         notification_preferences,
         queue_entries,
@@ -203,7 +204,7 @@ export async function resetJudgingData(
     await client.query(
       `UPDATE rooms
           SET is_paused = true, queue_group_id = NULL, enterprise_id = NULL,
-              enterprise_assigned_at = NULL, enterprise_assigned_by = NULL
+              enterprise_assigned_at = NULL, enterprise_assigned_by = NULL, scorer_id = NULL
         WHERE ${IN_EDITION.rooms}`,
     );
     await client.query(`DELETE FROM queue_groups WHERE ${IN_EDITION.queue_groups}`);

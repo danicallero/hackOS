@@ -17,6 +17,7 @@ import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
 import { getRequestContext } from "../../runtime/request-context.js";
 import { requireScopedRefreshAccess, scopedRefreshTopic } from "../access/access.js";
+import { actor } from "./actor.js";
 import { queueTopicForFixture } from "./broadcast.js";
 import {
   accessibleRoomIds,
@@ -117,7 +118,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Room queue views for every visible room",
         description:
-          "Bulk form of `GET /api/queue/rooms/:roomId/view` for operator and judge boards: one request returns the room queue view (room, state, queue label, active, called, waiting teams with ETA and `crossRoomSkips`) of every room the caller can list through `GET /api/queue/rooms`, ordered by room id. Global queue operators and administrators receive every room in their fixture boundary; relationship-only judges and sponsor representatives receive only the rooms serving their enterprise's queues. Callers with no visible room are denied, except global operators/administrators, who receive an empty list. Each element is identical to the single-room view, without its `evaluated` list. The data is computed set-based across rooms rather than per room (H29, H38, H41).",
+          "Bulk form of `GET /api/queue/rooms/:roomId/view` for operator and judge boards: one request returns the room queue view (room, state, queue label, active, called, waiting teams with ETA and `crossRoomSkips`) of every room the caller can list through `GET /api/queue/rooms`, ordered by room id. Global queue operators and administrators receive every room in their fixture boundary; relationship-only judges and sponsor representatives receive only the rooms serving their enterprise's queues. Callers with no visible room are denied, except global operators/administrators, who receive an empty list. Each element is identical to the single-room view, without `evaluated` and `scorer`. The data is computed set-based across rooms rather than per room (H29, H38, H41).",
       },
     },
     async (req) => {
@@ -145,10 +146,10 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         params: roomIdParam,
         summary: "Room queue view",
         description:
-          'The room\'s active, called and waiting teams. `crossRoomSkips` explains, read-only, why call-next passes over a waiting team without moving it: `reason: "ineligible"` when the project is not eligible for judging (H38), or `reason: "busy_member"` with the blocking room, team and status when a team member is called or being evaluated in a separate queue entry, including in this room (H30, #931). `evaluated` lists the teams that finished presenting in this room with the `review_status` of their evaluation (null before the first save), those not submitted first and then the latest (H36, H37).',
+          'The room\'s active, called and waiting teams. `crossRoomSkips` explains, read-only, why call-next passes over a waiting team without moving it: `reason: "ineligible"` when the project is not eligible for judging (H38), or `reason: "busy_member"` with the blocking room, team and status when a team member is called or being evaluated in a separate queue entry, including in this room (H30, #931). `evaluated` lists the teams that finished presenting in this room with the `review_status` of the caller\'s sheet, or of the shared one (`submitted` once complete, null before the first save), those to finish first and then the latest. `scorer` is who fills in the shared sheets of the room, and `challenge.scoring` how it is scored: `none`, `each_judge` or `room_scorer` (H36, H37, H44).',
       },
     },
-    async (req) => judgingRoomView(req.params.roomId),
+    async (req) => judgingRoomView(req.params.roomId, actor(req.userId)),
   );
 
   typed.get(

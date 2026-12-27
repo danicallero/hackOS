@@ -291,7 +291,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: updateQueueGroupBody,
         summary: "Update a judging queue",
         description:
-          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form. `maxInWaitingArea` is how many called teams each serving room holds at its door, in any queue, shared or not; rooms with their own value keep it, except when the queue has a single room. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
+          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form and `scoring`: `none` runs the queue without a form, `each_judge` gives every judge a sheet and `room_scorer` one per room. After the first complete evaluation only the weights of the form can change, which recalculates every total; another `scoring` applies to the teams nobody has scored yet (H44). `maxInWaitingArea` is how many called teams each serving room holds at its door, in any queue, shared or not; rooms with their own value keep it, except when the queue has a single room. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
       },
     },
     async (req) => {
@@ -300,6 +300,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         queueGroupId: req.params.queueGroupId,
         displayName: req.body.displayName,
         criteria: req.body.criteria,
+        scoring: req.body.scoring,
         maxInWaitingArea: req.body.maxInWaitingArea,
         actorId: actor(req.userId),
         request: auditRequest(req),

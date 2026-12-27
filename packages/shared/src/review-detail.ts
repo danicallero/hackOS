@@ -1,3 +1,4 @@
+import type { ScoringMode } from "./judging-scores.js";
 import type { LocalizedRoom } from "./localized-text.js";
 import type { Question } from "./questions.js";
 
@@ -27,8 +28,20 @@ export interface ReviewDetail<Title = string> {
     status: "draft" | "submitted" | null;
     scores: Record<string, unknown>;
     notes: string | null;
+    total: number | null;
     updatedAt: string | null;
   };
+  scoring: ScoringMode;
+  sheets: Array<{
+    id: number;
+    /** Null for a shared sheet and for a judge without an account. */
+    judge: { id: number; name: string } | null;
+    shared: boolean;
+    complete: boolean;
+    scores: Record<string, unknown>;
+    notes: string | null;
+    updatedAt: string;
+  }>;
   versions: Array<{
     id: number;
     authorName: string;

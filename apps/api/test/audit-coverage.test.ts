@@ -57,8 +57,6 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "DELETE /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
   ],
   "who has a judging page open, gone in seconds": [
-    "PUT /api/queue/entries/:entryId/review/leases",
-    "DELETE /api/queue/entries/:entryId/review/leases",
     "POST /api/queue/entries/:entryId/session",
     "DELETE /api/queue/entries/:entryId/session",
   ],

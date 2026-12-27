@@ -230,6 +230,7 @@ export const AUDIT_EVENTS = {
       "queue_state",
       "pause",
       "resume",
+      "take_scoring",
     ],
   },
   enterprise: {

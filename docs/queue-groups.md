@@ -364,7 +364,7 @@ next, manual calls and every queue read use it.
 | Question | Answer |
 |---|---|
 | How long | `queue_settings.handoff_buffer_minutes`, 5 by default, 0 for no rest |
-| From when | `completed_at` of the last completed presentation, whether a judge completes it or submits the evaluation |
+| From when | `completed_at` of the last completed presentation |
 | What does not count | a no-show, a disqualification, a cancellation, or a team sent back or put in the queue again |
 | Who rests | the team, and any other team that shares a member with it, in any queue |
 | Automatic calls | pass over the team, which keeps its place, and call the next one |
@@ -474,7 +474,7 @@ The merge itself, in one transaction:
    400 instead of a `23514`.
 3. **Locks affected queue entries, then refuses once judging has started** — a
    submitted `attempt_review` or a `completed` entry gives a 409. Merely being
-   called or presenting does not freeze configuration. Review submission and
+   called or presenting does not freeze configuration. Saving a sheet and
    manual completion take the same queue-group-then-entry lock order, so a
    structural edit cannot pass a stale check while the first evaluation is
    committing.
@@ -510,7 +510,8 @@ orphaned by a rename.
 Everything that reads a panel resolves through the group: `judging.ts`'s
 answer validation, `reviews.ts`'s overview and detail, `exports.ts`'s CSV
 columns, and `roomView`'s `challenge.judging_panel_criteria`, which is what
-the web judging panel renders. A judge therefore fills exactly one form per
+the web judging panel renders. `queue_groups.scoring` resolves the same way. A
+judge therefore fills exactly one form per
 called team, whichever of the group's challenges that team applied to.
 
 ## Naming

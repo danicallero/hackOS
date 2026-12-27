@@ -30,7 +30,7 @@ longer exists.
 | `submissions` | The **team**: who is in a project, invited or active. Not what was submitted |
 | `project_submission_versions` | What was submitted, frozen each time |
 | `sponsors` | One **person** representing a company. The company is `enterprises` |
-| `attempt_review` | The judges' evaluation of one `queue_entries` row |
+| `attempt_review` | The result of one `queue_entries` row, worked out from its `judging_sheets` |
 | `activities` | The scannable side of a `schedule` item. The programme is `schedule` |
 | `sponsor_activities` | A company's talk, with or without a place in the programme |
 | `email_verification_tokens` | Invitations and place confirmations. Email verification itself is Better Auth's `verifications` |
@@ -349,7 +349,8 @@ erDiagram
   repos ||--o{ queue_entries : waits
   enterprises ||--o{ rooms : "is lent"
   queue_groups ||--o{ rooms : "is served in"
-  queue_entries ||--o| attempt_review : "is scored in"
+  queue_entries ||--o{ judging_sheets : "is scored in"
+  queue_entries ||--o| attempt_review : "ends up with"
   queue_entries ||--o{ queue_history : records
 ```
 
@@ -365,9 +366,10 @@ erDiagram
 | `rooms` | A judging room: name and location, the company it is lent to, the queue it serves now, its own waiting limit if it has one, and whether it is paused | queue |
 | `queue_settings` | The only row: the judging window, the call timings and from when teams choose their time | queue |
 | `judging_session` | A judge with an entry open. No `ended_at` means they are judging now | queue |
-| `judging_field_leases` | A short lock on one question while a judge types | queue |
-| `attempt_review` | The evaluation of an entry, shared by its judges | queue |
-| `attempt_review_versions` | One change to that evaluation, with its author | queue |
+| `judging_field_leases` | Nothing: unused, kept for the previous release | |
+| `judging_sheets` | What one judge filled in for an entry, or the sheet a room shares | queue |
+| `attempt_review` | The result of an entry over its complete sheets, with its weighted total | queue |
+| `attempt_review_versions` | One change to a sheet, with its author | queue |
 
 - **`queue_status` has three values nothing writes:** `skipped`, `no_show` and
   `returned_to_queue`. `notification_channel.discord` and
