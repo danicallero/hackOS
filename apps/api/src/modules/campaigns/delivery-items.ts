@@ -84,6 +84,8 @@ export async function insertItems(
   }
 }
 
+const HIDDEN = { "member-names": "name_not_public", winners: "result_not_public" } as const;
+
 async function problemsOfItem(
   db: Queryable,
   { asset, source }: CampaignDeliveryItem,
@@ -92,7 +94,7 @@ async function problemsOfItem(
   const reasons: CampaignDeliveryProblem["reason"][] = [];
   if (asset.status === "archived") reasons.push("file_archived");
   if (source?.pieceStatus === "archived") reasons.push("piece_archived");
-  if ((await unpublishedFactsOf(db, asset)).length > 0) reasons.push("not_public");
+  for (const fact of await unpublishedFactsOf(db, asset)) reasons.push(HIDDEN[fact]);
   return reasons;
 }
 

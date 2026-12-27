@@ -4,7 +4,7 @@ import { pool } from "../../src/db/pool.js";
 import { useTestApp } from "../helpers.js";
 import { reason } from "./fixtures.js";
 import { type Headers, ONE_PNG, renderState, renderWorld, work } from "./render-fixtures.js";
-import { publishWinners, winnerWorld } from "./winner-fixtures.js";
+import { nameTeam, publishWinners, winnerWorld } from "./winner-fixtures.js";
 
 const getApp = useTestApp();
 const world = renderWorld(getApp);
@@ -73,18 +73,6 @@ describe("results that are not public yet (H60, #1420)", () => {
 });
 
 describe("names in a piece (H18, #1420)", () => {
-  async function nameTeam(memberIds: number[]) {
-    for (const [index, name] of ["Ana", "Brais"].entries()) {
-      await pool.query(
-        `WITH named AS (UPDATE users SET name = $2, surname = 'Pérez' WHERE id = $1 RETURNING id)
-         INSERT INTO user_public_profiles (user_id, directory_visible, show_surname, consented_at)
-         SELECT id, true, false, now() FROM named`,
-        [memberIds[index], name],
-      );
-    }
-    return memberIds;
-  }
-
   it("only takes the names each person shows in the gallery", async () => {
     const { headers, id, memberIds } = await winner();
     const [ana, brais] = await nameTeam(memberIds);

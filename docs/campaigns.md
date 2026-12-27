@@ -290,7 +290,7 @@ post on two channels is two deliveries.
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
 | `revision` | Starts at 1 and grows with every change of the name, the files or the status |
-| `approval` | Who approved it and when. Null unless it is approved |
+| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats |
 
 An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
@@ -337,9 +337,14 @@ in `approveDelivery`, without changing the tables.
 | `empty` | It has no files |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
-| `not_public` | It shows a result or a name that is not public now (H18, H60): see [results and names](#results-and-names-h60-h18) |
+| `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
+| `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
 
-With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The last one
+alone answers 409 `campaign_result_not_public` instead, and approving with
+`confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
+result is announced. That decision belongs to that approval. An edit asks for it again, and a
+result that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved and any

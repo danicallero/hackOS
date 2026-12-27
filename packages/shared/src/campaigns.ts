@@ -193,7 +193,12 @@ export interface CampaignDelivery {
   revision: number;
   author: CampaignAuthor | null;
   /** Null unless it is approved; `by` is null once that account is removed (H54). */
-  approval: { by: CampaignAuthor | null; at: string } | null;
+  approval: {
+    by: CampaignAuthor | null;
+    at: string;
+    /** The approver confirmed it goes out although it tells a result that was not public (H60). */
+    unpublishedResult: boolean;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -227,8 +232,10 @@ export interface CampaignDeliveryProblem {
     | "piece_archived"
     /** A rendered file whose version is not known any more, so nobody can tell what it shows. */
     | "source_unknown"
-    /** It shows a result or a name that is not public (H18, H60). */
-    | "not_public";
+    /** It shows a name its owner does not share (H18). */
+    | "name_not_public"
+    /** It tells a result that is not public, and no approval confirmed that (H60). */
+    | "result_not_public";
 }
 
 export interface CampaignDeliveryDetail extends CampaignDelivery {
