@@ -319,10 +319,12 @@ export interface CampaignPost {
   mentions?: CampaignMention[];
 }
 
-export const CAMPAIGN_MENTION_KINDS = ["role", "person"] as const;
+/** Everybody who can read the channel, or only who is online. */
+export const CAMPAIGN_MENTIONS_OF_ALL = ["everyone", "here"] as const;
 
 export interface CampaignMention {
-  kind: (typeof CAMPAIGN_MENTION_KINDS)[number];
+  kind: "all" | "role" | "person";
+  /** Of `all`, one of `CAMPAIGN_MENTIONS_OF_ALL`. */
   id: string;
   /** As it was when it was chosen. */
   name: string;
@@ -418,7 +420,7 @@ export interface CampaignDeliveryProblem {
     | "tag_missing"
     /** The forum does not have one of the tags any more. */
     | "tag_unavailable"
-    /** One of the roles to notify is gone, or the bot may not notify it there. */
+    /** One of the roles to notify is gone, or the bot may not notify it or everybody there. */
     | "mention_unavailable";
 }
 
@@ -703,7 +705,18 @@ export interface CampaignChannel {
   forum?: { tags: CampaignForumTag[]; needsTag: boolean };
   /** The ones a post there can notify, never everyone. Left out when there is none. */
   roles?: { id: string; name: string }[];
+  /** Only in Discord. When it is false, `roles` lacks the ones that not everybody can mention. */
+  canNotifyAll?: boolean;
 }
+
+/** A person of the server can be notified in any of its channels. */
+export const canNotify = (
+  { roles = [], canNotifyAll = false }: Pick<CampaignChannel, "roles" | "canNotifyAll">,
+  { kind, id }: Pick<CampaignMention, "kind" | "id">,
+): boolean => {
+  if (kind === "person") return true;
+  return kind === "all" ? canNotifyAll : roles.some((role) => role.id === id);
+};
 
 /** Why the channels of these networks are missing from the list. */
 export interface CampaignChannelFailure {

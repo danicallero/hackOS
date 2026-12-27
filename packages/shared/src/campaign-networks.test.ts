@@ -64,6 +64,15 @@ describe("who a post in Discord notifies (#1420)", () => {
     expect(problems(1994)).toEqual(["text_too_long"]);
     expect(problems(0)).toEqual(["empty"]);
   });
+
+  it("lets only the chosen one notify everybody, not what the text says", () => {
+    const text = "Doors @everyone a@here.org";
+    const here = { kind: "all" as const, id: "here" };
+    expect(campaignSentText({ text, mentions: [role] })).toBe(`${text}\n\n<@&7>`);
+    expect(campaignSentText({ text, mentions: [here] })).toBe(
+      "Doors @\u200beveryone a@\u200bhere.org\n\n@here",
+    );
+  });
 });
 
 describe("what each network takes (#1420)", () => {

@@ -255,9 +255,16 @@ export function campaignTextLength(network: CampaignNetwork, text: string): numb
 }
 
 const MENTION: Record<CampaignMention["kind"], (id: string) => string> = {
+  all: (id) => `@${id}`,
   role: (id) => `<@&${id}>`,
   person: (id) => `<@${id}>`,
 };
+
+/**
+ * Allowing one of these allows both, wherever they are in the message and even inside a word. The
+ * invisible character after the @ leaves the ones of the text without effect.
+ */
+const WRITTEN_FOR_ALL = /@(?=everyone|here)/g;
 
 /** The text as it goes out: Discord only notifies who is named in it. */
 export function campaignSentText({
@@ -268,7 +275,9 @@ export function campaignSentText({
   mentions?: readonly Pick<CampaignMention, "kind" | "id">[];
 }): string {
   const named = mentions.map(({ kind, id }) => MENTION[kind](id)).join(" ");
-  return [text, named].filter(Boolean).join("\n\n");
+  const notifiesAll = mentions.some(({ kind }) => kind === "all");
+  const written = notifiesAll ? text.replace(WRITTEN_FOR_ALL, "@\u200b") : text;
+  return [written, named].filter(Boolean).join("\n\n");
 }
 
 export interface CampaignPostFile

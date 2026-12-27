@@ -41,7 +41,8 @@ function requestBody({ key, text, thread, mentions = [], media }: PublishInput):
   }
   const idsOf = (wanted: "role" | "person") =>
     mentions.filter(({ kind }) => kind === wanted).map(({ id }) => id);
-  const allowed = { parse: [], roles: idsOf("role"), users: idsOf("person") };
+  const parse = mentions.some(({ kind }) => kind === "all") ? ["everyone"] : [];
+  const allowed = { parse, roles: idsOf("role"), users: idsOf("person") };
   const message = { content: text, attachments, allowed_mentions: allowed };
   // A forum ignores the nonce.
   const payload = thread

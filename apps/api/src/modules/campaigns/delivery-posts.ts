@@ -1,12 +1,14 @@
 import { campaignPostProblems } from "@hackos/shared/campaign-networks";
-import type {
-  CampaignDelivery,
-  CampaignDeliveryDetail,
-  CampaignDeliveryItem,
-  CampaignDeliveryProblem,
-  CampaignForumTag,
-  CampaignMention,
-  CampaignPost,
+import {
+  CAMPAIGN_MENTIONS_OF_ALL,
+  type CampaignDelivery,
+  type CampaignDeliveryDetail,
+  type CampaignDeliveryItem,
+  type CampaignDeliveryProblem,
+  type CampaignForumTag,
+  type CampaignMention,
+  type CampaignPost,
+  canNotify,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
@@ -94,7 +96,10 @@ async function channelAtProvider(actorId: number, channelId: string): Promise<De
   const found = await findCampaignChannel(actorId, channelId);
   if (!found) return null;
   const { id, network, name, forum, roles = [] } = found;
-  const mentions = roles.map((role) => ({ kind: "role" as const, ...role }));
+  const mentions = [
+    ...CAMPAIGN_MENTIONS_OF_ALL.map((all) => ({ kind: "all" as const, id: all, name: all })),
+    ...roles.map((role) => ({ kind: "role" as const, ...role })),
+  ].filter((mention) => canNotify(found, mention));
   return { channel: { id, network, name }, tags: forum?.tags ?? null, mentions };
 }
 
@@ -112,7 +117,7 @@ function writtenFor(
   return tags.length === tagIds.length ? { ...post, thread: { title, tags } } : null;
 }
 
-type Mentioned = PostInput["mentions"][number];
+type Mentioned = Pick<CampaignMention, "kind" | "id">;
 
 const isSame = (left: Mentioned, right: Mentioned) =>
   left.kind === right.kind && left.id === right.id;
@@ -223,12 +228,7 @@ function channelReason(
   const now = listed.find(({ id }) => id === channel.id);
   if (!now) return "channel_missing";
   if (now.status !== "connected") return "channel_disconnected";
-  const { roles = [] } = now;
-  if (
-    !mentions.every(({ kind, id }) => kind === "person" || roles.some((role) => role.id === id))
-  ) {
-    return "mention_unavailable";
-  }
+  if (!mentions.every((mention) => canNotify(now, mention))) return "mention_unavailable";
   if (!thread) return null;
   const { tags = [], needsTag = false } = now.forum ?? {};
   if (!thread.tags.every((chosen) => tags.some(({ id }) => id === chosen.id))) {
