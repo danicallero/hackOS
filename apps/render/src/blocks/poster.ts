@@ -50,7 +50,14 @@ const HEADLINE_SIZE = 90;
 const TAG_GAP = 32;
 /** The edition tag: its notched ends, its text and the space between the letters. */
 const TAG = { height: 56, padding: 84, size: 34, letterSpacing: 0.01 };
-const PILL_PADDING = 28;
+/** No word goes under this many pixels in the finished file. */
+export const SMALLEST_TEXT = 20;
+/** At a smaller scale than this the edition tag would: a short format gets a tighter canvas. */
+export const LEAST_SCALE = SMALLEST_TEXT / TAG.size;
+/** A small text's size in canvas units: its own, or what it takes to be read at this scale. */
+export const legible = (size: number, scale: number) =>
+  Math.max(size, Math.ceil(SMALLEST_TEXT / scale));
+export const PILL_PADDING = 28;
 const CTA_SIZE = 38;
 const INFO_SIZE = 21;
 
@@ -193,10 +200,14 @@ export const title = (headline: string, box: Box & { size: number }): string =>
 
 export const TITLE_CSS = `#title { font-family: Arvo, serif; font-weight: 700; line-height: ${TITLE_LINE}; text-transform: uppercase; }`;
 
+/** The outline of the red edition tag, notched on the left and pointed on the right. */
+export const TAG_OUTLINE =
+  "polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%)";
+
 export const EDITION_CSS = `#edition { height: ${px(TAG.height)}; padding: 0 44px 0 40px; display: flex; align-items: center;
         background: ${POSTER.red}; color: ${POSTER.cream}; font: 700 34px/1 Inter, sans-serif;
         text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap;
-        clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); }`;
+        clip-path: ${TAG_OUTLINE}; }`;
 
 export const BUBBLE_CSS = `#bubble { background: ${POSTER.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
       #bubble h1 { font-weight: 700; font-family: Arvo, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;

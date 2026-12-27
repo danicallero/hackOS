@@ -14,6 +14,7 @@ import {
   type InformationLayout,
   informationLayout,
   itemsOf,
+  TEXT,
 } from "../src/templates/information-layout.js";
 import { fontWeights } from "./layout-checks.js";
 
@@ -166,7 +167,7 @@ describe("information template", () => {
   }) => {
     const layout = informationLayout(format, input, photo);
     const { grid, top, base } = layout.facade;
-    const items = itemsOf(input);
+    const { items } = layout;
     expect(grid.panes).toHaveLength(items.length);
     for (const [index, pane] of grid.panes.entries()) {
       const { heading, detail, figure } = items[index] as (typeof items)[number];
@@ -231,7 +232,8 @@ describe("information template", () => {
     const sizes = {
       headline: layout.title.size,
       edition: layout.tag.size,
-      detail: layout.facade.grid.size,
+      points:
+        layout.facade.grid.size * (layout.items.some(({ detail }) => detail) ? 1 : TEXT.heading),
       lead: layout.lead.size,
       infoLabel: fontSize(html, "info-label"),
       cta: fontSize(html, "cta"),
@@ -252,7 +254,20 @@ describe("information template", () => {
       const layout = informationLayout(format, { ...fields, ...points }, null);
       return layout.facade.grid.size * layout.scale;
     };
-    expect(size(2)).toBeGreaterThan(size(6));
+    // The shortest format keeps six readable by giving up their details.
+    const short = format.height < 650;
+    if (short) expect(size(2)).toBeGreaterThanOrEqual(size(6));
+    else expect(size(2)).toBeGreaterThan(size(6));
+  });
+
+  it("leaves the details out of a link preview only when they would not be read", () => {
+    const format = CAMPAIGN_FORMATS["link-preview"];
+    const details = (input: Record<string, string>) =>
+      informationLayout(format, input).items.map(({ detail }) => detail);
+    expect(details(fields)).toEqual(itemsOf(fields).map(({ detail }) => detail));
+    expect(details(longest)).toEqual(Array(6).fill(""));
+    const { item1: _heading, ...onlyDetail } = longest;
+    expect(details(onlyDetail)[0]).toBe(longest.item1Detail);
   });
 
   it("puts points in two columns when they read larger, an odd last one across both", () => {

@@ -1,4 +1,4 @@
-import type { CampaignDeliveryProblem } from "@hackos/shared/campaigns";
+import type { CampaignDeliveryDetail, CampaignDeliveryProblem } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { BadRequestError, ConflictError } from "../../runtime/errors.js";
 
@@ -17,3 +17,17 @@ export const deliveryAlreadySent = () =>
   new ConflictError("The send of this delivery already started", {
     code: ERROR_REASONS.CAMPAIGN_DELIVERY_SENT,
   });
+
+export const deliveryScheduled = () =>
+  new ConflictError("The delivery is scheduled", {
+    code: ERROR_REASONS.CAMPAIGN_DELIVERY_SCHEDULED,
+  });
+
+/** What went out, or is about to, stays as it was approved. */
+export function assertNotGoingOut({
+  send,
+  scheduledSend,
+}: Pick<CampaignDeliveryDetail, "send" | "scheduledSend">): void {
+  if (send) throw deliveryAlreadySent();
+  if (scheduledSend?.status === "scheduled") throw deliveryScheduled();
+}

@@ -10,7 +10,9 @@ import {
   header,
   huggedCard,
   img,
+  LEAST_SCALE,
   LOCKUP,
+  legible,
   need,
   POSTER,
   px,
@@ -164,6 +166,7 @@ function wordsIn(
   fields: Record<string, string>,
   { left, width, bottom }: { left: number; width: number; bottom: number },
   arrangement: "wide" | "stack",
+  labelSize: number,
 ) {
   const { when, address, all } = heightsOf(fields, arrangement);
   const box = { left, top: bottom - all, width, height: when };
@@ -183,14 +186,14 @@ function wordsIn(
     lines: 1,
   });
   const pill = { left, top: bottom - address, width: address > 0 ? width : 0, height: address };
-  return { when: { box, date, place }, pill: huggedCard(fields, pill, INFO_LABEL) };
+  return { when: { box, date, place }, pill: huggedCard(fields, pill, labelSize) };
 }
 
 /** Where the calendar starts when wide, under its gulls; the lockup lines up with it. */
 const PAD_TOP = 250;
 
 /** The calendar on the left, as in reading order; the words in a column; then the tower. */
-function wideBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
+function wideBlocks(fields: Record<string, string>, { safe, canvas, scale }: Canvas) {
   const right = safe.left + safe.width;
   const lighthouse = lighthouseAt(right, safe.top + 60, canvas.height, 1000);
   const column = 680;
@@ -211,19 +214,29 @@ function wideBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
     lockup,
     tag,
     pad: padIn(padBox, fields),
-    ...wordsIn(fields, { left, width: column, bottom: safe.top + safe.height }, "wide"),
+    ...wordsIn(
+      fields,
+      { left, width: column, bottom: safe.top + safe.height },
+      "wide",
+      legible(INFO_LABEL, scale),
+    ),
     lighthouse,
   };
 }
 
 /** The calendar over the words, with the tower along the right side. */
-function stackBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
+function stackBlocks(fields: Record<string, string>, { safe, canvas, scale }: Canvas) {
   const right = safe.left + safe.width;
   const lockup = { left: safe.left, top: safe.top, ...LOCKUP };
   const lighthouse = lighthouseAt(right, safe.top + LOCKUP.height + 70, canvas.height, 860);
   const width = lighthouse.left - 36 - safe.left;
   const bottom = safe.top + safe.height;
-  const words = wordsIn(fields, { left: safe.left, width, bottom }, "stack");
+  const words = wordsIn(
+    fields,
+    { left: safe.left, width, bottom },
+    "stack",
+    legible(INFO_LABEL, scale),
+  );
   const wordsHeight = heightsOf(fields, "stack").all;
   const padTop = safe.top + LOCKUP.height + 20 + gullHeight(gullWidth(width));
   const padBox = {
@@ -243,7 +256,9 @@ function stackBlocks(fields: Record<string, string>, { safe, canvas }: Canvas) {
 
 function scaleOf(format: CampaignFormat, wide: boolean) {
   const { width, height } = safeSize(format);
-  return wide ? Math.min(width / 1796, height / 978) : Math.min(width / 1080, height / 1300);
+  return wide
+    ? Math.max(LEAST_SCALE, Math.min(width / 1796, height / 978))
+    : Math.min(width / 1080, height / 1300);
 }
 
 export function countdownLayout(
@@ -389,7 +404,7 @@ function composeCountdown(input: TemplateInput): string {
       ${calendar(input, layout)}
       ${header(brand, fields.edition, layout)}
       ${whenBlock(layout.when)}
-      ${addressCard(fields, layout.pill, { labelSize: INFO_LABEL })}`;
+      ${addressCard(fields, layout.pill, { labelSize: legible(INFO_LABEL, layout.scale) })}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,
     sky: "linear-gradient(180deg, #a3d5ff 0%, #a3d5ff 35%, #fafbfb 92%)",

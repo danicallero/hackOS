@@ -1,5 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { EASE_OUT, ENTRANCES, exitAndKeyframes, POP } from "../blocks/motion.js";
 import {
   ADDRESS_CSS,
   addressCard,
@@ -26,14 +27,13 @@ import {
 } from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
+import { isLinkPreview, linkPreviewPiece, type Piece } from "./announcement-link-preview.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
 /** Every entrance has settled by then and the exit has not started. */
 const STILL_AT = 4;
 const EXIT_AT = 7.2;
-const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
-const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /**
  * #1420: the registration announcement, a copy of the 2027 registration poster published
@@ -45,7 +45,8 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * places) because only the words change, and every word comes from the request.
  *
  * The 16:9 formats keep the poster's geometry; the others stack the same blocks at the same
- * sizes. Text and cast leave before the end, so screens can loop the MP4.
+ * sizes. The link preview is a composition of its own (`announcement-link-preview.ts`). Text
+ * and cast leave before the end, so screens can loop the MP4.
  */
 export const announcementTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.announcement,
@@ -278,7 +279,8 @@ function stackBlocks(
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
   const columns: 1 | 2 = columnWidth >= FACT_COLUMN + 330 ? 2 : 1;
-  const rows = Math.ceil(factCount / columns);
+  // Emilia stands beside the docked facts: the frame keeps the room of all of them.
+  const rows = Math.ceil((dock ? FACTS.length : factCount) / columns);
   const facts = {
     left: left + 58,
     top: lead.top + lead.height + (leadLines > 0 ? 34 : 0),
@@ -455,20 +457,25 @@ function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
     line: sizes.lead.line,
   };
   const { side } = sizes.qr;
-  // Only the first fact is over the card, so only it can take the whole width.
-  const beside = hasQr ? safe.width - 82 - side : inner;
+  const perch = { center: right - (roomy ? 230 : 190), height: sizes.light.alone };
+  // The facts end before the card, or before Emilia when there is none.
+  const beside = hasQr
+    ? safe.width - 82 - side
+    : onLight(lightAt(perch.center, 0, perch.height)).left - 12 - lead.left;
   const given = FACTS.filter((name) => fields[name]);
   const factSizes = given.map((name, index) =>
     fitSize("arvoBold", fields[name] ?? "", {
       max: sizes.fact.size,
-      room: (index === 0 ? inner : beside) - TALL_FACT_ICON,
+      // Only the first fact is over the card, so only it can take the whole width.
+      room: (hasQr && index === 0 ? inner : beside) - TALL_FACT_ICON,
     }),
   );
   const facts = {
     left: left + 52,
     top: lead.top + lead.height + (leadLines > 0 ? sizes.fact.gap : 0),
     width: beside,
-    height: given.length * sizes.fact.row,
+    // Emilia stands beside the facts, so the frame keeps the room of all of them.
+    height: FACTS.length * sizes.fact.row,
     columns: 1 as const,
     size: Math.min(sizes.fact.size, ...factSizes),
     row: sizes.fact.row,
@@ -495,9 +502,9 @@ function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
   if (!hasQr) {
     const pill = { left, top: footer.top - 34 - PILL.height, ...PILL };
     const streetlight = lightAt(
-      right - (roomy ? 230 : 190),
+      perch.center,
       roomy ? Math.min(pill.top - 70, under + 130) : under + 40,
-      sizes.light.alone,
+      perch.height,
     );
     const emilia = onLight(streetlight);
     return {
@@ -816,7 +823,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #bubble h1 { max-width: ${px(layout.headline.room)}; }
       #lead { font: 400 ${px(layout.lead.size)}/${px(layout.lead.line)} Inter, sans-serif; }
       #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
-        justify-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, serif; }
+        place-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, serif; }
       #facts.cols-2 { grid-template-columns: ${px(FACT_COLUMN)} auto; }
       #facts li { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
       #facts small { font-size: 0.8em; }
@@ -840,12 +847,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #light-clip img { position: absolute; }
       #emilia-wrap img { position: absolute; }
       /* Motion: the poster settles in the first second, Emilia sways and the stamp spins in. */
-      /* Whatever has no entrance of its own fades in, so the first frame is the empty sky. */
-      :where(#stage > *) { animation: fade 600ms linear 300ms both; }
-      .in { animation: rise 800ms ${EASE_OUT} 500ms both; }
-      .rise { animation: rise 800ms ${EASE_OUT} 300ms both; }
-      .pop { animation: pop 700ms ${POP} 250ms both; transform-origin: 80% 100%; }
-      .slide { animation: slide 800ms ${EASE_OUT} 700ms both; }
+      ${ENTRANCES}
       #lockup { animation: fall 700ms ${EASE_OUT} both; }
       #edition { animation: slide 700ms ${EASE_OUT} 200ms both; }
       #tail { animation: fade 400ms linear 600ms both; }
@@ -854,21 +856,11 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #shrimp { animation: perch 800ms ${POP} 900ms both; }
       #emilia-wrap { animation: fade 600ms linear 300ms both, sway 2.8s ease-in-out 1.6s 2; }
       #stamp { animation: spin 900ms ${POP} 1s both; }
-      #stage { animation: out 600ms ease-in ${EXIT_AT}s forwards; }
-      @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
-      @keyframes fall { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: none; } }
-      @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-      @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-      @keyframes perch { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: none; } }
-      @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-      @keyframes spin { from { opacity: 0; transform: scale(0.3) rotate(-90deg); } to { opacity: 1; transform: none; } }
-      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-      @keyframes out { to { opacity: 0; } }`;
+      ${exitAndKeyframes(EXIT_AT)}`;
 }
 
-function composeAnnouncement(input: TemplateInput): string {
-  const { format, locale, brand, fields } = input;
-  const { width, height } = format;
+function posterPiece(input: TemplateInput): Piece {
+  const { format, brand, fields } = input;
   const target = codeOf(input);
   const layout = posterLayout(format, fields, target !== null);
   const { library } = brand;
@@ -885,12 +877,21 @@ function composeAnnouncement(input: TemplateInput): string {
       ${footer(input, layout)}
       ${badge}
     </div>`;
+  return { stage, css: styles(layout, input) };
+}
+
+function composeAnnouncement(input: TemplateInput): string {
+  const { format, locale } = input;
+  const { width, height } = format;
+  const { stage, css } = isLinkPreview(format)
+    ? linkPreviewPiece(input, EXIT_AT)
+    : posterPiece(input);
   return `<!doctype html>
 <html lang="${locale}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${width}, height=${height}" />
-    <style>${styles(layout, input)}
+    <style>${css}
     </style>
   </head>
   <body>

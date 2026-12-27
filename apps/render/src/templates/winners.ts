@@ -14,6 +14,7 @@ import {
   headlineWidth,
   img,
   LOCKUP,
+  legible,
   need,
   POSTER,
   px,
@@ -109,7 +110,7 @@ interface ChipPlace {
 function creditsCard(
   fields: Record<string, string>,
   box: Omit<Box, "height">,
-  { membersMax, sponsorAt }: { membersMax: number; sponsorAt?: ChipPlace },
+  { membersMax, scale, sponsorAt }: { membersMax: number; scale: number; sponsorAt?: ChipPlace },
 ): Credits {
   const left = box.left + 34;
   const top = box.top + CREDITS_PAD;
@@ -118,7 +119,8 @@ function creditsCard(
   const teamSize = fitSize("interBold", team, { max: TEAM.max, room: width - 4 });
   const teamHeight = team ? teamSize * TEAM.lineHeight : 0;
   const members = fields.members ?? "";
-  const membersSize = fitBox(members, { width, height: membersMax }, MEMBERS);
+  const membersRoom = Math.max(membersMax, linesHeight(members, legible(0, scale), width, MEMBERS));
+  const membersSize = fitBox(members, { width, height: membersRoom }, MEMBERS);
   const membersHeight = members ? linesHeight(members, membersSize, width, MEMBERS) : 0;
   const words = teamHeight + membersHeight;
   const height = words > 0 ? words + 2 * CREDITS_PAD : 0;
@@ -200,7 +202,7 @@ function ribbonOf(fields: Record<string, string>, ribbon: Box) {
 }
 
 /** Words over the trophy on the left, the photo or the medal over its sponsor on the right. */
-function wideBlocks(fields: Record<string, string>, { safe }: Scene) {
+function wideBlocks(fields: Record<string, string>, { safe, scale }: Scene) {
   const width = safe.width * 0.56;
   const bottom = safe.top + safe.height;
   const at = { left: safe.left + 28, top: safe.top + 148, width };
@@ -216,6 +218,7 @@ function wideBlocks(fields: Record<string, string>, { safe }: Scene) {
   };
   const credits = creditsCard(fields, card, {
     membersMax: 70,
+    scale,
     sponsorAt: { ...showcase, bottom: bottom - 50 },
   });
   const under = bottomOf(credits.credits) + 14;
@@ -229,7 +232,7 @@ function wideBlocks(fields: Record<string, string>, { safe }: Scene) {
 }
 
 /** One under the other: prize, photo or medal, project, credits and trophy. */
-function stackBlocks(fields: Record<string, string>, { safe, arrangement }: Scene) {
+function stackBlocks(fields: Record<string, string>, { safe, scale, arrangement }: Scene) {
   const short = safe.height < 1450;
   const at = { left: safe.left + 28, top: safe.top + 148, width: safe.width - 56 };
   const prize = prizeBubble(fields, at, short ? { max: 76, pad: 32 } : { max: 104, pad: 54 });
@@ -239,7 +242,7 @@ function stackBlocks(fields: Record<string, string>, { safe, arrangement }: Scen
   const measured = creditsCard(
     fields,
     { left: safe.left + 36, top: 0, width: safe.width - 72 },
-    { membersMax: short ? 80 : 140 },
+    { membersMax: short ? 80 : 140, scale },
   );
   const { credits, sponsor } = measured;
   const height = Math.max(credits.height, sponsor.width > 0 ? bottomOf(sponsor) : 0);

@@ -11,6 +11,7 @@ import {
   huggedCard,
   img,
   LOCKUP,
+  legible,
   POSTER,
   px,
   TITLE_CSS,
@@ -139,13 +140,13 @@ function wordsIn(
 function addressIn(
   fields: Record<string, string>,
   { left, width, bottom }: { left: number; width: number; bottom: number },
-  align: "left" | "center",
+  { align, labelSize }: { align: "left" | "center"; labelSize: number },
 ) {
   if (!(fields.cta ?? fields.infoLabel)) {
     return { pill: NOWHERE, perch: { x: left + width / 2, y: bottom } };
   }
   const box = { left, width, top: bottom - PILL_HEIGHT, height: PILL_HEIGHT };
-  const pill = huggedCard(fields, box, LABEL_SIZE, align);
+  const pill = huggedCard(fields, box, labelSize, align);
   return { pill, perch: { x: pill.left + pill.width / 2, y: pill.top } };
 }
 
@@ -157,7 +158,7 @@ const emiliaOn = ({ x, y }: { x: number; y: number }, height: number): Box => ({
 });
 
 /** The words over Emilia on the left and the logos beside them, as tall as the frame. */
-function wideBlocks(fields: Record<string, string>, safe: Box) {
+function wideBlocks(fields: Record<string, string>, safe: Box, labelSize: number) {
   const grid = {
     left: safe.left + safe.width * 0.43,
     top: safe.top + 116,
@@ -174,7 +175,7 @@ function wideBlocks(fields: Record<string, string>, safe: Box) {
     leadHeight: 60,
   });
   const bottom = safe.top + safe.height - INSET;
-  const { pill, perch } = addressIn(fields, { left, width, bottom }, "left");
+  const { pill, perch } = addressIn(fields, { left, width, bottom }, { align: "left", labelSize });
   const height = Math.min(400, perch.y - under);
   // She can be wider than a short address, but not past the start of the words.
   const x = Math.max(perch.x, left + (height * EMILIA_RATIO) / 2);
@@ -193,7 +194,11 @@ function stackBlocks(fields: Record<string, string>, safe: Box, isSquare: boolea
     leadHeight: 58,
   });
   const bottom = safe.top + safe.height - INSET;
-  const { pill, perch } = addressIn(fields, { left, width, bottom }, "center");
+  const { pill, perch } = addressIn(
+    fields,
+    { left, width, bottom },
+    { align: "center", labelSize: LABEL_SIZE },
+  );
   const height = isSquare ? 130 : Math.min(190, Math.max(140, safe.height * 0.12));
   return {
     ...words,
@@ -217,7 +222,7 @@ export function sponsorsLayout(
   const { safe, arrangement } = scene;
   const { grid, ...blocks } =
     arrangement === "wide"
-      ? wideBlocks(fields, safe)
+      ? wideBlocks(fields, safe, legible(LABEL_SIZE, scene.scale))
       : stackBlocks(fields, safe, arrangement === "side");
   const lockup = { left: safe.left + 58, top: safe.top, ...LOCKUP };
   return {
@@ -287,7 +292,7 @@ function composeSponsors(input: TemplateInput): string {
       ${header(brand, fields.edition, layout)}
       ${title(fields.headline ?? "", layout.title)}
       ${fields.lead ? `<p id="lead" class="in" style="${at(layout.lead)};font-size:${px(layout.lead.size)}">${escapeHtml(fields.lead)}</p>` : ""}
-      ${addressCard(fields, layout.pill, { labelSize: LABEL_SIZE })}
+      ${addressCard(fields, layout.pill, { labelSize: legible(LABEL_SIZE, layout.scale) })}
       ${character(brand, "emiliaWave", layout.emilia)}`;
   return page(input, layout, { duration: DURATION, css: styles(logos.length), stage });
 }

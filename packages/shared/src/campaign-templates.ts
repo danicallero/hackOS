@@ -32,7 +32,7 @@ export interface CampaignTemplateSpec {
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 3,
+    version: 4,
     requiredFields: ["headline"],
     optionalFields: [
       "edition",

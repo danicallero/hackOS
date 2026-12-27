@@ -9,7 +9,10 @@ import {
   editionTag,
   header,
   huggedCard,
+  LEAST_SCALE,
   LOCKUP,
+  legible,
+  PILL_PADDING,
   POSTER,
   px,
 } from "../blocks/poster.js";
@@ -27,7 +30,7 @@ import {
   sceneDocument,
   textBlock,
 } from "../blocks/scene.js";
-import { fitSize, textWidth } from "../blocks/text-fit.js";
+import { fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 import { ICONS } from "./announcement.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -210,6 +213,7 @@ const leadIn = (lead: string | undefined, box: Box, max: number) => ({
 interface Given {
   hasPhoto: boolean;
   hasPill: boolean;
+  labelSize: number;
 }
 
 const laptopAt = (left: number, bottom: number, height: number): Box => ({
@@ -220,12 +224,17 @@ const laptopAt = (left: number, bottom: number, height: number): Box => ({
 });
 
 /** The ticket across the piece; under it the lead, the laptop on the frame and the address. */
-function wideBlocks(fields: Record<string, string>, safe: Box, given: Given) {
+function wideBlocks(fields: Record<string, string>, { safe, scale }: Canvas, given: Given) {
   const right = safe.left + safe.width - 58;
   const bottom = safe.top + safe.height;
   const left = safe.left + 58;
   const lockup = { left, top: safe.top, ...LOCKUP };
-  const pillWidth = given.hasPill ? 420 : 0;
+  const words = Math.max(
+    textWidth("interBold", fields.cta ?? ""),
+    textWidth("interRegular", fields.infoLabel ?? ""),
+  );
+  const asked = words * legible(0, scale) + 2 * PILL_PADDING + 4;
+  const pillWidth = given.hasPill ? clamp(asked, 420, 490) : 0;
   const pill = {
     left: right - pillWidth,
     top: bottom - 40 - PILL_HEIGHT,
@@ -233,25 +242,35 @@ function wideBlocks(fields: Record<string, string>, safe: Box, given: Given) {
     height: PILL_HEIGHT,
   };
   const box = { left, top: safe.top + 172, width: right - left, height: 556 };
-  const under = box.top + box.height;
-  const laptopHeight = bottom - 2 - under - 26;
+  const laptopHeight = bottom - 2 - box.top - box.height - 26;
   const laptop = laptopAt(
     left + (box.width - laptopHeight * LAPTOP_RATIO) / 2,
     bottom - 2,
     laptopHeight,
   );
-  const leadTop = under + 32;
+  const leadWidth = laptop.left - 24 - left;
+  const leadBottom = bottom - 36;
+  const smallest = legible(0, scale);
+  const leadLines = wrappedLines("interRegular", fields.lead ?? "", {
+    size: smallest,
+    room: leadWidth,
+  });
+  const leadTop = Math.min(
+    box.top + box.height + 32,
+    leadBottom - leadLines * smallest * LEAD_LINE,
+  );
+  const ticketBox = { ...box, height: leadTop - 32 - box.top };
   const gullWidth = 210;
   return {
     lockup,
     tag: editionTag(fields.edition, lockup, right - 420),
-    ticket: ticketIn(box, "x", fields, { hasPhoto: given.hasPhoto, bottom: 72 }),
+    ticket: ticketIn(ticketBox, "x", fields, { hasPhoto: given.hasPhoto, bottom: 72 }),
     lead: leadIn(
       fields.lead,
-      { left, top: leadTop, width: laptop.left - 24 - left, height: bottom - 36 - leadTop },
+      { left, top: leadTop, width: leadWidth, height: leadBottom - leadTop },
       42,
     ),
-    pill: huggedCard(fields, pill, INFO_LABEL, "right"),
+    pill: huggedCard(fields, pill, given.labelSize, "right"),
     laptop,
     gull: {
       left: right - gullWidth - 40,
@@ -296,7 +315,7 @@ function stackBlocks(fields: Record<string, string>, safe: Box, axis: "x" | "y",
       { left: left + 12, top: leadTop, width: width - 12, height: leadBottom - leadTop },
       46,
     ),
-    pill: huggedCard(fields, pill, INFO_LABEL, fields.lead ? "left" : "center"),
+    pill: huggedCard(fields, pill, given.labelSize, fields.lead ? "left" : "center"),
     laptop,
     gull: gullOnStub(ticket.stub),
   };
@@ -329,7 +348,7 @@ const arrangementOf = (ratio: number): ActivityLayout["arrangement"] => {
 
 function scaleOf(format: CampaignFormat, arrangement: ActivityLayout["arrangement"]) {
   const { width, height } = safeSize(format);
-  if (arrangement === "wide") return Math.min(width / 1796, height / 978);
+  if (arrangement === "wide") return Math.max(LEAST_SCALE, Math.min(width / 1796, height / 978));
   if (arrangement === "side") return Math.min(width / 1180, height / 1180);
   return Math.min(width / 1080, height / 1380);
 }
@@ -345,10 +364,11 @@ export function activityLayout(
   const given = {
     hasPhoto,
     hasPill: Boolean(fields.cta || fields.infoLabel),
+    labelSize: legible(INFO_LABEL, canvas.scale),
   };
   const blocks =
     arrangement === "wide"
-      ? wideBlocks(fields, safe, given)
+      ? wideBlocks(fields, canvas, given)
       : stackBlocks(fields, safe, arrangement === "side" ? "x" : "y", given);
   return {
     ...canvas,
@@ -494,7 +514,7 @@ function composeActivity(input: TemplateInput): string {
       ${stubHalf(ticket)}
       ${bird}
       ${textBlock("lead", lead.fitted, lead)}
-      ${addressCard(fields, layout.pill, { labelSize: INFO_LABEL })}`;
+      ${addressCard(fields, layout.pill, { labelSize: legible(INFO_LABEL, layout.scale) })}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,
     sky: `linear-gradient(180deg, ${POSTER.skyTop} 0%, ${POSTER.sky} 100%)`,
