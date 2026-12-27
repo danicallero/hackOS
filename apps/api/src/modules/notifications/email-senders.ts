@@ -7,6 +7,9 @@ type EmailSender = (
   attempt: { isLast: boolean },
 ) => Promise<void>;
 
+/** The outbox category of what somebody tries out before sending it, which has its own lane. */
+export const EMAIL_TEST_CATEGORY = "campaign.test";
+
 const senders = new Map<string, EmailSender>();
 
 /**

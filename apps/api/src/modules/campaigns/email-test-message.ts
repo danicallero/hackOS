@@ -16,8 +16,11 @@ import { emailFor, emailImages } from "./email-render.js";
 type Reason = CampaignDeliveryProblem["reason"];
 
 const NOTHING_TO_SEND: readonly Reason[] = ["body_missing", "body_invalid"];
-/** H18, H60: whoever may read the campaign cannot download these files either. */
-const NOT_FOR_ANYONE: readonly Reason[] = ["source_unknown", "not_public"];
+/**
+ * H18, H60: whoever may read the campaign cannot download these files either. A result that is not
+ * public yet is not one of them: the team prepares its email, and tries it, before the reveal.
+ */
+const NOT_FOR_ANYONE: readonly Reason[] = ["source_unknown", "name_not_public"];
 
 export const testImageCid = (assetId: number) => `campaign-image-${assetId}@hackos`;
 

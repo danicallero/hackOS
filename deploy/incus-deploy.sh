@@ -974,7 +974,8 @@ deploy_render_worker() {
   run_compose "start render worker" up --detach --no-deps --pull never render || return 1
   wait_for_health render
 }
-if compose config --services 2>/dev/null | grep -Fxq render && ! deploy_render_worker; then
+# Not a pipe: `grep -q` leaves at the first match and pipefail then reports the writer's SIGPIPE.
+if grep -Fxq render <<<"$(compose config --services 2>/dev/null)" && ! deploy_render_worker; then
   echo "ERROR: the render worker is not running on $api_image_tag; the rest of the release is" >&2
 fi
 echo "OK: hackOS $environment deployed"

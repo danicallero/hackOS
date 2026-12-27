@@ -140,6 +140,9 @@ These background workers do the actual work:
   `promotional` rows only, no faster than `CAMPAIGN_EMAIL_PER_MINUTE`. The first
   worker never reads those rows, so thousands of [campaign
   messages](./campaigns.md#sending-an-email) do not delay an account email (#1420).
+- `notifications-email-tests` (`dispatcher.ts`, every 5s) does the same with the
+  tests of campaign emails (category `campaign.test`), which `notifications-outbox`
+  leaves alone (#1420).
 - `announcements-publisher` (`announcements-publisher.ts`, every 15s) polls
   announcements whose visibility window just opened and haven't fanned out
   yet, and fans them out — the counterpart to the immediate fan-out that

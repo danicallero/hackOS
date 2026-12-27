@@ -243,7 +243,10 @@ export type EmailTestInput = z.infer<typeof emailTestBody>;
 
 export const emailImageParams = z.object({ token: z.string().max(100) });
 
-export const approveDeliveryBody = z.object({ revision }).strict();
+export const approveDeliveryBody = z
+  .object({ revision, confirmUnpublishedResult: z.boolean().optional() })
+  .strict();
+export type ApproveDeliveryInput = z.infer<typeof approveDeliveryBody>;
 
 export const sendDeliveryBody = z
   .object({ revision, recipients: z.number().int().positive().max(MAX_INT4) })

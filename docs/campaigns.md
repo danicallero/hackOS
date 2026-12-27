@@ -238,16 +238,18 @@ archive or delete its asset first. A failed or canceled render is made again by 
 - **Restarts.** A worker that stops hands its render back at once. One that dies loses it
   when the lease ends: if the render had started, that counts as a try.
 - **What does not count as a try:** the render worker being busy, not ready, stopping or
-  out of reach, or having another secret. The render waits what `Retry-After` says, up to
-  5 minutes, or 30 s.
+  out of reach, or having another secret; something else answering at `RENDER_WORKER_URL` (a
+  404, a redirect, a web page); and the file storage being out of reach. The render waits what
+  `Retry-After` says, up to 5 minutes, or 30 s.
 - **What does:** a cut connection, 30 s of silence, a 500 or a file whose size or SHA-256
   is not the announced one. After 30 s and 60 s it tries again; the third one fails it.
-- **What fails it at once:** a refusal (422), a timeout, an image that is
+- **What fails it at once:** the render worker refusing the piece, a timeout, an image that is
   no longer stored, and a template with another version in the render worker, which happens
   while only one of the two images is deployed.
 - **The file** goes to storage in parts and appears together with its row, as uploads do.
-  Its key belongs to the render, so a worker that dies in between leaves nothing that the
-  next try does not replace. The asset has `origin` `generated` and keeps the author.
+  Each try has its own key in the folder of its render. A worker that dies in between can leave
+  one there without a row, so whoever takes the lost render empties the folder first. If the
+  render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
   `made_with` keeps the brand files with their hashes and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
   others by one render each. A person can have 72 pending, two pieces in everything.
@@ -259,16 +261,23 @@ or what a queued one is waiting for.
 
 A piece that tells a result, or who is in a team, is checked against what an anonymous
 visitor can see (`public-results.ts`): when it is asked for, when its turn comes and each
-time its file is downloaded. The project has to be a published winner, with that position
-if the piece gives one and a prize that is part of the challenge's title; `members` can only
-hold the names each person shows in the gallery. The answer is the same for a winner
-nobody has announced and for a project that won nothing. The request cannot say that
-something is public: the field is not accepted.
+time its file is downloaded.
 
-**If it stops being public later**, the file is kept but nobody can download it: 409
-`campaign_result_not_public` until everything it tells is public again. The same happens if
-its render or its template no longer exist, because nobody can tell what it shows. A
-delivery checks the same when it is approved and right before it goes out. Free text stays outside this check: see
+- **Names always block.** `members` can only hold the names that people of the project with that
+  name show in their public profile. Otherwise nothing is queued (`not_public`), and a file made
+  before someone hid their name answers 409 `campaign_name_not_public` until it shows again.
+- **A result does not.** The piece of a winner can be made and downloaded before the result is
+  public, so it is ready for the moment it is. The render keeps `notPublicYet` with the file
+  instead of `confirmedPublic`, looked up by the API: the request cannot say either.
+
+A result counts as public when the project is a published winner, with that position if the
+piece gives one and a prize that is part of the challenge's title. The answer is the same for a
+winner nobody has announced and for a project that won nothing.
+
+**Before a file leaves hackOS**, whoever sends or publishes it must call `unpublishedFactsOf`:
+`member-names` stops it, and `winners` needs the person's explicit confirmation. If the file's
+render or its template no longer exist it returns every fact, because nobody can tell what it
+shows. Free text stays outside this check: see
 [what a piece reveals](./campaign-render.md#what-a-piece-reveals).
 
 ### Progress
@@ -297,7 +306,7 @@ post on two channels is two deliveries.
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
 | `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience or the status |
-| `approval` | Who approved it and when. Null unless it is approved |
+| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats |
 | `email` | Only in an email: [what it says](#email-content) in each language |
 | `audience` | Only in an email: [who it is for](#email-audience), or null while nobody chose |
@@ -347,15 +356,21 @@ in `approveDelivery`, without changing the tables.
 | `empty` | It has no files or, in an email, no language |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
-| `not_public` | It shows a result or a name that is not public now (H18, H60): see [results and names](#results-and-names-h60-h18) |
+| `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
+| `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
 | `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
 | `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
 | `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
 | `image_not_attached` | The body shows an image that is not one of the files of the delivery |
+| `image_without_alt` | The body has an image without a description: somebody who does not load images could not know what it says |
 | `audience_missing` | An email that does not say who it is for |
 | `audience_unavailable` | Its audience names a form or role that is gone |
 
-With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The last one
+alone answers 409 `campaign_result_not_public` instead, and approving with
+`confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
+result is announced. That decision belongs to that approval. An edit asks for it again, and a
+result that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved or was already
@@ -407,15 +422,17 @@ answers `edition_closed`, like every other `POST`.
 
 A body names an image as `asset:<id>`: `![Poster](asset:12)` or `<img src="asset:12" alt="Poster">`.
 It has to be one of the delivery's files, so it is pinned and cannot be deleted. Any other
-address is left out with a warning and stops the approval, so an email never loads anything
-that somebody else controls and never loses an image without notice.
+address is left out with a warning and stops the approval, and so does an image without a
+description. An email never loads anything that somebody else controls and never loses an image
+without notice.
 
 Campaign files are private and a mail client has no session, so in the email each reference
 becomes `/api/public/campaign-images/<delivery>.<file>.<signature>`. The signature only names the
 image. On every request the API also checks that:
 
 - the delivery is an email, is approved and has that file now;
-- everything a rendered file shows is public now (H18, H60).
+- everything a rendered file shows is public now (H18, H60), except a result whose approval
+  says that it can go out before.
 
 Anything else answers the same 404, so the address never tells whether a hidden result exists.
 The answer is never cached and does not carry the file's name. The address is the same for all
@@ -464,16 +481,18 @@ differences from the real one:
 `languages` has to be written in the email: nothing falls back to another one.
 
 **What stops it.** Only having nothing to send, or showing what nobody may see now. In the
-languages that were asked for: `empty`, `body_missing` and `body_invalid`, and `not_public` and
-`source_unknown` in an image they show (H18, H60). The rest of `problems` does not: seeing
-them is what a test is for. A canceled delivery, an archived campaign and a closed edition
+languages that were asked for: `empty`, `body_missing` and `body_invalid`, and `name_not_public`
+and `source_unknown` in an image they show (H18). The rest of `problems` does not, a result that
+is not public yet included: seeing them is what a test is for, and only the team gets it. A canceled delivery, an archived campaign and a closed edition
 stop it too.
 
 **How it leaves.** Each message is a row of the outbox, `campaign.test`, with the delivery and
 the language but no text and no address. The dispatcher reads the delivery when the row leaves and
 checks everything again, the recipient included. So a save made in between is what arrives, and a
-result hidden in between does not: that row ends as `superseded`. A failure of the relay or of
-storage is tried again like any other mail.
+name hidden in between does not: that row ends as `superseded`. A failure of the relay or of
+storage is tried again like any other mail. These rows have a queue of their own,
+`notifications-email-tests`: with their images inside, a few of them can hold the relay for
+minutes, and account and queue messages do not wait behind them.
 
 **Limits.** 10 requests an hour per person, where refused ones count, and 30 an hour per
 campaign. Like every limit of the API, they let requests through while Valkey is down.
@@ -635,7 +654,7 @@ The outbox row (`campaign.email`, category `promotional`) has the id of the send
 address. `send-sender.ts` does the rest when its turn comes:
 
 1. It stops the whole send if the edition closed or a file shows something that is not public any
-   more (H18, H60).
+   more (H18, H60), except a result whose approval says that it can go out.
 2. With the account and the recipient locked, it asks again what the audience asked: active account,
    verified address, consent, the right side of the review-account boundary. If not, the
    person becomes `left_out` with the reason.
@@ -648,7 +667,10 @@ greeting.
 **At most once.** The rest of the outbox prefers to repeat a message over losing it. Here it is the
 other way round. If the relay took the message and never answered, or the worker died while it was
 sending, nobody can know whether it left: the person becomes `unconfirmed` and is not tried again.
-A clear refusal, or a relay that cannot be reached, is tried up to 8 times like any other mail.
+Only the attempt that marked the person as `sending` can take that mark back: one that breaks before
+its turn leaves it, and the next one closes it as `unconfirmed`.
+A clear refusal, or a relay that cannot be reached, is tried for about a day, each time further apart
+up to every 30 minutes. Other mail gives up after an hour.
 
 **Pace.** Campaign rows have their own queue (`notifications-promotional`) and leave at
 `CAMPAIGN_EMAIL_PER_MINUTE`, 300 by default for all the workers together. The queue of account and
@@ -659,14 +681,14 @@ worker runs without it either.
 ### Stopping
 
 Stopping turns everyone who waits into `left_out`, `stopped`. A message the relay already has, or
-that is leaving at that moment, cannot be taken back. A stopped send does not go on or start again.
+that is leaving at that moment, cannot be taken back, but if it fails it is not tried again. A stopped send does not go on or start again.
 
 | `stopReason` | Who stops it |
 |---|---|
 | `requested` | Someone with `campaigns:send` |
 | `campaign_archived` | Archiving the campaign. Restoring it does not bring the send back |
 | `edition_closed` | hackOS, when the next message would leave |
-| `not_public` | hackOS, for the same reason: a result or a name was hidden |
+| `not_public` | hackOS, for the same reason: a name was hidden, or a result nobody confirmed when approving |
 
 Taking away the consent, the role or the form of somebody frozen does not stop anything: consent
 is asked again for each person, and the groups are not.
@@ -765,7 +787,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_limit` | 409 | The person already has 72 renders pending |
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
-| `campaign_result_not_public` | 409 | Downloading a file that shows a result or a name that is not public now |
+| `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
+| `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet without `confirmUnpublishedResult` |
 | `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
@@ -778,7 +801,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_sent` | 409 | Changing, approving, canceling or sending a delivery whose send started, or listing who would receive it |
 | `campaign_send_recipients_changed` | 409 | The send would not reach the confirmed number of people; `recipients` has the current one |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
-| `campaign_audience_application_forbidden` | 403 | An audience has a group by application state and the person cannot read applications |
+| `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
 | `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
 
 ## Permissions (H8)

@@ -20,7 +20,7 @@ const lastAudit = async (deliveryId: number) =>
   (await auditRows(deliveryId, "campaign_delivery")).at(-1);
 /** The next failure is the last one the outbox allows. */
 const spendAttempts = () =>
-  pool.query("UPDATE notification_outbox SET attempts = 7, next_attempt_at = now()");
+  pool.query("UPDATE notification_outbox SET attempts = 53, next_attempt_at = now()");
 /** Nobody's role reaches a closed edition, so this reads what the API would answer. */
 const readState = async (deliveryId: number) => {
   const { readSend } = await import("../../src/modules/campaigns/send-state.js");
@@ -145,6 +145,52 @@ describe("a relay or a worker that fails (H52, #1420)", () => {
   });
 });
 
+describe("an attempt that breaks before its turn (H52, #1420)", () => {
+  /** One turn while the content of the email cannot be read. */
+  async function dispatchBroken() {
+    await pool.query("ALTER TABLE campaign_delivery_emails RENAME TO unreadable_emails");
+    try {
+      return await dispatchCampaign();
+    } finally {
+      await pool.query("ALTER TABLE unreadable_emails RENAME TO campaign_delivery_emails");
+    }
+  }
+  /** As a worker leaves it when it dies with the message at the relay. */
+  const dieSending = () => pool.query("UPDATE campaign_send_recipients SET status = 'sending'");
+
+  it("never sends again what an earlier one may have delivered", async () => {
+    const { people, senderHeaders, path } = await started(1);
+    await dieSending();
+    expect(await dispatchBroken()).toMatchObject({ failed: 1 });
+    expect(await statusOf(people[0] as number)).toEqual({ status: "sending", reason: null });
+    await makeMailDue();
+    expect(await dispatchCampaign()).toMatchObject({ sent: 0, superseded: 1 });
+    expect(sent).toEqual([]);
+    expect(await state(senderHeaders, path)).toMatchObject({ status: "finished", unconfirmed: 1 });
+  });
+
+  it("goes on later for somebody who was still waiting", async () => {
+    const { senderHeaders, path } = await started(1);
+    expect(await dispatchBroken()).toMatchObject({ failed: 1 });
+    expect(await state(senderHeaders, path)).toMatchObject({ status: "sending", waiting: 1 });
+    await makeMailDue();
+    expect(await dispatchCampaign()).toMatchObject({ sent: 1 });
+  });
+
+  it("leaves nobody half way when it was the last one", async () => {
+    const { people, senderHeaders, path } = await started(2);
+    await dieSending();
+    await pool.query("UPDATE campaign_send_recipients SET status = 'waiting' WHERE user_id = $1", [
+      people[1],
+    ]);
+    await spendAttempts();
+    expect(await dispatchBroken()).toMatchObject({ parked: 2 });
+    expect(await state(senderHeaders, path)).toMatchObject({
+      ...{ status: "finished", unconfirmed: 1, failed: 1, waiting: 0 },
+    });
+  });
+});
+
 describe("stopping a send (H52, H53, #1420)", () => {
   it("keeps what has not left from leaving, once", async () => {
     const { sender, senderHeaders, path, deliveryId, id } = await started(3);
@@ -182,6 +228,22 @@ describe("stopping a send (H52, H53, #1420)", () => {
     expect(sent).toEqual([]);
     expect(await state(senderHeaders, path)).toMatchObject({
       ...{ waiting: 0, leftOut: expect.objectContaining({ stopped: 2 }) },
+    });
+  });
+
+  it("stops a send with only the message that is leaving", async () => {
+    const { senderHeaders, path } = await started(1);
+    fail("451 try later", { responseCode: 451 });
+    hold(async () => {
+      expect((await stop(senderHeaders, path)).json()).toMatchObject({ status: "stopped" });
+    });
+    await dispatchCampaign();
+    await makeMailDue();
+    await dispatchCampaign();
+    expect(sent).toEqual([]);
+    expect(await state(senderHeaders, path)).toMatchObject({
+      ...{ status: "stopped", stopReason: "requested", waiting: 0 },
+      ...{ leftOut: expect.objectContaining({ stopped: 1 }) },
     });
   });
 
@@ -229,7 +291,7 @@ describe("stopping a send (H52, H53, #1420)", () => {
       await closeEdition();
       await makeMailDue();
       expect(await dispatchCampaign()).toMatchObject({ sent: 0, superseded: 1 });
-      expect(await readState(deliveryId)).toMatchObject({ status: "finished", unconfirmed: 1 });
+      expect(await readState(deliveryId)).toMatchObject({ status: "stopped", unconfirmed: 1 });
     });
     await dispatchCampaign();
     expect(sent).toHaveLength(1);

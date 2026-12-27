@@ -305,16 +305,18 @@ confetti and the trophy close their own cycles, so a screen can loop it.
 
 ## What a piece reveals
 
-No campaign or screen may show a winner before its publication (H60), or a member's name
+No campaign or screen may show the public a winner before its publication (H60), or a member's name
 that person chose not to show (H18). A template declares it in the contract: `reveals` for
 what it always tells, `fieldReveals` for what one field tells. The render refuses the piece,
-before the engine starts, unless the request states in `confirmedPublic` that each of those
-facts is already public. The result keeps the request, so the statement stays with the file. A
-statement about something the piece does not show is refused too.
+before the engine starts, unless the request states each of those facts: in `confirmedPublic`
+that it is already public, or in `notPublicYet` that it is not and the caller keeps the file to
+itself until then. `notPublicYet` only takes `winners`: a name nobody may show is never drawn.
+The result keeps the request, so the statement stays with the file. One about something the
+piece does not show, or the two at once, are refused too.
 
 **This is a statement, not a check.** The render command has no database and cannot know
-whether it is true. The API that asks for renders does not take `confirmedPublic` from the
-browser: it fills it in after looking these up
+whether it is true. The API that asks for renders does not take either from the
+browser: it fills them in after looking these up
 ([campaigns](./campaigns.md#results-and-names-h60-h18)):
 
 | Fact | What makes it true | Where that lives today |
@@ -323,7 +325,7 @@ browser: it fills it in after looking these up
 | `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
-too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed
+too, because a person can withdraw their name in between and a result can still be hidden. Free text is outside this guard: a winner typed
 into a `notice`, a person's name used as `team` or a face in the project's photo is for
 whoever approves the piece to catch.
 
@@ -661,8 +663,9 @@ ships: the brand folder is mounted read-only on `/brand`.
 - **User and files.** The `node` user (uid 1000), no capabilities, `no-new-privileges`, a
   read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
   HyperFrames refuses to start with less than 1 GiB free.
-- **Network.** Only an `internal` network of its own: no internet, and no way to the database,
-  Valkey or MinIO. Only the `worker` service joins it, and calls `http://render:3002`.
+- **Network.** Only an `internal` network of its own: no internet, and none of the networks of the
+  database, Valkey or MinIO. It can still reach the ports the host publishes. Only the `worker`
+  service joins it, and calls `http://render:3002`.
 - **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
@@ -700,14 +703,13 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
   a bundle or a container (#1258, #1561).
 - **Work folder next to the output**, removed afterwards, never the system temp folder:
   renders write many frames and the hosts keep `/tmp` small. The worker's container brings
-  its own `/tmp`, sized for one render.
+  its own `/tmp`, sized for one render, and the lab, which runs on a personal computer, uses
+  that of the system.
 
 ## Not done yet
 
 - The worker has not been checked on the ARM64 staging host.
-- The places-left counter and information templates come in their own PRs, as
-  does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
-- The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from
-  the page come in the next lab PR.
+- The places-left counter comes in its own PR, as does a 1.91:1 format for LinkedIn and link
+  previews; `sample` stays as a neutral smoke test.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   folder of the host, mounted read-only.

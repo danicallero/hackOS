@@ -635,6 +635,9 @@ export async function scrubRelationships(
         OR coalesce(response_body::text, '') ILIKE ANY($2::text[])
         OR coalesce(response_body::text, '') ~ $3
         OR coalesce(response_body::text, '') ~ $4
+        OR ($7::text IS NOT NULL AND jsonb_path_exists(
+          response_body, '$.** ? (@.name == $name && @.surname == $surname)',
+          jsonb_build_object('name', $7::text, 'surname', $8::text)))
       )
       AND NOT (
         $5::text IS NOT NULL
@@ -648,6 +651,8 @@ export async function scrubRelationships(
       memberIdsPattern,
       preserveIdempotency?.key ?? null,
       preserveIdempotency?.completionScope ?? null,
+      user.name,
+      user.surname,
     ],
   );
 
