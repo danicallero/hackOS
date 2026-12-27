@@ -431,12 +431,12 @@ describe("Food intolerances page (H7, #933)", () => {
 
   it("floats Save only once there is something to save, then returns to Account", async () => {
     await renderMobile(<DietaryScreen />);
-    await fireEvent(await screen.findByLabelText("Gluten"), "valueChange", true);
+    await fireEvent.press(await screen.findByLabelText("Gluten"));
     expect(within(screen.getByTestId("floating-dock")).getByText("save")).toBeTruthy();
-    await fireEvent(screen.getByLabelText("Gluten"), "valueChange", false);
+    await fireEvent.press(screen.getByLabelText("Gluten"));
     expect(screen.queryByTestId("floating-dock")).toBeNull();
 
-    await fireEvent(screen.getByLabelText("Gluten"), "valueChange", true);
+    await fireEvent.press(screen.getByLabelText("Gluten"));
     await fireEvent.changeText(screen.getByLabelText("accountDietaryNotes"), " no peanuts ");
     await fireEvent.press(save());
     expect(bodyOf("PATCH", "/api/me")).toEqual({
@@ -461,7 +461,7 @@ describe("Food intolerances page (H7, #933)", () => {
   it("does not save an answer taken away without giving another", async () => {
     mockMeContext.me = { ...baseMe, foodIntolerances: [3] };
     await renderMobile(<DietaryScreen />);
-    await fireEvent(await screen.findByLabelText("Gluten"), "valueChange", false);
+    await fireEvent.press(await screen.findByLabelText("Gluten"));
     expect(save()).toBeDisabled();
   });
 
@@ -477,10 +477,10 @@ describe("Food intolerances page (H7, #933)", () => {
         <ErrorToastHost />
       </>,
     );
-    await fireEvent(await screen.findByLabelText("Gluten"), "valueChange", true);
+    await fireEvent.press(await screen.findByLabelText("Gluten"));
     await fireEvent.press(save());
     expect(await screen.findByText("dietarySaveError")).toBeTruthy();
-    expect(screen.getByLabelText("Gluten").props.value).toBe(true);
+    expect(screen.getByRole("checkbox", { name: "Gluten" })).toBeChecked();
     expect(save()).toBeEnabled();
     expect(mockBack).not.toHaveBeenCalled();
   });
@@ -488,7 +488,7 @@ describe("Food intolerances page (H7, #933)", () => {
   it("only shows an answer that staff alone can change now", async () => {
     mockMeContext.me = { ...baseMe, dietaryLocked: true, foodIntolerances: [3] };
     await renderMobile(<DietaryScreen />);
-    expect((await screen.findByLabelText("Gluten")).props.disabled).toBe(true);
+    expect(await screen.findByRole("checkbox", { name: "Gluten" })).toBeDisabled();
     expect(screen.getByLabelText("noRestrictions").props.disabled).toBe(true);
     expect(screen.getByLabelText("accountDietaryNotes").props.editable).toBe(false);
     expect(screen.getByText("onboardingDietaryReviewHelp")).toBeTruthy();

@@ -2,7 +2,7 @@ import { type Dispatch, type ReactNode, type SetStateAction, useState } from "re
 import { Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { MarkdownText } from "@/components/markdown-text";
-import { GroupTitle } from "@/components/native-ui";
+import { GroupTitle, Section } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { FILL } from "@/components/title-line";
@@ -142,56 +142,50 @@ function RsvpCard({
     .filter(Boolean)
     .join(", ");
   return (
-    <View
-      style={{
-        backgroundColor: ink.card,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        gap: space.md,
-        padding: space.lg,
-      }}
-    >
-      {item.description ? (
-        <View style={{ gap: space.sm }}>
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={`${t("scheduleDescription")}: ${item.name}`}
-            accessibilityValue={{ text: when }}
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen((current) => !current)}
-            style={{ minHeight: MIN_TARGET }}
-          >
-            <ActivityLine
-              item={item}
-              when={when}
-              trailing={
-                <SymbolView
-                  accessible={false}
-                  name={open ? "chevron.up" : "chevron.down"}
-                  size={14}
-                  tintColor={ink.secondaryLabel}
-                />
-              }
-            />
-          </PressableFeedback>
-          {open ? <MarkdownText compact>{item.description}</MarkdownText> : null}
-        </View>
-      ) : (
-        <ActivityLine item={item} when={when} />
-      )}
-      <AnswerPills
-        label={item.name}
-        values={[t("rsvpYes"), t("rsvpNo"), t("rsvpUnsure")]}
-        selected={answer ? ANSWERS.indexOf(answer) : -1}
-        disabled={disabled}
-        onChange={(selected) => {
-          const next = ANSWERS[selected];
-          if (next) onAnswer(next);
-        }}
-      />
-      {closedAlone ? <Closed /> : null}
-    </View>
+    <Section>
+      <View style={{ gap: space.md, padding: space.lg }}>
+        {item.description ? (
+          <View style={{ gap: space.sm }}>
+            <PressableFeedback
+              feedback="opacity"
+              accessibilityRole="button"
+              accessibilityLabel={`${t("scheduleDescription")}: ${item.name}`}
+              accessibilityValue={{ text: when }}
+              accessibilityState={{ expanded: open }}
+              onPress={() => setOpen((current) => !current)}
+              style={{ minHeight: MIN_TARGET }}
+            >
+              <ActivityLine
+                item={item}
+                when={when}
+                trailing={
+                  <SymbolView
+                    accessible={false}
+                    name={open ? "chevron.up" : "chevron.down"}
+                    size={14}
+                    tintColor={ink.secondaryLabel}
+                  />
+                }
+              />
+            </PressableFeedback>
+            {open ? <MarkdownText compact>{item.description}</MarkdownText> : null}
+          </View>
+        ) : (
+          <ActivityLine item={item} when={when} />
+        )}
+        <AnswerPills
+          label={item.name}
+          values={[t("rsvpYes"), t("rsvpNo"), t("rsvpUnsure")]}
+          selected={answer ? ANSWERS.indexOf(answer) : -1}
+          disabled={disabled}
+          onChange={(selected) => {
+            const next = ANSWERS[selected];
+            if (next) onAnswer(next);
+          }}
+        />
+        {closedAlone ? <Closed /> : null}
+      </View>
+    </Section>
   );
 }
 

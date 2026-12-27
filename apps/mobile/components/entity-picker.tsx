@@ -4,6 +4,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { EntityAvatar, EntityChoices, type PickerEntity } from "@/components/entity-choices";
 import { useInk } from "@/components/form-ink";
+import { IconButton } from "@/components/glass-icon-button";
 import { GlassView } from "@/components/glass-view";
 import { GroupTitle, Section, Separator } from "@/components/native-ui";
 import { PickerSheet } from "@/components/picker-sheet";
@@ -209,17 +210,7 @@ export function EntityPicker({
     icon: "arrow.up.arrow.down" | "plus" | "checkmark",
     label: string,
     onPress: () => void,
-  ) => (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{ alignItems: "center", height: 44, justifyContent: "center", width: 48 }}
-    >
-      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.label} />
-    </PressableFeedback>
-  );
+  ) => <IconButton icon={icon} accessibilityLabel={label} onPress={onPress} />;
 
   return (
     <>

@@ -95,21 +95,31 @@ export function GroupTitle({ title, trailing }: { title: string; trailing?: Reac
 export function Section({
   title,
   footer,
+  highlighted,
+  grow = false,
   children,
 }: {
   title?: string;
   footer?: string;
+  /** For a card that can ask for attention: its edge is reserved, so it never moves. */
+  highlighted?: boolean;
+  /** As tall as the column it stands in. */
+  grow?: boolean;
   children: ReactNode;
 }) {
   const ink = useInk();
+  const flexGrow = grow ? 1 : undefined;
   return (
-    <View style={{ gap: space.sm }}>
+    <View style={{ flexGrow, gap: space.sm }}>
       {title ? <GroupTitle title={title} /> : null}
       <View
         style={{
           backgroundColor: ink.card,
           borderCurve: "continuous",
+          borderColor: highlighted ? colors.accent : colors.transparent,
           borderRadius: radius.container,
+          borderWidth: highlighted === undefined ? 0 : 2,
+          flexGrow,
           overflow: "hidden",
         }}
       >
@@ -914,17 +924,7 @@ export function HeaderSearchRow({
       <View style={{ flex: 1 }}>
         <SearchField autoFocus onChange={onChange} placeholder={placeholder} value={value} />
       </View>
-      <PressableFeedback accessibilityRole="button" onPress={onClose}>
-        <Text
-          style={{
-            color: colors.interactiveText,
-            fontSize: type.callout.fontSize,
-            fontWeight: "600",
-          }}
-        >
-          {cancelLabel}
-        </Text>
-      </PressableFeedback>
+      <ActionButton size="compact" label={cancelLabel} haptic={false} onPress={onClose} />
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useRef, useState } from "react";
-import { StyleSheet, Text, type TextStyle, View } from "react-native";
+import { Text, type TextStyle, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";

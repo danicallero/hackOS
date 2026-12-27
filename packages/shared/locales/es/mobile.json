@@ -308,7 +308,6 @@
   "notificationsDetailName": "Nombre",
   "scheduleReminderOn": "Recordatorio activado para {name}",
   "scheduleReminderOff": "Recordatorio desactivado para {name}",
-  "scheduleShowMore": "Ver más",
   "scheduleFilter": "Filtrar",
   "scheduleFilterAudience": "Audiencia",
   "scheduleAudienceEveryone": "Todos",

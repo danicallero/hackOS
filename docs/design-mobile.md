@@ -29,6 +29,8 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection` (`flush` when its rows have their own margin), `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
+| A card | `Section` (`native-ui`), `highlighted` when it can ask for attention |
+| A figure with its name | `StatTile` in `StatTiles` (`stat-tile`) |
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
@@ -197,7 +199,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the main one. In a list where every item asks for an answer, each item has its own `filled`.
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
-  fails on a filled button drawn by hand; its exceptions are swipe actions.
+  fails on a filled button drawn by hand; its exceptions are swipe actions. `test/one-of-each.test.ts`
+  lists the pressables that may hold only words and symbols (rows, tiles, links, bars); any other is
+  `ActionButton` or `IconButton`.
 - **Glass on Android blurs only inside a `GlassBackdrop` (H55).** `glass-backdrop.tsx` joins the page
   (`GlassBackdropContent`) and the `GlassView`s over it: on Android 12+ an untinted one blurs that page
   under a veil, a top sheen and a fine rim, and everywhere else it stays opaque. The glass goes beside the
@@ -230,6 +234,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
   a control by hand, or when two components share a name without being one component's platforms.
   It also lists where a switch, a menu row's chevrons and a bare `InkTextInput` may be drawn.
+- **One card, one figure, one way to choose several (H55).** A card is `Section`; a figure with its
+  name is `StatTile`, a number larger than a word or a date. Several answers out of a list are
+  `CheckRow` with `role="checkbox"`, never a switch each. Views that grow with data (a team's queues)
+  are picked from a menu (`PickRow`), never tabs. `test/one-of-each.test.ts` holds all of it.
 - **A field keeps its name (H55).** `FieldRow` puts it above the value, so it is still there once
   the field is filled; `FieldInput` is its text input, with no box of its own. A placeholder only
   says what to type.

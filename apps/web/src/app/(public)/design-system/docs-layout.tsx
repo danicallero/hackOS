@@ -608,6 +608,12 @@ export const SURFACE_DOC: ComponentDoc = {
       do: { text: "dsRuleSurfaceCardsDo", demo: <CardPair /> },
       dont: { text: "dsRuleSurfaceCardsDont", demo: <CardPair uneven /> },
     },
+    {
+      rule: "dsRuleAppCards",
+      why: "dsRuleAppCardsWhy",
+      do: { text: "dsRuleAppCardsDo" },
+      dont: { text: "dsRuleAppCardsDont" },
+    },
   ],
   related: ["page-section", "page-layout", "chart-panel"],
 };

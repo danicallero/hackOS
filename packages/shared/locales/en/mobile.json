@@ -308,7 +308,6 @@
   "notificationsDetailName": "Name",
   "scheduleReminderOn": "Reminder on for {name}",
   "scheduleReminderOff": "Reminder off for {name}",
-  "scheduleShowMore": "Show more",
   "scheduleFilter": "Filter",
   "scheduleFilterAudience": "Audience",
   "scheduleAudienceEveryone": "Everyone",

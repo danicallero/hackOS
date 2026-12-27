@@ -8,7 +8,7 @@ import {
 } from "@hackos/shared/queue-ladder";
 import { memo } from "react";
 import { Text, useColorScheme, View } from "react-native";
-import { StatusPill } from "@/components/native-ui";
+import { Section, StatusPill } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
@@ -138,56 +138,56 @@ export const QueueRow = memo(function QueueRow({
         accessibilityRole={onPress ? "button" : undefined}
         focusRadius={radius.container}
         onPress={onPress}
-        style={{
-          backgroundColor: colors.surface,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          gap: space.md,
-          padding: space.lg,
-        }}
       >
-        <TitleLine align="flex-start" gap={space.md} trailing={<StepPill step={step} />}>
-          <View style={{ gap: space.hair }}>
-            {item.room ? (
-              <>
-                <Text
-                  numberOfLines={2}
-                  dynamicTypeRamp="title1"
-                  style={[type.title, { color: colors.label }]}
-                >
-                  {item.room.name}
-                </Text>
-                {item.room.location ? (
-                  <Text numberOfLines={2} style={[type.subhead, { color: colors.secondaryLabel }]}>
-                    {item.room.location}
-                  </Text>
+        <Section>
+          <View style={{ gap: space.md, padding: space.lg }}>
+            <TitleLine align="flex-start" gap={space.md} trailing={<StepPill step={step} />}>
+              <View style={{ gap: space.hair }}>
+                {item.room ? (
+                  <>
+                    <Text
+                      numberOfLines={2}
+                      dynamicTypeRamp="title1"
+                      style={[type.title, { color: colors.label }]}
+                    >
+                      {item.room.name}
+                    </Text>
+                    {item.room.location ? (
+                      <Text
+                        numberOfLines={2}
+                        style={[type.subhead, { color: colors.secondaryLabel }]}
+                      >
+                        {item.room.location}
+                      </Text>
+                    ) : null}
+                  </>
                 ) : null}
-              </>
+              </View>
+            </TitleLine>
+            {action ? (
+              <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.xs }}>
+                <SymbolView
+                  accessible={false}
+                  name={action.symbol}
+                  size={15}
+                  tintColor={colors.label}
+                  style={{ marginTop: space.hair }}
+                />
+                <Text style={[type.subhead, { color: colors.label, flexShrink: 1 }]}>
+                  {action.text}
+                </Text>
+              </View>
             ) : null}
+            <View style={{ gap: space.hair }}>
+              <Text numberOfLines={2} style={[type.headline, { color: colors.label }]}>
+                {item.challengeTitle}
+              </Text>
+              <Text numberOfLines={2} style={[type.caption, { color: colors.secondaryLabel }]}>
+                {item.repoName}
+              </Text>
+            </View>
           </View>
-        </TitleLine>
-        {action ? (
-          <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.xs }}>
-            <SymbolView
-              accessible={false}
-              name={action.symbol}
-              size={15}
-              tintColor={colors.label}
-              style={{ marginTop: space.hair }}
-            />
-            <Text style={[type.subhead, { color: colors.label, flexShrink: 1 }]}>
-              {action.text}
-            </Text>
-          </View>
-        ) : null}
-        <View style={{ gap: space.hair }}>
-          <Text numberOfLines={2} style={[type.headline, { color: colors.label }]}>
-            {item.challengeTitle}
-          </Text>
-          <Text numberOfLines={2} style={[type.caption, { color: colors.secondaryLabel }]}>
-            {item.repoName}
-          </Text>
-        </View>
+        </Section>
       </PressableFeedback>
     );
   }

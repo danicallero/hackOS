@@ -8,8 +8,9 @@ import { CheckRow } from "@/components/check-row";
 import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { ImageStrip } from "@/components/image-strip";
-import { FieldInput, FieldRow, Separator, ToggleRow } from "@/components/native-ui";
+import { ActionButton, FieldInput, FieldRow, Separator, ToggleRow } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -17,7 +18,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
-import { colors, radius, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 export function localizedFormText(
@@ -188,25 +189,14 @@ export function DynamicForm({
               </Text>
             </View>
           ) : (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("projectUpload")}
-              accessibilityState={{ disabled }}
+            <ActionButton
+              size="compact"
+              icon="plus.circle.fill"
+              label={t("projectUpload")}
               disabled={disabled}
               onPress={() => onUpload?.(item)}
-              style={{ alignItems: "center", flexDirection: "row", gap: 10, minHeight: 44 }}
-            >
-              <SymbolView
-                name="plus.circle.fill"
-                tintColor={colors.interactiveText}
-                size={22}
-                accessible={false}
-              />
-              <Text style={{ color: colors.interactiveText, fontSize: type.body.fontSize }}>
-                {t("projectUpload")}
-              </Text>
-            </PressableFeedback>
+              style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
+            />
           )}
         </FieldRow>
       );
@@ -551,19 +541,12 @@ function Attachment({
         {opening ? <AppActivityIndicator color={colors.washSecondaryLabel} /> : null}
       </PressableFeedback>
       {onRemove ? (
-        <PressableFeedback
-          accessibilityRole="button"
+        <IconButton
+          icon="xmark.circle.fill"
           accessibilityLabel={removeLabel}
-          hitSlop={10}
+          tintColor={colors.washTertiaryLabel}
           onPress={onRemove}
-        >
-          <SymbolView
-            name="xmark.circle.fill"
-            tintColor={colors.washTertiaryLabel}
-            size={22}
-            accessible={false}
-          />
-        </PressableFeedback>
+        />
       ) : null}
     </View>
   );
@@ -593,20 +576,14 @@ function PhotoTile({
         <Thumbnail file={file} width={PHOTO_WIDTH} height={PHOTO_HEIGHT} label={file.fileName} />
       </PressableFeedback>
       {onRemove ? (
-        <PressableFeedback
-          accessibilityRole="button"
-          accessibilityLabel={`${removeLabel}, ${file.fileName}`}
-          hitSlop={8}
-          onPress={onRemove}
-          style={{ position: "absolute", right: 8, top: 8 }}
-        >
-          <SymbolView
-            name="xmark.circle.fill"
-            tintColor="rgba(255,255,255,0.92)"
-            size={24}
-            accessible={false}
+        <View style={{ position: "absolute", right: space.xs, top: space.xs }}>
+          <GlassIconButton
+            colorScheme="dark"
+            icon="xmark"
+            accessibilityLabel={`${removeLabel}, ${file.fileName}`}
+            onPress={onRemove}
           />
-        </PressableFeedback>
+        </View>
       ) : null}
     </View>
   );

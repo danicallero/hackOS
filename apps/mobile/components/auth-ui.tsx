@@ -37,6 +37,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { EmptyArt } from "@/components/empty-art";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { IconButton } from "@/components/glass-icon-button";
 import type { InkTextInputRef } from "@/components/ink-text-input";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { FieldInput, FieldRow, ROW_SYMBOL_INSET } from "@/components/native-ui";
@@ -422,25 +423,13 @@ export function AuthField({
             {...props}
           />
           {canRevealPassword ? (
-            <PressableFeedback
-              accessibilityLabel={passwordVisible ? hidePasswordLabel : showPasswordLabel}
-              accessibilityRole="button"
+            <IconButton
+              icon={passwordVisible ? "eye.slash" : "eye"}
+              accessibilityLabel={(passwordVisible ? hidePasswordLabel : showPasswordLabel) ?? ""}
+              tintColor={ink.secondaryLabel}
+              iconSize={20}
               onPress={() => setPasswordVisible((visible) => !visible)}
-              style={{
-                alignItems: "center",
-                height: MIN_TARGET,
-                justifyContent: "center",
-                width: MIN_TARGET,
-              }}
-            >
-              <SymbolView
-                accessible={false}
-                name={passwordVisible ? "eye.slash" : "eye"}
-                size={20}
-                tintColor={ink.secondaryLabel}
-                weight="medium"
-              />
-            </PressableFeedback>
+            />
           ) : null}
         </View>
       </FieldRow>

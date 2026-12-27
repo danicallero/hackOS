@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { IconButton } from "@/components/glass-icon-button";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
 import {
   type AvailabilityInterval,
   clockRange,
@@ -48,15 +48,13 @@ export function AvailabilityTimeline({
         return (
           <View key={day.key} style={{ gap: 8 }}>
             <DayHeading label={day.label} summary={stretchSummary(pieces, language)}>
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityRole="button"
+              <IconButton
+                icon="plus.circle.fill"
                 accessibilityLabel={`${t("helpAddInterval")}, ${day.label}`}
-                hitSlop={12}
+                tintColor={ink.action}
+                iconSize={24}
                 onPress={() => onAdd(day, null)}
-              >
-                <SymbolView name="plus.circle.fill" size={24} tintColor={ink.action} />
-              </PressableFeedback>
+              />
             </DayHeading>
             <DayTrack
               dayLabel={day.label}

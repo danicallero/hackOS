@@ -8,6 +8,7 @@ import {
 import { filledLanguages, lacksTranslation } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, personEntity } from "@/components/entity-picker";
 import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
@@ -35,6 +36,9 @@ import { toError } from "@/lib/to-error";
 import { fetchTranslationAvailability, type ReviewedText, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
+
+const toggled = <T,>(list: T[], item: T) =>
+  list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
 
 function channelLabel(channel: AnnouncementChannel, t: ReturnType<typeof useLocale>["t"]): string {
   switch (channel) {
@@ -387,7 +391,6 @@ export function AnnouncementFormModal({
           onToggle={() => setTranslationsOpen((open) => !open)}
           onTranslate={() => setReviewing(true)}
           translateAvailable={translateAvailable}
-          translateButtonStyle={{ minHeight: 44, paddingHorizontal: 16 }}
           translateDisabled={!reviewTexts.some((text) => filledLanguages(text.values).length > 0)}
         >
           {(["gl", "en"] as const).map((language) => (
@@ -473,15 +476,14 @@ export function AnnouncementFormModal({
               {ANNOUNCEMENT_CHANNELS.map((channel, index) => (
                 <View key={channel}>
                   {index > 0 ? <Separator /> : null}
-                  <ToggleRow
+                  <CheckRow
+                    role="checkbox"
                     label={channelLabel(channel, t)}
-                    value={values.channels.includes(channel)}
-                    onChange={(checked) =>
+                    selected={values.channels.includes(channel)}
+                    onPress={() =>
                       setValues((current) => ({
                         ...current,
-                        channels: checked
-                          ? [...current.channels, channel]
-                          : current.channels.filter((c) => c !== channel),
+                        channels: toggled(current.channels, channel),
                       }))
                     }
                   />
@@ -521,15 +523,14 @@ export function AnnouncementFormModal({
                 {roles.map((role, index) => (
                   <View key={role.id}>
                     {index > 0 ? <Separator /> : null}
-                    <ToggleRow
+                    <CheckRow
+                      role="checkbox"
                       label={role.name}
-                      value={values.roleIds.includes(role.id)}
-                      onChange={(checked) =>
+                      selected={values.roleIds.includes(role.id)}
+                      onPress={() =>
                         setValues((current) => ({
                           ...current,
-                          roleIds: checked
-                            ? [...current.roleIds, role.id]
-                            : current.roleIds.filter((id) => id !== role.id),
+                          roleIds: toggled(current.roleIds, role.id),
                         }))
                       }
                     />
@@ -548,15 +549,14 @@ export function AnnouncementFormModal({
                 {intolerances.map((intolerance) => (
                   <View key={intolerance.id}>
                     <Separator />
-                    <ToggleRow
+                    <CheckRow
+                      role="checkbox"
                       label={intoleranceName(intolerance)}
-                      value={values.intoleranceIds.includes(intolerance.id)}
-                      onChange={(checked) =>
+                      selected={values.intoleranceIds.includes(intolerance.id)}
+                      onPress={() =>
                         setValues((current) => ({
                           ...current,
-                          intoleranceIds: checked
-                            ? [...current.intoleranceIds, intolerance.id]
-                            : current.intoleranceIds.filter((id) => id !== intolerance.id),
+                          intoleranceIds: toggled(current.intoleranceIds, intolerance.id),
                         }))
                       }
                     />

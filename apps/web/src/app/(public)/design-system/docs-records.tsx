@@ -193,6 +193,12 @@ export const FIGURE_LIST_DOC: ComponentDoc = {
       do: { text: "dsDocFigureListDo1", demo: <RoleFigures /> },
       dont: { text: "dsDocFigureListDont1", demo: <MixedFigures /> },
     },
+    {
+      rule: "dsRuleAppStatTile",
+      why: "dsRuleAppStatTileWhy",
+      do: { text: "dsRuleAppStatTileDo" },
+      dont: { text: "dsRuleAppStatTileDont" },
+    },
   ],
   related: ["property-list", "chart-panel", "kpi-strip"],
 };

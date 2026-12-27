@@ -13,11 +13,11 @@ import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
+import { ActionButton } from "@/components/native-ui";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
 import { PageSection, ProminentSectionsProvider, SectionTitle } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard } from "@/components/profile-card";
-import { BareAction, QuietAction } from "@/components/profile-facts";
+import { BareAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -58,7 +58,7 @@ import { isPadIdiom } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
-import { colors, MIN_TARGET, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -413,37 +413,14 @@ function PersonProfile({
                   >
                     <FavouriteStar on={entry.starred} size={22} />
                   </BareAction>
-                  <PressableFeedback
-                    feedback="opacity"
-                    accessibilityRole="button"
+                  <ActionButton
+                    size="compact"
+                    icon={entry.note ? "note.text" : "square.and.pencil"}
+                    label={t("diaryNote")}
                     accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    accessibilityState={{ busy: busy === "note", disabled: busy === "note" }}
-                    disabled={busy === "note"}
+                    busy={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: space.xs,
-                      minHeight: MIN_TARGET,
-                      paddingHorizontal: 11,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={20}
-                      tintColor={colors.washSecondaryLabel}
-                    />
-                    <Text
-                      style={{
-                        ...type.subhead,
-                        color: colors.washSecondaryLabel,
-                        fontWeight: "600",
-                      }}
-                    >
-                      {t("diaryNote")}
-                    </Text>
-                  </PressableFeedback>
+                  />
                 </>
               ) : undefined
             }
@@ -536,14 +513,16 @@ function PersonProfile({
                 }}
               >
                 {entry ? (
-                  <QuietAction
+                  <ActionButton
+                    destructive
                     label={t("diaryRemoveFromDiary")}
                     busy={busy === "remove"}
                     disabled={busy !== null}
                     onPress={() => preview || confirmRemove()}
                   />
                 ) : null}
-                <QuietAction
+                <ActionButton
+                  destructive
                   label={t("reportContent")}
                   onPress={() => preview || reportContent({ userId: person.userId }, t)}
                 />

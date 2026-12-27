@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { View } from "react-native";
+import { CheckRow } from "@/components/check-row";
 import { FieldInput, FieldRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { type DietaryDraft, setNoRestrictions, toggleIntolerance } from "@/lib/dietary";
 import { useLocale } from "@/lib/i18n";
@@ -36,12 +37,17 @@ export function DietaryFields({
           {intolerances.map((item, index) => (
             <View key={item.id}>
               {index > 0 ? <Separator /> : null}
-              <ToggleRow
+              <CheckRow
+                role="checkbox"
                 label={item.label[language]}
-                value={dietary.intolerances.includes(item.id)}
+                selected={dietary.intolerances.includes(item.id)}
                 disabled={disabled}
-                onChange={(on) =>
-                  setDietary((current) => current && toggleIntolerance(current, item.id, on))
+                onPress={() =>
+                  setDietary(
+                    (current) =>
+                      current &&
+                      toggleIntolerance(current, item.id, !current.intolerances.includes(item.id)),
+                  )
                 }
               />
             </View>

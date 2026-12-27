@@ -18,7 +18,6 @@ import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, space, type } from "@/theme";
 
-const TARGET = 44;
 const CHIP_LIMIT = 4;
 
 const wrap = { flexDirection: "row", flexWrap: "wrap", gap: space.sm } as const;
@@ -327,33 +326,6 @@ export function ProjectList({
         </View>
       ))}
     </PageSection>
-  );
-}
-
-/** A rare, risky action at the foot of a page: text only, so it never competes. */
-export function QuietAction({
-  label,
-  onPress,
-  busy = false,
-  disabled = false,
-}: {
-  label: string;
-  onPress: () => void;
-  busy?: boolean;
-  disabled?: boolean;
-}) {
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityState={{ busy, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ alignItems: "center", justifyContent: "center", minHeight: TARGET }}
-    >
-      <Text style={{ ...type.subhead, color: ink.destructive, textAlign: "center" }}>{label}</Text>
-    </PressableFeedback>
   );
 }
 

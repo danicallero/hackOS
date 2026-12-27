@@ -640,42 +640,35 @@ function SignalCard({
   }, [focused, onFocusedLayout]);
 
   return (
-    <View
-      ref={cardRef}
-      style={{
-        borderColor: focused ? colors.accent : colors.transparent,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        borderWidth: focused ? 1 : 0,
-        overflow: "hidden",
-      }}
-    >
-      {editable ? (
-        <SwipeActionRow
-          accessibilityLabel={spoken.join(", ")}
-          trailing={[
-            {
-              icon: "pencil",
-              label: t("edit"),
-              caption: t("edit"),
-              color: colors.accent,
-              closeOnPress: true,
-              onPress: onEdit,
-            },
-            {
-              icon: "trash.fill",
-              label: t("delete"),
-              caption: t("delete"),
-              color: colors.destructive,
-              onPress: onDelete,
-            },
-          ]}
-        >
-          {content}
-        </SwipeActionRow>
-      ) : (
-        content
-      )}
+    <View ref={cardRef}>
+      <Section highlighted={focused}>
+        {editable ? (
+          <SwipeActionRow
+            accessibilityLabel={spoken.join(", ")}
+            trailing={[
+              {
+                icon: "pencil",
+                label: t("edit"),
+                caption: t("edit"),
+                color: colors.accent,
+                closeOnPress: true,
+                onPress: onEdit,
+              },
+              {
+                icon: "trash.fill",
+                label: t("delete"),
+                caption: t("delete"),
+                color: colors.destructive,
+                onPress: onDelete,
+              },
+            ]}
+          >
+            {content}
+          </SwipeActionRow>
+        ) : (
+          content
+        )}
+      </Section>
     </View>
   );
 }

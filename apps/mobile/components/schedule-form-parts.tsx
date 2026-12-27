@@ -34,7 +34,6 @@ import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { NoticeSurface } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
@@ -340,16 +339,9 @@ function FormatToolbar({
   const ink = useInk();
   const { t } = useLocale();
   const button = (action: FormatAction, label: string, content: ReactNode) => (
-    <PressableFeedback
-      key={action}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      feedback="opacity"
-      onPress={() => onFormat(action)}
-      style={{ alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 40 }}
-    >
+    <IconButton key={action} size={40} accessibilityLabel={label} onPress={() => onFormat(action)}>
       {content}
-    </PressableFeedback>
+    </IconButton>
   );
   const glyph = (text: string, style: object = {}) => (
     <Text style={{ color: ink.label, fontSize: type.body.fontSize, ...style }}>{text}</Text>

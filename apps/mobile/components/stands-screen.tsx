@@ -1,9 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, useColorScheme, useWindowDimensions, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { IconButton } from "@/components/glass-icon-button";
+import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
@@ -21,7 +21,7 @@ import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { type } from "@/theme/tokens";
+import { space, type } from "@/theme/tokens";
 
 /** #935, R008: `sponsors:manage` only, like the web Company tags page. */
 export function StandsScreen() {
@@ -105,30 +105,14 @@ export function StandsScreen() {
         <StandLinkResult
           outcome={outcome}
           action={
-            <PressableFeedback
-              accessibilityRole="button"
+            <ActionButton
+              size="compact"
+              label={t("standsLinkAnother")}
               accessibilityLabel={t("standsLinkNfcFor", { name: outcome.stand.name })}
               disabled={!nfcSupported || active !== null}
               onPress={() => void link(outcome.stand)}
-              style={{
-                alignItems: "center",
-                alignSelf: "flex-start",
-                flexDirection: "row",
-                gap: 6,
-                marginLeft: 30,
-                minHeight: 36,
-              }}
-            >
-              <Text
-                style={{
-                  color: colors.interactiveText,
-                  fontSize: type.subhead.fontSize,
-                  fontWeight: "600",
-                }}
-              >
-                {t("standsLinkAnother")}
-              </Text>
-            </PressableFeedback>
+              style={{ alignSelf: "flex-start", marginLeft: space.md }}
+            />
           }
         />
       ) : null}
@@ -231,43 +215,15 @@ function StandRow({
           </Text>
         </View>
       </PressableFeedback>
-      <PressableFeedback
-        haptic="light"
-        accessibilityRole="button"
+      <IconButton
+        icon="wave.3.right"
         accessibilityLabel={t("standsLinkNfcFor", { name: stand.name })}
-        accessibilityState={{ disabled: disabled || busy, busy }}
-        disabled={disabled || busy}
+        accessibilityState={{ disabled: disabled || busy }}
+        tintColor={colors.interactiveText}
+        busy={busy}
+        disabled={disabled}
         onPress={onLink}
-        style={{
-          alignItems: "center",
-          height: 44,
-          justifyContent: "center",
-          width: 44,
-        }}
-      >
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.accentSurface,
-            borderRadius: 16,
-            height: 32,
-            justifyContent: "center",
-            width: 32,
-          }}
-        >
-          {busy ? (
-            <AppActivityIndicator color={colors.onAccentSurface} size="small" />
-          ) : (
-            <SymbolView
-              accessible={false}
-              name="wave.3.right"
-              size={15}
-              weight="semibold"
-              tintColor={colors.onAccentSurface}
-            />
-          )}
-        </View>
-      </PressableFeedback>
+      />
       <PressableFeedback
         feedback="none"
         {...press}

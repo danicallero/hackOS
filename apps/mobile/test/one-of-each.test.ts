@@ -400,6 +400,39 @@ function fixedPageMargins(tree: ts.SourceFile) {
   return total;
 }
 
+const PRESSABLE = /^(PressableFeedback|Pressable|TouchableOpacity)$/;
+const LABEL_PARTS = /^(Text|AppText|SymbolView)$/;
+
+/** Nothing but words and symbols inside, however they are conditioned. */
+function onlyLabels(element: ts.JsxElement) {
+  const tags: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxElement(node)) tags.push(node.openingElement.tagName.getText());
+    if (ts.isJsxSelfClosingElement(node)) tags.push(node.tagName.getText());
+    if (!ts.isJsxElement(node) || !LABEL_PARTS.test(node.openingElement.tagName.getText())) {
+      ts.forEachChild(node, visit);
+    }
+  };
+  element.children.forEach(visit);
+  return tags.length > 0 && tags.every((tag) => LABEL_PARTS.test(tag));
+}
+
+function buttonsByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxElement(node) &&
+      PRESSABLE.test(node.openingElement.tagName.getText()) &&
+      onlyLabels(node)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
 it("no page fixes its own side margin (H55, H59)", () => {
   expect(countIn(["app", "components"], fixedPageMargins)).toEqual({
     // The inside of a dialog card.
@@ -409,4 +442,118 @@ it("no page fixes its own side margin (H55, H59)", () => {
     "components/paged-tutorial.tsx": 1,
     "components/wallet-immersive.tsx": 1,
   });
+});
+
+it("a text or icon button is ActionButton or IconButton (H55)", () => {
+  // What is left is a row, a tile, a link in running text or a control of a surface of its own.
+  expect(countIn(["app", "components"], buttonsByHand)).toEqual({
+    // AuthLink, legal links, a dismiss among them and the version that opens developer mode.
+    "app/(auth)/sign-in.tsx": 3,
+    "components/auth-ui.tsx": 1,
+    "components/pending-removal-screen.tsx": 1,
+    "components/licenses-screen.tsx": 1,
+    // The reminder bell inside a row that is itself pressed.
+    "app/(tabs)/schedule/index.tsx": 1,
+    // Buttons of a dialog, a menu, a toast, a bar or the camera.
+    "components/alert-host.tsx": 1,
+    "components/app-menu.tsx": 1,
+    "components/error-toast.tsx": 1,
+    "components/header-back-button.tsx": 1,
+    "components/router-tabs.tsx": 1,
+    "components/scanner-error-card.tsx": 1,
+    "components/scanner-nfc-surface.tsx": 1,
+    "components/schedule-swipe-row.tsx": 1,
+    "components/segmented-control.tsx": 1,
+    "components/swipe-action-row.tsx": 1,
+    // Parts of a field, and the trigger of a date.
+    "components/date-time-field.tsx": 1,
+    "components/search-field.tsx": 1,
+    "components/profile-parts.tsx": 1,
+    // Rows, tiles and disclosures.
+    "components/challenge-detail.tsx": 1,
+    "components/dynamic-form.tsx": 3,
+    "components/field-library-picker.tsx": 1,
+    "components/form-modal-sections.tsx": 1,
+    "components/networking-profile-screen.tsx": 2,
+    "components/page-section.tsx": 1,
+    "components/profile-facts.tsx": 2,
+    "components/project-github-screen.tsx": 1,
+    "components/queue-operations-screen.tsx": 1,
+    "components/stands-screen.tsx": 1,
+  });
+});
+
+/** A box with the corners and the ground of a card. */
+function cardsByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const text = node.getText();
+      if (
+        /borderRadius: radius\.container\b/.test(text) &&
+        /backgroundColor: (colors|ink)\.(surface|card|washCard)\b/.test(text)
+      ) {
+        total += 1;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("a card is Section (H55)", () => {
+  expect(countIn(["app", "components"], cardsByHand)).toEqual({
+    // A dialog, the sign-in form, a sticker of the album and a callout in running text.
+    "components/alert-host.tsx": 1,
+    "components/auth-ui.tsx": 1,
+    "components/company-album.tsx": 1,
+    "components/markdown-text.tsx": 1,
+    // Section itself and the tile of an icon on an empty state.
+    "components/native-ui.tsx": 2,
+    "components/skeleton.tsx": 1,
+  });
+});
+
+it("a number tile is StatTile (H55)", () => {
+  const tiles = sources(["app", "components"]).flatMap(({ tree }) =>
+    componentNames(tree).filter((name) => /(Stat|Metric|Headline)(Tile|Block)?$/.test(name)),
+  );
+  // The scanners' running count, one large figure over its parts.
+  expect(tiles.sort()).toEqual(["ScannerStatBlock", "StatTile"]);
+});
+
+/** Several answers out of a list are checkmarks; a switch turns one thing on. */
+function switchLists(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node, listed: boolean) => {
+    if (listed && ts.isJsxSelfClosingElement(node) && node.tagName.getText() === "ToggleRow") {
+      total += 1;
+    }
+    const mapping =
+      listed ||
+      (ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "map");
+    ts.forEachChild(node, (child) => visit(child, mapping));
+  };
+  visit(tree, false);
+  return total;
+}
+
+it("choosing several is CheckRow (H55)", () => {
+  expect(countIn(["app", "components"], switchLists)).toEqual({
+    // Each turns a notification on or off.
+    "components/notification-onboarding-screen.tsx": 1,
+    "components/onboarding-journey-screen.tsx": 2,
+    "components/reminders-view.tsx": 1,
+  });
+});
+
+function underlinedTabs(tree: ts.SourceFile) {
+  return (tree.getText().match(/borderBottomColor:[^,}]*\?/g) ?? []).length;
+}
+
+it("views and queues are not underlined tabs (H55)", () => {
+  expect(countIn(["app", "components"], underlinedTabs)).toEqual({});
 });

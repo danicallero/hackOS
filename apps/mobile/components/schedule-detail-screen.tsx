@@ -2,18 +2,7 @@ import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import {
-  Children,
-  type ComponentProps,
-  isValidElement,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   StyleSheet,
@@ -31,6 +20,7 @@ import { GlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { MarkdownText } from "@/components/markdown-text";
+import { Section, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { PageSection, SectionTitle } from "@/components/page-section";
 import { usePageTop } from "@/components/page-title";
@@ -46,7 +36,7 @@ import {
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { SymbolView } from "@/components/symbol";
+import { StatTile, StatTiles } from "@/components/stat-tile";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
@@ -81,7 +71,7 @@ import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useBookCrease } from "@/theme/fold-region";
 import type { ReadingColumn } from "@/theme/layout-participant";
@@ -655,21 +645,24 @@ export function ScheduleDetailScreen({
                 {rsvp.error ? (
                   <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
                 ) : null}
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+                <StatTiles>
                   <StatTile
+                    fill={colors.washCard}
                     icon="person.2.fill"
                     label={t("scheduleFilterAudience")}
                     value={scheduleAudienceSummary(staffItem, audienceRoles, t)}
                   />
                   {rsvp.count !== null ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="checkmark.circle.fill"
                       label={t("scheduleRsvpAttending")}
-                      value={String(rsvp.count)}
+                      value={rsvp.count}
                     />
                   ) : null}
                   {adminItem ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="qrcode"
                       label={t("scheduleRequiresScanLabel")}
                       value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
@@ -677,6 +670,7 @@ export function ScheduleDetailScreen({
                   ) : null}
                   {staffItem.visibility ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="eye.fill"
                       label={t("scheduleVisibilityLabel")}
                       value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
@@ -684,6 +678,7 @@ export function ScheduleDetailScreen({
                   ) : null}
                   {showStaffPublishAt ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="clock.fill"
                       label={t("schedulePublishAtLabel")}
                       value={
@@ -698,7 +693,7 @@ export function ScheduleDetailScreen({
                       }
                     />
                   ) : null}
-                </View>
+                </StatTiles>
               </View>
 
               {staffItem.notes ? (
@@ -718,24 +713,26 @@ export function ScheduleDetailScreen({
             />
           ) : null}
           {detailItem?.owners ? (
-            <DetailCard title={t("scheduleOwnersLabel")}>
+            <Section title={t("scheduleOwnersLabel")}>
               {detailItem.owners.length > 0 ? (
-                detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
+                detailItem.owners.map((owner, index) => (
+                  <View key={owner.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <OwnerRow owner={owner} />
+                  </View>
+                ))
               ) : (
                 <Text
-                  style={[
-                    noTextShadow,
-                    {
-                      color: colors.washSecondaryLabel,
-                      fontSize: type.callout.fontSize,
-                      paddingVertical: space.md,
-                    },
-                  ]}
+                  style={{
+                    ...type.callout,
+                    color: colors.washSecondaryLabel,
+                    padding: space.lg,
+                  }}
                 >
                   {t("scheduleOwnersEmpty")}
                 </Text>
               )}
-            </DetailCard>
+            </Section>
           ) : null}
         </TitledGlassSheet>
       ) : null}
@@ -825,35 +822,6 @@ function DetailTextSection({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DetailCard({ title, children }: { title: string; children: ReactNode }) {
-  const rows = Children.toArray(children);
-  return (
-    <View style={{ gap: space.sm }}>
-      <SectionTitle>{title}</SectionTitle>
-      <View
-        style={{
-          backgroundColor: colors.washCard,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        {rows.map((row, index) => (
-          <View
-            key={isValidElement(row) ? row.key : index}
-            style={{
-              borderTopColor: colors.separator,
-              borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-            }}
-          >
-            {row}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 function LocationSection({ heading, location }: { heading: string; location: string }) {
   const [name, ...rest] = location.split(",");
   const address = rest.join(",").trim();
@@ -881,6 +849,7 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   const name = ownerDisplayName(owner);
   return (
     <ProfileRow
+      inset
       selectable
       subtitleColor={colors.washSecondaryLabel}
       item={{
@@ -890,39 +859,5 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
         subtitle: owner.email !== name ? owner.email : null,
       }}
     />
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-}: {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  value: string;
-}) {
-  return (
-    <View
-      style={{
-        backgroundColor: colors.washCard,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flexBasis: "45%",
-        flexGrow: 1,
-        gap: space.xxs,
-        maxWidth: "100%",
-        minWidth: 0,
-        padding: space.lg,
-      }}
-    >
-      <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
-      <Text selectable style={[noTextShadow, type.headline, { color: colors.label }]}>
-        {value}
-      </Text>
-      <Text style={[noTextShadow, type.footnote, { color: colors.washSecondaryLabel }]}>
-        {label}
-      </Text>
-    </View>
   );
 }

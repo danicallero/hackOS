@@ -2,6 +2,7 @@ import { type Href, Link } from "expo-router";
 import { useWindowDimensions, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { FavouriteStar } from "@/components/favourite-star";
+import { IconButton } from "@/components/glass-icon-button";
 import { MenuTriggerIcon } from "@/components/native-ui";
 import { PageRowText } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -133,18 +134,14 @@ export function DiaryPersonRow({
         }}
       >
         {onToggleStar ? (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
+          <IconButton
             accessibilityLabel={`${t(starred ? "diaryUnfavourite" : "diaryFavourite")}, ${name}`}
-            accessibilityState={{ disabled: busy, selected: starred }}
+            accessibilityState={{ selected: starred }}
             disabled={busy}
-            hitSlop={4}
             onPress={onToggleStar}
-            style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
           >
             <FavouriteStar on={starred} />
-          </PressableFeedback>
+          </IconButton>
         ) : null}
         <MenuView
           accessibilityLabel={`${t("diaryEntryOptions")}, ${name}`}

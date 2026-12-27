@@ -8,10 +8,8 @@ import { HeaderActions } from "@/components/header-actions";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { FieldInput, FieldRow, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_PHOTO } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
 import { apiMutation } from "@/lib/api-mutation";
 import type { DiaryEntry, DiaryPerson } from "@/lib/diary";
@@ -248,24 +246,17 @@ export function InviteTeammatesScreen() {
                     <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
                       {recipientLabel(recipient)}
                     </Text>
-                    <PressableFeedback
-                      accessibilityRole="button"
+                    <IconButton
+                      icon="xmark.circle.fill"
                       accessibilityLabel={`${t("remove")} ${recipientLabel(recipient)}`}
-                      hitSlop={10}
+                      tintColor={colors.tertiaryLabel}
                       disabled={busy}
                       onPress={() =>
                         setRecipients((current) =>
                           current.filter((item) => recipientKey(item) !== recipientKey(recipient)),
                         )
                       }
-                    >
-                      <SymbolView
-                        name="xmark.circle.fill"
-                        tintColor={colors.tertiaryLabel}
-                        size={20}
-                        accessible={false}
-                      />
-                    </PressableFeedback>
+                    />
                   </View>
                   {recipient.error ? <RequestFeedback error={recipient.error} /> : null}
                 </View>
