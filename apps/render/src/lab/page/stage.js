@@ -1,25 +1,21 @@
 /** @import { CampaignFormat } from "@hackos/shared/campaign-render" */
 
 /**
- * Holds every animation of a composition at one moment, as the renderer does for a still.
- * @param {HTMLIFrameElement} frame
- * @param {number} seconds
- */
-function holdAt(frame, seconds) {
-  for (const animation of frame.contentDocument?.getAnimations() ?? []) {
-    animation.pause();
-    animation.currentTime = seconds * 1000;
-  }
-}
-
-/**
  * The preview: one composition at its real size, scaled to fit.
  * @param {HTMLElement} stage
  * @param {(scale: number) => void} onScale
  */
 export function createStage(stage, onScale) {
-  /** @type {{ box: HTMLElement, frame: HTMLIFrameElement, format: CampaignFormat } | null} */
+  /**
+   * @type {{
+   *   box: HTMLElement,
+   *   frame: HTMLIFrameElement,
+   *   format: CampaignFormat,
+   *   animations: Animation[],
+   * } | null}
+   */
   let shown = null;
+  let moment = 0;
   let latest = 0;
 
   function rescale() {
@@ -43,17 +39,27 @@ export function createStage(stage, onScale) {
     }
     onScale(scale);
   }
+
+  /**
+   * Puts every animation at one moment, as the renderer does for each frame.
+   * @param {number} seconds
+   */
+  function holdAt(seconds) {
+    moment = seconds;
+    for (const animation of shown?.animations ?? []) animation.currentTime = seconds * 1000;
+  }
   new ResizeObserver(rescale).observe(stage);
 
   return {
+    holdAt,
     /**
      * Loads a composition out of sight and swaps it in once its fonts and images are ready,
-     * so typing never flashes. Only the last one asked for is ever shown.
+     * so typing never flashes. Only the last one asked for is ever shown,
+     * at the moment the one before it was; the others give null.
      * @param {string} id
      * @param {CampaignFormat} format
-     * @param {number} seconds
      */
-    async show(id, format, seconds) {
+    async show(id, format) {
       latest += 1;
       const mine = latest;
       const frame = document.createElement("iframe");
@@ -73,6 +79,10 @@ export function createStage(stage, onScale) {
       });
       stage.append(box);
       await loaded;
+      // Taken once and kept: the document stops listing an animation that has ended, and the
+      // way back to the start would miss it.
+      const animations = frame.contentDocument?.getAnimations() ?? [];
+      for (const animation of animations) animation.pause();
       // HyperFrames adds this rule to every page it draws; without it, letters land up to a
       // pixel away from the export.
       frame.contentDocument?.documentElement.style.setProperty(
@@ -82,14 +92,15 @@ export function createStage(stage, onScale) {
       await frame.contentDocument?.fonts.ready;
       if (mine !== latest) {
         box.remove();
-        return;
+        return null;
       }
-      holdAt(frame, seconds);
       shown?.box.remove();
-      shown = { box, frame, format };
+      shown = { box, frame, format, animations };
+      holdAt(moment);
       rescale();
       box.classList.remove("loading");
       stage.classList.remove("outdated");
+      return { moves: animations.length > 0 };
     },
     /** The form no longer matches the piece in sight, and there is no new one. */
     outdate() {
