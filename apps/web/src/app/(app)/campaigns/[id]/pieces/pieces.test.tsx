@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type {
   Campaign,
   CampaignAsset,
@@ -48,6 +49,8 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const at = "2026-12-01T10:00:00.000Z";
+const { announcement, sponsor } = CAMPAIGN_TEMPLATES;
+const newerSponsor = sponsor.version + 1;
 const text = (fields: Record<string, string>, images: Record<string, number> = {}) => ({
   fields,
   images,
@@ -61,7 +64,7 @@ function piece(
   content: CampaignPieceContent = { en: text({ headline: "Hello", sponsor: "Example Labs" }) },
   {
     number = 1,
-    template = 1,
+    template = sponsor.version,
     ...changes
   }: Partial<CampaignPiece> & {
     number?: number;
@@ -98,7 +101,7 @@ const file = (changes: Partial<CampaignRender> = {}): CampaignRender => ({
   campaignId: 7,
   pieceId: 3,
   version: 1,
-  template: { id: "sponsor", version: 1 },
+  template: { id: "sponsor", version: sponsor.version },
   language: "en",
   format: "square",
   output: "png",
@@ -221,7 +224,7 @@ describe("pieces of a campaign (#1420)", () => {
         "/api/campaigns/7/pieces",
         {
           name: "Launch",
-          template: { id: "announcement", version: 2 },
+          template: { id: "announcement", version: announcement.version },
           content: { en: text({}) },
         },
       ],
@@ -274,7 +277,7 @@ describe("writing a piece (#1420)", () => {
       "/api/campaigns/7/pieces/3/versions",
       {
         basedOn: 1,
-        templateVersion: 1,
+        templateVersion: sponsor.version,
         content: {
           en: text({
             headline: "x".repeat(43),
@@ -431,12 +434,12 @@ describe("a piece that changes while someone writes (#1420)", () => {
   });
 
   it("saves with a template newer than this page, then asks to reload it", async () => {
-    await refused("campaign_template_changed", {}, { currentVersion: 2 });
+    await refused("campaign_template_changed", {}, { currentVersion: newerSponsor });
     shows("campaignPieceTemplateChanged");
     const mine = { en: text({ headline: "Mine", sponsor: "Example Labs" }) };
-    post.mockResolvedValue(piece(mine, { number: 2, template: 2 }));
+    post.mockResolvedValue(piece(mine, { number: 2, template: newerSponsor }));
     await press("campaignPieceSaveWithTemplate");
-    expect(lastPost()[1]).toMatchObject({ templateVersion: 2, content: mine });
+    expect(lastPost()[1]).toMatchObject({ templateVersion: newerSponsor, content: mine });
     hides("campaignPieceTemplateChanged");
     shows("campaignPieceOldPage");
   });
