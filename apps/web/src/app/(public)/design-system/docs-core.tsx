@@ -170,7 +170,6 @@ function EditableTableDemo() {
         grid={grid}
         fieldLabel={label}
         value={person[id]}
-        errorTitle={label}
         errorMessage={t("designSystemSampleSaveError")}
         onSave={async (next) => {
           update(person.id, { [id]: next });

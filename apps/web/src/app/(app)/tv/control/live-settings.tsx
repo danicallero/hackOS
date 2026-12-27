@@ -1,6 +1,7 @@
 "use client";
 
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -10,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { LiveScreenConfig, TimerTarget } from "@/lib/tv";
@@ -41,10 +41,7 @@ function BlockToggle({
 }) {
   return (
     <div className="py-3">
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor={id}>{label}</Label>
-        <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      </div>
+      <CheckboxRow id={id} label={label} checked={checked} onCheckedChange={onChange} />
       {checked && children && <div className="mt-3 grid gap-3">{children}</div>}
     </div>
   );
@@ -163,24 +160,20 @@ export function LiveSettings({
         checked={value.wifi.show}
         onChange={(show) => onChange({ ...value, wifi: { ...value.wifi, show } })}
       >
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor={id("wifi-password")}>{t("liveWifiShowPassword")}</Label>
-          <Switch
-            id={id("wifi-password")}
-            checked={value.wifi.showPassword}
-            onCheckedChange={(showPassword) =>
-              onChange({ ...value, wifi: { ...value.wifi, showPassword } })
-            }
-          />
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor={id("wifi-qr")}>{t("liveWifiShowQr")}</Label>
-          <Switch
-            id={id("wifi-qr")}
-            checked={value.wifi.showQr}
-            onCheckedChange={(showQr) => onChange({ ...value, wifi: { ...value.wifi, showQr } })}
-          />
-        </div>
+        <CheckboxRow
+          id={id("wifi-password")}
+          label={t("liveWifiShowPassword")}
+          checked={value.wifi.showPassword}
+          onCheckedChange={(showPassword) =>
+            onChange({ ...value, wifi: { ...value.wifi, showPassword } })
+          }
+        />
+        <CheckboxRow
+          id={id("wifi-qr")}
+          label={t("liveWifiShowQr")}
+          checked={value.wifi.showQr}
+          onCheckedChange={(showQr) => onChange({ ...value, wifi: { ...value.wifi, showQr } })}
+        />
         <p className="text-muted-foreground text-sm">{t("liveWifiSourceHint")}</p>
       </BlockToggle>
     </div>

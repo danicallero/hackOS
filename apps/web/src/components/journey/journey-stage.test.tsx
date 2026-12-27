@@ -177,6 +177,10 @@ describe("JourneyDock", () => {
 
     show({ ...food, onBack: vi.fn(), pending: true }, step);
     expect(dockButtons()).toHaveLength(2);
-    expect(dockButtons().every((button) => button.disabled)).toBe(true);
+    expect(
+      dockButtons().every(
+        (button) => button.disabled || button.getAttribute("aria-disabled") === "true",
+      ),
+    ).toBe(true);
   });
 });

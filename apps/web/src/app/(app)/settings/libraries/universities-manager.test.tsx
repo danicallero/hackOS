@@ -119,7 +119,8 @@ describe("renaming a university in its row", () => {
   it("keeps the editor open when the server refuses the name", async () => {
     vi.mocked(api.patch).mockRejectedValue(new Error("taken"));
     await rename("Alpha", "Beta");
-    expect(toast.error).toHaveBeenCalledWith("couldNotSaveUniversity", "toastSaveUniversity");
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("couldNotSaveUniversity");
+    expect(toast.error).not.toHaveBeenCalled();
     expect(container.querySelector("textarea")?.value).toBe("Beta");
     await act(async () => userEvent.keyboard("{Escape}"));
     expect(nameCell("Alpha")).toBeDefined();

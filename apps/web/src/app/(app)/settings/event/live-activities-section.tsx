@@ -37,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -348,9 +347,9 @@ function KindRow({
                 className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
               />
             </PlainButton>
-            <Switch
+            <Checkbox
               checked={setting.enabled}
-              onCheckedChange={(enabled) => onChange({ enabled })}
+              onCheckedChange={(enabled) => onChange({ enabled: enabled === true })}
               aria-label={t("liveActivityEnableAria", { name })}
             />
           </div>

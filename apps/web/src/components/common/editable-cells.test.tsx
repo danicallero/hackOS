@@ -32,7 +32,7 @@ type Extra = Partial<React.ComponentProps<typeof InlineTextCell>>;
 function Table({ extra }: { extra: Extra }) {
   const [names, setNames] = useState<Record<string, string>>({ a: "Ana", b: "Bea" });
   const [size, setSize] = useState<string | null>("S");
-  const cell = { grid: "demo", errorMessage: "failed", errorTitle: "title" };
+  const cell = { grid: "demo", errorMessage: "failed" };
   return (
     <UnsavedChangesContext.Provider
       value={{ register, confirm: async () => false, navigate: () => {} }}
@@ -74,6 +74,8 @@ const user = userEvent.setup();
 const press = (keys: string) => act(async () => user.keyboard(keys));
 const button = (value: string) =>
   dom.container.querySelector<HTMLButtonElement>(`[aria-label="editScheduleFieldAria: ${value}"]`)!;
+const control = (label: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const field = () => dom.container.querySelector<HTMLInputElement>("input, textarea")!;
 const errorOf = (input: HTMLElement) =>
   document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -98,8 +100,6 @@ describe.each([false, true])("InlineTextCell, multiline %s (H46, H59)", (multili
     expect(field().getAttribute("aria-invalid")).toBe("true");
     expect(errorOf(field())).toBe("fieldRequired");
     expect(document.activeElement).toBe(field());
-    await press("{Tab}");
-    expect(document.activeElement).toBe(field());
     await press("B");
     expect(field().hasAttribute("aria-invalid")).toBe(false);
     await press("{Escape}");
@@ -110,8 +110,27 @@ describe.each([false, true])("InlineTextCell, multiline %s (H46, H59)", (multili
     await open("Ana", { multiline });
     await act(async () => user.clear(field()));
     await act(async () => user.click(document.body));
-    expect(errorOf(field())).toBe("fieldRequired");
+    expect(field().hasAttribute("aria-invalid")).toBe(false);
     expect(document.activeElement).not.toBe(field());
+  });
+
+  it("never saves on leaving: the draft stays with its Save and Cancel", async () => {
+    await open("Ana", { multiline });
+    await press("!");
+    await act(async () => user.click(document.body));
+    expect(saves).not.toHaveBeenCalled();
+    expect(field().value).toBe("Ana!");
+    await act(async () => control("cancelEditing").click());
+    expect(saves).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement).toBe(button("Ana")));
+  });
+
+  it("saves from the button under the cell", async () => {
+    await open("Ana", { multiline });
+    await press("!");
+    await act(async () => control("saveChanges").click());
+    expect(saves).toHaveBeenCalledExactlyOnceWith("a", "Ana!");
+    await vi.waitFor(() => expect(document.activeElement).toBe(button("Ana!")));
   });
 
   it("closes without a save or a message when nothing changed, and keeps the focus", async () => {
@@ -122,10 +141,10 @@ describe.each([false, true])("InlineTextCell, multiline %s (H46, H59)", (multili
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("saves on Tab and opens the text it arrives at", async () => {
+  it("opens the text Tab arrives at when nothing changed", async () => {
     await open("Ana", { multiline });
-    await press("!{Tab}");
-    expect(saves).toHaveBeenCalledWith("a", "Ana!");
+    await press("{Tab}");
+    expect(saves).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(field()?.value).toBe("Bea"));
     expect(document.activeElement).toBe(field());
   });
@@ -145,12 +164,13 @@ it("undoes one cell without touching what was saved later elsewhere", async () =
   expect(button("Bea?")).not.toBeNull();
 });
 
-it("keeps a failed draft open, focused after Tab, and asks before leaving the page", async () => {
+it("keeps a failed draft open, says why at the cell, and asks before leaving the page", async () => {
   saves.mockRejectedValue(new Error("offline"));
   await open("Ana");
   expect(register).not.toHaveBeenCalled();
-  await press("!{Tab}");
-  expect(toast.error).toHaveBeenCalledTimes(1);
+  await press("!{Enter}");
+  expect(errorOf(field())).toBe("failed");
+  expect(toast.error).not.toHaveBeenCalled();
   expect(field().value).toBe("Ana!");
   await vi.waitFor(() => expect(document.activeElement).toBe(field()));
   expect(register).toHaveBeenCalled();
@@ -162,12 +182,11 @@ it("leaves the page without asking while a first save is on its way, and asks on
   let finish: (saved: boolean) => void = () => {};
   saves.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
   await open("Ana");
-  await press("!");
-  await act(async () => user.click(document.body));
+  await press("!{Enter}");
   expect(unregister).toHaveBeenCalledTimes(register.mock.calls.length);
   await act(async () => finish(false));
   await act(async () => user.click(field()));
-  await act(async () => user.click(document.body));
+  await press("{Enter}");
   expect(saves).toHaveBeenCalledTimes(2);
   expect(unregister.mock.calls.length).toBeLessThan(register.mock.calls.length);
   await act(async () => finish(true));

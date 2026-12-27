@@ -698,10 +698,26 @@ it("explains a blank project name at the field and saves nothing (H20)", async (
   const name = await screen.findByLabelText("projectName");
   await fireEvent.changeText(name, "  ");
   await fireEvent(name, "endEditing");
+  expect(screen.queryByText("projectRequired")).toBeNull();
+  await fireEvent(name, "submitEditing");
   expect(screen.getByText("projectRequired")).toBeTruthy();
   expect(mockApi.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   await fireEvent.changeText(name, "Rover");
   expect(screen.queryByText("projectRequired")).toBeNull();
+});
+
+it("saves the name on Done, never on leaving the field (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+  );
+  const patched = () => mockApi.mock.calls.some(([, init]) => init?.method === "PATCH");
+  const name = await screen.findByLabelText("projectName");
+  await fireEvent.changeText(name, "Lander");
+  await fireEvent(name, "endEditing");
+  expect(patched()).toBe(false);
+  await fireEvent(name, "submitEditing");
+  await waitFor(() => expect(patched()).toBe(true));
 });
 
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {

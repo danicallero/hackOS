@@ -472,7 +472,7 @@ function QueueEntryMenu({
         {t("queueMoveToEnd")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
+      <DropdownMenuItem onSelect={() => void onAction(entry, "absent")}>
         <WarningIcon aria-hidden="true" className="size-4" />
         {t("toastMarkAbsent")}
       </DropdownMenuItem>

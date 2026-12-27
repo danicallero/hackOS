@@ -1,6 +1,6 @@
 "use client";
 
-import { type FocusEvent, type ReactNode, useId } from "react";
+import { type ReactNode, useId } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PasswordInput } from "@/components/common/password-input";
@@ -24,14 +24,6 @@ interface FieldProps<T extends FieldValues> {
   name: FieldPath<T>;
 }
 
-/**
- * Leaving an empty field, say for the link to the other card, is not a mistake: only what is typed
- * is checked on blur, and the empty ones on submit.
- */
-const checkTyped = (onBlur: () => void) => (event: FocusEvent<HTMLInputElement>) => {
-  if (event.target.value) onBlur();
-};
-
 export function AuthTextField<T extends FieldValues>({
   control,
   name,
@@ -51,10 +43,10 @@ export function AuthTextField<T extends FieldValues>({
     <FormField
       control={control}
       name={name}
-      render={({ field: { onBlur, ...field } }) => (
+      render={({ field }) => (
         <FormItem>
           <FormLabel required>{label}</FormLabel>
-          <FormControl onBlur={checkTyped(onBlur)}>
+          <FormControl>
             <Input
               data-testid={testId}
               type={type}
@@ -95,7 +87,7 @@ export function AuthPasswordField<T extends FieldValues>({
     <FormField
       control={control}
       name={name}
-      render={({ field: { onBlur, ...field } }) => (
+      render={({ field }) => (
         <FormItem>
           {labelAction ? (
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -105,7 +97,7 @@ export function AuthPasswordField<T extends FieldValues>({
           ) : (
             <FormLabel required>{label}</FormLabel>
           )}
-          <FormControl onBlur={checkTyped(onBlur)}>
+          <FormControl>
             <PasswordInput data-testid={testId} autoComplete={autoComplete} {...field} />
           </FormControl>
           <FormMessage />

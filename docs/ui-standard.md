@@ -237,8 +237,9 @@ A table that is mostly read and sometimes planned as a whole opens without a fie
 turns its numbers into fields in the same place, so no column or figure moves, and
 `ContextualSaveBar` applies, discards or leaves (`QueuesTable`).
 
-Text cells commit with Enter or blur, confirm with one toast and its Undo, and
-revert with Escape (`InlineTextCell`); selects save on selection
+Text cells commit with Enter or the save button under the cell, confirm with one
+toast and its Undo, and revert with Escape or Cancel; leaving a cell never saves
+(`InlineTextCell`). A failed save says why at the cell. Selects save on selection
 (`InlineSelectCell`). A blank required or invalid value keeps the field open with
 its `FieldError` floating under the cell, so the row keeps its height. Every state
 is drawn on the cell's own box by `styles/cells.css` (`.cell-control` closed,
@@ -329,7 +330,8 @@ entry, so the phone's back button returns to the list.
 
 **Controls.**
 - Switch applies immediately (optimistic, rolls back with a toast on error).
-- Checkbox is committed by Save or selects rows.
+- Checkbox is committed by a button such as Save or Create, or selects rows. No
+  switch waits for a button.
 - `SegmentedControl`: 2–4 options that change representation, never
   navigation, never on/off.
 
@@ -386,7 +388,7 @@ entry, so the phone's back button returns to the list.
 | Action | Pattern |
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
-| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
+| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, button repeating the verb, red only when it deletes or revokes data (`alert-modal-titles.test.ts` checks the question) |
 | One usual action with variations (export, and other exports) | `SplitButton`; a `DropdownMenu` when no option leads |
 | Single setting | Switch, applies at once, inline "Saved" |
 | Multi-field form | Explicit Save in `FormActions` (Save first, status last), dirty guard |
@@ -394,7 +396,8 @@ entry, so the phone's back button returns to the list.
 | Critical mutation | Button locks while in flight, idempotency key |
 
 One primary button per view and per dialog footer. Destructive styling only
-on the confirming button.
+on the button that confirms deleting or revoking data; sending is irreversible and
+still not red.
 
 ## 5. Motion
 

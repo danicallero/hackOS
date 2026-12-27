@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useSaveError } from "@/hooks/use-save-error";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -132,9 +133,7 @@ function PersonalDetailsForm({
   const shirtSizeList = useShirtSizes();
   const shirtSizes = shirtSizeList.sizes;
 
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: valuesFromMe(me),
   });

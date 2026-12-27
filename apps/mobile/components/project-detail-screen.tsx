@@ -630,6 +630,7 @@ export function ProjectEditor({
     try {
       // Retry runs this again: it must save the name on screen, not the one that failed (#2120).
       const current = latest.current;
+      setNameMissing(!current.name.trim());
       await current.draft.flush();
       await current.saveName(current.name);
       await action();
@@ -757,10 +758,11 @@ export function ProjectEditor({
                   setName(next);
                   setNameMissing(false);
                 }}
-                onEndEditing={() => {
+                onSubmitEditing={() => {
                   setNameMissing(!name.trim());
                   void saveName(name).catch(failed);
                 }}
+                submitBehavior="blurAndSubmit"
                 editable={!blocked}
                 multiline
                 placeholder={t("projectName")}

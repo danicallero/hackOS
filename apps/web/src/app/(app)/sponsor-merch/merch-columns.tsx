@@ -28,10 +28,9 @@ export function merchColumns(
   t: Translate,
   save: (row: Item, patch: Partial<Draft>) => Promise<void>,
 ): SheetColumn<Item, Draft>[] {
-  const editor = (grid: string, row: Item) => ({
+  const editor = (grid: string) => ({
     grid,
     errorMessage: t("merchSaveError"),
-    errorTitle: row.item,
   });
   const saved = async (row: Item, patch: Partial<Draft>) => {
     await save(row, patch);
@@ -47,7 +46,7 @@ export function merchColumns(
       detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineSelectCell
-            {...editor(grid, row)}
+            {...editor(grid)}
             framed={inPanel}
             fieldLabel={t("merchLocation")}
             value={row.location}
@@ -86,7 +85,7 @@ export function merchColumns(
       detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineTextCell
-            {...editor(grid, row)}
+            {...editor(grid)}
             multiline
             framed={inPanel}
             maxLength={500}
@@ -120,7 +119,7 @@ export function merchColumns(
       detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineTextCell
-            {...editor(grid, row)}
+            {...editor(grid)}
             multiline
             framed={inPanel}
             maxLength={5000}

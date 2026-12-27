@@ -76,7 +76,8 @@ describe("EditableOwnersCell", () => {
       (b) => b.textContent === "addNameAction",
     );
     await click(add ?? null);
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("couldNotAddUser");
+    expect(toast.error).not.toHaveBeenCalled();
     expect(input?.value).toBe("Luis");
     cleanup();
   });
@@ -85,7 +86,8 @@ describe("EditableOwnersCell", () => {
     vi.mocked(logisticsApi.removeScheduleOwner).mockRejectedValue(new Error("boom"));
     const cleanup = await openCell();
     await click(document.querySelector('[aria-label^="removeItemLabel"]'));
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("couldNotRemoveUser");
+    expect(toast.error).not.toHaveBeenCalled();
     cleanup();
   });
 });

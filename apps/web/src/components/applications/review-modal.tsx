@@ -62,6 +62,7 @@ import { groupApplicationFields } from "@/lib/application-field-groups";
 import { logisticsPreviewFields, withLogisticsSection } from "@/lib/application-form";
 import {
   fieldErrorsFromApi,
+  isLeftBlank,
   validateFieldOnBlur,
   validationErrorSummary,
 } from "@/lib/application-validation";
@@ -448,6 +449,7 @@ export function ReviewModal({
   }
 
   function handleEditFieldBlur(field: TemplateField, value: FieldValue) {
+    if (isLeftBlank(value)) return;
     const message = validateFieldOnBlur(field, value, t, lang);
     setEditErrors((previous) => {
       const next = { ...previous };

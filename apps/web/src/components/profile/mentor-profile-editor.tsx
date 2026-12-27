@@ -5,7 +5,7 @@ import { type Ref, useEffect, useId, useImperativeHandle, useState } from "react
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
-import { CheckboxRow, SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -208,11 +208,7 @@ export function MentorProfileEditor({
       className="space-y-(--space-within-section)"
       aria-label={t("mentorProfileTitle")}
     >
-      {saveBar ? (
-        <SwitchRow plain labelClassName="font-semibold" {...publishing} />
-      ) : (
-        <CheckboxRow {...publishing} />
-      )}
+      <CheckboxRow labelClassName={saveBar ? "font-semibold" : undefined} {...publishing} />
       {(saveBar || controller) && viewPublished && <div>{viewPublished}</div>}
       <div className="space-y-(--space-within-section)">
         {helper && (

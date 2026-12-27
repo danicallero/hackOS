@@ -781,7 +781,7 @@ function scan(file) {
         ts.isConditionalExpression(choice) &&
         [choice.whenTrue, choice.whenFalse]
           .map((branch) => (ts.isStringLiteral(branch) ? branch.text : ""))
-          .sort()
+          .sort((a, b) => a.localeCompare(b))
           .join() === "neutral,success"
       )
         report(

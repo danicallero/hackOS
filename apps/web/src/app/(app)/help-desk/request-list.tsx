@@ -518,7 +518,8 @@ export function ClaimAction({
   const { t } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<MeetingMode>("on_my_way");
+  const [mode, setMode] = useState<MeetingMode | null>(null);
+  const [modeMissing, setModeMissing] = useState(false);
   const [location, setLocation] = useState("");
   const [locationMissing, setLocationMissing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -572,6 +573,11 @@ export function ClaimAction({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!mode) {
+              setModeMissing(true);
+              focusFirstInvalid(event.currentTarget);
+              return;
+            }
             if (mode === "meet_at" && !location.trim()) {
               setLocationMissing(true);
               focusFirstInvalid(event.currentTarget);
@@ -589,7 +595,12 @@ export function ClaimAction({
               label={t("helpDeskClaim")}
               name={`${id}-mode`}
               value={mode}
-              onValueChange={setMode}
+              onValueChange={(next) => {
+                setMode(next);
+                setModeMissing(false);
+              }}
+              required
+              error={modeMissing ? t("fieldRequired") : undefined}
             >
               <RadioOption value="on_my_way" label={t("helpDeskOnWay")} />
               <RadioOption value="meet_at" label={t("helpDeskMeetAt")} />

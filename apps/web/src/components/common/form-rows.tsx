@@ -294,32 +294,39 @@ export function SwitchRow({
   );
 }
 
-/** Box first. For a yes or no that is sent with the rest of a form that creates something. */
+/** Box first. For a yes or no that waits for the form's own button, such as Save or Create. */
 export function CheckboxRow({
   id,
+  icon,
   label,
   hint,
   aside,
+  framed = false,
   className,
+  labelClassName,
   checked,
   disabled,
   onCheckedChange,
 }: {
   id?: string;
+  icon?: PhosphorIcon;
   label: string;
   /** Only for a consequence the label does not make obvious. */
   hint?: string;
   /** Beside the label, such as an `InfoHint`. */
   aside?: React.ReactNode;
+  /** A row of a `RowGroup`, with its hairline and padding. */
+  framed?: boolean;
   className?: string;
+  labelClassName?: string;
   checked: boolean;
   disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
   const generated = useId();
   const boxId = id ?? generated;
-  return (
-    <div className={cn("flex items-start gap-2", className)}>
+  const content = (
+    <div className={cn("flex min-w-0 items-start gap-2", framed ? "py-2" : className)}>
       <Checkbox
         id={boxId}
         checked={checked}
@@ -329,7 +336,7 @@ export function CheckboxRow({
       />
       <div className="min-w-0 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <Label htmlFor={boxId} className="font-normal">
+          <Label htmlFor={boxId} className={cn("font-normal", labelClassName)}>
             {label}
           </Label>
           {aside}
@@ -337,6 +344,13 @@ export function CheckboxRow({
         {hint && <Hint id={`${boxId}-hint`}>{hint}</Hint>}
       </div>
     </div>
+  );
+  return framed ? (
+    <Row icon={icon} className={className}>
+      {content}
+    </Row>
+  ) : (
+    content
   );
 }
 

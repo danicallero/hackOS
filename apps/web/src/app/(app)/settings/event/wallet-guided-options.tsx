@@ -1,7 +1,7 @@
 "use client";
 
 import type { WalletSettings } from "@hackos/shared/wallet-settings";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
@@ -45,8 +45,7 @@ export function ApplePassOptions({
           />
         </div>
       </div>
-      <SwitchRow
-        plain
+      <CheckboxRow
         label={t("walletAppleSharing")}
         labelClassName="font-medium"
         checked={options.sharingProhibited !== false}

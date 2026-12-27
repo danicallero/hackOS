@@ -117,7 +117,6 @@ export function RsvpSection({ userId }: { userId: number }) {
         labelForOption={(value) => t(ANSWER_LABELS[value as RsvpAnswer])}
         emptyLabel={t("rsvpUnanswered")}
         errorMessage={t("couldNotSaveUserRsvp")}
-        errorTitle={t("toastSaveRsvps")}
         onSave={async (next) => {
           await save(item.activityId, next as RsvpAnswer);
           savedToast(

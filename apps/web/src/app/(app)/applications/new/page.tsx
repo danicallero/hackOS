@@ -6,7 +6,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ActionGroup } from "@/components/common/action-group";
@@ -23,6 +22,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { useAppForm } from "@/hooks/use-app-form";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type ApplicationForm, fromLocalInput } from "@/lib/applications";
@@ -56,9 +56,7 @@ export default function NewApplicationFormPage() {
     [t],
   );
 
-  const form = useForm<CreateValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<CreateValues>({
     resolver: zodResolver(localizedCreateSchema),
     defaultValues: EMPTY,
   });

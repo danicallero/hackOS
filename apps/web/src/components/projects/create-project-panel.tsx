@@ -181,13 +181,10 @@ export function CreateProjectPanel({
               value={name}
               maxLength={200}
               disabled={busy}
-              onChange={(event) => setName(event.target.value)}
-              onBlur={() =>
-                setMetadataErrors((previous) => ({
-                  ...previous,
-                  name: name.trim() ? undefined : t("fieldRequired"),
-                }))
-              }
+              onChange={(event) => {
+                setName(event.target.value);
+                setMetadataErrors((previous) => ({ ...previous, name: undefined }));
+              }}
               aria-invalid={Boolean(metadataErrors.name)}
               aria-describedby={metadataErrors.name ? "staff-project-name-error" : undefined}
             />
@@ -280,12 +277,6 @@ export function CreateProjectPanel({
               key={members.map((member) => member.id).join(",")}
               id="staff-project-member"
               aria-invalid={Boolean(metadataErrors.members)}
-              onBlur={() =>
-                setMetadataErrors((previous) => ({
-                  ...previous,
-                  members: members.length ? undefined : t("projectTeamRequired"),
-                }))
-              }
               value=""
               onChange={(_, user) => {
                 if (user)

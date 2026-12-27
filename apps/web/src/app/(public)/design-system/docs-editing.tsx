@@ -91,7 +91,6 @@ function InlineTextDemo({
                 parse={restoresBlank ? (draft) => draft.trim() || texts[index] : undefined}
                 placeholder={t("notSet")}
                 errorMessage={t("designSystemSampleSaveError")}
-                errorTitle={t(field)}
                 onSave={async (next) => {
                   await savingTime();
                   if (fails) throw new Error();
@@ -188,7 +187,6 @@ function InlineSelectDemo({
                 emptyLabel={clearable || required ? t("notSet") : undefined}
                 required={required}
                 errorMessage={t("designSystemSampleSaveError")}
-                errorTitle={person.name}
                 onSave={async (next) => {
                   await savingTime();
                   setRoles((current) => ({ ...current, [person.id]: next }));
@@ -217,7 +215,6 @@ function PanelSelectDemo() {
         options={ROLES}
         labelForOption={(option) => t(SAMPLE_ROLE_LABELS[option])}
         errorMessage={t("designSystemSampleSaveError")}
-        errorTitle={ADA.name}
         onSave={async (next) => {
           setRole(next ?? role);
           return true;
@@ -245,7 +242,6 @@ function WrappingSelectDemo() {
                 options={[...options]}
                 labelForOption={(option) => t(option as MessageKey)}
                 errorMessage={t("designSystemSampleSaveError")}
-                errorTitle={t("designSystemSampleDescription")}
                 onSave={async (next) => {
                   setValue(next ?? options[0]);
                   return true;
@@ -393,7 +389,6 @@ function HandleNames({ generic = false }: { generic?: boolean }) {
 const inlineCellProps = [
   requiredProp("grid", "string", "dsPropInlineGrid"),
   requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
-  requiredProp("errorTitle", "string", "dsPropInlineErrorTitle"),
   requiredProp("errorMessage", "string", "dsPropInlineErrorMessage"),
 ];
 
@@ -474,6 +469,15 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
         text: "dsDocInlineTextDont1",
         demo: <LongTextDemo grid="ds-inline-dont" multiline={false} />,
       },
+    },
+    {
+      rule: "dsRulePropertyDraft",
+      why: "dsRulePropertyDraftWhy",
+      do: {
+        text: "dsRuleCellDraftDo",
+        demo: <InlineTextDemo grid="ds-inline-draft" field="name" values={NAMES.slice(0, 1)} />,
+      },
+      dont: { text: "dsRulePropertyDraftDont" },
     },
     {
       rule: "dsRuleInlineRequired",

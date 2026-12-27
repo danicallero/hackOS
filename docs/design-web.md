@@ -266,7 +266,7 @@ this contract; `/design-system` shows every variant, state and size
 | `ghost` | Toolbar, overflow, and low-emphasis action | Transparent surface; text/icon remains visible |
 | `warning` | Confirm something that affects others or a live event and can be undone (pause a room, alert every pass) | Brand yellow, ink text, same in both themes |
 | `destructive` | Confirm a destructive operation | Semantic danger fill; keep `AlertModal` for confirmation |
-| `link` | Text action, or navigation through `LinkButton` | Semantic primary text; underline on interaction |
+| `link` | Text action inside text or a form; navigation uses `LinkButton` | Semantic primary text; underline on interaction |
 
 - Hover only applies inside `(hover: hover) and (pointer: fine)` and is never
   required to discover an action. Pressed is darker than hover in both themes.
@@ -764,7 +764,7 @@ heavier rule (`TOTALS_ROW`), never in the header.
 ## Forms and saving
 
 - Labels stay visible; placeholders hold examples, never instructions.
-- Validate fields on blur, including telephone numbers and compound pickers. Do not wait for Submit or interrupt the initial typing. Revalidate on blur after correction; submission still validates the full form and focuses the first invalid control.
+- On blur, check only the format of what was typed, including telephone numbers and compound pickers, and do not interrupt the initial typing. Required and empty errors appear on submit, which validates the full form and focuses the first invalid control.
 - Errors appear next to the field and are announced. The browser never validates:
   every `<form>` has `noValidate`.
 - A required field is marked with `required` on its `Label`, `FormLabel` or

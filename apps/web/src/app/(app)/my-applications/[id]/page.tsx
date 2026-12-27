@@ -217,6 +217,7 @@ export default function MyApplicationDetailPage() {
     setSaveState("unsaved");
     setActionError(null);
     setValues((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors(({ [key]: _, ...rest }) => rest);
   }
 
   const {
