@@ -1,3 +1,5 @@
+import { ERROR_REASONS, errorDetailsReason } from "@hackos/shared/error-reasons";
+
 /**
  * React Native's runtime does not consistently expose `crypto.randomUUID`.
  * An idempotency key only needs a collision-resistant client identifier; it
@@ -16,7 +18,7 @@ export function createIdempotencyKey(): string {
  */
 const INTENT_TTL_MS = 10 * 60_000;
 const INTENT_MAX_ENTRIES = 200;
-const RETRYABLE_STATUSES = new Set([408, 409, 425, 429]);
+const RETRYABLE_STATUSES = new Set([408, 425, 429]);
 const pendingIntents = new Map<string, { key: string; at: number }>();
 
 export function intentKey(signature: string): string {
@@ -32,8 +34,13 @@ export function intentKey(signature: string): string {
   return key;
 }
 
-/** `status` is null for a transport failure, which keeps the key for the retry. */
-export function settleIntentKey(signature: string, status: number | null): void {
+/**
+ * `status` is null for a transport failure, which keeps the key for the retry. The API stores any
+ * 409 other than "in flight" under its key, so keeping that key would replay the refusal after its
+ * cause is gone.
+ */
+export function settleIntentKey(signature: string, status: number | null, details?: unknown): void {
   if (status === null || status >= 500 || RETRYABLE_STATUSES.has(status)) return;
+  if (errorDetailsReason(details) === ERROR_REASONS.IDEMPOTENCY_IN_FLIGHT) return;
   pendingIntents.delete(signature);
 }
