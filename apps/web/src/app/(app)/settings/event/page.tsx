@@ -13,6 +13,7 @@ import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { DatesTab } from "./dates-tab";
+import { DiscordTab } from "./discord-tab";
 import { EditionsTab } from "./editions-tab";
 import { EventConfigProvider } from "./event-config-context";
 import { EventTab } from "./event-tab";
@@ -28,7 +29,7 @@ const GROUPS = [
   {
     id: "general",
     label: "settingsGroupGeneral",
-    categories: ["event", "dates", "venue", "notifications", "editions"],
+    categories: ["event", "dates", "venue", "notifications", "discord", "editions"],
   },
   { id: "participation", label: "settingsGroupParticipation", categories: ["onboarding"] },
   { id: "access", label: "settingsGroupAccess", categories: ["invites", "wallet"] },
@@ -69,6 +70,7 @@ const SECTIONS: Record<Category, (props: SectionProps) => ReactNode> = {
   wallet: ({ onDirtyChange }) => <WalletTab onDirtyChange={onDirtyChange} />,
   invites: () => <InvitesTab />,
   notifications: ({ onDirtyChange }) => <NotificationsTab onDirtyChange={onDirtyChange} />,
+  discord: ({ onDirtyChange }) => <DiscordTab onDirtyChange={onDirtyChange} />,
   onboarding: ({ onDirtyChange }) => <OnboardingTab onDirtyChange={onDirtyChange} />,
   danger: () => <ResetJudgingDataTab />,
 };
@@ -92,6 +94,7 @@ export default function EventSettingsPage() {
     wallet: canWallet,
     invites: canInvites,
     notifications: canEvent || canJudging,
+    discord: canEvent,
     onboarding: canEvent,
     danger: canDanger,
   };
@@ -104,6 +107,7 @@ export default function EventSettingsPage() {
     wallet: t("walletPassSectionTitle"),
     invites: t("invitesSectionTitle"),
     notifications: t("notificationsAutomationTitle"),
+    discord: t("discord"),
     onboarding: t("onboardingSettingsTitle"),
     danger: t("dangerZone"),
   };

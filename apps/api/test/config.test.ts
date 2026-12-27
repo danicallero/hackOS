@@ -13,7 +13,8 @@ process.env.LIVE_ACTIVITY_LEAD_MINUTES = "";
 process.env.LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES = "";
 process.env.LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES = "";
 process.env.LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES = "";
-// The setup file points it at a closed port, which production refuses (#1420).
+// The setup file points them at a closed port, which production refuses (#1420).
+process.env.DISCORD_API_URL = "https://discord.com/api/v10";
 process.env.ZERNIO_API_URL = "https://api.zernio.com/v2";
 const { config } = await import("../src/config.js");
 
@@ -122,9 +123,12 @@ describe("environment config", () => {
     await expect(bootWith("production", secret)).rejects.toThrow(/BETTER_AUTH_SECRET/);
   });
 
-  it("refuses to send the social key to another address in production (#1420)", async () => {
-    vi.stubEnv("ZERNIO_API_URL", "https://social.example.com/v2");
-    await expect(bootWith("production", strong)).rejects.toThrow(/ZERNIO_API_URL/);
+  it.each([
+    "DISCORD_API_URL",
+    "ZERNIO_API_URL",
+  ])("refuses to send a social key to another %s in production (#1420)", async (name) => {
+    vi.stubEnv(name, "https://social.example.com/v2");
+    await expect(bootWith("production", strong)).rejects.toThrow(name);
     vi.unstubAllEnvs();
   });
 

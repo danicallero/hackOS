@@ -937,6 +937,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_publication_missed`, `campaign_publication_unauthorized`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / whoever chose its time cannot publish now / a person said that it was not published / what the provider or the network answered |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
+| `discord_server_not_chosen` | 503 | The edition has not chosen its Discord server |
+| `discord_server_unknown` | 400 | The bot is not in that Discord server |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
 
 ## Social channels
@@ -947,8 +949,9 @@ provider and not in hackOS. They are the same in every edition. Each one has an
 `needs_reconnection` when someone has to connect it again at the provider.
 
 The answer, or the failure, is kept for a minute for everyone. Review accounts
-get an empty list. Without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID` it answers
-503, nothing is scheduled or published, and the rest of campaigns works the same. The
+get an empty list. The channels of [Discord](./campaigns/discord.md) are in the same list, and those
+belong to the server that each edition chooses. Without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID`, nor
+Discord, it answers 503, nothing is scheduled or published, and the rest of campaigns works the same. The
 provider, its contract and how each environment stays apart are in
 [Social provider](./campaigns/social-provider.md).
 

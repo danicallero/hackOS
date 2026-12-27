@@ -1,0 +1,137 @@
+import { createDiscordApi, type DiscordSettings, discordAnswers } from "./discord-api.js";
+import { readDiscordChannels } from "./discord-channels.js";
+import {
+  type FindPostResult,
+  MEDIA_EXTENSIONS,
+  type PublishedPost,
+  type PublishInput,
+  type SentPost,
+  type SocialPost,
+  type SocialProvider,
+  SocialProviderError,
+} from "./provider.js";
+
+const DISCORD_EPOCH_MS = 1_420_070_400_000;
+/** Between our clock and Discord's. */
+const CLOCK_MARGIN_MS = 10_000;
+const PAGE_SIZE = 100;
+
+/** Discord's ids carry their time, so one can be made to ask for what came after a moment. */
+const firstIdOf = (time: number) => (BigInt(time - DISCORD_EPOCH_MS) << 22n).toString();
+
+/** Discord takes up to 25 characters, and the 36 of a UUID are 22 in base64. */
+const nonceOf = (key: string) => Buffer.from(key.replaceAll("-", ""), "hex").toString("base64url");
+
+/**
+ * What can be compared with what Discord kept: it drops some invisible characters and piled up
+ * accents, and leaves only the name of an emoji that the bot cannot use.
+ */
+const visible = (text: string) =>
+  text.replace(/<a?(:\w+:)\d+>/g, "$1").replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
+
+/** The names are neutral: ours may say what is about to be announced. */
+function messageBody({ key, text, media }: PublishInput): FormData {
+  const form = new FormData();
+  const attachments: { id: number; filename: string; description?: string }[] = [];
+  for (const [id, { type, altText, bytes }] of media.entries()) {
+    if (!bytes) throw new Error("A file for Discord came without its bytes");
+    const filename = `media-${id + 1}.${MEDIA_EXTENSIONS[type]}`;
+    attachments.push({ id, filename, ...(altText && { description: altText }) });
+    form.append(`files[${id}]`, new Blob([new Uint8Array(bytes)], { type }), filename);
+  }
+  const message = {
+    ...{ content: text, attachments },
+    ...{ nonce: nonceOf(key), enforce_nonce: true },
+    allowed_mentions: { parse: [] },
+  };
+  form.append("payload_json", JSON.stringify(message));
+  return form;
+}
+
+/** A bot in one Discord server behind the contract of docs/campaigns/social-provider.md (#1420). */
+export function createDiscordProvider(
+  settings: DiscordSettings & { guildId: string },
+): SocialProvider {
+  const { guildId } = settings;
+  const api = createDiscordApi(settings);
+
+  const publishedPost = (providerPostId: string, url: string | null) =>
+    ({ providerPostId, state: "published", url, failure: null }) satisfies SocialPost;
+
+  const urlOf = (channelId: string, messageId: string) =>
+    `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
+
+  async function connectedBot(channelId: string): Promise<string | null> {
+    const { botId, channels } = await readDiscordChannels(api, guildId);
+    const isConnected = channels.some(
+      ({ id, status }) => id === channelId && status === "connected",
+    );
+    return isConnected ? botId : null;
+  }
+
+  async function send(input: PublishInput): Promise<PublishedPost> {
+    const { channelId } = input;
+    if (!(await connectedBot(channelId))) throw new SocialProviderError("channel_disconnected");
+    const { id } = await api.createMessage(channelId, messageBody(input));
+    return publishedPost(id, urlOf(channelId, id));
+  }
+
+  async function findById(channelId: string, messageId: string): Promise<FindPostResult> {
+    const path = `/channels/${channelId}/messages/${messageId}`;
+    try {
+      const { id } = await api.read("find post", discordAnswers.message, path);
+      return { outcome: "found", post: publishedPost(id, null) };
+    } catch (error) {
+      // It was there, so not finding it now does not say that it was not published.
+      if (error instanceof SocialProviderError && error.code === "channel_disconnected") {
+        return { outcome: "inconclusive" };
+      }
+      throw error;
+    }
+  }
+
+  /** Discord forgets the nonce of a message, so what tells ours apart is who wrote it and what. */
+  async function findByContent({ channelId, text, files, at }: SentPost): Promise<FindPostResult> {
+    const botId = await connectedBot(channelId);
+    if (!botId) return { outcome: "inconclusive" };
+    const after = firstIdOf(at.getTime() - CLOCK_MARGIN_MS);
+    const messages = await api.read(
+      "find post",
+      discordAnswers.messages,
+      `/channels/${channelId}/messages?after=${after}&limit=${PAGE_SIZE}`,
+    );
+    const [first, ...others] = messages.filter(
+      ({ author, content, attachments }) =>
+        author.id === botId && visible(content) === visible(text) && attachments.length === files,
+    );
+    if (first && others.length === 0) {
+      return { outcome: "found", post: publishedPost(first.id, urlOf(channelId, first.id)) };
+    }
+    const isWhole = messages.length < PAGE_SIZE;
+    return { outcome: !first && isWhole ? "not_found" : "inconclusive" };
+  }
+
+  return {
+    filesTravelWithPost: true,
+
+    listChannels: async () => (await readDiscordChannels(api, guildId)).channels,
+
+    /** Discord has no upload apart: the files travel inside the message. */
+    uploadMedia: async ({ type }) => ({ type, reference: "in_message" }),
+
+    async publish(input) {
+      try {
+        return await send(input);
+      } catch (error) {
+        if (!input.inDoubt || !(error instanceof SocialProviderError)) throw error;
+        const { retryAfterSeconds } = error.details;
+        throw new SocialProviderError("outcome_unknown", { retryAfterSeconds });
+      }
+    },
+
+    async findPost({ providerPostId, sent }) {
+      if (!sent) return { outcome: "inconclusive" };
+      return providerPostId ? findById(sent.channelId, providerPostId) : findByContent(sent);
+    },
+  };
+}

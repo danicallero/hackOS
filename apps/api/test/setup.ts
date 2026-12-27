@@ -15,6 +15,8 @@ process.env.LIBRETRANSLATE_URL = "";
 process.env.LIBRETRANSLATE_API_KEY = "";
 
 // Nor publish on real social accounts (#1420).
+process.env.DISCORD_BOT_TOKEN = "";
+process.env.DISCORD_API_URL = "http://127.0.0.1:9";
 process.env.ZERNIO_API_KEY = "";
 process.env.ZERNIO_PROFILE_ID = "";
 process.env.ZERNIO_WEBHOOK_SECRET = "";

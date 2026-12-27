@@ -39,8 +39,8 @@ export interface CampaignImageRule {
 }
 
 export interface CampaignVideoRule {
-  /** `false` when the network takes a video only among other files. */
-  goesAlone: boolean;
+  /** Whether the network takes it without other files, only among them or both ways. */
+  goes: "alone" | "with_others" | "either";
   maxBytes: number;
   minSeconds: number;
   maxSeconds: number;
@@ -52,6 +52,8 @@ export interface CampaignPlacementRule {
   maxText: number | null;
   minFiles: number;
   maxFiles: number;
+  /** Of all the files together. */
+  maxTotalBytes?: number;
   image: CampaignImageRule | null;
   video: CampaignVideoRule;
 }
@@ -79,7 +81,7 @@ export const CAMPAIGN_NETWORK_RULES: Record<
         hasAltText: true,
       },
       // A lone one is always a reel. 90 seconds: https://docs.zernio.com/platforms/instagram/media.md
-      video: { goesAlone: false, maxBytes: 300 * MB, minSeconds: 3, maxSeconds: 90 },
+      video: { goes: "with_others", maxBytes: 300 * MB, minSeconds: 3, maxSeconds: 90 },
     },
     story: {
       maxText: null,
@@ -87,7 +89,7 @@ export const CAMPAIGN_NETWORK_RULES: Record<
       maxFiles: 1,
       image: { types: JPEG_AND_PNG, maxBytes: 8 * MB, hasAltText: false },
       video: {
-        goesAlone: true,
+        goes: "alone",
         maxBytes: 100 * MB,
         minSeconds: 3,
         maxSeconds: 60,
@@ -100,7 +102,7 @@ export const CAMPAIGN_NETWORK_RULES: Record<
       maxFiles: 1,
       image: null,
       video: {
-        goesAlone: true,
+        goes: "alone",
         maxBytes: 300 * MB,
         minSeconds: 3,
         maxSeconds: 15 * 60,
@@ -126,7 +128,7 @@ export const CAMPAIGN_NETWORK_RULES: Record<
         hasAltText: true,
       },
       video: {
-        goesAlone: true,
+        goes: "alone",
         // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api
         maxBytes: 500 * MB,
         minSeconds: 3,
@@ -150,12 +152,30 @@ export const CAMPAIGN_NETWORK_RULES: Record<
         hasAltText: true,
       },
       video: {
-        goesAlone: true,
+        goes: "alone",
         // https://docs.x.com/x-api/media/quickstart/best-practices
         maxBytes: 512 * MB,
         minSeconds: 0.5,
         maxSeconds: 20 * 60,
         proportions: { min: 1 / 3, max: 3 },
+      },
+    },
+  },
+  discord: {
+    feed: {
+      // https://docs.discord.com/developers/resources/message#create-message
+      maxText: 2000,
+      minFiles: 0,
+      // No page gives the number for a bot; it is what Discord lets a person attach.
+      maxFiles: 10,
+      maxTotalBytes: 25 * MB,
+      // https://docs.discord.com/developers/reference#uploading-files
+      image: { types: [...JPEG_AND_PNG, "image/webp"], maxBytes: 20 * MB, hasAltText: true },
+      video: {
+        goes: "either",
+        maxBytes: 20 * MB,
+        minSeconds: 0,
+        maxSeconds: Number.POSITIVE_INFINITY,
       },
     },
   },
@@ -174,9 +194,10 @@ export function campaignFilesProblem(
   if (kinds.length < rule.minFiles) return "file_missing";
   if (kinds.length > rule.maxFiles) return "too_many_files";
   if (!rule.image && kinds.includes("image")) return "reel_needs_video";
-  if (!kinds.includes("video")) return null;
-  if (kinds.length === 1) return rule.video.goesAlone ? null : "video_needs_reel";
-  return rule.video.goesAlone ? "video_not_alone" : null;
+  if (!kinds.includes("video") || rule.video.goes === "either") return null;
+  const isAlone = kinds.length === 1;
+  if (isAlone === (rule.video.goes === "alone")) return null;
+  return isAlone ? "video_needs_reel" : "video_not_alone";
 }
 
 // https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json
@@ -288,6 +309,14 @@ function textReason(network: CampaignNetwork, text: string, max: number | null):
   return campaignTextLength(network, text) > max ? "text_too_long" : null;
 }
 
+function totalReason(
+  files: readonly CampaignPostFile[],
+  max = Number.POSITIVE_INFINITY,
+): Reason | null {
+  const total = files.reduce((bytes, { sizeBytes }) => bytes + sizeBytes, 0);
+  return total > max ? "files_too_heavy" : null;
+}
+
 /** Everything the network would refuse, or show in another way than it was prepared. */
 export function campaignPostProblems(post: CampaignPostContent): CampaignDeliveryProblem[] {
   const { network, placement, text, files } = post;
@@ -301,6 +330,7 @@ export function campaignPostProblems(post: CampaignPostContent): CampaignDeliver
       files.map(({ kind }) => kind),
     ),
     textReason(network, text, rule.maxText),
+    totalReason(files, rule.maxTotalBytes),
   ].filter((reason) => reason !== null);
   return [
     ...ofPost.map((reason) => ({ assetId: null, reason })),

@@ -1,6 +1,7 @@
 import type {
   CampaignAsset,
   CampaignChannel,
+  CampaignChannelList,
   CampaignDeliveryDetail,
   CampaignPublication,
 } from "@hackos/shared/campaigns";
@@ -39,6 +40,7 @@ const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND } = C
 const LINKEDIN = { id: "li", network: "linkedin", name: "Example" } as const;
 const INSTAGRAM = { id: "ig", network: "instagram", name: "Example" } as const;
 const X = { id: "x", network: "x", name: "Example" } as const;
+const DISCORD = { id: "300", network: "discord", name: "#news" } as const;
 const connected = (channel: Pick<CampaignChannel, "id" | "network" | "name">): CampaignChannel => ({
   ...channel,
   status: "connected",
@@ -90,7 +92,7 @@ const stored = {
   delivery: social(),
   deliveries: listOf<CampaignDeliveryDetail>(),
   assets: listOf<CampaignAsset>(),
-  channels: listOf<CampaignChannel>() as { items: CampaignChannel[] } | ApiError,
+  channels: { items: [], unavailable: [] } as CampaignChannelList | ApiError,
 };
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
@@ -126,7 +128,7 @@ beforeEach(() => {
     delivery: social(),
     deliveries: listOf(),
     assets: listOf(),
-    channels: { items: [LINKEDIN, INSTAGRAM, X].map(connected) },
+    channels: { items: [LINKEDIN, INSTAGRAM, X].map(connected), unavailable: [] },
   });
   get.mockImplementation(async (path: string) => {
     const value = answer(path);
@@ -186,6 +188,19 @@ describe("writing a social post (#1420)", () => {
     });
   });
 
+  it("keeps the other accounts when a service fails, and says which networks are missing", async () => {
+    stored.channels = {
+      items: [connected(LINKEDIN), { ...DISCORD, status: "needs_reconnection" }],
+      unavailable: [{ networks: ["instagram", "x"], code: "social_provider_unavailable" }],
+    };
+    await open();
+    shows("Instagram, X: apiError_social_provider_unavailable");
+    await choose("combobox", /campaignPostChannel/);
+    expect(
+      getByRole(document.body, "option", { name: /campaignPostChannelNoPermission/ }),
+    ).toBeTruthy();
+  });
+
   it("counts the text as the network does, and keeps it when the account changes", async () => {
     stored.delivery = social({
       post: { channel: X, placement: "feed", language: "en", text: "https://demo.example.com/a" },
@@ -226,6 +241,18 @@ describe("writing a social post (#1420)", () => {
     expect(
       queryByRole(document.body, "button", { name: "rowActionsAria poster-21.png" }),
     ).toBeNull();
+  });
+
+  it("says when the files are too heavy together", async () => {
+    const heavy = [21, 22].map((id) => ({
+      asset: file(id, { sizeBytes: 15_000_000 }),
+      source: null,
+    }));
+    stored.delivery = social({
+      ...{ post: { channel: DISCORD, placement: "feed", language: "en", text: "" }, items: heavy },
+    });
+    await open();
+    await shows("campaignDeliveryProblem_files_too_heavy");
   });
 
   it("keeps the text when someone else changed the post meanwhile", async () => {

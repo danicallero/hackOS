@@ -578,10 +578,10 @@ despite a working API.
 
 Event settings (`/settings/event`) is the settings template
 (`docs/ui-standard.md` T4): a section nav grouped as General (event, dates and
-times, venue, notifications, editions), Participation (onboarding), Access
+times, venue, notifications, Discord, editions), Participation (onboarding), Access
 (invites, wallet) and the danger zone, beside the open section on desktop; on
 mobile the nav is the index and a section opens with a back link to it (#932):
-`?tab=event|dates|venue|notifications|editions|onboarding|invites|wallet|danger`.
+`?tab=event|dates|venue|notifications|discord|editions|onboarding|invites|wallet|danger`.
 `notifications` merges activity reminders and Live Activities
 (`event:manage`) with judging alerts (`queue:admin`) under one save bar (H8).
 Object settings live with their object: project rules and form at

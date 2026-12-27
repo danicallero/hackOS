@@ -1,0 +1,197 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { buffer } from "node:stream/consumers";
+
+/** A local stand-in for Discord's API v10, written from its pages and from a real test server. */
+
+export const FAKE_BOT = { id: "900000000000000001", username: "example-bot" };
+export const FAKE_GUILD = { id: "100000000000000001", name: "Example Hackathon" };
+export const FAKE_TOKEN = "fake.discord.token";
+const BOT_ROLE = "200000000000000001";
+
+export const PERMISSIONS = {
+  administrator: 1n << 3n,
+  view: 1n << 10n,
+  send: 1n << 11n,
+  attach: 1n << 15n,
+  history: 1n << 16n,
+};
+const { view, send, attach, history } = PERMISSIONS;
+
+export interface FakeChannel {
+  id: string;
+  type: number;
+  name: string;
+  position: number;
+  parent_id: string | null;
+  permission_overwrites: { id: string; allow: string; deny: string }[];
+}
+
+interface FakeMessage {
+  id: string;
+  channelId: string;
+  content: string;
+  author: { id: string };
+  nonce: string | null;
+  attachments: { filename: string; description?: string; bytes: number; type: string }[];
+  allowedMentions: unknown;
+}
+
+export interface DiscordRequest {
+  route: string;
+  headers: NodeJS.Dict<string | string[]>;
+}
+
+type Fault =
+  | { status: number; body?: unknown; headers?: Record<string, string> }
+  | "cut"
+  /** The message is there and the answer is lost: the case that duplicates posts. */
+  | "publish_then_cut";
+
+interface Answer {
+  status: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+const missingAccess: Answer = { status: 403, body: { message: "Missing Access", code: 50001 } };
+const DISCORD_EPOCH = 1_420_070_400_000;
+
+export class FakeDiscord {
+  guilds = [FAKE_GUILD];
+  channels: FakeChannel[] = [];
+  messages: FakeMessage[] = [];
+  received: DiscordRequest[] = [];
+  botPermissions = 0n;
+  private faults: { route: string; fault: Fault }[] = [];
+  private lastId = 0n;
+  private readonly server: Server = createServer((req, res) => {
+    const url = new URL(req.url ?? "", "http://fake");
+    const route = `${req.method} ${url.pathname}`;
+    this.received.push({ route, headers: req.headers });
+    this.answer(route, url.searchParams, req)
+      .then((answer) => {
+        if (answer === "cut") return res.destroy();
+        res.writeHead(answer.status, { "content-type": "application/json", ...answer.headers });
+        return res.end(JSON.stringify(answer.body ?? {}));
+      })
+      .catch(() => res.destroy());
+  });
+
+  start = () => new Promise<void>((resolve) => this.server.listen(0, "127.0.0.1", () => resolve()));
+
+  stop = async () => {
+    this.server.closeAllConnections();
+    await new Promise((resolve) => this.server.close(resolve));
+  };
+
+  get url(): string {
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  reset(): void {
+    Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], received: [] });
+    this.faults = [];
+    this.botPermissions = view | send | attach | history;
+  }
+
+  addChannel(changes: Partial<FakeChannel> = {}): FakeChannel {
+    const position = this.channels.length;
+    const channel = {
+      ...{ id: `30000000000000000${position}`, type: 0, name: `channel-${position}`, position },
+      ...{ parent_id: null, permission_overwrites: [] },
+      ...changes,
+    };
+    this.channels.push(channel);
+    return channel;
+  }
+
+  failNext(route: string, fault: Fault): void {
+    this.faults.push({ route, fault });
+  }
+
+  /** Discord's ids grow with time. */
+  write(message: Omit<FakeMessage, "id">, at = Date.now()): FakeMessage {
+    const byTime = BigInt(at - DISCORD_EPOCH) << 22n;
+    this.lastId = byTime > this.lastId ? byTime : this.lastId + 1n;
+    const written = { ...message, id: this.lastId.toString() };
+    this.messages.push(written);
+    return written;
+  }
+
+  /** Something else of the bot, or of a person, in the channel. */
+  say(channelId: string, content: string, authorId = FAKE_BOT.id): FakeMessage {
+    const nothing = { nonce: null, attachments: [], allowedMentions: null };
+    return this.write({ channelId, content, author: { id: authorId }, ...nothing });
+  }
+
+  private takeFault(route: string): Fault | undefined {
+    const index = this.faults.findIndex((entry) => route.startsWith(entry.route));
+    return index < 0 ? undefined : this.faults.splice(index, 1)[0]?.fault;
+  }
+
+  private async answer(
+    route: string,
+    query: URLSearchParams,
+    req: import("node:http").IncomingMessage,
+  ): Promise<Answer | "cut"> {
+    if (req.headers.authorization !== `Bot ${FAKE_TOKEN}`) {
+      return { status: 401, body: { message: "401: Unauthorized", code: 0 } };
+    }
+    const fault = this.takeFault(route);
+    if (fault === "cut") return "cut";
+    if (fault && fault !== "publish_then_cut") return fault;
+    if (route.startsWith("POST ")) {
+      const answer = await this.create(route.split("/")[2] ?? "", req);
+      return fault ? "cut" : answer;
+    }
+    return this.read(route, query);
+  }
+
+  private read(route: string, query: URLSearchParams): Answer {
+    if (route === "GET /users/@me") return { status: 200, body: FAKE_BOT };
+    if (route === "GET /users/@me/guilds") return { status: 200, body: this.guilds };
+    const [, scope, id = "", what, messageId] = route.split("/");
+    if (scope === "guilds") {
+      if (!this.guilds.some((guild) => guild.id === id)) return missingAccess;
+      const everyone = { id, permissions: "0" };
+      const own = { id: BOT_ROLE, permissions: this.botPermissions.toString() };
+      const other = { id: "200000000000000009", permissions: PERMISSIONS.administrator.toString() };
+      const answers: Record<string, unknown> = {
+        channels: this.channels,
+        roles: [everyone, own, other],
+        members: { roles: [BOT_ROLE] },
+      };
+      return { status: 200, body: answers[what ?? ""] };
+    }
+    const inChannel = this.messages.filter(({ channelId }) => channelId === id);
+    if (messageId) {
+      const found = inChannel.find((message) => message.id === messageId);
+      return found ? { status: 200, body: found } : { status: 404, body: { code: 10008 } };
+    }
+    const after = BigInt(query.get("after") ?? 0);
+    const newer = inChannel.filter((message) => BigInt(message.id) > after);
+    return { status: 200, body: newer.slice(0, Number(query.get("limit"))).reverse() };
+  }
+
+  private async create(
+    channelId: string,
+    req: import("node:http").IncomingMessage,
+  ): Promise<Answer> {
+    const headers = { "content-type": String(req.headers["content-type"]) };
+    const form = await new Response(new Uint8Array(await buffer(req)), { headers }).formData();
+    const payload = JSON.parse(String(form.get("payload_json")));
+    const known = this.messages.find(({ nonce }) => nonce === payload.nonce);
+    if (known) return { status: 200, body: known };
+    const attachments = payload.attachments.map(
+      ({ id, ...attachment }: { id: number; filename: string }) => {
+        const file = form.get(`files[${id}]`) as File;
+        return { ...attachment, bytes: file.size, type: file.type };
+      },
+    );
+    const { content, nonce, allowed_mentions: allowedMentions } = payload;
+    const author = { id: FAKE_BOT.id };
+    const body = this.write({ channelId, content, nonce, attachments, allowedMentions, author });
+    return { status: 200, body };
+  }
+}

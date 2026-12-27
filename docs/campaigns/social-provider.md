@@ -126,17 +126,17 @@ One post is one piece of content on one channel. A delivery to three channels ma
 |---|---|
 | `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection` |
 | `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
-| `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`. `inDoubt` says an earlier call with this key may have published |
-| `findPost({ key, providerPostId? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell |
+| `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`, and its `bytes` for a provider whose files travel with the post (`filesTravelWithPost`). `inDoubt` says an earlier call with this key may have published |
+| `findPost({ key, providerPostId?, sent? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell. `sent` is what the last call said and when, for one that cannot search by key |
 | `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid. Only for a provider that has webhooks (`SocialWebhookReader`) |
 
-There can be several providers. `PUBLISHER_OF` in `social/index.ts` gives each network exactly one, so a post never goes out through two, and adding a provider is adding its networks there. Each is asked and cached on its own:
+There are two: Zernio for Instagram, LinkedIn and X, and [our own bot](./discord.md) for Discord. `PUBLISHER_OF` in `social/index.ts` gives each network exactly one, so a post never goes out through two, and adding a provider is adding its networks there. Each is asked and cached on its own:
 
 | A provider | Effect |
 |---|---|
 | Fails | Only its networks are missing from `GET /api/campaigns/channels`, which names them in `unavailable`. Nobody is told that one of its channels is gone |
 | Is not set up | It is not a failure while another one is. Publishing on its networks answers 503 naming the variable |
-| All fail, or none is set up | 503, with the reason of the first |
+| All fail, or none is set up | 503, with the reason of the first one that has its variables set or, if none has, of the first |
 
 Left out on purpose: scheduling, editing or deleting at the provider, statistics, comments. The connector is off without its variables and answers 503 naming the missing one. Each call has a 15 s timeout, and 5 minutes to send a file. Its tests use a local fake.
 
@@ -165,7 +165,7 @@ scheduled ──► publishing ──► accepted ──► published
 
 | Code | When | What happens |
 |---|---|---|
-| `provider_not_configured` | A variable is missing, refused, or belongs to another environment | 503. The post stays `scheduled` |
+| `provider_not_configured` | A variable is missing, refused, or belongs to another environment, or the edition has no Discord server | 503. The post stays `scheduled` |
 | `channel_disconnected` | Token revoked, account removed | `failed`. Someone reconnects |
 | `content_rejected` | Format, length, policy, duplicated content | `failed`, with the provider's reason |
 | `payment_required` | No balance (X) | `failed` |
@@ -206,6 +206,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 `apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), which provider publishes on each network (`index.ts`), Zernio behind the interface (`zernio.ts`) and `GET /api/campaigns/channels`. The schedule, the worker and the webhook are in [Publication](./social-posts.md#publication). Decisions that are not in the contract:
 
 - **Step 2 of the reconciliation has less time.** It repeats the call only within 15 minutes of the post's time, not 23 hours, and after every check passes again.
+- **The files are read before the attempt is marked as sent**, for a provider whose files travel with the post. Reading them has 30 s, and storage that fails or stalls leaves a post that did not go out, which is tried again. The lease of the call, 180 s, is longer than Discord's slowest one, so no other worker sends the post meanwhile.
 - **Webhook events are not saved.** An event only makes the next look come sooner, so its id is kept in Valkey for 15 minutes, longer than its signature is valid. If Valkey is down, a copy costs one more read.
 - **A person who publishes again accepts the risk by name.** With `held_by_provider` the post is still at Zernio.
 

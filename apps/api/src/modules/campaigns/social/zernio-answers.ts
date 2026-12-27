@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ProviderAnswer } from "./http.js";
 import {
   type ConfigurationProblem,
+  cleanReason,
   type SocialErrorCode,
   type SocialFailureCode,
   type SocialPost,
@@ -55,14 +56,16 @@ export const zernioAnswers = {
   completedUpload: z.object({ url: z.url(), status: z.literal("completed") }),
 };
 
-export const ZERNIO_PLATFORMS: Record<CampaignNetwork, string> = {
+export type ZernioNetwork = Exclude<CampaignNetwork, "discord">;
+
+export const ZERNIO_PLATFORMS: Record<ZernioNetwork, string> = {
   instagram: "instagram",
   linkedin: "linkedin",
   x: "twitter",
 };
 
-export function networkOf(platform: string): CampaignNetwork | undefined {
-  const networks = Object.keys(ZERNIO_PLATFORMS) as CampaignNetwork[];
+export function networkOf(platform: string): ZernioNetwork | undefined {
+  const networks = Object.keys(ZERNIO_PLATFORMS) as ZernioNetwork[];
   return networks.find((network) => ZERNIO_PLATFORMS[network] === platform);
 }
 
@@ -85,13 +88,6 @@ export function toChannel(found: ZernioAccount): CampaignChannel | null {
     name: found.displayName?.trim() || found.username,
     status: isConnected(found) ? "connected" : "needs_reconnection",
   };
-}
-
-const REASON_LENGTH = 500;
-
-export function cleanReason(message: string): string | null {
-  const text = message.replace(/\p{Cc}+/gu, " ").trim();
-  return text === "" ? null : text.slice(0, REASON_LENGTH);
 }
 
 /**

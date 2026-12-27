@@ -1,0 +1,46 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { requireCapability } from "../../lib/capabilities.js";
+import { idempotencyGuard } from "../../lib/idempotency.js";
+import { routeAccessOption } from "../../lib/route-policy.js";
+import { actorOf } from "./route-access.js";
+import { chooseDiscordServer, getDiscordServer } from "./social/discord-server.js";
+
+const access = { kind: "capability", capability: CAPABILITIES.EVENT_MANAGE } as const;
+
+const discordServerBody = z.object({ serverId: z.string().max(20).nullable() }).strict();
+
+export function registerDiscordRoutes(app: FastifyInstance): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/campaigns/discord",
+    {
+      ...routeAccessOption(access),
+      preHandler: requireCapability(CAPABILITIES.EVENT_MANAGE),
+      schema: {
+        summary: "Read the Discord server of the edition",
+        description:
+          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
+      },
+    },
+    async () => getDiscordServer(),
+  );
+
+  r.put(
+    "/api/campaigns/discord",
+    {
+      ...routeAccessOption({ ...access, edition: "current" }),
+      preHandler: [requireCapability(CAPABILITIES.EVENT_MANAGE), idempotencyGuard],
+      schema: {
+        body: discordServerBody,
+        summary: "Choose the Discord server of the edition",
+        description:
+          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. Audited (H53, #1420).",
+      },
+    },
+    async (req) => chooseDiscordServer(actorOf(req), req.body.serverId),
+  );
+}

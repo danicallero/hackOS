@@ -197,8 +197,8 @@ export interface PublicationClaim {
   isDoubtTold: boolean;
 }
 
-/** Longer than asking for the channels, checking the account and one call, 15 s each. */
-export const LEASE_SECONDS = 120;
+/** Longer than the slowest call: Discord's, with 30 s of checks and 80 s to send the files. */
+export const LEASE_SECONDS = 180;
 
 export async function claimNextPublication(): Promise<PublicationClaim | null> {
   return recording(async (client) => {

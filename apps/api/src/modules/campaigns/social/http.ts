@@ -1,4 +1,4 @@
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 
 const MAX_ANSWER_BYTES = 1024 * 1024;
 
@@ -12,7 +12,7 @@ export interface ProviderRequest {
   method: "GET" | "POST" | "PUT";
   url: string;
   headers: Record<string, string>;
-  body?: string | Readable;
+  body?: string | Readable | FormData;
   timeoutMs: number;
   /** Taken out of the answer, in case the other end repeats it in an error. */
   secret?: string;
@@ -92,7 +92,7 @@ export async function askProvider(request: ProviderRequest): Promise<ProviderAns
       body: request.body as BodyInit | undefined,
       redirect: "manual",
       signal: AbortSignal.timeout(request.timeoutMs),
-      ...(typeof request.body === "object" ? { duplex: "half" } : {}),
+      ...(request.body instanceof Readable ? { duplex: "half" } : {}),
     } as RequestInit);
   } catch (error) {
     throw connectionFailure(error);

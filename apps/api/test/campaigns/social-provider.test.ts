@@ -24,8 +24,9 @@ beforeEach(() => {
   return () => logged.mockRestore();
 });
 
-const POSTER = { type: "image/png", reference: "https://media.example/poster.png" } as const;
-const REEL = { type: "video/mp4", reference: "https://media.example/reel.mp4" } as const;
+const open = () => Promise.reject(new Error("Zernio takes the files before the post"));
+const POSTER = { type: "image/png", reference: "https://media.example/poster.png", open } as const;
+const REEL = { type: "video/mp4", reference: "https://media.example/reel.mp4", open } as const;
 
 const attempt = (overrides: Partial<PublishInput> = {}): PublishInput => ({
   key: randomUUID(),

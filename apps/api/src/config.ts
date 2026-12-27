@@ -19,6 +19,7 @@ const optionalText = z
   .optional()
   .transform((value) => value?.trim() || undefined);
 
+const DISCORD_API_URL = "https://discord.com/api/v10";
 const ZERNIO_API_URL = "https://api.zernio.com/v2";
 
 const DEV_AUTH_SECRET = "dev-only-secret-change-me";
@@ -475,6 +476,9 @@ const envSchema = z.object({
    * everything social answers 503 and nothing else changes. Each environment has its own profile,
    * named after the host of WEB_URL: a value copied from another environment is refused.
    */
+  DISCORD_BOT_TOKEN: optionalText,
+  /** Like `ZERNIO_API_URL`. */
+  DISCORD_API_URL: z.string().url().default(DISCORD_API_URL),
   ZERNIO_API_KEY: optionalText,
   ZERNIO_PROFILE_ID: optionalText,
   ZERNIO_WEBHOOK_SECRET: optionalText,
@@ -540,12 +544,13 @@ function apnsIssues(v: EnvValues): EnvIssue[] {
   return issues;
 }
 
-// The API key goes to this address (#1420).
+// The API key or the bot's token goes to these addresses (#1420).
 function socialIssues(v: EnvValues): EnvIssue[] {
-  if (v.NODE_ENV !== "production" || v.ZERNIO_API_URL === ZERNIO_API_URL) return [];
-  return [
-    { path: ["ZERNIO_API_URL"], message: "ZERNIO_API_URL cannot change in production (#1420)" },
-  ];
+  if (v.NODE_ENV !== "production") return [];
+  const official = { DISCORD_API_URL, ZERNIO_API_URL };
+  return Object.entries(official)
+    .filter(([name, url]) => v[name as keyof typeof official] !== url)
+    .map(([name]) => ({ path: [name], message: `${name} cannot change in production (#1420)` }));
 }
 
 const parsed = envSchema

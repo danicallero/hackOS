@@ -465,6 +465,9 @@
       "tv_mode_changed": "{actor} cambió lo que sale en las pantallas",
       "tv_blocks_changed": "{actor} cambió los bloques de la vista en directo de las pantallas"
     },
+    "discord_settings": {
+      "updated": "{actor} cambió el servidor de Discord"
+    },
     "translation": {
       "reviewed": "{actor} dio por buenas unas traducciones"
     },
@@ -1033,6 +1036,7 @@
     "projectGalleryAudience": "Quién ve la galería",
     "projectMaxTeamSize": "Personas por equipo",
     "projectGithubRequired": "GitHub obligatorio",
+    "discordServer": "Servidor de Discord",
     "presenceAutoEntryAt": "Entrada automática",
     "presenceCertaintyWindowMinutes": "Tiempo que se da por presente",
     "judgingStartsAt": "Empiezan las evaluaciones",

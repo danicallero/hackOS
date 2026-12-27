@@ -50,7 +50,7 @@ export async function assertCanPublish({ id: campaignId, deliveryId }: DeliveryP
       WHERE d.event_key = current_edition() AND d.campaign_id = $1 AND d.id = $2`,
     [campaignId, deliveryId],
   );
-  if (rows[0]) assertCanPublishOn(rows[0].network);
+  if (rows[0]) await assertCanPublishOn(rows[0].network);
 }
 
 async function channelUsedIn(

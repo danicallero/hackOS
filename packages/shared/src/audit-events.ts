@@ -370,6 +370,7 @@ export const AUDIT_EVENTS = {
     area: "event",
     actions: ["activated", "adopted", "closed", "created", "reopened", "updated"],
   },
+  discord_settings: { area: "event", actions: ["updated"] },
   event_config: {
     area: "event",
     actions: [

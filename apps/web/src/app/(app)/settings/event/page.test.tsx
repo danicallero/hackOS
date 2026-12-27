@@ -90,6 +90,7 @@ describe("EventSettingsPage", () => {
       "/settings/event?tab=event",
       "/settings/event?tab=dates",
       "/settings/event?tab=notifications",
+      "/settings/event?tab=discord",
       "/settings/event?tab=editions",
       "/settings/event?tab=onboarding",
       "/settings/event?tab=wallet",
