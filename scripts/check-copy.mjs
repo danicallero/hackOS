@@ -335,7 +335,7 @@ for (const ns of ["common", "web", "mobile"]) {
     }
   }
 }
-const BUILT_KEYS = /^(kind|type)[A-Z]|^apiError_/;
+const BUILT_KEYS = /^(kind|type)[A-Z]|^apiError_|^campaign[A-Za-z]+_/;
 for (const [ns, roots] of Object.entries(KEY_READERS)) {
   const words = new Set();
   for (const root of roots) {

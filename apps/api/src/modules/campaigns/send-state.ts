@@ -1,4 +1,5 @@
 import type {
+  CampaignDelivery,
   CampaignSend,
   CampaignSendLeftOutReason,
   CampaignSendStatus,
@@ -21,15 +22,26 @@ const STATUS_SQL = `CASE WHEN s.stopped_at IS NOT NULL THEN 'stopped'
                   WHERE r.send_id = s.id AND r.status IN ('waiting', 'sending')) THEN 'sending'
     ELSE 'finished' END AS status`;
 
-export async function readSendStatus(
+/** Of the ones that were sent, by the id of the delivery. */
+export async function readSendStatuses(
   db: Queryable,
-  deliveryId: number,
-): Promise<Pick<CampaignSend, "status" | "startedAt"> | null> {
-  const { rows } = await db.query<{ status: CampaignSendStatus; created_at: Date }>(
-    `SELECT ${STATUS_SQL}, s.created_at FROM campaign_sends s WHERE s.delivery_id = $1`,
-    [deliveryId],
+  deliveryIds: readonly number[],
+): Promise<Map<number, CampaignDelivery["send"]>> {
+  const { rows } = await db.query<{
+    delivery_id: number;
+    status: CampaignSendStatus;
+    created_at: Date;
+  }>(
+    `SELECT s.delivery_id, ${STATUS_SQL}, s.created_at
+       FROM campaign_sends s WHERE s.delivery_id = ANY($1::int[])`,
+    [deliveryIds],
   );
-  return rows[0] ? { status: rows[0].status, startedAt: rows[0].created_at.toISOString() } : null;
+  return new Map(
+    rows.map(({ delivery_id, status, created_at }) => [
+      delivery_id,
+      { status, startedAt: created_at.toISOString() },
+    ]),
+  );
 }
 
 interface SendRow extends AuthorRow {

@@ -58,11 +58,12 @@ export async function readItems(
       WHERE i.delivery_id = $1 ORDER BY i.position`,
     [id],
   );
-  const assets = await findAssets(
+  const files = await findAssets(
     db,
     campaignId,
     rows.map((row) => row.asset_id),
   );
+  const assets = new Map(files.map(({ asset }) => [asset.id, asset]));
   return rows.flatMap((row) => {
     const asset = assets.get(row.asset_id);
     return asset ? [{ asset, source: sourceOf(row) }] : [];

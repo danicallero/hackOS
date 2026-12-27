@@ -719,6 +719,8 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/applications/:id` | `/applications` |
 | `/audit/:id` | `/audit` |
 | `/campaigns/:id` | `/campaigns` |
+| `/campaigns/:id/deliveries/:deliveryId` | `/campaigns/:id` |
+| `/campaigns/:id/pieces/:pieceId` | `/campaigns/:id` |
 | `/challenges/:id` | `/sponsor-logistics?tab=challenges` |
 | `/enterprises/:id` | `/enterprises` (none on a representative's only company) |
 | `/gallery/:id` | `/gallery` |
