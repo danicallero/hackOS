@@ -194,8 +194,14 @@ check constraint requires for this category: `decided_at`, `decided_via`
 time the person gave consent. Each change is audited as
 `promotional_mail.allowed` or `promotional_mail.stopped` on the person's account
 ([audit trail](./audit-trail.md)); repeating a choice records nothing. The
-first-run prompt refuses the category. Signing up again with an address that
-already has an account changes nothing.
+first-run prompt refuses the category.
+
+The box of the sign-up form is not consent yet, because anyone can type an
+address: it stays in `users.promotional_mail_asked_at` until the address is
+verified, and only then becomes the choice, with that date and `sign_up`. Another
+sign-up with the same unverified address and an empty box takes it back; a box
+marked later never adds it. A choice made in the settings before verifying stands.
+
 Like other preferences, it belongs to the account and not to an edition.
 
 - **Who can get it now:** `promotionalMailRecipients(db, userIds)` in

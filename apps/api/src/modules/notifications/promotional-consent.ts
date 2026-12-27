@@ -1,5 +1,5 @@
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
-import { type Queryable, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
 
@@ -82,10 +82,30 @@ export async function choosePromotionalMail(
   await recordChoice(db, userId, enabled, "settings");
 }
 
-/** H1: only for an account that has just been created. A box left empty records nothing. */
-export async function allowPromotionalMailAtSignUp(userId: number): Promise<void> {
+/** H1: another sign-up with the address, without asking for promotional email. */
+export async function dropPromotionalMailOfSignUp(email: string): Promise<void> {
+  await pool.query(
+    `UPDATE users SET promotional_mail_asked_at = NULL
+      WHERE email = lower($1) AND NOT email_verified AND promotional_mail_asked_at IS NOT NULL`,
+    [email],
+  );
+}
+
+/**
+ * H1: whoever verifies the address owns it, so what the sign-up asked for becomes their consent. A
+ * choice made in the settings in between stands.
+ */
+export async function confirmPromotionalMailOfSignUp(userId: number): Promise<void> {
   await withTransaction(async (client) => {
-    if (await lockActiveUser(client, userId)) await recordChoice(client, userId, true, "sign_up");
+    if (!(await lockActiveUser(client, userId))) return;
+    const { rowCount } = await client.query(
+      `UPDATE users SET promotional_mail_asked_at = NULL
+        WHERE id = $1 AND email_verified AND promotional_mail_asked_at IS NOT NULL`,
+      [userId],
+    );
+    if (rowCount && (await currentChoice(client, userId)) === null) {
+      await recordChoice(client, userId, true, "sign_up");
+    }
   });
 }
 

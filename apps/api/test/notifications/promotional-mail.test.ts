@@ -1,6 +1,8 @@
 import "./env.js";
+import { createEmailVerificationToken } from "better-auth/api";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
+import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
 import { buildExportBundle } from "../../src/modules/exports/bundle.js";
 import {
@@ -421,13 +423,28 @@ describe("consent at sign-up (H1, H51)", () => {
     return (rows[0] as { id: number }).id;
   }
 
-  it("records it with its origin, and nothing leaves until the address is verified", async () => {
+  async function verify() {
+    const token = await createEmailVerificationToken(config.BETTER_AUTH_SECRET, email);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/verify-email/confirm",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        origin: new URL(config.WEB_URL).origin,
+      },
+      payload: new URLSearchParams({ token, callback: "/verify-email?verified=1" }).toString(),
+    });
+    expect(res.statusCode).toBeLessThan(400);
+  }
+
+  it("becomes consent, with its origin, when the address is verified", async () => {
     const userId = await signUp(true);
+    expect(await storedChoice(userId)).toBeUndefined();
+    expect(await history(userId)).toEqual([]);
+    await verify();
     const choice = await storedChoice(userId);
     expect(choice).toMatchObject({ enabled: true, decided_via: "sign_up" });
     expect(choice.consented_at).toEqual(choice.decided_at);
-    expect(await canGetMail(userId)).toBe(false);
-    await pool.query(`UPDATE users SET email_verified = true WHERE id = $1`, [userId]);
     expect(await canGetMail(userId)).toBe(true);
     expect(await history(userId)).toEqual([
       expect.objectContaining({
@@ -439,21 +456,55 @@ describe("consent at sign-up (H1, H51)", () => {
   });
 
   it.each([undefined, false, "true", 1])("takes %j as no answer", async (answer) => {
-    expect(await storedChoice(await signUp(answer))).toBeUndefined();
+    const userId = await signUp(answer);
+    await verify();
+    expect(await storedChoice(userId)).toBeUndefined();
   });
 
-  it("does not change the choice of an account that already has the address", async () => {
-    const userId = await signUp(false);
-    await signUp(true);
+  it.each([
+    ["marked and then empty", true, false],
+    ["empty and then marked", false, true],
+  ])("is not consent when the address signs up twice, %s", async (_case, first, second) => {
+    const userId = await signUp(first);
+    await signUp(second);
+    await verify();
     expect(await storedChoice(userId)).toBeUndefined();
+  });
+
+  it("does not change the choice of someone who verified the address", async () => {
+    const userId = await signUp(true);
+    await verify();
+    const allowed = await storedChoice(userId);
+    await signUp(false);
+    expect(await storedChoice(userId)).toEqual(allowed);
+  });
+
+  it("keeps what the person chose in the settings before verifying", async () => {
+    const userId = await signUp(true);
     await choose(userId, false);
     const refused = await storedChoice(userId);
-    await signUp(true);
+    await verify();
     expect(await storedChoice(userId)).toEqual(refused);
+  });
+
+  it("creates the account and verifies the address even if the consent cannot be saved", async () => {
+    const userId = await signUp(true);
+    await pool.query(
+      "ALTER TABLE notification_preferences ADD CONSTRAINT broken CHECK (category <> 'promotional') NOT VALID",
+    );
+    try {
+      await verify();
+    } finally {
+      await pool.query("ALTER TABLE notification_preferences DROP CONSTRAINT broken");
+    }
+    const { rows } = await pool.query("SELECT email_verified FROM users WHERE id = $1", [userId]);
+    expect(rows).toEqual([{ email_verified: true }]);
+    expect(await canGetMail(userId)).toBe(false);
   });
 
   it("lets the undo of a link restore it", async () => {
     const userId = await signUp(true);
+    await verify();
     const token = signUnsubscribeToken(userId);
     await fromLink("", token);
     expect((await storedChoice(userId)).enabled).toBe(false);
