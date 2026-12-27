@@ -39,6 +39,7 @@ work with `registerWorker(name, processor)` at import time (`lib/queues.ts`).
 | account | H1-H10 | [identity](./api/identity.md#identity-h1h10) |
 | account-removal | H54 | [account deletion](./account-deletion.md) |
 | applications | H11-H15, H27 | [applications](./api/applications.md) |
+| campaigns | #1420, H53 | [campaigns](./campaigns.md) |
 | certificates | #1083 | [reporting](./api/reporting.md#certificates-1083) |
 | challenges | H44, H74 | [sponsors](./api/sponsors.md#challenges-h44-h74) |
 | diary | #935 | [identity](./api/identity.md#diary-935) |
