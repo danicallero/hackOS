@@ -211,7 +211,7 @@ export async function setAssetStatus(
       entityType: "campaign_asset",
       entityId: params.assetId,
       action: status === "archived" ? "archived" : "restored",
-      before: { status: before.status },
+      before: { campaignId: params.id, status: before.status },
       after: { status },
     });
     return (await findAsset(client, params)).asset;

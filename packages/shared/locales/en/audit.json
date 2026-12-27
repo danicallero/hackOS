@@ -565,15 +565,15 @@
       "restored": "{actor} restored the piece {thing}"
     },
     "campaign_asset": {
-      "uploaded": "{actor} uploaded a file to a campaign",
-      "generated": "{actor} generated a file of a campaign",
-      "archived": "{actor} archived a file of a campaign",
-      "restored": "{actor} restored a file of a campaign",
-      "deleted": "{actor} deleted a file of a campaign"
+      "uploaded": "{actor} uploaded a file to the campaign {thing}",
+      "generated": "{actor} generated a file of the campaign {thing}",
+      "archived": "{actor} archived a file of the campaign {thing}",
+      "restored": "{actor} restored a file of the campaign {thing}",
+      "deleted": "{actor} deleted a file of the campaign {thing}"
     },
     "campaign_render": {
-      "requested": "{actor} asked for a file of a piece",
-      "canceled": "{actor} canceled a file of a piece"
+      "requested": "{actor} asked for a file of the piece {thing}",
+      "canceled": "{actor} canceled a file of the piece {thing}"
     }
   },
   "self": {

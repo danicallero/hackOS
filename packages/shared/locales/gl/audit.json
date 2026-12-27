@@ -565,15 +565,15 @@
       "restored": "{actor} restaurou a peza {thing}"
     },
     "campaign_asset": {
-      "uploaded": "{actor} subiu un ficheiro a unha campaña",
-      "generated": "{actor} xerou un ficheiro dunha campaña",
-      "archived": "{actor} arquivou un ficheiro dunha campaña",
-      "restored": "{actor} restaurou un ficheiro dunha campaña",
-      "deleted": "{actor} eliminou un ficheiro dunha campaña"
+      "uploaded": "{actor} subiu un ficheiro á campaña {thing}",
+      "generated": "{actor} xerou un ficheiro da campaña {thing}",
+      "archived": "{actor} arquivou un ficheiro da campaña {thing}",
+      "restored": "{actor} restaurou un ficheiro da campaña {thing}",
+      "deleted": "{actor} eliminou un ficheiro da campaña {thing}"
     },
     "campaign_render": {
-      "requested": "{actor} pediu un ficheiro dunha peza",
-      "canceled": "{actor} cancelou un ficheiro dunha peza"
+      "requested": "{actor} pediu un ficheiro da peza {thing}",
+      "canceled": "{actor} cancelou un ficheiro da peza {thing}"
     }
   },
   "self": {

@@ -565,15 +565,15 @@
       "restored": "{actor} restauró la pieza {thing}"
     },
     "campaign_asset": {
-      "uploaded": "{actor} subió un archivo a una campaña",
-      "generated": "{actor} generó un archivo de una campaña",
-      "archived": "{actor} archivó un archivo de una campaña",
-      "restored": "{actor} restauró un archivo de una campaña",
-      "deleted": "{actor} eliminó un archivo de una campaña"
+      "uploaded": "{actor} subió un archivo a la campaña {thing}",
+      "generated": "{actor} generó un archivo de la campaña {thing}",
+      "archived": "{actor} archivó un archivo de la campaña {thing}",
+      "restored": "{actor} restauró un archivo de la campaña {thing}",
+      "deleted": "{actor} eliminó un archivo de la campaña {thing}"
     },
     "campaign_render": {
-      "requested": "{actor} pidió un archivo de una pieza",
-      "canceled": "{actor} canceló un archivo de una pieza"
+      "requested": "{actor} pidió un archivo de la pieza {thing}",
+      "canceled": "{actor} canceló un archivo de la pieza {thing}"
     }
   },
   "self": {
