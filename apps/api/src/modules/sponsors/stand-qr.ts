@@ -105,8 +105,8 @@ export function standQrFilename(companyName: string, code: string): string {
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-|-$/g, "")
     .slice(0, 60)
-    .replace(/-+$/g, "");
+    .replace(/-$/, "");
   return `${slug || "stand"}-${code}.svg`;
 }

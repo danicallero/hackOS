@@ -587,7 +587,7 @@ function metricKey(name: string, labels: Record<string, string>): string {
 
 function parseMetricLabels(raw: string): Record<string, string> {
   const labels: Record<string, string> = {};
-  const expression = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"])*)"/g;
+  const expression = /(?<![a-zA-Z0-9_])([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"\\])*)"/g;
   for (const match of raw.matchAll(expression)) {
     const key = match[1];
     const value = match[2];

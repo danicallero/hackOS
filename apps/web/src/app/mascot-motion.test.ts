@@ -18,12 +18,12 @@ const numbers = (text: string) => (text.match(/-?[\d.]+/g) ?? []).map(Number);
 
 function poseOf(body: string): MotionPose {
   const pose = { ...STILL };
-  for (const [, property, value] of body.matchAll(/([\w-]+):\s*([^;]+);/g)) {
+  for (const [, property, value] of body.matchAll(/(?<![\w-])([\w-]+):\s*([^\s:;][^:;]*);/g)) {
     if (property === "opacity") pose.opacity = Number(value);
     if (property === "rotate") pose.rotate = numbers(value)[0];
     if (property === "translate") [pose.x, pose.y = 0] = numbers(value);
     if (property !== "transform") continue;
-    for (const [, name, args] of value.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    for (const [, name, args] of value.matchAll(/\b(\w+)\(([^()]*)\)/g)) {
       const [a, b] = numbers(args);
       if (name === "translate") Object.assign(pose, { x: a, y: b });
       else if (name === "translateX") pose.x = a;
@@ -39,7 +39,7 @@ function keyframes(name: string) {
   const opening = `@keyframes ${name} {`;
   const start = css.indexOf(opening) + opening.length;
   const body = css.slice(start, css.indexOf("\n}", start));
-  return [...body.matchAll(/([\d.%,\s]+)\{([^}]*)\}/g)]
+  return [...body.matchAll(/(?<![\d.%,\s])([\d.%,\s]+)\{([^{}]*)\}/g)]
     .flatMap(([, stops, pose]) => numbers(stops).map((at) => [at, poseOf(pose)] as const))
     .sort(([a], [b]) => a - b);
 }
@@ -47,10 +47,10 @@ function keyframes(name: string) {
 /** What the cascade leaves on an element with these classes. */
 function declared(classes: string[]) {
   const found: Record<string, string> = {};
-  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const [, selectors, body] of css.matchAll(/(?<![^{}])([^{}]+)\{([^{}]*)\}/g)) {
     if (!selectors.split(",").some((one) => classes.some((name) => one.trim() === `.${name}`)))
       continue;
-    for (const [, property, value] of body.matchAll(/([\w-]+):\s*([^;]+);/g)) {
+    for (const [, property, value] of body.matchAll(/(?<![\w-])([\w-]+):\s*([^\s:;][^:;]*);/g)) {
       if (property === "animation") {
         delete found["animation-name"];
         delete found["animation-delay"];
@@ -151,7 +151,9 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
     const classes = part.split(" ");
     const motion = MASCOT_MOTION[classes.at(-1) as string] as PartMotion;
     const style = declared(classes);
-    const animations = style.animation.split(/,(?![^(]*\))/).map((one) => one.trim());
+    const animations = (style.animation.match(/(?:[^,()]|\([^()]*\))+/g) ?? []).map((one) =>
+      one.trim(),
+    );
     expect(motion.tracks).toHaveLength(animations.length);
     animations.forEach((animation, track) => {
       const [name, ...rest] = animation.split(" ");
@@ -159,8 +161,8 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
         motion.tracks[track].map(([at, pose]) => [at, { ...STILL, ...pose }]),
         name,
       ).toEqual(keyframes(style["animation-name"] ?? name));
-      const [duration, delay = 0] = [...animation.matchAll(/(-?[\d.]+)s\b/g)].map(([, s]) =>
-        Math.round(Number(s) * 1000),
+      const [duration, delay = 0] = [...animation.matchAll(/(?<![\d.])(-?[\d.]+)s\b/g)].map(
+        ([, s]) => Math.round(Number(s) * 1000),
       );
       const extra = style["animation-delay"];
       expect(motion.duration).toBe(duration);

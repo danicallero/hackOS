@@ -22,12 +22,12 @@ const places = new Map(
 
 /** The three ways a page declares its way back with a literal address. */
 const BACK =
-  /(?:<BackLink|\bback(?:=\{| = )\{)\s*href(?:=|: )"([^"]+)",?\s+label(?:=\{|: )\s*t\(\s*([^;]*?)\s*,?\s*\)\s*[,}]/g;
+  /(?:<BackLink|\bback(?:=\{| = )\{)\s*href(?:=|: )"([^"]+)",?\s+label(?:=\{|: )\s*t\(([^;]*?)\)\s*[,}]/g;
 const backs = sources(root).flatMap((path) =>
   [...readFileSync(path, "utf8").matchAll(BACK)].map(([, href, name]) => ({
     file: path.slice(root.length + 1),
     href,
-    name,
+    name: name.trim().replace(/,$/, ""),
   })),
 );
 

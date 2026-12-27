@@ -9,7 +9,7 @@ const sources = globSync("*/ios/**/*.swift", { cwd: MODULES }).map((file) => ({
 
 describe("labels drawn by our own iOS modules (H55, #1930)", () => {
   const labels = sources.flatMap(({ file, source }) =>
-    [...source.matchAll(/(\w+)\s*(?::\s*UILabel)?\s*=\s*UILabel\(/g)].map(([, name]) => ({
+    [...source.matchAll(/\b(\w+)\s*(?::\s*UILabel\s*)?=\s*UILabel\(/g)].map(([, name]) => ({
       file,
       name,
       source,

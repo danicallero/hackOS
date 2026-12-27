@@ -67,7 +67,7 @@ export function sourceUrl(manifest) {
       .replace(/^ssh:\/\/git@/, "https://")
       .replace(/^git@([^:]+):/, "https://$1/")
       .replace(/\.git$/, "")
-      .replace(/#.*$/, "");
+      .split("#", 1)[0];
     if (url.startsWith("https://")) {
       // Monorepo packages point at their own folder.
       const directory = repository.directory?.replace(/^\/+|(?<!\/)\/+$/g, "");
@@ -77,7 +77,7 @@ export function sourceUrl(manifest) {
     }
   }
   return typeof manifest.homepage === "string" && manifest.homepage.startsWith("https://")
-    ? manifest.homepage.replace(/#.*$/, "")
+    ? manifest.homepage.split("#", 1)[0]
     : null;
 }
 

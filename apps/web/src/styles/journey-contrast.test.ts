@@ -10,7 +10,9 @@ const theme = read("theme.css");
 const journey = read("journey.css");
 
 const declarations = (css: string, block: RegExp): [string, string][] =>
-  [...(css.match(block)?.[1] ?? "").matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]);
+  [...(css.match(block)?.[1] ?? "").matchAll(/(?<![\w-])(--[\w-]+):\s*([^\s:;][^:;]*);/g)].map(
+    (m) => [m[1], m[2]],
+  );
 
 const stage = declarations(journey, /\n\.journey \{([\s\S]*?)\n\}/);
 const light = [...declarations(theme, /:root,\s*\.light,\s*\.dark\s*\{([\s\S]*?)\n\}/), ...stage];
