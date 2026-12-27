@@ -94,75 +94,17 @@
   --font-mono: var(--brand-mono);
 
   --default-transition-duration: var(--motion-instant);
-  --default-transition-timing-function: var(--ease-out);
+  --default-transition-timing-function: var(--ease-fade);
 
-  --animate-accordion-down: accordion-down var(--motion-base) var(--ease-out);
-  --animate-accordion-up: accordion-up var(--motion-fast) var(--ease-in);
-  --animate-tab-panel-in: tab-panel-in var(--motion-base) var(--ease-out);
-  --animate-fold-open: fold-open var(--motion-base) var(--ease-out);
-  --animate-fold-close: fold-close var(--motion-fast) var(--ease-in);
-  --animate-pop: pop var(--motion-slow) var(--ease-out);
-  --animate-number-change: number-change var(--motion-slow) var(--ease-out);
-  --animate-progress-indeterminate: progress-indeterminate 1.4s var(--ease-out) infinite;
+  --animate-pop: pop var(--motion-slow) var(--ease-move);
+  --animate-number-change: number-change var(--motion-slow) var(--ease-move);
+  --animate-progress-indeterminate: progress-indeterminate 1.4s var(--ease-move) infinite;
   @keyframes progress-indeterminate {
     from {
       transform: translateX(-100%);
     }
     to {
       transform: translateX(300%);
-    }
-  }
-  @keyframes tab-panel-in {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--radix-accordion-content-height);
-    }
-  }
-  @keyframes accordion-up {
-    from {
-      height: var(--radix-accordion-content-height);
-    }
-    to {
-      height: 0;
-    }
-  }
-  /* Clipped only while it moves, so a focus ring inside is whole at rest. */
-  @keyframes fold-open {
-    from {
-      height: 0;
-      padding-block: 0;
-      overflow: hidden;
-      opacity: 0;
-    }
-    to {
-      height: var(--radix-collapsible-content-height);
-      overflow: hidden;
-      opacity: 1;
-    }
-  }
-  @keyframes fold-close {
-    from {
-      height: var(--radix-collapsible-content-height);
-      overflow: hidden;
-      opacity: 1;
-    }
-    to {
-      height: 0;
-      padding-block: 0;
-      overflow: hidden;
-      opacity: 0;
     }
   }
   @keyframes pop {
@@ -650,8 +592,8 @@ html[data-locale-ready="false"] body {
   pointer-events: auto;
   opacity: 1;
   transition:
-    opacity var(--motion-instant) var(--ease-out),
-    background-color var(--motion-instant) var(--ease-out);
+    opacity var(--motion-instant) var(--ease-fade),
+    background-color var(--motion-instant) var(--ease-fade);
 }
 
 [data-sileo-viewport][data-position^="bottom"] [data-sileo-toast] [data-hackos-toast-close] {
@@ -670,10 +612,15 @@ html[data-locale-ready="false"] body {
   background: var(--accent);
 }
 
-/* docs/ui-standard.md §5 */
-:is([data-slot="sheet-content"], [data-slot="dialog-content"])[data-state="open"] {
-  --tw-duration: var(--motion-slow);
-  --tw-ease: var(--ease-out);
+/*
+ * docs/ui-standard.md §5: what opens and closes is a transition both ways, so closing it halfway
+ * continues from where it is. Radix unmounts at once unless an animation is running, hence
+ * `leaving`, which moves nothing.
+ */
+@keyframes leaving {
+  to {
+    --leaving: 1;
+  }
 }
 
 :is(
@@ -682,33 +629,144 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
   [data-slot="combobox-content"],
-  [data-slot="sheet-overlay"],
-  [data-slot="dialog-overlay"]
-)[data-state="open"] {
-  --tw-duration: var(--motion-base);
-  --tw-ease: var(--ease-out);
-}
+  [data-slot="tooltip-content"]
+) {
+  /* There at once, because it was asked for. An even fade, or most of it is gone before it is seen. */
+  --enter: 0s;
+  --solid: 0s;
+  --away-opacity: 1;
+  --exit: var(--motion-base);
+  --fade: linear;
 
-/* Radix never gives a tooltip the state "open". */
-[data-slot="tooltip-content"][data-state="delayed-open"] {
-  --tw-duration: var(--motion-fast);
-  --tw-ease: var(--ease-out);
+  &[data-state="closed"] {
+    --away-opacity: 0;
+  }
 }
 
 :is(
-  [data-slot="sheet-content"],
   [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-overlay"]
+) {
+  --enter: var(--motion-slow);
+  --exit: var(--motion-fast);
+}
+
+:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  --away-scale: 0.96;
+  --leave-scale: 0.98;
+}
+
+[data-slot$="-overlay"] {
+  --solid: var(--enter);
+}
+
+:is([data-slot="sheet-content"], [data-slot="sheet-overlay"]) {
+  --enter: var(--motion-travel);
+  --exit: var(--motion-slow);
+}
+
+[data-slot="sheet-content"] {
+  --away-opacity: 1;
+  --away-x: calc(100% + 1rem);
+}
+
+[data-slot="sheet-content"][data-side="left"] {
+  --away-x: calc(-100% - 1rem);
+}
+
+:is(
   [data-slot="popover-content"],
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
   [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
-  [data-slot="sheet-overlay"],
-  [data-slot="dialog-overlay"]
-)[data-state="closed"] {
-  --tw-duration: var(--motion-fast);
-  --tw-ease: var(--ease-in);
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="sheet-overlay"]
+):not([data-instant], [data-state="instant-open"]) {
+  /* Solid long before it settles, so the page never shows through what is being read. */
+  transition:
+    opacity var(--solid, var(--motion-instant)) var(--fade, var(--ease-fade)),
+    scale var(--enter) var(--ease-move),
+    translate var(--enter) var(--ease-move),
+    left var(--motion-slow) var(--ease-move),
+    right var(--motion-slow) var(--ease-move);
+
+  &[data-state="closed"] {
+    opacity: var(--away-opacity, 0);
+    scale: var(--leave-scale, 1);
+    translate: var(--away-x, 0);
+    transition-duration: var(--exit);
+    animation: leaving var(--exit);
+    /* Radix writes `auto` inline, and a scrim on its way out would swallow the next click. */
+    pointer-events: none !important;
+  }
+
+  @starting-style {
+    opacity: var(--away-opacity, 0);
+    scale: var(--away-scale, 1);
+    translate: var(--away-x, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"]
+  )[data-slot][data-state] {
+    --away-opacity: 0;
+    --away-scale: 1;
+    --leave-scale: 1;
+    --away-x: 0;
+    transition-property: opacity;
+  }
+}
+
+:is([data-slot="collapsible-content"], [data-slot="accordion-content"])[data-state="closed"] {
+  animation: leaving var(--motion-base);
+}
+
+/* Clipped only while it moves, so a focus ring inside is whole at rest. */
+[data-fold] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-base) var(--ease-move),
+    opacity var(--motion-base) var(--ease-fade);
+}
+
+[data-fold-body] {
+  min-height: 0;
+  transition: overflow 0s var(--motion-base) allow-discrete;
+}
+
+[data-state="closed"] > [data-fold] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+
+  > [data-fold-body] {
+    overflow: hidden;
+    transition-delay: 0s;
+  }
+}
+
+@starting-style {
+  [data-unfolding] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  [data-unfolding] > [data-fold-body] {
+    overflow: hidden;
+  }
 }
 
 /*
@@ -716,7 +774,7 @@ html[data-locale-ready="false"] body {
  * as its containing block.
  */
 [data-enter] {
-  animation: content-enter var(--motion-base) var(--ease-out) backwards;
+  animation: content-enter var(--motion-slow) var(--ease-move) backwards;
 }
 
 @keyframes content-enter {
@@ -742,7 +800,7 @@ html[data-locale-ready="false"] body {
 /* H39 */
 @media (prefers-reduced-motion: no-preference) {
   [data-radix-popper-content-wrapper]:has(> [data-judging-tour][data-gliding]) {
-    transition: transform var(--motion-slow) var(--ease-out);
+    transition: transform var(--motion-slow) var(--ease-move);
   }
 }
 
@@ -821,6 +879,10 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
 /* Unlayered so it beats utilities. */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --sort-transition: none;
+  }
+
   *,
   ::before,
   ::after {
@@ -835,10 +897,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   [class*="animate-out"],
   [class*="animate-pulse"],
   [class*="animate-spin"] {
-    animation: none;
-  }
-
-  [data-slot="tabs-content"] {
     animation: none;
   }
 
@@ -857,7 +915,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-shimmer {
-    animation: skeleton-breathe 1.6s var(--ease-out) infinite;
+    animation: skeleton-breathe 1.6s var(--ease-fade) infinite;
   }
 }
 
@@ -870,7 +928,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 /* Hidden for 300 ms so a fast navigation never flashes a skeleton. */
 .loading-delayed {
   opacity: 0;
-  animation: loading-delayed-in var(--motion-fast) var(--ease-out) 300ms forwards;
+  animation: loading-delayed-in var(--motion-fast) var(--ease-fade) 300ms forwards;
 }
 
 @keyframes loading-delayed-in {
@@ -1451,10 +1509,10 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 @media (prefers-reduced-motion: no-preference) {
   .celebration-art {
-    animation: celebration-pop 500ms var(--ease-out);
+    animation: celebration-pop 500ms var(--ease-move);
   }
   .celebration-title {
-    animation: celebration-rise var(--motion-slow) var(--ease-out) 250ms backwards;
+    animation: celebration-rise var(--motion-slow) var(--ease-move) 250ms backwards;
   }
 }
 
@@ -1474,7 +1532,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     translate: 0 0;
     scale: 0.2;
     opacity: 0;
-    animation-timing-function: var(--ease-out);
+    animation-timing-function: var(--ease-move);
   }
   4% {
     opacity: 1;
@@ -1484,7 +1542,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     rotate: calc(var(--burst-turn) * 0.6);
     scale: 1;
     opacity: 1;
-    animation-timing-function: var(--ease-in);
+    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
   }
   100% {
     translate: calc(var(--burst-x) * 1.1) calc(var(--burst-y) + 45vh);
@@ -1497,7 +1555,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 .confetti-piece {
   animation-name: confetti-fall;
-  animation-timing-function: var(--ease-in);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
   animation-fill-mode: both;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1545,32 +1603,19 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 @keyframes tv-view-out {
   to {
     opacity: 0;
-    transform: translateX(-8%) scale(0.98);
-    filter: blur(6px);
+    transform: translateX(-4%);
   }
 }
 @keyframes tv-view-slide {
   from {
     opacity: 0;
-    transform: translateX(8%) scale(1.02);
-    filter: blur(6px);
+    transform: translateX(4%);
   }
   to {
     opacity: 1;
-    transform: translateX(0) scale(1);
-    filter: blur(0);
+    transform: translateX(0);
   }
 }
-.tv-stagger [data-stagger] {
-  animation: tv-row-in var(--tv-motion-enter) var(--tv-ease-out) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 250ms);
-}
-@media (prefers-reduced-motion: reduce) {
-  .tv-stagger [data-stagger] {
-    animation: none;
-  }
-}
-
 @keyframes tv-wash {
   0% {
     opacity: 0;

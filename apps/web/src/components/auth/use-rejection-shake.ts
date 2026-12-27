@@ -1,7 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect } from "react";
-import { canMove, motionMs, motionToken } from "@/lib/motion";
+import { canMove, motionMs } from "@/lib/motion";
 
 const SHAKE_PX = [0, -8, 7, -5, 3, 0];
 
@@ -15,7 +15,7 @@ export function useRejectionShake(
     if (!refusal || !card || !canMove(card)) return;
     card.animate(
       SHAKE_PX.map((x) => ({ transform: `translateX(${x}px)` })),
-      { duration: motionMs("--motion-slow"), easing: motionToken("--ease-move") },
+      { duration: motionMs("--motion-travel") },
     );
   }, [form, refusal]);
 }

@@ -43,7 +43,7 @@ export function ViewTransition({
           aria-hidden={layer.out || undefined}
           inert={layer.out}
           className={cn(
-            "tv-stagger flex flex-col",
+            "flex flex-col",
             layer.out
               ? "pointer-events-none absolute inset-0 motion-safe:animate-[tv-view-out_700ms_var(--tv-ease-in-out)_both]"
               : "min-h-0 flex-1 motion-safe:animate-[tv-view-slide_800ms_var(--tv-ease-out)_both]",

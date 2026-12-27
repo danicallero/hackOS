@@ -11,11 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableHead } from "@/components/ui/table";
+import { HoverHint } from "@/components/ui/tooltip";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventZoneHint } from "@/lib/event-time";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -335,9 +335,9 @@ export function ResizableHead({
 
   return (
     <TableHead className="relative overflow-hidden select-none">
-      <span className="block truncate pr-2" {...titleWhenCut(t(COLUMN_LABEL_KEYS[id]))}>
-        {children}
-      </span>
+      <HoverHint text={t(COLUMN_LABEL_KEYS[id])} whenCut>
+        <span className="block truncate pr-2">{children}</span>
+      </HoverHint>
       <PlainButton
         type="button"
         aria-label={t("resizeColumnAria")}

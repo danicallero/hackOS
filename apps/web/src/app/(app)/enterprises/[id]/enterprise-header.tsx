@@ -10,6 +10,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyRecordHeader } from "@/components/sponsors/company-record-header";
 import { IconButton } from "@/components/ui/icon-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { isScheduled, textForDisplay, visibilityTone } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
@@ -71,23 +72,24 @@ export function EnterpriseHeader({
         about={about}
         headingLevel={headingLevel}
         logo={
-          <PlainButton
-            type="button"
-            onClick={() => onEdit("logo")}
-            aria-label={`${t("uploadLogo")}: ${initials(enterprise.name)}`}
-            title={t("uploadLogo")}
-            className="button-interaction group relative block rounded-surface"
-          >
-            <CompanyMark
-              name={enterprise.name}
-              logoUrl={enterprise.logo_url}
-              logoNegativeUrl={enterprise.logo_negative_url}
-              size="large"
-            />
-            <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
-              <CameraIcon aria-hidden="true" className="size-3" />
-            </span>
-          </PlainButton>
+          <HoverHint text={t("uploadLogo")}>
+            <PlainButton
+              type="button"
+              onClick={() => onEdit("logo")}
+              aria-label={`${t("uploadLogo")}: ${initials(enterprise.name)}`}
+              className="button-interaction group relative block rounded-surface"
+            >
+              <CompanyMark
+                name={enterprise.name}
+                logoUrl={enterprise.logo_url}
+                logoNegativeUrl={enterprise.logo_negative_url}
+                size="large"
+              />
+              <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
+                <CameraIcon aria-hidden="true" className="size-3" />
+              </span>
+            </PlainButton>
+          </HoverHint>
         }
         state={canManage && state}
       />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AvatarStack } from "@/components/common/avatar-stack";
 import { WinnerBadge } from "@/components/common/winner-badge";
 import { surfaceVariants } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -44,9 +45,9 @@ export function GalleryProjectCard({
         "button-interaction flex min-w-0 flex-col gap-3 transition-colors hover:bg-row-hover focus-outline",
       )}
     >
-      <h2 title={project.name} className="truncate type-section-title">
-        {project.name}
-      </h2>
+      <HoverHint text={project.name}>
+        <h2 className="truncate type-section-title">{project.name}</h2>
+      </HoverHint>
       {illustrated && (
         <div className="flex aspect-video items-center justify-center overflow-hidden rounded-control bg-muted text-muted-foreground">
           {cover ? (

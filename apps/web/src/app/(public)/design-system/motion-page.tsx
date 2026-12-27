@@ -1,24 +1,37 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Surface } from "@/components/ui/surface";
-import { Switch } from "@/components/ui/switch";
+import { type ComponentType, useEffect, useState } from "react";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { DocSection, DoDont } from "./doc-kit";
+import { motionMs } from "@/lib/motion";
+import { DocSection } from "./doc-kit";
 import { Note, TokenExamples, TokenValue } from "./foundation-kit";
-import { HOW_TO_ANIMATE, WHEN_TO_ANIMATE } from "./motion-rules";
-import { DrawnMenu, DrawnMenuItem } from "./overlay-samples";
-import { SAMPLE_PEOPLE } from "./samples";
+import { CurveExamples } from "./motion-curves";
+import {
+  ChoiceTry,
+  DialogTry,
+  FoldTry,
+  HintTry,
+  MenuTry,
+  PanelTry,
+  PositionTry,
+  PressTry,
+  QueueTry,
+  RefusalTry,
+  SortTry,
+  StarTry,
+  SwitchTry,
+  WaitTry,
+} from "./motion-tries";
 
 export const DURATIONS = [
   "--motion-instant",
   "--motion-fast",
   "--motion-base",
   "--motion-slow",
+  "--motion-travel",
 ] as const;
-export const EASINGS = ["--ease-out", "--ease-in", "--ease-move"] as const;
+export const EASINGS = ["--ease-fade", "--ease-move"] as const;
 export const VENUE_MOTION = [
   "--tv-motion-enter",
   "--tv-motion-update",
@@ -27,190 +40,275 @@ export const VENUE_MOTION = [
   "--tv-ease-in-out",
 ] as const;
 
-type Token = (typeof DURATIONS)[number] | (typeof EASINGS)[number] | (typeof VENUE_MOTION)[number];
+type Duration = (typeof DURATIONS)[number];
+type Token = Duration | (typeof EASINGS)[number] | (typeof VENUE_MOTION)[number];
 
 const USES: Record<Token, MessageKey> = {
   "--motion-instant": "dsUseMotionInstant",
   "--motion-fast": "dsUseMotionFast",
   "--motion-base": "dsUseMotionBase",
   "--motion-slow": "dsUseMotionSlow",
-  "--ease-out": "dsUseEaseOut",
-  "--ease-in": "dsUseEaseIn",
+  "--motion-travel": "dsUseMotionTravel",
+  "--ease-fade": "dsUseEaseFade",
   "--ease-move": "dsUseEaseMove",
   "--tv-motion-enter": "dsUseTvEnter",
   "--tv-motion-update": "dsUseTvUpdate",
   "--tv-motion-move": "dsUseTvMove",
-  "--tv-ease-out": "dsUseEaseOut",
+  "--tv-ease-out": "dsUseEaseFade",
   "--tv-ease-in-out": "dsUseEaseMove",
 };
 
-const timing = (duration: string, easing: string) => ({
-  transitionDuration: duration,
-  transitionTimingFunction: `var(${easing})`,
-});
-
-interface SampleProps {
-  on: boolean;
-  duration: string;
-  easing: string;
+interface MotionEvent {
+  title: MessageKey;
+  note: MessageKey;
+  /** None for what is there at once, and for a loop, which lasts as long as the wait. */
+  enter?: Duration;
+  /** Only when it leaves in another time. */
+  exit?: Duration;
+  Try: ComponentType;
 }
 
-const MOVING = "motion-reduce:transition-none";
+const APPEARS: readonly MotionEvent[] = [
+  {
+    title: "dsMotionMenu",
+    note: "dsMotionMenuNote",
+    exit: "--motion-base",
+    Try: MenuTry,
+  },
+  {
+    title: "dsMotionHint",
+    note: "dsMotionHintNote",
+    exit: "--motion-base",
+    Try: HintTry,
+  },
+  {
+    title: "dsMotionDialog",
+    note: "dsMotionDialogNote",
+    enter: "--motion-slow",
+    exit: "--motion-fast",
+    Try: DialogTry,
+  },
+  {
+    title: "dsMotionPanel",
+    note: "dsMotionPanelNote",
+    enter: "--motion-travel",
+    exit: "--motion-slow",
+    Try: PanelTry,
+  },
+  {
+    title: "dsMotionFold",
+    note: "dsMotionFoldNote",
+    enter: "--motion-base",
+    Try: FoldTry,
+  },
+];
 
-function RowSample({ on, ...time }: SampleProps) {
-  return (
-    <p
-      className={cn(
-        "w-48 rounded-control px-3 py-2 text-sm transition-colors",
-        MOVING,
-        on && "bg-accent",
-      )}
-      style={timing(time.duration, time.easing)}
-    >
-      {SAMPLE_PEOPLE[0].name}
-    </p>
-  );
-}
+const MOVES: readonly MotionEvent[] = [
+  {
+    title: "dsMotionChoice",
+    note: "dsMotionChoiceNote",
+    enter: "--motion-base",
+    Try: ChoiceTry,
+  },
+  {
+    title: "dsMotionQueue",
+    note: "dsMotionQueueNote",
+    enter: "--motion-travel",
+    Try: QueueTry,
+  },
+  {
+    title: "dsMotionSort",
+    note: "dsMotionSortNote",
+    enter: "--motion-base",
+    Try: SortTry,
+  },
+];
 
-function SwitchSample({ on }: SampleProps) {
-  const { t } = useLocale();
-  return <Switch checked={on} tabIndex={-1} aria-label={t("designSystemSampleSwitch")} />;
-}
+const ANSWERS: readonly MotionEvent[] = [
+  {
+    title: "dsMotionPosition",
+    note: "dsMotionPositionNote",
+    enter: "--motion-slow",
+    Try: PositionTry,
+  },
+  {
+    title: "dsMotionRefusal",
+    note: "dsMotionRefusalNote",
+    enter: "--motion-travel",
+    Try: RefusalTry,
+  },
+  {
+    title: "dsMotionPress",
+    note: "dsMotionPressNote",
+    enter: "--motion-instant",
+    Try: PressTry,
+  },
+  {
+    title: "dsMotionSwitch",
+    note: "dsMotionSwitchNote",
+    enter: "--motion-fast",
+    Try: SwitchTry,
+  },
+  {
+    title: "dsMotionStar",
+    note: "dsMotionStarNote",
+    enter: "--motion-slow",
+    Try: StarTry,
+  },
+  {
+    title: "dsMotionWait",
+    note: "dsMotionWaitNote",
+    Try: WaitTry,
+  },
+];
 
-function MenuSample({ on, ...time }: SampleProps) {
-  const { t } = useLocale();
-  return (
-    <div
-      className={cn("w-40 transition", MOVING, !on && "-translate-y-2 opacity-0")}
-      style={timing(time.duration, time.easing)}
-    >
-      <DrawnMenu>
-        <DrawnMenuItem>{t("designSystemSampleEdit")}</DrawnMenuItem>
-        <DrawnMenuItem>{t("duplicate")}</DrawnMenuItem>
-      </DrawnMenu>
-    </div>
-  );
-}
+const EVENTS = [
+  { title: "dsMotionAppears", events: APPEARS },
+  { title: "dsMotionMoves", events: MOVES },
+  { title: "dsMotionAnswers", events: ANSWERS },
+] as const satisfies readonly { title: MessageKey; events: readonly MotionEvent[] }[];
 
-function PanelSample({ on, ...time }: SampleProps) {
-  const { t } = useLocale();
-  return (
-    <div className="relative h-28 w-full max-w-64 overflow-hidden rounded-surface border bg-background">
-      <div
-        className={cn(
-          "absolute inset-y-1 right-1 w-1/2 rounded-overlay border bg-popover p-2 text-sm transition-transform",
-          MOVING,
-          !on && "translate-x-[110%]",
-        )}
-        style={timing(time.duration, time.easing)}
-      >
-        {t("editProject")}
-      </div>
-    </div>
-  );
-}
+const STILL = [
+  "dsMotionStill1",
+  "dsMotionStill2",
+  "dsMotionStill3",
+  "dsMotionStill4",
+  "dsMotionStill5",
+  "dsMotionStill6",
+] as const satisfies readonly MessageKey[];
 
-function TileSample({ on, ...time }: SampleProps) {
-  return (
-    <div className="h-10 w-full max-w-64">
-      <Surface
-        padding="none"
-        className={cn(
-          "w-1/2 px-2 py-1.5 text-sm transition-transform",
-          MOVING,
-          on && "translate-x-full",
-        )}
-        style={timing(time.duration, time.easing)}
-      >
-        Open Campus
-      </Surface>
-    </div>
-  );
-}
+const ADDING = [
+  "dsMotionAdd1",
+  "dsMotionAdd2",
+  "dsMotionAdd3",
+  "dsMotionAdd4",
+  "dsMotionAdd5",
+] as const satisfies readonly MessageKey[];
 
-const SAMPLES: Record<Token, (props: SampleProps) => ReactNode> = {
-  "--motion-instant": RowSample,
-  "--motion-fast": SwitchSample,
-  "--motion-base": MenuSample,
-  "--motion-slow": PanelSample,
-  "--ease-out": PanelSample,
-  "--ease-in": PanelSample,
-  "--ease-move": TileSample,
-  "--tv-motion-enter": MenuSample,
-  "--tv-motion-update": RowSample,
-  "--tv-motion-move": TileSample,
-  "--tv-ease-out": PanelSample,
-  "--tv-ease-in-out": TileSample,
-};
+const SPEEDS = { real: 1, slowed: 6 } as const;
+type Speed = keyof typeof SPEEDS;
 
-function MotionExample({ token }: { token: Token }) {
-  const { t } = useLocale();
-  const Sample = SAMPLES[token];
-  // What arrives or leaves rests on screen, so each play starts by putting it back.
-  const rests = Sample === MenuSample || Sample === PanelSample;
-  const leaves = token === "--ease-in";
-  const [on, setOn] = useState(rests);
-  const [rewinding, setRewinding] = useState(false);
+/** Slows the real tokens, so the menus and panels that open outside this page slow down too. */
+function useSpeed(speed: Speed) {
   useEffect(() => {
-    if (!rewinding) return;
-    const timer = window.setTimeout(() => {
-      setRewinding(false);
-      setOn(!leaves);
-    }, 60);
-    return () => window.clearTimeout(timer);
-  }, [rewinding, leaves]);
-  function play() {
-    setOn(rests ? leaves : !on);
-    setRewinding(rests);
-  }
-  const venue = token.startsWith("--tv");
-  const isEasing = token.includes("ease");
-  const duration = isEasing ? (venue ? "--tv-motion-move" : "--motion-slow") : token;
-  const easing = isEasing ? token : venue ? "--tv-ease-out" : "--ease-out";
+    if (speed === "real") return;
+    const { style } = document.documentElement;
+    const slowed = DURATIONS.map((token) => [token, motionMs(token) * SPEEDS[speed]] as const);
+    for (const [token, ms] of slowed) style.setProperty(token, `${ms}ms`);
+    return () => {
+      for (const token of DURATIONS) style.removeProperty(token);
+    };
+  }, [speed]);
+}
+
+function EventTime({ message, token }: { message: MessageKey; token: Duration }) {
+  const { t } = useLocale();
+  const [before, after] = t(message, { time: "|" }).split("|");
   return (
-    <li className="grid gap-3 py-5 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:gap-8">
+    <span className="whitespace-nowrap">
+      {before}
+      <TokenValue token={token} />
+      {after}
+    </span>
+  );
+}
+
+function EventRow({ title, note, enter, exit, Try }: MotionEvent) {
+  const { t } = useLocale();
+  return (
+    <li className="grid gap-4 py-6 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:gap-10">
       <div className="min-w-0 space-y-1 text-sm">
-        <p>{t(USES[token])}</p>
-        <p className="font-mono type-meta">{token}</p>
-        <TokenValue token={token} />
+        <h4 className="font-medium">{t(title)}</h4>
+        <p className="text-pretty">{t(note)}</p>
+        <p className="flex flex-wrap gap-x-3 type-meta tabular-nums">
+          {enter &&
+            (exit ? (
+              <EventTime message="dsMotionIn" token={enter} />
+            ) : (
+              <TokenValue token={enter} />
+            ))}
+          {exit && <EventTime message="dsMotionOut" token={exit} />}
+        </p>
       </div>
-      <div className="flex min-w-0 items-center gap-4">
-        <Button variant="outline" onClick={play}>
-          {t("designSystemPlay")} <span className="sr-only">{token}</span>
-        </Button>
-        <div inert className="min-w-0 flex-1">
-          <Sample on={on} duration={rewinding ? "0s" : `var(${duration})`} easing={easing} />
-        </div>
+      <div className="min-w-0 self-center">
+        <Try />
       </div>
     </li>
   );
 }
 
-const MOTION_GROUPS = [
-  { id: "duration", title: "designSystemMotionDuration", tokens: DURATIONS },
-  { id: "easing", title: "designSystemMotionEasing", tokens: EASINGS },
-  { id: "venue-screens", title: "designSystemMotionVenue", tokens: VENUE_MOTION },
-] as const;
+function Lines({ items }: { items: readonly MessageKey[] }) {
+  const { t } = useLocale();
+  return (
+    <ul className="max-w-prose space-y-2 text-sm">
+      {items.map((item) => (
+        <li key={item} className="text-pretty">
+          {t(item)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TokenRows({ tokens }: { tokens: readonly Token[] }) {
+  const { t } = useLocale();
+  return (
+    <ul className="divide-y divide-border text-sm">
+      {tokens.map((token) => (
+        <li
+          key={token}
+          className="grid gap-x-6 gap-y-1 py-2 sm:grid-cols-[10rem_12rem_minmax(0,1fr)]"
+        >
+          <code className="font-mono type-meta">{token}</code>
+          <TokenValue token={token} />
+          <span>{t(USES[token])}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function MotionPage() {
+  const { t } = useLocale();
+  const [speed, setSpeed] = useState<Speed>("real");
+  useSpeed(speed);
   return (
     <div className="space-y-8">
       <Note text="designSystemReducedMotion" className="hidden motion-reduce:block" />
-      <DocSection id="when" title="dsMotionWhen">
-        <DoDont items={WHEN_TO_ANIMATE} />
+      <DocSection id="events" title="dsMotionEvents">
+        <SegmentedControl
+          label={t("dsMotionSpeed")}
+          value={speed}
+          onValueChange={setSpeed}
+          items={[
+            { value: "real", label: t("dsMotionReal") },
+            { value: "slowed", label: t("dsMotionSlowed") },
+          ]}
+        />
+        {EVENTS.map(({ title, events }) => (
+          <div key={title}>
+            <h3 className="type-subheading">{t(title)}</h3>
+            <TokenExamples>
+              {events.map((event) => (
+                <EventRow key={event.title} {...event} />
+              ))}
+            </TokenExamples>
+          </div>
+        ))}
       </DocSection>
-      <DocSection id="how" title="dsMotionHow">
-        <DoDont items={HOW_TO_ANIMATE} />
+      <DocSection id="still" title="dsMotionStill">
+        <Lines items={STILL} />
       </DocSection>
-      {MOTION_GROUPS.map((group) => (
-        <DocSection key={group.id} id={group.id} title={group.title}>
-          <TokenExamples>
-            {group.tokens.map((token) => (
-              <MotionExample key={token} token={token} />
-            ))}
-          </TokenExamples>
-        </DocSection>
-      ))}
+      <DocSection id="adding" title="dsMotionAdd">
+        <Lines items={ADDING} />
+      </DocSection>
+      <DocSection id="tokens" title="dsMotionTokens">
+        <CurveExamples />
+        <TokenRows tokens={DURATIONS} />
+      </DocSection>
+      <DocSection id="venue-screens" title="designSystemMotionVenue">
+        <TokenRows tokens={VENUE_MOTION} />
+      </DocSection>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import type * as React from "react"
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
+import { Fold, useUnfolding } from "@/components/ui/fold"
 import { cn } from "@/lib/utils"
 
 function Collapsible({
@@ -44,18 +45,22 @@ function CollapsibleTrigger({
 
 function CollapsibleContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.Content>) {
+  const unfolding = useUnfolding()
   return (
-    <CollapsiblePrimitive.Content
-      data-slot="collapsible-content"
-      className={cn(
-        "data-[state=closed]:animate-fold-close data-[state=open]:animate-fold-open motion-reduce:animate-none",
-        "[[data-slot=collapsible-row]~&]:not-has-[>.list-row]:px-(--row-inset)",
-        className,
-      )}
-      {...props}
-    />
+    <CollapsiblePrimitive.Content data-slot="collapsible-content" {...props}>
+      <Fold
+        unfolding={unfolding}
+        className={cn(
+          "[[data-slot=collapsible-row]~*_&]:not-has-[>.list-row]:px-(--row-inset)",
+          className,
+        )}
+      >
+        {children}
+      </Fold>
+    </CollapsiblePrimitive.Content>
   )
 }
 

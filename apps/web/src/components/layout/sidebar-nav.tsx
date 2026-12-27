@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Collapsible as CollapsiblePrimitive } from "radix-ui";
 import { Dot } from "@/components/common/dot";
 import { PlainButton } from "@/components/common/plain-button";
+import { CollapsibleContent } from "@/components/ui/collapsible";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -144,13 +145,13 @@ export function SidebarNavGroup({
               {foldable && (
                 <CaretRightIcon
                   aria-hidden
-                  className={`size-3 transition-[opacity,transform] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none ${open ? "rotate-90 opacity-0 group-hover/label:opacity-100 group-focus-visible/label:opacity-100" : ""}`}
+                  className={`size-3 transition-[opacity,transform] duration-(--motion-base) ease-(--ease-move) motion-reduce:transition-none ${open ? "rotate-90 opacity-0 group-hover/label:opacity-100 group-focus-visible/label:opacity-100" : ""}`}
                 />
               )}
             </PlainButton>
           </SidebarGroupLabel>
         </CollapsiblePrimitive.Trigger>
-        <CollapsiblePrimitive.Content className="overflow-hidden data-[state=closed]:animate-fold-close data-[state=open]:animate-fold-open motion-reduce:animate-none">
+        <CollapsibleContent>
           <SidebarMenu className="gap-0">
             {items.map((item) => (
               <NavLink
@@ -162,7 +163,7 @@ export function SidebarNavGroup({
               />
             ))}
           </SidebarMenu>
-        </CollapsiblePrimitive.Content>
+        </CollapsibleContent>
       </SidebarGroup>
     </CollapsiblePrimitive.Root>
   );

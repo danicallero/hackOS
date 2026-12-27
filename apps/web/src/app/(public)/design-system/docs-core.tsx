@@ -51,6 +51,7 @@ import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
 import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
@@ -2334,14 +2335,14 @@ function TimeGridRowsDemo() {
       now={NOW}
       renderResource={(resource) =>
         TALKS.filter((talk) => talk.day === resource.key).map((talk) => (
-          <span
-            key={talk.title}
-            role="img"
-            aria-label={`${t(talk.title)}, ${clock(talk.start)} - ${clock(talk.end)}`}
-            title={t(talk.title)}
-            className="absolute inset-y-1 rounded-control bg-chart-1"
-            style={axis.place(talk.start, talk.end)}
-          />
+          <HoverHint key={talk.title} text={t(talk.title)}>
+            <span
+              role="img"
+              aria-label={`${t(talk.title)}, ${clock(talk.start)} - ${clock(talk.end)}`}
+              className="absolute inset-y-1 rounded-control bg-chart-1"
+              style={axis.place(talk.start, talk.end)}
+            />
+          </HoverHint>
         ))
       }
     />

@@ -146,9 +146,7 @@ describe("CvViewer (#935)", () => {
     await render();
     await open();
     expect(revokeObjectURL).not.toHaveBeenCalled();
-    const close = [...(dialog()?.querySelectorAll("button") ?? [])].find(
-      (b) => b.textContent === "close",
-    );
+    const close = dialog()?.querySelector<HTMLButtonElement>("button[aria-label=close]");
     await act(async () => close?.click());
     expect(dialog()).toBeNull();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:http://localhost/cv-1");

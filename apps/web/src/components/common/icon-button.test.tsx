@@ -22,7 +22,7 @@ describe("IconButton", () => {
     container.remove();
   });
 
-  it("requires an accessible name and does not submit forms by default", async () => {
+  it("requires an accessible name, shows it as a hint and does not submit forms", async () => {
     const onClick = vi.fn();
     act(() => {
       root.render(
@@ -34,9 +34,23 @@ describe("IconButton", () => {
 
     const button = container.querySelector<HTMLButtonElement>("button");
     expect(button?.getAttribute("aria-label")).toBe("Remove item");
-    expect(button?.getAttribute("title")).toBe("Remove item");
+    expect(button?.hasAttribute("title")).toBe(false);
     expect(button?.type).toBe("button");
     await act(async () => userEvent.setup().click(button as HTMLButtonElement));
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("shows its hint to who arrives with the keyboard, not to a focus it is given back", async () => {
+    act(() => root.render(<IconButton label="Remove item" />));
+    const hint = () => document.querySelector("[data-slot=tooltip-content]");
+    const button = container.querySelector("button") as HTMLButtonElement;
+    await act(async () => userEvent.setup().click(document.body));
+    act(() => button.focus());
+    expect(hint()).toBeNull();
+    act(() => button.blur());
+    await act(async () => userEvent.setup().tab());
+    expect(document.activeElement).toBe(button);
+    expect(hint()?.textContent).toContain("Remove item");
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
   });
 });

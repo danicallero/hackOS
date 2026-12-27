@@ -8,6 +8,7 @@ import { CountChip } from "@/components/common/count-chip";
 import { InlineEmptyScope } from "@/components/common/empty-state";
 import { RowStatus } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { CompactLabels } from "@/components/ui/tooltip";
 import { useCompactActions } from "@/hooks/use-compact-actions";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,6 @@ export function PageSection({
       id={anchor}
       tabIndex={anchor ? -1 : undefined}
       aria-labelledby={id}
-      data-enter=""
       data-page-section=""
       className="min-w-0 scroll-mt-6 space-y-1 outline-none"
     >
@@ -84,7 +84,7 @@ export function PageSection({
                 data-slot="action-group"
                 className="ml-auto flex max-w-full shrink-0 items-center gap-1"
               >
-                {action}
+                <CompactLabels value={true}>{action}</CompactLabels>
               </div>
             )}
           </div>

@@ -39,7 +39,7 @@ function ActivityStatus({ item }: { item: PublicScheduleItem }) {
     );
   return (
     <p className="flex items-center gap-2">
-      <Dot tone="danger" className="size-2 animate-pulse motion-reduce:animate-none" />
+      <Dot tone="danger" className="size-2" />
       <span className="font-semibold text-destructive">{t("live")}</span>
       <span className="text-muted-foreground tabular-nums">
         {t("scheduleEndsInLabel")} {remaining(ends - now)}

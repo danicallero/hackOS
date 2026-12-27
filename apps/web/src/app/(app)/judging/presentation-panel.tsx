@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Property, PropertyList } from "@/components/common/property-list";
+import { HoverHint } from "@/components/ui/tooltip";
 import { textForDisplay } from "@/lib/challenges";
 
 // H32, H33, H36-H39
@@ -299,29 +300,31 @@ function ProjectInfo({
         ))}
         {activity && (
           <span className="text-muted-foreground ml-auto inline-flex items-center gap-4 tabular-nums">
-            <span
-              className="inline-flex items-center gap-(--space-related)"
-              title={t("githubCommits")}
-              role="img"
-              aria-label={`${t("githubCommits")}: ${activity.commits}`}
-            >
-              <GitCommitIcon aria-hidden="true" className="size-4" />
-              {activity.commits}
-            </span>
-            <span
-              className="inline-flex items-center gap-(--space-related)"
-              title={t("githubPullRequests")}
-              role="img"
-              aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
-            >
-              <GitPullRequestIcon aria-hidden="true" className="size-4" />
-              {activity.pullRequests}
-              {activity.merged > 0 && (
-                <span className="text-xs">
-                  ({activity.merged} {t("githubMerged")})
-                </span>
-              )}
-            </span>
+            <HoverHint text={t("githubCommits")}>
+              <span
+                className="inline-flex items-center gap-(--space-related)"
+                role="img"
+                aria-label={`${t("githubCommits")}: ${activity.commits}`}
+              >
+                <GitCommitIcon aria-hidden="true" className="size-4" />
+                {activity.commits}
+              </span>
+            </HoverHint>
+            <HoverHint text={t("githubPullRequests")}>
+              <span
+                className="inline-flex items-center gap-(--space-related)"
+                role="img"
+                aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
+              >
+                <GitPullRequestIcon aria-hidden="true" className="size-4" />
+                {activity.pullRequests}
+                {activity.merged > 0 && (
+                  <span className="text-xs">
+                    ({activity.merged} {t("githubMerged")})
+                  </span>
+                )}
+              </span>
+            </HoverHint>
           </span>
         )}
       </nav>

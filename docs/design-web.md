@@ -218,14 +218,10 @@ surface, or `--input` under 3:1.
 Durations and easings are tokens ([`ui-standard.md` §5](./ui-standard.md#5-motion)).
 The system preferences are handled globally, in `globals.css` and `theme.css`:
 
-- `prefers-reduced-motion: reduce` removes every `animate-in`/`animate-out`
-  overlay animation (dialog, sheet, menus, popover, select, tooltip) and the
-  `animate-pulse`/`animate-spin` loops globally, and leaves transitions only
-  colour, opacity and shadow, so a primitive needs no `motion-reduce:` variant.
-  A spinner stays visible and fades instead of turning.
-- Tab panels crossfade on selection: `TabsContent` plays `animate-tab-panel-in`
-  (opacity and a 4 px `translateY`, `--motion-base` with `--ease-out`); the
-  global reduced-motion rule removes it. Animate only opacity/transform/height.
+- `prefers-reduced-motion: reduce` leaves transitions only colour, opacity and
+  shadow, so overlays fade and nothing changes place, and a primitive needs no
+  `motion-reduce:` variant. A spinner stays visible and fades instead of turning.
+- Tab panels and pages do not animate: the content is there when it is asked for.
 - `prefers-contrast: more` darkens `--border` and `--muted-foreground` and
   makes `--ring` the full foreground color, in both themes.
 - `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
@@ -699,7 +695,7 @@ scroll because the dialog is short.
   single current value and opens on its first option.
 - An icon-only trigger is an `IconButton` with a menu, not a `Select`.
 - Lists, menus and popovers share one surface and motion (`floatingLayer` in
-  `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
+  `components/ui/surface.tsx`): it is there at once and fades out.
 - Options share one row (`components/ui/option-row.tsx`). A single choice marks
   the current option with a check at the end; a multiple choice puts a box
   before every option.

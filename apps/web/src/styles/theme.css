@@ -144,9 +144,27 @@
   --motion-fast: 150ms;
   --motion-base: 200ms;
   --motion-slow: 250ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --ease-move: cubic-bezier(0.2, 0, 0, 1);
+  --motion-travel: 400ms;
+  --ease-fade: cubic-bezier(0.33, 1, 0.68, 1);
+  /* A critically damped spring: it starts from rest and settles without passing its place. */
+  --ease-move: linear(
+    0,
+    0.037 4%,
+    0.122 8%,
+    0.229 12%,
+    0.339 16%,
+    0.444 20%,
+    0.562 25%,
+    0.661 30%,
+    0.755 36%,
+    0.826 42%,
+    0.892 50%,
+    0.943 60%,
+    0.976 72%,
+    0.993 86%,
+    1
+  );
+  --sort-transition: transform var(--motion-base) var(--ease-move);
   /* Venue screens: nobody is at the glass, so app-feedback timings (100-250 ms) read as a pop. */
   --tv-motion-update: 600ms;
   --tv-motion-move: 900ms;

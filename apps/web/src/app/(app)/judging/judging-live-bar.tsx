@@ -31,12 +31,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { HoverHint } from "@/components/ui/tooltip";
 import { formatEventClock } from "@/lib/datetime";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { type JudgingDemoForm, judgingDemoHref } from "@/lib/judging-demo-form";
 import { type ChallengeProgress, exportUrls, type Room, type RoomPace } from "@/lib/queue";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
@@ -59,29 +59,30 @@ export function JudgingRoomSelect({
   const active = rooms.find((room) => room.id === activeRoomId);
   const activeLabel = active && roomLabel(active, language);
   return (
-    <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 max-w-full">
-      <Select
-        value={activeRoomId ? String(activeRoomId) : ""}
-        onValueChange={(value) => onSelectRoom(Number(value))}
-        disabled={roomsLoading || rooms.length === 0}
-      >
-        <SelectTrigger
-          id="queue-room"
-          aria-label={t("roomLabel")}
-          {...titleWhenCut(activeLabel)}
-          className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] max-md:-ms-3 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+    <HoverHint text={activeLabel} whenCut>
+      <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 max-w-full">
+        <Select
+          value={activeRoomId ? String(activeRoomId) : ""}
+          onValueChange={(value) => onSelectRoom(Number(value))}
+          disabled={roomsLoading || rooms.length === 0}
         >
-          <SelectValue placeholder={t("selectRoomPlaceholder")} />
-        </SelectTrigger>
-        <SelectContent>
-          {rooms.map((room) => (
-            <SelectItem key={room.id} value={String(room.id)}>
-              {roomLabel(room, language)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+          <SelectTrigger
+            id="queue-room"
+            aria-label={t("roomLabel")}
+            className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] max-md:-ms-3 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+          >
+            <SelectValue placeholder={t("selectRoomPlaceholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            {rooms.map((room) => (
+              <SelectItem key={room.id} value={String(room.id)}>
+                {roomLabel(room, language)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </HoverHint>
   );
 }
 
@@ -323,12 +324,11 @@ function Figure({
   children: React.ReactNode;
 }) {
   return (
-    <span
-      className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
-      title={title}
-    >
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn("font-semibold tabular-nums", className)}>{children}</span>
-    </span>
+    <HoverHint text={title}>
+      <span className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap">
+        <span className="text-muted-foreground">{label}</span>
+        <span className={cn("font-semibold tabular-nums", className)}>{children}</span>
+      </span>
+    </HoverHint>
   );
 }

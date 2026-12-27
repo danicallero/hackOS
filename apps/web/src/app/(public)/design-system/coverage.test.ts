@@ -9,6 +9,7 @@ const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
   Calendar: "opens inside DateTimeInput",
+  Fold: "what Collapsible and Accordion open with",
   TimeList: "opens inside DateTimeInput",
   SelectionBar: "ListToolbar shows it while rows are selected; its page draws that state",
   SelectionStatus: "announces the count of ListToolbar's selection bar; shown inside it",

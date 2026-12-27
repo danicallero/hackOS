@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import {
   closestMatches,
   type DismissGuard,
-  fadingScrimClass,
+  scrimClass,
   OverlayClose,
   useDismissGuard,
   useOutsideGuard,
@@ -41,7 +41,7 @@ function SheetOverlay({
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn(fadingScrimClass, className)}
+      className={cn(scrimClass, className)}
       {...props}
     />
   )
@@ -86,12 +86,13 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        data-side={side}
         className={cn(
-          "fixed z-overlay flex flex-col gap-4 border-border bg-popover shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
+          "fixed z-overlay flex flex-col gap-4 border-border bg-popover shadow-overlay",
           side === "right" &&
-            "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
+            "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           side === "left" &&
-            "inset-y-0 left-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:inset-y-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
+            "inset-y-0 left-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-r sm:inset-y-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           className
         )}
         {...dismiss.contentProps}

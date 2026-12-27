@@ -27,8 +27,6 @@ export function useCompactActions<T extends HTMLElement>({ everywhere = false } 
           button.firstChild instanceof SVGElement &&
           button.childNodes.length > 1 &&
           include(button);
-        if (named) button.title = button.textContent ?? "";
-        else if (button.hasAttribute("data-icon-only")) button.removeAttribute("title");
         button.toggleAttribute("data-icon-only", named);
       }
     };

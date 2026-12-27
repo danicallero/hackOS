@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import {
   closestMatches,
   type DismissGuard,
-  fadingScrimClass,
   OverlayClose,
   scrimClass,
   useDismissGuard,
@@ -43,7 +42,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn(fadingScrimClass, className)}
+      className={cn(scrimClass, className)}
       {...props}
     />
   )
@@ -91,7 +90,7 @@ function DialogContent({
 
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay className={instant ? "animate-none!" : undefined} />
+      <DialogOverlay data-instant={instant || undefined} />
       {floatingContent && floatingFocus && (
         <div
           data-slot="dialog-floating-overlay"
@@ -101,10 +100,10 @@ function DialogContent({
       )}
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-instant={instant || undefined}
         className={cn(
           overlayVariants({ elevation: "modal" }),
-          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border bg-popover p-(--inset-overlay) data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
-          instant && "animate-none!",
+          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border bg-popover p-(--inset-overlay) sm:max-w-lg",
           className
         )}
         {...dismiss.contentProps}
