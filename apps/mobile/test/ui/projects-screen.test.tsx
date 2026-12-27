@@ -598,8 +598,12 @@ it("reports a gallery project from a native sheet, never the team's own (H18)", 
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   mockApi.mockResolvedValue({ id: 1, status: "open" });
   await renderMobile(<ProjectReadView project={project} />);
-  await fireEvent.press(screen.getByRole("button", { name: "reportContent" }));
+  // A native tag stands for the pressed view, which iPad points the sheet at.
+  await fireEvent.press(screen.getByRole("button", { name: "reportContent" }), {
+    currentTarget: 7,
+  });
   expect(sheet).toHaveBeenCalledTimes(1);
+  expect(sheet.mock.calls[0]?.[0]).toMatchObject({ anchor: 7 });
   await waitFor(() =>
     expect(mockApi).toHaveBeenCalledWith(
       "/api/reports",

@@ -5,9 +5,9 @@ import UIKit
 /// `UIViewReservedRegion` exists from iOS 27.1; earlier systems have none, so every
 /// call reports "no region" there instead of failing.
 public class FoldRegionModule: Module {
-  private var observer: NSObjectProtocol?
-  private var poseTimer: DispatchSourceTimer?
-  private var didRegisterTraits = false
+  private var observers: [NSObjectProtocol] = []
+  private var probe: PoseProbe?
+  private var geometry: NSKeyValueObservation?
   private var sentPose: NSDictionary?
 
   public func definition() -> ModuleDefinition {
@@ -17,8 +17,6 @@ public class FoldRegionModule: Module {
 
     AsyncFunction("getPose") { (promise: Promise) in
       promise.resolve(Self.pose())
-      // JS drops this answer if an event overtook it, so the next tick sends the pose again.
-      self.sentPose = nil
     }.runOnQueue(.main)
 
     AsyncFunction("barItemFrame") { (label: String, promise: Promise) in
@@ -36,22 +34,15 @@ public class FoldRegionModule: Module {
 
   private func startObserving() {
     let start = { [weak self] in
-      guard let self, self.poseTimer == nil else { return }
-      self.observer = NotificationCenter.default.addObserver(
-        forName: UIApplication.didBecomeActiveNotification,
-        object: nil,
-        queue: .main
-      ) { [weak self] _ in
-        self?.sendPose()
-      }
-      MainActor.assumeIsolated { self.watchTraits() }
-      self.sendPose()
-
-      let timer = DispatchSource.makeTimerSource(queue: .main)
-      timer.schedule(deadline: .now() + .milliseconds(400), repeating: .milliseconds(400))
-      timer.setEventHandler { [weak self] in self?.sendPose() }
-      timer.resume()
-      self.poseTimer = timer
+      guard let self, self.observers.isEmpty else { return }
+      self.observers = [UIApplication.didBecomeActiveNotification, UIWindow.didBecomeKeyNotification]
+        .map { name in
+          NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated { self?.watchWindow() }
+          }
+        }
+      MainActor.assumeIsolated { self.watchWindow() }
     }
     if Thread.isMainThread { start() } else { DispatchQueue.main.async(execute: start) }
   }
@@ -59,13 +50,33 @@ public class FoldRegionModule: Module {
   private func stopObserving() {
     let stop = { [weak self] in
       guard let self else { return }
-      self.poseTimer?.cancel()
-      self.poseTimer = nil
+      self.observers.forEach { NotificationCenter.default.removeObserver($0) }
+      self.observers = []
+      self.geometry = nil
+      let probe = self.probe
+      self.probe = nil
+      MainActor.assumeIsolated { probe?.removeFromSuperview() }
       self.sentPose = nil
-      if let observer = self.observer { NotificationCenter.default.removeObserver(observer) }
-      self.observer = nil
     }
     if Thread.isMainThread { stop() } else { DispatchQueue.main.async(execute: stop) }
+  }
+
+  @MainActor
+  private func watchWindow() {
+    guard let window = Self.appWindow() else { return }
+    if probe?.window !== window {
+      probe?.removeFromSuperview()
+      let next = PoseProbe(frame: window.bounds) { [weak self] in self?.sendPose() }
+      window.insertSubview(next, at: 0)
+      probe = next
+      // Split View can move the window to the other half without resizing it.
+      if #available(iOS 16.0, *) {
+        geometry = window.windowScene?.observe(\.effectiveGeometry) { [weak self] _, _ in
+          DispatchQueue.main.async { self?.sendPose() }
+        }
+      }
+    }
+    sendPose()
   }
 
   /// React cannot measure a native toolbar item. The item keeps the label React gave it; the views
@@ -106,17 +117,6 @@ public class FoldRegionModule: Module {
     let edge: Any = verticalBarEdge().map { $0 as Any } ?? NSNull()
     let occlusionRegion: Any = region(division: false).map { $0 as Any } ?? NSNull()
     return ["region": divisionRegion, "barEdge": edge, "occlusion": occlusionRegion]
-  }
-
-  @MainActor
-  private func watchTraits() {
-    guard !didRegisterTraits, #available(iOS 17.0, *), let window = Self.appWindow() else { return }
-    didRegisterTraits = true
-    window.registerForTraitChanges(
-      [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitUserInterfaceIdiom.self]
-    ) { [weak self] (_: UIWindow, _) in
-      self?.sendPose()
-    }
   }
 
   private static func verticalBarEdge() -> String? {
@@ -170,5 +170,35 @@ public class FoldRegionModule: Module {
     }
     read()
     return result
+  }
+}
+
+/// Covers the window behind the app. The hinge changes neither the window's size nor its traits:
+/// UIKit reports it through `UIHingeInteraction`, and lays out again any view whose
+/// `layoutSubviews` read a trait or a reserved region that has since changed.
+private final class PoseProbe: UIView {
+  private let onChange: () -> Void
+
+  init(frame: CGRect, onChange: @escaping () -> Void) {
+    self.onChange = onChange
+    super.init(frame: frame)
+    autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    isUserInteractionEnabled = false
+    accessibilityElementsHidden = true
+    if #available(iOS 27.1, *) {
+      addInteraction(UIHingeInteraction { [weak self] _, _ in self?.setNeedsLayout() })
+    }
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if #available(iOS 27.1, *) {
+      _ = traitCollection.verticalBarEdge
+      _ = reservedRegions(kind: .division)
+      _ = reservedRegions(kind: .occlusion)
+    }
+    onChange()
   }
 }

@@ -504,9 +504,11 @@ function cardsByHand(tree: ts.SourceFile) {
 
 it("a card is Section (H55)", () => {
   expect(countIn(["app", "components"], cardsByHand)).toEqual({
-    // A dialog, the sign-in form, a sticker of the album and a callout in running text.
+    // A dialog, the sign-in form, a hint over the dimmed page, a sticker of the album and a callout
+    // in running text.
     "components/alert-host.tsx": 1,
     "components/auth-ui.tsx": 1,
+    "components/coach-mark.tsx": 1,
     "components/company-album.tsx": 1,
     "components/markdown-text.tsx": 1,
     // Section itself and the tile of an icon on an empty state.

@@ -561,10 +561,7 @@ export function ProfilePage({
       if (systemEdge && next !== previous) runOnJS(setUnderBar)(next);
     },
   );
-  const overScroll = useAnimatedStyle(() => ({
-    opacity: galleryShown.value ? 0 : 1,
-    transform: [{ translateY: pull.value }],
-  }));
+  const overScroll = useAnimatedStyle(() => ({ opacity: galleryShown.value ? 0 : 1 }));
   return (
     <View
       ref={rootRef}
@@ -618,7 +615,11 @@ export function ProfilePage({
           </Animated.ScrollView>
         </GestureDetector>
       </ScrollEdge>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, overScroll]}>
+      <Animated.View
+        testID={testID ? `${testID}-titles` : undefined}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, overScroll]}
+      >
         {systemEdge && !barInColumn ? null : (
           <View style={StyleSheet.absoluteFill}>
             <TopEdgeBlur

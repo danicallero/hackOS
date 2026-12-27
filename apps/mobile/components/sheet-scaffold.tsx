@@ -11,6 +11,7 @@ import { DrawnHeaderActions, type HeaderButton } from "@/components/header-actio
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { confirmDiscard } from "@/lib/discard-guard";
 import { useLocale } from "@/lib/i18n";
 import { CONTROL_INSET, colors, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
@@ -168,6 +169,7 @@ export function SheetScaffold({
 /** A sheet that belongs to the page that opened it, with no route of its own. */
 export function ModalSheet({
   visible = true,
+  dirty = false,
   resizable,
   fixed = false,
   children,
@@ -175,6 +177,8 @@ export function ModalSheet({
   ...bar
 }: SheetBarProps & {
   visible?: boolean;
+  /** It holds input that closing would lose. */
+  dirty?: boolean;
   resizable?: boolean;
   /** The content fills the sheet and scrolls by itself, as a document does. */
   fixed?: boolean;
@@ -183,11 +187,16 @@ export function ModalSheet({
 }) {
   const pageInk = useInk();
   const tint = pageInk.sheetTint;
+  const { t } = useLocale();
+  const onClose = dirty ? () => confirmDiscard(t, bar.onClose) : bar.onClose;
+  const shown = { ...bar, onClose };
   return (
     <SheetModal
       animationType="slide"
       glass
-      onRequestClose={bar.closeDisabled ? undefined : bar.onClose}
+      // iOS asks to close instead of letting the swipe through (`modalInPresentation`).
+      allowSwipeDismissal={!dirty && !bar.closeDisabled}
+      onRequestClose={bar.closeDisabled ? undefined : onClose}
       resizable={resizable}
       tint={tint}
       visible={visible}
@@ -206,9 +215,9 @@ export function ModalSheet({
               {children}
             </View>
           ) : (
-            <SheetScaffold {...bar}>{children}</SheetScaffold>
+            <SheetScaffold {...shown}>{children}</SheetScaffold>
           )}
-          {fixed ? <SheetBar {...bar} /> : null}
+          {fixed ? <SheetBar {...shown} /> : null}
         </AdaptiveFrame>
       </InkContext.Provider>
     </SheetModal>

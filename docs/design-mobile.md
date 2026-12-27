@@ -48,7 +48,8 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
 
 A pill or badge marks an exception: something that needs attention or action. The expected state is
-plain text or nothing (`QueueStatus` in `components/queue-status.tsx` is the queue's case).
+plain text or nothing (`QueueStatus` in `components/queue-status.tsx` is the queue's case). The one
+exception is the holder's role on the [wallet stage](#wallet-pass-h28), a glass capsule beside the X.
 
 Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 `ApiError.message`; only transient failures offer Retry (R038).
@@ -245,7 +246,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the field is filled; `FieldInput` is its text input, with no box of its own. A placeholder only
   says what to type.
 - **One search (H55, R025).** On a page the search is the native header's, from
-  `headerSearchOptions` (or `useHeaderSearch`): a round button that opens the field, as in Schedule.
+  `headerSearchOptions`: a round button that opens the field, as in Schedule. A screen passes `search`
+  to `TitledPage` or `WashPage`, which on Android draw the circle and the field themselves: Material's
+  search has no circle and no margin, and its name is not in the app's language (#1997).
   A sheet uses `sheetSearchOptions`: a field always in view that keeps the title, Close and confirm.
   Where there is no native one, `SearchField`: a 44 pt capsule with a magnifier and a clear button,
   `onCard` inside a card, `onSubmit` for a search that runs only when asked. Never both on a screen.
@@ -373,10 +376,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   are the exception: their tinted hero runs to the top edge and content scrolls
   under the status bar with no band, as on iOS. A page under the opaque bar takes
   the bar's color: a wash that starts below it reads as a band.
-- **A dark full-screen surface asks for a light status bar** (H55, #1948). An
+- **A text cut with `numberOfLines` is selectable only on iOS** (H28, #1997).
+  Android draws a selectable text no ellipsis: it shows the top half of the line
+  it should cut. Such a text takes `selectable={SELECTABLE_WHEN_CUT}`
+  (`lib/selectable-text.ts`), or `expanded || SELECTABLE_WHEN_CUT` when it can
+  also be whole.
+- **A dark full-screen surface asks for light bars** (H55, #1948, #1997). An
   Android `Modal` copies the page's, so in light mode the clock was black on the
-  activity creator. `ImmersiveHeader` asks for every form card; a new black or
-  washed `Modal` renders `<StatusBar style="light" />` inside. A mounted
+  activity creator, and Android's three buttons were dark grey on every wash.
+  `ImmersiveHeader` asks for every form card; a new black or washed page or
+  `Modal` renders `<DarkPageBars />` inside, never a `StatusBar` alone. A mounted
   `StatusBar` reaches Android only after the page's first renders settle, so a
   page that opens over a surface of the other tone also calls
   `StatusBar.setStyle` in a layout effect (`ProfilePage`, #2067). `SystemBars`
@@ -685,7 +694,7 @@ form can be reviewed without opening anything.
 - **A code to be scanned gets a stage**: dark in both appearances (`colors.stage*`)
   with a white card (`radius.pass`), a large code with rounded modules around the
   app mark, and the holder's name, which wraps and never shrinks. The holder's role
-  and the close control are top-right (top-left beside a left side column), the
+  (a dark glass `RolePill` with its symbol) and the close control are top-right (top-left beside a left side column), the
   Ticket/Badge segmented control above the card and the
   platform's wallet button below. Add no action that the screen is not for.
 - **Nothing moves between passes.** Lines and areas one pass lacks keep their

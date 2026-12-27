@@ -1,0 +1,75 @@
+diff --git a/build/NavigationBar.android.js b/build/NavigationBar.android.js
+index 85f30d4ff17ae442867553cb75a7f0b4cbb142e8..22e7e084a9b36c51a6092201b324df52d4c8d9c3 100644
+--- a/build/NavigationBar.android.js
++++ b/build/NavigationBar.android.js
+@@ -62,19 +62,20 @@ function updateEntriesStack() {
+     if (updateImmediate != null) {
+         clearImmediate(updateImmediate);
+     }
++    // The last bar unmounts with its activity, and the next activity's window starts with none of it.
++    if (entriesStack.length === 0) {
++        updateImmediate = null;
++        currentValues.style = undefined;
++        currentValues.hidden = undefined;
++        return;
++    }
+     updateImmediate = setImmediate(() => {
+-        if (entriesStack.length === 0) {
+-            setStyle(defaultProps.style);
+-            setHidden(defaultProps.hidden);
++        const { style, hidden } = mergeEntriesStack(entriesStack);
++        if (style != null) {
++            setStyle(style);
+         }
+-        else {
+-            const { style, hidden } = mergeEntriesStack(entriesStack);
+-            if (style != null) {
+-                setStyle(style);
+-            }
+-            if (hidden != null) {
+-                setHidden(hidden);
+-            }
++        if (hidden != null) {
++            setHidden(hidden);
+         }
+     });
+ }
+diff --git a/src/NavigationBar.android.ts b/src/NavigationBar.android.ts
+index 1835c237e2ed6e80627936c33008c1b6ebacbe8c..6ef80eb7ee40e1f4b8c9a8b9b5e8f08f974d297d 100644
+--- a/src/NavigationBar.android.ts
++++ b/src/NavigationBar.android.ts
+@@ -96,19 +96,22 @@ function updateEntriesStack() {
+     clearImmediate(updateImmediate);
+   }
+ 
++  // The last bar unmounts with its activity, and the next activity's window starts with none of it.
++  if (entriesStack.length === 0) {
++    updateImmediate = null;
++    currentValues.style = undefined;
++    currentValues.hidden = undefined;
++    return;
++  }
++
+   updateImmediate = setImmediate(() => {
+-    if (entriesStack.length === 0) {
+-      setStyle(defaultProps.style);
+-      setHidden(defaultProps.hidden);
+-    } else {
+-      const { style, hidden } = mergeEntriesStack(entriesStack);
+-
+-      if (style != null) {
+-        setStyle(style);
+-      }
+-      if (hidden != null) {
+-        setHidden(hidden);
+-      }
++    const { style, hidden } = mergeEntriesStack(entriesStack);
++
++    if (style != null) {
++      setStyle(style);
++    }
++    if (hidden != null) {
++      setHidden(hidden);
+     }
+   });
+ }

@@ -25,7 +25,11 @@ export interface RouterTabBarInsets {
   vertical: boolean;
 }
 
+const ANDROID_THREE_BUTTON_BAR = 48;
+
+/** The bar dips into a gesture area, never over Android's three buttons (#1997). */
 export function routerTabBarBottomPadding(safeAreaBottom: number): number {
+  if (safeAreaBottom >= ANDROID_THREE_BUTTON_BAR) return safeAreaBottom;
   return Math.max(12, safeAreaBottom - 16);
 }
 

@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {
   type ColorValue,
@@ -13,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { DarkPageBars } from "@/components/system-bars";
 import { WindowModal } from "@/components/window-modal";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
@@ -93,7 +93,7 @@ export function PhotoCarousel({
     >
       {/* The full-screen photo viewer intentionally stays black behind every image. */}
       <View testID="photo-carousel" style={{ backgroundColor: "#000", flex: 1 }}>
-        <StatusBar style="light" />
+        <DarkPageBars />
         <FlatList
           data={photos}
           horizontal

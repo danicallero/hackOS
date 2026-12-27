@@ -1,11 +1,18 @@
 import ExpoModulesCore
-import ObjectiveC
 import UIKit
+
+private let shortcutPressed = Notification.Name("HackosHardwareShortcutPressed")
+
+extension UIViewController {
+  @objc fileprivate func hackosShortcut(_ command: UIKeyCommand) {
+    NotificationCenter.default.post(name: shortcutPressed, object: command.propertyList)
+  }
+}
 
 /// The responder chain delivers these only while no text field holds the keys. No
 /// discoverability title, so the system's shortcut overlay adds no visible copy.
 public class HardwareShortcutsModule: Module {
-  private static let selector = NSSelectorFromString("hackosShortcut:")
+  private var observer: NSObjectProtocol?
   private var installed: [UIKeyCommand] = []
   private weak var host: UIViewController?
 
@@ -14,40 +21,43 @@ public class HardwareShortcutsModule: Module {
 
     Events("onShortcut")
 
+    OnCreate {
+      self.observer = NotificationCenter.default.addObserver(
+        forName: shortcutPressed, object: nil, queue: .main
+      ) { [weak self] notification in
+        guard let id = notification.object as? String else { return }
+        self?.sendEvent("onShortcut", ["id": id])
+      }
+    }
+
     Function("setShortcuts") { (items: [[String: String]]) in
       // Never `sync`: the main thread may be waiting for the JS thread that calls this.
       DispatchQueue.main.async { self.install(items) }
     }
 
     OnDestroy {
+      if let observer = self.observer { NotificationCenter.default.removeObserver(observer) }
       DispatchQueue.main.async { self.install([]) }
     }
   }
 
   private func install(_ items: [[String: String]]) {
     guard let root = Self.appWindow()?.rootViewController else { return }
-    let target: UIViewController = root
-    if target !== host {
+    if root !== host {
       installed.forEach { host?.removeKeyCommand($0) }
       installed = []
-      host = target
-      let block: @convention(block) (AnyObject, UIKeyCommand) -> Void = { [weak self] _, command in
-        guard let id = command.propertyList as? String else { return }
-        self?.sendEvent("onShortcut", ["id": id])
-      }
-      class_replaceMethod(
-        type(of: target), Self.selector, imp_implementationWithBlock(block), "v@:@")
+      host = root
     }
-    installed.forEach { target.removeKeyCommand($0) }
+    installed.forEach { root.removeKeyCommand($0) }
     installed = items.compactMap { item in
       guard let id = item["id"], let input = item["input"] else { return nil }
       let command = UIKeyCommand(
-        title: "", action: Self.selector, input: input, modifierFlags: .command,
+        title: "", action: #selector(UIViewController.hackosShortcut(_:)), input: input, modifierFlags: .command,
         propertyList: id)
       command.wantsPriorityOverSystemBehavior = true
       return command
     }
-    installed.forEach { target.addKeyCommand($0) }
+    installed.forEach { root.addKeyCommand($0) }
   }
 
   /// An alert has its own key window above the app's.

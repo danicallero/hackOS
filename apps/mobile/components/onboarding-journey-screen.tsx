@@ -1,7 +1,6 @@
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import { withRequestTimeout } from "@hackos/shared/request-timeout";
 import { useFocusEffect, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Linking, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -32,6 +31,7 @@ import { RsvpFields } from "@/components/rsvp-fields";
 import { SideBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
 import type { SymbolViewProps } from "@/components/symbol";
+import { DarkPageBars } from "@/components/system-bars";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import {
   type DietaryDraft,
@@ -210,7 +210,7 @@ export default function OnboardingJourneyScreen() {
 
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
+      <DarkPageBars />
       <SideBleed>
         <Animated.View
           key={wash}

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useRef, useState } from "react";
-import { Text, type TextStyle, View } from "react-native";
+import { type GestureResponderEvent, Text, type TextStyle, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";
@@ -94,8 +94,11 @@ export function HelpRequestScreen() {
     void act("resolve");
   }
 
-  function cancel() {
+  // The bar's pill has no view of its own: the popover points under the bar, where it stands.
+  const barAnchor = useRef<View>(null);
+  function cancel(event?: GestureResponderEvent) {
     confirmDestructive({
+      anchor: event?.currentTarget ?? barAnchor.current,
       title: t("helpCancelConfirm"),
       confirm: t("helpCancel"),
       cancel: t("helpKeepRequest"),
@@ -210,6 +213,7 @@ export function HelpRequestScreen() {
           : undefined
       }
       besideBarItems={glass && prominent}
+      barAnchor={barAnchor}
       refresh={() => result.load()}
       trailing={
         !glass && prominent ? (
@@ -479,7 +483,7 @@ function RequestToolbar({
           icon: tile.icon as HeaderButton["icon"],
           label: tile.label,
           disabled: tile.disabled,
-          onPress: tile.onPress,
+          onPress: () => tile.onPress(),
         })),
         pill.length > 0 && (canClaim || canResolve) && "gap",
         canClaim && {

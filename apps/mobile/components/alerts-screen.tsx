@@ -34,6 +34,7 @@ import {
   subscribeToCategory,
   subscribeToNotificationChanges,
 } from "@/lib/notification-events";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -552,7 +553,7 @@ function NotificationRow({
             </TitleLine>
             {body ? (
               <Text
-                selectable
+                selectable={expanded || SELECTABLE_WHEN_CUT}
                 numberOfLines={expanded ? undefined : 2}
                 style={{
                   color: colors.secondaryLabel,

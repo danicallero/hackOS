@@ -6,6 +6,7 @@ import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { usePressOnce } from "@/lib/use-press-once";
 import { CHEVRON_SIZE, colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
@@ -123,7 +124,7 @@ export function PageRowText({
   return (
     <View style={[{ gap: space.hair, minWidth: 0 }, style]}>
       <Text
-        selectable={selectable}
+        selectable={selectable && (!titleLines || SELECTABLE_WHEN_CUT)}
         numberOfLines={titleLines}
         style={[
           noTextShadow,
@@ -137,7 +138,7 @@ export function PageRowText({
         line ? (
           <Text
             key={line}
-            selectable={selectable}
+            selectable={selectable && (!lineLimit || SELECTABLE_WHEN_CUT)}
             numberOfLines={lineLimit}
             style={[noTextShadow, type.footnote, { color: lineColor ?? ink.secondaryLabel }]}
           >

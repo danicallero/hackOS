@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
@@ -16,7 +16,6 @@ import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-ki
 import { useMeContext } from "@/lib/me-context";
 import type { NotificationChannel } from "@/lib/notification-preferences";
 import { has } from "@/lib/tabs";
-import { useHeaderSearch } from "@/lib/use-header-search";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors } from "@/theme";
 
@@ -307,7 +306,7 @@ export function NotificationCategoryScreen() {
   const { t } = useLocale();
   const preferences = useNotificationPreferences();
   const reminders = useScheduleReminders();
-  const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
+  const [query, setQuery] = useState("");
 
   const refreshControl = usePullRefresh(
     () => Promise.all([reminders.reload(), preferences.load()]),
@@ -319,6 +318,12 @@ export function NotificationCategoryScreen() {
       wash="deadline"
       symbol="calendar.badge.clock"
       title={t("notificationsActivityReminders")}
+      search={{
+        label: t("scheduleSearch"),
+        placeholder: t("scheduleSearchPlaceholder"),
+        query,
+        onChange: setQuery,
+      }}
       refreshControl={refreshControl}
     >
       {preferences.prefs && !query ? (

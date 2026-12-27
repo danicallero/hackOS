@@ -61,6 +61,7 @@ export function NewProjectModal({
 
   return (
     <FormModalShell
+      dirty={name.trim() !== ""}
       ambient={ambient}
       immersive
       notice={(top) =>

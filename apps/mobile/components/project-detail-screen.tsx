@@ -265,7 +265,7 @@ export function ProjectReadView({
             <ActionTile
               icon="flag"
               label={t("reportContent")}
-              onPress={() => reportContent({ projectId: project.id }, t)}
+              onPress={(event) => reportContent({ projectId: project.id }, t, event?.currentTarget)}
             />
           )}
           {copyLink}

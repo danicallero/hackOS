@@ -1,7 +1,6 @@
-import { useIsFocused } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { type ReactElement, type ReactNode, useRef, useState } from "react";
-import { type RefreshControlProps, Text, View } from "react-native";
+import { useIsFocused, useNavigation } from "expo-router";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Platform, type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -13,26 +12,34 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
+import { AndroidStackBack } from "@/components/android-stack-back";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { DrawnHeaderActions, HeaderActions } from "@/components/header-actions";
 import { KeyboardRoomView } from "@/components/keyboard-room-view";
-import { ACTION_HEIGHT } from "@/components/native-ui";
+import { ACTION_HEIGHT, HeaderSearchRow } from "@/components/native-ui";
 import { useBackMenuTitle, useWashStackBack } from "@/components/navigation";
-import { PageTitle } from "@/components/page-title";
+import { BarRow, PageTitle } from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
+import { SearchField } from "@/components/search-field";
 import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
+import { DarkPageBars } from "@/components/system-bars";
+import type { PageSearch } from "@/components/titled-page";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { useLocale } from "@/lib/i18n";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import {
   useRouterTabBarBottomInset,
   useRouterTabBarScrollBottomInset,
 } from "@/lib/router-tabs-inset";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { colors, motion, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
+import { useParticipantLayout, useReadingColumn } from "@/theme/layout-participant";
 
 /** H51, H59 */
 export function WashPage({
@@ -40,6 +47,7 @@ export function WashPage({
   symbol,
   title,
   lead,
+  search,
   refreshControl,
   scrollEnabled,
   dock,
@@ -53,6 +61,8 @@ export function WashPage({
   symbol?: SymbolViewProps["name"];
   title: string;
   lead?: string;
+  /** Its route hides the native bar on Android, where this page draws Back and the search itself. */
+  search?: PageSearch;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
   /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
@@ -62,8 +72,17 @@ export function WashPage({
   testID?: string;
   children: ReactNode;
 }) {
+  const { t } = useLocale();
   useBackMenuTitle(title);
   useWashStackBack();
+  // H47: activating UIKit's integrated search crashes the iPad app on macOS.
+  const fieldSearch = isIPadAppOnMac() ? search : undefined;
+  const [fieldOpen, setFieldOpen] = useState(false);
+  const toggleField = () => {
+    if (fieldOpen) fieldSearch?.onChange("");
+    setFieldOpen(!fieldOpen);
+  };
+  useNativeSearch(fieldSearch ? undefined : search);
   // The page stays mounted under the one opened from it, which has a clock of its own color.
   const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
@@ -89,9 +108,10 @@ export function WashPage({
       if (under !== previous) runOnJS(setUnderBar)(under);
     },
   );
+  const showField = fieldSearch !== undefined && fieldOpen;
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      {focused ? <StatusBar style="light" /> : null}
+      {focused ? <DarkPageBars /> : null}
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
@@ -99,10 +119,21 @@ export function WashPage({
         <KeyboardRoomView rest={dock ? dockInset - space.sm : 0} style={{ flex: 1 }}>
           {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
           <View style={{ flex: 1 }}>
-            <ScrollEdge enabled={nativeEdge} active={underBar}>
+            {showField ? (
+              <View style={[readable.content, { paddingTop: band + space.sm }]}>
+                <SearchField
+                  autoFocus
+                  onChange={fieldSearch.onChange}
+                  placeholder={fieldSearch.placeholder}
+                  value={fieldSearch.query}
+                />
+              </View>
+            ) : null}
+            <ScrollEdge enabled={nativeEdge && !showField} active={underBar}>
               <Animated.ScrollView
                 ref={scroll}
-                onLayout={onLayout}
+                // The field of a page that searches is in its bar, not at its end.
+                onLayout={search ? undefined : onLayout}
                 testID={testID}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
@@ -115,7 +146,7 @@ export function WashPage({
                 contentContainerStyle={{
                   ...bleed.column(readable.content),
                   gap: space.xxl,
-                  paddingTop: band + space.sm,
+                  paddingTop: (showField ? 0 : band) + space.sm,
                   paddingBottom:
                     dock === undefined
                       ? Math.max(space.xl, bottomInset + space.lg)
@@ -162,6 +193,16 @@ export function WashPage({
           backdrop={<ActivityBackdrop dark type={wash} vivid />}
         />
       )}
+      {fieldSearch ? (
+        <HeaderActions
+          right={[
+            fieldOpen
+              ? { icon: "xmark", label: t("cancel"), onPress: toggleField }
+              : { icon: "magnifyingglass", label: fieldSearch.label, onPress: toggleField },
+          ]}
+        />
+      ) : null}
+      {search && Platform.OS === "android" ? <DrawnSearchBar search={search} /> : null}
       {error ? (
         <ErrorToast
           error={error}
@@ -170,5 +211,55 @@ export function WashPage({
         />
       ) : null}
     </View>
+  );
+}
+
+function useNativeSearch(search: PageSearch | undefined) {
+  const navigation = useNavigation();
+  const placeholder = Platform.OS === "android" ? undefined : search?.placeholder;
+  const onChange = useRef(search?.onChange);
+  onChange.current = search?.onChange;
+  useLayoutEffect(() => {
+    if (placeholder === undefined) return;
+    navigation.setOptions({
+      headerSearchBarOptions: headerSearchOptions(placeholder, (text) => onChange.current?.(text)),
+    });
+  }, [navigation, placeholder]);
+}
+
+/** #1997: Material's own search has no circle, no margin and an English name. */
+function DrawnSearchBar({ search }: { search: PageSearch }) {
+  const { t } = useLocale();
+  const navigation = useNavigation();
+  const column = useReadingColumn();
+  const [open, setOpen] = useState(false);
+  return (
+    <InkContext.Provider value={BACKDROP_INK}>
+      <BarRow column={column}>
+        {open ? (
+          <HeaderSearchRow
+            cancelLabel={t("cancel")}
+            onChange={search.onChange}
+            onClose={() => {
+              setOpen(false);
+              search.onChange("");
+            }}
+            placeholder={search.placeholder}
+            value={search.query}
+          />
+        ) : (
+          <>
+            <View>
+              <AndroidStackBack canGoBack={navigation.canGoBack()} />
+            </View>
+            <DrawnHeaderActions
+              actions={[
+                { icon: "magnifyingglass", label: search.label, onPress: () => setOpen(true) },
+              ]}
+            />
+          </>
+        )}
+      </BarRow>
+    </InkContext.Provider>
   );
 }

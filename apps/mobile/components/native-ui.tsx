@@ -10,6 +10,8 @@ import {
 import {
   type ColorValue,
   Dimensions,
+  type GestureResponderEvent,
+  Keyboard,
   type LayoutChangeEvent,
   Platform,
   type StyleProp,
@@ -42,6 +44,7 @@ import { TitleLine } from "@/components/title-line";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { type HapticIntent, withSystemHaptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import {
@@ -581,7 +584,7 @@ export function InfoRow({
             <SkeletonBar width={72} height={type.body.fontSize} />
           ) : value ? (
             <Text
-              selectable={!onPress}
+              selectable={!onPress && (!preview || SELECTABLE_WHEN_CUT)}
               numberOfLines={preview ? 1 : undefined}
               style={[
                 {
@@ -833,7 +836,7 @@ export function ActionButton({
   label: string;
   accessibilityLabel?: string;
   accessibilityState?: { selected?: boolean; expanded?: boolean };
-  onPress?: () => void;
+  onPress?: (event: GestureResponderEvent) => void;
   disabled?: boolean;
   busy?: boolean;
   destructive?: boolean;
@@ -928,12 +931,17 @@ export function HeaderSearchRow({
   placeholder: string;
   value: string;
 }) {
+  // #1997: Android leaves the keyboard up when the field it was typing in is taken away.
+  const close = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
   return (
     <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.sm }}>
       <View style={{ flex: 1 }}>
         <SearchField autoFocus onChange={onChange} placeholder={placeholder} value={value} />
       </View>
-      <ActionButton size="compact" label={cancelLabel} haptic={false} onPress={onClose} />
+      <ActionButton size="compact" label={cancelLabel} haptic={false} onPress={close} />
     </View>
   );
 }

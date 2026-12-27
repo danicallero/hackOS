@@ -3,7 +3,7 @@ import { ButtonStyle, ButtonType, RNWalletView } from "@premieroctet/react-nativ
 import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Linking, Platform, useColorScheme, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
@@ -19,6 +19,7 @@ import { API_URL } from "@/lib/env";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { shareFile } from "@/lib/popover-anchor";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -46,6 +47,7 @@ export default function WalletScreen({
   useColorScheme();
   const { t } = useLocale();
   const { me } = useMeContext();
+  const actionArea = useRef<View>(null);
   const [selectedIndex, setSelectedIndex] = useState(initialPurpose === "badge" ? 1 : 0);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
@@ -145,10 +147,14 @@ export default function WalletScreen({
     if (!(await Sharing.isAvailableAsync())) {
       throw new Error("Sharing is not available on this device");
     }
-    await Sharing.shareAsync(file.uri, {
-      mimeType: PKPASS_MIME_TYPE,
-      dialogTitle: Platform.OS === "ios" ? t("addToAppleWallet") : t("walletDownloadPkpass"),
-    });
+    await shareFile(
+      file.uri,
+      {
+        mimeType: PKPASS_MIME_TYPE,
+        dialogTitle: Platform.OS === "ios" ? t("addToAppleWallet") : t("walletDownloadPkpass"),
+      },
+      actionArea.current,
+    );
   }
 
   function goToPurpose(nextIndex: number) {
@@ -257,7 +263,17 @@ export default function WalletScreen({
       onSelect={goToPurpose}
       swipe={walletSwipeGesture}
       topInset={contentTopInset}
-      action={action}
+      action={
+        action && (
+          <View
+            ref={actionArea}
+            collapsable={false}
+            style={{ alignItems: "center", alignSelf: "stretch" }}
+          >
+            {action}
+          </View>
+        )
+      }
       notice={
         <>
           <StaleDataBanner updatedAt={staleSince} onReconnect={load} />

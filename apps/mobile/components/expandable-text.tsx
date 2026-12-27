@@ -4,6 +4,7 @@ import { useInk } from "@/components/form-ink";
 import { InlineMarkdown } from "@/components/inline-markdown";
 import { ActionButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { space, type } from "@/theme";
 
 const textStyle = { fontSize: type.callout.fontSize, lineHeight: type.callout.lineHeight } as const;
@@ -31,7 +32,7 @@ export function ExpandableText({
   return (
     <View style={{ gap: 6 }}>
       <Text
-        selectable
+        selectable={expanded || SELECTABLE_WHEN_CUT}
         numberOfLines={expanded ? undefined : lines}
         style={[textStyle, { color: ink.label }, centred && { textAlign: "center" }, style]}
       >
