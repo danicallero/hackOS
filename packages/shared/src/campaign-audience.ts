@@ -1,6 +1,6 @@
+import { LANGS } from "@hackos/shared/locale";
+import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
 import { z } from "zod";
-import { LANGS } from "./locale.js";
-import { ATTENDANCE_KINDS } from "./onboarding.js";
 
 /** #1420: who a campaign email is for, as filters over one edition's data. */
 export const CAMPAIGN_AUDIENCE_VERSION = 1;
