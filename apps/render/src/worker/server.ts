@@ -11,8 +11,9 @@ import {
 import { checkLibrary } from "../brand/check.js";
 import { EngineStoppedError } from "../engine.js";
 import { HttpError, pathOf, readBody, sendJson } from "../http.js";
-import { type PreparedRender, prepareRender, RenderRequestError } from "../render.js";
+import { composePiece, type PreparedRender, prepareRender, RenderRequestError } from "../render.js";
 import { storeJob } from "./job.js";
+import { previewOf } from "./preview.js";
 import { RenderReply } from "./reply.js";
 import { type SelfCheckOptions, selfCheck } from "./self-check.js";
 import { Slot } from "./slot.js";
@@ -65,6 +66,8 @@ export async function startRenderWorker({
 }: WorkerOptions): Promise<RenderWorker> {
   const { brand, brandRoots, workDir } = render;
   const slot = new Slot();
+  /** Apart from renders, so nobody waits for one, and one at a time, to leave them their memory. */
+  const previews = new Slot();
   let stopping = false;
   let checkTimer: NodeJS.Timeout | undefined;
   /** Why the last self-check failed; null once one has passed. */
@@ -103,26 +106,50 @@ export async function startRenderWorker({
       sendJson(response, found.length === 0 ? 200 : 503, { problems: found });
       return;
     }
-    if (route !== "POST /renders") throw new HttpError(404, "Not found");
+    if (route !== "POST /renders" && route !== "POST /previews") {
+      throw new HttpError(404, "Not found");
+    }
     if (!isAuthorized(request, secret)) {
       throw new Refusal(401, "unauthorized", "Missing or wrong secret");
+    }
+    if (route === "POST /previews") {
+      if (stopping) throw new Refusal(503, "stopping", "The worker is stopping", 10);
+      if (previews.taken) throw new Refusal(503, "busy", "Another preview is in course", 1);
+      await previews.run((controller) => {
+        stopWithCaller(request, response, controller);
+        return previewTo(request, response, controller.signal);
+      });
+      response.end();
+      return;
     }
     const found = await problems();
     if (stopping) throw new Refusal(503, "stopping", "The worker is stopping", 10);
     if (found.length > 0) throw new Refusal(503, "not_ready", found.join("; "), 30);
     if (slot.taken) throw new Refusal(503, "busy", "Another render is in course", 5);
     await slot.run((controller) => {
-      // The render stops with its caller. Before the answer starts, a cancel has to cut the
-      // upload it may still be reading.
-      response.once("close", () => controller.abort());
-      controller.signal.addEventListener("abort", () => {
-        if (!response.headersSent) request.destroy();
-      });
-      if (response.closed) controller.abort();
+      stopWithCaller(request, response, controller);
       return renderTo(request, response, controller.signal);
     });
     // Ended only now, so a caller that sees the end finds the worker free.
     response.end();
+  }
+
+  /** Only writes HTML, so it needs no Chrome. */
+  async function previewTo(
+    request: IncomingMessage,
+    response: ServerResponse,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const dir = await mkdtemp(join(workDir, "preview-"));
+    try {
+      const job = await storeJob(await readJob(request, response), dir);
+      signal.throwIfAborted();
+      const piece = await composePiece(job.request, { brand, brandRoots, images: job.images });
+      signal.throwIfAborted();
+      await writeJson(response, await previewOf(piece));
+    } finally {
+      await rm(dir, { recursive: true, force: true, maxRetries: 10 });
+    }
   }
 
   async function renderTo(
@@ -132,7 +159,7 @@ export async function startRenderWorker({
   ): Promise<void> {
     const dir = await mkdtemp(join(workDir, "render-"));
     try {
-      const job = await storeJob(await readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES), dir);
+      const job = await storeJob(await readJob(request, response), dir);
       const outPath = join(dir, `piece.${job.request.output}`);
       const prepared = await prepareRender(job.request, { ...render, images: job.images, outPath });
       await play(prepared, new RenderReply(response, heartbeatMs), signal);
@@ -174,13 +201,16 @@ export async function startRenderWorker({
     report("rendered");
   }
 
-  const server = createServer({ requestTimeout: UPLOAD_LIMIT_MS }, (request, response) => {
+  const listener = (request: IncomingMessage, response: ServerResponse) => {
     answer(request, response).catch((error: unknown) => {
       // A half-sent answer has no other way to say it is not whole.
       if (response.headersSent) response.destroy();
       else refuse(response, error, log);
     });
-  });
+  };
+  const server = createServer({ requestTimeout: UPLOAD_LIMIT_MS }, listener);
+  // Without this Node asks for the body at once, before anybody looks at whose turn it is.
+  server.on("checkContinue", listener);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, resolve);
@@ -193,12 +223,43 @@ export async function startRenderWorker({
       stopping = true;
       clearTimeout(checkTimer);
       const closed = new Promise((resolve) => server.close(resolve));
-      await slot.cancel();
+      await Promise.all([slot.cancel(), previews.cancel()]);
       const cut = setTimeout(() => server.closeAllConnections(), LAST_ANSWER_MS);
       await closed;
       clearTimeout(cut);
     },
   };
+}
+
+/** Called with the turn already taken: a caller that waits for it sends its images only now. */
+function readJob(request: IncomingMessage, response: ServerResponse): Promise<Buffer> {
+  if (request.headers.expect) response.writeContinue();
+  return readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES);
+}
+
+/**
+ * The work stops with its caller. Before the answer starts, a cancel has to cut the upload it may
+ * still be reading.
+ */
+function stopWithCaller(
+  request: IncomingMessage,
+  response: ServerResponse,
+  controller: AbortController,
+): void {
+  response.once("close", () => controller.abort());
+  controller.signal.addEventListener("abort", () => {
+    if (!response.headersSent) request.destroy();
+  });
+  if (response.closed) controller.abort();
+}
+
+/** Settles once it has left, or its caller has, and not before: until then it takes memory. */
+async function writeJson(response: ServerResponse, body: unknown): Promise<void> {
+  response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+  await new Promise<void>((resolve, reject) => {
+    response.once("close", resolve);
+    response.write(JSON.stringify(body), (error) => (error ? reject(error) : resolve()));
+  });
 }
 
 /** Compared as hashes, which have one length and take the same time whatever was sent. */
@@ -209,7 +270,8 @@ function isAuthorized({ headers }: IncomingMessage, secret: string): boolean {
 
 function refuse(response: ServerResponse, error: unknown, log: WorkerLog): void {
   const { status, retryAfterSeconds, ...refusal } = refusalOf(error);
-  if (status === 500) log("request failed", { error: refusal.message });
+  // Whoever writes leaves its previews halfway all the time.
+  if (status === 500 && !response.closed) log("request failed", { error: refusal.message });
   if (retryAfterSeconds) response.setHeader("Retry-After", retryAfterSeconds);
   sendJson(response, status, refusal satisfies CampaignRenderRefusal);
 }

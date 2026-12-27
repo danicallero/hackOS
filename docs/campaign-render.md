@@ -733,6 +733,17 @@ same way: every process of the render is killed, its files are removed and the w
 again. Nothing survives a render, so asking twice renders twice. The worker renders one piece
 at a time and answers `busy` to the rest; it is free when the previous answer ends, not before.
 
+**`POST /previews`** takes the same secret and body and answers with
+`CampaignPiecePreview`: the HTML the render would play, with its images and fonts inside, and
+the second a still is taken at. It only writes text, so it needs no Chrome and does not take the
+place of a render. There is one preview at a time as well, because its images are in memory
+until it leaves: the rest answer `busy` with a `Retry-After` of 1 s, and the API asks again by
+itself for up to 20 s. It asks with `Expect: 100-continue`, so the images only travel once the
+worker has given it the turn. Closing the connection gives the turn up, which is what the API does when
+the person goes on writing. The page carries a policy that lets it run no script
+and ask for no address; the web shows it in a frame without scripts and holds its animations at
+that second, which draws the same as the image (H53).
+
 `GET /readyz`, without the secret, answers 200 or 503 with `{"problems": []}`. The worker is
 ready once it has rendered a sample video by itself, which proves Chrome, FFmpeg and the work
 folder under the container's own limits (it tries again every 30 s), and while every file of

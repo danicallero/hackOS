@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
+import { type IncomingMessage, request as overHttp } from "node:http";
+import { request as overHttps } from "node:https";
+import { text } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import type {
+  CampaignPiecePreview,
   CampaignRenderEvent,
   CampaignRenderJob,
   CampaignRenderRefusal,
@@ -12,6 +17,8 @@ import { captureError } from "../../runtime/logging.js";
 
 /** The upload of the images and the checks before the first line of the answer. */
 const ACCEPT_TIMEOUT_MS = 90_000;
+/** Someone is looking at the form meanwhile. */
+const PREVIEW_TIMEOUT_MS = 20_000;
 /** The worker writes a line every 10 s at least. */
 const SILENCE_TIMEOUT_MS = 30_000;
 const MAX_LINE_BYTES = 1024 * 1024;
@@ -89,6 +96,79 @@ function misdeployed(message: string): RenderFailure {
   return unavailable(message, UNREACHABLE_WAIT_SECONDS);
 }
 
+const jobHeaders = () => ({
+  authorization: `Bearer ${config.RENDER_SECRET}`,
+  "content-type": "application/json",
+});
+
+/**
+ * `body` holds up to 60 MB of images, so it only leaves once the render worker says it is its turn.
+ * `fetch` cannot wait for that answer.
+ */
+async function askForPreview(body: Buffer, signal: AbortSignal): Promise<Response> {
+  const url = new URL("/previews", config.RENDER_WORKER_URL);
+  const request = url.protocol === "https:" ? overHttps : overHttp;
+  const answer = await new Promise<IncomingMessage>((resolve, reject) => {
+    const asked = request(url, {
+      method: "POST",
+      headers: { ...jobHeaders(), "content-length": body.length, expect: "100-continue" },
+      signal,
+    });
+    asked.once("continue", () => asked.end(body));
+    asked.once("response", resolve);
+    asked.on("error", (cause) => reject(new Error("The request was cut", { cause })));
+  });
+  const { statusCode, headers } = answer;
+  const page = await text(answer);
+  answer.destroy();
+  return new Response(page || null, {
+    status: statusCode,
+    headers: {
+      "content-type": headers["content-type"] ?? "",
+      "retry-after": headers["retry-after"] ?? "",
+    },
+  });
+}
+
+function askForRender(job: CampaignRenderJob, signal: AbortSignal) {
+  return fetch(new URL("/renders", config.RENDER_WORKER_URL), {
+    method: "POST",
+    headers: jobHeaders(),
+    body: JSON.stringify(job),
+    redirect: "error",
+    signal,
+  });
+}
+
+const isWebPage = ({ headers }: Response) =>
+  headers.get("content-type")?.startsWith("text/html") ?? false;
+
+/**
+ * The piece as a page. The render worker writes one at a time, so this waits for its turn; it
+ * stops there too as soon as `caller` leaves.
+ */
+export async function previewRemotely(
+  job: CampaignRenderJob,
+  caller: AbortSignal,
+): Promise<CampaignPiecePreview> {
+  const signal = AbortSignal.any([caller, AbortSignal.timeout(PREVIEW_TIMEOUT_MS)]);
+  const cut = (error: unknown) => {
+    throw connectionFailure(error);
+  };
+  const body = Buffer.from(JSON.stringify(job));
+  for (;;) {
+    const response = await askForPreview(body, signal).catch(cut);
+    if (isWebPage(response)) throw misdeployed("A web page answers at RENDER_WORKER_URL");
+    if (response.status === 200) return (await response.json().catch(cut)) as CampaignPiecePreview;
+    const refusal = await refusalOf(response);
+    const isBusy = refusal.next === "wait" && refusal.reason === null;
+    if (!isBusy) throw refusal;
+    await sleep(refusal.waitSeconds * 1000, undefined, { signal }).catch(() => {
+      throw unavailable("The render worker was busy with other previews");
+    });
+  }
+}
+
 /** Asks for one render and hands its file over. Aborting `signal` stops it on the other side. */
 export async function renderRemotely<T>(
   job: CampaignRenderJob,
@@ -97,23 +177,12 @@ export async function renderRemotely<T>(
   const hangUp = new AbortController();
   try {
     const response = await within(ACCEPT_TIMEOUT_MS, hangUp, () =>
-      fetch(new URL("/renders", config.RENDER_WORKER_URL), {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${config.RENDER_SECRET}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(job),
-        redirect: "error",
-        signal: AbortSignal.any([signal, hangUp.signal]),
-      }),
+      askForRender(job, AbortSignal.any([signal, hangUp.signal])),
     ).catch((error: unknown) => {
       throw connectionFailure(error);
     });
     if (response.status !== 200 || !response.body) throw await refusalOf(response);
-    if (response.headers.get("content-type")?.startsWith("text/html")) {
-      throw misdeployed("A web page answers at RENDER_WORKER_URL");
-    }
+    if (isWebPage(response)) throw misdeployed("A web page answers at RENDER_WORKER_URL");
     const answer = new Answer(response.body, hangUp);
     const made = await answer.untilRendered(onProgress);
     return await receive(made, answer.file(made));
