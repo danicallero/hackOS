@@ -170,10 +170,25 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
        ), piece AS (
          INSERT INTO campaign_pieces (campaign_id, name, template_id)
          SELECT id, 'p', 'sample' FROM campaign RETURNING id
+       ), version AS (
+         INSERT INTO campaign_piece_versions
+           (piece_id, number, template_id, template_version, content, created_by)
+         SELECT id, 1, 'sample', 1, '{}', $1 FROM piece RETURNING id
+       ), delivery AS (
+         INSERT INTO campaign_deliveries
+           (campaign_id, kind, name, status, created_by, approved_by, approved_at)
+         SELECT id, 'social', 'd', 'approved', $1, $1, now() FROM campaign RETURNING id
+       ), send AS (
+         INSERT INTO campaign_sends (delivery_id, event_key, revision, left_out, created_by)
+         SELECT id, current_edition(), 1, '{}', $1 FROM delivery RETURNING id
+       ), recipient AS (
+         INSERT INTO campaign_send_recipients (send_id, event_key, user_id)
+         SELECT id, current_edition(), $1 FROM send
        )
-       INSERT INTO campaign_piece_versions
-         (piece_id, number, template_id, template_version, content, created_by)
-       SELECT id, 1, 'sample', 1, '{}', $1 FROM piece`,
+       INSERT INTO campaign_renders
+         (event_key, campaign_id, version_id, language, format, output, created_by)
+       SELECT current_edition(), campaign.id, version.id, 'es', 'square', 'png', $1
+         FROM campaign, version`,
       [userId],
     );
     await c.query(
@@ -297,6 +312,10 @@ describe("erasure walk across editions (H54)", () => {
       "campaigns",
       "campaign_piece_versions",
       "campaign_assets",
+      "campaign_renders",
+      "campaign_deliveries",
+      "campaign_sends",
+      "campaign_send_recipients",
     ]) {
       expect(before, table).toContain(table);
     }

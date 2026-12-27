@@ -525,7 +525,7 @@ erDiagram
 | Table | One row is | Written by |
 |---|---|---|
 | `notification_outbox` | One message to one person by one channel. The `in_app` rows **are** the inbox | notifications and every module that sends |
-| `notification_preferences` | A channel turned on or off for a category. No row means the default | notifications |
+| `notification_preferences` | A channel turned on or off for a category. No row means the default. For promotional email it is also the proof of consent: when and where the person decided | notifications |
 | `push_tokens` | An app installation that can receive push | notifications |
 | `announcements` | A notice by staff, for screens, people or both | notifications |
 | `announcement_recipients` | A person chosen by hand. No rows, roles or diets means everyone | notifications |
@@ -542,6 +542,11 @@ erDiagram
   campaigns ||--o{ campaign_pieces : contains
   campaign_pieces ||--o{ campaign_piece_versions : "is saved in"
   campaigns ||--o{ campaign_assets : keeps
+  campaign_piece_versions ||--o{ campaign_renders : "is drawn in"
+  campaigns ||--o{ campaign_deliveries : "goes out in"
+  campaign_deliveries ||--o{ campaign_delivery_items : carries
+  campaign_deliveries ||--o| campaign_sends : "is sent in"
+  campaign_sends ||--o{ campaign_send_recipients : reaches
 ```
 
 | Table | One row is | Written by |
@@ -550,6 +555,16 @@ erDiagram
 | `campaign_pieces` | A design made from one template, with the number of its latest version | campaigns |
 | `campaign_piece_versions` | The content of a piece in each language at one save. Only its author can change | campaigns |
 | `campaign_assets` | An image or video, `uploaded` or `generated`. The file is in private storage | campaigns |
+| `campaign_renders` | A file asked for from a version, in one language, format and output. It is also the job the render worker leases | campaigns; the render worker |
+| `campaign_deliveries` | What goes out to one destination, `email` or `social`: `draft`, `approved` or `canceled` | campaigns |
+| `campaign_delivery_items` | A file of a delivery, in order, pinned to the version it came from | campaigns |
+| `campaign_delivery_emails` | The subject and body of an email delivery in one language | campaigns |
+| `campaign_delivery_audiences` | Who an email delivery is for, kept as filters and not as people | campaigns |
+| `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
+| `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
+
+- **Editing an approved delivery takes the approval away.** `revision` counts the
+  edits, and what goes out names the revision that was approved.
 
 Deep dive: [campaigns](./campaigns.md).
 

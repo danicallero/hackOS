@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   at,
   type Box,
@@ -39,21 +40,9 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * loop the MP4.
  */
 export const sponsorTemplate: CampaignTemplate = {
-  id: "sponsor",
-  version: 2,
+  ...CAMPAIGN_TEMPLATES.sponsor,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["headline", "sponsor"],
-  optionalFields: ["package", "lead", "edition", "logoSurface"],
-  requiredImages: ["logo"],
-  fieldMaxLength: {
-    headline: 40,
-    sponsor: 40,
-    package: 12,
-    lead: 140,
-    edition: 14,
-  },
-  fieldValues: { logoSurface: ["light", "dark"] },
   sampleFields: {
     headline: "¡Bienvenido, patrocinador!",
     sponsor: "Nimbora",

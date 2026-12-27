@@ -57,4 +57,15 @@ describe("MarkdownField (H48)", () => {
     await act(async () => user.type(textarea(), "{Enter}two"));
     expect(textarea().value).toBe("- one\n- two");
   });
+
+  it("can only write, for text with its own preview, and can be read only", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const field = { id: "body", label: "Body", value: "- one", onChange, writeOnly: true };
+    act(() => root.render(<MarkdownField {...field} textBox={{ readOnly: true }} />));
+    expect(button("preview")).toBeUndefined();
+    expect(button("markdownBold").disabled).toBe(true);
+    await act(async () => user.type(textarea(), "{Enter}two"));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
