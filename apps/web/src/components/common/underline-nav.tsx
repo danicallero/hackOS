@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useEdgeFade } from "@/hooks/use-edge-fade";
+import { useSlidingMark } from "@/hooks/use-sliding-mark";
 import { useLocale } from "@/lib/i18n";
 import { replaceUrlInPlace } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
@@ -124,6 +125,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
   const currentIndex = items.findIndex(isCurrent);
 
   useEdgeFade(row);
+  useSlidingMark(row, '[aria-current="page"], [data-state="active"]', "::after");
 
   useLayoutEffect(() => {
     const container = frame.current;

@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { EmptyArt } from "@/components/common/empty-art";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
+import { ChangingNumber } from "@/components/projects/changing-number";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { type QueueTurn, useMyQueue } from "@/hooks/use-my-queue";
 import { useWaitClock } from "@/hooks/use-wait-clock";
@@ -139,7 +140,7 @@ function WaitingRow({
           ) : (
             entry.position != null && (
               <p>
-                <span className="type-figure block">{entry.position}</span>{" "}
+                <ChangingNumber value={entry.position} className="type-figure block" />{" "}
                 <span className="type-meta">{t("queuePositionLabel")}</span>
               </p>
             )

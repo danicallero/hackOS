@@ -112,6 +112,8 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
   ],
   opacity: [{ id: "opacity", title: "designSystemOpacityTitle" }],
   motion: [
+    { id: "when", title: "dsMotionWhen" },
+    { id: "how", title: "dsMotionHow" },
     { id: "duration", title: "designSystemMotionDuration" },
     { id: "easing", title: "designSystemMotionEasing" },
     { id: "venue-screens", title: "designSystemMotionVenue" },

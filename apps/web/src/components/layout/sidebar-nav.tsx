@@ -23,14 +23,19 @@ function UnreadIconDot() {
   return (
     <Dot
       tone="danger"
-      className="border-card absolute -top-0.5 -right-0.5 hidden size-2 border group-data-[collapsible=icon]:block"
+      className="border-card animate-pop motion-reduce:animate-none absolute -top-0.5 -right-0.5 hidden size-2 border group-data-[collapsible=icon]:block"
     />
   );
 }
 
 /** Hidden on the collapsed rail, where the icon dot takes over. */
 function UnreadLabelDot() {
-  return <Dot tone="danger" className="ml-auto size-2 group-data-[collapsible=icon]:hidden" />;
+  return (
+    <Dot
+      tone="danger"
+      className="ml-auto animate-pop motion-reduce:animate-none size-2 group-data-[collapsible=icon]:hidden"
+    />
+  );
 }
 
 function matchesPath(pathname: string, href: string) {
@@ -145,7 +150,7 @@ export function SidebarNavGroup({
             </PlainButton>
           </SidebarGroupLabel>
         </CollapsiblePrimitive.Trigger>
-        <CollapsiblePrimitive.Content className="overflow-hidden data-[state=closed]:animate-sidebar-group-collapse data-[state=open]:animate-sidebar-group-expand motion-reduce:animate-none">
+        <CollapsiblePrimitive.Content className="overflow-hidden data-[state=closed]:animate-fold-close data-[state=open]:animate-fold-open motion-reduce:animate-none">
           <SidebarMenu className="gap-0">
             {items.map((item) => (
               <NavLink

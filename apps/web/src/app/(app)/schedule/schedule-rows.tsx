@@ -53,7 +53,10 @@ export function DayGroupHeaderRow({
           >
             <CaretDownIcon
               aria-hidden="true"
-              className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
+              className={cn(
+                "size-3 transition-transform duration-(--motion-base)",
+                collapsed && "-rotate-90",
+              )}
             />
             <span>{group.label}</span>
           </PlainButton>

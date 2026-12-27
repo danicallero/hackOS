@@ -220,8 +220,9 @@ The system preferences are handled globally, in `globals.css` and `theme.css`:
 
 - `prefers-reduced-motion: reduce` removes every `animate-in`/`animate-out`
   overlay animation (dialog, sheet, menus, popover, select, tooltip) and the
-  `animate-pulse`/`animate-spin` loops globally, so a primitive needs no
-  `motion-reduce:` variant. A spinner stays visible, only static.
+  `animate-pulse`/`animate-spin` loops globally, and leaves transitions only
+  colour, opacity and shadow, so a primitive needs no `motion-reduce:` variant.
+  A spinner stays visible and fades instead of turning.
 - Tab panels crossfade on selection: `TabsContent` plays `animate-tab-panel-in`
   (opacity and a 4 px `translateY`, `--motion-base` with `--ease-out`); the
   global reduced-motion rule removes it. Animate only opacity/transform/height.

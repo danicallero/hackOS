@@ -8,7 +8,7 @@ import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { InlineTextCell } from "@/components/common/editable-cells";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
@@ -47,7 +47,6 @@ import {
 } from "@/components/common/time-grid";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
 import { Surface } from "@/components/ui/surface";
@@ -2086,10 +2085,9 @@ function DisclosureDemo() {
           </DisclosureButton>
         }
       >
-        {open && (
+        <DisclosureRegion id="ds-disclosure-form" open={open}>
           <form
             noValidate
-            id="ds-disclosure-form"
             className="flex gap-2 py-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -2109,7 +2107,7 @@ function DisclosureDemo() {
             />
             <Button type="submit">{t("saveChanges")}</Button>
           </form>
-        )}
+        </DisclosureRegion>
         <RowList>
           {people.map((person) => (
             <PageRow key={person.id} href={null} title={person.name} />
@@ -2131,14 +2129,14 @@ function DisclosureSample({
   const [open, setOpen] = useState(initial);
   const region = useId();
   return (
-    <Collapsible open={open} className="w-full max-w-60 space-y-2">
+    <div className="w-full max-w-60 space-y-2">
       <DisclosureButton open={open} controls={region} onOpenChange={setOpen}>
         {t(text)}
       </DisclosureButton>
-      <CollapsibleContent id={region}>
+      <DisclosureRegion id={region} open={open}>
         <Input aria-label={t("name")} />
-      </CollapsibleContent>
-    </Collapsible>
+      </DisclosureRegion>
+    </div>
   );
 }
 

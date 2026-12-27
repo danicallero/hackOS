@@ -37,7 +37,7 @@ function CollapsibleTrigger({
         {children}
       </CollapsiblePrimitive.Trigger>
       {trailing}
-      <CaretDownIcon aria-hidden="true" className="pointer-events-none size-4 shrink-0 transition-transform" />
+      <CaretDownIcon aria-hidden="true" className="pointer-events-none size-4 shrink-0 transition-transform duration-(--motion-base)" />
     </div>
   )
 }
@@ -50,6 +50,7 @@ function CollapsibleContent({
     <CollapsiblePrimitive.Content
       data-slot="collapsible-content"
       className={cn(
+        "data-[state=closed]:animate-fold-close data-[state=open]:animate-fold-open motion-reduce:animate-none",
         "[[data-slot=collapsible-row]~&]:not-has-[>.list-row]:px-(--row-inset)",
         className,
       )}

@@ -46,7 +46,7 @@ function Progress({
           "h-full",
           TONES[tone],
           determinate
-            ? "w-full flex-1 transition-[transform] motion-reduce:transition-none"
+            ? "w-full flex-1 transition-transform duration-(--motion-slow) ease-(--ease-move)"
             : "w-1/3 motion-safe:animate-progress-indeterminate"
         )}
         style={determinate ? { transform: `translateX(-${100 - percent}%)` } : undefined}

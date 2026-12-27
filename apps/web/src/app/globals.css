@@ -93,11 +93,16 @@
   --font-display: var(--brand-display);
   --font-mono: var(--brand-mono);
 
+  --default-transition-duration: var(--motion-instant);
+  --default-transition-timing-function: var(--ease-out);
+
   --animate-accordion-down: accordion-down var(--motion-base) var(--ease-out);
   --animate-accordion-up: accordion-up var(--motion-fast) var(--ease-in);
   --animate-tab-panel-in: tab-panel-in var(--motion-base) var(--ease-out);
-  --animate-sidebar-group-expand: sidebar-group-expand var(--motion-base) var(--ease-out);
-  --animate-sidebar-group-collapse: sidebar-group-collapse var(--motion-fast) var(--ease-in);
+  --animate-fold-open: fold-open var(--motion-base) var(--ease-out);
+  --animate-fold-close: fold-close var(--motion-fast) var(--ease-in);
+  --animate-pop: pop var(--motion-slow) var(--ease-out);
+  --animate-number-change: number-change var(--motion-slow) var(--ease-out);
   --animate-progress-indeterminate: progress-indeterminate 1.4s var(--ease-out) infinite;
   @keyframes progress-indeterminate {
     from {
@@ -133,28 +138,43 @@
       height: 0;
     }
   }
-  @keyframes sidebar-group-expand {
+  /* Clipped only while it moves, so a focus ring inside is whole at rest. */
+  @keyframes fold-open {
     from {
       height: 0;
+      padding-block: 0;
+      overflow: hidden;
       opacity: 0;
-      transform: translateY(-2px);
     }
     to {
       height: var(--radix-collapsible-content-height);
+      overflow: hidden;
       opacity: 1;
-      transform: translateY(0);
     }
   }
-  @keyframes sidebar-group-collapse {
+  @keyframes fold-close {
     from {
       height: var(--radix-collapsible-content-height);
+      overflow: hidden;
       opacity: 1;
-      transform: translateY(0);
     }
     to {
       height: 0;
+      padding-block: 0;
+      overflow: hidden;
       opacity: 0;
-      transform: translateY(-2px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes number-change {
+    from {
+      opacity: 0;
+      transform: translateY(0.35em);
     }
   }
 }
@@ -662,11 +682,16 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
   [data-slot="combobox-content"],
-  [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
 )[data-state="open"] {
   --tw-duration: var(--motion-base);
+  --tw-ease: var(--ease-out);
+}
+
+/* Radix never gives a tooltip the state "open". */
+[data-slot="tooltip-content"][data-state="delayed-open"] {
+  --tw-duration: var(--motion-fast);
   --tw-ease: var(--ease-out);
 }
 
@@ -795,6 +820,16 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* Unlayered so it beats utilities. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-property:
+      color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+      opacity, box-shadow;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-in"],
   [class*="animate-out"],
@@ -1481,15 +1516,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-@keyframes tv-progress {
-  from {
-    width: 0;
-  }
-  to {
-    width: 100%;
-  }
-}
-
 @keyframes tv-blink {
   50% {
     opacity: 0.15;
@@ -1542,17 +1568,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 @media (prefers-reduced-motion: reduce) {
   .tv-stagger [data-stagger] {
     animation: none;
-  }
-}
-
-@keyframes tv-view-in {
-  from {
-    opacity: 0;
-    transform: translateY(2%);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

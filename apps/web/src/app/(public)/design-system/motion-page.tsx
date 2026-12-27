@@ -6,8 +6,9 @@ import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { DocSection } from "./doc-kit";
+import { DocSection, DoDont } from "./doc-kit";
 import { Note, TokenExamples, TokenValue } from "./foundation-kit";
+import { HOW_TO_ANIMATE, WHEN_TO_ANIMATE } from "./motion-rules";
 import { DrawnMenu, DrawnMenuItem } from "./overlay-samples";
 import { SAMPLE_PEOPLE } from "./samples";
 
@@ -195,6 +196,12 @@ export function MotionPage() {
   return (
     <div className="space-y-8">
       <Note text="designSystemReducedMotion" className="hidden motion-reduce:block" />
+      <DocSection id="when" title="dsMotionWhen">
+        <DoDont items={WHEN_TO_ANIMATE} />
+      </DocSection>
+      <DocSection id="how" title="dsMotionHow">
+        <DoDont items={HOW_TO_ANIMATE} />
+      </DocSection>
       {MOTION_GROUPS.map((group) => (
         <DocSection key={group.id} id={group.id} title={group.title}>
           <TokenExamples>

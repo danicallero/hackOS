@@ -403,22 +403,35 @@ on the confirming button.
 | `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
 | `--ease-move` | `cubic-bezier(0.2, 0, 0, 1)` | Position or size changes |
 
-Animate:
-- Side panels slide in from their edge over `--motion-slow` with `--ease-out`
-  (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
-  Dialogs do the same with a fade and a small zoom; menus, popovers and lists
-  fade with a 4 px slide, without zoom, over `--motion-base`. The timing lives in one place (`globals.css`, by
-  `data-slot`), never in a component's classes.
+When and how to animate, with examples to play, is `/design-system?view=motion`.
+How it is built:
+
+- Overlay timing lives in one place (`globals.css`, by `data-slot` and state),
+  never in a component's classes. A Radix tooltip opens as `delayed-open` or
+  `instant-open`, never `open`; the second one (keyboard focus, or going from
+  one hint to the next) does not animate.
+- A bare `transition-*` utility takes `--motion-instant` and `--ease-out`
+  (`--default-transition-*` in `globals.css`). Name a duration only for
+  something that moves.
 - An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
   use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.
+- `CommandDialog` opens with a shortcut, so it passes `instant` to
+  `DialogContent` and does not animate.
+- `CollapsibleContent` animates its height. A `DisclosureButton` in a heading or
+  a toolbar opens a `DisclosureRegion`, never `{open && …}`.
 - Content that arrives after a load (`Surface`, `PageSection`, `EmptyState`)
-  rises 4 px and fades in once, on mount, over `--motion-base` with
-  `--ease-out`. No stagger.
-- Disclosure height, rows entering or leaving, a status changing colour. Never animate:
-sorting, filtering, pagination, skeleton → content, anything that delays
-input. Exits are shorter than entrances. `prefers-reduced-motion`: opacity
-only, at most 100 ms. Components consume the tokens; no `duration-*` or
-`ease-*` utilities in screens.
+  rises 4 px and fades in once, on mount, with `data-enter`.
+- Under `prefers-reduced-motion`, one global rule leaves transitions only colour,
+  opacity and shadow, and overlays appear at once. A keyframe animation of your
+  own adds `motion-reduce:animate-none`.
+- `useSlidingMark` moves the mark of a segmented control or an underline nav from
+  the old option. Each option draws its own mark, so the choice never waits for it.
+- `AuthForm` shakes its card on every refusal (H4), as on mobile.
+- `animate-pop` is for a small mark that appears: the unread dot, a star just pressed.
+- An animation written in JavaScript asks `canMove` first and reads its times
+  with `motionMs` and `motionToken` (`lib/motion.ts`).
+- `e2e/browser/motion.spec.ts` covers folds, hints, shortcuts, the sliding mark,
+  the shake and reduced motion.
 
 `EmptyArt` outlines "boil": a continuous loop of three redraws at 5 fps, with no
 movement or change of pose, only while on screen in a visible tab, and still

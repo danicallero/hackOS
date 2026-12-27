@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { PdfCheck } from "@/components/certificates/pdf-check";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
@@ -142,11 +142,9 @@ export default function VerifyCertificatePage() {
                   <PdfCheck code={code} />
                 </div>
               </div>
-              {showHash && (
-                <code id="certificate-hash" className="mt-2 block font-mono text-xs break-all">
-                  {sha256}
-                </code>
-              )}
+              <DisclosureRegion id="certificate-hash" open={showHash} className="pt-2">
+                <code className="block font-mono text-xs break-all">{sha256}</code>
+              </DisclosureRegion>
             </div>
           )}
         </div>

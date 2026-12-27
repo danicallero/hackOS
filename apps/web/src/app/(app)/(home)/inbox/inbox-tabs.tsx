@@ -16,7 +16,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { Dot } from "@/components/common/dot";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
@@ -648,8 +648,8 @@ export function PreferencesTab() {
         }
       >
         <div className="space-y-4">
-          {reminderPickerOpen && (
-            <div id={reminderPickerId} className="grid gap-4 sm:grid-cols-2">
+          <DisclosureRegion id={reminderPickerId} open={reminderPickerOpen}>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
@@ -687,7 +687,7 @@ export function PreferencesTab() {
                 )}
               </div>
             </div>
-          )}
+          </DisclosureRegion>
           {pendingRemovalCount > 0 && (
             <Alert icon={<Spinner />}>
               <span className="tabular-nums">

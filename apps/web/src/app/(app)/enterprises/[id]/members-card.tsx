@@ -6,7 +6,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback, useId, useMemo, useState } from "react";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { PersonCell } from "@/components/common/person-cell";
@@ -128,13 +128,12 @@ export function MembersCard({
         )
       }
     >
-      {!canManage && invitesOpen && (
-        <RepresentativeInvites id={invitesId} enterpriseId={enterpriseId} atLimit={atLimit} />
-      )}
-      {canManage && adding && (
+      <DisclosureRegion id={invitesId} open={!canManage && invitesOpen}>
+        <RepresentativeInvites enterpriseId={enterpriseId} atLimit={atLimit} />
+      </DisclosureRegion>
+      <DisclosureRegion id={addingId} open={canManage && adding}>
         <form
           noValidate
-          id={addingId}
           className="flex items-start gap-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -162,7 +161,7 @@ export function MembersCard({
             {addLabel}
           </Button>
         </form>
-      )}
+      </DisclosureRegion>
       {representativeLimit !== null && (
         <p className="type-meta text-muted-foreground min-h-4 tabular-nums">
           {data && t("representativeCount", { count: representatives, limit: representativeLimit })}
