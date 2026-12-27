@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../src/db/pool.js";
 import { refreshOperationalMetrics } from "../src/lib/operational-metrics.js";
 import { register } from "../src/runtime/metrics.js";
+import { truncateAll } from "./helpers.js";
 
 async function gaugeValue(name: string, labels = ""): Promise<number | undefined> {
   const line = (await register.metrics())
@@ -11,6 +12,8 @@ async function gaugeValue(name: string, labels = ""): Promise<number | undefined
 }
 
 describe("operational metrics (#544)", () => {
+  beforeEach(truncateAll);
+
   it("publishes Postgres settings in bytes and zero-fills the outbox", async () => {
     await refreshOperationalMetrics();
 
