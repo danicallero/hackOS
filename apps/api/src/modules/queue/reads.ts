@@ -284,6 +284,23 @@ export async function roomStates(roomIds: number[]) {
   return new Map<number, Record<string, unknown>>(rows.map((row) => [Number(row.room_id), row]));
 }
 
+/** H29. A call from before the queue was cleared was a rehearsal. */
+async function roomsThatCalled(roomIds: number[]) {
+  const { rows } = await pool.query<{ room_id: number }>(
+    `SELECT DISTINCT (h.metadata->>'roomId')::int AS room_id
+       FROM queue_entries qe
+       JOIN queue_history h ON h.queue_entry_id = qe.id
+                           AND h.action IN ('call_next', 'manual_call')
+      WHERE qe.event_key = current_edition()
+        AND h.metadata->>'roomId' = ANY($1::text[])
+        AND NOT EXISTS (SELECT 1 FROM queue_history cleared
+                         WHERE cleared.queue_entry_id = qe.id AND cleared.id > h.id
+                           AND cleared.action = 'queue_clear')`,
+    [roomIds.map(String)],
+  );
+  return new Set(rows.map((row) => row.room_id));
+}
+
 async function activeEntryByRoom(roomIds: number[]) {
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (qe.assigned_room_id) ${QUEUE_ENTRY_SELECT}
@@ -359,6 +376,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
   // H29, H41, H46
   const labelByRoom = await roomQueueLabels(present);
   const queues = await queueByRoom(present);
+  const calledBefore = await roomsThatCalled(present);
 
   // H30, #203: explains why a waiting team was not called into this room, without mutating.
   const skipsByRoom = opts.includeCrossRoomSkips
@@ -378,6 +396,10 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
     called: queues.get(roomId)?.called ?? [],
     next: queues.get(roomId)?.next ?? [],
     firstWaitingPosition: queues.get(roomId)?.firstWaitingPosition ?? 1,
+    has_called:
+      calledBefore.has(roomId) ||
+      activeByRoom.has(roomId) ||
+      Boolean(queues.get(roomId)?.called.length),
     crossRoomSkips: skipsByRoom.get(roomId) ?? [],
   }));
 }
@@ -632,6 +654,7 @@ export async function publicRoomViews() {
     active: entry(view.active),
     called: view.called.map((value: Record<string, unknown>) => entry(value)),
     next: hides(view) ? [] : view.next.map((value: Record<string, unknown>) => entry(value)),
+    has_called: view.has_called,
     crossRoomSkips: [],
   }));
 }
@@ -661,9 +684,8 @@ WITH viewer AS (
      FROM sponsors s
      JOIN users u ON u.id = s.user_id
    UNION ALL
-   SELECT s.enterprise_id, c.is_test_account AS marker
-     FROM sponsors s
-     JOIN challenges c ON c.author = s.id
+   SELECT enterprise_id, is_test_account AS marker
+     FROM challenges
  ), visible_queue_groups AS (
    SELECT qgc.queue_group_id
      FROM queue_group_challenges qgc
@@ -684,8 +706,7 @@ WITH viewer AS (
    UNION ALL
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
-     JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
-     JOIN challenges c ON c.author = s.id
+     JOIN challenges c ON c.enterprise_id = rm.enterprise_id
    UNION ALL
    SELECT rm.id AS room_id, u.is_test_account AS marker
      FROM rooms rm
@@ -696,8 +717,7 @@ WITH viewer AS (
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm
      JOIN queue_groups qg ON qg.id = rm.queue_group_id
-     JOIN sponsors s ON s.enterprise_id = qg.enterprise_id
-     JOIN challenges c ON c.author = s.id
+     JOIN challenges c ON c.enterprise_id = qg.enterprise_id
    UNION ALL
    SELECT rm.id AS room_id, c.is_test_account AS marker
      FROM rooms rm

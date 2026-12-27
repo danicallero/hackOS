@@ -78,7 +78,6 @@ export default function ChallengeDetailPage() {
     <EditCard
       challenge={challenge}
       canAdmin={canAdmin}
-      canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
       canOpenQueue={canAccessSponsorWorkspace(
         canAny(CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.SPONSORS_MANAGE),
         Boolean(me?.isSponsorRep),

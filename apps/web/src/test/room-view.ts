@@ -26,6 +26,7 @@ export const roomView = (id: number, patch: Partial<RoomView> = {}): RoomView =>
   active: null,
   called: [],
   next: [],
+  has_called: true,
   crossRoomSkips: [],
   ...patch,
 });
