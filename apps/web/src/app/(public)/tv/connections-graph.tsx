@@ -18,10 +18,12 @@ import {
   createCoalescer,
   diffSnapshots,
   edgeKey,
+  fitToBox,
   type LabelCandidate,
   layoutGraph,
   linkAlpha,
   linkWidth,
+  markScale,
   nodeRadius,
   type Obstacle,
   type Positions,
@@ -127,6 +129,10 @@ export function plateLines(name: string): string[] {
   );
 }
 
+/** In plate radii: a plate is 3 wide, and its longest line keeps a margin inside the border. */
+export const plateFontSize = (lines: string[]) =>
+  Math.min(0.56, 2.6 / (0.62 * Math.max(1, ...lines.map((line) => line.length))));
+
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 function usePlayback(): { visible: boolean; reduced: boolean } {
@@ -229,32 +235,15 @@ export function ConnectionsGraph({
   const shownSection: Section | null = rest ? (sections[rest.step] ?? null) : null;
 
   const unit = Math.max(0.5, Math.min(width, height) / 1000);
+  const markUnit = unit * markScale(nodes.length);
   const world = useMemo(() => {
     // Never less than the widest name plate (1.5 radii per side).
-    const logo = nodeRadius(Number.POSITIVE_INFINITY, "company", unit) * 1.6;
+    const logo = nodeRadius(Number.POSITIVE_INFINITY, "company", markUnit) * 1.6;
     const padX = Math.min(Math.max(logo, width * 0.06), width * 0.2);
     const padTop = Math.min(Math.max(logo, height * 0.06), height * 0.2);
     const padBottom = padTop + 70 * unit;
-    let minX = Number.POSITIVE_INFINITY;
-    let minY = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let maxY = Number.NEGATIVE_INFINITY;
-    for (const p of positions.values()) {
-      minX = Math.min(minX, p.x);
-      maxX = Math.max(maxX, p.x);
-      minY = Math.min(minY, p.y);
-      maxY = Math.max(maxY, p.y);
-    }
-    const spanX = Math.max(maxX - minX, 1e-6);
-    const spanY = Math.max(maxY - minY, 1e-6);
-    const map = new Map<string, { x: number; y: number }>();
-    for (const [id, p] of positions)
-      map.set(id, {
-        x: padX + ((p.x - minX) / spanX) * (width - padX * 2),
-        y: padTop + ((p.y - minY) / spanY) * (height - padTop - padBottom),
-      });
-    return map;
-  }, [positions, width, height, unit]);
+    return fitToBox(positions, width, height, { x: padX, top: padTop, bottom: padBottom });
+  }, [positions, width, height, unit, markUnit]);
 
   // A hidden tab holds still and rejoins the clock when shown.
   useEffect(() => {
@@ -302,6 +291,11 @@ export function ConnectionsGraph({
         .map((n) => n.id),
     );
   }, [nodes]);
+  // Links to hidden people must not thin out the few that are on screen.
+  const drawnLinks = useMemo(() => {
+    const drawn = (id: string) => !hubs || kinds.get(id) === "company" || hubs.has(id);
+    return edges.filter((edge) => drawn(edge.source) && drawn(edge.target)).length;
+  }, [edges, hubs, kinds]);
   const lit = useMemo(() => {
     if (!section) return null;
     const set = new Set<string>([...section.people, ...section.companies]);
@@ -375,8 +369,8 @@ export function ConnectionsGraph({
     if (!first)
       for (const edge of edges)
         if (!sc.edges.has(edgeKey(edge)))
-          sc.edges.set(edgeKey(edge), { o: 0, w: linkWidth(edges.length, false, unit) });
-  }, [nodes, edges, world, adjacency, unit, width, height, hubs]);
+          sc.edges.set(edgeKey(edge), { o: 0, w: linkWidth(drawnLinks, false, unit) });
+  }, [nodes, edges, world, adjacency, unit, width, height, hubs, drawnLinks]);
 
   const history = useRef<{ cur: Snapshot; prev: Snapshot | null }>({
     cur: committed,
@@ -440,7 +434,7 @@ export function ConnectionsGraph({
         to = { x: w.x, y: w.y, o: quiet ? 0 : 1, s: 1, d: 0 };
       } else {
         const company = el.dataset.company !== undefined;
-        const r = nodeRadius(degrees.get(id) ?? 0, company ? "company" : "person", unit);
+        const r = nodeRadius(degrees.get(id) ?? 0, company ? "company" : "person", markUnit);
         const seen = inFrame(w, (company ? r * target.zoom ** 0.25 : r * target.zoom) + 3);
         if (company) {
           if (lit.has(id) && seen) to = { x: w.x, y: w.y, o: 1, s: 1, d: 0 };
@@ -493,7 +487,7 @@ export function ConnectionsGraph({
       if (!es) {
         es = {
           o: Number(el.getAttribute("stroke-opacity")) || 0,
-          w: linkWidth(edges.length, on, unit),
+          w: linkWidth(drawnLinks, on, unit),
         };
         sc.edges.set(key, es);
       }
@@ -508,9 +502,9 @@ export function ConnectionsGraph({
                     pd,
                     lit ? (on ? "focus" : "dim") : "overview",
                     companyDegree(aId, bId),
-                    edges.length,
+                    drawnLinks,
                   ),
-            w: linkWidth(edges.length, on, unit),
+            w: linkWidth(drawnLinks, on, unit),
           };
       edgeEntries.push({
         el,
@@ -639,6 +633,8 @@ export function ConnectionsGraph({
     companyDegree,
     hubs,
     unit,
+    markUnit,
+    drawnLinks,
     logos,
     world,
     committed,
@@ -667,7 +663,7 @@ export function ConnectionsGraph({
           x2={b.x}
           y2={b.y}
           stroke={palette.edge}
-          strokeWidth={now?.w ?? linkWidth(edges.length, false, unit)}
+          strokeWidth={now?.w ?? linkWidth(drawnLinks, false, unit)}
           vectorEffect="non-scaling-stroke"
           strokeOpacity={
             now?.o ??
@@ -675,14 +671,14 @@ export function ConnectionsGraph({
               personDegree(edge.source, edge.target),
               "overview",
               companyDegree(edge.source, edge.target),
-              edges.length,
+              drawnLinks,
             )
           }
         />
       );
     };
     return [...edges.map((e) => draw(e, false)), ...ghosts.edges.map((e) => draw(e, true))];
-  }, [edges, ghosts, unit, personDegree, companyDegree, world]);
+  }, [edges, ghosts, unit, personDegree, companyDegree, world, drawnLinks]);
 
   const nodeEls = useMemo(() => {
     const sc = scene.current;
@@ -690,7 +686,7 @@ export function ConnectionsGraph({
     const draw = (node: TvConnectionNode, ghost: boolean) => {
       const st = sc.nodes.get(node.id);
       if (!st || (!ghost && !world.get(node.id))) return null;
-      const r = nodeRadius(node.degree, node.kind, unit);
+      const r = nodeRadius(node.degree, node.kind, markUnit);
       const common = {
         "data-nid": node.id,
         "data-ghost": ghost ? "" : undefined,
@@ -728,7 +724,7 @@ export function ConnectionsGraph({
                     y={(index - (all.length - 1) / 2) * r * 0.62}
                     dy="0.35em"
                     textAnchor="middle"
-                    fontSize={r * 0.56}
+                    fontSize={r * plateFontSize(all)}
                     fontWeight={700}
                     fontFamily="inherit"
                     fill={palette.neutralText}
@@ -759,7 +755,7 @@ export function ConnectionsGraph({
       ...[...nodes].sort(order).map((n) => draw(n, false)),
       ...[...ghosts.nodes].sort(order).map((n) => draw(n, true)),
     ];
-  }, [nodes, ghosts, world, logos, unit]);
+  }, [nodes, ghosts, world, logos, markUnit]);
 
   const placed = useMemo(() => {
     const cam = rest?.camera ?? cameraFor(null, world, width, height);
@@ -787,7 +783,7 @@ export function ConnectionsGraph({
       if (hubs && node.kind === "person" && !hubs.has(node.id) && !shownIds?.has(node.id)) continue;
       const at = project(node.id);
       if (!at) continue;
-      const r = apparentRadius(node.degree, node.kind, unit, cam.zoom);
+      const r = apparentRadius(node.degree, node.kind, markUnit, cam.zoom);
       obstacles.push({ id: node.id, x: at.x, y: at.y, r });
       const text = node.label?.trim();
       if (!text || node.kind !== "person" || (named && !named.has(node.id))) continue;
@@ -800,6 +796,13 @@ export function ConnectionsGraph({
         priority: node.degree,
       });
     }
+    const visible = new Map(obstacles.map((o) => [o.id, o]));
+    const lines = edges.flatMap((edge): Array<[Obstacle, Obstacle]> => {
+      if (own && !own.has(edge.source) && !own.has(edge.target)) return [];
+      const a = visible.get(edge.source);
+      const b = visible.get(edge.target);
+      return a && b ? [[a, b]] : [];
+    });
     const em = ref.current ? Number.parseFloat(getComputedStyle(ref.current).fontSize) || 16 : 16;
     const fontSize = Math.max(20, em * 1.9);
     return {
@@ -810,10 +813,11 @@ export function ConnectionsGraph({
         fontSize,
         shownSection ? 14 : candidates.length <= TV_NAME_EVERYONE_MAX ? TV_NAME_EVERYONE_MAX : 8,
         obstacles,
+        lines,
       ),
       fontSize,
     };
-  }, [rest, shownSection, world, width, height, nodes, unit, ref, hubs, adjacency]);
+  }, [rest, shownSection, world, width, height, nodes, edges, markUnit, ref, hubs, adjacency]);
 
   return (
     <div
@@ -857,7 +861,7 @@ export function ConnectionsGraph({
                 dy="0.35em"
                 textAnchor={l.anchor}
                 stroke={palette.halo}
-                strokeWidth={placed.fontSize * 0.28}
+                strokeWidth={placed.fontSize * 0.4}
                 strokeLinejoin="round"
                 paintOrder="stroke"
               >

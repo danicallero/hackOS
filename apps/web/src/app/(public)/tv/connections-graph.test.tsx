@@ -19,6 +19,7 @@ import {
   LABEL_LEAD_MS,
   logoCandidates,
   nodeScale,
+  plateFontSize,
   plateLines,
   STEP_MS,
 } from "./connections-graph";
@@ -405,5 +406,14 @@ describe("plateLines", () => {
     expect(plateLines("Nimbus")).toEqual(["Nimbus"]);
     expect(plateLines("Acme Robotics Spain")).toEqual(["Acme Robotics", "Spain"]);
     expect(plateLines("Supercalifragilistic")).toEqual(["Supercalifr…"]);
+  });
+
+  it("shrinks a long name so it never touches the border of its plate", () => {
+    expect(plateFontSize(["Nimbus"])).toBe(0.56);
+    for (const name of ["Costa Labs", "Acme Robotics Spain", "Supercalifragilistic"]) {
+      const lines = plateLines(name);
+      const widest = Math.max(...lines.map((line) => line.length));
+      expect(plateFontSize(lines) * 0.62 * widest).toBeLessThan(2.7);
+    }
   });
 });

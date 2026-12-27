@@ -72,7 +72,7 @@ only the people the view can name carry one; every other person has a null label
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
   org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
-  straight links (the fewer there are, the thicker and more opaque; lower opacity on hubs), every person the same single flat color (no glow), radius from
+  straight links (the fewer on screen, the thicker and more opaque, from 5 px down to 1 px per 1000 px of height; lower opacity on hubs), every person the same single flat color (no glow), radius from
   `personRadius(degree)` (power law `2.9*d^0.568` through a tanh soft cap at 34 px at 1000 px
   height: leaf ~5.8 px diameter, 4 → 12.6, 10 → 20.8, 50 → 44.6, 120 → 58.4; fixed scale, never
   normalized to the snapshot; no controls). Communities steer only the camera and dimming, never color.
@@ -90,7 +90,13 @@ only the people the view can name carry one; every other person has a null label
   home section, used for the camera, is only a tally of where its people sit. Communities of 3+ people become
   sections, biggest first, at most 12. Graphs under 6 people, or with no 3-person
   community, only show the overview.
-- Layout (`layoutGraph`, community-aware): `detectSections` communities (hub votes
+- Layout of a small graph (up to 24 nodes, people and companies): stress majorization, so
+  distance on screen follows the number of links between two nodes and the best connected
+  person ends up in the middle. It tries up to 16 deterministic starting points and keeps the one
+  with the fewest crossed links and lines through a node (`countTangles`); logos keep
+  extra distance from each other. Once something is on screen it only relaxes from
+  there. Marks are up to 1.6 times bigger with few nodes (`markScale`).
+- Layout of a bigger graph (`layoutGraph`, community-aware): `detectSections` communities (hub votes
   diluted by degree so hubs do not merge groups) get anchors on an ellipse around the
   center, biggest first (`communityAnchors`); people gravitate to their anchor. Logos are
   never the center of gravity: each sits on a ring outside the community ring
@@ -100,14 +106,16 @@ only the people the view can name carry one; every other person has a null label
   repel lightly, and company links are very weak springs (stiffness 0.004 vs 0.6 inside a
   group), so spokes never collapse people onto a logo; a final pass still guarantees every
   logo clears every other node. Links inside a group are short and stiff, across groups
-  long and weak. Known nodes keep their previous positions and only relax. The view fits
-  the bounds with a ~6% margin (never less than a logo radius); logos draw on top of
+  long and weak. Known nodes keep their previous positions and only relax. `fitToBox` centers
+  the result with a ~6% margin (never less than a logo radius), stretches one axis at
+  most 1.5 times the other, caps the length of a link so two people never sit in opposite
+  corners, and turns the graph on its side on a portrait screen; logos draw on top of
   people. Link opacity (`linkAlpha`) comes from the most connected person at either end:
   hub bundles are faint, the overview is quiet, the focused section is at full strength.
-  Company links take a third argument, the company's degree: in the overview their alpha is
-  `min(0.03, 3 / companyDegree)` (~0.014 at 220 scans, so ~2000 spokes stay a faint haze), in
-  focus 0.4 (only where both ends are lit, i.e. the logos of the focused section), otherwise
-  0.006. Edges are `<line>`s that carry `stroke-opacity`, not CSS `opacity` (a group opacity
+  Company links are fainter than links between people, so the groups read first: in the
+  overview `min(0.03, 3 / companyDegree)`, raised to `75 / links` (people: `180 / links`), both
+  capped at 0.95; in focus 0.6 (only where both ends are lit), otherwise 0.02. Only the links
+  the overview draws count, so hidden people never thin them out. Edges are `<line>`s that carry `stroke-opacity`, not CSS `opacity` (a group opacity
   per line forces an offscreen layer each: ~1300 translucent lines took the overview from
   ~20 ms to ~145 ms per frame in software GL), and the animation loop only rewrites edges whose
   opacity or width actually change. At 500 people (332 visible, 885 person-person and 1314
@@ -139,7 +147,7 @@ only the people the view can name carry one; every other person has a null label
   is all origin: that made logos appear in the top-left corner on load). An update that
   replaces nearly every id (the hourly id rotation) is a crossfade in place: new nodes
   fade in at their final spot at full size, old ones fade out where they are. Names are placed only once the camera settles, by
-  `selectLabels` (only the section's top 9 people by degree, `namedPeople` in
+  `selectLabels` (each on the side of its dot where it hides the least of the links; only the section's top 9 people by degree, `namedPeople` in
   `@hackos/shared/tv-connections`; ones that do not fit are dropped, never overlapped, in small plain text with no
   stroke, halo or box; the overview names nobody; every node is an obstacle;
   collision-free, inside the frame), and fade in. Nothing else is drawn on the canvas: no caption.

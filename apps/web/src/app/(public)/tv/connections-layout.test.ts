@@ -9,11 +9,14 @@ import {
   buildSequence,
   cameraFor,
   communityAnchors,
+  countTangles,
   createCoalescer,
   diffSnapshots,
+  fitToBox,
   layoutGraph,
   linkAlpha,
   linkWidth,
+  markScale,
   nodeRadius,
   personRadius,
   placeCompanyAngles,
@@ -593,7 +596,138 @@ describe("links of a sparse graph", () => {
     expect(linkAlpha(5, "overview", undefined, 8)).toBeGreaterThanOrEqual(0.8);
     expect(linkAlpha(5, "overview", 4, 8)).toBeGreaterThanOrEqual(0.8);
     expect(linkAlpha(5, "overview", 300, 24_000)).toBeLessThanOrEqual(0.01);
-    expect(linkWidth(8, false, 1)).toBeGreaterThanOrEqual(3);
-    expect(linkWidth(24_000, false, 1)).toBe(0.7);
+    expect(linkWidth(8, false, 1)).toBeGreaterThanOrEqual(5);
+    expect(linkWidth(24_000, false, 1)).toBe(1);
+  });
+});
+
+/** One person linked to everyone, two of whom also know each other (the first hour of an event). */
+function earlyGraph() {
+  const links = ["ana|bea", "ana|carlos", "ana|dora", "bea|carlos"].concat(
+    ["co0", "co1", "co2", "co3"].map((company) => `ana|${company}`),
+  );
+  const edges: TvConnectionEdge[] = links.map((link) => {
+    const [source, target] = link.split("|");
+    return { source, target };
+  });
+  const nodes: TvConnectionNode[] = [...new Set(links.flatMap((link) => link.split("|")))].map(
+    (id) => ({
+      id,
+      kind: id.startsWith("co") ? "company" : "person",
+      label: id,
+      degree: edges.filter((e) => e.source === id || e.target === id).length,
+    }),
+  );
+  return { nodes, edges };
+}
+
+describe("small graphs", () => {
+  it("puts the best connected person in the middle, with no crossed links", () => {
+    const { nodes, edges } = earlyGraph();
+    const pos = layoutGraph(nodes, edges);
+    const points = nodes.map((n) => pos.get(n.id) as { x: number; y: number });
+    const index = new Map(nodes.map((n, i) => [n.id, i]));
+    const links = edges.map((e): [number, number] => [
+      index.get(e.source) as number,
+      index.get(e.target) as number,
+    ]);
+    expect(countTangles(points, links, 0.03)).toBe(0);
+    const distances = nodes
+      .filter((n) => n.id !== "ana")
+      .map((n) =>
+        Math.hypot(
+          (pos.get(n.id)?.x ?? 0) - (pos.get("ana")?.x ?? 0),
+          (pos.get(n.id)?.y ?? 0) - (pos.get("ana")?.y ?? 0),
+        ),
+      );
+    expect(Math.max(...distances)).toBeLessThan(Math.min(...distances) * 1.6);
+    expect([...layoutGraph([...nodes].reverse(), [...edges].reverse()).keys()].sort()).toEqual(
+      [...pos.keys()].sort(),
+    );
+    expect(layoutGraph([...nodes].reverse(), [...edges].reverse())).toEqual(pos);
+  });
+
+  it("keeps the picture when someone joins", () => {
+    const { nodes, edges } = earlyGraph();
+    const first = layoutGraph(nodes, edges);
+    const same = layoutGraph(nodes, edges, first);
+    const grown = layoutGraph(
+      [...nodes, { id: "eva", kind: "person", label: "eva", degree: 1 }],
+      [...edges, { source: "eva", target: "dora" }],
+      first,
+    );
+    for (const [id, p] of first) {
+      const still = same.get(id);
+      const moved = grown.get(id);
+      expect(Math.hypot((still?.x ?? 0) - p.x, (still?.y ?? 0) - p.y)).toBeLessThan(0.01);
+      expect(Math.hypot((moved?.x ?? 0) - p.x, (moved?.y ?? 0) - p.y)).toBeLessThan(0.15);
+    }
+  });
+
+  it("never lets two logos overlap when they share every visitor", () => {
+    const people = ["a", "b", "c", "d"];
+    const companies = ["co0", "co1", "co2", "co3"];
+    const edges = people.flatMap((source) => companies.map((target) => ({ source, target })));
+    const nodes: TvConnectionNode[] = [...people, ...companies].map((id) => ({
+      id,
+      kind: id.startsWith("co") ? "company" : "person",
+      label: id,
+      degree: 4,
+    }));
+    const pos = layoutGraph(nodes, edges);
+    const need = (2 * nodeRadius(4, "company", markScale(nodes.length))) / 1000;
+    for (const a of companies)
+      for (const b of companies) {
+        if (a >= b) continue;
+        const p = pos.get(a);
+        const q = pos.get(b);
+        expect(Math.hypot((p?.x ?? 0) - (q?.x ?? 0), (p?.y ?? 0) - (q?.y ?? 0))).toBeGreaterThan(
+          need,
+        );
+      }
+  });
+});
+
+describe("fitToBox", () => {
+  const pad = { x: 100, top: 100, bottom: 150 };
+
+  it("centers two linked people instead of sending them to opposite corners", () => {
+    const pair = new Map([
+      ["a", { x: 0.425, y: 0.5 }],
+      ["b", { x: 0.575, y: 0.5 }],
+    ]);
+    const world = fitToBox(pair, 1920, 950, pad);
+    const [a, b] = [...world.values()];
+    expect((a.x + b.x) / 2).toBeCloseTo(960);
+    expect(b.x - a.x).toBeLessThan(1920 * 0.3);
+  });
+
+  it("stays inside the margins and never distorts by more than half", () => {
+    const points = new Map([
+      ["a", { x: 0, y: 0 }],
+      ["b", { x: 1, y: 1 }],
+    ]);
+    const [a, b] = [...fitToBox(points, 1920, 950, pad).values()];
+    expect(a.x).toBeGreaterThanOrEqual(100);
+    expect(b.y).toBeLessThanOrEqual(800);
+    expect((b.x - a.x) / (b.y - a.y)).toBeLessThanOrEqual(1.5);
+  });
+
+  it("lays the graph along the long side of a portrait screen", () => {
+    const wide = new Map([
+      ["a", { x: 0, y: 0.5 }],
+      ["b", { x: 1, y: 0.5 }],
+    ]);
+    const [a, b] = [...fitToBox(wide, 1080, 1700, pad).values()];
+    expect(b.y - a.y).toBeGreaterThan(1000);
+    expect(b.x).toBeCloseTo(a.x);
+  });
+});
+
+describe("names and links", () => {
+  it("puts the name on the side no link runs through", () => {
+    const dot = { id: "a", text: "Ana", x: 500, y: 400, r: 10, priority: 1 };
+    const [label] = selectLabels([dot], 1000, 800, 20, 5, [], [[dot, { x: 900, y: 400 }]]);
+    expect(label.anchor).toBe("end");
   });
 });
