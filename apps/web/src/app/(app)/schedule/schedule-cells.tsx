@@ -16,6 +16,7 @@ import {
 import { editableTablePopupProps } from "@/components/common/editable-table-grid";
 import { EmptyState } from "@/components/common/empty-state";
 import { PlainButton } from "@/components/common/plain-button";
+import { AudienceRolesStatus } from "@/components/common/rsvp-audience-select";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
@@ -282,6 +283,7 @@ export function EditableAudienceCell({
         className="w-80 space-y-3"
       >
         <div className="-mx-2 -mt-2 max-h-64 overflow-y-auto">
+          <AudienceRolesStatus audienceRoles={audienceRoles} />
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
             .map(({ value, label }) => (

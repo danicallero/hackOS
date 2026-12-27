@@ -633,10 +633,10 @@ In the mobile editor, top to bottom:
 | Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
 | Location, description | One card. The location has its language menu at the end of the row; the description row previews plain text and opens a full-screen Markdown editor, with the menu in its bar. |
 | Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |
-| Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. It does not restrict scanning. |
+| Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. A list that fails to load says so in the sheet, with Retry. It does not restrict scanning. |
 | Publishing | Draft, Scheduled or Shown. The "Publish at" date sits under Scheduled. The Live Activity switch lives here. |
 | Attendance | QR scan and RSVP. The roles asked to RSVP appear in the same card under its switch, and RSVP cannot be saved without one. |
-| Speakers and companies | One screen. Their order is the display order, so both can be reordered. Without access to companies the row is just "Speakers". |
+| Speakers and companies | One screen. Their order is the display order, so both can be reordered. Without companies the row is just "Speakers"; a list that fails to load says so, with Retry. |
 | Staff information | Coordinators, contact note and internal notes, grouped away from the public fields. Internal notes are staff only; coordinators and the contact note also reach sponsors on activities for their role. A coordinator without an account is added by name. |
 | Delete | Only on an existing activity. |
 

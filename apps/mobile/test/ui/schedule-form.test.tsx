@@ -1,4 +1,5 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Pressable as MockPressable, View as MockView, StyleSheet } from "react-native";
 import type { AdminScheduleItem } from "@/lib/schedule";
@@ -91,7 +92,7 @@ jest.mock("@/components/schedule-links-fields", () => ({
   CompaniesField: () => null,
   SpeakersField: () => null,
   chosenCompanies: () => [],
-  useCompanies: () => ({ options: [], available: false }),
+  useCompanies: () => ({ options: [], available: false, read: { error: null } }),
 }));
 let mockLanguage = "en";
 jest.mock("@/lib/i18n", () => ({
@@ -117,6 +118,7 @@ jest.mock("@/lib/schedule", () => ({
   saveScheduleTranslations: (...args: unknown[]) => mockSaveTranslations(...args),
   deleteScheduleItem: (...args: unknown[]) => mockDelete(...args),
   fetchScheduleRsvp: jest.fn().mockResolvedValue(null),
+  fetchScheduleAudienceRoles: jest.fn().mockResolvedValue([]),
 }));
 
 import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
@@ -126,6 +128,7 @@ import {
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
 import { currentError } from "@/lib/error-toast";
+import { fetchScheduleAudienceRoles } from "@/lib/schedule";
 import { fetchTranslationAvailability } from "@/lib/translations";
 import { renderMobile } from "./render";
 
@@ -419,5 +422,26 @@ describe("schedule form: delete (H59)", () => {
     buttons.find((button) => button.style === "destructive")?.onPress?.();
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(7));
     expect(mockDelete).toHaveBeenCalledWith(7);
+  });
+});
+
+describe("schedule form: the roles of an activity (H59)", () => {
+  const roles = jest.mocked(fetchScheduleAudienceRoles);
+
+  it("says in the sheet that the roles did not load, and offers them after a retry", async () => {
+    roles.mockRejectedValueOnce(new RequestTimeoutError());
+    roles.mockResolvedValueOnce([{ id: 5, name: "Mentor" }]);
+    await renderForm();
+    await fireEvent.press(await screen.findByLabelText(/^scheduleFilterAudience/));
+    const sheet = within(screen.getByTestId("roles-status"));
+    await fireEvent.press(sheet.getByLabelText("retry"));
+    await waitFor(() => expect(screen.getByText("Mentor")).toBeTruthy());
+  });
+
+  it("says there are no roles instead of opening an empty sheet", async () => {
+    roles.mockResolvedValueOnce([]);
+    await renderForm();
+    await fireEvent.press(await screen.findByLabelText(/^scheduleFilterAudience/));
+    expect(await screen.findByText("noRoles")).toBeTruthy();
   });
 });
