@@ -235,3 +235,25 @@ test("certificates open in their own view (#1083)", async ({ page }) => {
   await expect(page.getByRole("heading", { name: webEn.ticketAndBadgeQr })).toBeVisible();
   await expect(page.getByRole("heading", { name: webEn.certificateCertifiedHours })).toHaveCount(0);
 });
+
+test("the header's wash fills the window and stays under the sidebar (H55)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await openPerson(page, { ticketToken: TICKET, badgeId: "B-0042" });
+  await page.evaluate(() => window.scrollTo(0, 260));
+  const bar = page.locator("[data-hero-content][data-sticky-top]");
+  await expect(bar).toHaveAttribute("data-stuck", "");
+  const layers = await bar.evaluate((element) => {
+    const wash = getComputedStyle(element, "::before");
+    const sidebar = document.querySelector("[data-slot=sidebar-container]") as HTMLElement;
+    return {
+      left: wash.left,
+      right: wash.right,
+      top: wash.top,
+      position: wash.position,
+      bar: Number(getComputedStyle(element).zIndex),
+      sidebar: Number(getComputedStyle(sidebar).zIndex),
+    };
+  });
+  expect(layers).toMatchObject({ position: "fixed", left: "0px", right: "0px", top: "0px" });
+  expect(layers.sidebar).toBeGreaterThan(layers.bar);
+});

@@ -77,19 +77,17 @@ export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
   return (
-    <div className="space-y-(--space-within-section)">
-      <PageHeader
-        title={t("home")}
-        tabTitle={t(
-          pathname === "/timetable"
-            ? "schedule"
-            : pathname === "/inbox"
-              ? "inbox"
-              : "eventInformation",
-        )}
-        nav={<HomeNavigation />}
-      />
-    </div>
+    <PageHeader
+      title={t("home")}
+      tabTitle={t(
+        pathname === "/timetable"
+          ? "schedule"
+          : pathname === "/inbox"
+            ? "inbox"
+            : "eventInformation",
+      )}
+      nav={<HomeNavigation />}
+    />
   );
 }
 
@@ -107,14 +105,12 @@ export function ProjectsSectionHeader({
   const title = status === "authenticated" ? "projects" : "projectGallery";
   const managed = managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT));
   return (
-    <div className="space-y-(--space-within-section)">
-      <PageHeader
-        title={t(title)}
-        tabTitle={management ? t(managed) : undefined}
-        primaryAction={primaryAction}
-        secondaryActions={secondaryActions}
-        nav={<ProjectsNavigation />}
-      />
-    </div>
+    <PageHeader
+      title={t(title)}
+      tabTitle={management ? t(managed) : undefined}
+      primaryAction={primaryAction}
+      secondaryActions={secondaryActions}
+      nav={<ProjectsNavigation />}
+    />
   );
 }

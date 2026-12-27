@@ -75,6 +75,7 @@ const PAGES: [string, MessageKey][] = [
   ["/translations", "translationsTitle"],
   ["/tv/control", "tvControl"],
   ["/users", "users"],
+  ["/unsubscribe", "unsubscribeAction"],
   ["/verify-email", "verifyEmail"],
   ["/verify", "certificateVerifyTitle"],
   ["/wallet", "wallet"],
