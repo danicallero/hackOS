@@ -22,6 +22,10 @@ export interface EditionSummary {
   isCurrent: boolean;
 }
 
+export interface AdminEditionSummary extends EditionSummary {
+  deletable: boolean;
+}
+
 export interface MyEditionsResponse {
   current: string;
   editions: EditionSummary[];

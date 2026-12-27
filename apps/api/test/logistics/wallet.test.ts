@@ -896,6 +896,8 @@ describe("H28 Google Wallet", () => {
         email: "holder@example.test",
         language: "en",
         event: {
+          event_key: "default",
+          google_class_per_edition: false,
           name: "   ",
           settings: {
             ...settings,

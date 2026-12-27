@@ -15,18 +15,15 @@ import {
   createScannableActivity,
   openJudgingWindow,
   participantInQueue,
-  resetJudgingWindow,
 } from "./fixtures.js";
 
 /** #966, H59, H19/H20, H22/H24, H54 */
 
 beforeEach(async () => {
   await truncateAll();
-  await resetJudgingWindow();
 });
 
 afterAll(async () => {
-  await resetJudgingWindow();
   const { stopQueues } = await import("../../src/lib/queues.js");
   const { closeValkey } = await import("../../src/lib/valkey.js");
   const { pool } = await import("../../src/db/pool.js");

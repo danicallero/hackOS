@@ -49,8 +49,22 @@ function defaultArtwork(): WalletSettings["artworkDefaults"] {
   }
   return defaults;
 }
-export async function ensureWalletSettings(db: Queryable): Promise<void> {
-  await db.query(`INSERT INTO wallet_settings(id) VALUES (1) ON CONFLICT DO NOTHING`);
+export async function ensureWalletSettings(db: Queryable, eventKey?: string): Promise<void> {
+  if (eventKey) {
+    await db.query(
+      `INSERT INTO wallet_settings (event_key, id)
+       VALUES ($1, CASE WHEN $1 = (SELECT event_key FROM editions WHERE is_current) THEN 1 END)
+       ON CONFLICT (event_key) DO NOTHING`,
+      [eventKey],
+    );
+    return;
+  }
+  await db.query(
+    `INSERT INTO wallet_settings (event_key, id)
+     VALUES (current_edition(),
+             CASE WHEN current_edition() = (SELECT event_key FROM editions WHERE is_current) THEN 1 END)
+     ON CONFLICT (event_key) DO NOTHING`,
+  );
 }
 function envJson(value: string): Record<string, unknown> {
   try {
@@ -114,8 +128,13 @@ const OVERRIDABLE_COLUMNS = {
   googleObjectOptions: "google_object_options",
 } as const;
 
-export async function readWalletSettings(db: Queryable = pool): Promise<WalletSettings> {
-  const { rows } = await db.query(`SELECT * FROM wallet_settings WHERE id = 1`);
+export async function readWalletSettings(
+  db: Queryable = pool,
+  eventKey?: string,
+): Promise<WalletSettings> {
+  const { rows } = eventKey
+    ? await db.query(`SELECT * FROM wallet_settings WHERE event_key = $1`, [eventKey])
+    : await db.query(`SELECT * FROM wallet_settings WHERE event_key = current_edition()`);
   const row = rows[0];
   const defaults = deploymentDefaults();
   const overrides = Object.fromEntries(

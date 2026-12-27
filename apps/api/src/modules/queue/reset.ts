@@ -231,7 +231,7 @@ export async function resetJudgingData(
              wish_opens_at = NULL,
              pre_call_notification_eta_minutes = 10,
              called_too_long_threshold_minutes = 10
-       WHERE id = 1
+       WHERE event_key = current_edition()
          AND current_edition() = (SELECT event_key FROM editions WHERE is_current)
     `);
 

@@ -80,6 +80,8 @@ async function ticketClassSync() {
       email: "ticket-holder@example.test",
       language: "en",
       event: {
+        event_key: "default",
+        google_class_per_edition: false,
         name,
         settings,
         pass_front_fields: [],
@@ -289,5 +291,87 @@ describe("H28 Google Wallet class sync", () => {
     await setEventName("Fail A");
     await buildGoogleSaveUrl(uid, "ticket");
     expect(patchedNames()).toEqual(["Fail A", "Fail B", "Fail A"]);
+  });
+
+  it("keeps separate Google Wallet classes and reads each pass's own edition (H28, H45, #2079)", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const { makeCurrentEdition } = await import("../helpers.js");
+    const { buildGoogleSaveUrl, refreshGoogleEventTicketClass, refreshGooglePassObject } =
+      await import("../../src/modules/wallet/google-wallet.js");
+    const { readWalletSettings } = await import("../../src/modules/wallet/wallet-settings.js");
+    const { config } = await import("../../src/config.js");
+
+    await makeCurrentEdition("e2026", "HackUDC 2026");
+    await pool.query(
+      `UPDATE editions
+          SET name = 'HackUDC 2026', name_is_placeholder = false,
+              starts_at = '2026-02-27T08:00:00Z', ends_at = '2026-03-01T18:00:00Z'
+        WHERE event_key = 'e2026'`,
+    );
+    await pool.query(
+      `UPDATE wallet_settings SET background_color = '#112233' WHERE event_key = 'e2026'`,
+    );
+    const holder = await ticketHolder();
+    stubGoogle();
+    await buildGoogleSaveUrl(holder, "ticket");
+
+    // New editions derive their own class IDs (google_class_per_edition defaults to true).
+    await pool.query("UPDATE editions SET is_current = false WHERE is_current");
+    await pool.query(
+      `INSERT INTO editions (event_key, name, name_is_placeholder, status, is_current, starts_at, ends_at)
+       VALUES ('e2027', 'HackUDC 2027', false, 'active', true, '2027-02-26T08:00:00Z', '2027-02-28T18:00:00Z')`,
+    );
+    await pool.query(
+      `UPDATE wallet_settings SET background_color = '#445566' WHERE event_key = 'e2027'`,
+    );
+    await issueTicket(holder);
+    await buildGoogleSaveUrl(holder, "ticket");
+
+    const baseClassId =
+      config.GOOGLE_WALLET_EVENT_TICKET_CLASS_ID ??
+      `${config.GOOGLE_WALLET_ISSUER_ID}.hackos_event_ticket_staging`;
+    const patchFor = (id: string) =>
+      classPatches().filter((c) => c.url.endsWith(`/eventTicketClass/${id}`));
+    expect(patchFor(baseClassId)).toHaveLength(1);
+    expect(JSON.parse(patchFor(baseClassId)[0]!.body!).eventName.defaultValue.value).toBe(
+      "HackUDC 2026",
+    );
+    expect(patchFor(`${baseClassId}_e2027`)).toHaveLength(1);
+    expect(
+      JSON.parse(patchFor(`${baseClassId}_e2027`)[0]!.body!).eventName.defaultValue.value,
+    ).toBe("HackUDC 2027");
+
+    // Refreshing the 2026 pass while 2027 is current keeps 2026's class, dates and colors.
+    calls = [];
+    const { rows } = await pool.query(
+      `SELECT id, user_id, purpose, platform, serial_number, authentication_token,
+              google_object_id, google_object_type, status, update_tag, event_key
+         FROM wallet_passes
+        WHERE event_key = 'e2026' AND platform = 'google' AND purpose = 'ticket'`,
+    );
+    await refreshGoogleEventTicketClass("e2026");
+    await refreshGooglePassObject(rows[0]);
+    expect(patchFor(baseClassId)).toHaveLength(1);
+    expect(patchFor(`${baseClassId}_e2027`)).toHaveLength(0);
+    const patchedClass = JSON.parse(patchFor(baseClassId)[0]!.body!);
+    expect(patchedClass.eventName.defaultValue.value).toBe("HackUDC 2026");
+    expect(patchedClass.dateTime.start).toBe("2026-02-27T08:00:00.000Z");
+    const objectPatch = calls.find((c) => c.url.includes(OBJECT_URL) && c.method === "PATCH")!;
+    const patchedObject = JSON.parse(objectPatch.body!);
+    expect(patchedObject.classId).toBe(baseClassId);
+    expect(patchedObject.hexBackgroundColor).toBe("#112233");
+
+    expect((await readWalletSettings(pool, "e2026")).backgroundColor).toBe("#112233");
+    expect((await readWalletSettings(pool, "e2027")).backgroundColor).toBe("#445566");
+
+    // Generic badge classes also stay separate per edition.
+    calls = [];
+    await pool.query(
+      "UPDATE users SET badge_id = 'BADGE-2027', badge_event_key = 'e2027' WHERE id = $1",
+      [holder],
+    );
+    await buildGoogleSaveUrl(holder, "badge");
+    const genericClassPatch = calls.find((c) => c.url.includes("/genericClass/"));
+    expect(genericClassPatch?.url).toContain("_e2027");
   });
 });

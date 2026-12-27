@@ -330,7 +330,7 @@ export const AUDIT_EVENTS = {
   },
   edition: {
     area: "event",
-    actions: ["activated", "adopted", "closed", "created", "reopened", "updated"],
+    actions: ["activated", "adopted", "closed", "created", "deleted", "reopened", "updated"],
   },
   event_config: {
     area: "event",

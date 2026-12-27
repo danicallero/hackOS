@@ -921,4 +921,199 @@ describe("GET /api/me/editions and X-Edition (H8)", () => {
     );
     expect(viewed.has(CAPABILITIES.QUEUE_OPERATE)).toBe(true);
   });
+
+  it("keeps queue, wallet, certificate, live activity, automation and sponsor FAQ settings per edition (#2079)", async () => {
+    const app = await getApp();
+    await seedCurrentEdition("e2026");
+    const admin = await superadmin();
+    const call = async (
+      method: "GET" | "PUT" | "POST" | "PATCH",
+      url: string,
+      payload?: object,
+    ) => {
+      const res = await app.inject({ method, url, headers: idem(admin), payload });
+      expect(res.statusCode, res.body).toBeLessThan(300);
+      return res.json();
+    };
+
+    await pool.query(
+      `UPDATE queue_settings
+          SET handoff_buffer_minutes = 12,
+              pre_call_notification_eta_minutes = 15,
+              called_too_long_threshold_minutes = 20,
+              schedule_start_at = '2026-03-01T10:00:00Z',
+              schedule_end_at = '2026-03-01T14:00:00Z',
+              wish_opens_at = '2026-02-28T10:00:00Z'
+        WHERE event_key = 'e2026'`,
+    );
+    await pool.query(
+      `UPDATE wallet_settings SET background_color = '#112233' WHERE event_key = 'e2026'`,
+    );
+    await pool.query(
+      `UPDATE certificate_settings SET min_hours = 8, issuer_name = 'Org 2026' WHERE event_key = 'e2026'`,
+    );
+    await pool.query(
+      `UPDATE live_activity_settings SET max_concurrent = 4, lead_minutes = 25 WHERE event_key = 'e2026'`,
+    );
+    await pool.query(
+      `UPDATE notification_automation_settings
+          SET schedule_reminders_enabled = false, schedule_reminder_lead_minutes = 45
+        WHERE event_key = 'e2026'`,
+    );
+    await pool.query(`UPDATE sponsor_faq SET items = $1::jsonb WHERE event_key = 'e2026'`, [
+      JSON.stringify([{ kind: "qa", heading: { en: "Q26" }, body: { en: "A26" } }]),
+    ]);
+
+    await call("POST", "/api/editions", { eventKey: "e2027", name: "HackUDC 2027" });
+    await call("POST", "/api/editions/e2027/activate");
+
+    // Non-date operational rules are copied; judging dates, wallet overrides and FAQ start fresh.
+    const queue27 = await call("GET", "/api/queue/settings");
+    expect(queue27).toMatchObject({
+      handoff_buffer_minutes: 12,
+      pre_call_notification_eta_minutes: 15,
+      called_too_long_threshold_minutes: 20,
+      schedule_start_at: null,
+      schedule_end_at: null,
+      wish_opens_at: null,
+    });
+    expect(await call("GET", "/api/event/wallet")).not.toMatchObject({
+      backgroundColor: "#112233",
+    });
+    const cert27 = (
+      await pool.query(
+        "SELECT min_hours, issuer_name FROM certificate_settings WHERE event_key = 'e2027'",
+      )
+    ).rows[0];
+    expect(Number(cert27.min_hours)).toBe(8);
+    expect(cert27.issuer_name).toBe("Org 2026");
+    const la27 = (
+      await pool.query(
+        "SELECT max_concurrent, lead_minutes FROM live_activity_settings WHERE event_key = 'e2027'",
+      )
+    ).rows[0];
+    expect(la27).toEqual({ max_concurrent: 4, lead_minutes: 25 });
+    const auto27 = (
+      await pool.query(
+        `SELECT schedule_reminders_enabled, schedule_reminder_lead_minutes
+           FROM notification_automation_settings WHERE event_key = 'e2027'`,
+      )
+    ).rows[0];
+    expect(auto27).toEqual({
+      schedule_reminders_enabled: false,
+      schedule_reminder_lead_minutes: 45,
+    });
+    expect(
+      (await pool.query("SELECT items FROM sponsor_faq WHERE event_key = 'e2027'")).rows[0].items,
+    ).toEqual([]);
+
+    // Rolling-deploy compatibility: id = 1 always points at the current edition, including ON CONFLICT (id).
+    await pool.query(
+      `INSERT INTO sponsor_faq (id, items) VALUES (1, $1::jsonb)
+       ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items`,
+      [JSON.stringify([{ kind: "qa", heading: { en: "Q27" }, body: { en: "A27" } }])],
+    );
+    await pool.query(
+      `UPDATE queue_settings SET schedule_start_at = '2027-03-01T10:00:00Z' WHERE id = 1`,
+    );
+    await pool.query(`UPDATE wallet_settings SET background_color = '#445566' WHERE id = 1`);
+
+    // Switching back restores 2026's exact values without disturbing 2027's.
+    await call("POST", "/api/editions/e2026/activate");
+    const queue26 = await call("GET", "/api/queue/settings");
+    expect(queue26.schedule_start_at).toBe("2026-03-01T10:00:00.000Z");
+    expect((await call("GET", "/api/event/wallet")).backgroundColor).toBe("#112233");
+    expect(
+      (await pool.query("SELECT items FROM sponsor_faq WHERE id = 1")).rows[0].items[0].heading.en,
+    ).toBe("Q26");
+    expect(
+      (
+        await pool.query("SELECT schedule_start_at FROM queue_settings WHERE event_key = 'e2027'")
+      ).rows[0].schedule_start_at.toISOString(),
+    ).toBe("2027-03-01T10:00:00.000Z");
+    expect(
+      (await pool.query("SELECT background_color FROM wallet_settings WHERE event_key = 'e2027'"))
+        .rows[0].background_color,
+    ).toBe("#445566");
+  });
+
+  it("deletes only non-current unused editions and cascades their default settings rows (#2079)", async () => {
+    const app = await getApp();
+    // truncateAll() starts with an unused `default` edition; once e2026 is current, `default`
+    // stays behind as an unused active edition (matching the stray-default case from #2079).
+    await seedCurrentEdition("e2026");
+    const admin = await superadmin();
+    await createEdition("e2025", "active");
+    await pool.query("INSERT INTO enterprises (name, event_key) VALUES ('UsedCo', 'e2025')");
+    await pool.query(
+      "UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = 'e2025'",
+    );
+
+    const list = await app.inject({ method: "GET", url: "/api/editions", headers: asUser(admin) });
+    expect(list.statusCode).toBe(200);
+    const byKey = new Map(
+      (list.json().items as { eventKey: string; deletable: boolean }[]).map((e) => [
+        e.eventKey,
+        e.deletable,
+      ]),
+    );
+    expect(byKey.get("e2026")).toBe(false);
+    expect(byKey.get("e2025")).toBe(false);
+    expect(byKey.get("default")).toBe(true);
+
+    const current = await app.inject({
+      method: "DELETE",
+      url: "/api/editions/e2026",
+      headers: idem(admin),
+    });
+    expect(current.statusCode).toBe(409);
+
+    const used = await app.inject({
+      method: "DELETE",
+      url: "/api/editions/e2025",
+      headers: idem(admin),
+    });
+    expect(used.statusCode).toBe(409);
+
+    const unused = await app.inject({
+      method: "DELETE",
+      url: "/api/editions/default",
+      headers: idem(admin),
+    });
+    expect(unused.statusCode).toBe(200);
+    expect(unused.json()).toEqual({ deleted: true, eventKey: "default" });
+
+    expect((await pool.query("SELECT 1 FROM editions WHERE event_key = 'default'")).rowCount).toBe(
+      0,
+    );
+    expect(
+      (await pool.query("SELECT 1 FROM queue_settings WHERE event_key = 'default'")).rowCount,
+    ).toBe(0);
+    expect(
+      (
+        await pool.query(
+          "SELECT action FROM audit_log WHERE entity_type = 'edition' AND entity_id = 'default'",
+        )
+      ).rows.map((r) => r.action),
+    ).toEqual(["deleted"]);
+  });
+
+  it("renders a past edition's Apple pass with that edition's wallet settings too (H28, #2079)", async () => {
+    await seedCurrentEdition("e2026");
+    await pool.query(
+      "UPDATE wallet_settings SET background_color = '#123456' WHERE event_key = 'e2026'",
+    );
+    const { rows } = await pool.query(
+      `INSERT INTO wallet_passes (user_id, purpose, platform, serial_number, authentication_token, status)
+       VALUES ($1, 'ticket', 'apple', 'past-wallet', 'token-wallet', 'voided') RETURNING *`,
+      [await createUser()],
+    );
+    await makeCurrentEdition("e2027", "Another event");
+    await pool.query(
+      "UPDATE wallet_settings SET background_color = '#abcdef' WHERE event_key = 'e2027'",
+    );
+    const { passPayload } = await import("../../src/modules/wallet/wallet-apple-payload.js");
+    const payload = (await passPayload(rows[0])) as unknown as { backgroundColor: string };
+    expect(payload.backgroundColor).toBe("rgb(18,52,86)");
+  });
 });

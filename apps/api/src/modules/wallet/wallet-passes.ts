@@ -28,6 +28,7 @@ export interface PassRow {
   google_object_type: GoogleObjectType | null;
   status: string;
   update_tag: string;
+  event_key: string;
 }
 
 export interface PassIdentity {
@@ -121,7 +122,7 @@ async function createPassRecord(
         google_object_id, google_object_type, update_tag)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING id, user_id, purpose, platform, serial_number, authentication_token,
-               google_object_id, google_object_type, status, update_tag`,
+               google_object_id, google_object_type, status, update_tag, event_key`,
     [
       userId,
       purpose,
@@ -163,7 +164,7 @@ export async function ensurePassRecord(
     await lockEntitledUser(client, userId, purpose);
     const existing = await client.query(
       `SELECT id, user_id, purpose, platform, serial_number, authentication_token,
-              google_object_id, google_object_type, status, update_tag
+              google_object_id, google_object_type, status, update_tag, event_key
          FROM wallet_passes
         WHERE user_id = $1 AND purpose = $2 AND platform = $3 AND status <> 'voided'
           AND event_key = current_edition()
@@ -205,7 +206,7 @@ export async function ensureGooglePassRecord(
 
     const current = await client.query(
       `SELECT id, user_id, purpose, platform, serial_number, authentication_token,
-              google_object_id, google_object_type, status, update_tag
+              google_object_id, google_object_type, status, update_tag, event_key
          FROM wallet_passes
         WHERE user_id = $1 AND purpose = $2 AND platform = 'google' AND status <> 'voided'
           AND event_key = current_edition()

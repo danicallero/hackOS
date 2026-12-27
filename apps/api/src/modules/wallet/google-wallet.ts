@@ -1,7 +1,5 @@
 import { createHash, createSign, randomBytes } from "node:crypto";
 import {
-  type PassFieldLabels,
-  type PassFieldVisibility,
   resolvePassFieldLabels,
   resolvePassFieldVisibility,
 } from "@hackos/shared/wallet-pass-labels";
@@ -12,7 +10,7 @@ import {
 } from "@hackos/shared/wallet-settings";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
-import { type EventSettings, readEventSettings } from "../../lib/event-info.js";
+import type { EventSettings } from "../../lib/event-info.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 import { NotFoundError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { getHighestVisibleRoleName } from "../access/role.js";
@@ -55,17 +53,18 @@ function signJwt(claims: Record<string, unknown>): string {
   return `${signingInput}.${base64url(signature)}`;
 }
 
-function classId(purpose: Purpose): string {
+function classId(purpose: Purpose, event: GoogleEventConfig): string {
   const suffix = config.NODE_ENV === "production" ? "" : "_staging";
-  return `${config.GOOGLE_WALLET_ISSUER_ID}.hackos_${purpose}${suffix}`;
+  const editionSuffix = event.google_class_per_edition ? `_${event.event_key}` : "";
+  return `${config.GOOGLE_WALLET_ISSUER_ID}.hackos_${purpose}${suffix}${editionSuffix}`;
 }
 
-function eventTicketClassId(): string {
+function eventTicketClassId(event: GoogleEventConfig): string {
   const suffix = config.NODE_ENV === "production" ? "" : "_staging";
-  return (
+  const base =
     config.GOOGLE_WALLET_EVENT_TICKET_CLASS_ID ??
-    `${config.GOOGLE_WALLET_ISSUER_ID}.hackos_event_ticket${suffix}`
-  );
+    `${config.GOOGLE_WALLET_ISSUER_ID}.hackos_event_ticket${suffix}`;
+  return event.google_class_per_edition ? `${base}_${event.event_key}` : base;
 }
 
 function localized(value: string) {
@@ -102,12 +101,13 @@ function mergeTextModules<T extends { id: string }>(
   return modules;
 }
 
-function genericClass(purpose: Purpose) {
-  return { id: classId(purpose) };
+function genericClass(purpose: Purpose, event: GoogleEventConfig) {
+  return { id: classId(purpose, event) };
 }
 
 type GoogleEventConfig = Pick<
   EventSettings,
+  | "event_key"
   | "name"
   | "pass_front_fields"
   | "pass_back_fields"
@@ -120,13 +120,28 @@ type GoogleEventConfig = Pick<
   | "event_ends_at"
   | "hacking_starts_at"
   | "hacking_ends_at"
-> & { settings: WalletSettings };
+> & { google_class_per_edition: boolean; settings: WalletSettings };
 
-async function readEventConfig(): Promise<GoogleEventConfig> {
-  // Google keeps one class for the whole installation, so it always shows the current edition.
+async function readEventConfig(eventKey?: string): Promise<GoogleEventConfig> {
+  const { rows } = eventKey
+    ? await pool.query<EventSettings & { google_class_per_edition: boolean }>(
+        `SELECT s.*, e.google_class_per_edition
+           FROM edition_settings s
+           JOIN editions e ON e.event_key = s.event_key
+          WHERE s.event_key = $1`,
+        [eventKey],
+      )
+    : await pool.query<EventSettings & { google_class_per_edition: boolean }>(
+        `SELECT s.*, e.google_class_per_edition
+           FROM edition_settings s
+           JOIN editions e ON e.event_key = s.event_key
+          WHERE s.event_key = current_edition()`,
+      );
+  const event = rows[0];
+  if (!event) throw new NotFoundError("Edition not found", { edition: eventKey ?? "current" });
   return {
-    ...(await readEventSettings(pool, "current")),
-    settings: await readWalletSettings(),
+    ...event,
+    settings: await readWalletSettings(pool, event.event_key),
   };
 }
 
@@ -242,10 +257,11 @@ function eventTicketClass(event: GoogleEventConfig) {
   const cardRowTemplateInfos = cardRows(paths);
   const detailsItemInfos = detailsItems(event, dateTime, venueName, paths);
 
+  const ticketClassId = eventTicketClassId(event);
   return {
-    id: eventTicketClassId(),
+    id: ticketClassId,
     eventName: localized(eventName),
-    eventId: eventTicketClassId(),
+    eventId: ticketClassId,
     issuerName: ORGANIZATION_NAME,
     reviewStatus: "UNDER_REVIEW",
     hexBackgroundColor: event.settings.backgroundColor,
@@ -382,7 +398,7 @@ function eventTicketObject(
   const labels = resolvePassFieldLabels(content.event.pass_field_labels);
   return {
     id: objectId,
-    classId: eventTicketClassId(),
+    classId: eventTicketClassId(content.event),
     state: "ACTIVE",
     ...(visible.participant && content.fullName ? { ticketHolderName: content.fullName } : {}),
     ticketNumber: pass.serial_number,
@@ -406,7 +422,7 @@ function genericObject(objectId: string, purpose: Purpose, content: GooglePassCo
   const labels = resolvePassFieldLabels(content.event.pass_field_labels);
   return {
     id: objectId,
-    classId: classId(purpose),
+    classId: classId(purpose, content.event),
     state: "ACTIVE",
     cardTitle: localized(content.event.name?.trim() || ORGANIZATION_NAME),
     header: localized(purpose === "ticket" ? labels.ticketValue : labels.badgeValue),
@@ -432,11 +448,15 @@ function genericObject(objectId: string, purpose: Purpose, content: GooglePassCo
     ),
   };
 }
-async function passContent(userId: number, purpose: Purpose): Promise<GooglePassContent> {
+async function passContent(
+  userId: number,
+  purpose: Purpose,
+  eventKey: string,
+): Promise<GooglePassContent> {
   const { rows } = await pool.query(
     `SELECT u.name, u.surname, u.badge_id, un.name AS university, u.email, u.language, t.token
-    FROM users u LEFT JOIN tickets t ON t.user_id=u.id AND t.event_key=current_edition() LEFT JOIN universities un ON un.id=${userUniversityIdSql("u.id")} WHERE u.id=$1 AND u.account_state='active'`,
-    [userId],
+    FROM users u LEFT JOIN tickets t ON t.user_id=u.id AND t.event_key=$2 LEFT JOIN universities un ON un.id=${userUniversityIdSql("u.id")} WHERE u.id=$1 AND u.account_state='active'`,
+    [userId, eventKey],
   );
   const user = rows[0];
   if (!user) throw new NotFoundError("User not found");
@@ -446,7 +466,7 @@ async function passContent(userId: number, purpose: Purpose): Promise<GooglePass
     email: user.email,
     language: user.language,
     role: (await getHighestVisibleRoleName(pool, userId)) ?? "Unassigned",
-    event: await readEventConfig(),
+    event: await readEventConfig(eventKey),
   };
 }
 
@@ -465,7 +485,7 @@ export async function buildGoogleSaveUrl(userId: number, purpose: Purpose): Prom
   if (retiredPassIds.length > 0) {
     await enqueueWalletSync(retiredPassIds);
   }
-  const content = await passContent(userId, purpose);
+  const content = await passContent(userId, purpose, pass.event_key);
 
   // H28: content goes through REST and the JWT carries only ids, so it cannot exceed Google's
   // URL length limit.
@@ -600,15 +620,22 @@ async function syncClass(
 /**
  * H28: Google propagates the class to all saved objects. A 404 means nobody saved a ticket yet.
  */
-export async function refreshGoogleEventTicketClass(): Promise<void> {
+export async function refreshGoogleEventTicketClass(eventKey?: string): Promise<void> {
   requireConfigured();
-  const { reviewStatus: _reviewStatus, ...body } = eventTicketClass(await readEventConfig());
-  await syncClass(eventTicketClassId(), body, () => patchEventTicketClass(body), { force: true });
+  const event = await readEventConfig(eventKey);
+  const ticketClassId = eventTicketClassId(event);
+  const { reviewStatus: _reviewStatus, ...body } = eventTicketClass(event);
+  await syncClass(ticketClassId, body, () => patchEventTicketClass(ticketClassId, body), {
+    force: true,
+  });
 }
 
-async function patchEventTicketClass(body: Record<string, unknown>): Promise<boolean> {
+async function patchEventTicketClass(
+  ticketClassId: string,
+  body: Record<string, unknown>,
+): Promise<boolean> {
   const token = await getAccessToken();
-  const url = `${WALLET_API_BASE}/eventTicketClass/${eventTicketClassId()}`;
+  const url = `${WALLET_API_BASE}/eventTicketClass/${ticketClassId}`;
   const request = (payload: unknown) =>
     fetch(url, {
       method: "PATCH",
@@ -664,16 +691,26 @@ export async function refreshGooglePassObject(
     user_id: number;
     purpose: Purpose;
     serial_number: string;
+    event_key?: string;
   },
   content?: GooglePassContent,
 ): Promise<void> {
   requireConfigured();
   if (!pass.google_object_id) return;
-  const data = content ?? (await passContent(pass.user_id, pass.purpose));
+  const data =
+    content ??
+    (await passContent(
+      pass.user_id,
+      pass.purpose,
+      pass.event_key ?? (await readEventConfig()).event_key,
+    ));
   if (pass.google_object_type === "event_ticket") {
     if (content) {
+      const ticketClassId = eventTicketClassId(data.event);
       const { reviewStatus: _reviewStatus, ...classBody } = eventTicketClass(data.event);
-      await syncClass(eventTicketClassId(), classBody, () => patchEventTicketClass(classBody));
+      await syncClass(ticketClassId, classBody, () =>
+        patchEventTicketClass(ticketClassId, classBody),
+      );
     }
     await upsertGoogleResource(
       "eventTicketObject",
@@ -681,8 +718,9 @@ export async function refreshGooglePassObject(
       eventTicketObject(pass.google_object_id, pass, data),
     );
   } else {
+    const genericClassId = classId(pass.purpose, data.event);
     const genericClassBody = {
-      ...genericClass(pass.purpose),
+      ...genericClass(pass.purpose, data.event),
       ...data.event.settings.googleClassOptions,
       textModulesData: mergeTextModules(
         googleBackModules(data.event),
@@ -690,11 +728,9 @@ export async function refreshGooglePassObject(
       ),
     };
     const sync = () =>
-      upsertGoogleResource("genericClass", classId(pass.purpose), genericClassBody).then(
-        () => true,
-      );
-    if (content) await syncClass(classId(pass.purpose), genericClassBody, sync);
-    else await syncClass(classId(pass.purpose), genericClassBody, sync, { force: true });
+      upsertGoogleResource("genericClass", genericClassId, genericClassBody).then(() => true);
+    if (content) await syncClass(genericClassId, genericClassBody, sync);
+    else await syncClass(genericClassId, genericClassBody, sync, { force: true });
     await upsertGoogleResource(
       "genericObject",
       pass.google_object_id,

@@ -25,6 +25,7 @@ interface PassRow {
   google_object_id: string | null;
   google_object_type: GoogleObjectType | null;
   status: string;
+  event_key: string;
 }
 
 interface DeviceRow {
@@ -44,9 +45,9 @@ const isLiveGoogleEventTicket = (pass: PassRow) =>
   pass.status !== "voided" &&
   pass.google_object_type === "event_ticket";
 
-async function refreshEventTicketClass(failures: unknown[]): Promise<void> {
+async function refreshEventTicketClass(eventKey: string, failures: unknown[]): Promise<void> {
   try {
-    await refreshGoogleEventTicketClass();
+    await refreshGoogleEventTicketClass(eventKey);
   } catch (err) {
     if (!(err instanceof ServiceUnavailableError)) {
       failures.push(err);
@@ -134,15 +135,19 @@ function throwCollectedFailures(failures: unknown[]): void {
 export async function processWalletSync(job: { data: SyncJobData }): Promise<void> {
   const action = job.data.action ?? "invalidate";
   const { rows } = await pool.query(
-    `SELECT id, user_id, serial_number, platform, purpose, google_object_id, google_object_type, status
+    `SELECT id, user_id, serial_number, platform, purpose, google_object_id, google_object_type, status, event_key
        FROM wallet_passes WHERE id = ANY($1)`,
     [job.data.passIds],
   );
   const passes = rows as PassRow[];
   const failures: unknown[] = [];
 
-  if (action === "refresh" && passes.some(isLiveGoogleEventTicket))
-    await refreshEventTicketClass(failures);
+  if (action === "refresh") {
+    const ticketEditions = [
+      ...new Set(passes.filter(isLiveGoogleEventTicket).map((p) => p.event_key)),
+    ];
+    for (const eventKey of ticketEditions) await refreshEventTicketClass(eventKey, failures);
+  }
 
   const devicesByPassId = await loadAppleDevices(passes);
   const unregistered: UnregisteredDevice[] = [];

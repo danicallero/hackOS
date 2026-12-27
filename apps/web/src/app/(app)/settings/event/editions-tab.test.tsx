@@ -9,7 +9,7 @@ import { EditionsTab } from "./editions-tab";
 const refresh = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock("@/lib/api", () => ({
-  api: { get: vi.fn(), post: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -28,13 +28,14 @@ class StubResizeObserver {
 (globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
   StubResizeObserver as unknown as typeof ResizeObserver;
 
-const edition = (eventKey: string, status: "draft" | "active" | "closed") => ({
+const edition = (eventKey: string, status: "draft" | "active" | "closed", deletable = false) => ({
   eventKey,
   name: `Name ${eventKey}`,
   status,
   startsAt: null,
   endsAt: null,
   isCurrent: status === "active",
+  deletable,
 });
 
 let container: HTMLDivElement;
@@ -58,9 +59,14 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   vi.mocked(api.get).mockResolvedValue({
-    items: [edition("e-2027", "draft"), edition("e-2026", "active"), edition("e-2025", "closed")],
+    items: [
+      edition("e-2027", "draft", true),
+      edition("e-2026", "active"),
+      edition("e-2025", "closed"),
+    ],
   });
   vi.mocked(api.post).mockResolvedValue({});
+  vi.mocked(api.delete).mockResolvedValue({ deleted: true, eventKey: "e-2027" });
 });
 
 afterEach(() => {
@@ -68,6 +74,7 @@ afterEach(() => {
   container.remove();
   vi.mocked(api.get).mockReset();
   vi.mocked(api.post).mockReset();
+  vi.mocked(api.delete).mockReset();
   refresh.mockClear();
 });
 
@@ -123,5 +130,23 @@ describe("EditionsTab", () => {
       eventKey: "e-2028",
       name: "Edition 2028",
     });
+  });
+
+  it("deletes only unused editions after confirmation", async () => {
+    await render();
+    const deleteButtons = [...document.querySelectorAll("button")].filter(
+      (b) => b.textContent?.trim() === "editionDelete",
+    );
+    expect(deleteButtons).toHaveLength(1);
+    const user = userEvent.setup();
+    await act(async () => user.click(deleteButtons[0]));
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("editionDeleteConsequences");
+    const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+      (b) => b.textContent?.trim() === "editionDelete",
+    ) as HTMLElement;
+    await act(async () => user.click(confirm));
+    expect(api.delete).toHaveBeenCalledWith("/api/editions/e-2027");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

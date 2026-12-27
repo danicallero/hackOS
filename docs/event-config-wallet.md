@@ -120,7 +120,14 @@ class, so existing passes reflect the edit promptly (no-op saves do nothing).
 
 ### Google Wallet event tickets
 
-Google tickets use the platform's event-ticket resources, not Generic passes:
+Google tickets use the platform's event-ticket resources, not Generic passes.
+Each edition uses its own Google Wallet class ID (`editions.google_class_per_edition`):
+the pre-existing edition keeps the configured `GOOGLE_WALLET_EVENT_TICKET_CLASS_ID`
+(and un-suffixed generic class IDs) so already-saved passes keep working, while
+other and newly created editions append `_<eventKey>` so past and current editions
+never overwrite each other's event name, dates, or venue. Create and approve each
+new edition's derived `<GOOGLE_WALLET_EVENT_TICKET_CLASS_ID>_<eventKey>` class in
+the Google Wallet console before issuing event tickets for it.
 
 - `/api/me/wallet/google/ticket` signs a `savetowallet` JWT containing one
   `eventTicketObject` referencing the approved class configured by
@@ -380,8 +387,9 @@ it shows at most ten text modules per class/object, so overflow back fields
 are grouped in the last details block rather than dropped. URL-valued back
 fields become clickable links. Dates use doors-open time on both platforms.
 
-The separate `wallet_settings` singleton (`0501`, with nullable override
-columns) stores common background,
+The `wallet_settings` table (`0501`, keyed per edition by `event_key` since `1044`,
+with nullable override columns and `id = 1` kept on the current edition for
+rolling-deploy compatibility) stores common background,
 Apple value/label colors, website, schedule deep link, action visibility,
 App Store ID, Android package/store link, and native Apple/Google options.
 `GET/PUT /api/event/wallet` requires `WALLET_MANAGE`; writes are audited in
