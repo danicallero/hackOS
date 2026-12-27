@@ -1,6 +1,6 @@
 import { readdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type EngineJob, EngineStoppedError, type RenderEngine } from "./engine.js";
+import { type EngineJob, EngineStoppedError, type RenderEngine, VIDEO_FPS } from "./engine.js";
 import { HyperframesOutput } from "./hyperframes-output.js";
 import { packageRequire } from "./package-require.js";
 import { runProcess } from "./run-process.js";
@@ -43,6 +43,8 @@ export function hyperframesArgs(job: EngineJob): string[] {
     join(job.projectDir, VIDEO_FILE),
     "--format",
     "mp4",
+    "--fps",
+    String(VIDEO_FPS),
     "--quality",
     "looks",
     "--workers",

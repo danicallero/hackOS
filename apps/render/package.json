@@ -22,6 +22,7 @@
     "@hackos/typescript-config": "workspace:*",
     "@types/node": "^26.1.0",
     "@types/qrcode": "^1.5.6",
+    "jsdom": "^20.0.3",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"
