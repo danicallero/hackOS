@@ -8,14 +8,13 @@ import {
 import { filledLanguages, lacksTranslation } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, personEntity } from "@/components/entity-picker";
 import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
-import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
-import { Section, Separator, ToggleRow } from "@/components/native-ui";
+import type { InkTextInputRef } from "@/components/ink-text-input";
+import { FieldInput, FieldRow, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { PickRow } from "@/components/pick-row";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
 import {
   ANNOUNCEMENT_CHANNELS,
@@ -345,49 +344,42 @@ export function AnnouncementFormModal({
         >
           {destinationText}
         </Text>
-        <Section title={`${t("announcementTitleLabel")}, ${t("spanishTag")}`}>
-          <InkTextInput
-            accessibilityLabel={t("announcementTitleLabel")}
-            onChangeText={(title) => {
-              markEdit("title", "es", title);
-              setValues((current) => ({
-                ...current,
-                title,
-                translations: { ...current.translations, es: { title, body: current.body } },
-              }));
-            }}
-            onSubmitEditing={() => bodyRefs.current.es?.focus()}
-            returnKeyType="next"
-            style={{ color: colors.label, fontSize: type.callout.fontSize, padding: 16 }}
-            value={values.title}
-          />
-        </Section>
-
-        <Section title={`${t("announcementBodyLabel")}, ${t("spanishTag")}`}>
-          <InkTextInput
-            ref={(r) => {
-              bodyRefs.current.es = r;
-            }}
-            accessibilityLabel={t("announcementBodyLabel")}
-            multiline
-            onChangeText={(body) => {
-              markEdit("body", "es", body);
-              setValues((current) => ({
-                ...current,
-                body,
-                translations: { ...current.translations, es: { title: current.title, body } },
-              }));
-            }}
-            style={{
-              color: colors.label,
-              fontSize: type.callout.fontSize,
-              lineHeight: 22,
-              minHeight: 90,
-              padding: 16,
-              textAlignVertical: "top",
-            }}
-            value={values.body}
-          />
+        <Section>
+          <FieldRow label={`${t("announcementTitleLabel")}, ${t("spanishTag")}`}>
+            <FieldInput
+              accessibilityLabel={t("announcementTitleLabel")}
+              onChangeText={(title) => {
+                markEdit("title", "es", title);
+                setValues((current) => ({
+                  ...current,
+                  title,
+                  translations: { ...current.translations, es: { title, body: current.body } },
+                }));
+              }}
+              onSubmitEditing={() => bodyRefs.current.es?.focus()}
+              returnKeyType="next"
+              value={values.title}
+            />
+          </FieldRow>
+          <Separator />
+          <FieldRow label={`${t("announcementBodyLabel")}, ${t("spanishTag")}`}>
+            <FieldInput
+              ref={(r) => {
+                bodyRefs.current.es = r;
+              }}
+              accessibilityLabel={t("announcementBodyLabel")}
+              multiline
+              onChangeText={(body) => {
+                markEdit("body", "es", body);
+                setValues((current) => ({
+                  ...current,
+                  body,
+                  translations: { ...current.translations, es: { title: current.title, body } },
+                }));
+              }}
+              value={values.body}
+            />
+          </FieldRow>
         </Section>
 
         <FormModalTranslationsDisclosure
@@ -399,11 +391,11 @@ export function AnnouncementFormModal({
           translateDisabled={!reviewTexts.some((text) => filledLanguages(text.values).length > 0)}
         >
           {(["gl", "en"] as const).map((language) => (
-            <View key={language} style={{ gap: 8 }}>
-              <Section
-                title={`${t("announcementTitleLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
+            <Section key={language}>
+              <FieldRow
+                label={`${t("announcementTitleLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
               >
-                <InkTextInput
+                <FieldInput
                   accessibilityLabel={t("announcementTitleLabel")}
                   onChangeText={(title) => {
                     markEdit("title", language, title);
@@ -420,18 +412,14 @@ export function AnnouncementFormModal({
                   }}
                   onSubmitEditing={() => bodyRefs.current[language]?.focus()}
                   returnKeyType="next"
-                  style={{
-                    color: colors.label,
-                    fontSize: type.callout.fontSize,
-                    padding: 16,
-                  }}
                   value={values.translations[language]?.title ?? ""}
                 />
-              </Section>
-              <Section
-                title={`${t("announcementBodyLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
+              </FieldRow>
+              <Separator />
+              <FieldRow
+                label={`${t("announcementBodyLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
               >
-                <InkTextInput
+                <FieldInput
                   ref={(r) => {
                     bodyRefs.current[language] = r;
                   }}
@@ -450,70 +438,34 @@ export function AnnouncementFormModal({
                       },
                     }));
                   }}
-                  style={{
-                    color: colors.label,
-                    fontSize: type.callout.fontSize,
-                    lineHeight: 22,
-                    minHeight: 70,
-                    padding: 16,
-                    textAlignVertical: "top",
-                  }}
                   value={values.translations[language]?.body ?? ""}
                 />
-              </Section>
-            </View>
+              </FieldRow>
+            </Section>
           ))}
         </FormModalTranslationsDisclosure>
 
-        <Section title={t("announcementScreenPlacement")}>
-          <MenuView
-            accessibilityLabel={`${t("announcementScreenPlacement")}, ${placementLabel(values.screenPlacement, t)}`}
-            actions={ANNOUNCEMENT_SCREEN_PLACEMENTS.map((placement) => ({
+        <Section>
+          <PickRow
+            label={t("announcementScreenPlacement")}
+            value={placementLabel(values.screenPlacement, t)}
+            saving={false}
+            options={ANNOUNCEMENT_SCREEN_PLACEMENTS.map((placement) => ({
               id: placement,
               title: placementLabel(placement, t),
-              state: values.screenPlacement === placement ? ("on" as const) : ("off" as const),
+              selected: values.screenPlacement === placement,
             }))}
-            onPressAction={({ nativeEvent }) =>
-              setScreenPlacement(nativeEvent.event as AnnouncementScreenPlacement)
-            }
-          >
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 50,
-                padding: 16,
-              }}
-            >
-              <Text style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}>
-                {placementLabel(values.screenPlacement, t)}
-              </Text>
-              <SymbolView
-                name="chevron.up.chevron.down"
-                tintColor={colors.secondaryLabel}
-                size={14}
-              />
-            </View>
-          </MenuView>
+            onSelect={(id) => setScreenPlacement(id as AnnouncementScreenPlacement)}
+          />
         </Section>
 
-        <Section>
+        <Section footer={t("announcementNotifyHelp")}>
           <ToggleRow
             label={t("announcementNotifyLabel")}
             value={values.notifyUsers}
             onChange={(notifyUsers) => setValues((current) => ({ ...current, notifyUsers }))}
           />
         </Section>
-        <Text
-          style={{
-            color: colors.secondaryLabel,
-            fontSize: type.footnote.fontSize,
-            paddingHorizontal: 16,
-          }}
-        >
-          {t("announcementNotifyHelp")}
-        </Text>
 
         {values.notifyUsers ? (
           <>
@@ -537,51 +489,21 @@ export function AnnouncementFormModal({
               ))}
             </Section>
 
-            <Section title={t("announcementTargetingLabel")}>
-              <MenuView
-                accessibilityLabel={`${t("announcementTargetingLabel")}, ${targetingLabel(targetingMode, t)}`}
-                actions={(["everyone", "roles", "specific"] as TargetingMode[]).map((mode) => ({
+            <Section
+              footer={canTargetSpecific ? undefined : t("announcementScreenTargetingDisabledHint")}
+            >
+              <PickRow
+                label={t("announcementTargetingLabel")}
+                value={targetingLabel(targetingMode, t)}
+                saving={false}
+                options={(["everyone", "roles", "specific"] as TargetingMode[]).map((mode) => ({
                   id: mode,
                   title: targetingLabel(mode, t),
-                  attributes:
-                    mode === "specific" && !canTargetSpecific ? { disabled: true } : undefined,
-                  state: targetingMode === mode ? ("on" as const) : ("off" as const),
+                  selected: targetingMode === mode,
+                  disabled: mode === "specific" && !canTargetSpecific,
                 }))}
-                onPressAction={({ nativeEvent }) =>
-                  setTargetingMode(nativeEvent.event as TargetingMode)
-                }
-              >
-                <View
-                  style={{
-                    alignItems: "center",
-                    flexDirection: "row",
-                    gap: 12,
-                    minHeight: 50,
-                    padding: 16,
-                  }}
-                >
-                  <Text style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}>
-                    {targetingLabel(targetingMode, t)}
-                  </Text>
-                  <SymbolView
-                    name="chevron.up.chevron.down"
-                    tintColor={colors.secondaryLabel}
-                    size={14}
-                  />
-                </View>
-              </MenuView>
-              {!canTargetSpecific ? (
-                <>
-                  <Separator inset={0} />
-                  <View style={{ padding: 16 }}>
-                    <Text
-                      style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
-                    >
-                      {t("announcementScreenTargetingDisabledHint")}
-                    </Text>
-                  </View>
-                </>
-              ) : null}
+                onSelect={(id) => setTargetingMode(id as TargetingMode)}
+              />
             </Section>
 
             {targetingMode === "roles" ? (

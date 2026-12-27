@@ -9,12 +9,11 @@ import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
 import { ImageStrip } from "@/components/image-strip";
-import { InkTextInput } from "@/components/ink-text-input";
-import { Separator, ToggleRow } from "@/components/native-ui";
+import { FieldInput, FieldRow, Separator, ToggleRow } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { FieldRow, OpenSection as Section } from "@/components/project-ui";
+import { OpenSection as Section } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
@@ -95,7 +94,7 @@ export function DynamicForm({
       const photos = keys.flatMap((key) => fileFor(key) ?? []);
       if (readOnly && !photos.length) return null;
       return (
-        <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
           <ImageStrip tileWidth={PHOTO_WIDTH} gap={10} inside={16}>
             {photos.map((photo, index) => (
               <PhotoTile
@@ -165,7 +164,7 @@ export function DynamicForm({
     }
     if (item.kind === "file" && (file || !readOnly)) {
       return (
-        <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
           {file ? (
             <Attachment
               file={file}
@@ -251,7 +250,7 @@ export function DynamicForm({
     }
     if (item.kind === "library")
       return (
-        <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
           <FieldLibraryPicker
             libraryId={item.library_id}
             title={label}
@@ -268,9 +267,9 @@ export function DynamicForm({
     const numeric = item.kind === "number" || item.kind === "birth_year";
     const openable = typeof value === "string" && isHttpUrl(value) ? value : null;
     return (
-      <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+      <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
         <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
-          <InkTextInput
+          <FieldInput
             accessibilityLabel={label}
             editable={!disabled}
             value={value == null ? "" : String(value)}
@@ -297,14 +296,7 @@ export function DynamicForm({
             onChangeText={(next) =>
               onChange?.(item.key, numeric ? (next === "" ? null : Number(next)) : next)
             }
-            style={{
-              color: colors.label,
-              flex: 1,
-              fontSize: type.body.fontSize,
-              minHeight: item.kind === "textarea" ? 88 : 28,
-              padding: 0,
-              textAlignVertical: "top",
-            }}
+            style={{ flex: 1 }}
           />
           {openable ? (
             <PressableFeedback

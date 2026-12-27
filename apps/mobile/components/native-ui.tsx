@@ -2,6 +2,7 @@ import {
   type ComponentProps,
   type ReactElement,
   type ReactNode,
+  type Ref,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import {
   Switch,
   type SwitchProps,
   Text,
+  type TextInputProps,
   type TextStyle,
   useColorScheme,
   useWindowDimensions,
@@ -30,11 +32,13 @@ import { EmptyArt } from "@/components/empty-art";
 import { type Ink, switchOffTrack, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { GlassView } from "@/components/glass-view";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SearchField } from "@/components/search-field";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { type HapticIntent, withSystemHaptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -171,6 +175,39 @@ export function RowIcon({
   );
 }
 
+export const ROW_SYMBOL_SIZE = 20;
+export const ROW_SYMBOL_INSET = space.lg + ROW_SYMBOL_SIZE + space.md;
+
+interface RowGlyph {
+  /** On its tile, in a list of places to go. */
+  icon?: SymbolViewProps["name"];
+  iconColor?: ColorValue;
+  /** Bare, beside what a form or a list of facts holds. */
+  symbol?: SymbolViewProps["name"];
+  /** A logo or a brand mark. */
+  leading?: ReactNode;
+}
+
+function RowSymbol({ name, color }: { name: SymbolViewProps["name"]; color?: ColorValue }) {
+  const ink = useInk();
+  return (
+    <View style={{ alignItems: "center", width: ROW_SYMBOL_SIZE }}>
+      <SymbolView
+        accessible={false}
+        name={name}
+        size={ROW_SYMBOL_SIZE}
+        tintColor={color ?? ink.secondaryLabel}
+      />
+    </View>
+  );
+}
+
+function rowGlyph({ icon, iconColor, symbol, leading }: RowGlyph) {
+  if (leading) return leading;
+  if (symbol) return <RowSymbol name={symbol} color={iconColor} />;
+  return icon ? <RowIcon name={icon} color={iconColor} /> : null;
+}
+
 /** What iOS 26 leaves on each side of a floating sheet. */
 const SHEET_MARGIN = 8;
 
@@ -303,6 +340,7 @@ export function MenuRow({
   detail,
   value,
   icon,
+  symbol,
   busy = false,
   accessibilityLabel,
   onPress,
@@ -312,6 +350,7 @@ export function MenuRow({
   detail?: string;
   value: string;
   icon?: SymbolViewProps["name"];
+  symbol?: SymbolViewProps["name"];
   /** The choice is being saved: the menu's options cannot be picked meanwhile. */
   busy?: boolean;
   accessibilityLabel?: string;
@@ -322,7 +361,7 @@ export function MenuRow({
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const text = (
     <>
-      {icon ? <RowIcon name={icon} /> : null}
+      {rowGlyph({ icon, symbol })}
       <RowText label={label} detail={detail} />
     </>
   );
@@ -408,7 +447,8 @@ export function ToggleRow({
   detail,
   accessibilityLabel,
   onPress,
-}: {
+  ...glyph
+}: RowGlyph & {
   label: string;
   value: boolean;
   onChange: (value: boolean) => void;
@@ -421,6 +461,7 @@ export function ToggleRow({
   const text = <RowText label={label} detail={detail} disabled={disabled} />;
   return (
     <View style={ROW_STYLE}>
+      {rowGlyph(glyph)}
       {onPress ? (
         <PressableFeedback
           accessibilityLabel={detail ? `${label}, ${detail}` : label}
@@ -445,11 +486,14 @@ export function ToggleRow({
   );
 }
 
+/**
+ * A label and its value. With `onPress` it opens something, so the value is a preview kept on one
+ * line beside the label; without it this is the only place to read it, and it wraps.
+ */
 export function InfoRow({
   label,
   value = "",
-  icon,
-  iconColor,
+  detail,
   accessoryIcon,
   accessoryColor,
   accessoryLabel,
@@ -458,12 +502,16 @@ export function InfoRow({
   onPress,
   external = false,
   expanded,
-}: {
+  chevron = true,
+  destructive = false,
+  disabled = false,
+  flush = false,
+  ...glyph
+}: RowGlyph & {
   label: string;
   value?: string;
+  detail?: string;
   loading?: boolean;
-  icon?: SymbolViewProps["name"];
-  iconColor?: ColorValue;
   accessoryIcon?: SymbolViewProps["name"];
   accessoryColor?: SymbolViewProps["tintColor"];
   /** Only when the icon means more than a disclosure chevron, which stays hidden from VoiceOver. */
@@ -474,56 +522,69 @@ export function InfoRow({
   external?: boolean;
   /** Set on a row that opens what is under it. */
   expanded?: boolean;
+  /** Off on a row whose press acts in place. */
+  chevron?: boolean;
+  destructive?: boolean;
+  disabled?: boolean;
+  /** On a content page, whose column already has its margins. */
+  flush?: boolean;
 }) {
   // At accessibility text sizes the value moves under its label, as in
   // UIKit's value cells: side by side, a fixed-width label squeezed the value
   // to a letter per line.
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const ink = useInk();
-  const accessory = accessoryIcon ?? (onPress ? rowAccessory(external, expanded) : undefined);
+  const discloses = onPress && chevron && !destructive;
+  const accessory = accessoryIcon ?? (discloses ? rowAccessory(external, expanded) : undefined);
+  const preview = Boolean(onPress && value) && !stacked;
+  const labelColor = destructive ? ink.destructive : disabled ? ink.tertiaryLabel : ink.label;
   const row = (
-    <View style={[ROW_STYLE, { paddingVertical: space.row }]}>
-      {icon ? <RowIcon name={icon} color={iconColor} /> : null}
-      <View
-        style={
-          stacked
-            ? { flex: 1, gap: 2 }
-            : {
-                alignItems: "center",
-                columnGap: 12,
-                flex: 1,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                justifyContent: "space-between",
-                rowGap: 2,
-              }
-        }
-      >
-        <Text
-          selectable={!onPress}
-          style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}
+    <View style={[ROW_STYLE, { paddingVertical: space.row }, flush && { paddingHorizontal: 0 }]}>
+      {rowGlyph({ ...glyph, iconColor: destructive ? ink.destructive : glyph.iconColor })}
+      <View style={{ flex: 1, gap: space.hair }}>
+        <View
+          style={
+            stacked
+              ? { gap: space.hair }
+              : {
+                  alignItems: "center",
+                  columnGap: space.md,
+                  flexDirection: "row",
+                  flexWrap: preview ? "nowrap" : "wrap",
+                  justifyContent: "space-between",
+                  rowGap: space.hair,
+                }
+          }
         >
-          {label}
-        </Text>
-        {loading ? (
-          <SkeletonBar width={72} height={type.body.fontSize} />
-        ) : stacked && !value ? null : (
           <Text
             selectable={!onPress}
-            style={[
-              stacked
-                ? { color: ink.secondaryLabel, fontSize: type.body.fontSize }
-                : {
-                    color: ink.secondaryLabel,
-                    flexShrink: 1,
-                    fontSize: type.body.fontSize,
-                  },
-              valueStyle,
-            ]}
+            style={{
+              color: labelColor,
+              flexShrink: preview ? 0 : 1,
+              fontSize: type.body.fontSize,
+            }}
           >
-            {value}
+            {label}
           </Text>
-        )}
+          {loading ? (
+            <SkeletonBar width={72} height={type.body.fontSize} />
+          ) : value ? (
+            <Text
+              selectable={!onPress}
+              numberOfLines={preview ? 1 : undefined}
+              style={[
+                { color: ink.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize },
+                preview ? { ...rowShare(true), textAlign: "right" } : null,
+                valueStyle,
+              ]}
+            >
+              {value}
+            </Text>
+          ) : null}
+        </View>
+        {detail ? (
+          <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>{detail}</Text>
+        ) : null}
       </View>
       {accessory ? (
         <SymbolView
@@ -540,9 +601,14 @@ export function InfoRow({
   return (
     <PressableFeedback
       feedback="row"
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={[label, detail, value].filter(Boolean).join(", ")}
       accessibilityRole={external ? "link" : "button"}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      accessibilityState={
+        expanded === undefined && !disabled
+          ? undefined
+          : { disabled: disabled || undefined, expanded }
+      }
+      disabled={disabled}
       onPress={onPress}
     >
       {row}
@@ -553,6 +619,86 @@ export function InfoRow({
 function rowAccessory(external: boolean, expanded?: boolean): SymbolViewProps["name"] {
   if (expanded !== undefined) return expanded ? "chevron.up" : "chevron.down";
   return external ? "arrow.up.right" : "chevron.right";
+}
+
+/** A value being written or chosen, under the name that stays once it is filled in. */
+export function FieldRow({
+  label,
+  note,
+  hint,
+  error,
+  symbol,
+  symbolColor,
+  children,
+}: {
+  label: string;
+  /** Beside the label: that it is required, or the state of what is written. */
+  note?: string;
+  hint?: string;
+  error?: string | null;
+  symbol?: SymbolViewProps["name"];
+  symbolColor?: ColorValue;
+  children: ReactNode;
+}) {
+  const ink = useInk();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        gap: space.md,
+        minHeight: ROW_MIN_HEIGHT,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.row,
+      }}
+    >
+      {symbol ? <RowSymbol name={symbol} color={error ? ink.destructive : symbolColor} /> : null}
+      <View style={{ flex: 1, gap: space.xxs }}>
+        <TitleLine
+          align="flex-start"
+          trailing={
+            note ? (
+              <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>{note}</Text>
+            ) : null
+          }
+        >
+          <Text style={{ ...type.footnote, color: ink.secondaryLabel, fontWeight: "600" }}>
+            {label}
+          </Text>
+        </TitleLine>
+        {children}
+        {hint ? <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>{hint}</Text> : null}
+        {error ? (
+          <Text
+            selectable
+            accessibilityRole="alert"
+            style={{ ...type.footnote, color: ink.destructive }}
+          >
+            {error}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** The text input of a `FieldRow`: no box of its own, the row is its frame. */
+export function FieldInput({ style, ...props }: TextInputProps & { ref?: Ref<InkTextInputRef> }) {
+  const ink = useInk();
+  return (
+    <InkTextInput
+      {...props}
+      style={[
+        {
+          color: ink.label,
+          fontSize: type.body.fontSize,
+          minHeight: props.multiline ? MIN_TARGET * 2 : MIN_TARGET - space.md,
+          padding: 0,
+          textAlignVertical: props.multiline ? "top" : "center",
+        },
+        style,
+      ]}
+    />
+  );
 }
 
 export function StatusPill({

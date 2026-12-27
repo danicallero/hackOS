@@ -264,3 +264,82 @@ it("overlapping faces are AvatarStack (H55)", () => {
     "components/avatar-stack.tsx": 1,
   });
 });
+
+type JsxTag = ts.JsxOpeningElement | ts.JsxSelfClosingElement;
+
+function countTags(matches: (node: JsxTag) => boolean) {
+  return (tree: ts.SourceFile) => {
+    let total = 0;
+    const visit = (node: ts.Node) => {
+      if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && matches(node)) {
+        total += 1;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(tree);
+    return total;
+  };
+}
+
+const tagged = (name: string) => (node: JsxTag) => node.tagName.getText() === name;
+
+it("a settings row with a switch is ToggleRow (H55)", () => {
+  expect(countIn(["app", "components"], countTags(tagged("AppSwitch")))).toEqual({
+    "components/native-ui.tsx": 1,
+    // A row dragged into order, a reminder under its day and the switch on the share card's glass.
+    "components/live-activity-kinds-screen.tsx": 1,
+    "components/networking-profile-screen.tsx": 1,
+    "components/reminders-view.tsx": 1,
+  });
+});
+
+it("a row that picks from a menu is MenuRow (H55)", () => {
+  const picker = countTags(
+    (node) =>
+      node.tagName.getText() === "SymbolView" &&
+      /name="chevron\.up\.chevron\.down"/.test(node.getText()),
+  );
+  expect(countIn(["app", "components"], picker)).toEqual({
+    "components/native-ui.tsx": 1,
+    // The kind of a link, a glyph beside its address.
+    "components/social-links-editor.tsx": 1,
+  });
+});
+
+it("a field keeps its name once filled: FieldRow (H55)", () => {
+  expect(countIn(["app", "components"], countTags(tagged("InkTextInput")))).toEqual({
+    // FieldInput.
+    "components/native-ui.tsx": 1,
+    "components/search-field.tsx": 1,
+    // The title of a page while it is written.
+    "components/title-input.tsx": 1,
+    // Named by the heading of their dialog or editor.
+    "components/alert-host.tsx": 1,
+    "components/diary-note-editor.tsx": 1,
+    "components/scanner-code-card.tsx": 1,
+    "components/schedule-form-parts.tsx": 1,
+    // A value written on its own profile row, and a link beside its kind.
+    "components/profile-parts.tsx": 1,
+    "components/social-links-editor.tsx": 1,
+    // The boxes of a typed code.
+    "components/delete-account-screen.tsx": 1,
+  });
+});
+
+function unnamedFieldInputs(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node, named: boolean) => {
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText() === "FieldInput" && !named) {
+      total += 1;
+    }
+    const inRow =
+      named || (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "FieldRow");
+    ts.forEachChild(node, (child) => visit(child, inRow));
+  };
+  visit(tree, false);
+  return total;
+}
+
+it("every FieldInput is inside a FieldRow (H55)", () => {
+  expect(countIn(["app", "components"], unnamedFieldInputs)).toEqual({});
+});

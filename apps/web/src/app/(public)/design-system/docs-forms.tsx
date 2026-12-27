@@ -209,6 +209,12 @@ export const INPUT_DOC: ComponentDoc = {
       do: { text: "dsRuleInputTitleDo", demo: <TitleGuideline /> },
       dont: { text: "dsRuleInputTitleDont", demo: <TitleGuideline bare /> },
     },
+    {
+      rule: "dsRuleAppFields",
+      why: "dsRuleAppFieldsWhy",
+      do: { text: "dsRuleAppFieldsDo" },
+      dont: { text: "dsRuleAppFieldsDont" },
+    },
   ],
 };
 

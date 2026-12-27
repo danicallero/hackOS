@@ -22,6 +22,7 @@ import {
   ActionButton,
   EmptyState,
   InfoRow,
+  ROW_SYMBOL_INSET,
   Section,
   Separator,
   StatusPill,
@@ -35,7 +36,7 @@ import { ScreenState } from "@/components/screen-state";
 import { SearchField } from "@/components/search-field";
 import { ModalSheet } from "@/components/sheet-scaffold";
 import { SwipeActionRow } from "@/components/swipe-action-row";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
@@ -848,30 +849,6 @@ function QueueTabBar({
   );
 }
 
-function QueueFactRow({
-  symbol,
-  label,
-  value,
-}: {
-  symbol: SymbolViewProps["name"];
-  label: string;
-  value: string | number;
-}) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <SymbolView name={symbol} tintColor={colors.tertiaryLabel} size={16} accessible={false} />
-      <TitleLine
-        style={{ flex: 1 }}
-        trailing={
-          <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
-        }
-      >
-        <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>{label}</Text>
-      </TitleLine>
-    </View>
-  );
-}
-
 function QueueDetailView({
   queue,
   history,
@@ -914,50 +891,37 @@ function QueueDetailView({
         {queue.room_name ? (
           <>
             <Separator inset={16} />
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              <SymbolView
-                name="door.left.hand.closed"
-                tintColor={colors.tertiaryLabel}
-                size={16}
-                accessible={false}
-              />
-              <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
-                {resolveMirroredText(queue.room_name, queue.room_name_i18n, language)}
-              </Text>
-            </View>
+            <InfoRow
+              symbol="door.left.hand.closed"
+              label={resolveMirroredText(queue.room_name, queue.room_name_i18n, language)}
+            />
           </>
         ) : null}
 
-        {queue.position != null || wait || queue.call_count > 0 ? (
+        {queue.position != null ? (
           <>
-            <Separator inset={16} />
-            <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
-              {queue.position != null ? (
-                <QueueFactRow
-                  symbol="number.circle"
-                  label={t("queuePositionLabel")}
-                  value={queue.position}
-                />
-              ) : null}
-              {wait ? (
-                <QueueFactRow symbol="hourglass" label={t("queueWaitLabel")} value={wait} />
-              ) : null}
-              {queue.call_count > 0 ? (
-                <QueueFactRow
-                  symbol="bell.badge"
-                  label={t("teamDetailCallCount")}
-                  value={queue.call_count}
-                />
-              ) : null}
-            </View>
+            <Separator inset={ROW_SYMBOL_INSET} />
+            <InfoRow
+              symbol="number.circle"
+              label={t("queuePositionLabel")}
+              value={String(queue.position)}
+            />
+          </>
+        ) : null}
+        {wait ? (
+          <>
+            <Separator inset={ROW_SYMBOL_INSET} />
+            <InfoRow symbol="hourglass" label={t("queueWaitLabel")} value={wait} />
+          </>
+        ) : null}
+        {queue.call_count > 0 ? (
+          <>
+            <Separator inset={ROW_SYMBOL_INSET} />
+            <InfoRow
+              symbol="bell.badge"
+              label={t("teamDetailCallCount")}
+              value={String(queue.call_count)}
+            />
           </>
         ) : null}
 

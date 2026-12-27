@@ -6,10 +6,9 @@ import {
   type TranslationDrafts,
 } from "@hackos/shared/translation";
 import { useCallback, useState } from "react";
-import { type ColorValue, StyleSheet, Text, type TextStyle, View } from "react-native";
+import { type ColorValue, Text, type TextStyle, View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { InkTextInput } from "@/components/ink-text-input";
-import { Section, Separator } from "@/components/native-ui";
+import { FieldInput, FieldRow, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
@@ -25,7 +24,7 @@ import {
 } from "@/lib/translations";
 import { useLatestCallback } from "@/lib/use-latest-callback";
 import { useRead } from "@/lib/use-read";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { MIN_TARGET, space, type } from "@/theme";
 
 const LANGUAGE_LABELS: Record<Language, MessageKey> = {
   es: "spanishTag",
@@ -144,48 +143,22 @@ function TargetRow({
   return (
     <>
       <Separator inset={0} />
-      <View
-        style={{
-          gap: space.sm,
-          paddingBottom: space.xs,
-          paddingHorizontal: space.lg,
-          paddingTop: space.lg,
-        }}
+      <FieldRow
+        label={t(LANGUAGE_LABELS[item.target])}
+        note={
+          item.isApproved && !isPending(item)
+            ? t("translationApproved")
+            : item.isOutdated
+              ? t("translationOutdated")
+              : undefined
+        }
       >
-        <View
-          style={{
-            columnGap: space.sm,
-            flexDirection: "row",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-          }}
-        >
-          <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-            {t(LANGUAGE_LABELS[item.target])}
-          </Text>
-          {item.isApproved && !isPending(item) ? (
-            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
-          ) : item.isOutdated ? (
-            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationOutdated")}</Text>
-          ) : null}
-        </View>
-        <InkTextInput
+        <FieldInput
           accessibilityLabel={name}
           editable={!disabled}
           multiline
           onChangeText={onWrite}
           scrollEnabled={false}
-          style={{
-            ...type.body,
-            backgroundColor: ink.scheme ? ink.glass : colors.background,
-            borderColor: ink.separator,
-            borderCurve: "continuous",
-            borderRadius: radius.control,
-            borderWidth: StyleSheet.hairlineWidth,
-            color: ink.label,
-            paddingHorizontal: space.md,
-            paddingVertical: space.md,
-          }}
           value={item.draft}
         />
         {isReplaced ? (
@@ -231,7 +204,7 @@ function TargetRow({
             />
           ) : null}
         </View>
-      </View>
+      </FieldRow>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useRef, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";
@@ -8,7 +8,7 @@ import { ExpandableText } from "@/components/expandable-text";
 import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions, type HeaderButton } from "@/components/header-actions";
-import { AndroidHeaderButton } from "@/components/native-ui";
+import { AndroidHeaderButton, InfoRow } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
 import { PageTitle } from "@/components/page-title";
 import { ProfileRow } from "@/components/profile-rows";
@@ -27,7 +27,6 @@ import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { HelpRequestPage, useRequestPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
 
@@ -288,11 +287,12 @@ export function HelpRequestScreen() {
 
           <DetailSection>
             {facts.map((fact) => (
-              <FactRow
+              <InfoRow
+                flush
                 key={fact.label}
                 label={fact.label}
                 value={fact.value}
-                numeric={fact.numeric}
+                valueStyle={fact.numeric ? NUMERIC_FACT : FACT}
               />
             ))}
           </DetailSection>
@@ -335,7 +335,9 @@ export function HelpRequestScreen() {
           {timeline.length > 0 ? (
             <DetailSection title={t("helpTimeline")}>
               {timeline.map((event) => (
-                <FactRow
+                <InfoRow
+                  flush
+                  valueStyle={FACT}
                   key={event.label}
                   label={event.label}
                   value={shortMoment(event.at, language)}
@@ -411,6 +413,9 @@ export function HelpRequestScreen() {
   );
 }
 
+const FACT = { color: colors.label, fontWeight: "600" } as const;
+const NUMERIC_FACT = { ...FACT, fontVariant: ["tabular-nums"] as ["tabular-nums"] };
+
 function RequestSkeleton() {
   return (
     <SkeletonGroup>
@@ -435,51 +440,6 @@ function DetailSection({ title, children }: { title?: string; children: ReactNod
       <View style={{ borderTopColor: colors.separator, borderTopWidth: StyleSheet.hairlineWidth }}>
         <RowList>{children}</RowList>
       </View>
-    </View>
-  );
-}
-
-function FactRow({
-  label,
-  value,
-  numeric = false,
-}: {
-  label: string;
-  value: string;
-  numeric?: boolean;
-}) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const stacked = accessibilityText || value.length > 32;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-      style={{
-        alignItems: stacked ? "stretch" : "center",
-        flexDirection: stacked ? "column" : "row",
-        gap: stacked ? space.hair : space.md,
-        justifyContent: "space-between",
-        minHeight: 50,
-        paddingVertical: space.row,
-      }}
-    >
-      <Text style={[noTextShadow, type.subhead, { color: colors.label }]}>{label}</Text>
-      <Text
-        selectable
-        style={[
-          noTextShadow,
-          type.subhead,
-          {
-            color: colors.label,
-            flexShrink: 1,
-            fontVariant: numeric ? ["tabular-nums"] : undefined,
-            fontWeight: "600",
-            textAlign: stacked ? "left" : "right",
-          },
-        ]}
-      >
-        {value}
-      </Text>
     </View>
   );
 }

@@ -23,6 +23,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | --- | --- |
 | Text | `AppText` (`app-text`) |
 | Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon`, `SectionFooter` for the note under a list without a card (`native-ui`) |
+| A text field | `FieldRow` with `FieldInput` (`native-ui`): the name stays above the value. Only a title being written (`TitleInput`), a search (`SearchField`), a dialog or editor its heading names, and a value on its profile row go without |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | The title of a page | `PageTitle`, `usePageTitle`, `PageBarTitle` (`page-title`); `TitledPage` (`titled-page`) for its frame, `useReadingColumn` for a tab's column |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
@@ -187,7 +188,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `StyleSheet.hairlineWidth`, never `0.5`, which is not a whole pixel on a 3x screen. A row
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
-  group whose other rows have none.
+  group whose other rows have none. A row in a form or a list of facts takes a bare `symbol`
+  (separators at `ROW_SYMBOL_INSET`), a logo or brand mark goes in `leading`, `destructive`
+  drops the chevron, and `flush` sets an `InfoRow` on a content page's margins.
 - **One text button (H55).** `ActionButton` is a capsule 50 pt high, or 44 with `size="compact"` in a
   row or a bar. The variant says how much it matters: one `filled` per page for the main action,
   `quiet` (a translucent fill) for what sits beside it, `plain` (text only) inside a card or under
@@ -221,10 +224,15 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the short list in `biome.json`.
 - **One set of rows (H55).** `InfoRow` shows a label and its value; with `onPress` it is the control
   itself, named by both, with a chevron, or with `external` a link that leaves the app, or with
-  `expanded` a row that opens what is under it. `MenuRow` picks one value from a menu. `CheckRow`
+  `expanded` a row that opens what is under it. With `onPress` its value is a one-line preview
+  beside the label; without it the value wraps. `MenuRow` picks one value from a menu. `CheckRow`
   (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
   question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
   a control by hand, or when two components share a name without being one component's platforms.
+  It also lists where a switch, a menu row's chevrons and a bare `InkTextInput` may be drawn.
+- **A field keeps its name (H55).** `FieldRow` puts it above the value, so it is still there once
+  the field is filled; `FieldInput` is its text input, with no box of its own. A placeholder only
+  says what to type.
 - **One search (H55, R025).** On a page the search is the native header's, from
   `headerSearchOptions` (or `useHeaderSearch`): a round button that opens the field, as in Schedule.
   A sheet uses `sheetSearchOptions`: a field always in view that keeps the title, Close and confirm.

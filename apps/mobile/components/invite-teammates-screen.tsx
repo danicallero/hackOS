@@ -5,9 +5,8 @@ import { EntityChoices } from "@/components/entity-choices";
 import { IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
-import { InkTextInput } from "@/components/ink-text-input";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
-import { Section, Separator } from "@/components/native-ui";
+import { FieldInput, FieldRow, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_PHOTO } from "@/components/profile-rows";
@@ -21,7 +20,7 @@ import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/projects";
 import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
-import { type } from "@/theme/tokens";
+import { space, type } from "@/theme/tokens";
 
 const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
@@ -190,48 +189,33 @@ export function InviteTeammatesScreen() {
             />
           </View>
         ) : null}
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: 8,
-            minHeight: 56,
-            paddingHorizontal: 20,
-          }}
-        >
-          <Text
-            style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}
-          >{`${t("add")}:`}</Text>
-          <InkTextInput
-            accessibilityLabel={t("projectEmail")}
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            editable={!busy}
-            keyboardType="email-address"
-            onChangeText={setDraft}
-            onSubmitEditing={add}
-            placeholder="name@example.com"
-            returnKeyType="next"
-            style={{
-              color: colors.label,
-              flex: 1,
-              fontSize: type.body.fontSize,
-              minHeight: 44,
-              padding: 0,
-            }}
-            textContentType="emailAddress"
-            value={draft}
-          />
-          <IconButton
-            icon="plus.circle.fill"
-            iconSize={26}
-            tintColor={colors.interactiveText}
-            accessibilityLabel={t("add")}
-            disabled={!draftValid || busy}
-            onPress={add}
-          />
-        </View>
+        <FieldRow label={t("projectEmail")}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+            <FieldInput
+              accessibilityLabel={t("projectEmail")}
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              editable={!busy}
+              keyboardType="email-address"
+              onChangeText={setDraft}
+              onSubmitEditing={add}
+              placeholder="name@example.com"
+              returnKeyType="next"
+              style={{ flex: 1 }}
+              textContentType="emailAddress"
+              value={draft}
+            />
+            <IconButton
+              icon="plus.circle.fill"
+              iconSize={26}
+              tintColor={colors.interactiveText}
+              accessibilityLabel={t("add")}
+              disabled={!draftValid || busy}
+              onPress={add}
+            />
+          </View>
+        </FieldRow>
         <Separator inset={0} />
         {busy ? <RequestFeedback loading compact /> : null}
         {contactsLoading && contacts.length === 0 ? <RequestFeedback loading compact /> : null}

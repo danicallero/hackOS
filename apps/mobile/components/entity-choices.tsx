@@ -3,16 +3,15 @@ import { useWindowDimensions, View } from "react-native";
 import { CheckRow } from "@/components/check-row";
 import { Logo } from "@/components/company-logo";
 import { useInk } from "@/components/form-ink";
-import { Section, Separator } from "@/components/native-ui";
+import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
-import { NavRow } from "@/components/project-ui";
 import { NO_EXTENT, SearchLead } from "@/components/searchable-picker";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { haptic } from "@/lib/haptics";
 import { byRelevance } from "@/lib/search-rank";
-import { space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 export interface PickerEntity {
   key: string;
@@ -228,11 +227,12 @@ export function EntityChoices({
               {last && add ? (
                 <>
                   {section.rows.length || loading ? <Separator /> : null}
-                  <NavRow
-                    icon="plus.circle"
+                  <InfoRow
+                    symbol="plus.circle"
+                    iconColor={colors.accent}
                     chevron={false}
-                    title={add.title}
-                    lines={add.detail ? [add.detail] : undefined}
+                    label={add.title}
+                    detail={add.detail}
                     onPress={add.onPress}
                   />
                 </>

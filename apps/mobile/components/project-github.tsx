@@ -1,8 +1,8 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useState } from "react";
-import { ActionButton, Separator } from "@/components/native-ui";
-import { NavRow, OpenSection } from "@/components/project-ui";
+import { ActionButton, InfoRow, Separator } from "@/components/native-ui";
+import { OpenSection } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
@@ -21,10 +21,9 @@ const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repl
 export function ProjectRepoRow({ url }: { url: string }) {
   return (
     <OpenSection title="GitHub">
-      <NavRow
-        icon="link"
+      <InfoRow
         leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
-        title={displayUrl(url)}
+        label={displayUrl(url)}
         onPress={() => openUrl(url)}
       />
     </OpenSection>
@@ -85,10 +84,9 @@ export function ProjectGithubLink({
     <OpenSection title="GitHub">
       {link ? (
         <>
-          <NavRow
-            icon="link"
+          <InfoRow
             leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
-            title={link.fullName}
+            label={link.fullName}
             onPress={() => openUrl(`https://github.com/${link.fullName}`)}
           />
           {locked ? null : (
@@ -108,13 +106,14 @@ export function ProjectGithubLink({
         <>
           {repoUrl ? (
             <>
-              <NavRow icon="link" title={displayUrl(repoUrl)} onPress={() => openUrl(repoUrl)} />
+              <InfoRow symbol="link" label={displayUrl(repoUrl)} onPress={() => openUrl(repoUrl)} />
               <Separator />
             </>
           ) : null}
-          <NavRow
-            icon="plus.circle.fill"
-            title={t("githubLinkRepo")}
+          <InfoRow
+            symbol="plus.circle.fill"
+            iconColor={colors.accent}
+            label={t("githubLinkRepo")}
             onPress={() =>
               router.push({ pathname: "/projects/github", params: { id: String(projectId) } })
             }

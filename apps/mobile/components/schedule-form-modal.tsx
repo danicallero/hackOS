@@ -12,15 +12,7 @@ import {
   writtenLanguages,
 } from "@hackos/shared/schedule-form";
 import { filledLanguages, missingLanguages } from "@hackos/shared/translation";
-import {
-  type ComponentProps,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { CheckRow } from "@/components/check-row";
@@ -30,8 +22,18 @@ import { EntityPicker, type PickerEntity, personEntity } from "@/components/enti
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
-import { InkTextInput } from "@/components/ink-text-input";
-import { ActionButton, Section, Separator } from "@/components/native-ui";
+import {
+  ActionButton,
+  FieldInput,
+  FieldRow,
+  InfoRow,
+  ROW_SYMBOL_INSET,
+  ROW_SYMBOL_SIZE,
+  Section,
+  Separator,
+  ToggleRow,
+} from "@/components/native-ui";
+import { PickRow } from "@/components/pick-row";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
@@ -40,10 +42,7 @@ import {
   EditorScreen,
   LanguageMenu,
   ListScreen,
-  MenuOptionRow,
-  OptionRow,
   OptionSheet,
-  SwitchRow,
 } from "@/components/schedule-form-parts";
 import {
   CompaniesField,
@@ -52,7 +51,6 @@ import {
   SpeakersField,
   useCompanies,
 } from "@/components/schedule-links-fields";
-import { SymbolView } from "@/components/symbol";
 import { TitleInput } from "@/components/title-input";
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
 import { alert } from "@/lib/alert";
@@ -93,9 +91,8 @@ const CONTENT_FIELD_LABELS = {
 } as const;
 type ContentField = keyof typeof CONTENT_FIELD_LABELS;
 
-const ICON_COLUMN = 20;
 const TITLE_LINE = 64;
-const TIMELINE_RAIL = ICON_COLUMN + space.md;
+const TIMELINE_RAIL = ROW_SYMBOL_SIZE + space.md;
 
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
   const ink = useInk();
@@ -143,7 +140,7 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
         height: 56,
         left: space.lg,
         position: "absolute",
-        width: ICON_COLUMN,
+        width: ROW_SYMBOL_SIZE,
       }}
     >
       {kind === "start" ? (
@@ -222,41 +219,6 @@ function DateRow({
     <View>
       {row}
       <TimelineMarker kind={marker} />
-    </View>
-  );
-}
-
-const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
-
-function IconField({
-  icon,
-  top = false,
-  children,
-}: {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  top?: boolean;
-  children: ReactNode;
-}) {
-  const ink = useInk();
-  return (
-    <View
-      accessible={false}
-      style={{
-        alignItems: top ? "flex-start" : "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 50,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      <View
-        style={{ alignItems: "center", height: 44, justifyContent: "center", width: ICON_COLUMN }}
-      >
-        <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
-      </View>
-      <View style={{ alignItems: top ? "flex-start" : "center", flex: 1, flexDirection: "row" }}>
-        {children}
-      </View>
     </View>
   );
 }
@@ -688,43 +650,29 @@ export function ScheduleFormModal({
         >
           <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
           <Section>
-            <IconField icon="person.crop.circle.badge.questionmark">
-              <InkTextInput
+            <FieldRow
+              symbol="person.crop.circle.badge.questionmark"
+              label={t("scheduleContactNoteLabel")}
+            >
+              <FieldInput
                 accessibilityLabel={t("scheduleContactNoteLabel")}
                 onChangeText={(contactNote) =>
                   setValues((current) => ({ ...current, contactNote: contactNote || null }))
                 }
-                placeholder={t("scheduleContactNoteLabel")}
-                style={{
-                  color: BACKDROP_INK.label,
-                  flex: 1,
-                  fontSize: type.body.fontSize,
-                  minHeight: 44,
-                }}
                 value={values.contactNote ?? ""}
               />
-            </IconField>
-            <Separator inset={space.lg + FIELD_ICON_SLOT} />
-            <IconField icon="note.text" top>
-              <InkTextInput
+            </FieldRow>
+            <Separator inset={ROW_SYMBOL_INSET} />
+            <FieldRow symbol="note.text" label={t("scheduleNotesLabel")}>
+              <FieldInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
                 onChangeText={(notes) =>
                   setValues((current) => ({ ...current, notes: notes || null }))
                 }
-                placeholder={t("scheduleNotesLabel")}
-                style={{
-                  color: BACKDROP_INK.label,
-                  flex: 1,
-                  fontSize: type.body.fontSize,
-                  lineHeight: 22,
-                  minHeight: 80,
-                  paddingTop: space.md,
-                  textAlignVertical: "top",
-                }}
                 value={values.notes ?? ""}
               />
-            </IconField>
+            </FieldRow>
           </Section>
         </ListScreen>
       ) : null}
@@ -805,8 +753,8 @@ export function ScheduleFormModal({
             ]}
           </ChoiceGroup>
           <Section>
-            <SwitchRow
-              icon="bell.badge"
+            <ToggleRow
+              symbol="bell.badge"
               label={t("scheduleLiveActivityLabel")}
               onChange={(liveActivityAudience) =>
                 setValues((current) => ({ ...current, liveActivityAudience }))
@@ -824,17 +772,17 @@ export function ScheduleFormModal({
           onClose={() => setSheet(null)}
         >
           <Section>
-            <SwitchRow
+            <ToggleRow
               disabled={isMealActivityKind(values.type)}
-              icon="wave.3.right"
+              symbol="wave.3.right"
               label={t("scheduleRequiresScanLabel")}
               onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
               value={isMealActivityKind(values.type) || values.requiresScan}
             />
           </Section>
           <Section>
-            <SwitchRow
-              icon="person.crop.circle.badge.checkmark"
+            <ToggleRow
+              symbol="person.crop.circle.badge.checkmark"
               label={t("scheduleRsvpAsk")}
               onChange={(enabled) => {
                 setRsvpEnabled(enabled);
@@ -923,44 +871,41 @@ export function ScheduleFormModal({
         </Section>
 
         <Section>
-          <IconField icon="location">
-            <InkTextInput
-              accessibilityLabel={t("scheduleLocationLabel")}
-              maxLength={300}
-              multiline
-              scrollEnabled={false}
-              submitBehavior="blurAndSubmit"
-              onChangeText={setLocation}
-              placeholder={t("scheduleLocationLabel")}
-              style={{
-                color: BACKDROP_INK.label,
-                flex: 1,
-                fontSize: type.body.fontSize,
-                paddingVertical: space.md,
-              }}
-              value={locationValue}
-            />
-            {languageMenu(locationText)}
-          </IconField>
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="note.text"
+          <FieldRow symbol="location" label={t("scheduleLocationLabel")}>
+            <View style={{ alignItems: "center", flexDirection: "row" }}>
+              <FieldInput
+                accessibilityLabel={t("scheduleLocationLabel")}
+                maxLength={300}
+                multiline
+                scrollEnabled={false}
+                submitBehavior="blurAndSubmit"
+                onChangeText={setLocation}
+                style={{ flex: 1 }}
+                value={locationValue}
+              />
+              {languageMenu(locationText)}
+            </View>
+          </FieldRow>
+          <Separator inset={ROW_SYMBOL_INSET} />
+          <InfoRow
+            symbol="note.text"
             label={t("scheduleDescriptionLabel")}
-            muted={!descriptionValue}
             onPress={() => setDescriptionOpen(true)}
             value={plainPreview(descriptionValue)}
           />
         </Section>
 
         <Section title={t("scheduleOptionsHeading")}>
-          <MenuOptionRow
-            actions={ACTIVITY_KINDS.map((kind) => ({
+          <PickRow
+            symbol="sparkles"
+            label={t("scheduleTypeLabel")}
+            value={scheduleTypeLabel(values.type, t)}
+            saving={false}
+            options={ACTIVITY_KINDS.map((kind) => ({
               id: kind,
               title: scheduleTypeLabel(kind, t),
-              state: values.type === kind ? ("on" as const) : ("off" as const),
+              selected: values.type === kind,
             }))}
-            icon="sparkles"
-            label={t("scheduleTypeLabel")}
             onSelect={(id) =>
               setValues((current) => {
                 const type = id as ActivityKind;
@@ -971,25 +916,24 @@ export function ScheduleFormModal({
                 };
               })
             }
-            value={scheduleTypeLabel(values.type, t)}
           />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="person.2"
+          <Separator inset={ROW_SYMBOL_INSET} />
+          <InfoRow
+            symbol="person.2"
             label={t("scheduleFilterAudience")}
             onPress={() => setSheet("audience")}
             value={roleNames(audienceIds) || t("scheduleAudienceEveryone")}
           />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="globe"
+          <Separator inset={ROW_SYMBOL_INSET} />
+          <InfoRow
+            symbol="globe"
             label={t("schedulePublishingLabel")}
             onPress={() => setSheet("publishing")}
             value={publishingLabel}
           />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="person.crop.circle.badge.checkmark"
+          <Separator inset={ROW_SYMBOL_INSET} />
+          <InfoRow
+            symbol="person.crop.circle.badge.checkmark"
             label={t("scheduleAttendanceLabel")}
             onPress={() => setSheet("attendance")}
             value={[
@@ -999,9 +943,9 @@ export function ScheduleFormModal({
               .filter(Boolean)
               .join(", ")}
           />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="mic"
+          <Separator inset={ROW_SYMBOL_INSET} />
+          <InfoRow
+            symbol="mic"
             label={peopleLabel}
             onPress={() => setSheet("people")}
             value={firstAndMore([
@@ -1010,9 +954,9 @@ export function ScheduleFormModal({
               ...chosenCompanies(companies.options, enterpriseIds).map((company) => company.name),
             ])}
           />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="person.badge.key.fill"
+          <Separator inset={ROW_SYMBOL_INSET} />
+          <InfoRow
+            symbol="person.badge.key.fill"
             label={t("scheduleStaffInformation")}
             onPress={() => setSheet("staff")}
             value={

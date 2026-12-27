@@ -1562,6 +1562,12 @@ export const FORM_ROWS_DOC: ComponentDoc = {
         demo: <RowHintGuideline hint="designSystemSampleSwitchEcho" />,
       },
     },
+    {
+      rule: "dsRuleAppRows",
+      why: "dsRuleAppRowsWhy",
+      do: { text: "dsRuleAppRowsDo" },
+      dont: { text: "dsRuleAppRowsDont" },
+    },
   ],
   related: [
     "input",

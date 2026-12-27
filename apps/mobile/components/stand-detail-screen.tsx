@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Platform, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { Logo } from "@/components/company-logo";
-import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
+import { ActionButton, EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { PERSON_PHOTO } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -158,27 +158,14 @@ export function StandDetailScreen() {
       ) : (
         <>
           <Section footer={stand.scannable ? undefined : t("standsNotScannableNotice")}>
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 64,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              <Logo profile={stand} size={PERSON_PHOTO} />
-              <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                {t("standsScannable")}
-              </Text>
-              <AppSwitch
-                accessibilityLabel={t("standsScannableFor", { name: stand.name })}
-                disabled={scanBusy}
-                onValueChange={(value) => void setScannable(value)}
-                value={stand.scannable}
-              />
-            </View>
+            <ToggleRow
+              leading={<Logo profile={stand} size={PERSON_PHOTO} />}
+              label={t("standsScannable")}
+              accessibilityLabel={t("standsScannableFor", { name: stand.name })}
+              busy={scanBusy}
+              onChange={(value) => void setScannable(value)}
+              value={stand.scannable}
+            />
           </Section>
 
           <View style={{ gap: 12 }}>

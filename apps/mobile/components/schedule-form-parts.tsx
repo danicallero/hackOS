@@ -13,7 +13,6 @@ import {
 } from "@hackos/shared/markdown-edit";
 import {
   Children,
-  type ComponentProps,
   isValidElement,
   type ReactNode,
   useEffect,
@@ -21,9 +20,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { ScrollView, Text, type TextStyle, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, type TextStyle, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { type MenuAction, MenuView } from "@/components/app-menu";
+import { MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
 import { BACKDROP_INK, HeaderBackdropContext, InkContext, useInk } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
@@ -34,205 +33,20 @@ import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { AppSwitch, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { NoticeSurface } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { zIndex } from "@/theme/tokens";
-
-type SymbolName = ComponentProps<typeof SymbolView>["name"];
 
 export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 
 export const languageCode = (language: Language) => language.toUpperCase();
-
-export function OptionRow({
-  icon,
-  label,
-  value,
-  muted = false,
-  onPress,
-}: {
-  icon: SymbolName;
-  label: string;
-  value?: string;
-  muted?: boolean;
-  onPress?: () => void;
-}) {
-  const ink = useInk();
-  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const content = (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 52,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
-      <View
-        style={
-          stacked
-            ? { flex: 1, gap: space.hair, paddingVertical: space.row }
-            : { alignItems: "center", flex: 1, flexDirection: "row", gap: space.md }
-        }
-      >
-        <Text
-          numberOfLines={stacked ? undefined : 1}
-          style={{
-            color: muted ? ink.placeholder : ink.label,
-            flexGrow: stacked ? undefined : 1,
-            fontSize: type.body.fontSize,
-          }}
-        >
-          {label}
-        </Text>
-        {value ? (
-          <Text
-            numberOfLines={stacked ? undefined : 1}
-            style={[
-              { color: ink.secondaryLabel, fontSize: type.body.fontSize },
-              stacked ? null : { flexShrink: 1, maxWidth: "67%", textAlign: "right" },
-            ]}
-          >
-            {value}
-          </Text>
-        ) : null}
-      </View>
-      <SymbolView
-        accessible={false}
-        name="chevron.right"
-        size={13}
-        tintColor={ink.tertiaryLabel}
-        weight="semibold"
-      />
-    </View>
-  );
-  if (!onPress) return content;
-  return (
-    <PressableFeedback
-      accessibilityLabel={value ? `${label}, ${value}` : label}
-      accessibilityRole="button"
-      feedback="opacity"
-      onPress={onPress}
-    >
-      {content}
-    </PressableFeedback>
-  );
-}
-
-/** Only the value is the trigger, so UIKit anchors the menu to the trailing edge. */
-export function MenuOptionRow({
-  icon,
-  label,
-  value,
-  actions,
-  onSelect,
-}: {
-  icon: SymbolName;
-  label: string;
-  value: string;
-  actions: MenuAction[];
-  onSelect: (id: string) => void;
-}) {
-  const ink = useInk();
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 52,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
-      <TitleLine
-        gap={space.md}
-        style={{ flex: 1 }}
-        trailing={
-          <MenuView
-            accessibilityLabel={`${label}, ${value}`}
-            actions={actions}
-            onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
-          >
-            <View
-              accessibilityLabel={label}
-              accessibilityRole="button"
-              accessibilityValue={{ text: value }}
-              accessible
-              style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
-            >
-              <Text style={{ color: ink.secondaryLabel, fontSize: type.callout.fontSize }}>
-                {value}
-              </Text>
-              <SymbolView
-                accessible={false}
-                name="chevron.up.chevron.down"
-                size={14}
-                tintColor={ink.secondaryLabel}
-              />
-            </View>
-          </MenuView>
-        }
-      >
-        <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{label}</Text>
-      </TitleLine>
-    </View>
-  );
-}
-
-export function SwitchRow({
-  icon,
-  label,
-  value,
-  disabled = false,
-  onChange,
-}: {
-  icon: SymbolName;
-  label: string;
-  value: boolean;
-  disabled?: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const ink = useInk();
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 52,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
-      <Text
-        style={{
-          color: disabled ? ink.tertiaryLabel : ink.label,
-          flex: 1,
-          fontSize: type.body.fontSize,
-        }}
-      >
-        {label}
-      </Text>
-      <AppSwitch
-        accessibilityLabel={label}
-        disabled={disabled}
-        onValueChange={onChange}
-        value={value}
-      />
-    </View>
-  );
-}
 
 export function ChoiceRows({ children, follows }: { children: ReactNode; follows?: boolean }) {
   return Children.toArray(children).map((child, position) => (

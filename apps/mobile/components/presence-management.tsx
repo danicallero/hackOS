@@ -6,10 +6,11 @@ import { Text, useColorScheme, useWindowDimensions, View, type ViewStyle } from 
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
-import { InkTextInput } from "@/components/ink-text-input";
 import {
   ActionButton,
   EmptyState,
+  FieldInput,
+  FieldRow,
   InfoRow,
   Section,
   Separator,
@@ -17,7 +18,6 @@ import {
 } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PickerSheet } from "@/components/picker-sheet";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SwipeActionRow } from "@/components/swipe-action-row";
@@ -724,7 +724,6 @@ function ActivityPicker({
   selectedId: number | null;
   onSelect: (activityId: number) => void;
 }) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
 
@@ -733,28 +732,11 @@ function ActivityPicker({
   const selected = activities.find((activity) => activity.id === selectedId);
   return (
     <>
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={t("presenceChooseActivity")}
+      <InfoRow
+        label={selected ? activityLabel(selected) : t("presenceChooseActivity")}
+        accessoryIcon="chevron.up.chevron.down"
         onPress={() => setOpen(true)}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 12,
-          minHeight: 50,
-          padding: 16,
-        }}
-      >
-        <Text
-          selectable
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{ ...type.callout, color: colors.label, flex: 1 }}
-        >
-          {selected ? activityLabel(selected) : t("presenceChooseActivity")}
-        </Text>
-        <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
-      </PressableFeedback>
+      />
 
       {open ? (
         <PickerSheet
@@ -902,23 +884,16 @@ function SignalEditor({
         </View>
       </Section>
 
-      <Section title={t("presenceNotes")}>
-        <InkTextInput
-          accessibilityLabel={t("presenceNotes")}
-          multiline
-          onChangeText={(notes) => onChange({ ...draft, notes })}
-          placeholder={t("presenceNotesPlaceholder")}
-          style={{
-            ...type.callout,
-            color: colors.label,
-
-            lineHeight: 22,
-            minHeight: 110,
-            padding: 16,
-            textAlignVertical: "top",
-          }}
-          value={draft.notes}
-        />
+      <Section>
+        <FieldRow label={t("presenceNotes")}>
+          <FieldInput
+            accessibilityLabel={t("presenceNotes")}
+            multiline
+            onChangeText={(notes) => onChange({ ...draft, notes })}
+            placeholder={t("presenceNotesPlaceholder")}
+            value={draft.notes}
+          />
+        </FieldRow>
       </Section>
     </TitledGlassSheet>
   );
