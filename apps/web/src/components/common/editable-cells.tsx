@@ -23,13 +23,13 @@ import {
 } from "@/components/ui/select";
 import { attachedTrigger } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
 import { useRefocusAfterSave } from "@/hooks/use-refocus-after-save";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -335,17 +335,18 @@ export function InlineTextCell({
         </ValueTrigger>
       );
     return (
-      <PlainButton
-        {...trigger}
-        {...(multiline ? undefined : titleWhenCut(value))}
-        className={cn(
-          CELL_TRIGGER,
-          multiline ? "whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
-          className,
-        )}
-      >
-        {value || <span className="text-muted-foreground">{placeholder}</span>}
-      </PlainButton>
+      <HoverHint text={multiline ? undefined : value} whenCut>
+        <PlainButton
+          {...trigger}
+          className={cn(
+            CELL_TRIGGER,
+            multiline ? "whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
+            className,
+          )}
+        >
+          {value || <span className="text-muted-foreground">{placeholder}</span>}
+        </PlainButton>
+      </HoverHint>
     );
   }
 

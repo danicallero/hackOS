@@ -5,6 +5,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { buttonVariants } from "@/components/ui/button"
+import { HoverHint } from "@/components/ui/tooltip"
 import { useLocale } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -14,11 +15,6 @@ export const overlayIconButtonClass = cn(
 )
 
 export const scrimClass = "fixed inset-0 z-overlay bg-scrim"
-
-export const fadingScrimClass = cn(
-  scrimClass,
-  "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
-)
 
 export function OverlayClose({
   slot,
@@ -31,15 +27,16 @@ export function OverlayClose({
 }) {
   const { t } = useLocale()
   return (
+    <HoverHint text={t("close")}>
     <DialogPrimitive.Close
       data-slot={slot}
       disabled={disabled}
       className={cn(overlayIconButtonClass, "absolute top-3 right-3 z-raised", className)}
-      title={t("close")}
+      aria-label={t("close")}
     >
       <XIcon aria-hidden="true" />
-      <span className="sr-only">{t("close")}</span>
     </DialogPrimitive.Close>
+    </HoverHint>
   )
 }
 

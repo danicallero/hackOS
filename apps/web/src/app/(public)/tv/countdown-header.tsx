@@ -53,7 +53,7 @@ function SegmentBar({ progress, label }: { progress: number; label: string }) {
       >
         <span
           key={current}
-          className="block size-full bg-(--brand-red) motion-safe:animate-[tv-hop_900ms_ease-out]"
+          className="block size-full bg-(--brand-red) motion-safe:animate-[tv-hop_var(--tv-motion-move)_var(--tv-ease-out)]"
         />
       </span>
     </div>

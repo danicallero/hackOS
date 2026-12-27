@@ -1,7 +1,7 @@
 "use client";
 
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +17,16 @@ export function StarButton({
   onToggle: () => void;
   iconClassName?: string;
 }) {
+  const [pressed, setPressed] = useState(false);
   return (
     <IconButton
       {...props}
       variant={variant}
       aria-pressed={starred}
-      onClick={onToggle}
+      onClick={() => {
+        setPressed(true);
+        onToggle();
+      }}
       className={className}
       // The filled star already says it.
       data-selected-look="none"
@@ -30,7 +34,11 @@ export function StarButton({
       <StarIcon
         aria-hidden="true"
         weight={starred ? "fill" : "regular"}
-        className={cn(iconClassName, starred && "text-warning")}
+        className={cn(
+          iconClassName,
+          starred && "text-warning",
+          starred && pressed && "animate-pop motion-reduce:animate-none",
+        )}
       />
     </IconButton>
   );

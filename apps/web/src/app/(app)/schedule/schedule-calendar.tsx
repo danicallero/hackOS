@@ -20,6 +20,7 @@ import { dayInstant } from "@/components/help-desk/schedule";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import { useEdgeFade } from "@/hooks/use-edge-fade";
 import { usePickUp } from "@/hooks/use-pick-up";
+import { useTravel } from "@/hooks/use-travel";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -144,6 +145,7 @@ export function ScheduleCalendar({
   const legend = useRef<HTMLUListElement>(null);
   useEdgeFade(legend);
   const saving = useRef(new Set<number>());
+  const justDropped = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const pointer = useRef<Point>({ clientX: 0, clientY: 0 });
   const hintId = useId();
@@ -256,6 +258,7 @@ export function ScheduleCalendar({
     saving.current.add(item.id);
     // Shown at its new time at once: waiting for the server would send it back and forth.
     onUpdate?.({ ...item, ...range });
+    if (dropped) justDropped.current = String(item.id);
     // A dropped activity is already where the person is looking.
     setRefocus({ id: item.id, preventScroll: dropped });
     try {
@@ -348,6 +351,8 @@ export function ScheduleCalendar({
       </span>
     );
   }
+  const places = items.map((item) => [item.id, item.startsAt, item.endsAt]);
+  useTravel(scroller, JSON.stringify(places), justDropped);
   const kinds = [...new Set(items.map((i) => toActivityKind(i.type) ?? DEFAULT_ACTIVITY_KIND))];
   return (
     <div ref={root} className="space-y-2">

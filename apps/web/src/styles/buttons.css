@@ -7,7 +7,7 @@
     position: relative;
     isolation: isolate;
     padding-inline: var(--row-inset);
-    transition: background-color var(--button-feedback-duration) var(--ease-out);
+    transition: background-color var(--button-feedback-duration) var(--ease-fade);
   }
 
   .row-target {
@@ -53,7 +53,7 @@
     cursor: pointer;
     transition-property: background-color, color;
     transition-duration: var(--button-feedback-duration);
-    transition-timing-function: var(--ease-out);
+    transition-timing-function: var(--ease-fade);
   }
 
   .button-interaction:focus-visible {
@@ -98,7 +98,7 @@
     cursor: pointer;
     transition-property: background-color, border-color, color, box-shadow, transform;
     transition-duration: var(--button-feedback-duration);
-    transition-timing-function: var(--ease-out);
+    transition-timing-function: var(--ease-fade);
   }
 
   .button-primary {

@@ -16,10 +16,10 @@ import { useRoomSwitch } from "@/components/queue/room-switch";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { LinkButton } from "@/components/ui/link-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { operatorRowsForRooms, queuedTeams, sortOperatorRows } from "./operator-console-model";
@@ -303,12 +303,12 @@ function RoomLane({
       <div>
         <div className="flex min-h-12 items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="truncate type-section-title" {...titleWhenCut(name)}>
-              {name}
-            </h3>
-            <p className="truncate type-meta" {...titleWhenCut(queueName)}>
-              {queueName}
-            </p>
+            <HoverHint text={name} whenCut>
+              <h3 className="truncate type-section-title">{name}</h3>
+            </HoverHint>
+            <HoverHint text={queueName} whenCut>
+              <p className="truncate type-meta">{queueName}</p>
+            </HoverHint>
           </div>
           <RoomSwitchButton room={room} {...switching} />
         </div>
@@ -377,12 +377,16 @@ function LaneRows({
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate type-label" {...titleWhenCut(name)}>
-                {numbered && (
-                  <span className="text-muted-foreground mr-2 tabular-nums">{entry.position}</span>
-                )}
-                {name}
-              </p>
+              <HoverHint text={name} whenCut>
+                <p className="min-w-0 truncate type-label">
+                  {numbered && (
+                    <span className="text-muted-foreground mr-2 tabular-nums">
+                      {entry.position}
+                    </span>
+                  )}
+                  {name}
+                </p>
+              </HoverHint>
               <div className="flex shrink-0 items-center gap-1">{render(entry)}</div>
             </div>
           </li>
