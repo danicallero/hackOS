@@ -28,6 +28,7 @@ import { LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SortableArea } from "@/components/common/sortable-area";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TranslateButton } from "@/components/common/translation-review";
@@ -198,7 +199,7 @@ export function QuestionsCard({
     sections: FormSection[];
     field_renames: { from: string; to: string }[];
     library_deletions: string[];
-  }) => Promise<unknown>;
+  }) => Promise<Pick<ApplicationForm, "template" | "sections">>;
   onSaved: () => Promise<unknown>;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -213,6 +214,7 @@ export function QuestionsCard({
   const [dragActive, setDragActive] = useState<{ id: string; type: "field" | "section" } | null>(
     null,
   );
+  const offerTranslations = useOfferTranslations();
   const [saving, setSaving] = useState(false);
   const [libraryDirty, setLibraryDirty] = useState(false);
   const [discardLibraryEdits, setDiscardLibraryEdits] = useState<(() => void) | null>(null);
@@ -551,12 +553,19 @@ export function QuestionsCard({
           ...(hasI18nText(s.description) ? { description: s.description } : {}),
         })),
       };
-      if (saveDefinition) await saveDefinition(definition);
-      else await api.patch<ApplicationForm>(`/api/applications/${form.id}`, definition);
+      const saved = saveDefinition
+        ? await saveDefinition(definition)
+        : await api.patch<ApplicationForm>(`/api/applications/${form.id}`, definition);
       await onSaved();
       setSaveState("saved");
       setLibraryDeletions([]);
       toast.success(t("questionsSaved"), { compactTitle: t("saveQuestions") });
+      offerTranslations({
+        type: saveDefinition ? "project_form" : "application",
+        id: form.id,
+        content: { template: saved.template, sections: saved.sections },
+        onApproved: () => void onSaved(),
+      });
     } catch (e) {
       setSaveState("error");
       toast.error(apiErrorText(e, t, t("couldNotSaveQuestions")), t("saveQuestions"));
