@@ -126,6 +126,12 @@ describe("missing translations of a saved record (H50, #2089)", () => {
     expect(shouldOfferTranslations(null, "1", [complete, place])).toBe(false);
   });
 
+  it("does not offer a text without letters", () => {
+    const room = { key: "name", values: { es: "2.4", gl: "", en: "" } };
+    expect(shouldOfferTranslations(null, "1", [room])).toBe(false);
+    expect(shouldOfferTranslations(null, "1", [room, title])).toBe(true);
+  });
+
   it("remembers a limited number of records and survives a damaged value", () => {
     let stored: string | null = "{broken";
     for (let id = 0; id < 60; id += 1) stored = postponeTranslations(stored, String(id), [title]);
@@ -156,5 +162,22 @@ describe("missing translations of a saved record (H50, #2089)", () => {
     });
     expect(translations.map((item) => item.key)).toEqual(["title"]);
     expect(error).toBe(failure);
+  });
+
+  it("groups a long form into a few requests", async () => {
+    const texts = Array.from({ length: 200 }, (_, index) => ({ ...title, key: String(index) }));
+    let requests = 0;
+    const { translations } = await new TranslationDrafts().loadEach(texts, async (group) => {
+      requests += 1;
+      return group.map(({ key }) => ({
+        key,
+        source: "es",
+        missing: [],
+        outdated: [],
+        suggestions: {},
+      }));
+    });
+    expect(requests).toBeLessThanOrEqual(6);
+    expect(translations.map((item) => item.key)).toEqual(texts.map((text) => text.key));
   });
 });

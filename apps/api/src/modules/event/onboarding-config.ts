@@ -163,7 +163,6 @@ const welcomeContent = (config: OnboardingConfig): LocalizedContent => ({
 
 export const onboardingTexts: LocalizedContentSource = {
   type: "onboarding",
-  currentEditionOnly: true,
   async list(db) {
     const { onboarding_config } = await readEventSettings(db, "current");
     return [{ id: "1", label: "", content: welcomeContent(onboarding_config) }];
