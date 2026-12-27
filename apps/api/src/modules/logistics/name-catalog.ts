@@ -144,7 +144,11 @@ async function mergeEntries(
       entityType: catalog.auditEntityType,
       entityId: targetId,
       action: "merged",
-      after: { mergedIds, moved: result.answersMoved },
+      after: {
+        names: sources.map((source) => source.name),
+        mergedIds,
+        moved: result.answersMoved,
+      },
     });
     return { [catalog.noun]: target, ...result };
   });

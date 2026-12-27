@@ -330,8 +330,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **A dark full-screen surface asks for a light status bar** (H55, #1948). An
   Android `Modal` copies the page's, so in light mode the clock was black on the
   activity creator. `ImmersiveHeader` asks for every form card; a new black or
-  washed `Modal` renders `<StatusBar style="light" />` inside. `SystemBars` in the
-  root layout keeps both bars on the appearance for every other route.
+  washed `Modal` renders `<StatusBar style="light" />` inside. A mounted
+  `StatusBar` reaches Android only after the page's first renders settle, so a
+  page that opens over a surface of the other tone also calls
+  `StatusBar.setStyle` in a layout effect (`ProfilePage`, #2067). `SystemBars`
+  in the root layout keeps both bars on the appearance for every other route.
 - **A creator is a route on iOS and a `Modal` on Android** (H19, #1948). Opening
   what it created replaces the route on iOS and pushes on Android, where
   `router.replace` would take the tabs away and Back would leave the app.
