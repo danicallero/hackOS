@@ -316,8 +316,16 @@ function stackBlocks(
     : { left, top: zoneTop, ...PILL };
   const stamp = { x: pill.left + 488, y: pill.top + 55, r: STAMP_R };
   if (dock) {
-    // Emilia is over the frame's bottom edge, as large as in the poster.
-    const streetlight = lightAt(qr.left - 118, frame.top + frame.height + 14, 560);
+    // Emilia is over the frame's bottom edge, as large as in the poster, and under the words that
+    // reach her: with few facts the frame is short and she would stand on them.
+    const atFrame = lightAt(qr.left - 118, frame.top + frame.height + 14, 560);
+    const reach = onLight(atFrame).left - 12 - facts.left - FACT_ICON;
+    const wide = FACTS.filter((name) => fields[name]).findLastIndex(
+      (name) => textWidth("arvoBold", fields[name] ?? "") * facts.size > reach,
+    );
+    const words = wide < 0 ? lead.top + lead.height : facts.top + (wide + 1) * FACT_ROW;
+    const lower = Math.max(0, words + 10 - onLight(atFrame).top);
+    const streetlight = { ...atFrame, top: atFrame.top + lower };
     return {
       lockup,
       tag,
