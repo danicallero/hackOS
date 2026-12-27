@@ -267,9 +267,7 @@ export function PieceEditor({
                 onClick: () => void startFrom(latest.content),
               },
             ]}
-          >
-            {t("campaignPieceConflictHint")}
-          </PieceNotice>
+          />
         )}
         {template === null && (
           <PieceNotice title={t("apiError_campaign_template_unknown")}>
