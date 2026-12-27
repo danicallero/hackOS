@@ -30,7 +30,6 @@ longer exists.
 | `submissions` | The **team**: who is in a project, invited or active. Not what was submitted |
 | `project_submission_versions` | What was submitted, frozen each time |
 | `sponsors` | One **person** representing a company. The company is `enterprises` |
-| `challenges.author` | A `sponsors` row, never a user. The company is one step further |
 | `attempt_review` | The judges' evaluation of one `queue_entries` row |
 | `activities` | The scannable side of a `schedule` item. The programme is `schedule` |
 | `sponsor_activities` | A company's talk, with or without a place in the programme |
@@ -61,6 +60,7 @@ longer exists.
 | How many teams wait at a door? | `rooms.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The column of the same name in `challenges`: unused, dropped in the next release (#2045) |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
 | Whose name shows in the gallery? | `user_public_profiles.directory_visible` with `consented_at` | `users.gallery_show_name`: unused, dropped in the next release (#2045) |
+| Whose challenge is it? | `challenges.enterprise_id` | `challenges.author`: unused, dropped in the next release (#2045) |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
 | Which company holds a slot? | `schedule.claimed_enterprise_id` | `schedule_enterprises`: companies shown on the item |
 | Did a message arrive? | `notification_outbox` | `announcements` |
@@ -76,8 +76,7 @@ they always get the current one.
 - An insert that leaves out `event_key` is right; a list that forgets
   `event_key = current_edition()` mixes years.
 - Rows with a parent copy its edition: the `edition_inherit_from_parent`
-  trigger (`challenge_inherit_edition` for challenges) replaces whatever the
-  insert said.
+  trigger replaces whatever the insert said.
 - Tables without `event_key` get the edition from their parent. Reach it with a
   join.
 - The settings tables with a single row (`id = 1`) describe the current edition
@@ -100,6 +99,7 @@ is recording the exit of someone still inside.
 | When | The database also |
 |---|---|
 | A challenge is inserted | Creates its queue: one `queue_groups` and one `queue_group_challenges` row |
+| A challenge is inserted | Fills `author` for the previous release with a `sponsors` row that has no person, until that column is dropped (#2045) |
 | The last challenge leaves a queue group | Deletes the group |
 | The current edition is saved | Copies it to `event_config` for the previous release, and the other way round, until that table is dropped (#2045) |
 | `users.badge_id` changes | Sets or clears `badge_assigned_at` and `badge_event_key` |
@@ -274,7 +274,7 @@ erDiagram
   enterprises ||--o{ sponsors : "is represented by"
   users |o--o{ sponsors : represents
   enterprises ||--o{ enterprise_judges : "judges with"
-  sponsors ||--o{ challenges : "stands behind"
+  enterprises ||--o{ challenges : offers
   enterprises ||--o{ sponsor_activities : prepares
   schedule |o--o| sponsor_activities : shows
 ```
@@ -282,7 +282,7 @@ erDiagram
 | Table | One row is | Written by |
 |---|---|---|
 | `enterprises` | A company in one edition. Next year it is a new row | sponsors |
-| `sponsors` | A representative. `user_id` can be empty: a company without people still needs a row for its challenges to point at | sponsors, invitations, challenges |
+| `sponsors` | A representative. A row with no `user_id` is nobody: only the previous release uses it, and it goes with `challenges.author` (#2045). Leave it out of every count | sponsors, invitations; trigger on `challenges` |
 | `enterprise_judges` | A judge who does not represent the company | sponsors |
 | `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
 | `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
@@ -355,7 +355,7 @@ erDiagram
 
 | Table | One row is | Written by |
 |---|---|---|
-| `challenges` | A challenge, its judging form and its timing | challenges |
+| `challenges` | A challenge of one company, its judging form and its timing | challenges |
 | `challenge_versions` | A copy of the challenge after each change, to restore it | challenges |
 | `challenge_winners` | A place given to a project. Private until published | challenges |
 | `queue_groups` | A judging queue. It belongs to one company and holds one or more of its challenges. Sets how many teams wait at each door | Trigger on `challenges`; queue |
@@ -369,6 +369,10 @@ erDiagram
 | `attempt_review` | The evaluation of an entry, shared by its judges | queue |
 | `attempt_review_versions` | One change to that evaluation, with its author | queue |
 
+- **`queue_status` has three values nothing writes:** `skipped`, `no_show` and
+  `returned_to_queue`. `notification_channel.discord` and
+  `token_type.primary_email` are the same. They stay: taking a value out means
+  recreating the type (#2046).
 - **A room has two links to a company.** `rooms.enterprise_id` says whose it is
   and `rooms.queue_group_id` what it serves. The foreign key takes both columns,
   so a queue of another company is refused.
@@ -602,7 +606,7 @@ erDiagram
 | Table | One row is | Written by |
 |---|---|---|
 | `anonymous_participants` | A removed person who had been accredited: verified minutes, no identity | account removal |
-| `anonymous_participant_editions` | One edition of that person, with its minutes. Nothing reads it yet | account removal |
+| `anonymous_participant_editions` | One edition of that person, with its minutes. Nothing reads it, and it stays: it is the only record of the editions they attended (#2046) | account removal |
 | `anonymous_participant_fields` | An answer the form marked to keep anonymously | account removal |
 | `account_removal_pin_challenges` | A PIN sent to confirm the removal | account removal |
 | `user_email_history` | An address the person has used, to find and erase its copies | Trigger on `users` |

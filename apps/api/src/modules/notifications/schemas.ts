@@ -1,3 +1,4 @@
+import { AUDIT_HISTORIES, type AuditHistoryKind } from "@hackos/shared/audit-about";
 import { AUDIT_AREAS } from "@hackos/shared/audit-events";
 import { z } from "zod";
 
@@ -137,7 +138,20 @@ export const announcementTranslateBodySchema = z.object({
   targetLanguages: z.array(announcementLanguageSchema).min(1),
 });
 
+/** "role:3", or "settings" alone. */
+const auditAboutSchema = z
+  .string()
+  .regex(/^(?:settings|[a-z]+:\d{1,9})$/)
+  .transform((value, context): { kind: AuditHistoryKind; id: string | null } => {
+    const [kind = "", id = null] = value.split(":");
+    if (Object.hasOwn(AUDIT_HISTORIES, kind) && (kind === "settings") === (id === null))
+      return { kind: kind as AuditHistoryKind, id };
+    context.addIssue({ code: "custom", message: "Nothing with this name has a history" });
+    return z.NEVER;
+  });
+
 const auditFilters = {
+  about: auditAboutSchema.optional(),
   requestId: z.string().uuid().optional(),
   entityType: z.string().optional(),
   entityId: z.string().optional(),

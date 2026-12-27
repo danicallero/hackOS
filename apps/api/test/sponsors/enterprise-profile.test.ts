@@ -23,16 +23,13 @@ async function enterprise(name: string, overrides: { visibility?: string } = {})
   return rows[0].id;
 }
 
-async function member(
-  enterpriseId: number,
-  name = "Rep",
-): Promise<{ userId: number; sponsorId: number }> {
+async function member(enterpriseId: number, name = "Rep"): Promise<{ userId: number }> {
   const userId = await createUser({ name });
-  const { rows } = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterpriseId, userId],
-  );
-  return { userId, sponsorId: rows[0].id };
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    userId,
+  ]);
+  return { userId };
 }
 
 async function item(
@@ -60,13 +57,13 @@ async function profile(userId: number, id: number) {
 describe("GET /api/enterprises/:id/profile", () => {
   it("returns details, representatives and only revealed challenges", async () => {
     const acme = await enterprise("Acme");
-    const rep = await member(acme, "Ada");
+    await member(acme, "Ada");
     await member(acme, "Bo");
     await pool.query(
-      `INSERT INTO challenges (author, title, description, visibility) VALUES
+      `INSERT INTO challenges (enterprise_id, title, description, visibility) VALUES
          ($1, 'Revealed', 'Build a rocket', 'visible'),
          ($1, 'Secret', 'Not yet', 'hidden')`,
-      [rep.sponsorId],
+      [acme],
     );
     const viewer = await createUser();
     const res = await profile(viewer, acme);
@@ -183,9 +180,9 @@ describe("GET /api/enterprises/:id/profile", () => {
     const own = await member(stealth, "Ada");
     const outsiderRep = await member(other, "Bo");
     await pool.query(
-      `INSERT INTO challenges (author, title, description, visibility)
+      `INSERT INTO challenges (enterprise_id, title, description, visibility)
        VALUES ($1, 'Secret', 'Not yet', 'hidden')`,
-      [own.sponsorId],
+      [stealth],
     );
 
     const asOwn = await profile(own.userId, stealth);

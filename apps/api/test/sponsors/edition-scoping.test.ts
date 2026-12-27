@@ -159,14 +159,10 @@ describe("company page for users holding an unrelated capability", () => {
     const app = await getApp();
     const hidden = await enterprise("Stealth", "e2026", "hidden");
     const acme = await enterprise("Acme", "e2026");
-    const { rows: sponsor } = await pool.query(
-      "INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id",
-      [acme],
-    );
     await pool.query(
-      `INSERT INTO challenges (author, title, description, visibility) VALUES
+      `INSERT INTO challenges (enterprise_id, title, description, visibility) VALUES
          ($1, 'Revealed', 'Open', 'visible'), ($1, 'Secret', 'Not yet', 'hidden')`,
-      [sponsor[0].id],
+      [acme],
     );
     const { rows: draft } = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)

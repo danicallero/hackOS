@@ -113,10 +113,8 @@ const queueRow = (page: Page, id: number) =>
 
 test("opens on the event without a field, and a plan is left or discarded", async ({ page }) => {
   const applied = await openPlan(page, {}, { tab: "plan" });
-  await expect(page.getByRole("link", { name: "Judging queues" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  const tabs = page.getByRole("navigation", { name: "Queue operations" });
+  await expect(tabs.getByRole("link", { name: "Queues" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
   await expect(trying(page)).toHaveCount(0);
   const row = queueRow(page, 1);
