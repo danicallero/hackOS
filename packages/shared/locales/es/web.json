@@ -1899,6 +1899,7 @@
   "campaignLeftOut_review_account": "Cuentas de revisión",
   "campaignLeftOut_account_closed": "Cuentas cerradas",
   "campaignLeftOut_no_verified_address": "Correo sin verificar",
+  "campaignLeftOut_address_bounced": "Dirección que no funciona o que nos marcó como spam",
   "campaignLeftOut_no_consent": "No aceptan correo promocional",
   "campaignLeftOut_duplicate_address": "Dirección repetida en otra cuenta",
   "campaignLeftOut_stopped": "Envío detenido antes de su turno",

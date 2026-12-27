@@ -36,6 +36,7 @@ const nobodyLeftOut = {
   review_account: 0,
   account_closed: 0,
   no_verified_address: 0,
+  address_bounced: 0,
   no_consent: 0,
   duplicate_address: 0,
 };
@@ -47,6 +48,7 @@ const counted = (changes: Partial<CampaignAudienceCount> = {}): CampaignAudience
     review_account: range(0),
     account_closed: range(0),
     no_verified_address: range(0),
+    address_bounced: range(0),
     no_consent: range(35),
     duplicate_address: range(0),
   },
@@ -73,6 +75,7 @@ const sendOf = (changes: Partial<CampaignSend> = {}): CampaignSend => ({
   unconfirmed: 0,
   failed: 0,
   leftOut: { no_consent: 9 },
+  results: null,
   ...changes,
 });
 

@@ -1899,6 +1899,7 @@
   "campaignLeftOut_review_account": "Contas de revisión",
   "campaignLeftOut_account_closed": "Contas pechadas",
   "campaignLeftOut_no_verified_address": "Correo sen verificar",
+  "campaignLeftOut_address_bounced": "Enderezo que non funciona ou que nos marcou como spam",
   "campaignLeftOut_no_consent": "Non aceptan correo promocional",
   "campaignLeftOut_duplicate_address": "Enderezo repetido noutra conta",
   "campaignLeftOut_stopped": "Envío detido antes da súa quenda",

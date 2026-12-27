@@ -1899,6 +1899,7 @@
   "campaignLeftOut_review_account": "Review accounts",
   "campaignLeftOut_account_closed": "Closed accounts",
   "campaignLeftOut_no_verified_address": "Unverified email",
+  "campaignLeftOut_address_bounced": "Address that doesn't work or marked us as spam",
   "campaignLeftOut_no_consent": "Haven't agreed to promotional email",
   "campaignLeftOut_duplicate_address": "Same address as another account",
   "campaignLeftOut_stopped": "Send stopped before their turn",
