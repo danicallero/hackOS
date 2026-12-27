@@ -34,6 +34,8 @@ supportedArchitectures:
 patchedDependencies:
   '@expo/cli': patches/@expo__cli.patch
   '@expo/ui@57.0.22': patches/@expo__ui@57.0.22.patch
+  # The last bar to unmount styled a window that its activity had already taken away (#1997).
+  expo-navigation-bar@57.0.2: patches/expo-navigation-bar@57.0.2.patch
   expo-router@57.0.21: patches/expo-router@57.0.21.patch
   # Android draws each symbol as text: with a larger system text it outgrew its box and was cut.
   expo-symbols@57.0.3: patches/expo-symbols@57.0.3.patch
