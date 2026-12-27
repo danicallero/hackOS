@@ -194,6 +194,23 @@ describe("H28 Google Wallet class sync", () => {
     expect(classPatches()).toHaveLength(4);
   });
 
+  it("creates a missing class for an edition with its own class (H28, #2079)", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
+    const uid = await ticketHolder();
+    await pool.query("UPDATE editions SET google_class_per_edition = true WHERE is_current");
+    stubGoogle();
+    classStatus = 404;
+    await buildGoogleSaveUrl(uid, "ticket");
+    const inserted = calls.find(
+      (c) => c.method === "POST" && c.url.endsWith("/walletobjects/v1/eventTicketClass"),
+    );
+    expect(JSON.parse(inserted!.body!)).toMatchObject({
+      id: expect.stringMatching(/_default$/),
+      reviewStatus: "UNDER_REVIEW",
+    });
+  });
+
   it("re-syncs after the memo expires and on every explicit refresh", async () => {
     const { buildGoogleSaveUrl, refreshGoogleEventTicketClass } = await import(
       "../../src/modules/wallet/google-wallet.js"

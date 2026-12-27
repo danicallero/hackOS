@@ -3235,7 +3235,7 @@
   "editionReopenedDone": "Edición reaberta",
   "editionDelete": "Eliminar",
   "editionDeleteTitle": "Eliminar {name}?",
-  "editionDeleteConsequences": "Elimina esta edición sen usar e os seus axustes predeterminados. Non se pode desfacer.",
+  "editionDeleteConsequences": "Elimina esta edición sen usar e os seus axustes, incluídas as preguntas frecuentes de patrocinadores e as imaxes de Wallet. Non se pode desfacer.",
   "editionDeleted": "Edición eliminada",
   "couldNotUpdateEdition": "Non se puido actualizar a edición.",
   "auditPeriodLabel": "Data",

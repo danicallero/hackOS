@@ -147,7 +147,6 @@ async function editionReferenceTables(db: Queryable): Promise<{ table: string; c
       WHERE c.confrelid = 'public.editions'::regclass
         AND c.contype = 'f'
         AND c.confdeltype <> 'c'
-        AND c.conrelid <> 'public.event_config'::regclass
       ORDER BY 1`,
   );
   return rows.map((row) => ({ table: row.table_name, column: row.column_name }));
@@ -188,7 +187,6 @@ async function insertDraftEdition(client: pg.PoolClient, input: EditionInput): P
     `UPDATE queue_settings dst
         SET handoff_buffer_minutes = src.handoff_buffer_minutes,
             pre_call_notification_eta_minutes = src.pre_call_notification_eta_minutes,
-            requeue_prompt_default = src.requeue_prompt_default,
             called_too_long_threshold_minutes = src.called_too_long_threshold_minutes
        FROM queue_settings src
        JOIN editions cur ON cur.event_key = src.event_key AND cur.is_current

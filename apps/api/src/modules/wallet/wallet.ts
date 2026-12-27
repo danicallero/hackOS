@@ -174,7 +174,7 @@ export async function buildApplePass(
 }> {
   const pass = await resolveApplePass(userId, purpose, lookup);
   const passJson = JSON.stringify(await passPayload(pass));
-  const settings = await readWalletSettings();
+  const settings = await readWalletSettings(pool, pass.event_key);
   const images = await loadPassImages(settings.artwork);
   const manifestJson = manifestFor([{ name: "pass.json", data: passJson }, ...images]);
   const signature = await signManifest(manifestJson);

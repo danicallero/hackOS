@@ -1075,13 +1075,20 @@ describe("GET /api/me/editions and X-Edition (H8)", () => {
     });
     expect(used.statusCode).toBe(409);
 
-    const unused = await app.inject({
-      method: "DELETE",
-      url: "/api/editions/default",
-      headers: idem(admin),
-    });
+    await pool.query(
+      "INSERT INTO user_role_removals (user_id, role_id, event_key) VALUES ($1, $2, 'default')",
+      [admin, await createRole([])],
+    );
+    const headers = idem(admin);
+    const remove = () => app.inject({ method: "DELETE", url: "/api/editions/default", headers });
+    const unused = await remove();
     expect(unused.statusCode).toBe(200);
     expect(unused.json()).toEqual({ deleted: true, eventKey: "default" });
+    const replay = await remove();
+    expect([replay.statusCode, replay.json()]).toEqual([200, unused.json()]);
+    expect(
+      (await pool.query("SELECT 1 FROM user_role_removals WHERE event_key = 'default'")).rowCount,
+    ).toBe(0);
 
     expect((await pool.query("SELECT 1 FROM editions WHERE event_key = 'default'")).rowCount).toBe(
       0,

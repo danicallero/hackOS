@@ -31,6 +31,11 @@ UPDATE public.editions SET google_class_per_edition = false WHERE is_current;
 COMMENT ON COLUMN public.editions.google_class_per_edition IS
   'H28: false keeps this edition on the un-suffixed GOOGLE_WALLET_EVENT_TICKET_CLASS_ID and legacy generic class IDs; true derives edition-specific class IDs using event_key.';
 
+-- H8: a deleted edition takes its hand-made role removals with it.
+ALTER TABLE public.user_role_removals
+  ADD CONSTRAINT user_role_removals_event_key_fkey FOREIGN KEY (event_key)
+  REFERENCES public.editions(event_key) ON UPDATE CASCADE ON DELETE CASCADE;
+
 -- 2. Key the six settings tables by event_key while keeping id = 1 on the current edition --
 
 DO $$

@@ -23,7 +23,7 @@ import {
 import { readWalletSettings, safeWalletLink, venueDirections } from "./wallet-settings.js";
 import { enqueueWalletSync } from "./wallet-sync-queue.js";
 
-/** H28: ticket classes are approved separately, so the Save JWT embeds only the object. */
+/** H28: ticket classes are reviewed separately, so the Save JWT embeds only the object. */
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -708,9 +708,15 @@ export async function refreshGooglePassObject(
     if (content) {
       const ticketClassId = eventTicketClassId(data.event);
       const { reviewStatus: _reviewStatus, ...classBody } = eventTicketClass(data.event);
-      await syncClass(ticketClassId, classBody, () =>
-        patchEventTicketClass(ticketClassId, classBody),
-      );
+      await syncClass(ticketClassId, classBody, async () => {
+        if (await patchEventTicketClass(ticketClassId, classBody)) return true;
+        if (!data.event.google_class_per_edition) return false;
+        await upsertGoogleResource("eventTicketClass", ticketClassId, {
+          ...classBody,
+          reviewStatus: "UNDER_REVIEW",
+        });
+        return true;
+      });
     }
     await upsertGoogleResource(
       "eventTicketObject",

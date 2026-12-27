@@ -158,7 +158,9 @@ the Google Wallet console before issuing event tickets for it.
   backfilled as `generic` and are retired/expired when their owner next asks
   for a Google ticket; new ticket rows are `event_ticket`.
 
-Google ticket classes must be created and approved before issuance. The API
+The `GOOGLE_WALLET_EVENT_TICKET_CLASS_ID` class must be created and approved
+before issuance. Editions with their own class (`<class id>_<eventKey>`) get it
+created, pending review, on their first Save URL. The API
 synchronizes the class and object before issuing an ID-only save JWT; the
 holder's save attaches that object to Wallet. The worker updates existing
 classes and objects after configuration edits. Complete the issuer's
@@ -387,7 +389,7 @@ it shows at most ten text modules per class/object, so overflow back fields
 are grouped in the last details block rather than dropped. URL-valued back
 fields become clickable links. Dates use doors-open time on both platforms.
 
-The `wallet_settings` table (`0501`, keyed per edition by `event_key` since `1044`,
+The `wallet_settings` table (`0501`, keyed per edition by `event_key` since `1046`,
 with nullable override columns and `id = 1` kept on the current edition for
 rolling-deploy compatibility) stores common background,
 Apple value/label colors, website, schedule deep link, action visibility,
@@ -488,8 +490,8 @@ A manual refresh advances Apple tags and requests a fetch; Google patches the
 class and full individual object, including fields, color, graphics and
 validity. Google Save links now synchronize full class/object content through
 REST and carry only the object ID in the signed JWT, keeping long customization
-out of Google's recommended 1,800-character save URL. Ticket classes must
-already be approved and isolated per environment.
+out of Google's recommended 1,800-character save URL. The configured ticket
+class must already be approved and isolated per environment.
 
 **Save URL latency.** Each Save URL PATCHes its object, but the shared class is
 PATCHed only when its body differs from the last one Google acknowledged

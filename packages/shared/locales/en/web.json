@@ -3235,7 +3235,7 @@
   "editionReopenedDone": "Edition reopened",
   "editionDelete": "Delete",
   "editionDeleteTitle": "Delete {name}?",
-  "editionDeleteConsequences": "Removes this unused edition and its default settings. This cannot be undone.",
+  "editionDeleteConsequences": "Removes this unused edition and its settings, including sponsor FAQ and Wallet artwork. This cannot be undone.",
   "editionDeleted": "Edition deleted",
   "couldNotUpdateEdition": "Could not update the edition.",
   "auditPeriodLabel": "Date",

@@ -2230,6 +2230,7 @@ Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id
+Ref: user_role_removals.event_key > editions.event_key
 Ref: user_role_removals.removed_by > users.id
 Ref: user_role_removals.role_id > roles.id
 Ref: user_role_removals.user_id > users.id
