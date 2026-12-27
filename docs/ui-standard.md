@@ -26,7 +26,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
-| **T6 Live console** | Judging desk, rooms overview, TV control | sticky `LiveBar` (scope + connection) → lanes |
+| **T6 Live console** | Judging desk, rooms of the event, TV control | sticky `LiveBar` (scope + connection) → lanes |
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
 
 Common to all:
@@ -226,8 +226,13 @@ set, goes to a `SidePanelEditor`.
 | Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
 | `SponsorSheet` detail panel (merchandising) | The record's fields and its company | The panel is the record. The challenges sheet only reads |
 | Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
+| Judging queues while planning (`queue/`, `QueuesTable`) | Teams and number of rooms of each queue | Trying numbers is what a plan is for, and nothing changes in the event until it is applied |
 | Record properties (`PropertyList`: person, role, company, challenge, project, application form) | Every simple field, name included, one at a time | The reader changes what they are looking at |
 | Single settings | Switches, applied at once | No form to submit |
+
+A table that is mostly read and sometimes planned as a whole opens without a field. One button
+turns its numbers into fields in the same place, so no column or figure moves, and
+`ContextualSaveBar` applies, discards or leaves (`QueuesTable`).
 
 Text cells commit with Enter or blur, confirm with one toast and its Undo, and
 revert with Escape (`InlineTextCell`); selects save on selection

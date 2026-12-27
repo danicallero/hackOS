@@ -6,6 +6,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { redirect, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AccessDenied } from "@/components/common/access-denied";
 import { SettingsLayout } from "@/components/common/settings-layout";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
@@ -136,6 +137,7 @@ export default function EventSettingsPage() {
       >
         {/* Keyed so a section's draft never survives into another. */}
         <div key={shown}>{SECTIONS[shown]({ onDirtyChange })}</div>
+        <AuditHistory kind="settings" className="pt-(--space-within-section)" />
       </SettingsLayout>
     </EventConfigProvider>
   );

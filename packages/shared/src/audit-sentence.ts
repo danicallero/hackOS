@@ -8,7 +8,9 @@ import {
   auditChanges,
   auditData,
   auditIds,
+  auditMergeTarget,
   auditRefKind,
+  auditThings,
   isAuditEdit,
   isPrivateValue,
 } from "@hackos/shared/audit-about";
@@ -28,6 +30,20 @@ type Sentences = {
   [E in RetiredType]: Record<(typeof RETIRED_AUDIT_EVENTS)[E]["actions"][number], string>;
 };
 type ActorKind = "system" | "token" | "device" | "anonymous" | "unknown";
+/** Actions that read differently depending on what was done. */
+export const AUDIT_CASES = {
+  application_duplicate_case: { cancelled: ["proposal", "dismissal"] },
+  form_library: { curate: ["merge", "rename", "delete"] },
+  project: { invite_response: ["active", "declined"] },
+  schedule: { set_visibility: ["shown", "hidden"], set_publish_at: ["set", "cleared"] },
+} as const;
+type Cases = {
+  [E in keyof typeof AUDIT_CASES]: {
+    [A in keyof (typeof AUDIT_CASES)[E]]: (typeof AUDIT_CASES)[E][A] extends readonly string[]
+      ? Record<(typeof AUDIT_CASES)[E][A][number], string>
+      : never;
+  };
+};
 type SomeSentences = Partial<Record<string, Partial<Record<string, string>>>>;
 
 /** `locales/<language>/audit.json`. An action without its sentence does not fit this type. */
@@ -35,7 +51,8 @@ export interface AuditWords {
   said: Sentences;
   /** When whoever did it is the person it is about. */
   self: SomeSentences;
-  /** When the value the sentence quotes was not recorded. */
+  cases: Cases;
+  /** When the value or the things the sentence quotes were not recorded. */
   bare: SomeSentences;
   areas: Record<AuditArea, string>;
   /** The words that already name a slot when they come right before it. */
@@ -43,7 +60,19 @@ export interface AuditWords {
   one: Record<AuditSlot, string>;
   gone: { thing: string; person: string; named: string };
   actors: Record<ActorKind, string>;
-  join: { changes: string; change: string; set: string; cleared: string; more: string };
+  join: Record<
+    | "changes"
+    | "change"
+    | "set"
+    | "cleared"
+    | "more"
+    | "given"
+    | "taken"
+    | "denied"
+    | "freed"
+    | "same",
+    string
+  >;
   fields: Record<AuditField, string>;
   values: Record<string, string>;
   plain: {
@@ -110,6 +139,36 @@ export function auditEntityTypesIn(area: AuditArea): string[] {
 
 const DELETION = /^(?:delete|deleted|soft_delete|manual_delete)$/;
 
+const SENSITIVE_AREAS: ReadonlySet<AuditArea> = new Set(["exports", "privacy"]);
+const SENSITIVE_TYPES: ReadonlySet<string> = new Set([
+  "role",
+  "role_grant_rule",
+  "permission_group",
+  "edition",
+  "queue_reset",
+  "statistics_scope_panel",
+  "statistics_scope_role_access",
+]);
+const SENSITIVE_ACTION =
+  /(?:^|[._])(?:deleted?|clear|primary_email_changed|attendee_role_set|superadmin)(?:$|_)/;
+
+/** What is worth a second look: who may do what, data that left, things deleted, the edition. */
+export function sensitiveAuditEvents(): { entityType: string; action: string }[] {
+  return [AUDIT_EVENTS, RETIRED_AUDIT_EVENTS].flatMap((catalogue) =>
+    Object.entries(catalogue as Record<string, { area: AuditArea; actions: readonly string[] }>)
+      .flatMap(([entityType, { area, actions }]) =>
+        actions.map((action) => ({ area, entityType, action })),
+      )
+      .filter(
+        ({ area, entityType, action }) =>
+          SENSITIVE_AREAS.has(area) ||
+          SENSITIVE_TYPES.has(entityType) ||
+          SENSITIVE_ACTION.test(action),
+      )
+      .map(({ entityType, action }) => ({ entityType, action })),
+  );
+}
+
 /** Whether the words before a slot already say what it is: "del rol {role}". */
 function isNamed(words: AuditWords, slot: AuditSlot, before: string): boolean {
   const nouns = words.nouns[slot];
@@ -149,13 +208,52 @@ export function auditActorPart(row: AuditEntryFacts, words: AuditWords): AuditPa
       : { text: words.gone.person };
   }
   const kind = row.actor_kind ?? "unknown";
+  // Their entries lose the author when an account is removed (H54).
+  if (kind === "user") return { text: words.gone.person };
   if (kind in words.actors) return { text: words.actors[kind as ActorKind] };
   return { text: row.source === "system" ? words.actors.system : words.actors.unknown };
 }
 
-/** The one value a sentence quotes. */
-function quotedValue(row: AuditEntryFacts, words: AuditWords): string | null {
+/** Which of `AUDIT_CASES` an entry is, if any. */
+function auditCase(row: AuditEntryFacts): string | null {
   const after = auditData(row.after);
+  switch (row.action) {
+    case "cancelled":
+      return auditData(row.before).status === "dismissed" ? "dismissal" : "proposal";
+    case "curate": {
+      const done = [
+        after.merge ? ["merge"] : [],
+        auditIds(after.renames ?? []).map(() => "rename"),
+        auditIds(after.deleteIds ?? []).length > 0 ? ["delete"] : [],
+      ].flat();
+      return done.length === 1 ? (done[0] ?? null) : null;
+    }
+    case "invite_response":
+      return typeof after.status === "string" ? after.status : null;
+    case "set_visibility":
+      return typeof after.visibility === "string" ? after.visibility : null;
+    case "set_publish_at":
+      return after.publishAt === null ? "cleared" : "set";
+    default:
+      return null;
+  }
+}
+
+/** What the answers of a list became. */
+function curatedValue(row: AuditEntryFacts, reader: AuditReader): string | null {
+  const { name } = auditData(row.after);
+  if (typeof name === "string" && !isPrivateValue(name)) return name;
+  const target = auditMergeTarget(row);
+  return (target && reader.names[auditRefKey(target)]?.name) ?? null;
+}
+
+/** The one value a sentence quotes. */
+function quotedValue(row: AuditEntryFacts, reader: AuditReader): string | null {
+  const { words } = reader;
+  if (row.entity_type === "form_library") return curatedValue(row, reader);
+  const after = auditData(row.after);
+  if (row.action === "set_publish_at")
+    return typeof after.publishAt === "string" ? reader.date(after.publishAt) : null;
   const before = auditData(row.before);
   const value =
     row.entity_type === "invite"
@@ -175,17 +273,22 @@ function chooseTemplate(
   row: AuditEntryFacts,
   words: AuditWords,
   about: AuditAbout,
-  value: string | null,
+  quoted: Record<"value" | "things", string | null>,
 ) {
   const { entity_type: type, action } = row;
-  if (row.actor_id != null && about.person?.id === String(row.actor_id)) {
-    const self = lookUp(words.self, type, action);
-    if (self) return self;
-  }
   const said = lookUp(words.said, type, action);
-  return said?.includes("{value}") && value === null
-    ? (lookUp(words.bare, type, action) ?? said)
-    : said;
+  const own = row.actor_id != null && about.person?.id === String(row.actor_id);
+  const cases = (words.cases as Record<string, Record<string, Record<string, string>>>)[type];
+  const candidates = [
+    own ? lookUp(words.self, type, action) : undefined,
+    cases?.[action]?.[auditCase(row) ?? ""],
+    said,
+    lookUp(words.bare, type, action),
+  ];
+  const isComplete = (template: string) =>
+    (quoted.value !== null || !template.includes("{value}")) &&
+    (quoted.things !== null || !template.includes("{things}"));
+  return candidates.find((template) => template && isComplete(template)) ?? said;
 }
 
 function fill(template: string, part: (slot: string, before: string) => AuditPart): AuditPart[] {
@@ -215,11 +318,13 @@ export function auditSentence(
 ): AuditPart[] {
   const { words } = reader;
   const about = sideOf(row);
-  const value = quotedValue(row, words);
-  const template = chooseTemplate(row, words, about, value) ?? words.plain.other;
+  const value = quotedValue(row, reader);
+  const things = joinThings(row, reader);
+  const template = chooseTemplate(row, words, about, { value, things }) ?? words.plain.other;
   return fill(template, (slot, before) => {
     if (slot === "actor") return auditActorPart(row, words);
     if (slot === "value") return { text: value ?? "" };
+    if (slot === "things") return { text: things ?? "" };
     if (slot === "person" && people.length > 1) return { text: joinPeople(row, reader, people) };
     const name = slot as AuditSlot;
     return slotPart(row, reader, name, about[name], isNamed(words, name, before));
@@ -230,10 +335,32 @@ const NAMED_PEOPLE = 2;
 
 function joinPeople(row: AuditEntryFacts, reader: AuditReader, people: readonly AuditRef[]) {
   const names = people.map((ref) => slotPart(row, reader, "person", ref, false).text);
-  if (names.length <= NAMED_PEOPLE + 1) return reader.list(names);
+  return joinSome(names, names.length, reader);
+}
+
+/** "Pau", "Pau y Marta", "Pau, Marta y 3 más". */
+function joinSome(names: readonly string[], total: number, reader: AuditReader): string {
+  if (names.length === total && total <= NAMED_PEOPLE + 1) return reader.list([...names]);
+  const shown = names.slice(0, NAMED_PEOPLE);
   return reader.words.join.more
-    .replace("{names}", names.slice(0, NAMED_PEOPLE).join(", "))
-    .replace("{count}", String(names.length - NAMED_PEOPLE));
+    .replace("{names}", () => shown.join(", "))
+    .replace("{count}", String(total - shown.length));
+}
+
+/** The several things by name; null when nobody can say any of them any more. */
+function joinThings(row: AuditEntryFacts, reader: AuditReader): string | null {
+  const things = auditThings(row);
+  const found = things.map((thing) =>
+    typeof thing === "string" ? thing : (reader.names[auditRefKey(thing)]?.name ?? null),
+  );
+  if (!found.some(Boolean)) return null;
+  const { person } = reader.words.gone;
+  const names = things.flatMap((thing, index) => {
+    const name = found[index];
+    if (name) return [name];
+    return typeof thing !== "string" && thing.kind === "user" ? [person] : [];
+  });
+  return joinSome(names, things.length, reader);
 }
 
 /** The same sentence without anybody in it, to choose an action by: "Añadió a una persona al rol". */
@@ -241,7 +368,7 @@ export function auditActionLabel(entityType: string, action: string, words: Audi
   const template = lookUp(words.bare, entityType, action) ?? lookUp(words.said, entityType, action);
   if (!template) return "";
   const parts = fill(template.replace(/^\{actor\}\s*/, ""), (slot, before) => {
-    if (slot === "actor" || slot === "value") return { text: "" };
+    if (slot === "actor" || slot === "value" || slot === "things") return { text: "" };
     const name = slot as AuditSlot;
     return { text: isNamed(words, name, before) ? "" : words.one[name] };
   });
@@ -328,7 +455,19 @@ const SAID_BY_ACTION: ReadonlySet<string> = new Set([
 const PLAIN_EDIT = /(?:^|[._])(?:update|updated|profile_update)$/;
 
 const isSaid = (row: AuditFacts, change: AuditChange) =>
-  SAID_BY_ACTION.has(change.field) && !PLAIN_EDIT.test(row.action);
+  (SAID_BY_ACTION.has(change.field) && !PLAIN_EDIT.test(row.action)) || isListSaid(row, change);
+
+/** The things a sentence lists, and how many they were. */
+function isListSaid(row: AuditFacts, { field }: AuditChange): boolean {
+  const count = auditThings(row).length;
+  if (count === 0) return false;
+  return (
+    field === "updated" ||
+    field === "publishAt" ||
+    (field === "names" && count <= NAMED_PEOPLE + 1) ||
+    (field === "name" && row.entity_type === "form_library")
+  );
+}
 
 /** The rows of "what changed": none when the sentence says it all. */
 export function auditShownChanges(row: AuditFacts): AuditChange[] {
@@ -357,13 +496,58 @@ const WRITTEN_BY_CODE: ReadonlySet<string> = new Set([
 export const auditGivenReason = (reason: string | null) =>
   reason && !WRITTEN_BY_CODE.has(reason) ? reason : null;
 
-/** It was saved with every value as it was. */
-export const isAuditUnchanged = (row: AuditFacts) =>
-  isAuditEdit(row) &&
+/** It was saved with every value as it was. Private values look the same: their names tell. */
+const isAuditUnchanged = (row: AuditFacts) =>
+  isAuditEdit(row) && (row.changed_fields ?? []).length === 0 && isSameContent(row);
+
+const isSameContent = (row: AuditFacts) =>
   JSON.stringify(auditData(row.before)) === JSON.stringify(auditData(row.after));
 
 const NAMED_FIELDS = 3;
 const SHORT_VALUE = 40;
+
+/** "a, b, c y 2 más" */
+function namesOf(labels: readonly string[], reader: AuditReader): string {
+  const { join } = reader.words;
+  if (labels.length <= NAMED_FIELDS) return reader.list([...labels]);
+  return join.more
+    .replace("{names}", labels.slice(0, NAMED_FIELDS).join(", "))
+    .replace("{count}", String(labels.length - NAMED_FIELDS));
+}
+
+function permissionVerb({ before, after }: AuditChange) {
+  if (after === "allow") return "given";
+  if (before === "allow") return "taken";
+  return after === "deny" ? "denied" : "freed";
+}
+
+/** "dio ver proyectos", "quitó escanear entradas": which way each permission went. */
+function permissionSummary(changes: readonly AuditChange[], reader: AuditReader): string[] {
+  return (["given", "taken", "denied", "freed"] as const).flatMap((verb) => {
+    const labels = changes
+      .filter((change) => permissionVerb(change) === verb)
+      .map((change) => lowerFirst(auditFieldLabel(change, reader)));
+    return labels.length > 0
+      ? [reader.words.join[verb].replace("{names}", () => namesOf(labels, reader))]
+      : [];
+  });
+}
+
+/** The fields by name; for private ones it says so, never what they held. */
+function labelSummary(changes: readonly AuditChange[], reader: AuditReader): string[] {
+  const named = (hidden: boolean) => [
+    ...new Set(
+      changes
+        .filter((change) => isPrivateValue(change.after) === hidden)
+        .map((change) => lowerFirst(auditFieldLabel(change, reader))),
+    ),
+  ];
+  const [visible, hidden] = [named(false), named(true)];
+  return [
+    ...(visible.length > 0 ? [namesOf(visible, reader)] : []),
+    ...(hidden.length > 0 ? [`${namesOf(hidden, reader)} (${reader.words.plain.private})`] : []),
+  ];
+}
 
 /** What an edit touched, to follow the sentence: ": lugar", ": cierre, de 11:00 a 12:00". */
 export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string {
@@ -376,9 +560,16 @@ export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string
       !isSaid(row, change) && !inSentence && (isAuditEdit(row) || isPrivateValue(change.after))
     );
   });
-  const { join } = reader.words;
+  const { join, plain } = reader.words;
+  // What differs was private and has no words of its own.
+  if (changes.length === 0 && isAuditEdit(row) && isSameContent(row)) return plain.private;
+  const permissions = changes.filter((change) => change.type === "capability");
+  if (permissions.length > 0 && isAuditEdit(row)) {
+    const others = changes.filter((change) => change.type !== "capability");
+    return [...permissionSummary(permissions, reader), ...labelSummary(others, reader)].join("; ");
+  }
   const [only] = changes;
-  if (only && changes.length === 1) {
+  if (only && changes.length === 1 && !isPrivateValue(only.after)) {
     const label = lowerFirst(auditFieldLabel(only, reader));
     const [before, after] = [only.before, only.after].map((value) =>
       value === undefined || isPrivateValue(value) || Array.isArray(value)
@@ -399,13 +590,7 @@ export function auditChangeSummary(row: AuditFacts, reader: AuditReader): string
           .replace("{after}", () => after)
       : label;
   }
-  const labels = [...new Set(changes.map((change) => auditFieldLabel(change, reader)))].map(
-    lowerFirst,
-  );
-  if (labels.length <= NAMED_FIELDS) return labels.length > 0 ? reader.list(labels) : "";
-  return join.more
-    .replace("{names}", labels.slice(0, NAMED_FIELDS).join(", "))
-    .replace("{count}", String(labels.length - NAMED_FIELDS));
+  return labelSummary(changes, reader).join("; ");
 }
 
 /** "DNI" and "CV compartido" keep their capitals. */
@@ -421,6 +606,7 @@ export function auditFullSentence(
   people: readonly AuditRef[] = [],
 ): AuditPart[] {
   const parts = auditSentence(row, reader, people);
+  if (isAuditUnchanged(row)) return [...parts, { text: ` ${reader.words.join.same}` }];
   const summary = auditChangeSummary(row, reader);
   return summary ? [...parts, { text: `: ${summary}` }] : parts;
 }

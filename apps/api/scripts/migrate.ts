@@ -134,6 +134,10 @@ export async function migrate(databaseUrl?: string): Promise<string[]> {
   const applied: string[] = [];
   try {
     await client.query("SELECT pg_advisory_lock($1)", [ADVISORY_LOCK_KEY]);
+    // A migration that needs every service stopped refuses production unless the deploy says so.
+    await client.query("SELECT set_config('hackos.node_env', $1, false)", [
+      process.env.NODE_ENV ?? "",
+    ]);
     const done = await prepareMigrationLedger(client, files);
     // What a migration wants whoever deploys to read.
     client.on("notice", ({ severity, message }) => console.log(`${severity}: ${message}`));

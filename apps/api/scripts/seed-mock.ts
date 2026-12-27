@@ -611,11 +611,10 @@ async function seedProjects(): Promise<void> {
     return;
   }
 
-  const sponsors = await client.query(
-    `SELECT s.id, e.name FROM sponsors s
-     JOIN enterprises e ON e.id = s.enterprise_id
-     WHERE e.name = ANY($1)
-     ORDER BY e.name`,
+  const companies = await client.query<{ id: number }>(
+    `SELECT id FROM enterprises
+     WHERE name = ANY($1) AND event_key = current_edition()
+     ORDER BY name`,
     [SPONSOR_COMPANIES.map((c) => c.name)],
   );
 
@@ -628,18 +627,18 @@ async function seedProjects(): Promise<void> {
     ({ challenge }) => !challengeIdByTitle.has(challenge.title),
   );
   if (missingChallenges.length > 0) {
-    if (sponsors.rows.length === 0) {
-      console.log("projects: skipped — no sponsors found, run the `enterprises` module first");
+    if (companies.rows.length === 0) {
+      console.log("projects: skipped — no companies found, run the `enterprises` module first");
       return;
     }
     const created = await client.query<{ id: number; title: string }>(
-      `INSERT INTO challenges (author, title, description, criteria, visibility)
-       SELECT t.author, t.title, t.description, t.criteria, 'visible'
+      `INSERT INTO challenges (enterprise_id, title, description, criteria, visibility)
+       SELECT t.enterprise_id, t.title, t.description, t.criteria, 'visible'
          FROM unnest($1::int[], $2::text[], $3::text[], $4::text[])
-              AS t(author, title, description, criteria)
+              AS t(enterprise_id, title, description, criteria)
        RETURNING id, title`,
       [
-        missingChallenges.map(({ i }) => sponsors.rows[i % sponsors.rows.length].id as number),
+        missingChallenges.map(({ i }) => companies.rows[i % companies.rows.length]?.id),
         missingChallenges.map(({ challenge }) => challenge.title),
         missingChallenges.map(({ challenge }) => challenge.description),
         missingChallenges.map(({ challenge }) => challenge.criteria),
@@ -674,24 +673,13 @@ async function seedProjects(): Promise<void> {
     return id;
   });
   await client.query(
-    `INSERT INTO room_queue_state (room_id) SELECT unnest($1::int[]) ON CONFLICT DO NOTHING`,
-    [roomIds],
-  );
-  await client.query(
-    `INSERT INTO room_enterprises (room_id, enterprise_id)
-     SELECT t.room_id, qg.enterprise_id
+    `UPDATE rooms SET enterprise_id = qg.enterprise_id,
+            enterprise_assigned_at = COALESCE(rooms.enterprise_assigned_at, now()),
+            queue_group_id = qg.id, queue_assigned_at = COALESCE(rooms.queue_assigned_at, now())
        FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
        JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
        JOIN queue_groups qg ON qg.id = qgc.queue_group_id
-     ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
-    [roomIds, challengeIds],
-  );
-  await client.query(
-    `INSERT INTO room_queue_groups (room_id, queue_group_id)
-     SELECT t.room_id, qgc.queue_group_id
-       FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
-       JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
-     ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
+      WHERE rooms.id = t.room_id`,
     [roomIds, challengeIds],
   );
 

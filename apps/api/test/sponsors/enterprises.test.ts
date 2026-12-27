@@ -447,23 +447,20 @@ describe("enterprise membership (M4)", () => {
     expect(remove.statusCode).toBe(403);
   });
 
-  it("keeps a member row that authors challenges as an unlinked anchor when removed (H43)", async () => {
+  it("keeps the challenges of a company whose representatives are all removed (H43, H44)", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
-    const entId = await makeEnterprise(admin, "AnchorCo");
-    const author = await createUser();
-    const plain = await createUser();
-    await linkSponsor(author, entId);
-    await linkSponsor(plain, entId);
-    const sponsor = await pool.query(
-      `SELECT id FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
-      [entId, author],
+    const entId = await makeEnterprise(admin, "EmptyCo");
+    const first = await createUser();
+    const second = await createUser();
+    await linkSponsor(first, entId);
+    await linkSponsor(second, entId);
+    const challenge = await pool.query(
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Kept') RETURNING id`,
+      [entId],
     );
-    await pool.query(`INSERT INTO challenges (author, title) VALUES ($1, 'Authored')`, [
-      sponsor.rows[0].id,
-    ]);
 
-    for (const userId of [author, plain]) {
+    for (const userId of [first, second]) {
       const res = await a.inject({
         method: "DELETE",
         url: `/api/enterprises/${entId}/members/${userId}`,
@@ -471,14 +468,17 @@ describe("enterprise membership (M4)", () => {
       });
       expect(res.statusCode).toBe(200);
     }
-    const rows = await pool.query(`SELECT id, user_id FROM sponsors WHERE enterprise_id = $1`, [
-      entId,
-    ]);
-    expect(rows.rows).toEqual([{ id: sponsor.rows[0].id, user_id: null }]);
+    const people = await pool.query(
+      `SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id IS NOT NULL`,
+      [entId],
+    );
+    expect(people.rowCount).toBe(0);
+    const kept = await pool.query(`SELECT id FROM challenges WHERE enterprise_id = $1`, [entId]);
+    expect(kept.rows).toEqual(challenge.rows);
 
     const again = await a.inject({
       method: "DELETE",
-      url: `/api/enterprises/${entId}/members/${author}`,
+      url: `/api/enterprises/${entId}/members/${first}`,
       headers: asUser(admin),
     });
     expect(again.statusCode).toBe(404);

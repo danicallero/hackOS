@@ -130,14 +130,14 @@
       "revoked": "{actor} no longer lets {person} submit their application for {application} late"
     },
     "application_duplicate_case": {
-      "cancelled": "{actor} cancelled a proposal about two duplicate applications",
-      "dismissed": "{actor} marked two applications as not from the same person",
-      "kept_separate": "{actor} decided to keep two similar applications apart",
-      "merge_proposed": "{actor} proposed merging two applications of the same person",
-      "merged": "{actor} merged two applications of the same person",
-      "removal_proposed": "{actor} proposed deleting a duplicate application",
-      "removal_refused": "A duplicate application could not be deleted",
-      "removed": "{actor} deleted a duplicate application"
+      "cancelled": "{actor} cancelled the decision about the applications of {things} for {application}",
+      "dismissed": "{actor} marked the applications of {things} for {application} as not from the same person",
+      "kept_separate": "{actor} answered that the applications of {things} for {application} are from different people",
+      "merge_proposed": "{actor} proposed merging the applications of {things} for {application}",
+      "merged": "{actor} merged the two applications of {person} for {application}",
+      "removal_proposed": "{actor} proposed deleting one of the applications of {things} for {application}",
+      "removal_refused": "The duplicate account of {person} could not be deleted",
+      "removed": "{actor} deleted the duplicate application of {person} for {application}"
     },
     "project": {
       "assign": "{actor} changed the assignments of the project {project}",
@@ -147,7 +147,7 @@
       "decide_edits": "{actor} answered the request to edit the project {project}",
       "request_edits": "{actor} asked to edit the project {project}",
       "delete": "{actor} deleted the project {project}",
-      "file_upload": "{actor} uploaded a file to the project {project}",
+      "file_upload": "{actor} uploaded a file to the question {question} of the project {project}",
       "invite": "{actor} invited {person} to the project {project}",
       "invite_response": "{actor} answered the invitation to the project {project}",
       "leave": "{actor} left the project {project}",
@@ -318,8 +318,8 @@
       "delete": "{actor} deleted the activity {activity}",
       "rsvp_settings.updated": "{actor} changed the attendance settings of the activity {activity}",
       "scheduled_reveal": "The activity {activity} was published at its planned time",
-      "set_publish_at": "{actor} changed when several activities are published",
-      "set_visibility": "{actor} changed who sees several activities",
+      "set_publish_at": "{actor} changed when {things} will be published",
+      "set_visibility": "{actor} changed who sees {things}",
       "slot_assign": "{actor} gave {company} the slot {activity}",
       "slot_claim": "{actor} booked the slot {activity} for {company}",
       "slot_place": "{actor} put a talk of {company} in the slot {activity}",
@@ -375,8 +375,8 @@
     "help_topic": {
       "created": "{actor} created the help topic {thing}",
       "deleted": "{actor} deleted the help topic {thing}",
-      "merged": "{actor} merged several help topics into {thing}",
-      "duplicates_dismissed": "{actor} marked some help topics as not duplicates",
+      "merged": "{actor} merged {things} into the help topic {thing}",
+      "duplicates_dismissed": "{actor} marked the help topics {things} as different",
       "renamed": "{actor} renamed the help topic {thing}"
     },
     "helpdesk_schedule": {
@@ -458,7 +458,12 @@
     "event_config": {
       "onboarding.config_updated": "{actor} changed the steps of the first sign-in",
       "update": "{actor} changed the language of the screens",
-      "updated": "{actor} changed the event settings"
+      "updated": "{actor} changed the event settings",
+      "tv_mode_changed": "{actor} changed what the screens show",
+      "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
+    },
+    "translation": {
+      "reviewed": "{actor} approved some translations"
     },
     "tv_slot": {
       "any": "{actor} changed what the screens show"
@@ -479,17 +484,17 @@
       "created": "{actor} added the university {thing}",
       "updated": "{actor} renamed the university {thing}",
       "deleted": "{actor} deleted the university {thing}",
-      "merged": "{actor} merged several universities into {thing}",
-      "duplicates_dismissed": "{actor} marked some universities as not duplicates",
-      "normalized": "{actor} merged several universities into {thing}"
+      "merged": "{actor} merged {things} into the university {thing}",
+      "duplicates_dismissed": "{actor} marked the universities {things} as different",
+      "normalized": "{actor} merged {things} into the university {thing}"
     },
     "university_degree": {
       "created": "{actor} added the degree {thing}",
       "updated": "{actor} renamed the degree {thing}",
       "deleted": "{actor} deleted the degree {thing}",
-      "merged": "{actor} merged several degrees into {thing}",
-      "duplicates_dismissed": "{actor} marked some degrees as not duplicates",
-      "normalized": "{actor} merged several degrees into {thing}"
+      "merged": "{actor} merged {things} into the degree {thing}",
+      "duplicates_dismissed": "{actor} marked the degrees {things} as different",
+      "normalized": "{actor} merged {things} into the degree {thing}"
     },
     "food_intolerance": {
       "created": "{actor} added the food intolerance {thing}",
@@ -497,9 +502,9 @@
       "deleted": "{actor} deleted the food intolerance {thing}"
     },
     "form_library": {
-      "duplicates_dismissed": "{actor} marked some answers as not duplicates",
-      "curate": "{actor} reviewed a list of answers",
-      "propose": "{actor} suggested a new answer for a list"
+      "duplicates_dismissed": "{actor} marked the answers {things} of the list {thing} as different",
+      "curate": "{actor} changed {things} in the list {thing}",
+      "propose": "{actor} added {things} to the list {thing}"
     },
     "data_subject_request": {
       "requested": "{actor} asked for the data or the deletion of {person}",
@@ -540,6 +545,9 @@
     "project_export": {
       "export": "{actor} exported the projects"
     },
+    "audit_export": {
+      "export": "{actor} exported the audit log"
+    },
     "stand_codes": {
       "stand_codes.exported": "{actor} exported the codes of the stands"
     },
@@ -557,15 +565,15 @@
       "restored": "{actor} restored the piece {thing}"
     },
     "campaign_asset": {
-      "uploaded": "{actor} uploaded a file to a campaign",
-      "generated": "{actor} generated a file of a campaign",
-      "archived": "{actor} archived a file of a campaign",
-      "restored": "{actor} restored a file of a campaign",
-      "deleted": "{actor} deleted a file of a campaign"
+      "uploaded": "{actor} uploaded a file to the campaign {thing}",
+      "generated": "{actor} generated a file of the campaign {thing}",
+      "archived": "{actor} archived a file of the campaign {thing}",
+      "restored": "{actor} restored a file of the campaign {thing}",
+      "deleted": "{actor} deleted a file of the campaign {thing}"
     },
     "campaign_render": {
-      "requested": "{actor} asked for a file of a piece",
-      "canceled": "{actor} canceled a file of a piece"
+      "requested": "{actor} asked for a file of the piece {thing}",
+      "canceled": "{actor} canceled a file of the piece {thing}"
     },
     "campaign_delivery": {
       "created": "{actor} created the delivery {thing}",
@@ -618,6 +626,41 @@
     },
     "data_subject_request": {
       "requested": "{actor} asked for their data or to delete their account"
+    },
+    "application_duplicate_case": {
+      "merged": "{actor} merged their two applications for {application}",
+      "removed": "{actor} deleted their duplicate application for {application}"
+    }
+  },
+  "cases": {
+    "application_duplicate_case": {
+      "cancelled": {
+        "proposal": "{actor} cancelled the proposal about the applications of {things} for {application}",
+        "dismissal": "{actor} marked the applications of {things} for {application} as duplicates again"
+      }
+    },
+    "form_library": {
+      "curate": {
+        "merge": "{actor} merged {things} into {value} in the list {thing}",
+        "rename": "{actor} renamed {things} to {value} in the list {thing}",
+        "delete": "{actor} removed {things} from the list {thing}"
+      }
+    },
+    "project": {
+      "invite_response": {
+        "active": "{actor} accepted the invitation to the project {project}",
+        "declined": "{actor} declined the invitation to the project {project}"
+      }
+    },
+    "schedule": {
+      "set_visibility": {
+        "shown": "{actor} showed {things} in the schedule",
+        "hidden": "{actor} hid {things} from the schedule"
+      },
+      "set_publish_at": {
+        "set": "{actor} set {things} to be published on {value}",
+        "cleared": "{actor} removed the publication date of {things}"
+      }
     }
   },
   "bare": {
@@ -642,6 +685,36 @@
       "manual_time_log": "{actor} logged an entry or exit of {person}",
       "edit_time_log": "{actor} corrected an entry or exit of {person}",
       "delete_time_log": "{actor} deleted an entry or exit of {person}"
+    },
+    "application_duplicate_case": {
+      "cancelled": "{actor} cancelled a proposal about two duplicate applications",
+      "dismissed": "{actor} marked two applications as not from the same person",
+      "kept_separate": "{actor} decided to keep two similar applications apart",
+      "merge_proposed": "{actor} proposed merging two applications of the same person",
+      "removal_proposed": "{actor} proposed deleting a duplicate application"
+    },
+    "help_topic": {
+      "merged": "{actor} merged several help topics into {thing}",
+      "duplicates_dismissed": "{actor} marked some help topics as not duplicates"
+    },
+    "university": {
+      "merged": "{actor} merged several universities into {thing}",
+      "normalized": "{actor} merged several universities into {thing}",
+      "duplicates_dismissed": "{actor} marked some universities as not duplicates"
+    },
+    "university_degree": {
+      "merged": "{actor} merged several degrees into {thing}",
+      "normalized": "{actor} merged several degrees into {thing}",
+      "duplicates_dismissed": "{actor} marked some degrees as not duplicates"
+    },
+    "schedule": {
+      "set_publish_at": "{actor} changed when several activities are published",
+      "set_visibility": "{actor} changed who sees several activities"
+    },
+    "form_library": {
+      "duplicates_dismissed": "{actor} marked answers of the list {thing} as different",
+      "curate": "{actor} changed the answers of the list {thing}",
+      "propose": "{actor} added an answer to the list {thing}"
     }
   },
   "areas": {
@@ -673,7 +746,8 @@
     "application": "form",
     "edition": "edition",
     "activity": "activity|slot",
-    "thing": "*"
+    "thing": "*",
+    "question": "question"
   },
   "one": {
     "person": "someone",
@@ -686,7 +760,8 @@
     "application": "a form",
     "edition": "an edition",
     "activity": "an activity",
-    "thing": ""
+    "thing": "",
+    "question": "a question"
   },
   "gone": {
     "thing": "that no longer exists",
@@ -701,6 +776,11 @@
     "unknown": "Someone not identified"
   },
   "join": {
+    "given": "gave {names}",
+    "taken": "took away {names}",
+    "denied": "denied {names}",
+    "freed": "stopped denying {names}",
+    "same": "without changing anything",
     "changes": "{sentence}: {fields}",
     "change": "{field}, from {before} to {after}",
     "set": "{field}, {after}",
@@ -978,6 +1058,8 @@
     "enterpriseCount": "Companies",
     "updated": "Activities changed",
     "steps": "Steps",
+    "mode": "View",
+    "languages": "Languages",
     "campaignId": "Campaign",
     "objective": "Objective",
     "pieceId": "Piece",
@@ -1092,6 +1174,13 @@
     "reduced": "summary",
     "full": "full",
     "negative": "for dark backgrounds",
+    "rooms": "rooms",
+    "schedule": "schedule",
+    "sponsors": "sponsors",
+    "wifi": "Wi-Fi",
+    "live": "live",
+    "github": "GitHub activity",
+    "connections": "connections graph",
     "archived": "archived",
     "queued": "waiting its turn",
     "canceled": "canceled"

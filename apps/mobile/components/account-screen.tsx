@@ -39,6 +39,7 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { rolePillWidth } from "@/components/role-pill";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { StatusBarRoom } from "@/components/status-bar-room";
 import { SymbolView } from "@/components/symbol";
 import { VersionText } from "@/components/version-text";
 import { saveAccountLanguage } from "@/lib/account-language";
@@ -79,6 +80,14 @@ const TRANSITION_SETTLE_MS = 450;
 const SCROLL_SETTLE_MS = 450;
 
 export default function AccountScreen() {
+  return (
+    <StatusBarRoom>
+      <Account />
+    </StatusBarRoom>
+  );
+}
+
+function Account() {
   useColorScheme();
   const router = useRouter();
   const { t, language } = useLocale();

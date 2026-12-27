@@ -8,22 +8,22 @@ import { createUser, truncateAll } from "../helpers.js";
  * enterprises.
  */
 
-async function createEnterprise(): Promise<{ enterpriseId: number; sponsorId: number }> {
+async function createEnterprise(): Promise<number> {
   const userId = await createUser();
   const { rows } = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
   ]);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [rows[0].id, userId],
-  );
-  return { enterpriseId: rows[0].id, sponsorId: sponsor.rows[0].id };
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    rows[0].id,
+    userId,
+  ]);
+  return rows[0].id;
 }
 
-async function createChallengeFor(sponsorId: number, title: string): Promise<number> {
+async function createChallengeFor(enterpriseId: number, title: string): Promise<number> {
   const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [sponsorId, title],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+    [enterpriseId, title],
   );
   return rows[0].id;
 }
@@ -49,8 +49,8 @@ afterAll(async () => {
 
 describe("queue_groups auto-fill (H46)", () => {
   it("gives every new challenge exactly one 1:1 group named after it", async () => {
-    const { enterpriseId, sponsorId } = await createEnterprise();
-    const challengeId = await createChallengeFor(sponsorId, "Best Use of Widgets");
+    const enterpriseId = await createEnterprise();
+    const challengeId = await createChallengeFor(enterpriseId, "Best Use of Widgets");
 
     const groups = await groupOf(challengeId);
     expect(groups).toHaveLength(1);
@@ -59,9 +59,9 @@ describe("queue_groups auto-fill (H46)", () => {
   });
 
   it("gives an enterprise with several challenges one group each, not one shared group", async () => {
-    const { sponsorId } = await createEnterprise();
-    const a = await createChallengeFor(sponsorId, "A");
-    const b = await createChallengeFor(sponsorId, "B");
+    const enterpriseId = await createEnterprise();
+    const a = await createChallengeFor(enterpriseId, "A");
+    const b = await createChallengeFor(enterpriseId, "B");
 
     const [groupA] = await groupOf(a);
     const [groupB] = await groupOf(b);
@@ -72,8 +72,8 @@ describe("queue_groups auto-fill (H46)", () => {
   });
 
   it("keeps a challenge in at most one group", async () => {
-    const { enterpriseId, sponsorId } = await createEnterprise();
-    const challengeId = await createChallengeFor(sponsorId, "A");
+    const enterpriseId = await createEnterprise();
+    const challengeId = await createChallengeFor(enterpriseId, "A");
     const other = await pool.query(
       `INSERT INTO queue_groups (enterprise_id, display_name) VALUES ($1, 'Shared') RETURNING id`,
       [enterpriseId],
@@ -88,8 +88,8 @@ describe("queue_groups auto-fill (H46)", () => {
   });
 
   it("deleting a group releases its challenges", async () => {
-    const { sponsorId } = await createEnterprise();
-    const challengeId = await createChallengeFor(sponsorId, "A");
+    const enterpriseId = await createEnterprise();
+    const challengeId = await createChallengeFor(enterpriseId, "A");
     const [group] = await groupOf(challengeId);
 
     await pool.query(`DELETE FROM queue_groups WHERE id = $1`, [group.id]);
@@ -101,11 +101,11 @@ describe("queue_groups enterprise boundary (H46)", () => {
   it("rejects a challenge owned by a different enterprise", async () => {
     const acme = await createEnterprise();
     const beta = await createEnterprise();
-    const betaChallenge = await createChallengeFor(beta.sponsorId, "Beta challenge");
+    const betaChallenge = await createChallengeFor(beta, "Beta challenge");
     await pool.query(`DELETE FROM queue_group_challenges WHERE challenge_id = $1`, [betaChallenge]);
     const acmeGroup = await pool.query(
       `INSERT INTO queue_groups (enterprise_id, display_name) VALUES ($1, 'ACME') RETURNING id`,
-      [acme.enterpriseId],
+      [acme],
     );
 
     await expect(
@@ -117,9 +117,9 @@ describe("queue_groups enterprise boundary (H46)", () => {
   });
 
   it("accepts several challenges of the same enterprise in one shared group", async () => {
-    const { enterpriseId, sponsorId } = await createEnterprise();
-    const a = await createChallengeFor(sponsorId, "A");
-    const b = await createChallengeFor(sponsorId, "B");
+    const enterpriseId = await createEnterprise();
+    const a = await createChallengeFor(enterpriseId, "A");
+    const b = await createChallengeFor(enterpriseId, "B");
     await pool.query(`DELETE FROM queue_group_challenges WHERE challenge_id = ANY($1)`, [[a, b]]);
     const shared = await pool.query(
       `INSERT INTO queue_groups (enterprise_id, display_name) VALUES ($1, 'Shared') RETURNING id`,
@@ -142,14 +142,11 @@ describe("queue_groups enterprise boundary (H46)", () => {
   it("rejects moving a non-empty group to another enterprise", async () => {
     const acme = await createEnterprise();
     const beta = await createEnterprise();
-    const challengeId = await createChallengeFor(acme.sponsorId, "A");
+    const challengeId = await createChallengeFor(acme, "A");
     const [group] = await groupOf(challengeId);
 
     await expect(
-      pool.query(`UPDATE queue_groups SET enterprise_id = $1 WHERE id = $2`, [
-        beta.enterpriseId,
-        group.id,
-      ]),
+      pool.query(`UPDATE queue_groups SET enterprise_id = $1 WHERE id = $2`, [beta, group.id]),
     ).rejects.toMatchObject({ code: "23514" });
   });
 });

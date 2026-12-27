@@ -41,7 +41,7 @@ judges it (H46); `enterprise_judges` only holds outside judges. The view
 `enterprise_judge_links` (`enterprise_id`, `user_id`, `member`) is the union of
 both and the only thing that decides who judges: a judge reaches every
 challenge that enterprise authored and every room currently serving one.
-Contextual queue guards resolve the chain `room → room_queue_groups →
+Contextual queue guards resolve the chain `rooms.queue_group_id →
 queue_groups.enterprise_id → enterprise_judge_links`. People are managed on the
 enterprise (sponsors module); the queue module has no room-scoped judge routes.
 
