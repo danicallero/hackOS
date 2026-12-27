@@ -408,7 +408,7 @@ blocks (ink, red, blue, cream, yellow) separated by one hairline or an ink gap;
 yellow marks the countdown (the door block on `rooms` stays cream on purpose), red is
 the single live accent. The clock is always 24 h. Arvo has no tabular figures,
 so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
-`--tv-motion-update/move/scene/attention` and `--tv-ease-in-out` in
+`--tv-motion-enter/update/move/mark` and `--tv-ease-in-out` in
 `styles/theme.css` are slower than the app's, because a wall is read from far
 away. `TvMark` (the little TV with antennas) sits next to the event lockup in
 the header.

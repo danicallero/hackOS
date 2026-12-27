@@ -13,9 +13,8 @@ async function freeRoomsOf(client: Queryable, queueGroupIds: number[]) {
   const { rows } = await client.query<{ id: number; rooms: number }>(
     `SELECT qg.id, count(*)::int AS rooms
        FROM queue_groups qg
-       JOIN room_enterprises pooled ON pooled.enterprise_id = qg.enterprise_id
+       JOIN rooms rm ON rm.enterprise_id = qg.enterprise_id AND rm.queue_group_id IS NULL
       WHERE qg.id = ANY($1::int[])
-        AND NOT EXISTS (SELECT 1 FROM room_queue_groups rqg WHERE rqg.room_id = pooled.room_id)
       GROUP BY qg.id`,
     [queueGroupIds],
   );

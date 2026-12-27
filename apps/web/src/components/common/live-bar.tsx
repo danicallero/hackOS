@@ -31,7 +31,7 @@ export function LiveBar({
       {...props}
       data-slot="live-bar"
       className={cn(
-        "bg-background sticky top-0 z-sticky flex min-h-14 flex-wrap items-center gap-x-(--space-within-section) gap-y-2 border-b py-2",
+        "bg-background sticky top-(--sticky-top-offset) z-sticky flex min-h-14 flex-wrap items-center gap-x-(--space-within-section) gap-y-2 border-b py-2",
         className,
       )}
     >

@@ -155,6 +155,19 @@ export function useMenuPopover() {
   return { trigger, visible, anchor, open, close };
 }
 
+/** What parts two blocks of the menu: a line, or a band where a group starts. */
+function MenuLine({ band = false, inset = 0 }: { band?: boolean; inset?: number }) {
+  return (
+    <View
+      style={{
+        backgroundColor: band ? colors.hover : colors.separator,
+        height: band ? space.sm : StyleSheet.hairlineWidth,
+        marginLeft: band ? 0 : inset,
+      }}
+    />
+  );
+}
+
 /** H55, H59: UIKit's context menu, drawn for Android in place of Material's DropdownMenu. */
 export function MenuPopover({
   visible,
@@ -243,38 +256,39 @@ export function MenuPopover({
             const first = block.rows[0];
             if (!first) return null;
             const previous = blocks[index - 1]?.rows[0];
-            const heading =
-              first.section && first.section !== previous?.section ? (
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    ...type.footnote,
-                    color: colors.secondaryLabel,
-                    fontWeight: "600",
-                    paddingLeft: space.lg,
-                    paddingRight: space.lg,
-                    paddingBottom: space.xs,
-                    paddingTop: space.md,
-                    textTransform: "uppercase",
-                    letterSpacing: 0.4,
-                  }}
-                >
-                  {first.section}
-                </Text>
-              ) : index > 0 && !blocks[index - 1]?.choice ? (
-                <View
-                  style={{
-                    backgroundColor: first.groupStart ? colors.hover : colors.separator,
-                    height: first.groupStart ? space.sm : StyleSheet.hairlineWidth,
-                    marginLeft: first.groupStart ? 0 : structured ? labelInset : space.lg,
-                  }}
-                />
-              ) : null;
+            // The wide buttons go without a title, ruled off from what follows.
+            const afterChoice = blocks[index - 1]?.choice;
+            const heading = block.choice ? null : first.section &&
+              first.section !== previous?.section ? (
+              <Text
+                accessibilityRole="header"
+                style={{
+                  ...type.footnote,
+                  color: colors.secondaryLabel,
+                  fontWeight: "600",
+                  paddingLeft: space.lg,
+                  paddingRight: space.lg,
+                  paddingBottom: space.xs,
+                  paddingTop: space.md,
+                  textTransform: "uppercase",
+                  letterSpacing: 0.4,
+                }}
+              >
+                {first.section}
+              </Text>
+            ) : index > 0 && !afterChoice ? (
+              <MenuLine band={first.groupStart} inset={structured ? labelInset : space.lg} />
+            ) : null;
             if (block.choice) {
               return (
                 <Fragment key={first.id}>
-                  {heading}
-                  <View style={{ flexDirection: "row", gap: space.sm, padding: space.sm }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      gap: space.sm,
+                      padding: space.sm,
+                    }}
+                  >
                     {block.rows.map((row) => (
                       <PressableFeedback
                         accessibilityRole="button"
@@ -284,9 +298,11 @@ export function MenuPopover({
                         style={{
                           alignItems: "center",
                           backgroundColor: row.selected ? colors.hover : "transparent",
-                          borderRadius: radius.control,
+                          borderCurve: "continuous",
+                          // Concentric with the menu around it.
+                          borderRadius: radius.container - space.sm,
                           flex: 1,
-                          gap: space.xxs,
+                          gap: space.xs,
                           justifyContent: "center",
                           minHeight: 64,
                           padding: space.sm,
@@ -306,6 +322,7 @@ export function MenuPopover({
                       </PressableFeedback>
                     ))}
                   </View>
+                  {index < blocks.length - 1 ? <MenuLine /> : null}
                 </Fragment>
               );
             }

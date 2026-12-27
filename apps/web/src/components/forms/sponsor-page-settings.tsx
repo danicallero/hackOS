@@ -7,6 +7,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorPage, SponsorPageKey } from "@/lib/sponsor-page";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts } from "@/lib/translations";
 
 /** H71 */
 export function SponsorPageSettings({
@@ -37,6 +39,7 @@ export function SponsorPageSettings({
   onChange: (settings: SponsorPage) => void;
 }) {
   const { t } = useLocale();
+  const offerTranslations = useOfferTranslations();
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(settings.body);
@@ -60,8 +63,18 @@ export function SponsorPageSettings({
     setPending(true);
     setError(null);
     try {
-      onChange(await api.put<SponsorPage>(path, { body: draft, dueDate: dueDate || null }));
+      let saved = await api.put<SponsorPage>(path, { body: draft, dueDate: dueDate || null });
+      onChange(saved);
       setEditing(false);
+      offerTranslations({
+        type: "sponsor_page",
+        id: page,
+        content: { body: saved.body },
+        onApproved: (approved) => {
+          saved = applyReviewedTexts(saved, approved);
+          onChange(saved);
+        },
+      });
     } catch (err) {
       setError(err);
     } finally {

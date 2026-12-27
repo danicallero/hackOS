@@ -16,11 +16,9 @@ type Invite = { id: number; token: string; expiresAt: string; remainingRedeems: 
 
 /** H43 */
 export function RepresentativeInvites({
-  id,
   enterpriseId,
   atLimit,
 }: {
-  id?: string;
   enterpriseId: number;
   /** H43 */
   atLimit: boolean;
@@ -69,7 +67,7 @@ export function RepresentativeInvites({
     }
   }
   return (
-    <div id={id} ref={region} tabIndex={-1} className="space-y-4 border-b pb-4 outline-none">
+    <div ref={region} tabIndex={-1} className="space-y-4 border-b pb-4 outline-none">
       <p className="text-muted-foreground text-sm">{t("representativeInviteLimit")}</p>
       {error ? (
         <LoadFailure title={t("couldNotLoadInvitations")} error={error} onRetry={() => refresh()} />

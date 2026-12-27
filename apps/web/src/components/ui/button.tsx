@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
 import { Spinner } from "@/components/ui/spinner"
+import { CompactLabels, HoverHint } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -53,6 +54,9 @@ const buttonVariants = cva(
   }
 )
 
+const labelWhenHidden = (node: HTMLElement) =>
+  node.hasAttribute("data-icon-only") ? node.textContent : undefined
+
 function Button({
   className,
   variant = "default",
@@ -74,7 +78,10 @@ function Button({
     loading?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
-  const labelTitle = typeof props["aria-label"] === "string" ? props["aria-label"] : undefined
+  const compacts = React.use(CompactLabels)
+  const iconAlone = size === "icon" || size === "icon-xs"
+  const explained = props["data-tooltip-trigger" as keyof typeof props] !== undefined
+  const hint = explained ? undefined : (title ?? (iconAlone ? props["aria-label"] : undefined))
 
   const unavailable = Boolean(disabled || loading || props["aria-disabled"] === true || props["aria-disabled"] === "true")
   const content = (contentChildren: React.ReactNode) => (
@@ -87,13 +94,12 @@ function Button({
     ? React.cloneElement(children, undefined, loading ? content(children.props.children) : children.props.children)
     : loading ? content(children) : children
 
-  return (
+  const button = (
     <Comp
       data-slot="button"
       data-variant={variant}
       data-size={size}
       data-loading={loading || undefined}
-      title={title ?? (props["data-tooltip-trigger" as keyof typeof props] === undefined ? labelTitle : undefined)}
       className={cn(buttonVariants({ variant, size, flush, iconOnly, className }))}
       {...props}
       disabled={asChild ? undefined : disabled || loading}
@@ -127,6 +133,8 @@ function Button({
       {renderedChildren}
     </Comp>
   )
+  if (hint) return <HoverHint text={hint}>{button}</HoverHint>
+  return compacts && !explained ? <HoverHint text={labelWhenHidden}>{button}</HoverHint> : button
 }
 
 export { Button, buttonVariants }

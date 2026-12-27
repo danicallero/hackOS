@@ -12,7 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { DismissGuard } from "@/components/ui/overlay-guard";
-import { titleWhenCut } from "@/lib/title-when-cut";
+import { HoverHint } from "@/components/ui/tooltip";
 
 import { cn } from "@/lib/utils";
 
@@ -93,15 +93,16 @@ export function Modal({
               )}
             >
               {Icon && <Icon className="text-muted-foreground size-5 shrink-0" />}
-              <span
-                className={cn(
-                  "heading-label min-w-0 break-words",
-                  headerNavigation && "max-sm:truncate max-sm:[text-box:normal]",
-                )}
-                {...titleWhenCut(title)}
-              >
-                {title}
-              </span>
+              <HoverHint text={title} whenCut>
+                <span
+                  className={cn(
+                    "heading-label min-w-0 break-words",
+                    headerNavigation && "max-sm:truncate max-sm:[text-box:normal]",
+                  )}
+                >
+                  {title}
+                </span>
+              </HoverHint>
             </DialogTitle>
             {description && (
               <DialogDescription className={cn("break-words", headerActions && "text-left")}>

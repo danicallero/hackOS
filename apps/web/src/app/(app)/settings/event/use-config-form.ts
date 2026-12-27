@@ -21,12 +21,14 @@ export function useConfigForm<V extends FieldValues>({
   fromConfig,
   toastKey,
   onDirtyChange,
+  onSaved,
 }: {
   schema: z.ZodType<V, V>;
   defaultValues: DefaultValues<V>;
   fromConfig: (config: EventConfig) => V;
   toastKey: MessageKey;
   onDirtyChange: (dirty: boolean) => void;
+  onSaved?: (saved: EventConfig) => void;
 }) {
   const { t } = useLocale();
   const { config, status, applyConfig } = useEventConfig();
@@ -59,6 +61,7 @@ export function useConfigForm<V extends FieldValues>({
       reset(fromConfig(next));
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t(toastKey) });
+      onSaved?.(next);
     } catch (err) {
       setSaveState("error");
       failSave(apiErrorText(err, t, t("couldNotSaveEventSettings")));

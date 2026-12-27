@@ -179,6 +179,7 @@ pnpm lint                             # Biome and repository guards
 pnpm design-system [entry…]            # print /design-system, the interface docs, as text
 pnpm design-system --search <text>     # list the entries that mention a text (in English)
 pnpm check:patterns                   # UI pattern guard
+pnpm check:motion                     # motion guard: tokens, curves, one way to animate
 pnpm check:architecture               # import cycles and layer order
 pnpm check:mocks                      # test mocks that point at missing files
 pnpm check:duplication                # blocks SonarCloud would count as duplicated
@@ -187,6 +188,7 @@ pnpm --filter @hackos/api test:serial test/<file>.test.ts   # one API test file
 pnpm --filter @hackos/web test        # web unit tests
 pnpm --filter @hackos/mobile test     # mobile Jest tests
 pnpm --filter @hackos/shared test     # shared contracts
+pnpm --filter @hackos/render test     # campaign render contract (no Chrome needed)
 pnpm test:ui:install                  # install Playwright browsers once
 pnpm test:ui                          # Playwright + fast native screen tests
 pnpm test:ui:native                   # Detox on a simulator or device

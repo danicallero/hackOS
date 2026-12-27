@@ -251,8 +251,10 @@ function moduleOf(file) {
   return found;
 }
 // docs/ui-standard.md §1: tables, lists and inboxes take the whole width.
+// The history at the end of a page stays folded, so it never makes the page a list.
+const foldedList = "apps/web/src/components/audit/audit-history.tsx";
 const drawsList = (file, seen = new Set()) => {
-  if (seen.has(file)) return false;
+  if (file === foldedList || seen.has(file)) return false;
   seen.add(file);
   const found = moduleOf(file);
   return found.lists || found.imports.some((next) => drawsList(next, seen));
@@ -710,7 +712,7 @@ function scan(file) {
       /(?:type-meta|text-muted-foreground)/.test(className) &&
       !hintOwners.some((path) => file.startsWith(path))
     )
-      report(node, "hand-made field help (Hint)");
+      report(node, "hand-made field help (HoverHint)");
     if (
       tag === "SidePanelEditor" &&
       !/cancel=\{false\}/.test(attribute("cancel")) &&
@@ -1139,6 +1141,23 @@ function scan(file) {
       /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
     )
       report(node, "motion utility");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "title" &&
+      /^(?!iframe$|svg$)(?:[a-z]|\w+Primitive\.|PlainButton$|Link$|TableCell$|TableRow$)/.test(
+        node.parent.parent.tagName.getText(source),
+      )
+    )
+      report(node, "browser hint (HoverHint)");
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(source) === "HoverHint" &&
+      ts.isJsxElement(node.parent) &&
+      node.parent.openingElement.attributes.properties.some(
+        (property) => ts.isJsxAttribute(property) && property.name.getText(source) === "asChild",
+      )
+    )
+      report(node, "HoverHint inside an asChild trigger, which loses its props (put it outside)");
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&

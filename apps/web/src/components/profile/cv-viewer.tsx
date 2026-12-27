@@ -11,6 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkButton } from "@/components/ui/link-button";
 import { overlayIconButtonClass } from "@/components/ui/overlay-guard";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HoverHint } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
@@ -129,15 +130,16 @@ export function CvViewer({
         state.status === "missing" ? undefined : (
           <>
             {state.status === "ready" ? (
-              <a
-                href={state.url}
-                download={state.filename}
-                className={overlayIconButtonClass}
-                aria-label={t("downloadCv")}
-                title={t("downloadCv")}
-              >
-                <DownloadSimpleIcon aria-hidden="true" />
-              </a>
+              <HoverHint text={t("downloadCv")}>
+                <a
+                  href={state.url}
+                  download={state.filename}
+                  className={overlayIconButtonClass}
+                  aria-label={t("downloadCv")}
+                >
+                  <DownloadSimpleIcon aria-hidden="true" />
+                </a>
+              </HoverHint>
             ) : (
               <IconButton
                 type="button"
@@ -149,16 +151,17 @@ export function CvViewer({
                 <DownloadSimpleIcon aria-hidden="true" />
               </IconButton>
             )}
-            <a
-              href={apiAssetUrl(path)}
-              target="_blank"
-              rel="noreferrer"
-              className={overlayIconButtonClass}
-              aria-label={t("openInNewTab")}
-              title={t("openInNewTab")}
-            >
-              <ArrowSquareOutIcon aria-hidden="true" />
-            </a>
+            <HoverHint text={t("openInNewTab")}>
+              <a
+                href={apiAssetUrl(path)}
+                target="_blank"
+                rel="noreferrer"
+                className={overlayIconButtonClass}
+                aria-label={t("openInNewTab")}
+              >
+                <ArrowSquareOutIcon aria-hidden="true" />
+              </a>
+            </HoverHint>
           </>
         )
       }

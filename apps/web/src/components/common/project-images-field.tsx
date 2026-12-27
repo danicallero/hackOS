@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
+import { HoverHint } from "@/components/ui/tooltip";
 import { apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -175,25 +176,26 @@ export function ProjectImagesField({
           </figure>
         ))}
         {canAdd && photos.length > 0 && (
-          <PlainButton
-            id={id}
-            type="button"
-            disabled={uploading}
-            data-photo-add=""
-            aria-labelledby={ariaLabelledBy}
-            aria-describedby={ariaDescribedBy}
-            aria-invalid={ariaInvalid}
-            aria-label={t("addPhotos")}
-            title={t("addPhotos")}
-            onClick={() => inputRef.current?.click()}
-            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-inset flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-surface border border-dashed transition-colors disabled:opacity-60"
-          >
-            {uploading ? (
-              <Spinner className="size-5" />
-            ) : (
-              <PlusIcon aria-hidden="true" className="size-5" />
-            )}
-          </PlainButton>
+          <HoverHint text={t("addPhotos")}>
+            <PlainButton
+              id={id}
+              type="button"
+              disabled={uploading}
+              data-photo-add=""
+              aria-labelledby={ariaLabelledBy}
+              aria-describedby={ariaDescribedBy}
+              aria-invalid={ariaInvalid}
+              aria-label={t("addPhotos")}
+              onClick={() => inputRef.current?.click()}
+              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-inset flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-surface border border-dashed transition-colors disabled:opacity-60"
+            >
+              {uploading ? (
+                <Spinner className="size-5" />
+              ) : (
+                <PlusIcon aria-hidden="true" className="size-5" />
+              )}
+            </PlainButton>
+          </HoverHint>
         )}
       </div>
       <Modal

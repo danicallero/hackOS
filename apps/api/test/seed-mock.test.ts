@@ -46,11 +46,10 @@ it("seeds a freshly migrated schema and preserves complete fixtures on rerun (#1
     const broken = await client.query(`SELECT qe.id FROM queue_entries qe
       JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
       JOIN queue_groups qg ON qg.id = qgc.queue_group_id
-      LEFT JOIN room_queue_groups rqg ON rqg.queue_group_id = qg.id
-      LEFT JOIN room_enterprises re ON re.room_id = rqg.room_id
+      LEFT JOIN rooms rm ON rm.queue_group_id = qg.id
       LEFT JOIN project_challenges pc ON pc.repo_id = qe.repo_id AND pc.challenge_id = qe.challenge_id
       JOIN project_eligibility pe ON pe.repo_id = qe.repo_id
-      WHERE re.enterprise_id IS DISTINCT FROM qg.enterprise_id OR pc.repo_id IS NULL OR NOT pe.eligible`);
+      WHERE rm.enterprise_id IS DISTINCT FROM qg.enterprise_id OR pc.repo_id IS NULL OR NOT pe.eligible`);
     expect(broken.rows).toEqual([]);
     expect(
       (

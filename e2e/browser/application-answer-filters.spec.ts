@@ -154,6 +154,9 @@ test("filter answers and dietary needs, then reopen a response by its ID", async
   ).toBe(href);
   await page.reload();
   await expect(actions).toBeVisible({ timeout: 15_000 });
+  // A hint under a resting mouse leaves Escape to the review.
+  await actions.hover();
+  await expect(page.getByRole("tooltip")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/response=/);
   await page.goto(href.replace("tab=review&", ""));

@@ -98,7 +98,7 @@ export function BuilderRow({
     <div
       className={cn(
         "list-row flex min-h-14 items-center gap-1 px-(--inset-compact)",
-        open && "bg-background sticky top-0 z-raised",
+        open && "bg-background sticky top-(--sticky-top-offset) z-raised",
       )}
     >
       {dragHandle}

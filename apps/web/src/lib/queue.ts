@@ -100,6 +100,8 @@ export interface RoomView {
   active: QueueEntry | null;
   called: QueueEntry[];
   next: QueueEntry[];
+  /** Whether it has called a team since its queue was last cleared. */
+  has_called: boolean;
   /** The first number after the called teams of the queue. The public TV projection omits it. */
   firstWaitingPosition?: number;
   crossRoomSkips: CrossRoomSkip[];
@@ -276,7 +278,10 @@ export const moveQueueEntry = (entryId: number, position: number) =>
 
 export const getRoomView = (roomId: number, signal?: AbortSignal) =>
   api.get<RoomView>(`/api/queue/rooms/${roomId}/view`, { signal });
+/** H41: what the public screens show. Before the judging it leaves out the rooms that have not called. */
 export const getAllRoomViews = () => api.get<RoomView[]>("/api/tv/rooms", { credentials: "omit" });
+/** H29: every room of the event, for whoever operates the queues. */
+export const getOperatorRoomViews = () => api.get<RoomView[]>("/api/queue/rooms/views");
 export const getChallengeProgress = (challengeId: number, signal?: AbortSignal) =>
   api.get<ChallengeProgress>(`/api/queue/challenges/${challengeId}/progress`, { signal });
 export const getRoomPace = (roomId: number, signal?: AbortSignal, challengeId?: number | null) =>
@@ -449,25 +454,8 @@ export interface QueueDraw {
   outdated: boolean;
 }
 
-/** H29, H39: when each queue ends with the rooms it has, until the first team is called. */
-export interface QueuePlan {
-  queues: {
-    queueGroupId: number;
-    teams: number;
-    rooms: number;
-    freeRooms: number;
-    minutes: number;
-    finishesAt: string | null;
-    endsLate: boolean;
-    roomsNeeded: number | null;
-  }[];
-  last: { queueGroupId: number; roomsToCatchUp: number } | null;
-}
-
 export const getQueueDraw = () =>
-  api.get<{ canRedraw: boolean; plan: QueuePlan | null; draw: QueueDraw | null }>(
-    "/api/queue/draw",
-  );
+  api.get<{ canRedraw: boolean; draw: QueueDraw | null }>("/api/queue/draw");
 
 /** `drawId` is the draw on screen, so a newer one is never thrown away unseen. */
 export const redrawQueues = (drawId: number) =>

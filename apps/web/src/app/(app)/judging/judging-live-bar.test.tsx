@@ -2,6 +2,7 @@ import { getByRole } from "@testing-library/dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { hintOf } from "@/test/hint";
 import { JudgingHeaderActions, JudgingRoomSelect } from "./judging-live-bar";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -45,14 +46,10 @@ it("keeps the room inside its row and names it in full where it is cut (H29)", a
     ),
   );
   const trigger = getByRole(container, "combobox", { name: "roomLabel" });
-  const point = () =>
-    act(async () => trigger.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })));
-  await point();
-  expect(trigger.hasAttribute("title")).toBe(false);
+  expect(await hintOf(trigger)).toBeNull();
   const value = trigger.querySelector('[data-slot="select-value"]')!;
   Object.defineProperty(value, "scrollWidth", { value: 400 });
-  await point();
-  expect(trigger.getAttribute("title")).toBe("Main Hall, Best Use of AI in Public Transport");
+  expect(await hintOf(trigger)).toBe("Main Hall, Best Use of AI in Public Transport");
   expect(trigger.className).toContain("max-w-[min(20rem,100%)]");
 });
 

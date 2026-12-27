@@ -3,6 +3,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { CountChip } from "@/components/common/count-chip";
 import { PageLayout } from "@/components/common/page-layout";
+import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top";
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
@@ -38,6 +39,14 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
   );
 }
 
+function PlainTop({ children }: { children: ReactNode }) {
+  return (
+    <div {...useStickyTop<HTMLDivElement>()} className="space-y-3">
+      <InStickyTopContext value={true}>{children}</InStickyTopContext>
+    </div>
+  );
+}
+
 /** docs/ui-standard.md §1, T2 */
 export function RecordLayout({
   header,
@@ -68,7 +77,7 @@ export function RecordLayout({
           {top}
         </HeroBackdrop>
       ) : (
-        <div className="space-y-3">{top}</div>
+        <PlainTop>{top}</PlainTop>
       )}
       {/* Named only where the columns leave free space on the right for a row's actions. */}
       <div className={cn("relative z-raised min-w-0", aside && !wide && "@container/record")}>
@@ -84,7 +93,7 @@ export function RecordLayout({
           {/* Levels the first 32px property row with the main column's first line, a 36px control or
             heading (docs/design-web.md, side-by-side columns). */}
           {aside && (
-            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
+            <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-top-offset)+1.5rem)] lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
               {aside}
             </aside>
           )}

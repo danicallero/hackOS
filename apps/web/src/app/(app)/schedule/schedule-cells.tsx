@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { optionRow } from "@/components/ui/option-row";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useRefocusAfterSave } from "@/hooks/use-refocus-after-save";
 import { ApiError } from "@/lib/api";
@@ -40,7 +41,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { parseTypedTime } from "@/lib/typed-date";
 import { cn } from "@/lib/utils";
@@ -69,7 +69,11 @@ export function ScheduleStatusBadge({
     <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>{scheduleStatusLabel(status, t)}</StatusBadge>
   );
   if (status === "scheduled" && item.publishAt) {
-    return <span title={formatEventDate(item.publishAt, language, "dateTime")}>{badge}</span>;
+    return (
+      <HoverHint text={formatEventDate(item.publishAt, language, "dateTime")}>
+        <span>{badge}</span>
+      </HoverHint>
+    );
   }
   return badge;
 }
@@ -257,19 +261,20 @@ export function EditableAudienceCell({
 
   return (
     <Popover open={open} onOpenChange={setPopoverOpen}>
-      <PopoverTrigger asChild>
-        <PlainButton
-          ref={trigger}
-          type="button"
-          disabled={saving}
-          {...titleWhenCut(audienceSummary(audiences, t, audienceRoles.names))}
-          className={cn(CELL_TRIGGER, "truncate")}
-          {...editableTablePopupProps(GRID, { open, onOpen: () => setPopoverOpen(true) })}
-        >
-          <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
-          {audienceSummary(audiences, t, audienceRoles.names)}
-        </PlainButton>
-      </PopoverTrigger>
+      <HoverHint text={audienceSummary(audiences, t, audienceRoles.names)} whenCut>
+        <PopoverTrigger asChild>
+          <PlainButton
+            ref={trigger}
+            type="button"
+            disabled={saving}
+            className={cn(CELL_TRIGGER, "truncate")}
+            {...editableTablePopupProps(GRID, { open, onOpen: () => setPopoverOpen(true) })}
+          >
+            <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
+            {audienceSummary(audiences, t, audienceRoles.names)}
+          </PlainButton>
+        </PopoverTrigger>
+      </HoverHint>
       <PopoverContent
         align="start"
         sideOffset={cellListOffset(trigger.current)}
@@ -343,19 +348,21 @@ export function EditableScannableCell({
   }
 
   return (
-    <div className="flex min-h-control items-center gap-2 text-sm" title={disabledHint}>
-      <Checkbox
-        ref={control}
-        id={inputId}
-        checked={checked}
-        disabled={disabled || saving}
-        aria-label={fieldLabel}
-        onKeyDown={handleScheduleGridKeyDown}
-        onCheckedChange={(next) => void change(next === true)}
-        data-schedule-focusable="true"
-      />
-      <Label htmlFor={inputId}>{checked ? t("yesLabel") : t("noLabel")}</Label>
-    </div>
+    <HoverHint text={disabledHint}>
+      <div className="flex min-h-control items-center gap-2 text-sm">
+        <Checkbox
+          ref={control}
+          id={inputId}
+          checked={checked}
+          disabled={disabled || saving}
+          aria-label={fieldLabel}
+          onKeyDown={handleScheduleGridKeyDown}
+          onCheckedChange={(next) => void change(next === true)}
+          data-schedule-focusable="true"
+        />
+        <Label htmlFor={inputId}>{checked ? t("yesLabel") : t("noLabel")}</Label>
+      </div>
+    </HoverHint>
   );
 }
 
@@ -517,20 +524,21 @@ export function EditableOwnersCell({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <PlainButton
-          ref={trigger}
-          type="button"
-          {...titleWhenCut(ownerNames(item))}
-          className={cn(CELL_TRIGGER, "truncate")}
-          {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
-        >
-          <span className="sr-only">
-            {t("editScheduleFieldAria", { field: t("ownersLabel") })}:{" "}
-          </span>
-          {ownerNames(item) || <span className="text-muted-foreground">{t("noOwnersYet")}</span>}
-        </PlainButton>
-      </PopoverTrigger>
+      <HoverHint text={ownerNames(item)} whenCut>
+        <PopoverTrigger asChild>
+          <PlainButton
+            ref={trigger}
+            type="button"
+            className={cn(CELL_TRIGGER, "truncate")}
+            {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
+          >
+            <span className="sr-only">
+              {t("editScheduleFieldAria", { field: t("ownersLabel") })}:{" "}
+            </span>
+            {ownerNames(item) || <span className="text-muted-foreground">{t("noOwnersYet")}</span>}
+          </PlainButton>
+        </PopoverTrigger>
+      </HoverHint>
       <PopoverContent
         align="start"
         sideOffset={cellListOffset(trigger.current)}

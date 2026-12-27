@@ -5,6 +5,7 @@ import { GENERIC_LOST_ART, type MascotArtKind } from "@hackos/shared/mascot-art"
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { boil } from "@/components/common/boiling-line";
 import { EMPTY_ICONS } from "@/components/common/empty-icons";
+import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
@@ -214,10 +215,12 @@ export function Sketch({
 }) {
   const id = `empty-art${useId().replace(/\W/g, "-")}`;
   const svg = useRef<SVGSVGElement>(null);
+  const motion = useDrawingMotion();
   useEffect(() => (svg.current ? boil(svg.current) : undefined), []);
   return (
     <svg
       ref={svg}
+      {...motion}
       viewBox={viewBox}
       overflow="visible"
       aria-hidden="true"

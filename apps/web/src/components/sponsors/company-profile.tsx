@@ -130,7 +130,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
 
   return (
     <PageLayout width="workspace">
-      <HeroBackdrop ambient={companyAmbient(company)} className="space-y-3">
+      <HeroBackdrop ambient={companyAmbient(company)} className="space-y-3" stays={false}>
         <CompanyRecordHeader
           company={company}
           context={context}

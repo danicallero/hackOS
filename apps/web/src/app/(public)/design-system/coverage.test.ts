@@ -9,6 +9,7 @@ const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
   Calendar: "opens inside DateTimeInput",
+  Fold: "what Collapsible and Accordion open with",
   TimeList: "opens inside DateTimeInput",
   SelectionBar: "ListToolbar shows it while rows are selected; its page draws that state",
   SelectionStatus: "announces the count of ListToolbar's selection bar; shown inside it",
@@ -71,6 +72,7 @@ const INTERNAL: Record<string, string> = {
   CityPicker: "searches cities through the API",
   LibraryPicker: "loads an event library through the API",
   LibraryManager: "edits an event library through the API",
+  SavedTranslationReviewProvider: "opens TranslationReview above the pages",
   TranslationReview: "requests translations through the API",
   TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",
