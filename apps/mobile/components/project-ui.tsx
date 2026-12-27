@@ -217,7 +217,12 @@ export function ProjectStatus({
         </View>
       ) : null}
       <EmptyArt kind={art} />
-      <Text style={[type.title2, { color: colors.label, textAlign: "center" }]}>{label}</Text>
+      <Text
+        dynamicTypeRamp="title2"
+        style={[type.title2, { color: colors.label, textAlign: "center" }]}
+      >
+        {label}
+      </Text>
       {detail ? (
         <Text style={[type.footnote, { color: colors.washSecondaryLabel, textAlign: "center" }]}>
           {detail}
