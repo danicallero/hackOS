@@ -50,6 +50,8 @@ whether the route is Better Auth's own or this app's.
 | project invitation | `POST /api/me/projects/:id/invites` | 10 attempts/10min; one invitation per recipient/min | inviter; inviter and resolved recipient | fixed — successful idempotent replays do not consume the budget |
 | campaign email preview | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | 30/min | authenticated user id | fixed — reading a hostile body can take a second (H52, #1420) |
 | campaign email save | `PATCH /api/campaigns/:id/deliveries/:deliveryId` when it brings `email` | 30/min | authenticated user id | fixed — same reason; other edits do not count |
+| campaign email test | `POST /api/campaigns/:id/deliveries/:deliveryId/email-test` | 10/hour, refused ones included | authenticated user id | fixed — it sends real mail (#1420) |
+| campaign email test, per campaign | same route, only the tests that would go out | 30/hour | campaign id | fixed — shared by everyone who edits the campaign |
 
 Project invitation attempts count even when the recipient is invalid. The
 recipient cooldown uses the resolved account ID, so email and diary-contact ID

@@ -7,7 +7,7 @@ import { pool } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { getRequestContext, runWithRequestContext } from "../../runtime/request-context.js";
 import { findAsset, type StoredAsset } from "./assets.js";
-import { isStillPublic } from "./renders.js";
+import { unpublishedFactsOf } from "./renders.js";
 
 /** Outlook for Windows shows neither WebP nor video. */
 const EXTENSIONS = new Map([
@@ -53,7 +53,7 @@ function readToken(token: string): ImageOfEmail | null {
 
 /**
  * The signature only names the image. What lets it out is that an approved email pins it now, and
- * that all it shows is public now (H18, H60). An email is opened long after it was sent, so an
+ * that all it shows is public now (H18, H60), except a result the approver let out. An email is opened long after it was sent, so an
  * archived campaign or file and a closed edition do not stop it; withdrawing the approval does.
  * Every refusal is the same, so none tells whether a hidden result exists.
  */
@@ -67,9 +67,13 @@ export async function findEmailImage(token: string): Promise<StoredAsset> {
 }
 
 async function publicImage({ deliveryId, assetId }: ImageOfEmail): Promise<StoredAsset | null> {
-  const { rows } = await pool.query<{ event_key: string; campaign_id: number }>(
+  const { rows } = await pool.query<{
+    event_key: string;
+    campaign_id: number;
+    approved_unpublished_result: boolean;
+  }>(
     // Of any edition: a mail client cannot say which one it wants.
-    `SELECT d.event_key, d.campaign_id FROM campaign_deliveries d
+    `SELECT d.event_key, d.campaign_id, d.approved_unpublished_result FROM campaign_deliveries d
        JOIN campaign_delivery_items i ON i.delivery_id = d.id
       WHERE d.id = $1 AND i.asset_id = $2 AND d.kind = 'email' AND d.status = 'approved'`,
     [deliveryId, assetId],
@@ -78,7 +82,10 @@ async function publicImage({ deliveryId, assetId }: ImageOfEmail): Promise<Store
   if (!pinned) return null;
   return runWithRequestContext({ ...getRequestContext(), edition: pinned.event_key }, async () => {
     const { asset, storageKey } = await findAsset(pool, { id: pinned.campaign_id, assetId });
-    if (!worksInEmail(asset) || !(await isStillPublic(pool, asset))) return null;
+    const isHidden = (await unpublishedFactsOf(pool, asset)).some(
+      (fact) => fact !== "winners" || !pinned.approved_unpublished_result,
+    );
+    if (!worksInEmail(asset) || isHidden) return null;
     return { storageKey, asset: { ...asset, fileName: emailImageName(asset) } };
   });
 }

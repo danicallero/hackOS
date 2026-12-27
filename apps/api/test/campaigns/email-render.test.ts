@@ -2,19 +2,19 @@ import "./env.js";
 import type { CampaignEmailPreview } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
-import { withTransaction } from "../../src/db/pool.js";
+import { pool, withTransaction } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { emailWorld, mail } from "./email-fixtures.js";
 import { png } from "./files.js";
 import { reason } from "./fixtures.js";
-import { publishWinners, winnerWorld } from "./winner-fixtures.js";
+import { nameTeam, publishWinners, winnerWorld } from "./winner-fixtures.js";
 
 const getApp = useTestApp();
 const world = emailWorld(getApp);
 const { call, uploaded, rendered, create, createApprover, approve, detail } = world;
 const { save, withEmail, withApprovedEmail, preview, open } = world;
-const { winner } = winnerWorld(world);
+const { winner, winnersPiece } = winnerWorld(world);
 
 const lazyRender = () => import("../../src/modules/campaigns/email-render.js");
 
@@ -229,8 +229,26 @@ describe("the images of an email (H18, H60, #1420)", () => {
     await publishWinners(false);
     await expectHidden(url);
     await expect(sent(deliveryId)).rejects.toMatchObject({
-      details: { problems: [{ assetId: made, reason: "not_public" }] },
+      details: { problems: [{ assetId: made, reason: "result_not_public" }] },
     });
+  });
+
+  it("load before the result is public when the approver confirmed it, never a hidden name", async () => {
+    const context = await winner();
+    const { headers, id, memberIds } = context;
+    await nameTeam(memberIds);
+    const made = await rendered(headers, id, await winnersPiece(headers, id, { members: "Ana" }));
+    const { id: deliveryId } = await create(headers, id, [made], "email");
+    const path = `/${id}/deliveries/${deliveryId}`;
+    await save(headers, path, { es: mail({ body: `![Ganador](asset:${made})` }) });
+    const { approverHeaders } = await createApprover();
+    const confirm = { confirmUnpublishedResult: true };
+    expect((await approve(approverHeaders, path, 2, confirm)).statusCode).toBe(200);
+    const { images } = (await preview(headers, path)).json() as CampaignEmailPreview;
+    const url = images[0]?.url as string;
+    expect((await open(url)).statusCode).toBe(200);
+    await pool.query("UPDATE user_public_profiles SET directory_visible = false");
+    await expectHidden(url);
   });
 
   it("keep loading in an email of a past edition or an archived campaign", async () => {

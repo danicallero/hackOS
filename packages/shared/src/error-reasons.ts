@@ -186,6 +186,12 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
@@ -204,7 +210,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
   /** 409: a version of a piece or a delivery uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
-  /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
+  /** 409: the file shows a name its owner does not share now (H18, #1420). */
+  CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
+  /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
   CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
@@ -241,12 +249,6 @@ export const ERROR_REASONS = {
   CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
   /** 409: the images of a test are over `details.maxMb` together (#1420). */
   CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
-  /** 400: the email source has no text, image or button left to send (H52). */
-  EMAIL_CONTENT_EMPTY: "email_content_empty",
-  /** 400: the email source, or the email it makes, is over a size limit (H52). */
-  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
-  /** 400: the email source is nested too deeply or has too many elements (H52). */
-  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

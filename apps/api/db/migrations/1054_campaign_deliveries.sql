@@ -15,13 +15,17 @@ CREATE TABLE public.campaign_deliveries (
   -- Null in an approved delivery once the approver's account is removed (H54).
   approved_by integer REFERENCES public.users (id) ON DELETE SET NULL,
   approved_at timestamptz,
+  -- H60: the approver confirmed that it tells a result that was not public.
+  approved_unpublished_result boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, campaign_id),
   CONSTRAINT campaign_deliveries_approval_has_a_date
     CHECK ((status = 'approved') = (approved_at IS NOT NULL)),
   CONSTRAINT campaign_deliveries_approver_needs_approval
-    CHECK (approved_by IS NULL OR status = 'approved')
+    CHECK (approved_by IS NULL OR status = 'approved'),
+  CONSTRAINT campaign_deliveries_confirmation_needs_approval
+    CHECK (status = 'approved' OR NOT approved_unpublished_result)
 );
 CREATE INDEX campaign_deliveries_campaign_order_idx
   ON public.campaign_deliveries (campaign_id, id DESC);
@@ -77,8 +81,9 @@ BEGIN
     RAISE EXCEPTION 'a campaign delivery keeps its campaign and kind' USING ERRCODE = '55006';
   END IF;
   IF OLD.status <> 'draft' AND NEW.status = OLD.status
-     AND ((NEW.name, NEW.revision, NEW.approved_at)
-            IS DISTINCT FROM (OLD.name, OLD.revision, OLD.approved_at)
+     AND ((NEW.name, NEW.revision, NEW.approved_at, NEW.approved_unpublished_result)
+            IS DISTINCT FROM
+            (OLD.name, OLD.revision, OLD.approved_at, OLD.approved_unpublished_result)
           OR (NEW.approved_by IS NOT NULL AND NEW.approved_by IS DISTINCT FROM OLD.approved_by))
   THEN
     RAISE EXCEPTION 'an approved or canceled campaign delivery is immutable'

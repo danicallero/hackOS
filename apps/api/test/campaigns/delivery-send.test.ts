@@ -1,17 +1,18 @@
 import "./env.js";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { describe, expect, it } from "vitest";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import { useTestApp } from "../helpers.js";
 import { deliveryWorld, filesOf } from "./delivery-fixtures.js";
-import { untilCampaignRequestsWait, whileCampaignIsLocked } from "./fixtures.js";
+import { auditRows, untilCampaignRequestsWait, whileCampaignIsLocked } from "./fixtures.js";
 import type { Headers } from "./render-fixtures.js";
-import { publishWinners, winnerWorld } from "./winner-fixtures.js";
+import { nameTeam, publishWinners, winnerWorld } from "./winner-fixtures.js";
 
 const getApp = useTestApp();
 const world = deliveryWorld(getApp);
 const { call, producerWithPiece, rendered, create, createApprover } = world;
 const { approve, withDraft, withApproved, detail } = world;
-const { winner } = winnerWorld(world);
+const { winner, winnersPiece } = winnerWorld(world);
 
 /** What the sender of a later part will do right before each delivery. */
 async function send(deliveryId: number) {
@@ -85,7 +86,7 @@ describe("what can go out (H18, H60, #1420)", () => {
     const { headers, approverHeaders, piece, path, delivery } = await withRendered();
     expect((await approve(approverHeaders, path)).statusCode).toBe(200);
     const saved = await call(headers, "POST", `${piece}/versions`, {
-      ...{ basedOn: 1, templateVersion: 1 },
+      ...{ basedOn: 1, templateVersion: CAMPAIGN_TEMPLATES.notice.version },
       content: { es: { fields: { headline: "Otra", level: "info" }, images: {} } },
     });
     expect(saved.statusCode).toBe(201);
@@ -95,20 +96,58 @@ describe("what can go out (H18, H60, #1420)", () => {
     expect(await refusal(delivery.id)).toBe("campaign_delivery_not_ready");
   });
 
-  it("neither approves nor sends a result that is not public", async () => {
+  it("asks to confirm a result that is not public before approving it", async () => {
+    const context = await winner();
+    const ready = await withRendered(context.winners, Promise.resolve(context));
+    const { approverHeaders, path, made, delivery } = ready;
+    const hidden = [{ assetId: made, reason: "result_not_public" }];
+    const refused = await approve(approverHeaders, path);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details).toEqual({
+      ...{ code: "campaign_result_not_public", problems: hidden },
+    });
+    expect(await detail(approverHeaders, path)).toMatchObject({
+      ...{ status: "draft", revision: 1, problems: hidden },
+    });
+
+    const confirm = { confirmUnpublishedResult: true };
+    const approved = await approve(approverHeaders, path, 1, confirm);
+    expect(approved.json()).toMatchObject({
+      ...{ status: "approved", problems: [], approval: { unpublishedResult: true } },
+    });
+    expect((await auditRows(delivery.id, "campaign_delivery")).at(-1)).toMatchObject({
+      ...{ action: "approved", after: { unpublishedResult: true } },
+    });
+    expect(await refusal(delivery.id)).toBeNull();
+
+    const edited = await call(ready.headers, "PATCH", path, { basedOn: 2, name: "Another" });
+    expect(edited.json()).toMatchObject({ approval: null, problems: hidden });
+    expect((await approve(approverHeaders, path, 3)).statusCode).toBe(409);
+  });
+
+  it("stops a result that is hidden after a normal approval", async () => {
     const context = await winner();
     await publishWinners(true);
     const ready = await withRendered(context.winners, Promise.resolve(context));
-    await publishWinners(false);
-    const refused = await approve(ready.approverHeaders, ready.path);
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json().error.details.problems).toEqual([
-      { assetId: ready.made, reason: "not_public" },
-    ]);
-    await publishWinners(true);
-    expect((await approve(ready.approverHeaders, ready.path)).statusCode).toBe(200);
+    const confirm = { confirmUnpublishedResult: true };
+    const approved = await approve(ready.approverHeaders, ready.path, 1, confirm);
+    expect(approved.json().approval).toMatchObject({ unpublishedResult: false });
     expect(await refusal(ready.delivery.id)).toBeNull();
     await publishWinners(false);
+    expect(await refusal(ready.delivery.id)).toBe("campaign_delivery_not_ready");
+    expect(await problems(ready.headers, ready.path)).toEqual(["result_not_public"]);
+  });
+
+  it("never lets out a name its owner hides, whatever the approver confirms", async () => {
+    const context = await winner();
+    await nameTeam(context.memberIds);
+    const piece = await winnersPiece(context.headers, context.id, { members: "Ana" });
+    const ready = await withRendered(piece, Promise.resolve(context));
+    const confirm = { confirmUnpublishedResult: true };
+    expect((await approve(ready.approverHeaders, ready.path, 1, confirm)).statusCode).toBe(200);
+    expect(await refusal(ready.delivery.id)).toBeNull();
+    await pool.query("UPDATE user_public_profiles SET directory_visible = false");
+    expect(await problems(ready.headers, ready.path)).toEqual(["name_not_public"]);
     expect(await refusal(ready.delivery.id)).toBe("campaign_delivery_not_ready");
   });
 });
