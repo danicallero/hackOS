@@ -235,7 +235,7 @@ export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}
 export async function apiUpload<T = unknown>(
   path: string,
   body: FormData,
-  callerSignal?: AbortSignal,
+  options: { signal?: AbortSignal } = {},
 ): Promise<T> {
   const intent = `POST ${path} ${[...body.entries()]
     .map(([name, value]) =>
@@ -244,7 +244,7 @@ export async function apiUpload<T = unknown>(
         : `${name}:${value}`,
     )
     .join("|")}`;
-  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, callerSignal, async (signal) => {
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, options.signal, async (signal) => {
     const res = await fetch(buildUrl(path), {
       method: "POST",
       credentials: "include",

@@ -1689,6 +1689,7 @@
   "campaignFormat_x-landscape": "Publicación de X",
   "campaignFormat_screen": "Pantalla",
   "campaignFormat_screen-vertical": "Pantalla vertical",
+  "campaignFormat_link-preview": "Vista previa de ligazón",
   "campaignOutput_png": "Imaxe (PNG)",
   "campaignOutput_mp4": "Vídeo (MP4)",
   "campaignProblem_unknown": "O modelo xa non usa este dato. Quítao para xerar ficheiros.",
