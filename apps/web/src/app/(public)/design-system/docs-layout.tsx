@@ -19,7 +19,7 @@ import {
   RowList,
 } from "@/components/common/page-section";
 import { Property, PropertyList } from "@/components/common/property-list";
-import { CountFacts, KeyFacts } from "@/components/common/record-layout";
+import { KeyFacts } from "@/components/common/record-layout";
 import { ShellBanner } from "@/components/common/shell-banner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -427,7 +427,11 @@ export function SectionCountGuideline({ total = false }: { total?: boolean }) {
   const projects = ["Open Campus", "LocalLens"];
   return (
     <div className="w-full">
-      <PageSection prominent title={t("projects")} count={total ? projects.length : undefined}>
+      <PageSection
+        prominent
+        title={t(total ? "myProjects" : "projects")}
+        count={total ? projects.length : undefined}
+      >
         <RowList>
           {projects.map((project) => (
             <PageRow key={project} href={null} compact title={project} />

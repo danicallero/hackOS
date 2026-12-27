@@ -23,7 +23,6 @@ import {
 } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
 import { SortableArea } from "@/components/common/sortable-area";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
