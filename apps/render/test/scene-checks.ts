@@ -62,8 +62,15 @@ export function unloadedWeights(html: string): string[] {
 /** When each leaving motion ends, in seconds. */
 export function endsOfMotion(html: string): number[] {
   const ends = [
-    ...html.matchAll(/(\d+)ms (?:linear|cubic-bezier\([^)]*\)) ([\d.]+)s forwards/g),
+    ...html.matchAll(/\b(\d{1,5})ms (?:linear|cubic-bezier\([^)]{1,60}\)) ([\d.]{1,8})s forwards/g),
   ].map(([, length, start]) => Number(length) / 1000 + Number(start));
   expect(ends.length).toBeGreaterThan(2);
   return ends;
+}
+
+/** `shown` is every text as the page must carry it; the pieces of these tests are in Galician. */
+export function expectEscaped(html: string, shown: string[]) {
+  expect(html).toContain('<html lang="gl">');
+  for (const text of shown) expect(html).toContain(text);
+  expect(html).not.toContain("<script");
 }
