@@ -656,10 +656,6 @@ export async function roomAssignments(roomId: number) {
   };
 }
 
-/**
- * H41: mapped field by field so a new operational field cannot leak to the public screens. H38:
- * before the judging starts, only the rooms with somebody called or inside.
- */
 /** H41, H45: who sits where, naming only companies and challenges that are public. */
 async function publicRoomHosts(roomIds: number[]) {
   const { rows } = await pool.query<{
@@ -687,6 +683,10 @@ async function publicRoomHosts(roomIds: number[]) {
   );
 }
 
+/**
+ * H41: mapped field by field so a new operational field cannot leak to the public screens. H38:
+ * before the judging starts, a room with nobody called or inside says nothing about its queue.
+ */
 export async function publicRoomViews() {
   const places = await readPlaces(pool);
   // Synthetic and mixed room graphs are omitted entirely rather than shown as empty rooms.

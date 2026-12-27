@@ -5,10 +5,6 @@ import { Emilia } from "@/components/common/emilia";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { playVisit, VISIT_EVERY_S } from "./tv-visit-motion";
 
-/**
- * H41: now and then the mascot bounces in, a sofa turns up and she watches the TV mark until the sofa tips over. Timed off
- * the wall clock, so a header remounted by a view change resumes the visit and all screens agree.
- */
 /** Drawn twice: the backrest goes behind her and the cushions and arms in front. */
 function Sofa({ children }: { children: React.ReactNode }) {
   return (
@@ -30,6 +26,11 @@ function Sofa({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * H41: now and then the mascot walks in and watches the TV mark from a sofa that ends up tipping
+ * over. Timed off the wall clock, so a header remounted by a view change resumes the visit and all
+ * screens agree.
+ */
 export function TvVisitor() {
   const stage = useRef<HTMLDivElement>(null);
 

@@ -3,8 +3,6 @@
 import { type RefObject, useEffect, useState } from "react";
 import type { Eyes } from "@/components/common/emilia";
 
-/** The mascots watch whoever fills in the form, except at a hidden password. */
-
 /** After the last key they steal one quick look. */
 const PEEK_AFTER_MS = 2_200;
 const PEEK_MS = 900;
@@ -30,6 +28,7 @@ function lookAt(root: HTMLElement, field: Element | null) {
   }
 }
 
+/** The mascots watch whoever fills in the form, except at a hidden password. */
 export function useAudience(root: RefObject<HTMLElement | null>) {
   const [field, setField] = useState<Element | null>(null);
   const [eyes, setEyes] = useState<Eyes>("open");
