@@ -1,4 +1,4 @@
-import { LANGS, type Language } from "./locale.js";
+import { LANGS, type Language } from "@hackos/shared/locale";
 
 /** #1420: the campaign contract shared by the API and the web. */
 export const CAMPAIGN_STATUSES = ["active", "archived"] as const;
