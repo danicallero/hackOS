@@ -6,6 +6,7 @@ import { Controller } from "react-hook-form";
 import { z } from "zod";
 import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { MultilingualInput } from "@/components/common/multilingual-input";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { TimezonePicker } from "@/components/common/timezone-picker";
 import { FieldError } from "@/components/ui/field-error";
@@ -19,9 +20,10 @@ import {
 } from "@/components/ui/select";
 import { asI18n } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { applyReviewedTexts } from "@/lib/translations";
 import type { EventConfig } from "@/lib/types";
 import { ConfigForm } from "./config-form";
-import { EventConfigLoadState } from "./event-config-context";
+import { EventConfigLoadState, useEventConfig } from "./event-config-context";
 import { useConfigForm } from "./use-config-form";
 
 const createSchema = (t: Translate) =>
@@ -114,6 +116,8 @@ export function EventTab({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
+  const offerTranslations = useOfferTranslations();
+  const { applyConfig } = useEventConfig();
   const { form, save, saveError, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: {
@@ -128,6 +132,19 @@ export function EventTab({
     fromConfig,
     toastKey: "toastEventSettings",
     onDirtyChange,
+    onSaved: (saved) => {
+      if (view !== "general") return;
+      let content = { tagline: saved.taglineI18n };
+      offerTranslations({
+        type: "event",
+        id: 1,
+        content,
+        onApproved: (approved) => {
+          content = applyReviewedTexts(content, approved);
+          applyConfig({ ...saved, taglineI18n: content.tagline });
+        },
+      });
+    },
   });
   const { formState } = form;
   const { en, es, gl } = formState.errors.tagline ?? {};

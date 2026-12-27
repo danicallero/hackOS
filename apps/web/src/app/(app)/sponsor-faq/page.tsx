@@ -17,6 +17,7 @@ import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import {
   type FaqItem,
@@ -50,6 +51,7 @@ export default function SponsorFaqPage() {
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const isSponsorRep = Boolean(me?.isSponsorRep);
   const router = useRouter();
+  const offerTranslations = useOfferTranslations();
 
   const [items, setItems] = useState<FaqItem[] | null>(null);
   const [draft, setDraft] = useState<FaqItem[]>([]);
@@ -115,6 +117,17 @@ export default function SponsorFaqPage() {
       setItems(r.items);
       setDraft(r.items);
       toast.success(t("saved"), { compactTitle: t("toastSaveFaq") });
+      offerTranslations({
+        type: "sponsor_faq",
+        id: 1,
+        content: { items: r.items },
+        onApproved: (approved) => {
+          const applyTo = (current: FaqItem[]) =>
+            applyReviewedTexts({ items: current }, approved).items;
+          setItems((current) => current && applyTo(current));
+          setDraft(applyTo);
+        },
+      });
     } catch (err) {
       failSave(apiErrorText(err, t, t("couldNotSaveSponsorFaq")));
     } finally {

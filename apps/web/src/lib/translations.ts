@@ -47,6 +47,17 @@ export interface ReviewedText {
   text: string;
 }
 
+/** Texts approved inside a form, which saves them itself. */
+export const recordReviewed = (approved: ReviewedText[]) =>
+  translationsApi.reviewed(
+    approved.map(({ source, sourceText, target, text }) => ({
+      source,
+      sourceText,
+      target,
+      targetText: text,
+    })),
+  );
+
 export const canTranslateTexts = (texts: readonly ReviewText[]) =>
   texts.some((text) => filledLanguages(text.values).length > 0);
 

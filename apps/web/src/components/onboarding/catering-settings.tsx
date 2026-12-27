@@ -29,7 +29,7 @@ export interface RsvpSaveController {
   dirty: boolean;
   invalid: boolean;
   /** Persists the draft; rejects when the request fails. */
-  save: () => Promise<void>;
+  save: () => Promise<RsvpSettings>;
 }
 
 /**
@@ -83,9 +83,7 @@ function SettingsForm({
       enabled: draft.enabled,
       dirty: changed,
       invalid: Boolean(invalid),
-      save: async () => {
-        await save(draftToBody(draft, fromDatetimeLocal, settings.isMeal));
-      },
+      save: () => save(draftToBody(draft, fromDatetimeLocal, settings.isMeal)),
     });
   }, [changed, draft, invalid, save, settings.isMeal]);
 
