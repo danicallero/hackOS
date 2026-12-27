@@ -443,7 +443,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **Her drawings move** (`components/mascot-part.tsx`). A part marked with a class in `mascot-art.ts` plays its
   motion from `packages/shared/src/mascot-motion.ts` when the drawing appears and then rests as drawn; the key
   keeps turning while the session is checked, and her open eyes blink every few seconds. With Reduce Motion nothing
-  moves. The web plays the same motions as keyframes in `globals.css`, and `mascot-motion.test.ts` there fails when
+  moves. The web plays the same motions as keyframes in `styles/drawings.css`, and `mascot-motion.test.ts` there fails when
   the two differ. `EMILIA_BOX` is what the app cuts a drawing to: `e2e/browser/empty-art-bounds.spec.ts` checks that
   every drawing stays inside it, also while it moves.
 - **An empty state with `art` centres itself** in the space left under what comes before it, so its parent

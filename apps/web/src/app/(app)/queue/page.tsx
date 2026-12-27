@@ -120,7 +120,10 @@ export default function QueueOperationsPage() {
 
   const roomViews = useLiveQuery<RoomView[]>(
     // A judge who operates nothing may only read what the public screens show.
-    () => (canOperate ? getOperatorRoomViews() : getAllRoomViews()),
+    () =>
+      canOperate
+        ? getOperatorRoomViews()
+        : getAllRoomViews().then((rooms) => rooms.filter((room) => !room.idle)),
     REALTIME_SCOPES.QUEUE,
     [
       EVENTS.QUEUE_ENTRY_CHANGED,

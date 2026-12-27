@@ -220,7 +220,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Sanitized venue room snapshot",
         description:
-          "Public TV projection containing only room, challenge and visible team-status fields. It intentionally omits team members, account identifiers, project links and operational cross-room diagnostics.",
+          "Public TV projection containing only room, challenge and visible team-status fields. It intentionally omits team members, account identifiers, project links and operational cross-room diagnostics. Every room of the edition is listed. A room judging has not reached yet is `idle`, with no team or queue in it; `host` names its company and challenges only where they are public (H41, H45).",
       },
     },
     () => sharedCache("tv", "rooms", 2, publicRoomViews),
