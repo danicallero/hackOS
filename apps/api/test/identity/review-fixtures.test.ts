@@ -171,9 +171,9 @@ describe("review fixture regeneration", () => {
       `SELECT (SELECT count(*) FROM enterprises WHERE name LIKE 'Review %')::int AS enterprises,
               (SELECT count(*) FROM challenges WHERE is_test_account)::int AS challenges,
               (SELECT count(*) FROM queue_entries)::int AS entries,
-              (SELECT count(*) FROM room_queue_state)::int AS room_states`,
+              (SELECT count(*) FROM rooms WHERE queue_group_id IS NOT NULL)::int AS rooms`,
     );
-    expect(counts.rows[0]).toEqual({ enterprises: 2, challenges: 4, entries: 9, room_states: 2 });
+    expect(counts.rows[0]).toEqual({ enterprises: 2, challenges: 4, entries: 9, rooms: 2 });
   });
 
   it("requires admin capability and preserves app/ticket access for all six reviewer accounts", async () => {

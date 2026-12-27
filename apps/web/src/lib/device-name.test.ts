@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceName } from "./active-devices";
+import { deviceName } from "./device-name";
 
 describe("deviceName", () => {
   it("names the browser and system", () => {

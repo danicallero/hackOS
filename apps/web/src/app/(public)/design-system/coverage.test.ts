@@ -71,6 +71,7 @@ const INTERNAL: Record<string, string> = {
   CityPicker: "searches cities through the API",
   LibraryPicker: "loads an event library through the API",
   LibraryManager: "edits an event library through the API",
+  SavedTranslationReviewProvider: "opens TranslationReview above the pages",
   TranslationReview: "requests translations through the API",
   TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",

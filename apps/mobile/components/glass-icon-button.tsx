@@ -109,7 +109,7 @@ function CirclePress({
       feedback={feedback}
       focusRadius={radius.full}
       haptic="light"
-      hitSlop={EDGE_SLOP}
+      hitSlop={Math.max(EDGE_SLOP, (MIN_TARGET - size) / 2)}
       onPress={onPress}
       pressTint={pressTint}
       testID={testID}

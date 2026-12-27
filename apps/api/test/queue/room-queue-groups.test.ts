@@ -17,6 +17,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
   poolRoomToEnterprise,
   queueGroupOf,
@@ -29,6 +30,7 @@ let adminId: number;
 
 beforeEach(async () => {
   await truncateAll();
+  await judgingStartsIn(-60);
   app = app ?? (await buildTestApp());
   adminId = await createUserWithCapabilities([
     CAPABILITIES.QUEUE_ADMIN,
@@ -49,24 +51,12 @@ describe("room-to-queue-group links", () => {
 
     const { rows } = await pool.query(
       `SELECT qgc.challenge_id
-         FROM room_queue_groups rqg
-         JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
-        WHERE rqg.room_id = $1`,
+         FROM rooms rm
+         JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
+        WHERE rm.id = $1`,
       [roomId],
     );
     expect(rows).toEqual([{ challenge_id: challengeId }]);
-
-    const { rows: constraints } = await pool.query(
-      `SELECT conname FROM pg_constraint WHERE conrelid = 'room_queue_groups'::regclass
-        AND conname = 'room_queue_groups_room_id_unique'`,
-    );
-    expect(constraints).toHaveLength(1);
-
-    // The NOT NULL is the losslessness proof.
-    const { rows: nulls } = await pool.query(
-      `SELECT count(*)::int AS n FROM room_queue_groups WHERE queue_group_id IS NULL`,
-    );
-    expect(nulls[0].n).toBe(0);
   });
 });
 

@@ -156,13 +156,13 @@ describe("GET /api/tv/github", () => {
     const { rows: enterprise } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('Acme') RETURNING id`,
     );
-    const { rows: sponsor } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprise[0].id, await createUser({ name: "Owner" })],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise[0].id,
+      await createUser({ name: "Owner" }),
+    ]);
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title, mandatory) VALUES ($1, 'Reto', false) RETURNING id`,
-      [sponsor[0].id],
+      `INSERT INTO challenges (enterprise_id, title, mandatory) VALUES ($1, 'Reto', false) RETURNING id`,
+      [enterprise[0].id],
     );
     await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [
       repoId,

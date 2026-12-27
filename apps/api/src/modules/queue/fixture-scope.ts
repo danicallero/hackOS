@@ -147,7 +147,7 @@ export async function queueGroupFixtureMarkers(
      ), enterprise_markers AS (
        SELECT s.enterprise_id, u.is_test_account AS marker FROM sponsors s JOIN users u ON u.id = s.user_id
        UNION ALL
-       SELECT s.enterprise_id, c.is_test_account AS marker FROM sponsors s JOIN challenges c ON c.author = s.id
+       SELECT enterprise_id, is_test_account AS marker FROM challenges
      )
      SELECT gm.*, e.id IS NOT NULL AS enterprise_exists,
             COALESCE(bool_or(em.marker IS TRUE), false) AS enterprise_synthetic,
@@ -160,7 +160,7 @@ export async function queueGroupFixtureMarkers(
     [groupIds],
   );
   const links = await client.query<{ queue_group_id: number; room_id: number }>(
-    `SELECT queue_group_id, room_id FROM room_queue_groups WHERE queue_group_id = ANY($1::int[])`,
+    `SELECT queue_group_id, id AS room_id FROM rooms WHERE queue_group_id = ANY($1::int[])`,
     [groupIds],
   );
   const roomScopes = await inspectFixtureRoomScopes(client, [
@@ -372,7 +372,7 @@ export async function assertQueueRoomScope(
     actorIsSyntheticHint,
   );
   const { rows } = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
+    `SELECT queue_group_id FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`,
     [roomId],
   );
   const groupMarkers = await queueGroupFixtureMarkers(

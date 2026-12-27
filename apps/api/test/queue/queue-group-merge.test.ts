@@ -145,7 +145,7 @@ describe("merging challenges into a shared queue", () => {
     // The FK is ON DELETE CASCADE — a room left pointing at a dropped group
     // would have silently lost its assignment.
     const { rows } = await pool.query(
-      `SELECT count(*)::int AS n FROM room_queue_groups WHERE room_id = ANY($1::int[])`,
+      `SELECT count(*)::int AS n FROM rooms WHERE id = ANY($1::int[]) AND queue_group_id IS NOT NULL`,
       [[roomA, roomB]],
     );
     expect(rows[0].n).toBe(2);
@@ -165,10 +165,7 @@ describe("merging challenges into a shared queue", () => {
     // The source group was only partially selected. Its remaining challenge
     // and serving room must stay together instead of losing the room link.
     expect(await queueGroupOf(retained)).toBe(sourceGroup);
-    const { rows } = await pool.query(
-      `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-      [roomId],
-    );
+    const { rows } = await pool.query(`SELECT queue_group_id FROM rooms WHERE id = $1`, [roomId]);
     expect(Number(rows[0]?.queue_group_id)).toBe(sourceGroup);
   });
 
@@ -766,7 +763,7 @@ describe("concurrency and idempotency", () => {
         roomIds: [],
         actorId: adminId,
       });
-      await waitForBlockedQuery("SELECT id FROM rooms WHERE id = ANY");
+      await waitForBlockedQuery("SELECT * FROM rooms WHERE id = ANY");
       synchronized = true;
     } finally {
       try {
@@ -779,10 +776,10 @@ describe("concurrency and idempotency", () => {
 
     if (!clearing) throw new Error("Expected the queue clear to start");
     await clearing;
-    const { rows } = await pool.query(
-      `SELECT 1 FROM room_queue_groups WHERE room_id = $1 AND queue_group_id = $2`,
-      [roomId, queueGroupId],
-    );
+    const { rows } = await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND queue_group_id = $2`, [
+      roomId,
+      queueGroupId,
+    ]);
     expect(rows).toHaveLength(0);
   });
 
@@ -815,14 +812,14 @@ describe("concurrency and idempotency", () => {
         roomIds: [roomId],
         actorId: adminId,
       });
-      await waitForBlockedQuery("SELECT id FROM rooms WHERE id = ANY");
+      await waitForBlockedQuery("SELECT * FROM rooms WHERE id = ANY");
 
       secondAssignment = setQueueGroupRooms({
         queueGroupId: secondGroupId,
         roomIds: [roomId],
         actorId: adminId,
       });
-      await waitForBlockedQuery("SELECT id FROM rooms WHERE id = ANY", 2);
+      await waitForBlockedQuery("SELECT * FROM rooms WHERE id = ANY", 2);
       synchronized = true;
     } finally {
       try {
@@ -844,10 +841,9 @@ describe("concurrency and idempotency", () => {
     }
     await Promise.all([firstAssignment, secondAssignment]);
 
-    const { rows: serving } = await pool.query(
-      `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-      [roomId],
-    );
+    const { rows: serving } = await pool.query(`SELECT queue_group_id FROM rooms WHERE id = $1`, [
+      roomId,
+    ]);
     // The lock order makes the replacement linearizable, but either request
     // may be the final writer if the scheduler wakes them in the opposite
     // order. The invariant is that exactly one of the same-enterprise queues

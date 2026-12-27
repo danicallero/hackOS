@@ -45,7 +45,7 @@ export function registerQueueResetRoutes(app: FastifyInstance): void {
 
       // A stale TV override can contain a project or team payload.
       try {
-        await clearTvMode();
+        await clearTvMode(req.userId);
       } catch (err) {
         req.log.error({ err }, "queue-reset: could not clear the TV mode");
       }

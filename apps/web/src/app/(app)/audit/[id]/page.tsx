@@ -2,278 +2,223 @@
 
 // H53: a route of its own so an entry can be linked and shared.
 
+import {
+  type AuditNames,
+  type AuditReader,
+  auditFullSentence,
+  auditGivenReason,
+  auditSentence,
+  auditSentenceText,
+} from "@hackos/shared/audit-sentence";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import type { ReactNode } from "react";
+import { AuditChanges } from "@/components/audit/audit-changes";
+import { AuditSentence } from "@/components/audit/audit-sentence";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { DataTable } from "@/components/common/data-table";
-import { EmptyState } from "@/components/common/empty-state";
+import { CopyValue } from "@/components/common/copy-value";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageSection } from "@/components/common/page-section";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
+import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { auditChangedFields, auditLastEditedAt, diffAuditSnapshot } from "@/lib/audit-diff";
-import {
-  entityRef,
-  getAuditActorLabel,
-  getAuditEntityHref,
-  getAuditFieldLabel,
-  getAuditSourceLabel,
-  getAuditSummary,
-  getAuditValueLabel,
-} from "@/lib/audit-labels";
+import { useAuditHref, useAuditReader } from "@/lib/audit-reader";
 import { formatEventDate } from "@/lib/datetime";
+import { deviceName } from "@/lib/device-name";
 import { useLocale } from "@/lib/i18n";
-import { notificationsApi } from "@/lib/notifications";
+import { type AuditEntry, type AuditRow, notificationsApi } from "@/lib/notifications";
+import { relativeTime } from "@/lib/relative-time";
 import { useCan } from "@/lib/session";
+
+/** As many as the API sends with one entry. */
+const RELATED_LIMIT = 50;
+const NO_NAMES: AuditNames = {};
+const COPIED = { title: "toastCopyValue", failure: "couldNotCopyValue" } as const;
+
+function EntryRows({ rows, reader }: { rows: AuditRow[]; reader: AuditReader }) {
+  const { language } = useLocale();
+  return (
+    <RowList>
+      {rows.map((row) => (
+        <PageRow
+          key={row.id}
+          href={`/audit/${row.id}`}
+          title={auditSentenceText(auditFullSentence(row, reader))}
+          subtitle={formatEventDate(row.created_at, language, "dateTime")}
+        />
+      ))}
+    </RowList>
+  );
+}
+
+/** Everything an investigation needs and nobody else does. */
+function TechnicalDetails({ entry }: { entry: AuditEntry }) {
+  const { t } = useLocale();
+  const stored = JSON.stringify({ before: entry.before, after: entry.after }, null, 2);
+  const values: [string, string | null | undefined, ReactNode?][] = [
+    [t("ipLabel"), entry.ip],
+    [t("auditDevice"), entry.user_agent, deviceName(entry.user_agent) || undefined],
+    [t("auditActionCode"), `${entry.entity_type}/${entry.action}`],
+    [t("auditThingId"), entry.entity_id],
+    [t("auditEntryId"), String(entry.id)],
+    [t("auditRequestId"), entry.request_id],
+  ];
+  return (
+    <Disclosure label={t("auditTechnicalDetails")}>
+      <div className="space-y-4">
+        <PropertyList title={t("auditTechnicalDetails")} fold={false}>
+          {values.map(
+            ([label, value, reading]) =>
+              value && (
+                <Property key={label} label={label}>
+                  <div className="min-w-0">
+                    <CopyValue
+                      value={value}
+                      label={t("auditCopyValue", { name: label })}
+                      messages={COPIED}
+                      className="-my-1"
+                    >
+                      {reading}
+                    </CopyValue>
+                    {reading && <p className="type-meta wrap-anywhere">{value}</p>}
+                  </div>
+                </Property>
+              ),
+          )}
+        </PropertyList>
+        {(entry.before != null || entry.after != null) && (
+          <pre className="bg-muted max-h-96 overflow-auto rounded-control p-(--inset-compact) text-xs">
+            {stored}
+          </pre>
+        )}
+      </div>
+    </Disclosure>
+  );
+}
 
 export default function AuditEntryPage() {
   const { t, language } = useLocale();
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const canRead = useCan(CAPABILITIES.AUDIT_READ);
-
   const valid = Number.isFinite(id);
   const {
-    data: row,
+    data: entry,
     error,
     loading,
   } = useServerResource(["audit", "entry", id], () => notificationsApi.getAuditEntry(id), {
     enabled: canRead && valid,
   });
+  const reader = useAuditReader(entry?.names ?? NO_NAMES);
+  const hrefOf = useAuditHref();
+  const now = useNow(60_000);
 
-  if (!canRead) {
-    return <AccessDenied ask={t("auditLogAccessDeniedDesc")} />;
-  }
-
-  if (loading) {
-    return <SkeletonRecord />;
-  }
-
-  if (!row) {
+  if (!canRead) return <AccessDenied ask={t("auditLogAccessDeniedDesc")} />;
+  if (loading) return <SkeletonRecord />;
+  if (!entry) {
+    const failed = error && !isNotFoundError(error);
     return (
       <PageState
-        art={error && !isNotFoundError(error) ? "unplugged" : "lost"}
-        title={t(error && !isNotFoundError(error) ? "couldNotLoadAuditLog" : "auditEntryNotFound")}
+        art={failed ? "unplugged" : "lost"}
+        title={t(failed ? "couldNotLoadAuditLog" : "auditEntryNotFound")}
         description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
       />
     );
   }
 
-  const actor = getAuditActorLabel(row, t);
-  const entityHref = getAuditEntityHref(row.entity_type, row.entity_id);
-  const summary = getAuditSummary(row, actor, t);
-  const diff = diffAuditSnapshot(row.before, row.after);
-  const changedFields = [
-    ...new Set([...(row.changed_fields ?? []), ...auditChangedFields(row.after)]),
-  ];
-  // Edits to private content leave only the field name; the rest are rows in the table.
-  const omittedFields = changedFields.filter(
-    (field) => !diff?.some(({ key }) => key === field || key.endsWith(`.${field}`)),
-  );
-  const lastEditedAt = row.last_edited_at ?? auditLastEditedAt(row.after);
-  const rawSnapshot = !diff && (row.before != null || row.after != null);
-  const hasContext = Boolean(row.reason || row.ip || row.user_agent);
-
+  const reason = auditGivenReason(entry.reason);
+  const initiatorHref =
+    entry.initiated_by != null ? hrefOf({ kind: "user", id: String(entry.initiated_by) }) : null;
+  const initiator = entry.initiator_name || reader.words.gone.person;
   return (
     <PageLayout width="reading">
       <PageHeader
         context={<BackLink href="/audit" label={t("auditLog")} />}
-        title={entityRef(row, t)}
+        title={auditSentenceText(auditFullSentence(entry, reader))}
+        tabTitle={auditSentenceText(auditSentence(entry, reader))}
+        richTitle={<AuditSentence row={entry} reader={reader} />}
         meta={
           <KeyFacts>
-            <span key="date">{formatEventDate(row.created_at, language, "dateTime")}</span>
-            {row.source && (
-              <span key="source" className="capitalize">
-                {getAuditSourceLabel(row.source, t)}
+            <time key="when" dateTime={entry.created_at}>
+              {formatEventDate(entry.created_at, language, "dateTime")}
+            </time>
+            <span key="ago">{relativeTime(entry.created_at, now, language)}</span>
+            {entry.last_edited_at && (
+              <span key="edited">
+                {t("auditLastEdited", {
+                  time: formatEventDate(entry.last_edited_at, language, "dateTime"),
+                })}
               </span>
             )}
           </KeyFacts>
         }
-        description={summary}
       />
 
-      <PageSection prominent title={t("auditDetailsTitle")}>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt className="type-meta">{t("colEntity")}</dt>
-            <dd className="wrap-break-word">
-              {entityHref ? (
-                <Link href={entityHref} className="hover:underline">
-                  {entityRef(row, t)}
+      {(reason || entry.initiated_by != null) && (
+        <PropertyList title={t("auditContextTitle")}>
+          {reason && <Property label={t("reasonLabel")}>{reason}</Property>}
+          {entry.initiated_by != null && (
+            <Property label={t("auditInitiatedBy")}>
+              {initiatorHref ? (
+                <Link href={initiatorHref} className="underline underline-offset-4">
+                  {initiator}
                 </Link>
               ) : (
-                entityRef(row, t)
+                initiator
               )}
-            </dd>
-          </div>
-          <div>
-            <dt className="type-meta">{t("colActor")}</dt>
-            <dd className="wrap-break-word">
-              {row.actor_id ? (
-                <Link href={`/users/${row.actor_id}`} className="hover:underline">
-                  {actor}
-                </Link>
-              ) : (
-                actor
-              )}
-            </dd>
-          </div>
-          {row.initiated_by && (
-            <div>
-              <dt className="type-meta">{t("auditInitiatedBy")}</dt>
-              <dd>
-                <Link href={`/users/${row.initiated_by}`} className="hover:underline">
-                  {row.initiator_name || `#${row.initiated_by}`}
-                </Link>
-              </dd>
-            </div>
+            </Property>
           )}
-          <div className="sm:col-span-2">
-            <dt className="type-meta">{t("auditEntityHistory")}</dt>
-            <dd>
+        </PropertyList>
+      )}
+
+      <AuditChanges row={entry} reader={reader} />
+
+      {entry.related.length > 0 && (
+        <PageSection
+          prominent
+          title={t("auditAlsoInThisAction")}
+          action={
+            entry.related.length >= RELATED_LIMIT && (
               <Link
-                href={`/audit?entityType=${encodeURIComponent(row.entity_type)}&entityId=${encodeURIComponent(row.entity_id)}`}
-                className="hover:underline"
+                href={`/audit?request=${entry.request_id}`}
+                className="text-sm underline underline-offset-4"
               >
-                {t("auditViewEntityHistory")}
+                {t("auditViewRelated")}
               </Link>
-            </dd>
-          </div>
-          {row.request_id && (
-            <div className="sm:col-span-2">
-              <dt className="type-meta">{t("auditRelatedActions")}</dt>
-              <dd>
-                <Link href={`/audit?request=${row.request_id}`} className="hover:underline">
-                  {t("auditViewRelatedActions")}
-                </Link>
-              </dd>
-            </div>
-          )}
-        </dl>
-      </PageSection>
-
-      {hasContext && (
-        <PageSection prominent title={t("auditContextTitle")}>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            {row.reason && (
-              <div>
-                <dt className="type-meta">{t("reasonLabel")}</dt>
-                <dd className="wrap-break-word">{row.reason}</dd>
-              </div>
-            )}
-            {row.ip && (
-              <div>
-                <dt className="type-meta">{t("ipLabel")}</dt>
-                <dd className="wrap-break-word">{row.ip}</dd>
-              </div>
-            )}
-            {row.user_agent && (
-              <div>
-                <dt className="type-meta">{t("userAgentLabel")}</dt>
-                <dd className="wrap-break-word text-xs">{row.user_agent}</dd>
-              </div>
-            )}
-          </dl>
+            )
+          }
+        >
+          <EntryRows rows={entry.related} reader={reader} />
         </PageSection>
       )}
 
-      {(changedFields.length > 0 || (diff && diff.length > 0) || rawSnapshot) && (
-        <PageSection prominent title={t("auditChangedFieldsTitle")}>
-          <div className="space-y-3">
-            {omittedFields.length > 0 && (
-              <>
-                <ul className="list-inside list-disc text-sm">
-                  {omittedFields.map((field) => (
-                    <li key={field}>
-                      {getAuditFieldLabel(
-                        row.entity_type === "onboarding_step_state" ? `steps.${field}` : field,
-                        t,
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <p className="type-meta">{t("auditPrivateContentOmitted")}</p>
-              </>
-            )}
-            {lastEditedAt && (
-              <p className="type-meta">
-                {t("auditLastEdited", {
-                  time: formatEventDate(lastEditedAt, language, "dateTime"),
-                })}
-              </p>
-            )}
-            {diff && diff.length > 0 && (
-              <DataTable
-                label={t("auditChangedFieldsTitle")}
-                columns={[
-                  {
-                    id: "field",
-                    header: t("auditFieldLabel"),
-                    width: "w-48",
-                    cell: (d) => getAuditFieldLabel(d.key, t),
-                  },
-                  {
-                    id: "before",
-                    header: t("beforeLabel"),
-                    cell: (d) => getAuditValueLabel(d.before, d.key, row.entity_type, t, language),
-                  },
-                  {
-                    id: "after",
-                    header: t("afterLabel"),
-                    cell: (d) => getAuditValueLabel(d.after, d.key, row.entity_type, t, language),
-                  },
-                ]}
-                data={diff}
-                getRowId={(d) => d.key}
-                empty={{ title: t("auditNoChangeDetails"), art: "clock" }}
-                renderMobileRow={(d) => (
-                  <div className="space-y-1 py-3 text-sm">
-                    <p className="font-medium">{getAuditFieldLabel(d.key, t)}</p>
-                    <p className="wrap-break-word">
-                      <span className="text-muted-foreground">{t("beforeLabel")}: </span>
-                      {getAuditValueLabel(d.before, d.key, row.entity_type, t, language)}
-                    </p>
-                    <p className="wrap-break-word">
-                      <span className="text-muted-foreground">{t("afterLabel")}: </span>
-                      {getAuditValueLabel(d.after, d.key, row.entity_type, t, language)}
-                    </p>
-                  </div>
-                )}
-              />
-            )}
-            {rawSnapshot && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {row.before != null && (
-                  <div className="space-y-1">
-                    <p className="type-meta">{t("beforeLabel")}</p>
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-(--inset-compact) text-xs">
-                      {JSON.stringify(row.before, null, 2)}
-                    </pre>
-                  </div>
-                )}
-                {row.after != null && (
-                  <div className="space-y-1">
-                    <p className="type-meta">{t("afterLabel")}</p>
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-(--inset-compact) text-xs">
-                      {JSON.stringify(row.after, null, 2)}
-                    </pre>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+      {entry.nearby.length > 0 && (
+        <PageSection
+          prominent
+          title={t("auditBeforeAndAfter")}
+          action={
+            <Link
+              href={`/audit?entityType=${encodeURIComponent(entry.entity_type)}&entityId=${encodeURIComponent(entry.entity_id)}`}
+              className="text-sm underline underline-offset-4"
+            >
+              {t("auditViewEntityHistory")}
+            </Link>
+          }
+        >
+          <EntryRows rows={entry.nearby} reader={reader} />
         </PageSection>
       )}
-      {diff?.length === 0 && changedFields.length === 0 && (
-        <EmptyState art="clock" inline title={t("auditNoChangeDetails")} />
-      )}
+
+      <TechnicalDetails entry={entry} />
     </PageLayout>
   );
 }
