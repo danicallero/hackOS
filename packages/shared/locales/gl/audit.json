@@ -130,14 +130,14 @@
       "revoked": "{actor} quitoulle a {person} o permiso para enviar a súa solicitude para {application} fóra de prazo"
     },
     "application_duplicate_case": {
-      "cancelled": "{actor} cancelou unha proposta sobre dúas solicitudes repetidas",
-      "dismissed": "{actor} descartou que dúas solicitudes fosen da mesma persoa",
-      "kept_separate": "{actor} decidiu manter separadas dúas solicitudes parecidas",
-      "merge_proposed": "{actor} propuxo xuntar dúas solicitudes da mesma persoa",
-      "merged": "{actor} xuntou dúas solicitudes da mesma persoa",
-      "removal_proposed": "{actor} propuxo eliminar unha solicitude repetida",
-      "removal_refused": "Non se puido eliminar unha solicitude repetida",
-      "removed": "{actor} eliminou unha solicitude repetida"
+      "cancelled": "{actor} cancelou a decisión sobre as solicitudes de {things} para {application}",
+      "dismissed": "{actor} descartou que as solicitudes de {things} para {application} fosen da mesma persoa",
+      "kept_separate": "{actor} respondeu que as solicitudes de {things} para {application} son de persoas distintas",
+      "merge_proposed": "{actor} propuxo xuntar as solicitudes de {things} para {application}",
+      "merged": "{actor} xuntou as dúas solicitudes de {person} para {application}",
+      "removal_proposed": "{actor} propuxo eliminar unha das solicitudes de {things} para {application}",
+      "removal_refused": "Non se puido eliminar a conta repetida de {person}",
+      "removed": "{actor} eliminou a solicitude repetida de {person} para {application}"
     },
     "project": {
       "assign": "{actor} cambiou as asignacións do proxecto {project}",
@@ -147,7 +147,7 @@
       "decide_edits": "{actor} respondeu á petición de cambios do proxecto {project}",
       "request_edits": "{actor} pediu poder editar o proxecto {project}",
       "delete": "{actor} eliminou o proxecto {project}",
-      "file_upload": "{actor} subiu un ficheiro ao proxecto {project}",
+      "file_upload": "{actor} subiu un ficheiro á pregunta {question} do proxecto {project}",
       "invite": "{actor} convidou a {person} ao proxecto {project}",
       "invite_response": "{actor} respondeu ao convite ao proxecto {project}",
       "leave": "{actor} deixou o proxecto {project}",
@@ -318,8 +318,8 @@
       "delete": "{actor} eliminou a actividade {activity}",
       "rsvp_settings.updated": "{actor} cambiou a confirmación de asistencia da actividade {activity}",
       "scheduled_reveal": "A actividade {activity} publicouse á hora prevista",
-      "set_publish_at": "{actor} cambiou cando se publican varias actividades",
-      "set_visibility": "{actor} cambiou quen ve varias actividades",
+      "set_publish_at": "{actor} cambiou a data de publicación de {things}",
+      "set_visibility": "{actor} cambiou quen ve {things}",
       "slot_assign": "{actor} deulle a {company} o oco {activity}",
       "slot_claim": "{actor} reservou para {company} o oco {activity}",
       "slot_place": "{actor} puxo unha charla de {company} no oco {activity}",
@@ -375,8 +375,8 @@
     "help_topic": {
       "created": "{actor} creou o tema de axuda {thing}",
       "deleted": "{actor} eliminou o tema de axuda {thing}",
-      "merged": "{actor} xuntou varios temas de axuda en {thing}",
-      "duplicates_dismissed": "{actor} descartou uns temas de axuda repetidos",
+      "merged": "{actor} xuntou {things} co tema de axuda {thing}",
+      "duplicates_dismissed": "{actor} marcou como distintos os temas de axuda {things}",
       "renamed": "{actor} cambiou o nome do tema de axuda {thing}"
     },
     "helpdesk_schedule": {
@@ -484,17 +484,17 @@
       "created": "{actor} engadiu a universidade {thing}",
       "updated": "{actor} cambiou o nome da universidade {thing}",
       "deleted": "{actor} eliminou a universidade {thing}",
-      "merged": "{actor} xuntou varias universidades en {thing}",
-      "duplicates_dismissed": "{actor} descartou unhas universidades repetidas",
-      "normalized": "{actor} xuntou varias universidades en {thing}"
+      "merged": "{actor} xuntou {things} coa universidade {thing}",
+      "duplicates_dismissed": "{actor} marcou como distintas as universidades {things}",
+      "normalized": "{actor} xuntou {things} coa universidade {thing}"
     },
     "university_degree": {
       "created": "{actor} engadiu o grao {thing}",
       "updated": "{actor} cambiou o nome do grao {thing}",
       "deleted": "{actor} eliminou o grao {thing}",
-      "merged": "{actor} xuntou varios graos en {thing}",
-      "duplicates_dismissed": "{actor} descartou uns graos repetidos",
-      "normalized": "{actor} xuntou varios graos en {thing}"
+      "merged": "{actor} xuntou {things} co grao {thing}",
+      "duplicates_dismissed": "{actor} marcou como distintos os graos {things}",
+      "normalized": "{actor} xuntou {things} co grao {thing}"
     },
     "food_intolerance": {
       "created": "{actor} engadiu a intolerancia {thing}",
@@ -502,9 +502,9 @@
       "deleted": "{actor} eliminou a intolerancia {thing}"
     },
     "form_library": {
-      "duplicates_dismissed": "{actor} descartou unhas respostas repetidas",
-      "curate": "{actor} revisou unha lista de respostas",
-      "propose": "{actor} propuxo unha resposta nova para unha lista"
+      "duplicates_dismissed": "{actor} marcou como distintas as respostas {things} da lista {thing}",
+      "curate": "{actor} cambiou {things} na lista {thing}",
+      "propose": "{actor} engadiu {things} á lista {thing}"
     },
     "data_subject_request": {
       "requested": "{actor} pediu os datos ou a eliminación de {person}",
@@ -626,6 +626,41 @@
     },
     "data_subject_request": {
       "requested": "{actor} pediu os seus datos ou eliminar a súa conta"
+    },
+    "application_duplicate_case": {
+      "merged": "{actor} xuntou as súas dúas solicitudes para {application}",
+      "removed": "{actor} eliminou a súa solicitude repetida para {application}"
+    }
+  },
+  "cases": {
+    "application_duplicate_case": {
+      "cancelled": {
+        "proposal": "{actor} cancelou a proposta sobre as solicitudes de {things} para {application}",
+        "dismissal": "{actor} volveu marcar como repetidas as solicitudes de {things} para {application}"
+      }
+    },
+    "form_library": {
+      "curate": {
+        "merge": "{actor} xuntou {things} con {value} na lista {thing}",
+        "rename": "{actor} cambiou {things} por {value} na lista {thing}",
+        "delete": "{actor} quitou {things} da lista {thing}"
+      }
+    },
+    "project": {
+      "invite_response": {
+        "active": "{actor} aceptou a invitación ao proxecto {project}",
+        "declined": "{actor} rexeitou a invitación ao proxecto {project}"
+      }
+    },
+    "schedule": {
+      "set_visibility": {
+        "shown": "{actor} mostrou {things} no programa",
+        "hidden": "{actor} ocultou {things} do programa"
+      },
+      "set_publish_at": {
+        "set": "{actor} programou a publicación de {things} para o {value}",
+        "cleared": "{actor} quitou a data de publicación de {things}"
+      }
     }
   },
   "bare": {
@@ -650,6 +685,36 @@
       "manual_time_log": "{actor} anotou unha entrada ou saída de {person}",
       "edit_time_log": "{actor} corrixiu unha entrada ou saída de {person}",
       "delete_time_log": "{actor} eliminou unha entrada ou saída de {person}"
+    },
+    "application_duplicate_case": {
+      "cancelled": "{actor} cancelou unha proposta sobre dúas solicitudes repetidas",
+      "dismissed": "{actor} descartou que dúas solicitudes fosen da mesma persoa",
+      "kept_separate": "{actor} decidiu manter separadas dúas solicitudes parecidas",
+      "merge_proposed": "{actor} propuxo xuntar dúas solicitudes da mesma persoa",
+      "removal_proposed": "{actor} propuxo eliminar unha solicitude repetida"
+    },
+    "help_topic": {
+      "merged": "{actor} xuntou varios temas de axuda en {thing}",
+      "duplicates_dismissed": "{actor} descartou uns temas de axuda repetidos"
+    },
+    "university": {
+      "merged": "{actor} xuntou varias universidades en {thing}",
+      "normalized": "{actor} xuntou varias universidades en {thing}",
+      "duplicates_dismissed": "{actor} descartou unhas universidades repetidas"
+    },
+    "university_degree": {
+      "merged": "{actor} xuntou varios graos en {thing}",
+      "normalized": "{actor} xuntou varios graos en {thing}",
+      "duplicates_dismissed": "{actor} descartou uns graos repetidos"
+    },
+    "schedule": {
+      "set_publish_at": "{actor} cambiou cando se publican varias actividades",
+      "set_visibility": "{actor} cambiou quen ve varias actividades"
+    },
+    "form_library": {
+      "duplicates_dismissed": "{actor} marcou como distintas unhas respostas da lista {thing}",
+      "curate": "{actor} cambiou as respostas da lista {thing}",
+      "propose": "{actor} engadiu unha resposta á lista {thing}"
     }
   },
   "areas": {
@@ -681,7 +746,8 @@
     "application": "formulario",
     "edition": "edición",
     "activity": "actividade|oco",
-    "thing": "*"
+    "thing": "*",
+    "question": "pregunta"
   },
   "one": {
     "person": "unha persoa",
@@ -694,7 +760,8 @@
     "application": "un formulario",
     "edition": "unha edición",
     "activity": "unha actividade",
-    "thing": ""
+    "thing": "",
+    "question": "unha pregunta"
   },
   "gone": {
     "thing": "que xa non existe",

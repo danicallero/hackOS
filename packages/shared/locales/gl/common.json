@@ -231,6 +231,7 @@
   "apiError_library_value_not_found": "Un destes valores xa non existe.",
   "apiError_library_merge_target_selected": "Escolle un valor para conservar e polo menos outro para fusionar con el.",
   "incorrectCredentials": "O correo ou o contrasinal non son correctos.",
+  "accountBeingRemoved": "Esta conta estase eliminando.",
   "couldNotSignIn": "Non se puido iniciar sesión.",
   "dietaryDataHandlingNote": "Só se usa para pedir a comida do evento.",
   "dismiss": "Descartar",

@@ -1,3 +1,4 @@
+import { AUDIT_HISTORIES, type AuditHistoryKind } from "@hackos/shared/audit-about";
 import type { AuditArea } from "@hackos/shared/audit-events";
 import {
   type AuditNames,
@@ -22,6 +23,8 @@ export interface AuditFilters {
   requestId?: string;
   entityType?: string;
   entityId?: string;
+  /** One thing with its own page. The settings are one thing without an id. */
+  about?: { kind: AuditHistoryKind; id: string | null };
   area?: AuditArea;
   actorId?: number;
   subjectUserId?: number;
@@ -126,12 +129,30 @@ function addEvents(conditions: Conditions, events: NonNullable<AuditFilters["eve
   );
 }
 
+/** The id leads when an entry is about two things: "form:person". */
+const TWO_IDS: ReadonlySet<string> = new Set(["application_late_grant"]);
+
+function addAbout(conditions: Conditions, { kind, id }: NonNullable<AuditFilters["about"]>): void {
+  const types: readonly string[] = AUDIT_HISTORIES[kind];
+  conditions.add((ref) => {
+    if (id === null) return `al.entity_type = ANY(${ref(types)}::text[])`;
+    const whole = types.filter((type) => !TWO_IDS.has(type));
+    const leading = types.filter((type) => TWO_IDS.has(type));
+    const own = ref(id);
+    const exact = `(al.entity_type = ANY(${ref(whole)}::text[]) AND al.entity_id = ${own})`;
+    if (leading.length === 0) return exact;
+    return `(${exact} OR (al.entity_type = ANY(${ref(leading)}::text[])
+      AND split_part(al.entity_id, ':', 1) = ${own}))`;
+  });
+}
+
 function addFilters(conditions: Conditions, filters: AuditFilters): void {
   const { requestId, entityType, entityId, actorId, subjectUserId, userId } = filters;
   if (requestId) conditions.add((ref) => `al.request_id = ${ref(requestId)}::uuid`);
   // Every code is lower case, so only what was asked for needs folding.
   if (entityType) conditions.add((ref) => `al.entity_type = ${ref(entityType.toLowerCase())}`);
   if (entityId) conditions.add((ref) => `al.entity_id = ${ref(entityId)}`);
+  if (filters.about) addAbout(conditions, filters.about);
   if (filters.area) {
     const types = auditEntityTypesIn(filters.area);
     conditions.add((ref) => `al.entity_type = ANY(${ref(types)}::text[])`);

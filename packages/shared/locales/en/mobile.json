@@ -968,7 +968,7 @@
   "peopleSortEmail": "Email",
   "peopleSortAsc": "Ascending",
   "peopleSortDesc": "Descending",
-  "peopleGroupRole": "Role",
+  "peopleGroupRole": "By role",
   "peopleGroupNone": "Ungrouped",
   "peopleFilterRole": "Role",
   "peopleFilterEventAccess": "With a spot",

@@ -44,13 +44,13 @@ async function seedLiveEdition(key: string) {
     "INSERT INTO enterprises (name, event_key) VALUES ('Acme', $1) RETURNING id",
     [key],
   );
-  const sponsor = await pool.query(
-    "INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id",
-    [enterprise.rows[0].id, owner],
-  );
+  await pool.query("INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)", [
+    enterprise.rows[0].id,
+    owner,
+  ]);
   const challenge = await pool.query(
-    "INSERT INTO challenges (author, title) VALUES ($1, 'Build') RETURNING id, event_key",
-    [sponsor.rows[0].id],
+    "INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Build') RETURNING id, event_key",
+    [enterprise.rows[0].id],
   );
   const draft = await pool.query(
     `INSERT INTO repos (name, submission_status, event_key) VALUES ('Draft', 'draft', $1) RETURNING id`,
