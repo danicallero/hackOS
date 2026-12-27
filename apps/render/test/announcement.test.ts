@@ -223,6 +223,27 @@ describe("announcement template", () => {
     expect(emilia.left + emilia.width).toBeLessThan(streetlight.left + streetlight.width);
   });
 
+  it.each([
+    ["the dates alone", { dates: "26 - 28 febrero 2027" }],
+    ["a long place alone", { place: "Pazo da Ópera e dos Congresos" }],
+    ["no facts", {}],
+    ["every fact", fields],
+  ])("stands Emilia under the words of the square with %s", (_, facts) => {
+    const lead = "Un fin de semana para crear, aprender y conocer gente.";
+    const given: Record<string, string> = { headline: "Open!", cta: "a.com", ...facts, lead };
+    const layout = layoutOf("square", given);
+    expect(overlap(layout.emilia, layout.lead)).toBe(false);
+    expect(overlap(layout.emilia, layout.footer)).toBe(false);
+    for (const [row, name] of (["place", "people", "dates", "duration"] as const)
+      .filter((fact) => given[fact])
+      .entries()) {
+      const width = 54 + textWidth("arvoBold", given[name] ?? "") * layout.facts.size;
+      const top = layout.facts.top + row * layout.facts.row;
+      const words = { left: layout.facts.left, top, width, height: layout.facts.row };
+      expect(overlap(layout.emilia, words)).toBe(false);
+    }
+  });
+
   it("sets the headline at the poster's size and shrinks it for a long word", () => {
     expect(headlineSize("¡INSCRIPCIONES ABIERTAS!", 780)).toBe(88);
     expect(headlineSize("HackUDC", 780)).toBe(90);
