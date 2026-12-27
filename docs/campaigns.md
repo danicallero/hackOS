@@ -244,16 +244,18 @@ archive or delete its asset first. A failed or canceled render is made again by 
 - **Restarts.** A worker that stops hands its render back at once. One that dies loses it
   when the lease ends: if the render had started, that counts as a try.
 - **What does not count as a try:** the render worker being busy, not ready, stopping or
-  out of reach, or having another secret. The render waits what `Retry-After` says, up to
-  5 minutes, or 30 s.
+  out of reach, or having another secret; something else answering at `RENDER_WORKER_URL` (a
+  404, a redirect, a web page); and the file storage being out of reach. The render waits what
+  `Retry-After` says, up to 5 minutes, or 30 s.
 - **What does:** a cut connection, 30 s of silence, a 500 or a file whose size or SHA-256
   is not the announced one. After 30 s and 60 s it tries again; the third one fails it.
-- **What fails it at once:** a refusal (422), a timeout, an image that is
+- **What fails it at once:** the render worker refusing the piece, a timeout, an image that is
   no longer stored, and a template with another version in the render worker, which happens
   while only one of the two images is deployed.
 - **The file** goes to storage in parts and appears together with its row, as uploads do.
-  Its key belongs to the render, so a worker that dies in between leaves nothing that the
-  next try does not replace. The asset has `origin` `generated` and keeps the author.
+  Each try has its own key in the folder of its render. A worker that dies in between can leave
+  one there without a row, so whoever takes the lost render empties the folder first. If the
+  render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
   `made_with` keeps the brand files with their hashes and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
   others by one render each. A person can have 72 pending, two pieces in everything.
@@ -265,16 +267,23 @@ or what a queued one is waiting for.
 
 A piece that tells a result, or who is in a team, is checked against what an anonymous
 visitor can see (`public-results.ts`): when it is asked for, when its turn comes and each
-time its file is downloaded. The project has to be a published winner, with that position
-if the piece gives one and a prize that is part of the challenge's title; `members` can only
-hold the names each person shows in the gallery. The answer is the same for a winner
-nobody has announced and for a project that won nothing. The request cannot say that
-something is public: the field is not accepted.
+time its file is downloaded.
 
-**If it stops being public later**, the file is kept but nobody can download it: 409
-`campaign_result_not_public` until everything it tells is public again. The same happens if
-its render or its template no longer exist, because nobody can tell what it shows. A
-delivery checks the same when it is approved and right before it goes out. Free text stays outside this check: see
+- **Names always block.** `members` can only hold the names that people of the project with that
+  name show in their public profile. Otherwise nothing is queued (`not_public`), and a file made
+  before someone hid their name answers 409 `campaign_name_not_public` until it shows again.
+- **A result does not.** The piece of a winner can be made and downloaded before the result is
+  public, so it is ready for the moment it is. The render keeps `notPublicYet` with the file
+  instead of `confirmedPublic`, looked up by the API: the request cannot say either.
+
+A result counts as public when the project is a published winner, with that position if the
+piece gives one and a prize that is part of the challenge's title. The answer is the same for a
+winner nobody has announced and for a project that won nothing.
+
+**Before a file leaves hackOS**, whoever sends or publishes it must call `unpublishedFactsOf`:
+`member-names` stops it, and `winners` needs the person's explicit confirmation. If the file's
+render or its template no longer exist it returns every fact, because nobody can tell what it
+shows. Free text stays outside this check: see
 [what a piece reveals](./campaign-render.md#what-a-piece-reveals).
 
 ### Progress
@@ -529,7 +538,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_limit` | 409 | The person already has 72 renders pending |
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
-| `campaign_result_not_public` | 409 | Downloading a file that shows a result or a name that is not public now |
+| `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
 | `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
@@ -577,10 +586,12 @@ preview and its details: for a generated one, the piece, version, language and f
   a few MB at most. The panel plays the video by ranges. Making small versions on upload
   is the next step if campaigns grow to hundreds of large images.
 - **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
-  again and shows the reason, for example `campaign_result_not_public`.
+  again and shows the reason, for example `campaign_name_not_public`. A temporary failure
+  offers Retry.
 - **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
-  are checked before sending. They continue while the person changes view and stop, after a
-  warning, when they leave the campaign.
+  are checked before sending. Canceling one reads the list again, because it can be stored already.
+- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
+  the person changes view and stop, after a warning, when they leave the campaign.
 - **Selection** lasts across pages. One file is downloaded as it is, several as
   a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
   refusal can name the files at fault.

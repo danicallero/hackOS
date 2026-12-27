@@ -13,10 +13,10 @@ async function chosenItems(
   items: NonNullable<PreviewEmailInput["items"]>,
 ): Promise<EmailSource["items"]> {
   const assetIds = items.map(({ assetId }) => assetId);
-  const files = await findAssets(pool, campaignId, assetIds);
+  const assets = await findAssets(pool, campaignId, assetIds);
   return assetIds.map((id) => {
-    const file = files.find(({ asset }) => asset.id === id);
-    if (file) return { asset: file.asset };
+    const asset = assets.get(id);
+    if (asset) return { asset };
     throw new NotFoundError("File not found", { code: ERROR_REASONS.CAMPAIGN_ASSET_NOT_FOUND });
   });
 }

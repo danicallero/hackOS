@@ -325,7 +325,7 @@ export interface CampaignRenderProblem {
     /** It was rendered from a piece, which could reveal what this one does not declare. */
     | "not_uploaded"
     | "too_many_pixels"
-    /** It tells a result or a name that is not public (H18, H60). */
+    /** It tells a name its owner does not share (H18). */
     | "not_public";
   max?: number;
   allowed?: readonly string[];

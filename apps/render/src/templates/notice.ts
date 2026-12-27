@@ -26,7 +26,7 @@ import {
   type Scene,
   sceneOf,
   type TextStyle,
-} from "../blocks/scene.js";
+} from "../blocks/stage.js";
 import { fitSize, textWidth } from "../blocks/text-fit.js";
 import type { BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
@@ -224,7 +224,7 @@ const STREETLIGHT_RATIO = 762.57524 / 801.76925;
 
 /** What goes under the panel with these fields. */
 const given = (fields: Record<string, string>) => ({
-  hasPill: Boolean(fields.cta ?? fields.infoLabel),
+  hasPill: Boolean(fields.cta || fields.infoLabel),
   hasQr: qrTarget(fields) !== null,
   count: factNames(fields).length,
 });

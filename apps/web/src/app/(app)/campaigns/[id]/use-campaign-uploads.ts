@@ -2,21 +2,18 @@
 
 import type { Campaign } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { campaignAssetsApi, uploadRefusal } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useTransfers } from "./use-transfers";
 
-/** Kept by the campaign page, so changing its view does not cancel an upload. */
 export function useCampaignUploads(
   { id: campaignId }: Campaign,
-  { onUploaded, onArchived }: { onUploaded: () => void; onArchived: () => void },
+  { onChanged, onArchived }: { onChanged: () => void; onArchived: () => void },
 ) {
   const { t } = useLocale();
   const transfers = useTransfers();
-  useUnsavedChangesGuard(transfers.busy, { guardBrowserBack: true });
 
   async function upload(
     file: File,
@@ -28,10 +25,12 @@ export function useCampaignUploads(
     try {
       await campaignAssetsApi.upload(campaignId, file, { signal, onProgress });
     } catch (error) {
+      // A canceled one can be stored already.
+      if (signal.aborted) onChanged();
       if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_ARCHIVED) onArchived();
       throw error;
     }
-    onUploaded();
+    onChanged();
     toast.success(t("campaignFileWasUploaded"));
   }
 

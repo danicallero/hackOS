@@ -54,3 +54,5 @@ export function useAssetDownloads(campaignId: number) {
 
   return { transfers, start };
 }
+
+export type AssetDownloads = ReturnType<typeof useAssetDownloads>;

@@ -296,7 +296,7 @@ compose() {
 }
 
 run_api_script() {
-  if compose ps --status running --services api 2>/dev/null | grep -Fxq api; then
+  if grep -Fxq api <<<"$(compose ps --status running --services api 2>/dev/null)"; then
     compose exec --no-TTY api node "$@"
   else
     compose run --pull never --rm --no-deps --entrypoint node api "$@"
@@ -306,7 +306,7 @@ run_api_script() {
 all_services=(postgres valkey minio minio-init migrate api worker web proxy)
 runtime_services=(postgres valkey minio api worker web proxy)
 # Only where COMPOSE_PROFILES turns it on (#1420).
-if compose config --services 2>/dev/null | grep -Fxq render; then
+if grep -Fxq render <<<"$(compose config --services 2>/dev/null)"; then
   all_services+=(render)
   runtime_services+=(render)
 fi
