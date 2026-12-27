@@ -914,7 +914,6 @@ export const enterpriseTexts: LocalizedContentSource = {
 
 export const sponsorFaqTexts: LocalizedContentSource = {
   type: "sponsor_faq",
-  currentEditionOnly: true,
   async list(db) {
     const { rows } = await db.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
     return rows.map((row) => ({ id: "1", label: "", content: { items: row.items } }));

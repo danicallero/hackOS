@@ -10,6 +10,8 @@ import {
   type PresenceEvent,
 } from "../../lib/estimate.js";
 
+import { HELP_CHECKPOINTS_SQL } from "../../lib/help-checkpoints.js";
+
 import { queueEntryFixtureMarkers } from "../queue/broadcast.js";
 
 import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
@@ -21,27 +23,41 @@ import { detachFromAuditLog } from "./audit-trace.js";
 
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
 
+/** H24: the same signals as `loadEvents` in `logistics/presence.ts`, for every edition. */
+async function presenceSignals(
+  client: pg.PoolClient,
+  userId: number,
+): Promise<(PresenceEvent & { eventKey: string | null })[]> {
+  const { rows } = await client.query<{
+    event_key: string | null;
+    t: string;
+    kind: PresenceEvent["kind"];
+  }>(
+    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
+       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
+       UNION ALL
+     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
+       FROM activity_logs al LEFT JOIN activities a ON a.id = al.activity_id
+      WHERE al.user_id = $1
+       UNION ALL
+     SELECT hc.event_key, extract(epoch FROM hc.resolved_at) * 1000 AS t, 'help' AS kind
+       FROM (${HELP_CHECKPOINTS_SQL}) hc WHERE hc.user_id = $1`,
+    [userId],
+  );
+  return rows.map((row) => ({ eventKey: row.event_key, t: Number(row.t), kind: row.kind }));
+}
+
 export async function guaranteedMinutesAtRemoval(
   client: pg.PoolClient,
   userId: number,
   eventKey: string | null = null,
 ): Promise<number> {
-  const { rows: timeRows } = await client.query<{ t: string; kind: PresenceEvent["kind"] }>(
-    `SELECT extract(epoch FROM scanned_at) * 1000 AS t, kind
-       FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out') AND ($2::text IS NULL OR event_key = $2)
-      UNION ALL
-     SELECT extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
-       FROM activity_logs al
-       LEFT JOIN activities a ON a.id = al.activity_id
-      WHERE al.user_id = $1 AND ($2::text IS NULL OR a.event_key = $2)`,
-    [userId, eventKey],
-  );
+  const signals = await presenceSignals(client, userId);
+  const events = signals.filter((signal) => eventKey === null || signal.eventKey === eventKey);
   const { rows: eventRows } = await client.query<{ gap: number }>(
     `SELECT presence_certainty_window_minutes AS gap FROM editions WHERE is_current`,
   );
   const { rows: nowRows } = await client.query<{ now: Date }>(`SELECT clock_timestamp() AS now`);
-  const events = timeRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
   const cutoff = nowRows[0]?.now.getTime() ?? Date.now();
   const gap = Number(eventRows[0]?.gap ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) * 60_000;
   return Math.floor(guaranteedPresenceMs(events, cutoff, { suspiciousGapMs: gap }) / 60_000);
@@ -61,33 +77,17 @@ export async function guaranteedMinutesPerEdition(
     [userId],
   );
   if (rows.length === 0) return [];
-  const { rows: timeRows } = await client.query<{
-    event_key: string;
-    t: string;
-    kind: PresenceEvent["kind"];
-  }>(
-    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
-       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
-       UNION ALL
-     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
-       FROM activity_logs al JOIN activities a ON a.id = al.activity_id
-      WHERE al.user_id = $1`,
-    [userId],
-  );
+  const signals = await presenceSignals(client, userId);
   const { rows: clock } = await client.query<{ now: Date }>("SELECT clock_timestamp() AS now");
   const cutoff = clock[0]?.now.getTime() ?? Date.now();
-  const byEdition = new Map<string, PresenceEvent[]>();
-  for (const row of timeRows) {
-    const events = byEdition.get(row.event_key) ?? [];
-    events.push({ t: Number(row.t), kind: row.kind });
-    byEdition.set(row.event_key, events);
-  }
   return rows.map(({ event_key, gap }) => ({
     eventKey: event_key,
     minutes: Math.floor(
-      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, {
-        suspiciousGapMs: gap * 60_000,
-      }) / 60_000,
+      guaranteedPresenceMs(
+        signals.filter((signal) => signal.eventKey === event_key),
+        cutoff,
+        { suspiciousGapMs: gap * 60_000 },
+      ) / 60_000,
     ),
   }));
 }
