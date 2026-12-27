@@ -2,7 +2,7 @@ import "./env.js";
 import type { CampaignEmailPreview } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
-import { withTransaction } from "../../src/db/pool.js";
+import { pool, withTransaction } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { emailWorld, mail } from "./email-fixtures.js";
@@ -14,7 +14,7 @@ const getApp = useTestApp();
 const world = emailWorld(getApp);
 const { call, uploaded, rendered, create, createApprover, approve, detail } = world;
 const { save, withEmail, withApprovedEmail, preview, open } = world;
-const { winner } = winnerWorld(world);
+const { winner, winnersPiece } = winnerWorld(world);
 
 const lazyRender = () => import("../../src/modules/campaigns/email-render.js");
 
