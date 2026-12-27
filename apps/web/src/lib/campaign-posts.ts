@@ -130,11 +130,11 @@ export function postDraftProblems(
 
 export const channelsKey: ServerStateKey = ["campaigns", "channels"];
 
-/** The one that still waits for its time, which is what stops the post from changing. */
+/** The one that has not left yet, which is what stops the post from changing. */
 export const waitingPublication = ({
   publication,
 }: CampaignDeliveryDetail): CampaignPublication | null =>
-  publication?.status === "scheduled" && publication.schedule ? publication : null;
+  publication?.status === "scheduled" ? publication : null;
 
 /** Nothing of the delivery is out, or on its way. */
 export const isUnpublished = ({ publication }: Pick<CampaignDelivery, "publication">): boolean =>

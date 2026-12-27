@@ -5,11 +5,13 @@ import { useEffect } from "react";
 import { useScheduleWatch } from "./use-schedule-watch";
 
 export const PUBLISHING_LOOK_MS = 5_000;
-/** The network is slower, and hackOS itself asks for the first time after a minute. */
+/** The network is slower, and hackOS asks after a minute, also for one in doubt. */
 export const ACCEPTED_LOOK_MS = 20_000;
 
 function lookEvery(publication: CampaignPublication | null): number | null {
-  if (publication?.status === "accepted") return ACCEPTED_LOOK_MS;
+  if (publication?.status === "accepted" || publication?.status === "unknown") {
+    return ACCEPTED_LOOK_MS;
+  }
   const goesAtOnce = publication?.status === "scheduled" && !publication.schedule;
   return goesAtOnce || publication?.status === "publishing" ? PUBLISHING_LOOK_MS : null;
 }

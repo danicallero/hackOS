@@ -1,6 +1,7 @@
 "use client";
 
 import type { CampaignDeliveryDetail, CampaignPublication } from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Modal } from "@/components/common/modal";
@@ -54,7 +55,10 @@ export function ResolvePublication({
       toast.success(t("campaignPublicationResolved"), { compactTitle: action });
       onClose();
     } catch (error) {
-      if (CHANGED_ELSEWHERE.includes(apiErrorReason(error))) {
+      const reason = apiErrorReason(error);
+      // Stays open: the risk it shows changes with the delivery, and the person accepts that one.
+      if (reason === ERROR_REASONS.CAMPAIGN_PUBLICATION_RISK) onStale();
+      if (CHANGED_ELSEWHERE.includes(reason)) {
         toast.error(apiErrorText(error, t, failed), action);
         onStale();
         onClose();

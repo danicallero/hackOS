@@ -90,6 +90,9 @@ export function EmailEditor({
   useScheduleWatch(waiting?.schedule.at, onStale);
   const access = useAccess(campaign, delivery, reopening.reopened);
   const { readOnly } = access;
+  const mayReview = access.canSend || access.canSchedule;
+  // Closed for good: it does not open again by itself if what was scheduled fails later.
+  if (reviewing && !mayReview) setReviewing(null);
   const problems = standingProblems(delivery, draft.content);
 
   function review(moment: SendMoment) {
@@ -168,7 +171,7 @@ export function EmailEditor({
         />
       )}
       {access.canSend && <EmailSend delivery={delivery} onReview={review} />}
-      {reviewing && (access.canSend || access.canSchedule) && (
+      {reviewing && mayReview && (
         <SendReview
           delivery={delivery}
           moment={reviewing}

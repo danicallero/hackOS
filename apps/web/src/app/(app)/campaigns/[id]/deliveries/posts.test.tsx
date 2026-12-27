@@ -5,7 +5,7 @@ import type {
   CampaignPublication,
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
+import { getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
@@ -13,6 +13,7 @@ import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { ACCEPTED_LOOK_MS, PUBLISHING_LOOK_MS } from "./[deliveryId]/use-publication-watch";
+import { SCHEDULE_LOOK_MS } from "./[deliveryId]/use-schedule-watch";
 import { campaign, delivery, image, listOf, refusal } from "./delivery-test-data";
 
 const view = vi.hoisted(() => ({ caps: new Set<string>(), router: { push: vi.fn() } }));
@@ -26,7 +27,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => view.router,
 }));
 vi.mock("@/lib/session", () => ({ useCan: (capability: string) => view.caps.has(capability) }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
@@ -57,7 +58,11 @@ const approvedPost = (changes: Partial<CampaignDeliveryDetail> = {}) =>
   social({
     status: "approved",
     revision: 4,
-    approval: { by: { name: "Noa", surname: "Lago" }, at: "2026-12-01T10:00:00.000Z" },
+    approval: {
+      by: { name: "Noa", surname: "Lago" },
+      at: "2026-12-01T10:00:00.000Z",
+      unpublishedResult: false,
+    },
     ...changes,
   });
 const attempt = (changes: Partial<CampaignPublication> = {}): CampaignPublication => ({
@@ -208,8 +213,7 @@ describe("writing a social post (#1420)", () => {
     await open();
     await press("campaignPostAddFiles");
     await press("poster-22.png");
-    const [, second] = getAllByRole(document.body, "textbox", { name: "campaignPostAltText" });
-    await act(async () => kit.person.user.type(second as HTMLElement, "Two people"));
+    await write("campaignPostAltText poster-22.png", "Two people");
     await press("rowActionsAria poster-22.png");
     await choose("menuitem", "moveUp");
     await save();
@@ -230,6 +234,7 @@ describe("writing a social post (#1420)", () => {
     stored.delivery = social({
       revision: 6,
       post: { channel: LINKEDIN, placement: "feed", language: "en", text: "Theirs" },
+      items: [{ asset: file(22), source: null, altText: "Added by them" }],
     });
     patch.mockRejectedValueOnce(refusal("campaign_delivery_changed"));
     await save();
@@ -240,6 +245,7 @@ describe("writing a social post (#1420)", () => {
       "/api/campaigns/7/deliveries/5",
       expect.objectContaining({ basedOn: 6, post: expect.objectContaining({ text: "Mine" }) }),
     );
+    expect(patch.mock.lastCall?.[1]).not.toHaveProperty("items");
   });
 
   it("says why the accounts cannot be read, and lets the text change", async () => {
@@ -354,6 +360,71 @@ describe("publishing a post (H53, #1420)", () => {
     }
   });
 
+  it("keeps looking at one in doubt, which hackOS can still find", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stored.delivery = approvedPost({
+        publication: attempt({ status: "unknown", risk: "may_be_published" }),
+      });
+      await open();
+      stored.delivery = approvedPost({ publication: attempt({ status: "published" }) });
+      await act(async () => vi.advanceTimersByTimeAsync(ACCEPTED_LOOK_MS));
+      shows("campaignPostWasPublished");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("holds back one that was to go out at once and still waits", async () => {
+    const waiting = attempt({ status: "scheduled", error: "social_provider_unavailable" });
+    stored.delivery = approvedPost({ publication: waiting });
+    await open();
+    noButton("campaignReschedule");
+    answerPost = () => ({ ...waiting, status: "canceled" });
+    await press("campaignPublicationHoldBack");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/publications/9/cancel");
+    button("campaignPublishReview");
+    noButton("campaignPublicationHoldBack");
+  });
+
+  it("does not open the review again by itself when the post fails later", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const schedule = { at: tomorrow(), timeZone: "Europe/Madrid" };
+      stored.delivery = approvedPost({ publication: attempt({ status: "scheduled", schedule }) });
+      await open();
+      await press("campaignReschedule");
+      dialog();
+      stored.delivery = approvedPost({ publication: attempt() });
+      await act(async () => vi.advanceTimersByTimeAsync(86_400_000 + SCHEDULE_LOOK_MS));
+      expect(queryByRole(document.body, "dialog")).toBeNull();
+      stored.delivery = approvedPost({ publication: attempt({ status: "failed" }) });
+      await act(async () => vi.advanceTimersByTimeAsync(PUBLISHING_LOOK_MS));
+      button("campaignPublishReview");
+      expect(queryByRole(document.body, "dialog")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks before approving a result that is not public yet (H60)", async () => {
+    stored.delivery = social({ problems: [{ assetId: 21, reason: "result_not_public" }] });
+    answerPost = () => refusal("campaign_result_not_public");
+    await open();
+    await press("campaignPostApprove");
+    const asked = getByRole(document.body, "alertdialog");
+    expect(asked.textContent).toContain("campaignPostApproveResultDesc");
+    answerPost = () => approvedPost();
+    await act(async () =>
+      kit.person.user.click(getByRole(asked, "button", { name: "campaignPostApprove" })),
+    );
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/approve", {
+      revision: 3,
+      confirmUnpublishedResult: true,
+    });
+    shows(/^campaignPostApprovedBy/);
+  });
+
   it("says why it was not published, and lets it change and go out again", async () => {
     stored.delivery = approvedPost({
       publication: attempt({
@@ -384,6 +455,25 @@ describe("publishing a post (H53, #1420)", () => {
       acceptedRisk: "may_be_published",
     });
     button("campaignPublishReview");
+  });
+
+  it("asks again with the risk there is now when it changed meanwhile", async () => {
+    const doubt = attempt({ status: "unknown", risk: "may_be_published" });
+    stored.delivery = approvedPost({ publication: doubt });
+    await open();
+    await press("campaignPublicationIsNotOut");
+    answerPost = () => {
+      stored.delivery = approvedPost({ publication: { ...doubt, risk: "held_by_provider" } });
+      return refusal("campaign_publication_risk");
+    };
+    await pressInDialog("campaignPublicationIsNotOut");
+    expect(dialog().textContent).toContain("campaignPublicationAccept_held_by_provider");
+    answerPost = () => ({ ...doubt, status: "failed", risk: null });
+    await pressInDialog("campaignPublicationIsNotOut");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/publications/9/resolve", {
+      outcome: "not_published",
+      acceptedRisk: "held_by_provider",
+    });
   });
 
   it("saves the link of one in doubt that is out", async () => {

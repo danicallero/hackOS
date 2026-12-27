@@ -568,7 +568,9 @@ It is saved in the same `PATCH` as the rest: `post` has the whole post, with `ch
 An email answers 400 `campaign_delivery_not_social`.
 
 **The channel.** Choosing one asks the provider: 400 `campaign_channel_unknown` if it is not there,
-503 if the provider does not answer. After that the text can be changed without the provider.
+503 if the provider does not answer. After that the text can be changed without the provider. One
+that another post of the same campaign already has is accepted in both cases, so a copy keeps its
+text when the account is gone or the provider is down.
 Reading, editing and approving look at the list of channels, which is kept for a minute and always
 asked for before the transaction. If the provider does not answer, or is no longer set up, the
 channel is not checked and the approval goes ahead: the approval is about the content, and

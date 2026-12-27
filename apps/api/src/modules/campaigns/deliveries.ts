@@ -136,9 +136,12 @@ export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<C
   return rowCount ? channelsNow() : null;
 }
 
-/** Null unless it waits for its time. */
-const SCHEDULED_FOR = `(SELECT s.send_at FROM campaign_scheduled_sends s
-  WHERE s.delivery_id = d.id AND s.status = 'scheduled')`;
+/** Null unless it waits for its time. A post without a zone goes out at once. */
+const SCHEDULED_FOR = `COALESCE(
+  (SELECT s.send_at FROM campaign_scheduled_sends s
+    WHERE s.delivery_id = d.id AND s.status = 'scheduled'),
+  (SELECT p.publish_at FROM campaign_publications p
+    WHERE p.delivery_id = d.id AND p.status = 'scheduled' AND p.time_zone IS NOT NULL))`;
 
 export async function listDeliveries(
   actorId: number,
@@ -179,7 +182,7 @@ const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] =>
 const auditState = (delivery: CampaignDeliveryDetail) => ({
   status: delivery.status,
   revision: delivery.revision,
-  assetIds: assetIdsOf(delivery),
+  assetIds: delivery.items.map(({ asset }) => asset.id),
   ...(delivery.approval?.unpublishedResult && { unpublishedResult: true }),
   ...(delivery.post && {
     post: {

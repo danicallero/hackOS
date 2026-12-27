@@ -15,30 +15,46 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { CampaignStateBadge } from "../../../state-badge";
 import type { SendMoment } from "./send-review";
+import type { DeliveryActions } from "./use-delivery-actions";
 
 /** Where the last attempt is, and the way to start one for an approved post. */
 export function PostPublishing({
   delivery,
   canPublish,
+  canHoldBack,
   canResolve,
   onReview,
   onResolve,
+  actions,
 }: {
   delivery: CampaignDeliveryDetail;
   canPublish: boolean;
+  /** It is to go out at once and still has not. */
+  canHoldBack: boolean;
   canResolve: boolean;
   onReview: (moment: SendMoment) => void;
   onResolve: (outcome: "published" | "not_published") => void;
+  actions: DeliveryActions;
 }) {
   const { t } = useLocale();
   const { problems } = delivery;
   const publication = delivery.publication?.status === "canceled" ? null : delivery.publication;
-  const isOnlyWaiting = waitingPublication(delivery) !== null && !publication?.error;
+  const isOnlyWaiting = Boolean(waitingPublication(delivery)?.schedule) && !publication?.error;
   if ((!publication || isOnlyWaiting) && !canPublish) return null;
   return (
     <PageSection prominent title={t("campaignPublish")}>
       <div className="space-y-4">
         {publication && <Attempt delivery={delivery} publication={publication} />}
+        {canHoldBack && (
+          <Button
+            type="button"
+            variant="outline"
+            loading={actions.pending === "unschedule"}
+            onClick={() => void actions.holdBack()}
+          >
+            {t("campaignPublicationHoldBack")}
+          </Button>
+        )}
         {canResolve && publication?.status === "unknown" && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => onResolve("published")}>

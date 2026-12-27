@@ -123,12 +123,16 @@ email and a post share them (`use-revision-draft.ts`, `use-delivery-actions.ts`,
 `delivery-notice.tsx`), and `DELIVERY_COPY` has what each one calls them.
 
 - **The account comes first**, because the network decides the formats, the length of the text and
-  what can go with it. Changing it keeps the text.
+  what can go with it. Changing it keeps the text. Without the provider a post that already has its
+  account can be written, approved and copied, but a new one cannot start.
 - **Problems appear while writing.** The page runs `campaignPostProblems`, the same function as the
   API, over what is on screen. Only what the API alone knows comes from the saved post: the state of
   the account, and files that are archived or not public.
 - **Files** are the campaign's active ones, in the order they go out. New ones are uploaded in Files.
 - **Publishing** shows the exact post again and the button names the network. While it is on its way the
-  page reads it again every 5 seconds, or every 20 once the provider has it.
+  page reads it again every 5 seconds, or every 20 once the provider has it or while it is in doubt.
+  One that was to go out at once and still waits, because the provider does not answer, can be held
+  back.
 - **In doubt**, the page asks what the person sees on the network. Saying that it is not there first
-  explains what can happen, and sends that `risk` back.
+  explains what can happen, and sends that `risk` back. If the risk changed meanwhile, the page
+  explains the new one and asks again.

@@ -125,6 +125,12 @@ export function useDeliveryActions(
       done(await tasks.unschedule(), "campaignWasUnscheduled", "campaignUnschedule"),
     );
 
+  /** One that was to go out at once and still waits. */
+  const holdBack = () =>
+    run("unschedule", async () =>
+      done(await tasks.unschedule(), "campaignPublicationHeldBack", "campaignPublicationHoldBack"),
+    );
+
   /** The way out of one that nothing reopens. */
   const copyToNew = () =>
     run("copy", async () => {
@@ -171,6 +177,7 @@ export function useDeliveryActions(
     approve,
     withdraw,
     unschedule,
+    holdBack,
     copyToNew,
     rename,
   };

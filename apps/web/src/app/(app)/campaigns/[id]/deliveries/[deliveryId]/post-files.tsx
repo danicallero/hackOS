@@ -143,7 +143,11 @@ function FileRow({
         <PreviewFailure asset={asset} preview={preview} />
         {onDescribe ? (
           <div className="grid gap-1">
-            <Label htmlFor={id}>{t("campaignPostAltText")}</Label>
+            <Label htmlFor={id}>
+              <span>
+                {t("campaignPostAltText")} <span className="sr-only">{asset.fileName}</span>
+              </span>
+            </Label>
             <Input
               id={id}
               autoComplete="off"

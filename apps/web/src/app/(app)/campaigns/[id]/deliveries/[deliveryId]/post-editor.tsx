@@ -33,6 +33,7 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
   const mayApprove = useCan(CAPABILITIES.CAMPAIGNS_APPROVE);
   const mayPublish = useCan(CAPABILITIES.CAMPAIGNS_SEND);
   const isActive = campaign.status === "active";
+  const waiting = waitingPublication(delivery);
   const isOpen = isActive && delivery.status !== "canceled" && isUnpublished(delivery);
   const isLocked = delivery.status === "approved" && !reopened;
   return {
@@ -40,7 +41,8 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
     canApprove: mayApprove && isOpen,
     canCancel: canWrite && isOpen,
     canPublish: mayPublish && isOpen && isLocked,
-    canSchedule: mayPublish && isActive && waitingPublication(delivery) !== null,
+    canSchedule: mayPublish && isActive && waiting !== null && waiting.schedule !== null,
+    canHoldBack: mayPublish && isActive && waiting !== null && waiting.schedule === null,
     canResolve: mayPublish && isActive,
     readOnly: !canWrite || !isOpen || isLocked,
   };
@@ -67,6 +69,11 @@ export function PostEditor({
   usePublicationWatch(publication, onStale);
   const access = useAccess(campaign, delivery, reopening.reopened);
   const { readOnly } = access;
+  const mayReview = access.canPublish || access.canSchedule;
+  const isInDoubt = publication?.status === "unknown";
+  // Closed for good: neither opens again by itself if the post fails or comes into doubt later.
+  if (reviewing && !mayReview) setReviewing(null);
+  if (resolving && !isInDoubt) setResolving(null);
   const { post, files } = draft.content;
   const problems = postDraftProblems(delivery, draft.content);
 
@@ -122,11 +129,13 @@ export function PostEditor({
       <PostPublishing
         delivery={delivery}
         canPublish={access.canPublish}
+        canHoldBack={access.canHoldBack}
         canResolve={access.canResolve}
         onReview={setReviewing}
         onResolve={setResolving}
+        actions={actions}
       />
-      {reviewing && (access.canPublish || access.canSchedule) && (
+      {reviewing && mayReview && (
         <PublishReview
           delivery={delivery}
           moment={reviewing}
@@ -134,7 +143,7 @@ export function PostEditor({
           onStale={onStale}
         />
       )}
-      {resolving && publication?.status === "unknown" && (
+      {resolving && publication && isInDoubt && (
         <ResolvePublication
           delivery={delivery}
           publication={publication}

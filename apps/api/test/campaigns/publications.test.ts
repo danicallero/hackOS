@@ -207,6 +207,18 @@ describe("the list of deliveries (#1420)", () => {
       schedule: context.publication.schedule,
     });
   });
+
+  it("keeps the posts that wait for their time, and not one that goes out at once", async () => {
+    const waiting = await scheduled();
+    const atOnce = await requested();
+    const listed = async ({ path, headers }: typeof waiting) => {
+      const list = `${path.replace(/\/\d+$/, "")}?scheduled=true`;
+      return (await call(headers, "GET", list)).json().total;
+    };
+    expect(await listed(waiting)).toBe(1);
+    expect(atOnce.publication).toMatchObject({ status: "scheduled", schedule: null });
+    expect(await listed(atOnce)).toBe(0);
+  });
 });
 
 describe("changing or canceling the schedule (H53, #1420)", () => {
