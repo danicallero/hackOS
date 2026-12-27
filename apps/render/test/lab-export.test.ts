@@ -159,7 +159,7 @@ describe("exporting from the lab", () => {
         ...sample,
         request: { template: "winners", locale: "gl", fields: { prize: "a", project: "b" } },
       },
-      "must confirm it is already public",
+      "must say whether it is already public",
     ],
     ["no format", { ...sample, formats: [] }, "pieces.0.formats"],
     [
