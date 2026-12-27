@@ -139,7 +139,7 @@ for (const mode of MODES)
     }
   });
 
-test("a countdown of weeks reads in days beside its whole label", async ({ page }) => {
+test("a countdown of weeks reads in days", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openWall(page, "schedule", false, {
     "/api/public/event": {
@@ -152,8 +152,7 @@ test("a countdown of weeks reads in days beside its whole label", async ({ page 
       showStartCountdown: true,
     },
   });
-  await expect(page.locator("header time[data-days] .sr-only")).toHaveText(/^61d 08:\d\d:\d\d$/);
-  await expect(page.locator("header [data-tv-marquee]")).toHaveAttribute("data-tv-marquee", "fit");
+  await expect(page.locator("header time .sr-only")).toHaveText(/^61d 08:\d\d:\d\d$/);
 });
 
 test("the programme keeps times clear of titles and shows whole rows", async ({ page }) => {

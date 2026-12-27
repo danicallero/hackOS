@@ -599,3 +599,21 @@
     animation: none;
   }
 }
+
+/* H42: the signal leaves the dot and fills one arc after another, then lets go. */
+@keyframes wifi-signal {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wifi-signal {
+    animation: wifi-signal calc(var(--tv-motion-mark) * 2) var(--tv-ease-in-out) infinite;
+  }
+}

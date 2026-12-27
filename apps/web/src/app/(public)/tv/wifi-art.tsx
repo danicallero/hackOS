@@ -11,9 +11,19 @@ const SHAPES = [
 export function WifiArt({ className }: { className?: string }) {
   return (
     <Sketch viewBox="8 0 104 88" className={className}>
-      {SHAPES.map((shape) => (
+      {SHAPES.map((shape, index) => (
         <g key={shape}>
           <path d={shape} transform="translate(3 3)" fill="var(--muted)" stroke="none" />
+          <path
+            d={shape}
+            className="wifi-signal"
+            style={{
+              animationDelay: `calc(var(--tv-motion-update) * ${(SHAPES.length - 1 - index) / 2})`,
+            }}
+            fill="var(--brand-blue)"
+            stroke="none"
+            opacity="0"
+          />
           <path d={shape} />
         </g>
       ))}

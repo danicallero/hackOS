@@ -12,8 +12,8 @@ function remaining(target: string | null, now: number) {
 
 const MAX_SECONDS_IN_HOURS = 48 * 3600;
 
-function countdownParts(ms: number | null) {
-  if (ms === null) return { days: 0, text: "--:--:--" };
+function formatted(ms: number | null) {
+  if (ms === null) return "--:--:--";
   const seconds = Math.floor(ms / 1000);
   const totalHours = Math.floor(seconds / 3600);
   const days = seconds > MAX_SECONDS_IN_HOURS ? Math.floor(totalHours / 24) : 0;
@@ -21,10 +21,9 @@ function countdownParts(ms: number | null) {
   const clock = [totalHours - days * 24, minutes, seconds % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-  return { days, text: days ? `${days}d ${clock}` : clock };
+  return days ? `${days}d ${clock}` : clock;
 }
 
-/** `data-days` lets a tight surface size the longer text down. */
 function CountdownTime({
   ms,
   className,
@@ -34,12 +33,8 @@ function CountdownTime({
   className?: string;
   fixedCells: boolean;
 }) {
-  const { days, text } = countdownParts(ms);
-  return (
-    <time className={className} data-days={days || undefined}>
-      {fixedCells ? <FixedDigits text={text} /> : text}
-    </time>
-  );
+  const text = formatted(ms);
+  return <time className={className}>{fixedCells ? <FixedDigits text={text} /> : text}</time>;
 }
 
 export function EventTimer({
