@@ -333,9 +333,10 @@ function PersonProfile({
     onExpand: () => void onRefresh(),
   });
   // H8: it leaves with the header, so the docked name keeps the whole bar, and gives way to the photo.
+  const { expand, offset } = page;
   const roleMotion = useAnimatedStyle(() => ({
-    opacity: 1 - page.expand.value,
-    transform: [{ translateY: -Math.max(0, page.offset.value) }],
+    opacity: 1 - expand.value,
+    transform: [{ translateY: -Math.max(0, offset.value) }],
   }));
   // H44/H48
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
