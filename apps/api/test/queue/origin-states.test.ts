@@ -63,7 +63,7 @@ describe("transitions refuse a team outside their origin states", () => {
     ["bring-in", "in_room", {}],
     ["bring-in", "presenting", {}],
     ["disqualify", "completed", { reason: "rules" }],
-    ["complete", "in_room", {}],
+    ["complete", "called", {}],
     ["requeue", "waiting", { position: "bottom" }],
     ["re-enter", "waiting", { position: "top", reason: "forgotten" }],
     ["manual-call", "in_room", { targetStatus: "called" }],

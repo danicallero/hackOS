@@ -35,44 +35,25 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
     ).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-project-details.png", fullPage: true });
   await toggleViewProject();
-  const submit = page.getByRole("button", { name: "Submit review", exact: true });
-  await expect(page.getByText("1 required field unanswered", { exact: false })).toBeVisible();
-  await submit.click();
-  await expect(page.getByText("Choose a score", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: webEn.answersLeftOne.replace("{count}", "1") }).click();
+  await expect(page.getByRole("button", { name: "0", exact: true })).toBeFocused();
   expect(patches).toHaveLength(0);
   await page.getByRole("button", { name: "6", exact: true }).click();
-  await expect.poll(() => patches.length).toBe(1);
-  expect(patches[0]).toEqual({ scores: { score: 6 }, submit: false });
-  const notes = page.getByLabel("Private notes", { exact: true });
-  await notes.click();
-  await notes.fill("Strong presentation");
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect.poll(() => patches).toEqual([{ scores: { score: 6 } }]);
+  await expect(page.getByText(webEn.evaluationComplete, { exact: true })).toBeVisible();
+  await page.getByLabel(webEn.notesLabel, { exact: true }).fill("Strong presentation");
   await expect.poll(() => judging.review.notes).toBe("Strong presentation");
+  // Completing the evaluation leaves the team in the room (H36).
+  await expect(page.locator(judgingAnchorSelector(JUDGING_ANCHORS.project))).toBeVisible();
+
   judging.state.rejectSave = true;
   await page.getByRole("button", { name: "7", exact: true }).click();
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  const saveError = page
-    .getByRole("alert")
-    .filter({ hasText: "Another judge is editing this field, or your turn to edit it ran out." });
-  await expect(saveError).toBeVisible();
-  await expect(
-    page.getByText("Another judge is editing this field, or your turn to edit it ran out.", {
-      exact: true,
-    }),
-  ).toHaveCount(1);
-  await saveError.scrollIntoViewIfNeeded();
-  await expect(page.getByText("Draft saved.", { exact: true })).toHaveCount(0);
+  const saveError = page.getByRole("alert").filter({ hasText: webEn.retry });
+  await expect(saveError).toHaveCount(1);
+  await expect(page.getByText("reworded server text")).toHaveCount(0);
   await page.screenshot({ path: "artifacts/judging-save-error.png", fullPage: true });
   judging.state.rejectSave = false;
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await saveError.getByRole("button", { name: webEn.retry }).click();
   await expect(saveError).toHaveCount(0);
   await expect.poll(() => judging.review.scores.score).toBe(7);
-  await page.screenshot({ path: "artifacts/judging-save-recovered.png", fullPage: true });
-  await submit.click();
-  // H36: the team is inside but has not started.
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Submit review", exact: true })
-    .click();
-  await expect.poll(() => judging.review.status).toBe("submitted");
 });

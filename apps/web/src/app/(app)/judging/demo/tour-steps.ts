@@ -16,7 +16,7 @@ type TourStepId =
   | "sendBack"
   | "viewProject"
   | "criteria"
-  | "submit"
+  | "end"
   | "next";
 
 export interface TourStep {
@@ -126,12 +126,12 @@ export const TOUR_STEPS: readonly TourStep[] = [
     needs: "presenting",
   },
   {
-    id: "submit",
-    title: "judgingTourSubmitTitle",
-    body: "judgingTourSubmitBody",
-    anchors: [A.submitReview, A.review],
+    id: "end",
+    title: "judgingTourEndTitle",
+    body: "judgingTourEndBody",
+    anchors: [A.endPresentation, A.project],
     team: "active",
-    side: "top",
+    side: "bottom",
     action: true,
     needs: "presenting",
   },

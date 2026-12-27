@@ -76,7 +76,7 @@ synthetic identity-shaped `users` row.
 | `challenge_winners`: setter/repo | Judging result | Judging | Null subject setter; shared result may survive | No | Result is shared, actor identity is not required. |
 | `queue_entries`: repo/challenge/room/status/times | No row or team row | Judging queue | Delete with solo orphan; shared entry survives without subject member | No | Queue state is team/project operational data. |
 | `queue_history`: actor/status/reason/metadata | No row or team row | Judging operations | Null subject actor; inspect metadata | No | Actor identity not permanent audit requirement. |
-| `attempt_review` / `attempt_review_versions`: scores/notes/author | No row or team row | Judging evaluation | Delete with solo orphan; null subject reviewer; free text requires review | No | Shared judging result may survive, identity link does not. |
+| `judging_sheets` / `attempt_review` / `attempt_review_versions`: scores/notes/author | No row or team row | Judging evaluation | Delete with solo orphan; null subject reviewer; free text requires review | No | Shared judging result may survive, identity link does not. |
 | `judging_session`: judge/queue/room/times | No row | Judging operation | Null/delete subject judge relationship; shared session may survive | No | Judge identity not participant audit field. |
 | `queue_groups` / `queue_group_challenges`: creator/enterprise/challenges | Shared config | Judging | Null subject creator | No | Shared queue configuration. |
 | `rooms`, `room_*`, `queue_settings`: assignments/actors/config | Shared config | Venue/judging | Null subject assigner; shared config survives | No | No subject audit fields. |

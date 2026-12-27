@@ -8,6 +8,7 @@ import {
   readReviewDraft,
   reconcileReviewEdits,
   reviewDraftKey,
+  reviewPatch,
   setReviewDraftOwner,
   settleReviewDraft,
   storedReviewDrafts,
@@ -27,7 +28,6 @@ const keep = (entryId: number, edits: Record<string, ReviewEdit>) =>
   keepReviewEdits(keyOf(entryId), {
     entryId,
     team: "Team Lighthouse",
-    status: "draft",
     edits: new Map(Object.entries(edits)),
   });
 
@@ -76,9 +76,9 @@ describe("evaluation drafts in the browser (H36)", () => {
 
   it("keep what was typed while an earlier value was being saved", () => {
     keep(501, { "scores.score": edit(7) });
-    settleReviewDraft(keyOf(501), new Map([["scores.score", edit(6)]]), "draft");
+    settleReviewDraft(keyOf(501), new Map([["scores.score", edit(6)]]));
     expect(readReviewDraft(keyOf(501))?.edits.get("scores.score")).toEqual(edit(7, 6));
-    settleReviewDraft(keyOf(501), new Map([["scores.score", edit(7)]]), "draft");
+    settleReviewDraft(keyOf(501), new Map([["scores.score", edit(7)]]));
     expect(Object.keys(localStorage)).toEqual([]);
   });
 });
@@ -89,24 +89,28 @@ describe("a draft against the server's version (H36)", () => {
   ] as unknown as Question[];
   const reconcile = (edits: Record<string, ReviewEdit>, review: object) =>
     reconcileReviewEdits(
-      { status: "draft", edits: new Map(Object.entries(edits)) },
-      { scores: {}, notes: null, status: "draft", ...review },
+      new Map(Object.entries(edits)),
+      { scores: {}, notes: null, ...review },
       panel,
     );
 
   it("does not conflict with another judge's change to a different answer", () => {
     const result = reconcile({ "scores.score": edit(6) }, { notes: "Theirs" });
-    expect(result.conflict).toBeNull();
+    expect(result.conflict).toBe(false);
     expect([...result.edits.keys()]).toEqual(["scores.score"]);
   });
 
-  it("conflicts when the same answer changed or the evaluation was submitted", () => {
-    expect(reconcile({ "scores.score": edit(6) }, { scores: { score: 9 } }).conflict).toBe(
-      "changed",
-    );
-    expect(reconcile({ "scores.score": edit(6) }, { status: "submitted" }).conflict).toBe(
-      "submitted",
-    );
+  it("conflicts when the same answer changed, not because the evaluation is complete", () => {
+    expect(reconcile({ "scores.score": edit(6) }, { scores: { score: 9 } }).conflict).toBe(true);
+    expect(reconcile({ "scores.score": edit(6) }, { status: "submitted" }).conflict).toBe(false);
+  });
+
+  it("sends a cleared answer as null, so it does not stay scored", () => {
+    const edits = new Map([
+      ["scores.score", edit("", 6)],
+      ["privateNotes", edit("Mine", null, true)],
+    ]);
+    expect(reviewPatch(edits)).toEqual({ scores: { score: null }, privateNotes: "Mine" });
   });
 
   it("has nothing left when the server already holds it", () => {
@@ -114,7 +118,7 @@ describe("a draft against the server's version (H36)", () => {
       { "scores.score": edit(6) },
       { scores: { score: 6 }, status: "submitted" },
     );
-    expect(result).toEqual({ edits: new Map(), conflict: null, dropped: [] });
+    expect(result).toEqual({ edits: new Map(), conflict: false, dropped: [] });
   });
 
   it("sets aside answers the form no longer accepts", () => {

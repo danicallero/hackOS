@@ -265,10 +265,10 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
       {
         key: "challenge-4",
         name: { text: "Orbital challenge" },
-        status: "nextActionChallengeJudging",
+        status: "nextActionChallengePrize",
         done: false,
         dueDate: "2027-02-01",
-        href: "/challenges/4?tab=judging",
+        href: "/challenges/4",
       },
       {
         key: "merch",
@@ -283,10 +283,10 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     await render();
     expect(container.textContent).toContain("Orbital challenge");
     expect(container.textContent).toContain(
-      "homeStepWithDeadline(nextActionChallengeJudging|dueDateLabel",
+      "homeStepWithDeadline(nextActionChallengePrize|dueDateLabel",
     );
     expect(container.textContent).not.toContain("sponsorMerch");
-    expect(links()).toContainEqual(["complete", "/challenges/4?tab=judging"]);
+    expect(links()).toContainEqual(["complete", "/challenges/4"]);
 
     mocks.companyItems = [{ key: "talk", done: true, dueDate: null }];
     await render();

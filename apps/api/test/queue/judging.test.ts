@@ -6,11 +6,13 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import {
   addChallengeJudge,
   assignChallengeToRoom,
+  broadcastCount,
   createChallenge,
   createEnterpriseChallenges,
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  getEntry,
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
@@ -30,8 +32,8 @@ beforeEach(async () => {
 });
 
 const CRITERIA = [
-  { key: "innovation", label: "Innovación", max: 10 },
-  { key: "execution", label: "Ejecución", max: 10 },
+  { key: "innovation", label: { es: "Innovación" }, max: 10 },
+  { key: "execution", label: { es: "Ejecución" }, max: 10 },
 ];
 
 async function setupEntry() {
@@ -44,85 +46,169 @@ async function setupEntry() {
   return { challengeId, repoId, entryId };
 }
 
-/** Submits a complete review for an entry the SQL assignments put in a room. */
-async function submitReviewFrom(entryState: string) {
-  const { challengeId, entryId } = await setupEntry();
-  const roomId = await createRoom();
-  await assignChallengeToRoom(roomId, challengeId);
-  const { pool } = await import("../../src/db/pool.js");
-  await pool.query(`UPDATE queue_entries SET ${entryState}, assigned_room_id = $2 WHERE id = $1`, [
-    entryId,
-    roomId,
-  ]);
-  const submitted = await app.inject({
+const save = (entryId: number, judgeId: number, payload: Record<string, unknown>) =>
+  app.inject({
     method: "PATCH",
     url: `/api/queue/entries/${entryId}/review`,
-    headers: asUser(judgeA),
-    payload: { scores: { innovation: 7, execution: 6 }, submit: true },
+    headers: asUser(judgeId),
+    payload,
   });
-  expect(submitted.statusCode).toBe(200);
-  const { rows } = await pool.query(`SELECT * FROM queue_entries WHERE id = $1`, [entryId]);
+
+const read = async (entryId: number, judgeId: number) =>
+  (
+    await app.inject({
+      method: "GET",
+      url: `/api/queue/entries/${entryId}/review`,
+      headers: asUser(judgeId),
+    })
+  ).json();
+
+/** The trail H53 keeps of every change. */
+async function versionsOf(entryId: number) {
+  const { pool } = await import("../../src/db/pool.js");
+  const { rows } = await pool.query(
+    `SELECT author_id, changed_fields, previous, new
+       FROM attempt_review_versions WHERE attempt_id = $1 ORDER BY id`,
+    [entryId],
+  );
+  return rows;
+}
+
+async function teamResultOf(entryId: number) {
+  const { pool } = await import("../../src/db/pool.js");
+  const { rows } = await pool.query(
+    `SELECT scores, notes, status, total::float AS total FROM attempt_review WHERE attempt_id = $1`,
+    [entryId],
+  );
   return rows[0];
 }
 
-describe("collaborative review (H36)", () => {
-  it("saves a draft, versions every change with author + changed_fields + previous/new", async () => {
-    const { entryId } = await setupEntry();
+const text = (en: string) => ({ en, es: en, gl: en });
+const WEIGHTED = [
+  { key: "idea", kind: "scale", label: text("Idea"), min: 0, max: 10, weight: 60 },
+  { key: "demo", kind: "integer", label: text("Demo"), min: 0, max: 5, weight: 40 },
+  { key: "why", kind: "long_text", label: text("Why") },
+];
 
-    const first = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7 } },
-    });
-    expect(first.statusCode).toBe(200);
-    expect(first.json().status).toBe("draft");
+/** A team in a room whose challenge is scored the given way. */
+async function setupRoomEntry(scoring: string, criteria: unknown = WEIGHTED) {
+  const { pool } = await import("../../src/db/pool.js");
+  const challengeId = await createChallenge({ judgingPanelCriteria: criteria });
+  await pool.query(`UPDATE challenges SET scoring = $2 WHERE id = $1`, [challengeId, scoring]);
+  const roomId = await createRoom();
+  await assignChallengeToRoom(roomId, challengeId);
+  const { repoId } = await createRepoWithTeam();
+  const entryId = await enqueueRepo(challengeId, repoId, 1);
+  await pool.query(
+    `UPDATE queue_entries SET status = 'presenting', presentation_started_at = now(),
+            assigned_room_id = $2 WHERE id = $1`,
+    [entryId, roomId],
+  );
+  return { challengeId, roomId, repoId, entryId };
+}
 
-    // H36: field-level last-write-wins.
-    await app.inject({
-      method: "PUT",
-      url: `/api/queue/entries/${entryId}/review/leases`,
-      headers: asUser(judgeB),
-      payload: { field: "notes" },
-    });
-    const second = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeB),
-      payload: { scores: { innovation: 9 }, notes: "gran demo" },
-    });
-    expect(second.statusCode).toBe(200);
-    expect(second.json().scores).toEqual({ innovation: 9 });
-    expect(second.json().notes).toBe("gran demo");
-
-    const versions = await app.inject({
-      method: "GET",
-      url: `/api/queue/entries/${entryId}/review/versions`,
-      headers: asUser(judgeA),
-    });
-    const rows = versions.json();
-    expect(rows).toHaveLength(2);
-    expect(rows[1].author_id).toBe(judgeB);
-    expect(rows[1].changed_fields).toContain("scores.innovation");
-    expect(rows[1].previous["scores.innovation"]).toBe(7);
-    expect(rows[1].new["scores.innovation"]).toBe(9);
+const takeOver = (roomId: number, judgeId: number) =>
+  app.inject({
+    method: "POST",
+    url: `/api/queue/rooms/${roomId}/scorer`,
+    headers: { ...asUser(judgeId), "idempotency-key": crypto.randomUUID() },
   });
 
-  it("merges scores field-by-field instead of clobbering the other judge's fields", async () => {
+describe("one sheet per judge (H36)", () => {
+  it("keeps each judge's answers apart and versions every change", async () => {
     const { entryId } = await setupEntry();
-    await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7 } },
+    expect((await save(entryId, judgeA, { scores: { innovation: 7 } })).json().status).toBe(
+      "draft",
+    );
+    await save(entryId, judgeA, { scores: { innovation: 9 }, notes: "gran demo" });
+    const other = await save(entryId, judgeB, { scores: { innovation: 2 } });
+    expect(other.json().scores).toEqual({ innovation: 2 });
+    expect(await read(entryId, judgeA)).toMatchObject({
+      scoring: "each_judge",
+      editable: true,
+      scores: { innovation: 9 },
+      notes: "gran demo",
     });
-    const res = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeB),
-      payload: { scores: { execution: 8 } },
+
+    const versions = (await versionsOf(entryId)).filter((change) => change.author_id === judgeA);
+    expect(versions).toHaveLength(2);
+    expect(versions[1]).toMatchObject({
+      author_id: judgeA,
+      changed_fields: ["scores.innovation", "notes"],
+      previous: { "scores.innovation": 7, notes: null },
+      new: { "scores.innovation": 9, notes: "gran demo" },
     });
-    expect(res.json().scores).toEqual({ innovation: 7, execution: 8 });
+  });
+
+  it("shows a colleague's answers only once both sheets are complete", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    await save(entryId, judgeB, { scores: { idea: 5, demo: 5 }, notes: "B" });
+    await save(entryId, judgeA, { scores: { idea: 10 } });
+    const before = await read(entryId, judgeA);
+    expect(before.peers).toMatchObject([{ judge_id: judgeB, complete: true, answers: null }]);
+
+    const after = (await save(entryId, judgeA, { scores: { demo: 3 } })).json();
+    expect(after.peers[0].answers).toEqual({
+      scores: { idea: 5, demo: 5 },
+      notes: "B",
+      total: 70,
+    });
+  });
+
+  it("averages the complete sheets and leaves the unfinished ones out (H44)", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    const mine = await save(entryId, judgeA, { scores: { idea: 8, demo: 3, why: "solid" } });
+    expect(mine.json()).toMatchObject({ status: "submitted", total: 72 });
+    await save(entryId, judgeB, { scores: { idea: 1 } });
+    expect(await teamResultOf(entryId)).toMatchObject({ status: "submitted", total: 72 });
+
+    await save(entryId, judgeB, { scores: { demo: 5, why: "late" } });
+    expect(await teamResultOf(entryId)).toEqual({
+      status: "submitted",
+      total: 59,
+      scores: { idea: 4.5, demo: 4, why: "solid\n\nlate" },
+      notes: null,
+    });
+  });
+
+  it("a cleared answer opens the sheet again", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    await save(entryId, judgeA, { scores: { idea: 8, demo: 3 } });
+    const cleared = await save(entryId, judgeA, { scores: { demo: null } });
+    expect(cleared.json()).toMatchObject({ status: "draft", total: null });
+    expect(await teamResultOf(entryId)).toMatchObject({ status: "draft", total: null });
+  });
+
+  it("completing the sheet does not end the presentation, and ending it leaves the sheet open", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    await save(entryId, judgeA, { scores: { idea: 8, demo: 3 } });
+    expect((await getEntry(entryId)).status).toBe("presenting");
+    const { completePresentation } = await import("../../src/modules/queue/transitions.js");
+    await completePresentation(entryId, judgeA);
+    expect((await save(entryId, judgeA, { scores: { idea: 9 } })).json().scores.idea).toBe(9);
+  });
+
+  it("a challenge without criteria takes notes, which complete the sheet (H44)", async () => {
+    const { entryId } = await setupRoomEntry("each_judge", null);
+    expect((await save(entryId, judgeA, { notes: "  " })).json().status).toBe("draft");
+    expect((await save(entryId, judgeA, { notes: "Clear pitch" })).json().status).toBe("submitted");
+  });
+
+  it("refuses a sheet when only the queue is used (H44)", async () => {
+    const { entryId } = await setupRoomEntry("none", null);
+    expect((await read(entryId, judgeA)).scoring).toBe("none");
+    const refused = await save(entryId, judgeA, { notes: "x" });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details.code).toBe("judged_without_form");
+  });
+
+  it("tells the desk only when a sheet is completed or opened again", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    const before = await broadcastCount("queue");
+    await save(entryId, judgeA, { scores: { idea: 8 } });
+    expect(await broadcastCount("queue")).toBe(before);
+    await save(entryId, judgeA, { scores: { demo: 3 } });
+    expect(await broadcastCount("queue")).toBe(before + 1);
   });
 
   it("rejects score keys outside challenges.judging_panel_criteria", async () => {
@@ -134,56 +220,6 @@ describe("collaborative review (H36)", () => {
       payload: { scores: { vibes: 10 } },
     });
     expect(res.statusCode).toBe(400);
-  });
-
-  it("submit closes the review; later corrections stay possible and versioned", async () => {
-    const { entryId } = await setupEntry();
-    await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7, execution: 6 }, submit: true },
-    });
-
-    const review = await app.inject({
-      method: "GET",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-    });
-    expect(review.json().status).toBe("submitted");
-
-    // H36
-    const fix = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeB),
-      payload: { scores: { execution: 8 } },
-    });
-    expect(fix.statusCode).toBe(200);
-    expect(fix.json().status).toBe("submitted");
-    expect(fix.json().scores.execution).toBe(8);
-
-    const versions = await app.inject({
-      method: "GET",
-      url: `/api/queue/entries/${entryId}/review/versions`,
-      headers: asUser(judgeA),
-    });
-    expect(versions.json()).toHaveLength(2);
-  });
-
-  it("folds an open presentation timer pause into the total on review submit (#926)", async () => {
-    const entry = await submitReviewFrom(
-      `status = 'presenting', presentation_started_at = now(),
-       presentation_paused_at = now() - interval '30 seconds'`,
-    );
-    expect(entry.status).toBe("completed");
-    expect(entry.presentation_paused_at).toBeNull();
-    expect(entry.presentation_paused_seconds).toBeGreaterThanOrEqual(30);
-  });
-
-  it("clears a stale pre-call marker when review submission completes a team", async () => {
-    const entry = await submitReviewFrom(`status = 'in_room', precalled_at = now()`);
-    expect(entry).toMatchObject({ status: "completed", precalled_at: null });
   });
 
   it("a no-op save writes no version row", async () => {
@@ -200,12 +236,7 @@ describe("collaborative review (H36)", () => {
       headers: asUser(judgeA),
       payload: { scores: { innovation: 7 } },
     });
-    const versions = await app.inject({
-      method: "GET",
-      url: `/api/queue/entries/${entryId}/review/versions`,
-      headers: asUser(judgeA),
-    });
-    expect(versions.json()).toHaveLength(1);
+    expect(await versionsOf(entryId)).toHaveLength(1);
   });
 
   it("only one attempt_review can ever exist per queue entry (1:1, invariant 3)", async () => {
@@ -332,133 +363,128 @@ describe("collaborative review (H36)", () => {
   });
 });
 
-describe("review text-field leases (issue #850)", () => {
-  const TEXT_CRITERIA = [
-    {
-      key: "feedback",
-      kind: "long_text",
-      label: { en: "Feedback", es: "Comentario", gl: "Comentario" },
-    },
-  ];
+describe("one scorer per room (H36)", () => {
+  it("the first to write scores, the others watch and keep private notes", async () => {
+    const { entryId } = await setupRoomEntry("room_scorer");
+    await save(entryId, judgeA, { scores: { idea: 8, demo: 3 } });
 
-  async function setupTextEntry() {
-    const challengeId = await createChallenge({ judgingPanelCriteria: TEXT_CRITERIA });
-    const { repoId } = await createRepoWithTeam();
-    return enqueueRepo(challengeId, repoId, 1);
-  }
-
-  const lease = (entryId: number, judgeId: number, field: string) =>
-    app.inject({
-      method: "PUT",
-      url: `/api/queue/entries/${entryId}/review/leases`,
-      headers: asUser(judgeId),
-      payload: { field },
+    const watching = await read(entryId, judgeB);
+    expect(watching).toMatchObject({
+      scoring: "room_scorer",
+      editable: false,
+      scorer: { id: judgeA },
+      scores: { idea: 8, demo: 3 },
+      total: 72,
     });
+    const refused = await save(entryId, judgeB, { scores: { idea: 1 } });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details.code).toBe("not_the_scorer");
 
-  it("admits exactly one concurrent owner and rejects an unleased text write", async () => {
-    const entryId = await setupTextEntry();
-    const [first, second] = await Promise.all([
-      lease(entryId, judgeA, "scores.feedback"),
-      lease(entryId, judgeB, "scores.feedback"),
-    ]);
-    const winners = [first, second].filter((response) => response.statusCode === 200);
-    const losers = [first, second].filter((response) => response.statusCode === 409);
-    expect(winners).toHaveLength(1);
-    expect(losers).toHaveLength(1);
-    expect(losers[0]?.json().error.details).toMatchObject({ code: "review_field_locked" });
-
-    const owner = winners[0] === first ? judgeA : judgeB;
-    const other = owner === judgeA ? judgeB : judgeA;
-    const denied = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(other),
-      payload: { scores: { feedback: "simultaneous edit" } },
-    });
-    expect(denied.statusCode).toBe(409);
-    expect(denied.json().error.details).toMatchObject({ code: "review_field_lease_required" });
-
-    const saved = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(owner),
-      payload: { scores: { feedback: "owner edit" } },
-    });
-    expect(saved.statusCode).toBe(200);
+    const noted = await save(entryId, judgeB, { privateNotes: "ask about the API" });
+    expect(noted.json().private_notes).toBe("ask about the API");
+    expect(JSON.stringify(await read(entryId, judgeA))).not.toContain("ask about");
+    expect(JSON.stringify(await versionsOf(entryId))).not.toContain("ask about");
+    expect(await teamResultOf(entryId)).toMatchObject({ total: 72, notes: null });
   });
 
-  it("keeps the notes lease when only a score is saved (H46)", async () => {
-    const challengeId = await createChallenge({
-      judgingPanelCriteria: [
-        {
-          key: "points",
-          kind: "scale",
-          label: { en: "Points", es: "Puntos", gl: "Puntos" },
-          min: 0,
-          max: 10,
-        },
-      ],
+  it("any judge of the room takes over at once, audited, and the desk is told", async () => {
+    const { entryId, roomId } = await setupRoomEntry("room_scorer");
+    await save(entryId, judgeA, { scores: { idea: 8 } });
+    const before = await broadcastCount("queue");
+    expect((await takeOver(roomId, judgeB)).json()).toEqual({ roomId, scorerId: judgeB });
+    expect(await broadcastCount("queue")).toBe(before + 1);
+    expect((await save(entryId, judgeA, { scores: { idea: 1 } })).statusCode).toBe(409);
+    expect((await save(entryId, judgeB, { scores: { demo: 5 } })).json().scores).toEqual({
+      idea: 8,
+      demo: 5,
     });
-    const { repoId } = await createRepoWithTeam();
-    const entryId = await enqueueRepo(challengeId, repoId, 1);
-    await lease(entryId, judgeA, "notes");
     const { pool } = await import("../../src/db/pool.js");
-    const saved = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { points: 4 }, releaseLeases: true },
-    });
-    expect(saved.statusCode).toBe(200);
-    const held = await pool.query(
-      `SELECT field_key FROM judging_field_leases WHERE queue_entry_id = $1 AND judge_id = $2`,
-      [entryId, judgeA],
+    const { rows } = await pool.query(
+      `SELECT before, after FROM audit_log WHERE action = 'take_scoring' AND actor_id = $1`,
+      [judgeB],
     );
-    expect(held.rows).toEqual([{ field_key: "notes" }]);
-    expect((await lease(entryId, judgeB, "notes")).statusCode).toBe(409);
+    expect(rows).toEqual([{ before: { scorerId: judgeA }, after: { scorerId: judgeB } }]);
   });
 
-  it("releases a lease on save, blur, session exit and expiry recovery", async () => {
-    const entryId = await setupTextEntry();
-    await lease(entryId, judgeA, "notes");
-    const saved = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { notes: "saved", releaseLeases: true },
-    });
-    expect(saved.statusCode).toBe(200);
-    expect((await lease(entryId, judgeB, "notes")).statusCode).toBe(200);
+  it("two judges writing first at once leave exactly one scorer", async () => {
+    const { entryId } = await setupRoomEntry("room_scorer");
+    const saves = await Promise.all([
+      save(entryId, judgeA, { scores: { idea: 8 } }),
+      save(entryId, judgeB, { scores: { idea: 2 } }),
+    ]);
+    expect(saves.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+  });
 
-    const blurred = await app.inject({
-      method: "DELETE",
-      url: `/api/queue/entries/${entryId}/review/leases`,
-      headers: asUser(judgeB),
-      payload: { field: "notes" },
-    });
-    expect(blurred.statusCode).toBe(200);
-    expect((await lease(entryId, judgeA, "notes")).statusCode).toBe(200);
+  it("refuses to take over from someone who does not judge there", async () => {
+    const { roomId } = await setupRoomEntry("room_scorer");
+    expect((await takeOver(roomId, exporterId)).statusCode).toBe(403);
+  });
 
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/entries/${entryId}/session`,
-      headers: asUser(judgeA),
-      payload: {},
-    });
-    await app.inject({
-      method: "DELETE",
-      url: `/api/queue/entries/${entryId}/session`,
-      headers: asUser(judgeA),
-    });
-    expect((await lease(entryId, judgeB, "notes")).statusCode).toBe(200);
+  it("another way of scoring only applies to teams nobody has scored (H44)", async () => {
+    const { challengeId, entryId, roomId } = await setupRoomEntry("room_scorer");
+    await save(entryId, judgeA, { scores: { idea: 8 } });
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE challenges SET scoring = 'each_judge' WHERE id = $1`, [challengeId]);
+    const { repoId } = await createRepoWithTeam();
+    const next = await enqueueRepo(challengeId, repoId, 2);
+    await pool.query(`UPDATE queue_entries SET assigned_room_id = $2 WHERE id = $1`, [
+      next,
+      roomId,
+    ]);
+    expect((await read(entryId, judgeB)).scoring).toBe("room_scorer");
+    expect((await read(next, judgeB)).scoring).toBe("each_judge");
+  });
 
+  it("an evaluation from the previous release becomes the shared sheet, with nothing lost", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
-      `UPDATE judging_field_leases SET expires_at = now() - interval '1 second'
-        WHERE queue_entry_id = $1 AND field_key = 'notes'`,
+      `INSERT INTO attempt_review (attempt_id, scores, notes, status)
+       VALUES ($1, '{"idea": 8, "demo": 3}', 'old', 'submitted')`,
       [entryId],
     );
-    expect((await lease(entryId, judgeA, "notes")).statusCode).toBe(200);
+    expect(await read(entryId, judgeA)).toMatchObject({
+      scoring: "room_scorer",
+      scores: { idea: 8, demo: 3 },
+      notes: "old",
+      status: "submitted",
+    });
+    await save(entryId, judgeA, { scores: { demo: 5 } });
+    expect(await teamResultOf(entryId)).toMatchObject({
+      scores: { idea: 8, demo: 5 },
+      notes: "old",
+      total: 88,
+    });
+  });
+});
+
+describe("weights during judging (H44)", () => {
+  const edit = async (challengeId: number, criteria: unknown) => {
+    const { updateChallenge } = await import("../../src/modules/challenges/service.js");
+    const editor = await createUser();
+    return updateChallenge(
+      challengeId,
+      editor,
+      { judgingPanelCriteria: criteria } as never,
+      "admin",
+    );
+  };
+
+  it("recalculates every team when a weight changes", async () => {
+    const { challengeId, entryId } = await setupRoomEntry("each_judge");
+    await save(entryId, judgeA, { scores: { idea: 8, demo: 3 } });
+    await edit(challengeId, [
+      { ...WEIGHTED[0], weight: 40 },
+      { ...WEIGHTED[1], weight: 60 },
+      WEIGHTED[2],
+    ]);
+    expect(await teamResultOf(entryId)).toMatchObject({ status: "submitted", total: 68 });
+  });
+
+  it("still refuses any other change of the form", async () => {
+    const { challengeId, entryId } = await setupRoomEntry("each_judge");
+    await save(entryId, judgeA, { scores: { idea: 8, demo: 3 } });
+    await expect(edit(challengeId, WEIGHTED.slice(0, 2))).rejects.toThrow(/locked/);
   });
 });
 
@@ -527,7 +553,7 @@ describe("manual search (H37)", () => {
       method: "PATCH",
       url: `/api/queue/entries/${e1}/review`,
       headers: asUser(judgeA),
-      payload: { scores: { innovation: 8 }, submit: true },
+      payload: { scores: { innovation: 8, execution: 8 } },
     });
 
     const res = await app.inject({
@@ -717,7 +743,7 @@ describe("manual search (H37)", () => {
       headers: asUser(syntheticOperator),
     });
     expect(evaluationsCsv.statusCode).toBe(200);
-    expect(evaluationsCsv.body).toContain("repo_name,status,innovation,execution,notes");
+    expect(evaluationsCsv.body).toContain("repo_name,status,Innovación,Ejecución,notes");
   });
 });
 
@@ -797,7 +823,7 @@ describe("CSV export (H40)", () => {
       method: "PATCH",
       url: `/api/queue/entries/${entryId}/review`,
       headers: asUser(judgeA),
-      payload: { scores: { innovation: 9, execution: 7 }, notes: "solid", submit: true },
+      payload: { scores: { innovation: 9, execution: 7 }, notes: "solid" },
     });
 
     const globalExporter = await createUserWithCapabilities([
@@ -814,7 +840,7 @@ describe("CSV export (H40)", () => {
       .replace(/^\uFEFF/, "")
       .trim()
       .split("\r\n");
-    expect(header).toBe("repo_name,status,innovation,execution,notes");
+    expect(header).toBe("repo_name,status,Innovación,Ejecución,notes");
     expect(row1).toBe("Evaluated Team,submitted,9,7,solid");
     expect(row2).toBe("Pending Team,not_evaluated,,,");
   });

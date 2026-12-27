@@ -11,6 +11,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -28,10 +29,7 @@ export function QuestionField({
   question,
   value,
   disabled,
-  readOnly = false,
-  onFocus,
-  onBlur,
-  lockedMessage,
+  aside,
   framed = true,
   error,
   onChange,
@@ -40,11 +38,8 @@ export function QuestionField({
   /** Seed from storage with `normalizeAnswers`/`defaultValue`. */
   value: AnswerValue | undefined;
   disabled: boolean;
-  /** Set while another editor owns the lease. */
-  readOnly?: boolean;
-  onFocus?: () => void;
-  onBlur?: () => void;
-  lockedMessage?: string | null;
+  /** Beside the question, in a quiet voice: what it counts for. */
+  aside?: React.ReactNode;
   framed?: boolean;
   /** `missingAnswerKey` gives the words for an unanswered question. */
   error?: string;
@@ -57,14 +52,13 @@ export function QuestionField({
   const id = `question-${question.key}-${uniqueId}`;
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
-  const lockId = `${id}-lock`;
   const errorId = `${id}-error`;
   const countId = `${id}-count`;
   const textValue = typeof value === "string" ? value : "";
   const counted = question.kind === "long_text";
   const invalid = Boolean(error) || (counted && overLimit(textValue, question.maxLength));
   const describedBy =
-    [description && descriptionId, lockedMessage && lockId, counted && countId, error && errorId]
+    [description && descriptionId, counted && countId, error && errorId]
       .filter(Boolean)
       .join(" ") || undefined;
   const controlAria = {
@@ -80,25 +74,24 @@ export function QuestionField({
       data-question={question.key}
       className={cn("min-w-0 space-y-2", framed ? surfaceVariants() : "py-4")}
     >
-      <Label
-        id={labelId}
-        htmlFor={
-          question.kind === "multi_choice" ||
-          (question.kind === "scale" && question.max - question.min <= 10)
-            ? undefined
-            : id
-        }
-        required={question.required}
-        className="type-label"
-      >
-        {label}
-      </Label>
+      <div className="flex items-baseline justify-between gap-3">
+        <Label
+          id={labelId}
+          htmlFor={
+            question.kind === "multi_choice" ||
+            question.kind === "boolean" ||
+            (question.kind === "scale" && question.max - question.min <= 10)
+              ? undefined
+              : id
+          }
+          required={question.required}
+          className="type-label"
+        >
+          {label}
+        </Label>
+        {aside && <span className="type-meta shrink-0 tabular-nums">{aside}</span>}
+      </div>
       {description && <Hint id={descriptionId}>{description}</Hint>}
-      {lockedMessage && (
-        <Hint id={lockId} role="status">
-          {lockedMessage}
-        </Hint>
-      )}
       {question.kind === "scale" && question.max - question.min <= 10 ? (
         <ScaleButtons
           aria-labelledby={labelId}
@@ -122,26 +115,21 @@ export function QuestionField({
           step={question.kind === "float" ? "0.1" : "1"}
           value={typeof value === "number" ? value : ""}
           disabled={disabled}
-          readOnly={readOnly}
-          onFocus={onFocus}
-          onBlur={onBlur}
           onChange={(event) =>
             onChange(event.target.value === "" ? "" : Number(event.target.value))
           }
         />
       ) : question.kind === "boolean" ? (
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={id}
-            {...controlAria}
-            checked={Boolean(value)}
-            disabled={disabled}
-            onCheckedChange={(checked) => onChange(checked === true)}
-          />
-          <Label id={`${id}-yes`} htmlFor={id} className="font-normal">
-            {t("yesLabel")}
-          </Label>
-        </div>
+        <RadioGroup
+          label={label}
+          layout="inline"
+          value={typeof value === "boolean" ? String(value) : null}
+          disabled={disabled}
+          onValueChange={(answer) => onChange(answer === "true")}
+        >
+          <RadioOption value="true" label={t("yesLabel")} />
+          <RadioOption value="false" label={t("noLabel")} />
+        </RadioGroup>
       ) : question.kind === "single_choice" ? (
         <Select
           value={typeof value === "string" ? value : ""}
@@ -194,9 +182,6 @@ export function QuestionField({
             {...controlAria}
             value={textValue}
             disabled={disabled}
-            readOnly={readOnly}
-            onFocus={onFocus}
-            onBlur={onBlur}
             onChange={(event) => onChange(event.target.value)}
           />
           <CharacterCount id={countId} value={textValue} max={question.maxLength} />
@@ -208,9 +193,6 @@ export function QuestionField({
           value={typeof value === "string" ? value : ""}
           maxLength={question.maxLength}
           disabled={disabled}
-          readOnly={readOnly}
-          onFocus={onFocus}
-          onBlur={onBlur}
           onChange={(event) => onChange(event.target.value)}
         />
       )}

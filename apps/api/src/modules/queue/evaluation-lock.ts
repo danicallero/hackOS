@@ -77,7 +77,12 @@ export async function lockEvaluationEntriesForGroup(
  * A concurrent merge may delete the former group while this waits, returning no row from
  * the old snapshot, hence the single retry. A missing entry is the caller's not-found check.
  */
-export async function lockQueueGroupForEntry(client: Queryable, entryId: number): Promise<void> {
+export async function lockQueueGroupForEntry(
+  client: Queryable,
+  entryId: number,
+  /** SHARE lets the judges of several rooms save at once and still waits for a change of the form. */
+  strength: "UPDATE" | "SHARE" = "UPDATE",
+): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await client.query(
       `SELECT qg.id
@@ -85,7 +90,7 @@ export async function lockQueueGroupForEntry(client: Queryable, entryId: number)
          JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
          JOIN queue_groups qg ON qg.id = qgc.queue_group_id
         WHERE qe.id = $1
-        FOR UPDATE OF qg`,
+        FOR ${strength} OF qg`,
       [entryId],
     );
     if (result.rowCount) return;

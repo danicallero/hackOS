@@ -13,9 +13,11 @@ import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
+import { StopIcon } from "@phosphor-icons/react/dist/csr/Stop";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LaneSection } from "@/components/common/live-bar";
+import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,7 @@ export function PresentationPanel({
   canJudge,
   busy,
   preparationSeconds,
+  presentationMinutes,
   detailsOpen,
   onExternalOpen,
   onEntryAction,
@@ -65,11 +68,13 @@ export function PresentationPanel({
   canJudge: boolean;
   busy: string | null;
   preparationSeconds: number | null;
+  /** H39: the time a presentation started now would get. */
+  presentationMinutes: number | null;
   detailsOpen?: boolean;
   onExternalOpen?: () => void;
   onEntryAction: (
     entry: QueueEntry,
-    action: "pause-timer" | "resume-timer" | "start" | "send-back",
+    action: "pause-timer" | "resume-timer" | "start" | "complete" | "send-back",
     body: Record<string, unknown> | undefined,
     label: string,
   ) => void;
@@ -110,7 +115,10 @@ export function PresentationPanel({
       <div data-enter key={entry.status} className="flex flex-col gap-4 pt-4">
         <h2 className="type-section-title text-balance">{entryLabel(entry, t)}</h2>
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)} className="min-w-0 flex-1">
+          <div
+            {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)}
+            className="min-h-16 min-w-0 flex-1"
+          >
             {isPresenting ? (
               <PresentationTimer
                 startedAt={entry.presentation_started_at}
@@ -127,10 +135,24 @@ export function PresentationPanel({
                 enteredAt={entry.room_entered_at ?? null}
                 startedAt={entry.presentation_started_at}
                 scheduledSeconds={preparationSeconds}
+                presentationMinutes={presentationMinutes}
               />
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Never where Start was: a double press would end the turn it has just started. */}
+            {isPresenting && (
+              <Button
+                {...judgingAnchor(JUDGING_ANCHORS.endPresentation, entry.id)}
+                variant="outline"
+                disabled={!canJudge || busy != null}
+                loading={busy === `complete-${entry.id}`}
+                onClick={() => onEntryAction(entry, "complete", undefined, t("presentationEnded"))}
+              >
+                <StopIcon aria-hidden="true" className="size-4" />
+                {t("endPresentation")}
+              </Button>
+            )}
             {timerAction ? (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
@@ -149,6 +171,7 @@ export function PresentationPanel({
             ) : (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.start, entry.id)}
+                size="lg"
                 disabled={!canJudge || !isReady || busy != null}
                 loading={busy === `start-${entry.id}`}
                 onClick={() => onEntryAction(entry, "start", undefined, t("presentationStarted"))}
@@ -396,7 +419,7 @@ function PresentationTimer({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-baseline gap-x-3">
+      <p className="flex flex-wrap items-center gap-x-3">
         <span
           className={cn(
             "type-figure text-4xl whitespace-nowrap",
@@ -433,31 +456,42 @@ function PresentationTimer({
   );
 }
 
+/** H32: the presentation's own clock stays at zero, so preparing never looks like presenting. */
 function PreparationTimer({
   enteredAt,
   startedAt,
   scheduledSeconds,
+  presentationMinutes,
 }: {
   enteredAt: string | null;
   startedAt: string | null;
   scheduledSeconds: number | null;
+  presentationMinutes: number | null;
 }) {
   const { t } = useLocale();
   const now = useNow(startedAt ? null : 1000);
   const seconds = preparationElapsedSeconds(enteredAt, startedAt, now);
-  if (seconds == null) return null;
-  const over = scheduledSeconds != null && seconds > scheduledSeconds;
+  const over = seconds != null && scheduledSeconds != null && seconds > scheduledSeconds;
   return (
-    <p className="flex flex-wrap items-baseline gap-x-3">
-      <span className={cn("type-figure text-4xl", over && "text-destructive")}>
-        {secondsLabel(seconds)}
-      </span>
-      {scheduledSeconds != null && (
-        <span className="text-muted-foreground text-base tabular-nums">
-          / {secondsLabel(scheduledSeconds)}
-        </span>
+    <div className="flex flex-col gap-1">
+      <p className="flex flex-wrap items-center gap-x-3">
+        <span className="type-figure text-muted-foreground text-4xl">{secondsLabel(0)}</span>
+        {presentationMinutes != null && (
+          <span className="text-muted-foreground text-base tabular-nums">
+            / {secondsLabel(presentationMinutes * 60)}
+          </span>
+        )}
+        <StatusBadge tone="warning">{t("presentationNotStarted")}</StatusBadge>
+      </p>
+      {seconds != null && (
+        <p className="text-muted-foreground text-sm tabular-nums">
+          {t("preparationTime")}{" "}
+          <span className={cn("font-medium", over ? "text-warning" : "text-foreground")}>
+            {secondsLabel(seconds)}
+          </span>
+          {scheduledSeconds != null && ` / ${secondsLabel(scheduledSeconds)}`}
+        </p>
       )}
-      <span className="text-muted-foreground text-sm">{t("preparationTime")}</span>
-    </p>
+    </div>
   );
 }

@@ -37,6 +37,9 @@ export function restorePatch(snapshot: Row, current: Row): ChallengePatch {
     patch.observations = snapshot.observations;
   if (differs("judging_panel_criteria"))
     patch.judgingPanelCriteria = snapshot.judging_panel_criteria;
+  // Snapshots taken before the column existed say nothing about it.
+  if (snapshot.scoring !== undefined && differs("scoring"))
+    patch.scoring = snapshot.scoring as ChallengePatch["scoring"];
   if (differs("target_seconds_per_team")) patch.targetSeconds = snapshot.target_seconds_per_team;
   // H46: a shared queue's capacity also belongs to its other challenges.
   if (!(current.queue as ChallengeQueue | null)?.shared) {

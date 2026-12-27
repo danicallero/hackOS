@@ -16,13 +16,14 @@ import { useLocale } from "@/lib/i18n";
 import type { QueueSearchResult } from "@/lib/queue";
 import { entryLabel } from "./helpers";
 
-/** H37: both actions move the existing entry, never creating a second evaluation. */
+/** H37: every action moves the existing entry, never creating a second evaluation. */
 export function TeamSearch({
   query,
   results,
   searching,
   trimmed,
   busy,
+  isPaused,
   canOperate,
   canJudge,
   onQuery,
@@ -30,6 +31,7 @@ export function TeamSearch({
   onAddWaiting,
   onReEnter,
   onBringIn,
+  onCallBack,
   onOpenReview,
 }: {
   query: string;
@@ -37,6 +39,8 @@ export function TeamSearch({
   searching: boolean;
   trimmed: string;
   busy: string | null;
+  /** H35 */
+  isPaused: boolean;
   canOperate: boolean;
   canJudge: boolean;
   onQuery: (value: string) => void;
@@ -44,6 +48,7 @@ export function TeamSearch({
   onAddWaiting: (entry: QueueSearchResult) => void;
   onReEnter: (entry: QueueSearchResult, position: "top" | "bottom") => void;
   onBringIn: (entry: QueueSearchResult) => void;
+  onCallBack: (entry: QueueSearchResult) => void;
   onOpenReview: (entry: QueueSearchResult) => void;
 }) {
   const { t, language } = useLocale();
@@ -95,7 +100,7 @@ export function TeamSearch({
                     {notice(entry)}
                   </p>
                 ) : null}
-                {entry.has_review ? (
+                {entry.has_review && (
                   <Button
                     variant="outline"
                     className="mt-2 w-full"
@@ -104,7 +109,25 @@ export function TeamSearch({
                   >
                     {t("openExistingEvaluation")}
                   </Button>
-                ) : ["completed", "cancelled", "disqualified"].includes(entry.status) ? (
+                )}
+                {entry.status === "completed" && (
+                  <Button
+                    variant="outline"
+                    className="mt-2 w-full"
+                    // H35
+                    disabled={
+                      busy != null ||
+                      isPaused ||
+                      (!canOperate && !canJudge) ||
+                      Boolean(entry.blocked_by_room_name)
+                    }
+                    onClick={() => onCallBack(entry)}
+                    loading={busy === `manual-${entry.id}`}
+                  >
+                    {t("callTeamBack")}
+                  </Button>
+                )}
+                {["completed", "cancelled", "disqualified"].includes(entry.status) && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <Button
                       variant="outline"
@@ -123,7 +146,8 @@ export function TeamSearch({
                       {t("reenterBottom")}
                     </Button>
                   </div>
-                ) : (
+                )}
+                {["waiting", "called"].includes(entry.status) && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <Button
                       variant="outline"

@@ -139,9 +139,9 @@ it("runs a whole evaluation on the real screens with only the form read from the
   await waitFor(() => expect(anchor(JUDGING_ANCHORS.timerToggle, 1)).not.toBeNull());
 
   await act(async () => {
-    demo.engine.saveReview(1, { scores: { innovation: 8, execution: 7 }, submit: true });
+    demo.engine.saveReview(1, { scores: { innovation: 8, execution: 7 } });
   });
-  await waitFor(() => expect(demo.engine.getSnapshot().submittedIds).toContain(1));
+  await waitFor(() => expect(demo.engine.getSnapshot().reviewedIds).toContain(1));
   expect(requests).toEqual(["GET /api/projects/form"]);
 });
 

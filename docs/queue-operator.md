@@ -42,6 +42,13 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
+On the judging desk, **End presentation** lets the team go and frees the room without
+submitting the evaluation (H36). The form stays open for every judge who had it, also when the
+next team comes in, until it is submitted or closed. **Evaluated** lists the teams that finished in
+that room, the evaluations still to submit first. **Open** edits one without calling anybody;
+**Call back** sends the team to the door again with a new presentation clock and the same
+evaluation (H33, H37), asking first when the team is resting.
+
 Queue administrators can also pause or resume every room of the edition at once,
 from **More actions** on the Rooms tab. The confirmation says how many
 rooms change; rooms already in that state are left alone and get no audit record.
@@ -398,40 +405,57 @@ By default the right column stacks the project (top) and the evaluation form
 **View project** is a standing preference (remembered per browser): while a
 team is in the room, the queue hides, the sidebar collapses, the project fills the
 left with its details unfolded and the evaluation form sits on the right; when the
-team leaves, for example after the evaluation is submitted, the queue view returns
-with a short transition, and View project comes back with the next team. A
+team leaves, the queue view returns with a short transition, and View project comes
+back with the next team. A
 project link opens the project in a new tab first and the evaluation follows in its
 own small window (`/judging-popup/:entryId`, Document Picture-in-Picture where
 available); it closes when you return to the judging tab.
 
 Criteria read in the judge's language, or in English where they are not translated.
-Numeric criteria start unanswered and a cleared one is unanswered again, so a
-required one blocks the submission until a judge scores it. An unticked yes/no
-criterion counts as No. Criteria added to a judging form start as required.
+No criterion starts answered, a yes or no one included, and a cleared one is
+unanswered again.
 
-Submitting asks for confirmation when a criterion has no answer, optional ones
-included, or when the presentation has not started: it lists what is missing and says
-that the team's turn ends (H36). Missing required criteria still block the button. The
-companion window does not check the start, because it reads the team's status only once.
+There is nothing to submit and no confirmation (H36). Everything saves as it is
+typed, and the bar under the form says how many answers are left, with a button that
+goes to the next one, or that the evaluation is complete. Completing it does not end
+the presentation, and ending the presentation does not close the form: it stays open
+until the next team comes in. If it is still unfinished then, it stays and a notice
+offers the team in the room (`use-followed-team.ts`). **Evaluated** lists the
+unfinished ones first.
+
+With a weighted form the bar shows the total out of 100 once every weighted criterion
+has a score, and each criterion says what part of the total it decides.
+
+How a challenge is judged is chosen in its form (H44):
+
+| Kind | Judging desk |
+|---|---|
+| Just the queue | Queue, project and clock; no form, and nothing is left to finish |
+| Notes | One notes field |
+| Score sheet | The criteria and notes |
+| Weighted score | The same, with a total |
+
+Each judge fills in their own evaluation and sees the others' once theirs is
+complete. Where one judge scores for the room, the rest watch the answers arrive, keep
+private notes and can take over with **Take over scoring**; whoever was scoring turns
+into a watcher, and is shown any text that had not been saved.
 
 ### Unsaved evaluations
 
 An answer or note stays in the judge's browser until the server confirms it, so a
 reload, a closed tab or a lost connection loses nothing (H36). `lib/review-draft.ts`
 stores one draft per person, edition and evaluation; `useReviewEdits` uses it in the
-judging desk, its companion window and `/queue/reviews/:entryId`. The demo stores nothing.
+judging desk and its companion window. The demo stores nothing.
 
-- On return the edits are put back over the latest version. The desk saves them by
-  itself; the evaluation page waits for its Save button.
+- On return the edits are put back over the latest version and saved.
 - Each edit remembers what the server held when it began. If that answer is different
-  now, or the evaluation was submitted meanwhile, nothing is sent until the judge
-  chooses the latest version or their own changes. A change to another answer is not a
+  now, nothing is sent until the judge chooses the latest version or their own changes. A change to another answer is not a
   conflict. The same check runs after every lost connection.
+- A number out of its range is not sent until it is corrected.
 - An answer the form no longer accepts is not sent; the form says so and shows its text.
 - Drafts of evaluations that are not open are saved when the desk opens or the
   connection returns. The desk lists those that cannot be saved.
-- A draft is removed when saved, when the judge leaves the evaluation page without
-  saving, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
+- A draft is removed when saved, on sign-out, when another person signs in, and 12 hours after it was last edited or opened.
   An expired session keeps it for the same person.
 - With storage blocked or full the edits live in memory only, and the offline notice
   asks to keep the form open.

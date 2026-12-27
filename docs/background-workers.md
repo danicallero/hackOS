@@ -331,7 +331,7 @@ Room pause still lets the current presentation finish and never stops its clock.
 The panel counts setup from `room_entered_at` while in-room and freezes that
 value at the original start, including after timer resumes. Unknown legacy
 entry times are omitted. Reset transitions, including project re-enqueue and challenge removal, clear
-the clock and setup fields. Completion (manual or by review submit) folds an
+the clock and setup fields. Completion folds an
 open timer pause into `presentation_paused_seconds`.
 Learned cycle durations retain wall time, including interruptions, because
 those interruptions consume room throughput; active presentation estimates
