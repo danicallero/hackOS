@@ -82,7 +82,7 @@ export function registerCampaignAssetRoutes(app: FastifyInstance): void {
         params: assetParams,
         summary: "Archive an image or video",
         description:
-          "Takes the file out of the active ones. It stays readable, and the pieces that use it keep it. Archiving an archived file returns it unchanged. Audited (H53, #1420).",
+          "Takes the file out of the active ones. It stays readable, and the pieces and deliveries that use it keep it, but a delivery with an archived file cannot be approved or go out. Archiving an archived file returns it unchanged. Audited (H53, #1420).",
       },
     },
     async (req) => setAssetStatus(actorOf(req), req.params, "archived"),
@@ -110,7 +110,7 @@ export function registerCampaignAssetRoutes(app: FastifyInstance): void {
         params: assetParams,
         summary: "Delete an image or video",
         description:
-          "Deletes the file for good and answers 204. If any version of a piece uses it, 409 `campaign_asset_in_use`: a version must be able to render the same later, so the file can only be archived. Audited (H53, #1420).",
+          "Deletes the file for good and answers 204. If any version of a piece uses it, or a delivery that is not canceled, 409 `campaign_asset_in_use`: a version must be able to render the same later and a delivery must send what was approved, so the file can only be archived. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {

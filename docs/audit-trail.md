@@ -109,7 +109,10 @@ is not public yet. Piece changes (`campaign_piece`) keep the campaign, the statu
 and the version numbers; the content stays in the version history. File changes
 (`campaign_asset`) keep the campaign, the status, the kind and the size, never the
 file name. Render requests and cancels (`campaign_render`) keep the campaign, the
-piece, the version, the language, the format and the output.
+piece, the version, the language, the format and the output. Delivery changes and
+approvals (`campaign_delivery`) keep the campaign, the kind, the status, the
+revision, the ids of the files and whether the approver confirmed a result that was not
+public, never the name.
 
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.

@@ -45,6 +45,18 @@ export async function auditRows(id: number, entityType = "campaign") {
 export const reason = (res: { json: () => { error: { details?: { code?: string } } } }) =>
   res.json().error.details?.code;
 
+export const untilCampaignRequestsWait = (count: number) =>
+  expect
+    .poll(async () => {
+      const { rows } = await pool.query(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE '%campaigns c%'`,
+      );
+      return rows[0].n;
+    })
+    .toBe(count);
+
 /** Holds the campaign's row until `count` requests wait for it, so they really overlap. */
 export async function whileCampaignIsLocked<T>(
   id: number,
@@ -56,16 +68,7 @@ export async function whileCampaignIsLocked<T>(
     await holder.query("BEGIN");
     await holder.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [id]);
     const requests = start();
-    await expect
-      .poll(async () => {
-        const { rows } = await pool.query(
-          `SELECT count(*)::int AS n FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'
-              AND query LIKE '%campaigns c%'`,
-        );
-        return rows[0].n;
-      })
-      .toBe(count);
+    await untilCampaignRequestsWait(count);
     await holder.query("COMMIT");
     return await requests;
   } finally {

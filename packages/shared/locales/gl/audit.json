@@ -574,6 +574,13 @@
     "campaign_render": {
       "requested": "{actor} pediu un ficheiro da peza {thing}",
       "canceled": "{actor} cancelou un ficheiro da peza {thing}"
+    },
+    "campaign_delivery": {
+      "created": "{actor} creou a entrega {thing}",
+      "updated": "{actor} editou a entrega {thing}",
+      "approved": "{actor} aprobou a entrega {thing}",
+      "approval_withdrawn": "{actor} retirou a aprobación da entrega {thing}",
+      "canceled": "{actor} cancelou a entrega {thing}"
     }
   },
   "self": {

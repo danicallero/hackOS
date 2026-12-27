@@ -76,6 +76,7 @@ const SOURCES: Record<AuditRefKind, NameSource> = {
       OR EXISTS (SELECT 1 FROM announcement_recipients r WHERE r.announcement_id = x.id)`,
   },
   talk: { table: "sponsor_activities", name: "x.title" },
+  campaignDelivery: { table: "campaign_deliveries", name: "x.name" },
   campaign: { table: "campaigns", name: "x.name" },
   campaignPiece: { table: "campaign_pieces", name: "x.name" },
   question: { table: PROJECT_QUESTIONS, name: "x.name", id: "key" },

@@ -543,6 +543,8 @@ erDiagram
   campaign_pieces ||--o{ campaign_piece_versions : "is saved in"
   campaigns ||--o{ campaign_assets : keeps
   campaign_piece_versions ||--o{ campaign_renders : "is drawn in"
+  campaigns ||--o{ campaign_deliveries : "goes out in"
+  campaign_deliveries ||--o{ campaign_delivery_items : carries
 ```
 
 | Table | One row is | Written by |
@@ -552,6 +554,11 @@ erDiagram
 | `campaign_piece_versions` | The content of a piece in each language at one save. Only its author can change | campaigns |
 | `campaign_assets` | An image or video, `uploaded` or `generated`. The file is in private storage | campaigns |
 | `campaign_renders` | A file asked for from a version, in one language, format and output. It is also the job the render worker leases | campaigns; the render worker |
+| `campaign_deliveries` | What goes out to one destination, `email` or `social`: `draft`, `approved` or `canceled` | campaigns |
+| `campaign_delivery_items` | A file of a delivery, in order, pinned to the version it came from | campaigns |
+
+- **Editing an approved delivery takes the approval away.** `revision` counts the
+  edits, and what goes out names the revision that was approved.
 
 Deep dive: [campaigns](./campaigns.md).
 
