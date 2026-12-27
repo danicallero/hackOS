@@ -18,6 +18,7 @@ import {
   PageSection,
   RowList,
 } from "@/components/common/page-section";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import { ShellBanner } from "@/components/common/shell-banner";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -272,6 +273,22 @@ function HeaderCountGuideline({ repeated = false }: { repeated?: boolean }) {
   );
 }
 
+function StickyPanelGuideline({ covered = false }: { covered?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="relative h-36 w-full overflow-hidden rounded-control border">
+      <p className="absolute inset-x-0 top-0 z-raised border-b bg-background px-3 py-2 type-subheading">
+        {t("projects")}
+      </p>
+      <div className={cn("absolute right-3 w-1/2", covered ? "top-3" : "top-14")}>
+        <PropertyList title={t("propertiesTitle")} fold={false}>
+          <Property label={t("name")}>{SAMPLE_PEOPLE[0].name}</Property>
+        </PropertyList>
+      </div>
+    </div>
+  );
+}
+
 export const PAGE_HEADER_DOC: ComponentDoc = {
   purpose: "dsDocPageHeaderPurpose",
   usage: "dsDocPageHeaderUsage",
@@ -317,6 +334,10 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageHeaderDo3", demo: <HeaderCountGuideline /> },
       dont: { text: "dsDocPageHeaderDont3", demo: <HeaderCountGuideline repeated /> },
+    },
+    {
+      do: { text: "dsDocPageHeaderDo4", demo: <StickyPanelGuideline /> },
+      dont: { text: "dsDocPageHeaderDont4", demo: <StickyPanelGuideline covered /> },
     },
   ],
   related: [
