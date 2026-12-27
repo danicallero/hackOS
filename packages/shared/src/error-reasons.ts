@@ -278,6 +278,12 @@ export const ERROR_REASONS = {
   /** The next two are the `error` of a scheduled send, never an API answer (#1420). */
   CAMPAIGN_SCHEDULE_MISSED: "campaign_schedule_missed",
   CAMPAIGN_SCHEDULE_UNAUTHORIZED: "campaign_schedule_unauthorized",
+  /** 503: `details.variable` is not set on this deployment (#1420). */
+  SOCIAL_PROVIDER_NOT_CONFIGURED: "social_provider_not_configured",
+  /** 503: `details.variable` is refused by the provider or belongs to another environment (#1420). */
+  SOCIAL_PROVIDER_REFUSED: "social_provider_refused",
+  /** 503: the social provider is down, asks to wait or answered nonsense (#1420). */
+  SOCIAL_PROVIDER_UNAVAILABLE: "social_provider_unavailable",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

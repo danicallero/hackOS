@@ -879,6 +879,7 @@ Request and response shapes are in `/documentation`.
 |---|---|---|
 | `GET /api/campaigns` | `campaigns:read` | One page, newest first, with `total`. `status`, `limit` (1..200, 50 by default) and `offset` |
 | `POST /api/campaigns` | `campaigns:write` | 201 with the new active campaign |
+| `GET /api/campaigns/channels` | `campaigns:read` | The connected social accounts, see [Social channels](#social-channels) |
 | `GET /api/campaigns/:id` | `campaigns:read` | The campaign, archived or not |
 | `PATCH /api/campaigns/:id` | `campaigns:write` | Changes the given fields only |
 | `POST /api/campaigns/:id/archive` | `campaigns:write` | The archived campaign |
@@ -967,6 +968,22 @@ Request and response shapes are in `/documentation`.
 | `campaign_send_not_scheduled` | 409 | Canceling or rescheduling one that started, failed or, to reschedule, was canceled; `status` says which |
 | `campaign_schedule_missed`, `campaign_schedule_unauthorized` | In `error` | It could not start within 15 minutes of its time, or whoever scheduled it cannot send any more |
 | `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
+| `social_provider_not_configured` | 503 | `details.variable` is not set |
+| `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
+| `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
+
+## Social channels
+
+The Instagram, LinkedIn and X accounts of the organization, connected at the
+provider and not in hackOS. They are the same in every edition. Each one has an
+`id`, a `network`, a `name` and a `status`: `connected`, or
+`needs_reconnection` when someone has to connect it again at the provider.
+
+The answer, or the failure, is kept for a minute for everyone. Review accounts
+get an empty list. Without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID` it answers
+503 and the rest of campaigns works the same. Nothing publishes yet; the
+provider, its contract and how each environment stays apart are in
+[Social provider](./campaigns/social-provider.md).
 
 ## Permissions (H8)
 

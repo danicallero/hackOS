@@ -92,6 +92,8 @@ code when there is no reason.
 | `campaign_scheduled_send_not_found` / `campaign_send_not_scheduled` | 404/409 | No such scheduled send in this delivery / it started, failed or was canceled, `details.status` (#1420) |
 | `campaign_schedule_missed` / `campaign_schedule_unauthorized` | in a scheduled send's `error` | It could not start within 15 minutes of its time / whoever scheduled it can no longer send campaigns (#1420) |
 | `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
+| `social_provider_not_configured` / `social_provider_refused` | 503 | Social publishing: `details.variable` is not set / is refused by the provider or belongs to another environment (#1420) |
+| `social_provider_unavailable` | 503 | The social provider is down, asks to wait or gave an unusable answer (#1420) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")

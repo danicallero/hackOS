@@ -2,7 +2,7 @@
 
 Question: which service should publish campaign pieces on social networks, and what does hackOS need from it, whichever it is?
 
-Nothing here is built. #1420 names one candidate, Zernio, and two networks, Instagram and X. LinkedIn is added because sponsors are there. Every fact comes from the official page linked next to it or in [Sources](#sources), read on 2026-12-23. No account was created and no API was called: this is what the documentation says, not what was tested. Prices exclude VAT.
+The connector exists and is off: nobody has accepted the provider yet, and nothing publishes. [What is built](#what-is-built) says which parts are missing. #1420 names one candidate, Zernio, and two networks, Instagram and X. LinkedIn is added because sponsors are there. Every fact comes from the official page linked next to it or in [Sources](#sources), read on 2026-12-23. No account was created and no API was called: this is what the documentation says, not what was tested. Prices exclude VAT.
 
 ## Recommendation
 
@@ -104,10 +104,11 @@ What this means for hackOS:
 | Accept Zernio as a data processor, and the cost | Whoever answers for the organization's data | Ours |
 | Turn the Instagram account into Business or Creator | Its owner | Not documented |
 | Create the Zernio account with an organization address and two-step verification | Owner | None documented |
-| Create one profile for production and another for staging, each with its own key and webhook | Owner | None |
+| Create one profile for production and another for staging. Name each one exactly like its web address, without `https://` (`os.example.com`) | Owner | None |
+| Create one API key and one v2 webhook per profile, both limited to it. An unlimited key opens every profile | Owner | None |
 | Connect Instagram and LinkedIn. For LinkedIn, someone who administers the page | Page administrators | None documented |
 | Only for X: add a card and at least [$5](https://docs.zernio.com/pricing/balance.md), and turn off automatic top-ups. New accounts have no X spending limit | Owner | None documented |
-| Put the key, the profile and the webhook secret in each environment's secrets | Whoever deploys | Ours |
+| Put the key, the profile's id and the webhook secret in each environment: `ZERNIO_API_KEY`, `ZERNIO_PROFILE_ID`, `ZERNIO_WEBHOOK_SECRET` | Whoever deploys | Ours |
 
 Staging needs test accounts of its own, never the real ones. Each one counts for the price while it's connected.
 
@@ -122,12 +123,12 @@ One post is one piece of content on one channel. A delivery to three channels ma
 | Operation | Gives back |
 |---|---|
 | `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection` |
-| `uploadMedia(file, type)` | A reference for `publish`. It sends the bytes: our storage has no public URL |
-| `publish({ key, channel, placement, text, media, altText })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel` |
+| `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
+| `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`. `inDoubt` says an earlier call with this key may have published |
 | `findPost({ key, providerPostId? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell |
-| `readWebhook(rawBody, headers)` | Verified events: an id and a post. Throws if the signature is wrong |
+| `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid |
 
-Left out on purpose: scheduling, editing or deleting at the provider, statistics, comments. The connector is off without its variables and answers 503 naming the missing one. Each call has a 15 s timeout; `uploadMedia` needs a longer one for video. Its tests use a local fake.
+Left out on purpose: scheduling, editing or deleting at the provider, statistics, comments. The connector is off without its variables and answers 503 naming the missing one. Each call has a 15 s timeout, and 5 minutes to send a file. Its tests use a local fake.
 
 ### States
 
@@ -154,15 +155,18 @@ scheduled ──► publishing ──► accepted ──► published
 
 | Code | When | What happens |
 |---|---|---|
-| `provider_not_configured` | Variables missing | 503. The post stays `scheduled` |
+| `provider_not_configured` | A variable is missing, refused, or belongs to another environment | 503. The post stays `scheduled` |
 | `channel_disconnected` | Token revoked, account removed | `failed`. Someone reconnects |
 | `content_rejected` | Format, length, policy, duplicated content | `failed`, with the provider's reason |
 | `payment_required` | No balance (X) | `failed` |
 | `rate_limited` | 429 | Retry after the time it gives, same key |
 | `provider_unavailable` | The connection never opened | Retry with growing waits, same key |
-| `outcome_unknown` | Timeout, cut connection, 5xx, or the worker died after claiming | `unknown`. Reconcile |
+| `outcome_unknown` | Timeout, cut connection, 5xx, an answer nobody documented, or the worker died after claiming | `unknown`. Reconcile |
+| `webhook_rejected` | Wrong signature, or a delivery more than 5 minutes old | Refuse it with a 4xx |
 
-Only an answer that proves nothing was published leads to `failed`. Any doubt is `unknown`. A duplicate refusal on a retry is a doubt too: it may be our own first attempt, so search first.
+Only an answer that proves nothing was published leads to `failed`. Any doubt is `unknown`. Any refusal of a retry is a doubt too: a duplicate may be our own first attempt, and a disconnected account says nothing about the call before. With `inDoubt`, `publish` answers every error as `outcome_unknown`, so search first.
+
+A post the provider accepted can still end `failed`, with `channel_disconnected`, `content_rejected` or `rate_limited` and the provider's reason. `rate_limited` there is the network's own limit: a person publishes it again later.
 
 ### Idempotency rule
 
@@ -183,7 +187,20 @@ With a provider without keys (Buffer), step 2 doesn't exist: go straight to 3.
 
 For `accepted`: a webhook or a poll after 1, 5 and 15 minutes and then every hour. After 24 hours without a result it becomes `unknown` and goes to a person: the provider already has it, so step 2 doesn't apply.
 
+Zernio holds a post whose account lost its connection, and publishes it if someone reconnects within 7 days. That is why an `accepted` post is never sent again.
+
 Webhooks only save time. Verify the signature on the raw body, save the event id in a unique column, answer 2xx within 5 seconds, and then read the post with `findPost`: events can arrive twice or out of order, and Zernio turns off an endpoint that fails for 3 days. Everything must also work without them.
+
+### What is built
+
+`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), Zernio behind it (`zernio.ts`) and `GET /api/campaigns/channels`. There is no table, no worker and no webhook route: a delivery could not update anything yet. Decisions that are not in the contract:
+
+- **Another environment's values are refused.** The connector asks Zernio for the account and its profile before every `publish`, and publishes only if the profile is `ZERNIO_PROFILE_ID` and is named like the host of `WEB_URL`. Copying production's three values to staging doesn't change staging's address, so the names differ and nothing is sent. Listing the channels does the same check.
+- **Only documented refusals mean "not published".** They're a list of status and code pairs in `zernio-answers.ts`. Everything else is `outcome_unknown`, also a network's refusal that Zernio relays (`platform_api_error`), because the page doesn't say at which point it happened.
+- **A failed post is `failed` only when the network refused it.** If Zernio reports a network's 5xx, its own fault or an unknown one, the state is `unknown`. `cancelled` too: it also means published and removed later.
+- **`findPost` with the provider's id never says `not_found`.** Zernio did have the post, so a 404 is `inconclusive`.
+- **The format has to fit the placement.** Zernio picks it from the files, and a lone video in an Instagram feed would become a reel without a word. `publish` refuses it.
+- **Zernio never learns our file names**, and the provider's text and our key never reach a log.
 
 ### Who uses what
 
@@ -196,6 +213,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 ## Not confirmed
 
 - What Zernio does when a **network** times out on it. It says it retries network 5xx up to 3 times, not how it avoids a duplicate there.
+- The connector has only been run against a local fake written from Zernio's OpenAPI. Try each operation with a test account before trusting it.
 - That Zernio's search by `externalId` finds a post right after creating it. Until tested, wait a minute before trusting `not_found`.
 - Whether a video without an audio track is accepted. Ours may have none, and no page read mentions it.
 - Whether LinkedIn would accept a student non-profit, how long it takes, and whether scheduled posts count as "automated posting".
@@ -209,7 +227,7 @@ All read on 2026-12-23. Besides the links above:
 
 | | Pages |
 |---|---|
-| Zernio | [idempotency](https://docs.zernio.com/guides/idempotency.md), [post lifecycle](https://docs.zernio.com/guides/post-lifecycle.md), [list posts](https://docs.zernio.com/v2/posts/list-posts.md), [validate a post](https://docs.zernio.com/v2/posts/validate-post.md), [jobs](https://docs.zernio.com/v2/jobs/get-job.md), [create a webhook](https://docs.zernio.com/v2/webhooks/create-webhook.md), [rate limits](https://docs.zernio.com/guides/rate-limits.md), [uploads](https://docs.zernio.com/guides/media-uploads.md), [scoped keys](https://docs.zernio.com/multi-tenant.md), [disconnect](https://docs.zernio.com/v2/accounts/delete-account.md), [account.disconnected](https://docs.zernio.com/webhooks/accounts/account-disconnected.md), [Instagram](https://docs.zernio.com/platforms/instagram.md), [LinkedIn](https://docs.zernio.com/platforms/linkedin.md) and its [media](https://docs.zernio.com/platforms/linkedin/media.md), [X](https://docs.zernio.com/platforms/twitter.md) |
+| Zernio | [OpenAPI of the API v2](https://zernio.com/openapi-v2.json), [error codes](https://docs.zernio.com/v2/errors.md), [API v2 limits](https://docs.zernio.com/guides/v2-limits.md), [v2 webhook signature](https://docs.zernio.com/webhooks.md#v2-webhooks), [start an upload](https://docs.zernio.com/v2/media/create-media-upload.md), [list accounts](https://docs.zernio.com/v2/accounts/list-accounts.md), [idempotency](https://docs.zernio.com/guides/idempotency.md), [post lifecycle](https://docs.zernio.com/guides/post-lifecycle.md), [list posts](https://docs.zernio.com/v2/posts/list-posts.md), [validate a post](https://docs.zernio.com/v2/posts/validate-post.md), [jobs](https://docs.zernio.com/v2/jobs/get-job.md), [create a webhook](https://docs.zernio.com/v2/webhooks/create-webhook.md), [rate limits](https://docs.zernio.com/guides/rate-limits.md), [uploads](https://docs.zernio.com/guides/media-uploads.md), [scoped keys](https://docs.zernio.com/multi-tenant.md), [disconnect](https://docs.zernio.com/v2/accounts/delete-account.md), [account.disconnected](https://docs.zernio.com/webhooks/accounts/account-disconnected.md), [Instagram](https://docs.zernio.com/platforms/instagram.md), [LinkedIn](https://docs.zernio.com/platforms/linkedin.md) and its [media](https://docs.zernio.com/platforms/linkedin/media.md), [X](https://docs.zernio.com/platforms/twitter.md) |
 | Buffer | [posts](https://developers.buffer.com/guides/posts-and-scheduling.md), [media](https://developers.buffer.com/guides/hosting-media.md), [limits](https://developers.buffer.com/guides/api-limits.md), [reference](https://developers.buffer.com/reference.md), [privacy](https://buffer.com/privacy) |
 | Meta | [publishing](https://developers.facebook.com/docs/instagram-platform/content-publishing/), [access levels](https://developers.facebook.com/docs/graph-api/overview/access-levels/), [video upload without a public URL](https://developers.facebook.com/docs/instagram-platform/content-publishing/resumable-uploads/), [webhooks](https://developers.facebook.com/docs/instagram-platform/webhooks) |
 | LinkedIn | [tiers and limits](https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access), [Community Management](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview) |

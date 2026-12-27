@@ -1,0 +1,85 @@
+import type { CampaignChannel, CampaignChannelList } from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { config } from "../../../config.js";
+import { pool } from "../../../db/pool.js";
+import { isSyntheticOperator } from "../../../lib/fixture-subject-scope.js";
+import { sharedCache } from "../../../lib/shared-cache.js";
+import { ServiceUnavailableError } from "../../../runtime/errors.js";
+import { socialProvider } from "./index.js";
+import {
+  type ConfigurationProblem,
+  type SocialErrorCode,
+  type SocialProvider,
+  SocialProviderError,
+} from "./provider.js";
+
+const CACHE_SECONDS = 60;
+
+interface ListFailure {
+  code: SocialErrorCode;
+  configuration?: ConfigurationProblem;
+  retryAfterSeconds?: number;
+}
+
+type ListOutcome = { channels: CampaignChannel[] } | { failure: ListFailure };
+
+function failureOf(error: unknown): { failure: ListFailure } {
+  if (!(error instanceof SocialProviderError)) throw error;
+  const { configuration, retryAfterSeconds } = error.details;
+  return { failure: { code: error.code, configuration, retryAfterSeconds } };
+}
+
+/** Failures are kept as well: reloading the page must not add calls to a provider that says wait. */
+function readChannels(provider: SocialProvider): Promise<ListOutcome> {
+  return sharedCache<ListOutcome>(
+    "social-channels",
+    config.ZERNIO_PROFILE_ID ?? "",
+    CACHE_SECONDS,
+    async () => {
+      try {
+        return { channels: await provider.listChannels() };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  );
+}
+
+const PROBLEMS: Record<ConfigurationProblem["problem"], string> = {
+  missing: "is not set",
+  refused: "was refused by the provider",
+  other_environment: "belongs to another environment",
+};
+
+function unavailable({ configuration, retryAfterSeconds }: ListFailure): ServiceUnavailableError {
+  if (!configuration) {
+    return new ServiceUnavailableError(
+      "The social provider did not answer as expected",
+      { code: ERROR_REASONS.SOCIAL_PROVIDER_UNAVAILABLE },
+      retryAfterSeconds,
+    );
+  }
+  const { variable, problem } = configuration;
+  const code =
+    problem === "missing"
+      ? ERROR_REASONS.SOCIAL_PROVIDER_NOT_CONFIGURED
+      : ERROR_REASONS.SOCIAL_PROVIDER_REFUSED;
+  return new ServiceUnavailableError(`${variable} ${PROBLEMS[problem]}`, { code, variable });
+}
+
+function configuredProvider(): SocialProvider {
+  try {
+    return socialProvider();
+  } catch (error) {
+    throw unavailable(failureOf(error).failure);
+  }
+}
+
+/** H54: the channels are the organization's real accounts, so a review account sees none. */
+export async function listCampaignChannels(actorId: number): Promise<CampaignChannelList> {
+  const provider = configuredProvider();
+  if (await isSyntheticOperator(pool, actorId)) return { items: [] };
+  const outcome = await readChannels(provider);
+  if ("failure" in outcome) throw unavailable(outcome.failure);
+  return { items: outcome.channels };
+}
