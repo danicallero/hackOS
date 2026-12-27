@@ -47,6 +47,14 @@ async function memberCount(enterpriseId: number): Promise<number> {
 }
 
 describe("representative limit per company (H43, H46)", () => {
+  it("does not count a challenge of the company as a representative", async () => {
+    const id = await company(1, []);
+    await pool.query("INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Reto')", [id]);
+    const token = await link(id, true);
+    expect((await redeem(token, await createUser())).statusCode).toBe(200);
+    expect((await redeem(token, await createUser())).statusCode).toBe(409);
+  });
+
   it("blocks a representative's link at the limit, on lookup, redemption and creation", async () => {
     const app = await getApp();
     const rep = await createUser();

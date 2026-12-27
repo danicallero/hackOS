@@ -8,9 +8,12 @@ import { useLocale } from "@/lib/i18n";
 
 export function GenerateQueuesAction({
   busy,
+  planning,
   onGenerate,
 }: {
   busy: boolean;
+  /** Applying the plan is the main action then. */
+  planning: boolean;
   onGenerate: () => void;
 }) {
   const statusId = useId();
@@ -19,6 +22,7 @@ export function GenerateQueuesAction({
   return (
     <>
       <Button
+        variant={planning ? "outline" : "default"}
         onClick={onGenerate}
         disabled={busy}
         aria-busy={busy}

@@ -113,6 +113,20 @@ describe("announcement template", () => {
     expect(layout.qr.width * layout.scale).toBeGreaterThanOrEqual(300);
   });
 
+  it.each(
+    CAMPAIGN_FORMAT_IDS,
+  )("keeps a lead of one long word inside its line in %s", (formatId) => {
+    const lead = "m".repeat(60);
+    const { lead: box } = layoutOf(formatId, { ...fields, lead });
+    expect(textWidth("interRegular", lead) * box.size).toBeLessThanOrEqual(box.width);
+  });
+
+  it("gives a blank fact no column", () => {
+    const { place: _, ...withoutPlace } = { ...fields, people: "Quinientas persoas" };
+    const blank = layoutOf("screen", { ...withoutPlace, place: "" });
+    expect(blank.facts.size).toBe(layoutOf("screen", withoutPlace).facts.size);
+  });
+
   it.each(CAMPAIGN_FORMAT_IDS)("holds the longest texts in %s", (formatId) => {
     const layout = layoutOf(formatId, {
       ...fields,

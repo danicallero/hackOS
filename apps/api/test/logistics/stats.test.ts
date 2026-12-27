@@ -2,7 +2,7 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { createSponsor } from "../challenges/fixtures.js";
+import { createEnterpriseOf } from "../challenges/fixtures.js";
 import {
   asUser,
   buildTestApp,
@@ -38,13 +38,13 @@ afterAll(async () => {
 describe("H27 logistics stats", () => {
   it("counts submitted projects per chosen challenge, leaving mandatory ones out", async () => {
     const { pool } = await import("../../src/db/pool.js");
-    const sponsor = await createSponsor(statsStaff);
+    const company = await createEnterpriseOf(statsStaff);
     const challenge = async (title: string, mandatory: boolean) =>
       (
         await pool.query<{ id: number }>(
-          `INSERT INTO challenges (author, title, visibility, mandatory)
+          `INSERT INTO challenges (enterprise_id, title, visibility, mandatory)
            VALUES ($1, $2, 'visible', $3) RETURNING id`,
-          [sponsor, title, mandatory],
+          [company, title, mandatory],
         )
       ).rows[0]?.id;
     const project = async (name: string, status: string, ids: Array<number | undefined>) => {
