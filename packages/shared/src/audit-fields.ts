@@ -269,6 +269,8 @@ export const AUDIT_FIELDS = {
   projectMaxTeamSize: "number",
   projectGithubRequired: "bool",
   discordServer: "text",
+  discordSponsorChannel: "text",
+  discordSponsorRole: "text",
   presenceAutoEntryAt: "date",
   presenceCertaintyWindowMinutes: "minutes",
   judgingStartsAt: "date",

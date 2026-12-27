@@ -446,8 +446,11 @@ describe("the Discord server of an edition (#1420)", () => {
     expect(await audits()).toHaveLength(1);
     expect((await audits())[0]).toEqual({
       actor_id: organizer,
-      before: { discordServer: null },
-      after: { discordServer: FAKE_GUILD.name },
+      before: { discordServer: null, discordSponsorChannel: null, discordSponsorRole: null },
+      after: {
+        discordServer: FAKE_GUILD.name,
+        ...{ discordSponsorChannel: null, discordSponsorRole: null },
+      },
     });
     expect((await call("PUT", { serverId: null })).json().serverId).toBeNull();
     expect(await audits()).toHaveLength(2);
@@ -472,7 +475,9 @@ describe("the Discord server of an edition (#1420)", () => {
 
   it("works without a bot, and says when Discord fails", async () => {
     config.DISCORD_BOT_TOKEN = undefined;
-    expect((await call("GET")).json()).toEqual({ serverId: null, bot: null });
+    expect((await call("GET")).json()).toEqual({
+      ...{ serverId: null, bot: null, sponsors: null, sponsorOptions: null },
+    });
     config.DISCORD_BOT_TOKEN = "revoked.token";
     const res = await call("GET");
     expect(res.statusCode).toBe(503);

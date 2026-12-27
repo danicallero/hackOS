@@ -197,6 +197,12 @@
         "subject": "Dinos se vés",
         "body": "Dinos se vés a estas actividades. O prazo para responder vai entre parénteses.\n\n{{items}}\n\nResponder: {{url}}"
       }
+    },
+    "sponsors": {
+      "discordRoleAsked": {
+        "subject": "{{person}} pide o rol de sponsor en Discord",
+        "body": "A súa conta non representa ningunha empresa. Se é dunha, engádea á súa en hackOS e recibirá o rol sen máis."
+      }
     }
   },
   "push": {
@@ -270,5 +276,12 @@
         "body": "Tes actividades sen responder."
       }
     }
+  },
+  "discord": {
+    "sponsorInvitation": "Representas unha empresa? Consegue aquí o teu rol de sponsor.",
+    "sponsorButton": "Son sponsor",
+    "sponsorPrivateLink": "Esta ligazón é só para ti e dura dúas horas. Entra en hackOS para conseguir o rol.",
+    "sponsorOpen": "Abrir hackOS",
+    "sponsorClosed": "Este evento non está a dar roles agora mesmo."
   }
 }

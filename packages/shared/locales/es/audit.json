@@ -23,7 +23,10 @@
       "secondary_email_verified": "{actor} verificó otro correo",
       "promotional_mail.allowed": "{actor} permitió el correo promocional de {person}",
       "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}",
-      "promotional_mail.address_failed": "El correo promocional de {person} se paró porque su dirección no funciona"
+      "promotional_mail.address_failed": "El correo promocional de {person} se paró porque su dirección no funciona",
+      "discord_role_requested": "{actor} pidió el rol de sponsor en Discord para {person}",
+      "discord_role_given": "{person} recibió el rol de sponsor en Discord",
+      "discord_role_taken": "{person} perdió el rol de sponsor en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -466,7 +469,7 @@
       "tv_blocks_changed": "{actor} cambió los bloques de la vista en directo de las pantallas"
     },
     "discord_settings": {
-      "updated": "{actor} cambió el servidor de Discord"
+      "updated": "{actor} cambió los ajustes de Discord"
     },
     "translation": {
       "reviewed": "{actor} dio por buenas unas traducciones"
@@ -616,7 +619,8 @@
       "account_removal_cancelled": "{actor} canceló la eliminación de su cuenta",
       "removal_pin_requested": "{actor} pidió un código para eliminar su cuenta",
       "promotional_mail.allowed": "{actor} permitió el correo promocional",
-      "promotional_mail.stopped": "{actor} desactivó el correo promocional"
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional",
+      "discord_role_requested": "{actor} pidió el rol de sponsor en Discord"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} cambió la visibilidad de su perfil público"
@@ -1091,7 +1095,9 @@
     "version": "Versión",
     "leftOut": "Fuera del envío",
     "notSent": "Sin enviar",
-    "promotionalMail": "Correo promocional"
+    "promotionalMail": "Correo promocional",
+    "discordSponsorChannel": "Canal del botón de sponsors",
+    "discordSponsorRole": "Rol de sponsor en Discord"
   },
   "values": {
     "draft": "borrador",

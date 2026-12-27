@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buffer } from "node:stream/consumers";
@@ -16,6 +17,7 @@ export const PERMISSIONS = {
   send: 1n << 11n,
   attach: 1n << 15n,
   history: 1n << 16n,
+  manageRoles: 1n << 28n,
   manageThreads: 1n << 34n,
 };
 const { view, send, attach, history } = PERMISSIONS;
@@ -67,6 +69,7 @@ interface FakeMessage {
   nonce: string | null;
   attachments: { filename: string; description?: string; bytes: number; type: string }[];
   allowedMentions: unknown;
+  components?: unknown;
 }
 
 export interface DiscordRequest {
@@ -89,7 +92,11 @@ interface Answer {
 const missingAccess: Answer = { status: 403, body: { message: "Missing Access", code: 50001 } };
 const DISCORD_EPOCH = 1_420_070_400_000;
 
+const keys = generateKeyPairSync("ed25519");
+
 export class FakeDiscord {
+  members = new Map<string, Set<string>>();
+  interactionsUrl: string | null = null;
   guilds = [FAKE_GUILD];
   channels: FakeChannel[] = [];
   messages: FakeMessage[] = [];
@@ -126,7 +133,7 @@ export class FakeDiscord {
 
   reset(): void {
     Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], threads: [] });
-    Object.assign(this, { roles: [], people: [] });
+    Object.assign(this, { roles: [], people: [], members: new Map(), interactionsUrl: null });
     this.received = [];
     this.faults = [];
     this.botPermissions = view | send | attach | history;
@@ -154,6 +161,12 @@ export class FakeDiscord {
     this.people.push(added);
     return added;
   }
+
+  rolesOf = (userId: string) => [...(this.members.get(userId) ?? [])];
+
+  /** As Discord signs what it sends to the application. */
+  sign = (timestamp: string, body: string) =>
+    sign(null, Buffer.from(timestamp + body), keys.privateKey).toString("hex");
 
   failNext(route: string, fault: Fault): void {
     this.faults.push({ route, fault });
@@ -215,10 +228,33 @@ export class FakeDiscord {
       const answer = await this.create(channelId, what === "threads", req);
       return fault ? "cut" : answer;
     }
+    if (route.startsWith("PATCH ")) {
+      this.interactionsUrl = JSON.parse((await buffer(req)).toString()).interactions_endpoint_url;
+    }
+    if (/^(PUT|DELETE) /.test(route)) return this.change(route);
     return this.read(route, query);
   }
 
+  private change(route: string): Answer {
+    const [method, scope, id = "", what, userId = "", , roleId = ""] = route.split("/");
+    if (scope === "guilds" && what === "members") {
+      const had = this.members.get(userId) ?? new Set();
+      if (method?.startsWith("PUT")) this.members.set(userId, had.add(roleId));
+      else had.delete(roleId);
+    } else {
+      this.messages = this.messages.filter(
+        (message) => message.channelId !== id || message.id !== userId,
+      );
+    }
+    return { status: 200 };
+  }
+
   private read(route: string, query: URLSearchParams): Answer {
+    if (route.endsWith(" /applications/@me")) {
+      const verifyKey = keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32);
+      const interactions = { interactions_endpoint_url: this.interactionsUrl };
+      return { status: 200, body: { verify_key: verifyKey.toString("hex"), ...interactions } };
+    }
     if (route === "GET /users/@me") return { status: 200, body: FAKE_BOT };
     if (route === "GET /users/@me/guilds") return { status: 200, body: this.guilds };
     const [, scope, id = "", what, messageId] = route.split("/");
@@ -226,7 +262,9 @@ export class FakeDiscord {
       if (!this.guilds.some((guild) => guild.id === id)) return missingAccess;
       const everyone = role(id, "@everyone", { position: 0 });
       const permissions = this.botPermissions.toString();
-      const own = role(BOT_ROLE, FAKE_BOT.username, { permissions, managed: true });
+      const own = role(BOT_ROLE, FAKE_BOT.username, {
+        ...{ permissions, managed: true, position: 50 },
+      });
       const other = role("200000000000000009", "Admin", {
         permissions: PERMISSIONS.administrator.toString(),
       });
@@ -275,6 +313,12 @@ export class FakeDiscord {
     req: import("node:http").IncomingMessage,
   ): Promise<Answer> {
     const headers = { "content-type": String(req.headers["content-type"]) };
+    if (headers["content-type"] === "application/json") {
+      const { content, components } = JSON.parse((await buffer(req)).toString());
+      const said = this.say(channelId, content);
+      Object.assign(said, { components });
+      return { status: 200, body: said };
+    }
     const form = await new Response(new Uint8Array(await buffer(req)), { headers }).formData();
     const sent = JSON.parse(String(form.get("payload_json")));
     const payload = isThread ? { ...sent.message, nonce: null } : sent;

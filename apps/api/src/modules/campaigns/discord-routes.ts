@@ -13,7 +13,18 @@ import { chooseDiscordServer, getDiscordServer } from "./social/discord-server.j
 
 const access = { kind: "capability", capability: CAPABILITIES.EVENT_MANAGE } as const;
 
-const discordServerBody = z.object({ serverId: z.string().max(20).nullable() }).strict();
+const discordId = z.string().min(1).max(20);
+
+const discordServerBody = z
+  .object({
+    serverId: discordId.nullable(),
+    sponsors: z
+      .object({ channelId: discordId, roleId: discordId })
+      .strict()
+      .nullable()
+      .default(null),
+  })
+  .strict();
 
 export function registerDiscordRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -26,7 +37,7 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read the Discord server of the edition",
         description:
-          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
+          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. `sponsors` is the channel where sponsors ask for their role and that role, null while it is off, and `sponsorOptions` has the channels and roles of the server that can be chosen: a role that the bot can give and that gives no power over the server. Its `inviteUrl` is there when the bot still needs the permission to manage roles. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
       },
     },
     async () => getDiscordServer(),
@@ -41,10 +52,10 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
         body: discordServerBody,
         summary: "Choose the Discord server of the edition",
         description:
-          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. Audited (H53, #1420).",
+          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `sponsors` turns on the role of the sponsors (H43): the bot leaves a message with a button in that channel, and takes it away when the channel changes or it is turned off. 400 `discord_sponsors_refused` for a channel or a role that is not in `sponsorOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
       },
     },
-    async (req) => chooseDiscordServer(actorOf(req), req.body.serverId),
+    async (req) => chooseDiscordServer(actorOf(req), req.body),
   );
 
   r.get(

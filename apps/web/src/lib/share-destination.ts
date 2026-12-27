@@ -31,6 +31,7 @@ const PAGES: [string, MessageKey][] = [
   ["/certificates", "certificates"],
   ["/challenges", "challenges"],
   ["/claim-account", "shareClaimAccount"],
+  ["/discord-role", "shareDiscordRole"],
   ["/companies", "enterprises"],
   ["/company-tags", "companyTags"],
   ["/delete-account", "deleteAccount"],

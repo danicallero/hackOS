@@ -206,6 +206,14 @@ export async function buildExportBundle(
         subjectUserId,
       ])
     ).rows[0] ?? null;
+  // H43, #1420
+  const discordSponsorAccounts = (
+    await db.query(
+      `SELECT event_key, discord_user_id, created_at FROM discord_sponsors
+        WHERE user_id = $1 ORDER BY id`,
+      [subjectUserId],
+    )
+  ).rows;
   const announcementReads = (
     await db.query(
       `SELECT an.announcement_id, a.title, an.read_at
@@ -261,6 +269,7 @@ export async function buildExportBundle(
     helperProfiles,
     helpRequests,
     diary,
+    discordSponsorAccounts,
     judgingParticipation,
     presence: { activityLogs, checkInLogs, timeLogs },
     meals: { redemptions: mealRedemptions },

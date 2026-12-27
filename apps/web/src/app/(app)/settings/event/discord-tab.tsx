@@ -4,7 +4,7 @@
 
 import type { DiscordServerSettings } from "@hackos/shared/campaigns";
 import { useEffect, useState } from "react";
-import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { Hint } from "@/components/ui/hint";
@@ -31,7 +31,20 @@ const PATH = "/api/campaigns/discord";
 const NONE = "none";
 const ID = "discord-server";
 
-type Draft = Pick<DiscordServerSettings, "serverId">;
+type Sponsors = {
+  channelId: string | null;
+  roleId: string | null;
+};
+
+type Draft = {
+  serverId: string | null;
+  sponsors: Sponsors | null;
+};
+
+const isSame = (a: Draft, b: Draft) =>
+  a.serverId === b.serverId &&
+  a.sponsors?.channelId === b.sponsors?.channelId &&
+  a.sponsors?.roleId === b.sponsors?.roleId;
 
 export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
@@ -43,15 +56,16 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
     Draft
   >({
     resource,
-    toDraft: ({ serverId }) => ({ serverId }),
-    isSame: (a, b) => a.serverId === b.serverId,
-    isInvalid: () => false,
+    toDraft: ({ serverId, sponsors }) => ({ serverId, sponsors }),
+    isSame,
+    isInvalid: ({ sponsors }) => sponsors !== null && !(sponsors.channelId && sponsors.roleId),
     write: (next) => api.put<DiscordServerSettings>(PATH, next),
     titleKey: "discord",
     saveErrorKey: "couldNotSaveDiscordSettings",
   });
   const [pending, setPending] = useState(false);
-  const { saveError, failSave, clearSaveError } = useSaveError(draft?.serverId);
+  const [showMissing, setShowMissing] = useState(false);
+  const { saveError, failSave, clearSaveError } = useSaveError(draft);
   const [, setSaveState] = useCategorySaveState(part.dirty, onDirtyChange);
 
   // The bot is invited in another tab, and coming back is when its new server is looked for.
@@ -64,6 +78,8 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!part.dirty || pending) return;
+    setShowMissing(part.invalid);
+    if (part.invalid) return;
     setPending(true);
     setSaveState("saving");
     clearSaveError();
@@ -88,11 +104,27 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
     >
       <AnnotatedSection title={t("discord")}>
         {draft && data ? (
-          <ServerChoice
-            settings={data}
-            serverId={draft.serverId}
-            onChange={(serverId) => update(() => ({ serverId }))}
-          />
+          <div className="space-y-(--space-within-section)">
+            <ServerChoice
+              settings={data}
+              serverId={draft.serverId}
+              onChange={(serverId) =>
+                update(() => ({
+                  serverId,
+                  sponsors: serverId === data.serverId ? data.sponsors : null,
+                }))
+              }
+            />
+            {data.bot && data.sponsorOptions && draft.serverId === data.serverId && (
+              <SponsorRole
+                bot={data.bot.name}
+                options={data.sponsorOptions}
+                sponsors={draft.sponsors}
+                showMissing={showMissing}
+                onChange={(sponsors) => update((current) => ({ ...current, sponsors }))}
+              />
+            )}
+          </div>
         ) : (
           <SettingsLoadState error={error} errorKey="couldNotLoadDiscordSettings" onRetry={reload}>
             <SkeletonRows rows={1} compact />
@@ -146,5 +178,99 @@ function ServerChoice({
         {t("discordInvite", { bot: bot.name })}
       </LinkButton>
     </div>
+  );
+}
+
+function SponsorRole({
+  bot,
+  options: { channels, roles, inviteUrl },
+  sponsors,
+  showMissing,
+  onChange,
+}: {
+  bot: string;
+  options: NonNullable<DiscordServerSettings["sponsorOptions"]>;
+  sponsors: Sponsors | null;
+  showMissing: boolean;
+  onChange: (sponsors: Sponsors | null) => void;
+}) {
+  const { t } = useLocale();
+  const canGive = !inviteUrl && roles.length > 0;
+  return (
+    <div className="space-y-3">
+      <RowGroup>
+        <SwitchRow
+          id="discord-sponsors"
+          label={t("discordSponsorRole")}
+          hint={t("discordSponsorRoleHint", { bot })}
+          checked={sponsors !== null}
+          disabled={!sponsors && !canGive}
+          onCheckedChange={(on) => onChange(on ? { channelId: null, roleId: null } : null)}
+        />
+        {sponsors && (
+          <>
+            <Choice
+              id="discord-sponsor-channel"
+              label={t("discordSponsorChannel")}
+              options={channels}
+              value={sponsors.channelId}
+              showMissing={showMissing}
+              onChange={(channelId) => onChange({ ...sponsors, channelId })}
+            />
+            <Choice
+              id="discord-sponsor-role"
+              label={t("discordSponsorRoleField")}
+              options={roles}
+              value={sponsors.roleId}
+              showMissing={showMissing}
+              onChange={(roleId) => onChange({ ...sponsors, roleId })}
+            />
+          </>
+        )}
+      </RowGroup>
+      {inviteUrl ? (
+        <LinkButton href={inviteUrl} newTab variant="outline">
+          {t("discordInviteRoles", { bot })}
+        </LinkButton>
+      ) : (
+        roles.length === 0 && <Hint>{t("discordNoRoles", { bot })}</Hint>
+      )}
+    </div>
+  );
+}
+
+function Choice({
+  id,
+  label,
+  options,
+  value,
+  showMissing,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  options: readonly { id: string; name: string }[];
+  value: string | null;
+  showMissing: boolean;
+  onChange: (id: string) => void;
+}) {
+  const { t } = useLocale();
+  const isGone = value !== null && !options.some((option) => option.id === value);
+  const missing = showMissing && !value ? t("fieldRequired") : undefined;
+  return (
+    <FieldRow id={id} label={label} error={isGone ? t("discordSponsorGone") : missing} required>
+      <Select value={isGone ? "" : (value ?? "")} onValueChange={onChange}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue placeholder={t("discordSponsorChoose")} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </FieldRow>
   );
 }

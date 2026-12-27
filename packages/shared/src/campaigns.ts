@@ -730,4 +730,19 @@ export interface DiscordServerSettings {
     /** The ones it is in. */
     servers: { id: string; name: string }[];
   } | null;
+  /** Where sponsors ask for their role, and which one it is. Null while it is off. */
+  sponsors: { channelId: string; roleId: string } | null;
+  /** What can be chosen in the server that is saved. Null without one or if the bot is not there. */
+  sponsorOptions: {
+    channels: { id: string; name: string }[];
+    roles: { id: string; name: string }[];
+    /** Only while the bot cannot manage roles: invites it again with that permission too. */
+    inviteUrl: string | null;
+  } | null;
 }
+
+/**
+ * Of somebody who asked for the sponsor role in Discord (H43). `pending`: Discord did not answer and
+ * hackOS tries again. `waiting`: they represent no company yet.
+ */
+export type DiscordSponsorStatus = "given" | "pending" | "waiting";
