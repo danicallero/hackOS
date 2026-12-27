@@ -21,7 +21,7 @@ export async function representativeSeats(
     [enterpriseId],
   );
   const { rows: counted } = await db.query<{ count: string }>(
-    "SELECT count(*) FROM sponsors WHERE enterprise_id = $1",
+    "SELECT count(user_id) FROM sponsors WHERE enterprise_id = $1",
     [enterpriseId],
   );
   return { limit: rows[0]?.representative_limit ?? null, count: Number(counted[0]?.count ?? 0) };

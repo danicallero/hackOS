@@ -10,35 +10,53 @@ import {
   type PresenceEvent,
 } from "../../lib/estimate.js";
 
+import { HELP_CHECKPOINTS_SQL } from "../../lib/help-checkpoints.js";
+
 import { queueEntryFixtureMarkers } from "../queue/broadcast.js";
 
 import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
 
 import type { DeletedQueueEntryNotification } from "../queue/notify.js";
 
+import { detachFromAuditLog } from "./audit-trace.js";
+
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
+
+/** H24: the same signals as `loadEvents` in `logistics/presence.ts`, for every edition. */
+async function presenceSignals(
+  client: pg.PoolClient,
+  userId: number,
+): Promise<(PresenceEvent & { eventKey: string | null })[]> {
+  const { rows } = await client.query<{
+    event_key: string | null;
+    t: string;
+    kind: PresenceEvent["kind"];
+  }>(
+    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
+       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
+       UNION ALL
+     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
+       FROM activity_logs al LEFT JOIN activities a ON a.id = al.activity_id
+      WHERE al.user_id = $1
+       UNION ALL
+     SELECT hc.event_key, extract(epoch FROM hc.resolved_at) * 1000 AS t, 'help' AS kind
+       FROM (${HELP_CHECKPOINTS_SQL}) hc WHERE hc.user_id = $1`,
+    [userId],
+  );
+  return rows.map((row) => ({ eventKey: row.event_key, t: Number(row.t), kind: row.kind }));
+}
 
 export async function guaranteedMinutesAtRemoval(
   client: pg.PoolClient,
   userId: number,
   eventKey: string | null = null,
 ): Promise<number> {
-  const { rows: timeRows } = await client.query<{ t: string; kind: PresenceEvent["kind"] }>(
-    `SELECT extract(epoch FROM scanned_at) * 1000 AS t, kind
-       FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out') AND ($2::text IS NULL OR event_key = $2)
-      UNION ALL
-     SELECT extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
-       FROM activity_logs al
-       LEFT JOIN activities a ON a.id = al.activity_id
-      WHERE al.user_id = $1 AND ($2::text IS NULL OR a.event_key = $2)`,
-    [userId, eventKey],
-  );
+  const signals = await presenceSignals(client, userId);
+  const events = signals.filter((signal) => eventKey === null || signal.eventKey === eventKey);
   const { rows: eventRows } = await client.query<{ gap: number }>(
     `SELECT presence_certainty_window_minutes AS gap FROM editions WHERE is_current`,
   );
   const { rows: nowRows } = await client.query<{ now: Date }>(`SELECT clock_timestamp() AS now`);
-  const events = timeRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
   const cutoff = nowRows[0]?.now.getTime() ?? Date.now();
   const gap = Number(eventRows[0]?.gap ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) * 60_000;
   return Math.floor(guaranteedPresenceMs(events, cutoff, { suspiciousGapMs: gap }) / 60_000);
@@ -58,33 +76,17 @@ export async function guaranteedMinutesPerEdition(
     [userId],
   );
   if (rows.length === 0) return [];
-  const { rows: timeRows } = await client.query<{
-    event_key: string;
-    t: string;
-    kind: PresenceEvent["kind"];
-  }>(
-    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
-       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
-       UNION ALL
-     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
-       FROM activity_logs al JOIN activities a ON a.id = al.activity_id
-      WHERE al.user_id = $1`,
-    [userId],
-  );
+  const signals = await presenceSignals(client, userId);
   const { rows: clock } = await client.query<{ now: Date }>("SELECT clock_timestamp() AS now");
   const cutoff = clock[0]?.now.getTime() ?? Date.now();
-  const byEdition = new Map<string, PresenceEvent[]>();
-  for (const row of timeRows) {
-    const events = byEdition.get(row.event_key) ?? [];
-    events.push({ t: Number(row.t), kind: row.kind });
-    byEdition.set(row.event_key, events);
-  }
   return rows.map(({ event_key, gap }) => ({
     eventKey: event_key,
     minutes: Math.floor(
-      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, {
-        suspiciousGapMs: gap * 60_000,
-      }) / 60_000,
+      guaranteedPresenceMs(
+        signals.filter((signal) => signal.eventKey === event_key),
+        cutoff,
+        { suspiciousGapMs: gap * 60_000 },
+      ) / 60_000,
     ),
   }));
 }
@@ -358,9 +360,13 @@ export async function scrubRelationships(
   await client.query(`UPDATE application_late_grants SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
-  await client.query(`UPDATE room_queue_groups SET assigned_by = NULL WHERE assigned_by = $1`, [
-    userId,
-  ]);
+  await client.query(
+    `UPDATE rooms
+        SET queue_assigned_by = NULLIF(queue_assigned_by, $1),
+            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1)
+      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by)`,
+    [userId],
+  );
   await client.query(`UPDATE queue_groups SET created_by = NULL WHERE created_by = $1`, [userId]);
   await client.query(`UPDATE queue_history SET actor_id = NULL WHERE actor_id = $1`, [userId]);
   await client.query(`UPDATE attempt_review_versions SET author_id = NULL WHERE author_id = $1`, [
@@ -385,9 +391,6 @@ export async function scrubRelationships(
     userId,
   ]);
   await client.query(`UPDATE challenge_winners SET set_by = NULL WHERE set_by = $1`, [userId]);
-  await client.query(`UPDATE room_enterprises SET assigned_by = NULL WHERE assigned_by = $1`, [
-    userId,
-  ]);
   // schedule_owners has a CHECK requiring either user_id or free_text_name.
   // A departing account cannot be replaced with its real name, so remove
   // ownership rows for that account and only detach authorship from rows that
@@ -439,14 +442,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE enterprise_judges SET added_by = NULL WHERE added_by = $1`, [userId]);
 
   await client.query(`DELETE FROM enterprise_judges WHERE user_id = $1`, [userId]);
-  // challenges.author is NO ACTION, so the sponsor row stays without the person link.
-  await client.query(
-    `UPDATE sponsors
-        SET user_id = NULL
-      WHERE user_id = $1
-        AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
-    [userId],
-  );
   await client.query(`DELETE FROM sponsors WHERE user_id = $1`, [userId]);
   for (const table of [
     "announcement_reads",
@@ -540,15 +535,25 @@ export async function scrubRelationships(
     [userId],
   );
 
-  // Actor attribution is sacrificed rather than kept as an identity bridge. Ids are matched only
+  // Entries about the person go; no identity bridge is kept. Ids are matched only
   // under user-reference keys: a bare number would hit unrelated rows.
   const idPattern = `"(userId|user_id|subjectUserId|subject_user_id|actorId|actor_id|targetId|target_id|authorId|author_id|judgeId|judge_id|staffId|staff_id|createdBy|created_by|assignedBy|assigned_by|setBy|set_by|linkedBy|linked_by|loggedBy|logged_by|scannedBy|scanned_by|requestedBy|requested_by|submittedBy|submitted_by|referrerUserId|referrer_user_id|directorId|director_id)"[[:space:]]*:[[:space:]]*("${userId}"|${userId})([,}])`;
   const memberIdsPattern = `"memberUserIds"[[:space:]]*:[^]]*(^|[,[])[[:space:]]*"?${userId}"?[[:space:]]*([,]])`;
   // Some producers put identifiers in composite entity ids. Names are not searched: common names
   // would delete unrelated rows.
-  const identityTokens = [...emails, user.dni]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => `%${value}%`);
+  const identifiers = [...emails, user.dni].filter((value): value is string => Boolean(value));
+  const identityTokens = identifiers.map((value) => `%${value}%`);
+  // The database refuses to delete or clean entries without it (H53).
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'on', true)`);
+  // Nothing a demo account did is worth keeping.
+  if (!user.is_test_account) {
+    await detachFromAuditLog(client, {
+      id: userId,
+      name: user.name,
+      surname: user.surname,
+      identifiers,
+    });
+  }
   await client.query(
     `WITH removed AS (DELETE FROM audit_log
       WHERE actor_id = $1 OR initiated_by = $1 OR subject_user_id = $1
@@ -594,6 +599,7 @@ export async function scrubRelationships(
       scheduleOwnerAuditEntityIds,
     ],
   );
+  await client.query(`SELECT set_config('hackos.audit_erasure', 'off', true)`);
   await client.query(
     `DELETE FROM idempotency_keys
       WHERE (

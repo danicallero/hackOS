@@ -31,6 +31,7 @@ function assetsOf(library: BrandLibrary): BrandAsset[] {
     library.mark,
     ...Object.values(library.characters),
     ...Object.values(library.illustrations),
+    ...Object.values(library.partners),
   ];
 }
 

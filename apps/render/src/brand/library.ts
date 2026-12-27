@@ -14,7 +14,9 @@ export type AssetSource =
   /** A file in the brand folder named by `HACKOS_BRAND_DIR`. */
   | { from: "brand-dir"; path: string }
   /** A file published in an npm package (open fonts). */
-  | { from: "package"; specifier: string };
+  | { from: "package"; specifier: string }
+  /** An image given with the request, by its absolute path. */
+  | { from: "input"; name: string; path: string; type: string };
 
 /** Width and height are the file's own, so a template can keep its proportions. */
 export interface BrandAsset {
@@ -37,6 +39,8 @@ export interface BrandLibrary {
   mark: BrandAsset;
   characters: Readonly<Record<string, BrandAsset>>;
   illustrations: Readonly<Record<string, BrandAsset>>;
+  /** Organizer, partner and league logos, used as published. */
+  partners: Readonly<Record<string, BrandAsset>>;
 }
 
 export interface BrandRoots {
@@ -56,6 +60,8 @@ export interface UsedAsset {
 }
 
 export function describeSource(source: AssetSource): string {
+  // The name only: a stored result must not carry a path of someone's computer.
+  if (source.from === "input") return `input:${source.name}`;
   return source.from === "package"
     ? `package:${source.specifier}`
     : `${source.from}:${source.path}`;
@@ -63,6 +69,7 @@ export function describeSource(source: AssetSource): string {
 
 export function resolveSource(source: AssetSource, roots: BrandRoots): string {
   if (source.from === "repo") return join(roots.repo, source.path);
+  if (source.from === "input") return source.path;
   if (source.from === "package") return packageRequire.resolve(source.specifier);
   if (!roots.brandDir) {
     throw new Error(
@@ -111,6 +118,11 @@ export class BrandStage {
       .join("\n");
   }
 
+  /** What the composition uses so far, in the order it asked for it. */
+  sources(): string[] {
+    return [...this.staged.values()].map(({ source }) => describeSource(source));
+  }
+
   async copyTo(projectDir: string): Promise<UsedAsset[]> {
     this.checkFiles();
     await mkdir(join(projectDir, "assets"), { recursive: true });
@@ -136,7 +148,8 @@ export class BrandStage {
     const path = resolveSource(source, this.roots);
     const known = this.staged.get(path);
     if (known) return known.name;
-    const name = `assets/${this.staged.size}-${basename(path)}`;
+    const file = source.from === "input" ? `${source.name}.${source.type}` : basename(path);
+    const name = `assets/${this.staged.size}-${file}`;
     this.staged.set(path, { name, source });
     return name;
   }

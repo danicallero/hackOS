@@ -23,6 +23,7 @@ export function PageHeader({
   context,
   leading,
   title,
+  richTitle,
   tabTitle,
   narrowTitle,
   count,
@@ -44,6 +45,8 @@ export function PageHeader({
    */
   leading?: React.ReactNode;
   title: string;
+  /** The same words as `title` with links in them: a sentence that names people and things. */
+  richTitle?: React.ReactNode;
   tabTitle?: string;
   narrowTitle?: string;
   /** Design specimens use h2; destinations keep the h1. */
@@ -109,7 +112,7 @@ export function PageHeader({
           <span className="max-lg:hidden">{title}</span>
         </>
       ) : (
-        title
+        (richTitle ?? title)
       )}
     </Heading>
   );

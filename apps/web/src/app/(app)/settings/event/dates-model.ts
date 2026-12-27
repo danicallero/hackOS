@@ -78,7 +78,12 @@ const EVENT_MOMENTS: readonly (Moment & { key: EventDateField; access: keyof Acc
     label: "projectSubmissionsCloseAtLabel",
     follows: { key: "hackingEndsAt", label: "whenHackingEnds" },
   },
-  { key: "judgingStartsAt", access: "judging", label: "judgingStartsLabel" },
+  {
+    key: "judgingStartsAt",
+    access: "judging",
+    label: "judgingStartsLabel",
+    description: "judgingStartsDesc",
+  },
   { key: "judgingEndsAt", access: "judging", label: "judgingEndsLabel" },
   {
     key: "projectGalleryOpensAt",

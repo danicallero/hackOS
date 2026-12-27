@@ -359,7 +359,7 @@ describe("audit surface (H53)", () => {
     const actorB = await createUser();
 
     await audit(pool, { actorId: actorA, entityType: "badge", entityId: 1, action: "rotate" });
-    await audit(pool, { actorId: actorA, entityType: "badge", entityId: 2, action: "assign" });
+    await audit(pool, { actorId: actorA, entityType: "badge", entityId: 2, action: "remove" });
     await audit(pool, {
       actorId: actorB,
       entityType: "announcement",
