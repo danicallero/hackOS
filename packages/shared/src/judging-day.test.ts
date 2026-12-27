@@ -28,6 +28,7 @@ function event(
       inside: [],
     })),
     days: upTo(12).map(() => planned ?? members.map((ids) => ids.length)),
+    teams: planned ?? members.map((ids) => ids.length),
     sharedPeople: [],
     sharedProjects: 0,
     byChallenges: [[1, 1]],
@@ -113,6 +114,20 @@ describe("judgingOutlook (H29, H34)", () => {
     expect(judgingOutlook(input)).toEqual(outlook);
     expect(outlook.badEnd).toBeGreaterThanOrEqual(outlook.usualEnd);
     expect(outlook.queues.map((queue) => queue.id)).toEqual([1, 2, 3]);
+  });
+
+  it("ends with its last queue, and follows the teams each one shows", () => {
+    const input = event(0, [2], { projects: 40, planned: [40, 15] });
+    const days = input.days.map((_, day) => [40, 10 + day]);
+    const outlookOf = (teams: number[]) => judgingOutlook({ ...input, days, teams });
+    const [few, many] = [outlookOf([40, 12]), outlookOf([40, 45])];
+    for (const { usualEnd, badEnd, queues } of [few, many]) {
+      expect(usualEnd).toBe(Math.max(...queues.map((queue) => queue.usualEnd)));
+      expect(badEnd).toBeGreaterThanOrEqual(usualEnd);
+    }
+    expect(few.queues[1]?.usualEnd).toBeLessThan(few.queues[0]?.usualEnd ?? 0);
+    expect(many.queues[1]?.usualEnd).toBe(many.usualEnd);
+    expect(many.queues.map((queue) => queue.places)).toEqual(few.queues.map((own) => own.places));
   });
 
   it("ends a little after the estimate", () => {

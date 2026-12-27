@@ -34,6 +34,9 @@ export const AUDIT_REF_KINDS = [
   "certificateType",
   "announcement",
   "talk",
+  "question",
+  "library",
+  "answer",
   "campaign",
 ] as const;
 export type AuditRefKind = (typeof AUDIT_REF_KINDS)[number];

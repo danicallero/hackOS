@@ -1,5 +1,6 @@
 import {
   PROFILE_NAME_LINE,
+  PROFILE_PHOTO_FOOT_SHADE,
   PROFILE_STATUS_LINE,
   profileBand,
   profileOpenPhotoRect,
@@ -106,5 +107,36 @@ describe("profileBand (H55)", () => {
     expect(
       profileBand({ originX: 0, pageWidth: 440, side: { left: 80, right: 0 }, windowWidth: 440 }),
     ).toEqual({ bandLeft: 80, bandWidth: 360 });
+  });
+});
+
+describe("Android's shade at the open photo's foot (H55, #2067)", () => {
+  const { height, stops } = PROFILE_PHOTO_FOOT_SHADE;
+  const alphaAt = (aboveBottom: number) => {
+    const at = 1 - aboveBottom / height;
+    const next = stops.findIndex(([stop]) => stop >= at);
+    const [x1, a1] = stops[next];
+    const [x0, a0] = stops[Math.max(0, next - 1)];
+    return x1 === x0 ? a1 : a0 + ((a1 - a0) * (at - x0)) / (x1 - x0);
+  };
+  const luminance = (grey: number) => ((grey + 0.055) / 1.055) ** 2.4;
+  /** White text at `opacity` on a white photo under the shade. */
+  const contrast = (aboveBottom: number, opacity: number) => {
+    const ground = 1 - alphaAt(aboveBottom);
+    const text = opacity + (1 - opacity) * ground;
+    return (luminance(text) + 0.05) / (luminance(ground) + 0.05);
+  };
+
+  it("keeps the name and status readable on a white photo", () => {
+    // The tops of the letters, where the shade is weakest: large bold name, 16 pt status.
+    expect(contrast(56, 1)).toBeGreaterThanOrEqual(3);
+    expect(contrast(28, 0.85)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("lets the photo through and never jumps", () => {
+    expect(Math.max(...stops.map(([, alpha]) => alpha))).toBeLessThanOrEqual(0.7);
+    for (let above = 1; above < height; above++) {
+      expect(Math.abs(alphaAt(above) - alphaAt(above - 1))).toBeLessThan(0.012);
+    }
   });
 });

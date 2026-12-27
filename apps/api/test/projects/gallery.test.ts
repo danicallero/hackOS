@@ -295,8 +295,8 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     const judge = await createUser();
     const { rows } = await pool.query(
       `WITH company AS (INSERT INTO enterprises(name) VALUES('Acme') RETURNING id),
-            seat AS (INSERT INTO sponsors(enterprise_id,user_id) SELECT id,$1 FROM company RETURNING id),
-            challenge AS (INSERT INTO challenges(title,author) SELECT 'Best hack',id FROM seat RETURNING id)
+            seat AS (INSERT INTO sponsors(enterprise_id,user_id) SELECT id,$1 FROM company RETURNING enterprise_id),
+            challenge AS (INSERT INTO challenges(title,enterprise_id) SELECT 'Best hack',enterprise_id FROM seat RETURNING id)
        INSERT INTO project_challenges(repo_id,challenge_id) SELECT $2,id FROM challenge RETURNING challenge_id`,
       [judge, id],
     );

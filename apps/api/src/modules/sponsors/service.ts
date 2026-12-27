@@ -57,9 +57,8 @@ export const ENTERPRISE_HAS_REAL = `(
     WHERE marker_sponsor.enterprise_id = e.id AND marker_user.is_test_account = false
   )
   OR EXISTS (
-    SELECT 1 FROM sponsors marker_author
-    JOIN challenges marker_challenge ON marker_challenge.author = marker_author.id
-    WHERE marker_author.enterprise_id = e.id AND marker_challenge.is_test_account = false
+    SELECT 1 FROM challenges marker_challenge
+    WHERE marker_challenge.enterprise_id = e.id AND marker_challenge.is_test_account = false
   )
 )`;
 
@@ -180,8 +179,7 @@ export async function getEnterpriseProfile(
     pool.query(
       `SELECT c.id, c.title, c.description
          FROM challenges c
-         JOIN sponsors sp ON sp.id = c.author
-        WHERE sp.enterprise_id = $1
+        WHERE c.enterprise_id = $1
           AND ($2::boolean OR (c.visibility = 'visible' AND c.is_test_account = false))
         ORDER BY c.title, c.id`,
       [enterpriseId, seesHiddenChallenges],
@@ -571,18 +569,11 @@ export async function removeEnterpriseMember(
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
-    // H43: a row that authors challenges stays as the enterprise's unlinked anchor.
-    const { rowCount: anchored } = await client.query(
-      `UPDATE sponsors SET user_id = NULL
-        WHERE enterprise_id = $1 AND user_id = $2
-          AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
-      [enterpriseId, userId],
-    );
     const { rowCount: deleted } = await client.query(
       `DELETE FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
       [enterpriseId, userId],
     );
-    if (!anchored && !deleted) {
+    if (!deleted) {
       throw new NotFoundError("User is not affiliated with this company", {
         enterpriseId,
         userId,

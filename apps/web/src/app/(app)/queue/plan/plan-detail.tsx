@@ -1,5 +1,6 @@
 "use client";
 
+import type { DayInput } from "@hackos/shared/judging-day";
 import { turnsOfRooms } from "@hackos/shared/judging-plan";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -49,21 +50,17 @@ function RoomLine({
   room,
   turns,
   from,
-  time,
   editing,
 }: {
   room: PlanRoomView;
   /** Undefined when it takes no more teams. */
-  turns: { teams: number; doneIn: number } | undefined;
+  turns: { teams: number } | undefined;
   /** The queue it has in the event, when the plan moves it. */
   from: string | null;
-  time: (minutes: number) => string;
   editing: PlanEditing;
 }) {
   const { t } = useLocale();
-  const facts = turns
-    ? `${t("judgingPlanTeams", { count: turns.teams })}, ${t("judgingPlanUntil", { time: time(turns.doneIn) })}`
-    : t("judgingPlanRoomStopped");
+  const facts = turns ? t("judgingPlanTeams", { count: turns.teams }) : t("judgingPlanRoomStopped");
   return (
     <li className="flex items-center gap-3 border-b py-2">
       <div className="min-w-0 flex-1 space-y-1">
@@ -154,6 +151,7 @@ function BringRoom({
 export function QueueDetail({
   queue,
   view,
+  days,
   teamsFixed,
   time,
   places,
@@ -161,6 +159,8 @@ export function QueueDetail({
 }: {
   queue: PlanQueueView;
   view: PlanView;
+  /** What the end of each queue is worked out from. */
+  days: DayInput;
   /** The judging has started: the teams left are the ones there are. */
   teamsFixed: boolean;
   time: (minutes: number) => string;
@@ -207,6 +207,7 @@ export function QueueDetail({
         <PlanCompare
           queue={queue}
           view={view}
+          days={days}
           time={time}
           onChoose={(count) => editing.setRooms(queue, count)}
         />
@@ -221,7 +222,6 @@ export function QueueDetail({
                   room={room}
                   turns={turns[input.rooms.findIndex((own) => own.id === room.id)]}
                   from={room.movedFrom === undefined ? null : nameOf(room.movedFrom)}
-                  time={time}
                   editing={editing}
                 />
               ))}
