@@ -693,7 +693,9 @@ describe("progressive load (#935)", () => {
     jest.mocked(apiFetch).mockImplementation(() => new Promise(() => {}));
     await renderMobile(<PersonProfileScreen source="helpDesk" />);
     expect(screen.getByText("Ana Souto")).toBeTruthy();
-    expect(screen.getByText("Mentor")).toBeTruthy();
+    const role = screen.getByTestId("person-profile-role");
+    expect(within(role).getByText("Mentor")).toBeTruthy();
+    expect(StyleSheet.flatten(role.props.style)).toMatchObject({ position: "absolute", right: 16 });
   });
 
   it("opens a requester's profile from the request's seed (H64)", async () => {

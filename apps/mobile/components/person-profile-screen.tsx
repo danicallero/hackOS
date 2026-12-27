@@ -2,6 +2,7 @@ import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } fr
 import Stack from "expo-router/stack";
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero";
@@ -26,6 +27,7 @@ import { ProfileCard } from "@/components/profile-card";
 import { BareAction, QuietAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { RolePill, rolePillWidth } from "@/components/role-pill";
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import {
@@ -54,15 +56,17 @@ import {
   seedPeople,
 } from "@/lib/profile-seed";
 import { reportContent } from "@/lib/reports";
+import { iconForRole } from "@/lib/role-filters";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { accountAvatarDrop } from "@/lib/wallet-reveal";
+import { ACCOUNT_WALLET_BUTTON_INSET, accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 const BACK_ROOM = 16 + 44 + 8;
 const EDGE_SWIPE_WIDTH = 32;
@@ -313,6 +317,8 @@ function PersonProfile({
     helper?.visibleRoleName ??
     person?.roleName ??
     (person || source !== "helpDesk" ? null : seed?.roleName);
+  const roleRoom = window.width - side.left - side.right - BACK_ROOM - ACCOUNT_WALLET_BUTTON_INSET;
+  const roleWidth = roleName ? Math.min(rolePillWidth(roleName, window.fontScale), roleRoom) : 0;
   // H55: the profile page as Account's: the pull that opens the photo is also its refresh.
   const page = useProfilePage({
     avatarSize,
@@ -320,12 +326,17 @@ function PersonProfile({
     drop: accountAvatarDrop({
       contentWidth: window.width - side.left - side.right,
       avatarSize,
-      buttonWidth: 44,
+      buttonWidth: Math.max(MIN_TARGET, roleWidth),
     }),
     barCentreY: barTop + 22,
     hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
+  // H8: it leaves with the header, so the docked name keeps the whole bar, and gives way to the photo.
+  const roleMotion = useAnimatedStyle(() => ({
+    opacity: 1 - page.expand.value,
+    transform: [{ translateY: -Math.max(0, page.offset.value) }],
+  }));
   // H44/H48
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
   const nameColor = useImageHeroForeground(shown?.photoUrl, dark, noPhotoTint);
@@ -364,14 +375,6 @@ function PersonProfile({
         )
       ) : (
         <>
-          {roleName ? (
-            <Text
-              selectable
-              style={{ ...type.subhead, color: colors.washSecondaryLabel, textAlign: "center" }}
-            >
-              {roleName}
-            </Text>
-          ) : null}
           <ProfileCard
             placeholder={
               person ? undefined : state.status === "error" ? (
@@ -640,6 +643,24 @@ function PersonProfile({
             </ScrollView>
           )}
         </GlassBackdropContent>
+        {shown && roleName ? (
+          <Animated.View
+            testID="person-profile-role"
+            pointerEvents="none"
+            style={[
+              {
+                maxWidth: roleRoom,
+                position: "absolute",
+                right: side.right + ACCOUNT_WALLET_BUTTON_INSET,
+                top: barTop,
+                zIndex: zIndex.control,
+              },
+              roleMotion,
+            ]}
+          >
+            <RolePill icon={iconForRole(roleName)} label={roleName} />
+          </Animated.View>
+        ) : null}
       </View>
     </GlassBackdrop>
   );

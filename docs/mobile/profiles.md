@@ -187,8 +187,9 @@ stay in memory only (#934). Without an image the hero is `heroTint`'s wash
 (blue for people, projects and challenges, gray for an uncollected company).
 Every hero is 620pt tall and starts 300pt above the content to cover the
 pull-down bounce; `heroTint` holds full strength over that first 45% so the
-tint is strongest at the screen's top edge, then fades. On iOS a profile's role
-badge is drawn over the screen, not in the native bar: a bar item makes the
+tint is strongest at the screen's top edge, then fades. A person's role (H8)
+is a glass `RolePill` at the top right, level with Back; it leaves with the header and fades under
+the open photo. It is drawn over the screen, not in the native bar: a bar item makes the
 whole bar take touches and the floating back circle stopped responding. On Android the
 challenge page (`components/challenge-detail.tsx`) hides the native bar and
 draws the company page's `FloatingBackButton`, padding its content below the
