@@ -22,7 +22,8 @@
       "secondary_email_verification_requested": "{actor} asked to verify another email address",
       "secondary_email_verified": "{actor} verified another email address",
       "promotional_mail.allowed": "{actor} allowed promotional email for {person}",
-      "promotional_mail.stopped": "{actor} stopped promotional email for {person}"
+      "promotional_mail.stopped": "{actor} stopped promotional email for {person}",
+      "promotional_mail.address_failed": "Promotional email for {person} stopped because the address does not work"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",

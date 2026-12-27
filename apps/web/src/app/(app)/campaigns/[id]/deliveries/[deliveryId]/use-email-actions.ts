@@ -1,6 +1,6 @@
 "use client";
 
-import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import type { CampaignDeliveryDetail, CampaignScheduledSend } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -8,18 +8,19 @@ import { flushSync } from "react-dom";
 import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { audienceFits } from "@/lib/campaign-audience";
+import { audienceFits, audienceWithout, peopleRefusedIn } from "@/lib/campaign-audience";
 import {
   deliveriesApi,
   type EmailDraftContent,
   emailChanges,
   storeDelivery,
 } from "@/lib/campaign-deliveries";
+import { sendsApi } from "@/lib/campaign-sends";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EmailDraft } from "./use-email-draft";
 
-type Action = "save" | "approve" | "withdraw" | "copy";
+type Action = "save" | "approve" | "withdraw" | "unschedule" | "copy";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
 export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
@@ -28,18 +29,23 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,
   ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
   ERROR_REASONS.CAMPAIGN_DELIVERY_SENT,
+  ERROR_REASONS.CAMPAIGN_DELIVERY_SCHEDULED,
+  ERROR_REASONS.CAMPAIGN_SEND_NOT_SCHEDULED,
+  ERROR_REASONS.CAMPAIGN_SCHEDULED_SEND_NOT_FOUND,
 ];
 
 /** The audience can stop being usable after it was saved, and the API then refuses the whole copy. */
 const AUDIENCE_REFUSED: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
   ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN,
 ];
 
 const FAILED: Record<Action, MessageKey> = {
   save: "couldNotSaveCampaignEmail",
   approve: "couldNotApproveCampaignEmail",
   withdraw: "couldNotWithdrawCampaignEmail",
+  unschedule: "couldNotUnscheduleCampaignSend",
   copy: "couldNotCreateCampaignEmail",
 };
 
@@ -120,6 +126,12 @@ export function useEmailActions(
       done(withdrawn, "campaignEmailWasWithdrawn", "campaignEmailWithdraw");
     });
 
+  const unschedule = (waiting: CampaignScheduledSend) =>
+    run("unschedule", async () => {
+      const scheduledSend = await sendsApi.unschedule(delivery, waiting);
+      done({ ...delivery, scheduledSend }, "campaignWasUnscheduled", "campaignUnschedule");
+    });
+
   /** The way out of a canceled email: another one with what is on screen. */
   const copyToNew = () =>
     run("copy", async () => {
@@ -139,17 +151,23 @@ export function useEmailActions(
           ? deliveriesApi.save(target, target.revision, changes)
           : target;
       };
+      const wanted = audienceFits(content.audience) ? content.audience : null;
       let created: CampaignDeliveryDetail;
       try {
-        created = await fill(audienceFits(content.audience) ? content.audience : null);
+        created = await fill(wanted);
         done(created, "campaignEmailCreated", "campaignEmailCopy");
       } catch (error) {
-        if (!AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
-        created = await fill(null);
+        if (!wanted || !AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
+        const gone = peopleRefusedIn(error);
+        const left = gone.length > 0 ? audienceWithout(wanted, gone) : null;
+        created = await fill(left);
         storeDelivery(created);
-        toast.warning(t("campaignEmailCreatedWithoutAudience"), {
-          compactTitle: t("campaignEmailCopy"),
-        });
+        toast.warning(
+          left
+            ? t("campaignEmailCreatedWithoutPeople", { count: gone.length })
+            : t("campaignEmailCreatedWithoutAudience"),
+          { compactTitle: t("campaignEmailCopy") },
+        );
       }
       if (!mounted.current) return;
       // The text is in the copy: leaving must not ask about unsaved changes.
@@ -186,6 +204,7 @@ export function useEmailActions(
     save,
     approve,
     withdraw,
+    unschedule,
     copyToNew,
     rename,
   };

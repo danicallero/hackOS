@@ -133,6 +133,17 @@ const envSchema = z.object({
   MAIL_REPLY_TO: z.string().optional(),
   /** SES routes bounce/complaint events by this; other relays ignore it. */
   MAIL_SES_CONFIGURATION_SET: z.string().optional(),
+  /**
+   * SNS topic where SES reports deliveries, bounces and complaints (H52, #1420). Unset, hackOS
+   * takes no reports and says that it has no evidence.
+   */
+  MAIL_SES_EVENTS_TOPIC_ARN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^arn:aws:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]+$/)
+      .optional(),
+  ),
   SMTP_HOST: z.string().default("localhost"),
   /** TLS server name when the relay is reached through a private IP. */
   SMTP_TLS_SERVERNAME: z.string().optional(),

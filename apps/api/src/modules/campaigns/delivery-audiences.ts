@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import type { AuthorizationContext } from "../../lib/capabilities.js";
 import { assertCanUseAudience, assertGroupsAvailable, readScope } from "./audience.js";
+import { assertCanAddPeople, assertPeopleAvailable } from "./audience-people.js";
 import { deliveryNotEmail } from "./delivery-errors.js";
 
 export async function readAudience(
@@ -31,12 +32,15 @@ export function audienceChanges(
 export async function saveAudience(
   client: PoolClient,
   auth: AuthorizationContext,
-  { id, campaignId }: CampaignDelivery,
+  { id, campaignId, audience: saved = null }: CampaignDeliveryDetail,
   audience: CampaignAudience | null,
 ): Promise<void> {
   if (audience) {
     await assertCanUseAudience(auth, audience);
-    await assertGroupsAvailable(client, await readScope(client, campaignId), audience);
+    await assertCanAddPeople(auth, saved, audience);
+    const scope = await readScope(client, campaignId);
+    await assertGroupsAvailable(client, scope, audience);
+    await assertPeopleAvailable(client, scope, audience);
   }
   await client.query("DELETE FROM campaign_delivery_audiences WHERE delivery_id = $1", [id]);
   if (!audience) return;

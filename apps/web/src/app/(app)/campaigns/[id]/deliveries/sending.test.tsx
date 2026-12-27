@@ -1,14 +1,25 @@
-import type { CampaignAudienceCount } from "@hackos/shared/campaign-audience";
-import type { CampaignRecipientPage, CampaignSend } from "@hackos/shared/campaigns";
+import type {
+  CampaignAudienceCount,
+  CampaignAudiencePerson,
+} from "@hackos/shared/campaign-audience";
+import type {
+  CampaignDeliveryDetail,
+  CampaignRecipientPage,
+  CampaignScheduledSend,
+  CampaignSend,
+} from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getByRole, queryByRole } from "@testing-library/dom";
+import { fireEvent, getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
+import { formatEventDate, toDatetimeLocal } from "@/lib/datetime";
+import { getEventTimeZone } from "@/lib/event-time";
 import { toast } from "@/lib/toast";
 import { setupEditorPage } from "../editor-test-kit";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { PROGRESS_EVERY_MS } from "./[deliveryId]/send-progress";
+import { SCHEDULE_LOOK_MS } from "./[deliveryId]/use-schedule-watch";
 import { approved, audience, campaign, delivery, refusal, text } from "./delivery-test-data";
 
 const view = vi.hoisted(() => ({ caps: new Set<string>(), router: { push: vi.fn() } }));
@@ -36,6 +47,7 @@ const nobodyLeftOut = {
   review_account: 0,
   account_closed: 0,
   no_verified_address: 0,
+  address_bounced: 0,
   no_consent: 0,
   duplicate_address: 0,
 };
@@ -47,6 +59,7 @@ const counted = (changes: Partial<CampaignAudienceCount> = {}): CampaignAudience
     review_account: range(0),
     account_closed: range(0),
     no_verified_address: range(0),
+    address_bounced: range(0),
     no_consent: range(35),
     duplicate_address: range(0),
   },
@@ -73,8 +86,12 @@ const sendOf = (changes: Partial<CampaignSend> = {}): CampaignSend => ({
   unconfirmed: 0,
   failed: 0,
   leftOut: { no_consent: 9 },
+  results: null,
   ...changes,
 });
+
+const iria = { id: 31, name: "Iria", surname: "Castro", email: "iria@example.com" };
+const brais = { id: 32, name: "Brais", surname: null, email: "brais@example.com" };
 
 const stored = {
   campaign: campaign(),
@@ -82,6 +99,7 @@ const stored = {
   count: counted(),
   recipients: recipients(121) as CampaignRecipientPage | ApiError,
   send: sendOf(),
+  people: [iria] as CampaignAudiencePerson[] | ApiError,
 };
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
@@ -94,6 +112,10 @@ function answer(path: string): unknown {
   if (path.endsWith("/deliveries/5")) return stored.delivery;
   if (path.endsWith("/audience/options")) {
     return { applications: [{ id: 2, name: "Hackers" }], roles: [{ id: 3, name: "Volunteer" }] };
+  }
+  if (path.endsWith("/audience/people")) {
+    if (stored.people instanceof ApiError) throw stored.people;
+    return { items: stored.people };
   }
   if (path.endsWith("/recipients")) {
     if (stored.recipients instanceof ApiError) throw stored.recipients;
@@ -122,6 +144,7 @@ beforeEach(() => {
     count: counted(),
     recipients: recipients(121),
     send: sendOf(),
+    people: [iria],
   });
   get.mockImplementation((async (path: string) => answer(path)) as typeof api.get);
   answerPost = () => stored.delivery;
@@ -199,6 +222,89 @@ describe("who an email is for (#1420)", () => {
     shows("campaignAudienceGone");
     await press("removeItemLabel campaignAudience_role");
     hides("campaignDeliveryProblem_audience_unavailable");
+  });
+
+  const byHand = (...userIds: number[]) => ({
+    audience: { ...audience, include: [{ type: "people" as const, userIds }] },
+  });
+  const names = () => get.mock.calls.filter(([path]) => path.endsWith("/audience/people"));
+
+  it("can be people chosen one by one, who are not counted", async () => {
+    stored.delivery = delivery(undefined, { audience: null });
+    await open();
+    await press("campaignAudienceAddInclude");
+    await choose("menuitem", "campaignAudience_people");
+    await choose("combobox", "campaignAudience_people");
+    shows("typeToSearchUsers");
+    await act(async () => person.user.keyboard("iria"));
+    await vi.waitFor(() => shows("Iria Castro, iria@example.com"));
+    expect(names().map(([, options]) => options?.query)).toEqual([{ q: "iria" }]);
+    await choose("option", "Iria Castro, iria@example.com");
+    shows("iria@example.com");
+    expect(posts("/audience/count")).toHaveLength(0);
+    patch.mockResolvedValue(delivery(undefined, { ...byHand(31), revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, ...byHand(31) });
+    expect(names()).toHaveLength(1);
+  });
+
+  it("names who was chosen, says who is gone and lets each one be removed", async () => {
+    stored.people = [iria, brais];
+    stored.delivery = delivery(undefined, byHand(31, 32, 33));
+    await open();
+    expect(names()[0]?.[1]?.query).toEqual({ ids: "31,32,33" });
+    shows("Iria Castro");
+    await press("removeItemLabel campaignAudienceGone");
+    await press("removeItemLabel Iria Castro");
+    patch.mockResolvedValue(delivery(undefined, { ...byHand(32), revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, ...byHand(32) });
+  });
+
+  it("says that the people chosen by hand are apart from the number", async () => {
+    stored.delivery = delivery(undefined, {
+      audience: { ...audience, exclude: [{ type: "people", userIds: [31] }] },
+    });
+    await open();
+    shows("campaignAudienceReachUncounted campaignAudiencePeopleApart 1");
+  });
+
+  it("only tells how many they are to someone who cannot send", async () => {
+    can(CAMPAIGNS_READ, CAMPAIGNS_WRITE);
+    stored.delivery = delivery(undefined, byHand(31, 32));
+    await open();
+    shows("campaignAudiencePeople 2");
+    expect(names()).toHaveLength(0);
+    await press("removeItemLabel campaignAudience_people");
+    await press("campaignAudienceAddInclude");
+    expect(queryByRole(document.body, "menuitem", { name: "campaignAudience_people" })).toBeNull();
+  });
+
+  it("names them in an approved email", async () => {
+    stored.delivery = approved(undefined, byHand(31));
+    await open();
+    shows("Iria Castro");
+  });
+
+  it("says when their names cannot be read, and reads them again", async () => {
+    stored.people = new ApiError(500, "internal", "raw");
+    stored.delivery = approved(undefined, byHand(31));
+    await open();
+    hides("Iria Castro");
+    stored.people = [iria];
+    await press("retry");
+    shows("Iria Castro");
+  });
+
+  it("does not say that people are gone when their names cannot be read", async () => {
+    stored.people = new ApiError(500, "internal", "raw");
+    stored.delivery = delivery(undefined, byHand(31));
+    await open();
+    shows("campaignAudienceNotLoaded");
+    hides("campaignAudienceGone");
+    stored.people = [iria];
+    await press("retry");
+    shows("Iria Castro");
   });
 
   it("is only read once the email is approved", async () => {
@@ -363,8 +469,11 @@ describe("sending an email (#1420)", () => {
 });
 
 describe("a send under way (#1420)", () => {
-  const underWay = () =>
-    approved(undefined, { send: { status: "sending", startedAt: "2026-12-01T10:00:00.000Z" } });
+  const underWay = (changes: Partial<CampaignDeliveryDetail> = {}) =>
+    approved(undefined, {
+      send: { status: "sending", startedAt: "2026-12-01T10:00:00.000Z" },
+      ...changes,
+    });
   const row = (label: string) =>
     [...document.querySelectorAll("dt")].find((term) => term.textContent === label)
       ?.nextElementSibling?.textContent;
@@ -410,9 +519,40 @@ describe("a send under way (#1420)", () => {
     expect(row("campaignSendAccepted")).toBe("121");
   });
 
+  it("leaves only the closed accounts out of the copy, and says how many", async () => {
+    const people = (...userIds: number[]) => ({
+      audience: { ...audience, include: [{ type: "people" as const, userIds }] },
+    });
+    stored.delivery = underWay(people(31, 32));
+    await open();
+    answerPost = () => delivery({}, { id: 9, revision: 1, audience: null });
+    patch
+      .mockRejectedValueOnce(refusal("campaign_audience_group_unavailable", 400, { userIds: [32] }))
+      .mockResolvedValue(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    expect(lastChanges()).toMatchObject(people(31));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning).mock.calls[0]?.[0]).toBe("campaignEmailCreatedWithoutPeople 1");
+  });
+
+  it("creates the copy without recipients when all of them were closed accounts", async () => {
+    stored.delivery = underWay({
+      audience: { ...audience, include: [{ type: "people", userIds: [31] }] },
+    });
+    await open();
+    answerPost = () => delivery({}, { id: 9, revision: 1, audience: null });
+    patch
+      .mockRejectedValueOnce(refusal("campaign_audience_group_unavailable", 400, { userIds: [31] }))
+      .mockResolvedValue(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    expect(lastChanges()).not.toHaveProperty("audience");
+    expect(vi.mocked(toast.warning).mock.calls[0]?.[0]).toBe("campaignEmailCreatedWithoutAudience");
+  });
+
   it.each([
     "campaign_audience_group_unavailable",
     "campaign_audience_application_forbidden",
+    "campaign_audience_people_forbidden",
   ])("keeps the text in the copy when its audience is refused: %s", async (reason) => {
     stored.delivery = underWay();
     await open();
@@ -443,5 +583,189 @@ describe("a send under way (#1420)", () => {
     shows("campaignSendSending");
     hides("campaignSendAccepted");
     expect(get.mock.calls.some(([path]) => path.endsWith("/send"))).toBe(false);
+  });
+
+  it("says what the mail service reported", async () => {
+    stored.delivery = underWay();
+    stored.send = sendOf({
+      status: "finished",
+      waiting: 0,
+      accepted: 121,
+      results: {
+        delivered: 118,
+        bouncedTemporary: 0,
+        bouncedPermanent: 2,
+        rejected: 0,
+        complained: 0,
+        unreported: 1,
+      },
+    });
+    await open();
+    expect(row("campaignResultDelivered")).toBe("118");
+    expect(row("campaignResultBouncedPermanent")).toBe("2");
+    expect(row("campaignResultComplained")).toBeUndefined();
+  });
+
+  it("does not read silence from the mail service as zero", async () => {
+    stored.delivery = underWay();
+    stored.send = sendOf({ status: "finished", waiting: 0 });
+    await open();
+    shows("campaignResultsNone");
+  });
+});
+
+describe("a scheduled email (#1420)", () => {
+  const MINUTE_MS = 60_000;
+  const timeZone = getEventTimeZone();
+  const inMinutes = (minutes: number) =>
+    new Date(Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS + minutes * MINUTE_MS).toISOString();
+  const scheduled = (changes: Partial<CampaignScheduledSend> = {}): CampaignScheduledSend => ({
+    id: 11,
+    revision: 4,
+    status: "scheduled",
+    schedule: { at: inMinutes(60), timeZone },
+    error: null,
+    author: { name: "Noa", surname: "Lago" },
+    createdAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: null,
+    ...changes,
+  });
+  const goesOut = (at: string) => `campaignGoesOut ${formatEventDate(at, "en", "dateTime")}`;
+  const writeTime = (at: string) => writeClock(...splitClock(toDatetimeLocal(at)));
+  const splitClock = (local: string): [string, string] => {
+    const [day = "", time = ""] = local.split("T");
+    return [day, time];
+  };
+  const writeClock = async (day: string, time: string) => {
+    const panel = getByRole(document.body, "dialog");
+    const [dayBox, timeBox] = panel.querySelectorAll<HTMLInputElement>("input[type=text]");
+    for (const [box, written] of [
+      [dayBox, day],
+      [timeBox, time],
+    ] as const) {
+      if (!box) throw new Error("The dialog has no date and time");
+      await act(async () => {
+        fireEvent.change(box, { target: { value: written } });
+        fireEvent.focusOut(box);
+      });
+    }
+  };
+  const waiting = () => approved(undefined, { scheduledSend: scheduled() });
+
+  it("goes out at the chosen time, to the number that was seen", async () => {
+    await open();
+    await press("campaignSchedule");
+    expect((button("campaignScheduleTo 121") as HTMLButtonElement).disabled).toBe(true);
+    const at = inMinutes(90);
+    await writeTime(at);
+    const answered = scheduled({ schedule: { at, timeZone } });
+    answerPost = () => answered;
+    await press("campaignScheduleTo 121");
+    expect(posts("/scheduled-sends").map(([, body]) => body)).toEqual([
+      { revision: 4, recipients: 121, schedule: { at, timeZone } },
+    ]);
+    expect(posts("/send")).toHaveLength(0);
+    shows(goesOut(at));
+    noButton("campaignSendReview");
+    noButton("campaignEmailCancel");
+    noButton("edit");
+  });
+
+  it.each([
+    [-5, "apiError_campaign_schedule_past"],
+    [91 * 24 * 60, "apiError_campaign_schedule_too_far 90"],
+  ])("cannot go out %i minutes from now", async (minutes, problem) => {
+    await open();
+    await press("campaignSchedule");
+    await writeTime(inMinutes(minutes));
+    shows(problem);
+    expect((button("campaignScheduleTo 121") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("changes its time without another approval", async () => {
+    stored.delivery = waiting();
+    await open();
+    await press("campaignReschedule");
+    const at = inMinutes(120);
+    await writeTime(at);
+    answerPost = () => scheduled({ id: 12, schedule: { at, timeZone } });
+    await press("campaignScheduleTo 121");
+    expect(posts("/scheduled-sends/11/reschedule").map(([, body]) => body)).toEqual([
+      { recipients: 121, schedule: { at, timeZone } },
+    ]);
+    shows(goesOut(at));
+  });
+
+  it("never takes the old time under one that cannot be read", async () => {
+    const delivery = waiting();
+    stored.delivery = delivery;
+    await open();
+    await press("campaignReschedule");
+    const [day] = splitClock(toDatetimeLocal(delivery.scheduledSend?.schedule.at ?? ""));
+    await writeClock(day, "25:00");
+    await press("campaignScheduleTo 121");
+    expect(posts("/reschedule")).toHaveLength(0);
+    button("campaignScheduleTo 121");
+  });
+
+  it("no longer says why it failed once it is approved again", async () => {
+    const failed = scheduled({
+      status: "failed",
+      error: "campaign_schedule_unauthorized",
+      finishedAt: "2026-11-30T10:00:00.000Z",
+    });
+    stored.delivery = approved(undefined, { scheduledSend: failed });
+    await open();
+    hides("apiError_campaign_schedule_unauthorized");
+    button("campaignSchedule");
+  });
+
+  it("can be sent or edited again once the schedule is canceled", async () => {
+    stored.delivery = waiting();
+    await open();
+    answerPost = () => scheduled({ status: "canceled" });
+    await press("campaignUnschedule");
+    expect(posts("/scheduled-sends/11/cancel")).toHaveLength(1);
+    button("campaignSendReview");
+  });
+
+  it("shows how it is when it went out before the schedule could be canceled", async () => {
+    stored.delivery = waiting();
+    await open();
+    answerPost = () => {
+      stored.delivery = approved(undefined, {
+        scheduledSend: scheduled({ status: "started" }),
+        send: { status: "sending", startedAt: "2026-12-01T10:00:00.000Z" },
+      });
+      throw refusal("campaign_send_not_scheduled");
+    };
+    await press("campaignUnschedule");
+    shows("campaignEmailWasSent");
+  });
+
+  it("is read again when its time comes, and says why it did not go out", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      stored.delivery = waiting();
+      await open();
+      const failed = scheduled({ status: "failed", error: "campaign_schedule_unauthorized" });
+      stored.delivery = approved(undefined, { scheduledSend: failed });
+      await act(async () => vi.advanceTimersByTimeAsync(60 * MINUTE_MS + SCHEDULE_LOOK_MS));
+      shows("apiError_campaign_schedule_unauthorized");
+      button("campaignSchedule");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("only tells when it goes out to someone who cannot send", async () => {
+    can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE);
+    const delivery = waiting();
+    stored.delivery = delivery;
+    await open();
+    shows(goesOut(delivery.scheduledSend?.schedule.at ?? ""));
+    noButton("campaignReschedule");
+    noButton("campaignUnschedule");
+    noButton("edit");
   });
 });

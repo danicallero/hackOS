@@ -10,11 +10,11 @@ import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { Property, PropertyList, TextProperty } from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
-import { StatusBadge } from "@/components/common/status-badge";
 import { approverName, DELIVERY_KIND, deliveryState } from "@/lib/campaign-delivery-copy";
 import { authorName } from "@/lib/campaign-pieces";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { CampaignStateBadge } from "../../../state-badge";
 
 export function DeliveryRecord({
   campaign,
@@ -31,7 +31,6 @@ export function DeliveryRecord({
   children: ReactNode;
 }) {
   const { t, language } = useLocale();
-  const { tone, label } = deliveryState(delivery);
   const { approval } = delivery;
   const date = (at: string) => formatEventDate(at, language, "dateTime");
   return (
@@ -40,7 +39,7 @@ export function DeliveryRecord({
         <PageHeader
           context={<BackLink href={`/campaigns/${campaign.id}`} label={campaign.name} />}
           title={delivery.name}
-          state={<StatusBadge tone={tone}>{t(label)}</StatusBadge>}
+          state={<CampaignStateBadge state={deliveryState(delivery)} />}
           secondaryActions={actions}
         />
       }

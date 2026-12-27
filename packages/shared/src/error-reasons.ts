@@ -255,7 +255,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
   /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
   CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
-  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  /** 403: people added by hand to an audience, by someone who cannot send (H51, #1420). */
+  CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN: "campaign_audience_people_forbidden",
+  /** 400: an audience names a form, role or person that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
   /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
   CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",

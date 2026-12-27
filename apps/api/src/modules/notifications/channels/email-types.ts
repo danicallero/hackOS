@@ -7,6 +7,8 @@ export interface MailMessage {
   text: string;
   /** Added to the ones every message has, which win. */
   headers?: Record<string, string>;
+  /** Comes back in what the mail service reports about this message (#1420). */
+  trackingKey?: string;
   attachments?: { filename: string; content: Buffer; cid: string; contentType: string }[];
 }
 
@@ -20,6 +22,8 @@ export interface MailConfig {
   authFromName?: string;
   replyTo?: string;
   sesConfigurationSet?: string;
+  /** SES tells hackOS what happens to each message. */
+  reportsResults?: boolean;
   smtpHost: string;
   smtpTlsServername?: string;
   smtpPort: number;

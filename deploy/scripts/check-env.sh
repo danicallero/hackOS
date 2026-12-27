@@ -148,6 +148,11 @@ require_value SMTP_HOST >/dev/null
 if [[ -n "$smtp_tls_servername" && ! "$smtp_tls_servername" =~ ^[A-Za-z0-9.-]+$ ]]; then
   die 'SMTP_TLS_SERVERNAME must be a hostname, without a scheme or path'
 fi
+ses_events_topic="$(value MAIL_SES_EVENTS_TOPIC_ARN)"
+if [[ -n "$ses_events_topic" ]]; then
+  [[ "$ses_events_topic" =~ ^arn:aws:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+$ ]] || die 'MAIL_SES_EVENTS_TOPIC_ARN must be the ARN of a standard SNS topic'
+  require_value MAIL_SES_CONFIGURATION_SET >/dev/null
+fi
 case "$smtp_secure" in
   true|false) ;;
   *) die 'SMTP_SECURE must be true or false' ;;
