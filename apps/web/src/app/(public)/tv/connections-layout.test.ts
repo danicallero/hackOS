@@ -596,6 +596,12 @@ describe("links of a sparse graph", () => {
     expect(linkAlpha(5, "overview", undefined, 8)).toBeGreaterThanOrEqual(0.8);
     expect(linkAlpha(5, "overview", 4, 8)).toBeGreaterThanOrEqual(0.8);
     expect(linkAlpha(5, "overview", 300, 24_000)).toBeLessThanOrEqual(0.01);
+    for (const total of [48, 150, 400]) {
+      const people = linkAlpha(5, "overview", undefined, total);
+      expect(people).toBeLessThan(0.8);
+      expect(people).toBeGreaterThan(0.2);
+      expect(linkAlpha(5, "overview", 20, total)).toBeLessThan(people * 0.75);
+    }
     expect(linkWidth(8, false, 1)).toBeGreaterThanOrEqual(5);
     expect(linkWidth(24_000, false, 1)).toBe(1);
   });

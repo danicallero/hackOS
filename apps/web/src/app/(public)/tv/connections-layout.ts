@@ -81,6 +81,10 @@ export function placeCompanyAngles(order: number[], preferred: number[]): number
   return out;
 }
 
+/**
+ * A few links must read one by one, while many add up to a solid mass. Company links fade faster
+ * than links between people, so the groups stand out.
+ */
 export function linkAlpha(
   personDegree: number,
   mode: "overview" | "focus" | "dim",
@@ -92,16 +96,15 @@ export function linkAlpha(
     // A sponsor has hundreds of spokes, so in the overview its ink is shared over its degree.
     if (mode === "dim") return 0.02;
     if (mode === "focus") return 0.6 / (1 + 0.05 * hub);
-    return Math.max(Math.min(0.03, 3 / Math.max(1, companyDegree)), sparseAlpha(totalEdges, 75));
+    return Math.max(
+      Math.min(0.03, 3 / Math.max(1, companyDegree)),
+      Math.min(0.95, 24 / Math.max(1, totalEdges)),
+    );
   }
   if (mode === "dim") return 0.06;
   if (mode === "focus") return 0.85 / (1 + 0.05 * hub);
-  return Math.max(0.2 / (1 + 0.05 * hub), sparseAlpha(totalEdges, 180));
+  return Math.max(0.2 / (1 + 0.05 * hub), Math.min(0.95, 5 / Math.sqrt(Math.max(1, totalEdges))));
 }
-
-/** Faint lines only add up to a shape when there are many of them; a few must read one by one. */
-const sparseAlpha = (totalEdges: number, readable: number) =>
-  Math.min(0.95, readable / Math.max(1, totalEdges));
 
 /** Screen pixels: the lines are drawn with `non-scaling-stroke`. */
 export function linkWidth(totalEdges: number, focused: boolean, unit: number): number {

@@ -113,7 +113,7 @@ only the people the view can name carry one; every other person has a null label
   people. Link opacity (`linkAlpha`) comes from the most connected person at either end:
   hub bundles are faint, the overview is quiet, the focused section is at full strength.
   Company links are fainter than links between people, so the groups read first: in the
-  overview `min(0.03, 3 / companyDegree)`, raised to `75 / links` (people: `180 / links`), both
+  overview `min(0.03, 3 / companyDegree)`, raised to `24 / links` (people: `5 / sqrt(links)`), both
   capped at 0.95; in focus 0.6 (only where both ends are lit), otherwise 0.02. Only the links
   the overview draws count, so hidden people never thin them out. Edges are `<line>`s that carry `stroke-opacity`, not CSS `opacity` (a group opacity
   per line forces an offscreen layer each: ~1300 translucent lines took the overview from
