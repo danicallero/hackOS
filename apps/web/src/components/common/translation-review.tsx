@@ -29,6 +29,7 @@ import {
   canTranslateTexts,
   type ReviewedText,
   type ReviewText,
+  recordReviewed,
   translationsApi,
 } from "@/lib/translations";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -41,7 +42,10 @@ const LANGUAGE_LABELS: Record<Language, MessageKey> = {
   en: "englishTag",
 };
 
-const withReviewed = (values: LocalizedValues, reviewed: ReviewedText[]): LocalizedValues => ({
+export const withReviewed = (
+  values: LocalizedValues,
+  reviewed: ReviewedText[],
+): LocalizedValues => ({
   ...values,
   ...Object.fromEntries(reviewed.map((item) => [item.target, item.text])),
 });
@@ -59,6 +63,7 @@ export function TranslationReview({
   kept,
   keepsWritten = false,
   saved = false,
+  onContinue,
   onApprove,
 }: {
   open: boolean;
@@ -77,6 +82,8 @@ export function TranslationReview({
   keepsWritten?: boolean;
   /** The record is already saved: what is left can wait. */
   saved?: boolean;
+  /** The form waits to be saved: goes on with it, with or without the translations. */
+  onContinue?: () => void;
   onApprove: (approved: ReviewedText[]) => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -193,7 +200,8 @@ export function TranslationReview({
         (current) =>
           new Set([...current, ...changes.map((change) => cellId(change.key, change.target))]),
       );
-      if (cells === ready || cells.length === pending.length) onOpenChange(false);
+      if (onContinue && cells === ready) onContinue();
+      else if (cells === ready || cells.length === pending.length) onOpenChange(false);
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotApproveTranslation")), t("toastTranslate"));
     } finally {
@@ -356,9 +364,17 @@ export function TranslationReview({
             type="button"
             variant="outline"
             disabled={busy !== null}
-            onClick={() => onOpenChange(false)}
+            onClick={() => (onContinue ? onContinue() : onOpenChange(false))}
           >
-            {t(isLeaving ? (saved ? "later" : "cancel") : "close")}
+            {t(
+              onContinue
+                ? "saveWithoutTranslating"
+                : isLeaving
+                  ? saved
+                    ? "later"
+                    : "cancel"
+                  : "close",
+            )}
           </Button>
           {ready.length > 0 && (
             <Button
@@ -367,14 +383,22 @@ export function TranslationReview({
               disabled={busy !== null || loading}
               onClick={() => void approve(ready, "all")}
             >
-              {saved ? t("saveTranslations") : t("approveAllTranslations", { count: ready.length })}
+              {onContinue
+                ? t("saveWithTranslations")
+                : saved
+                  ? t("saveTranslations")
+                  : t("approveAllTranslations", { count: ready.length })}
             </Button>
           )}
         </>
       }
     >
       <div className="@container space-y-(--space-within-section)">
-        {saved && <p className="text-muted-foreground text-sm">{t("savedMissingTranslations")}</p>}
+        {(saved || onContinue) && (
+          <p className="text-muted-foreground text-sm">
+            {t(saved ? "savedMissingTranslations" : "unsavedMissingTranslations")}
+          </p>
+        )}
         {error !== null && (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotTranslate"))}
@@ -434,14 +458,7 @@ export function useFormTranslation(
         kept={kept}
         keepsWritten={keepsWritten}
         onApprove={async (approved) => {
-          await translationsApi.reviewed(
-            approved.map(({ source, sourceText, target, text }) => ({
-              source,
-              sourceText,
-              target,
-              targetText: text,
-            })),
-          );
+          await recordReviewed(approved);
           apply.current(approved);
           edits?.clear(kept.approve(approved));
         }}

@@ -1,0 +1,59 @@
+import { parseArgs } from "node:util";
+
+const DEFAULT_TIMEOUT_SECONDS = 300;
+
+export const USAGE = `Usage: pnpm --filter @hackos/render render \\
+  --template sample --format story --locale es --output mp4 \\
+  --field title="HackUDC 2027" [--field subtitle="..."] \\
+  --out renders/story.mp4 [--timeout 300]`;
+
+export interface CliCommand {
+  request: {
+    template: string | undefined;
+    format: string | undefined;
+    locale: string | undefined;
+    output: string | undefined;
+    fields: Record<string, string>;
+  };
+  outPath: string;
+  timeoutMs: number;
+}
+
+/** The request is validated later against the shared contract, with its own messages. */
+export function parseCliArgs(argv: string[]): CliCommand {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      template: { type: "string" },
+      format: { type: "string" },
+      locale: { type: "string" },
+      output: { type: "string" },
+      field: { type: "string", multiple: true },
+      out: { type: "string" },
+      timeout: { type: "string" },
+    },
+    strict: true,
+  });
+  if (!values.out) throw new Error("--out is required");
+  const timeoutSeconds = Number(values.timeout ?? DEFAULT_TIMEOUT_SECONDS);
+  if (!Number.isInteger(timeoutSeconds) || timeoutSeconds <= 0) {
+    throw new Error("--timeout must be a whole number of seconds");
+  }
+  return {
+    request: {
+      template: values.template,
+      format: values.format,
+      locale: values.locale,
+      output: values.output,
+      fields: Object.fromEntries((values.field ?? []).map(splitField)),
+    },
+    outPath: values.out,
+    timeoutMs: timeoutSeconds * 1000,
+  };
+}
+
+function splitField(entry: string): [string, string] {
+  const separator = entry.indexOf("=");
+  if (separator <= 0) throw new Error(`--field takes name=value, got "${entry}"`);
+  return [entry.slice(0, separator), entry.slice(separator + 1)];
+}

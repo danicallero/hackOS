@@ -8,6 +8,7 @@ import { InfoHint } from "@/components/common/info-hint";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
@@ -599,6 +600,35 @@ function MenusBesideLabels() {
   );
 }
 
+function OfferedAfterSaving() {
+  const { t } = useLocale();
+  return (
+    <div inert className="w-full space-y-(--space-within-section)">
+      <p className="text-muted-foreground text-sm">{t("savedMissingTranslations")}</p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline">{t("later")}</Button>
+        <Button>{t("saveTranslations")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function BlockedByLanguage() {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div inert className="w-full space-y-2">
+      <MultilingualInput
+        label={t("titleLabel")}
+        errorId={`${id}-error`}
+        value={TITLE}
+        onChange={() => undefined}
+      />
+      <FieldError id={`${id}-error`}>{t("allLanguagesRequired")}</FieldError>
+    </div>
+  );
+}
+
 export const MULTILINGUAL_INPUT_DOC: ComponentDoc = {
   purpose: "dsDocMultilingualPurpose",
   usage: "dsDocMultilingualUsage",
@@ -641,6 +671,12 @@ export const MULTILINGUAL_INPUT_DOC: ComponentDoc = {
       why: "dsRuleMultilingualMenuWhy",
       do: { text: "dsRuleMultilingualMenuDo", demo: <TwoMultilingualFields /> },
       dont: { text: "dsRuleMultilingualMenuDont", demo: <MenusBesideLabels /> },
+    },
+    {
+      rule: "dsRuleMultilingualSaved",
+      why: "dsRuleMultilingualSavedWhy",
+      do: { text: "dsRuleMultilingualSavedDo", demo: <OfferedAfterSaving /> },
+      dont: { text: "dsRuleMultilingualSavedDont", demo: <BlockedByLanguage /> },
     },
   ],
   related: ["input", "textarea", "writing-language-menu", "markdown-field", "field-error"],
