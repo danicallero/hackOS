@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, type TextStyle, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";
@@ -292,7 +292,7 @@ export function HelpRequestScreen() {
                 key={fact.label}
                 label={fact.label}
                 value={fact.value}
-                valueStyle={fact.numeric ? NUMERIC_FACT : FACT}
+                valueStyle={factStyle(fact.numeric)}
               />
             ))}
           </DetailSection>
@@ -337,7 +337,7 @@ export function HelpRequestScreen() {
               {timeline.map((event) => (
                 <InfoRow
                   flush
-                  valueStyle={FACT}
+                  valueStyle={factStyle()}
                   key={event.label}
                   label={event.label}
                   value={shortMoment(event.at, language)}
@@ -413,8 +413,13 @@ export function HelpRequestScreen() {
   );
 }
 
-const FACT = { color: colors.label, fontWeight: "600" } as const;
-const NUMERIC_FACT = { ...FACT, fontVariant: ["tabular-nums"] as ["tabular-nums"] };
+function factStyle(numeric = false): TextStyle {
+  return {
+    color: colors.label,
+    fontWeight: "600",
+    fontVariant: numeric ? ["tabular-nums"] : undefined,
+  };
+}
 
 function RequestSkeleton() {
   return (

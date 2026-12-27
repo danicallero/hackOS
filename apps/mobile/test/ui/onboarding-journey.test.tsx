@@ -78,6 +78,9 @@ jest.mock("@/components/native-ui", () => {
         { accessibilityRole: "button", accessibilityLabel: label, disabled, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
+    FieldInput: (props: object) => ReactLib.createElement(Native.TextInput, props),
+    FieldRow: ({ children }: { children?: unknown }) =>
+      ReactLib.createElement(Native.View, null, children),
     FloatingGlassButton: () => null,
     Section: ({
       title,
