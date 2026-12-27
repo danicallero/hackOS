@@ -80,7 +80,7 @@ export function SendProgress({
         canStop &&
         isSending && (
           <Button type="button" variant="outline" onClick={() => setStopping(true)}>
-            <StopIcon aria-hidden="true" />
+            <StopIcon aria-hidden="true" weight="fill" />
             {t("campaignSendStop")}
           </Button>
         )
