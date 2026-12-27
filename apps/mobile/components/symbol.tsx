@@ -18,6 +18,14 @@ const UNREAD = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 
+const FILLED_WEIGHT = {
+  ios: "regular" as const,
+  android: {
+    name: "MaterialSymbolsFilled",
+    font: require("../assets/fonts/MaterialSymbolsFilled.ttf"),
+  },
+};
+
 export function SymbolView(props: SymbolViewProps) {
   const reading = props.accessibilityLabel
     ? { accessible: true, accessibilityLabel: props.accessibilityLabel }
@@ -28,10 +36,15 @@ export function SymbolView(props: SymbolViewProps) {
   const { accessibilityLabel: _, style, ...drawing } = props;
   const size = props.size ?? 24;
   const isBadge = props.name === "bell.badge" || props.name === "bell.badge.fill";
+  const filled = /\.fill(\.|$)/.test(props.name);
+  // The static Material Symbols fonts have no filled style, so `bell.fill` would draw `bell`.
+  // expo-symbols loads its font on mount only, hence the key.
   const symbol = (
     <ExpoSymbolView
+      key={filled ? "filled" : "outlined"}
       type="hierarchical"
       {...drawing}
+      {...(filled && { weight: FILLED_WEIGHT })}
       name={{ android: ANDROID_SYMBOL_NAMES[props.name], ios: props.name }}
     />
   );
