@@ -1686,6 +1686,7 @@
   "campaignFormat_x-landscape": "X post",
   "campaignFormat_screen": "Screen",
   "campaignFormat_screen-vertical": "Vertical screen",
+  "campaignFormat_link-preview": "Link preview",
   "campaignOutput_png": "Image (PNG)",
   "campaignOutput_mp4": "Video (MP4)",
   "campaignProblem_unknown": "The template no longer uses this. Remove it to generate files.",

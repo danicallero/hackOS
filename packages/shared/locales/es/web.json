@@ -1686,6 +1686,7 @@
   "campaignFormat_x-landscape": "Publicación de X",
   "campaignFormat_screen": "Pantalla",
   "campaignFormat_screen-vertical": "Pantalla vertical",
+  "campaignFormat_link-preview": "Vista previa de enlace",
   "campaignOutput_png": "Imagen (PNG)",
   "campaignOutput_mp4": "Vídeo (MP4)",
   "campaignProblem_unknown": "La plantilla ya no usa este dato. Quítalo para generar archivos.",

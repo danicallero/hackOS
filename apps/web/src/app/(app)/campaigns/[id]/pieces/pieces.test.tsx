@@ -570,9 +570,9 @@ describe("an upload that ends late (#1420)", () => {
     vi.mocked(apiUpload).mockImplementation(((
       _path: string,
       _body: FormData,
-      given: AbortSignal,
+      options: { signal: AbortSignal },
     ) => {
-      signal = given;
+      signal = options.signal;
       return new Promise((resolve) => (finish = resolve as typeof finish));
     }) as typeof apiUpload);
     stored.assets = listOf(image(21));
