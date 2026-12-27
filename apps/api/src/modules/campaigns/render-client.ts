@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { type IncomingMessage, request as overHttp } from "node:http";
+import { request as overHttps } from "node:https";
+import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import type {
   CampaignPiecePreview,
@@ -93,13 +96,44 @@ function misdeployed(message: string): RenderFailure {
   return unavailable(message, UNREACHABLE_WAIT_SECONDS);
 }
 
-function post(path: "/renders" | "/previews", job: CampaignRenderJob, signal: AbortSignal) {
-  return fetch(new URL(path, config.RENDER_WORKER_URL), {
-    method: "POST",
+const jobHeaders = () => ({
+  authorization: `Bearer ${config.RENDER_SECRET}`,
+  "content-type": "application/json",
+});
+
+/**
+ * `body` holds up to 60 MB of images, so it only leaves once the render worker says it is its turn.
+ * `fetch` cannot wait for that answer.
+ */
+async function askForPreview(body: Buffer, signal: AbortSignal): Promise<Response> {
+  const url = new URL("/previews", config.RENDER_WORKER_URL);
+  const request = url.protocol === "https:" ? overHttps : overHttp;
+  const answer = await new Promise<IncomingMessage>((resolve, reject) => {
+    const asked = request(url, {
+      method: "POST",
+      headers: { ...jobHeaders(), "content-length": body.length, expect: "100-continue" },
+      signal,
+    });
+    asked.once("continue", () => asked.end(body));
+    asked.once("response", resolve);
+    asked.on("error", (cause) => reject(new Error("The request was cut", { cause })));
+  });
+  const { statusCode, headers } = answer;
+  const page = await text(answer);
+  answer.destroy();
+  return new Response(page || null, {
+    status: statusCode,
     headers: {
-      authorization: `Bearer ${config.RENDER_SECRET}`,
-      "content-type": "application/json",
+      "content-type": headers["content-type"] ?? "",
+      "retry-after": headers["retry-after"] ?? "",
     },
+  });
+}
+
+function askForRender(job: CampaignRenderJob, signal: AbortSignal) {
+  return fetch(new URL("/renders", config.RENDER_WORKER_URL), {
+    method: "POST",
+    headers: jobHeaders(),
     body: JSON.stringify(job),
     redirect: "error",
     signal,
@@ -121,8 +155,9 @@ export async function previewRemotely(
   const cut = (error: unknown) => {
     throw connectionFailure(error);
   };
+  const body = Buffer.from(JSON.stringify(job));
   for (;;) {
-    const response = await post("/previews", job, signal).catch(cut);
+    const response = await askForPreview(body, signal).catch(cut);
     if (isWebPage(response)) throw misdeployed("A web page answers at RENDER_WORKER_URL");
     if (response.status === 200) return (await response.json().catch(cut)) as CampaignPiecePreview;
     const refusal = await refusalOf(response);
@@ -142,7 +177,7 @@ export async function renderRemotely<T>(
   const hangUp = new AbortController();
   try {
     const response = await within(ACCEPT_TIMEOUT_MS, hangUp, () =>
-      post("/renders", job, AbortSignal.any([signal, hangUp.signal])),
+      askForRender(job, AbortSignal.any([signal, hangUp.signal])),
     ).catch((error: unknown) => {
       throw connectionFailure(error);
     });

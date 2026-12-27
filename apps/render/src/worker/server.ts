@@ -142,7 +142,7 @@ export async function startRenderWorker({
   ): Promise<void> {
     const dir = await mkdtemp(join(workDir, "preview-"));
     try {
-      const job = await storeJob(await readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES), dir);
+      const job = await storeJob(await readJob(request, response), dir);
       signal.throwIfAborted();
       const piece = await composePiece(job.request, { brand, brandRoots, images: job.images });
       signal.throwIfAborted();
@@ -159,7 +159,7 @@ export async function startRenderWorker({
   ): Promise<void> {
     const dir = await mkdtemp(join(workDir, "render-"));
     try {
-      const job = await storeJob(await readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES), dir);
+      const job = await storeJob(await readJob(request, response), dir);
       const outPath = join(dir, `piece.${job.request.output}`);
       const prepared = await prepareRender(job.request, { ...render, images: job.images, outPath });
       await play(prepared, new RenderReply(response, heartbeatMs), signal);
@@ -201,13 +201,16 @@ export async function startRenderWorker({
     report("rendered");
   }
 
-  const server = createServer({ requestTimeout: UPLOAD_LIMIT_MS }, (request, response) => {
+  const listener = (request: IncomingMessage, response: ServerResponse) => {
     answer(request, response).catch((error: unknown) => {
       // A half-sent answer has no other way to say it is not whole.
       if (response.headersSent) response.destroy();
       else refuse(response, error, log);
     });
-  });
+  };
+  const server = createServer({ requestTimeout: UPLOAD_LIMIT_MS }, listener);
+  // Without this Node asks for the body at once, before anybody looks at whose turn it is.
+  server.on("checkContinue", listener);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, resolve);
@@ -226,6 +229,12 @@ export async function startRenderWorker({
       clearTimeout(cut);
     },
   };
+}
+
+/** Called with the turn already taken: a caller that waits for it sends its images only now. */
+function readJob(request: IncomingMessage, response: ServerResponse): Promise<Buffer> {
+  if (request.headers.expect) response.writeContinue();
+  return readBody(request, CAMPAIGN_RENDER_JOB_MAX_BYTES);
 }
 
 /**

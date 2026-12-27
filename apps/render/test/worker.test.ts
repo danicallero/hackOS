@@ -1,6 +1,7 @@
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { request as sendRequest } from "node:http";
+import { type IncomingMessage, request as sendRequest } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -507,6 +508,30 @@ describe("a preview", () => {
     await vi.waitFor(async () => expect((await preview({ request })).status).toBe(200), 5000);
     await vi.waitFor(async () => expect(await leftovers()).toEqual([]));
     expect(log).not.toHaveBeenCalledWith("request failed", expect.anything());
+  });
+
+  it("asks for the images only when the turn is free", async () => {
+    await start();
+    await untilReady();
+    const upload = await uploading();
+    const ask = () => {
+      const asked = sendRequest(at("/previews"), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${SECRET}`, Expect: "100-continue" },
+      });
+      const goAhead = vi.fn(() => asked.end(JSON.stringify({ request })));
+      asked.on("continue", goAhead);
+      return { goAhead, answer: once(asked, "response") as Promise<[IncomingMessage]> };
+    };
+    const refused = ask();
+    expect((await refused.answer)[0].statusCode).toBe(503);
+    expect(refused.goAhead).not.toHaveBeenCalled();
+    upload.destroy();
+    await vi.waitFor(async () => {
+      const accepted = ask();
+      expect((await accepted.answer)[0].statusCode).toBe(200);
+      expect(accepted.goAhead).toHaveBeenCalledOnce();
+    }, 5000);
   });
 
   it("does not keep the worker from stopping", async () => {

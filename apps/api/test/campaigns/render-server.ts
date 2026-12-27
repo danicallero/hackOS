@@ -65,6 +65,8 @@ export async function fakeRenderWorker() {
   const secrets: (string | undefined)[] = [];
   const answers: Answer[] = [];
   let cut = 0;
+  let busy = 0;
+  let uninvited = 0;
   const server = createServer(async (req, res) => {
     const body: Buffer[] = [];
     for await (const chunk of req) body.push(chunk);
@@ -76,6 +78,17 @@ export async function fakeRenderWorker() {
     });
     await (answers.shift() ?? renders)(res, job);
   });
+  server.on("checkContinue", async (req, res) => {
+    if (busy === 0) {
+      res.writeContinue();
+      server.emit("request", req, res);
+      return;
+    }
+    busy -= 1;
+    await sleep(50);
+    uninvited += req.readableLength;
+    refuses(503, "busy", { "retry-after": "1" })(res, {} as CampaignRenderJob);
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
   setRenderConfig(`http://127.0.0.1:${port}`, RENDER_SECRET);
@@ -86,6 +99,12 @@ export async function fakeRenderWorker() {
     /** The next calls get these answers, in order; the rest go well. */
     next: (...some: Answer[]) => answers.push(...some),
     cuts: () => cut,
+    /** Somebody else has the turn the next `times` that a caller asks before sending its piece. */
+    busyFor: (times: number) => {
+      busy = times;
+    },
+    /** Bytes of a piece that came without having the turn. */
+    uninvited: () => uninvited,
     async close() {
       setRenderConfig();
       server.closeAllConnections();

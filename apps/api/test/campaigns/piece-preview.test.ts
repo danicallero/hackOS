@@ -96,12 +96,14 @@ describe("previewing a piece (H53, #1420)", () => {
     expect([res.statusCode, reason(res)]).toEqual([503, "campaign_render_not_configured"]);
   });
 
-  it("waits for its turn while the render worker draws another preview", async () => {
+  it("sends the piece only once its turn comes, while the render worker draws others", async () => {
     const { headers, piece } = await producerWithPiece();
-    server().next(refuses(503, "busy", { "retry-after": "1" }), draws);
+    server().busyFor(2);
+    server().next(draws);
     const res = await preview(headers, piece);
     expect(res.statusCode, res.body).toBe(200);
-    expect(server().jobs).toHaveLength(2);
+    expect(server().jobs).toHaveLength(1);
+    expect(server().uninvited()).toBe(0);
   });
 
   it("stops the render worker when whoever asked leaves", async () => {

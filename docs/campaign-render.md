@@ -738,7 +738,8 @@ at a time and answers `busy` to the rest; it is free when the previous answer en
 the second a still is taken at. It only writes text, so it needs no Chrome and does not take the
 place of a render. There is one preview at a time as well, because its images are in memory
 until it leaves: the rest answer `busy` with a `Retry-After` of 1 s, and the API asks again by
-itself for up to 20 s. Closing the connection gives the turn up, which is what the API does when
+itself for up to 20 s. It asks with `Expect: 100-continue`, so the images only travel once the
+worker has given it the turn. Closing the connection gives the turn up, which is what the API does when
 the person goes on writing. The page carries a policy that lets it run no script
 and ask for no address; the web shows it in a frame without scripts and holds its animations at
 that second, which draws the same as the image (H53).
