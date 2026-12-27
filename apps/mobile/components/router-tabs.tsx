@@ -282,6 +282,7 @@ function RouterTabsContent({
   const sideRegion = useSideRegion();
   const systemBarEdge = useVerticalBarEdge();
   const {
+    safeAreaBottom,
     tabBarBottomPadding: bottomPadding,
     tabBarHeight,
     tabBarVerticalPadding,
@@ -602,7 +603,7 @@ function RouterTabsContent({
         paddingBottom: bottomPadding,
         paddingHorizontal: NativeTabBar
           ? 0
-          : Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, bottomPadding),
+          : Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, safeAreaBottom - 16),
         paddingTop: tabBarVerticalPadding,
         position: "absolute",
         right: 0,

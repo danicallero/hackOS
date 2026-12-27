@@ -1,5 +1,4 @@
 import { useIsFocused, useNavigation } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Platform, type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
@@ -18,14 +17,16 @@ import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
-import { DrawnHeaderActions } from "@/components/header-actions";
+import { DrawnHeaderActions, HeaderActions } from "@/components/header-actions";
 import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { ACTION_HEIGHT, HeaderSearchRow } from "@/components/native-ui";
 import { useBackMenuTitle, useWashStackBack } from "@/components/navigation";
 import { BarRow, PageTitle } from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
+import { SearchField } from "@/components/search-field";
 import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
+import { DarkPageBars } from "@/components/system-bars";
 import type { PageSearch } from "@/components/titled-page";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
@@ -37,6 +38,7 @@ import {
 import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { colors, motion, space, type } from "@/theme";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { useParticipantLayout, useReadingColumn } from "@/theme/layout-participant";
 
 /** H51, H59 */
@@ -70,9 +72,17 @@ export function WashPage({
   testID?: string;
   children: ReactNode;
 }) {
+  const { t } = useLocale();
   useBackMenuTitle(title);
   useWashStackBack();
-  useNativeSearch(search);
+  // H47: activating UIKit's integrated search crashes the iPad app on macOS.
+  const fieldSearch = isIPadAppOnMac() ? search : undefined;
+  const [fieldOpen, setFieldOpen] = useState(false);
+  const toggleField = () => {
+    if (fieldOpen) fieldSearch?.onChange("");
+    setFieldOpen(!fieldOpen);
+  };
+  useNativeSearch(fieldSearch ? undefined : search);
   // The page stays mounted under the one opened from it, which has a clock of its own color.
   const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
@@ -98,9 +108,10 @@ export function WashPage({
       if (under !== previous) runOnJS(setUnderBar)(under);
     },
   );
+  const showField = fieldSearch !== undefined && fieldOpen;
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      {focused ? <StatusBar style="light" /> : null}
+      {focused ? <DarkPageBars /> : null}
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
@@ -108,10 +119,21 @@ export function WashPage({
         <KeyboardRoomView rest={dock ? dockInset - space.sm : 0} style={{ flex: 1 }}>
           {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
           <View style={{ flex: 1 }}>
-            <ScrollEdge enabled={nativeEdge} active={underBar}>
+            {showField ? (
+              <View style={[readable.content, { paddingTop: band + space.sm }]}>
+                <SearchField
+                  autoFocus
+                  onChange={fieldSearch.onChange}
+                  placeholder={fieldSearch.placeholder}
+                  value={fieldSearch.query}
+                />
+              </View>
+            ) : null}
+            <ScrollEdge enabled={nativeEdge && !showField} active={underBar}>
               <Animated.ScrollView
                 ref={scroll}
-                onLayout={onLayout}
+                // The field of a page that searches is in its bar, not at its end.
+                onLayout={search ? undefined : onLayout}
                 testID={testID}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
@@ -124,7 +146,7 @@ export function WashPage({
                 contentContainerStyle={{
                   ...bleed.column(readable.content),
                   gap: space.xxl,
-                  paddingTop: band + space.sm,
+                  paddingTop: (showField ? 0 : band) + space.sm,
                   paddingBottom:
                     dock === undefined
                       ? Math.max(space.xl, bottomInset + space.lg)
@@ -171,6 +193,15 @@ export function WashPage({
           backdrop={<ActivityBackdrop dark type={wash} vivid />}
         />
       )}
+      {fieldSearch ? (
+        <HeaderActions
+          right={[
+            fieldOpen
+              ? { icon: "xmark", label: t("cancel"), onPress: toggleField }
+              : { icon: "magnifyingglass", label: fieldSearch.label, onPress: toggleField },
+          ]}
+        />
+      ) : null}
       {search && Platform.OS === "android" ? <DrawnSearchBar search={search} /> : null}
       {error ? (
         <ErrorToast

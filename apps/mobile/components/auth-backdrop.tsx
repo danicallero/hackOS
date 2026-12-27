@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -11,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { backdropStops } from "@/components/activity-hero";
 import { SideBleed } from "@/components/side-bleed";
+import { DarkPageBars } from "@/components/system-bars";
 import { useDrift } from "@/components/use-drift";
 import { colors } from "@/theme";
 
@@ -54,7 +54,7 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
 
   return (
     <SideBleed>
-      <StatusBar style="light" />
+      <DarkPageBars />
       <View
         pointerEvents="none"
         style={[

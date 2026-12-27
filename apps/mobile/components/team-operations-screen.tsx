@@ -36,6 +36,7 @@ import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useWaitClock } from "@/lib/use-wait-clock";
@@ -568,14 +569,14 @@ export function TeamOperationsScreen() {
               >
                 <View style={{ flex: 1, justifyContent: "center" }}>
                   <Text
-                    selectable
+                    selectable={accessibilityText || SELECTABLE_WHEN_CUT}
                     numberOfLines={accessibilityText ? undefined : 1}
                     style={{ ...type.body, color: colors.label }}
                   >
                     {memberDisplayName(member)}
                   </Text>
                   <Text
-                    selectable
+                    selectable={SELECTABLE_WHEN_CUT}
                     numberOfLines={1}
                     style={{ ...type.subhead, color: colors.secondaryLabel }}
                   >
@@ -646,14 +647,14 @@ export function TeamOperationsScreen() {
                       }
                     >
                       <Text
-                        selectable
+                        selectable={accessibilityText || SELECTABLE_WHEN_CUT}
                         numberOfLines={accessibilityText ? undefined : 1}
                         style={{ ...type.body, color: colors.label }}
                       >
                         {memberCandidateName(candidate)}
                       </Text>
                       <Text
-                        selectable
+                        selectable={SELECTABLE_WHEN_CUT}
                         numberOfLines={1}
                         style={{ ...type.subhead, color: colors.secondaryLabel }}
                       >

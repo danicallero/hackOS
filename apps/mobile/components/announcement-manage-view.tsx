@@ -23,6 +23,7 @@ import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -204,7 +205,7 @@ export function ManageAnnouncementsView() {
                         }
                       >
                         <Text
-                          selectable
+                          selectable={accessibilityText || SELECTABLE_WHEN_CUT}
                           numberOfLines={accessibilityText ? undefined : 1}
                           style={{
                             color: colors.label,
@@ -216,7 +217,7 @@ export function ManageAnnouncementsView() {
                         </Text>
                       </TitleLine>
                       <Text
-                        selectable
+                        selectable={SELECTABLE_WHEN_CUT}
                         numberOfLines={2}
                         style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
                       >

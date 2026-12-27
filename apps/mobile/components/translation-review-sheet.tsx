@@ -15,6 +15,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import {
@@ -60,7 +61,11 @@ function ReferenceText({ children, style }: { children: string; style: TextStyle
   const [expanded, setExpanded] = useState(!isLong(children));
   return (
     <>
-      <Text selectable numberOfLines={expanded ? undefined : 4} style={style}>
+      <Text
+        selectable={expanded || SELECTABLE_WHEN_CUT}
+        numberOfLines={expanded ? undefined : 4}
+        style={style}
+      >
         {children}
       </Text>
       {expanded ? null : (

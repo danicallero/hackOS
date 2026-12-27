@@ -9,6 +9,7 @@ import {
 import {
   type ColorValue,
   Dimensions,
+  Keyboard,
   type LayoutChangeEvent,
   Platform,
   type StyleProp,
@@ -755,12 +756,17 @@ export function HeaderSearchRow({
   value: string;
 }) {
   const ink = useInk();
+  // #1997: Android leaves the keyboard up when the field it was typing in is taken away.
+  const close = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
   return (
     <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.sm }}>
       <View style={{ flex: 1 }}>
         <SearchField autoFocus onChange={onChange} placeholder={placeholder} value={value} />
       </View>
-      <PressableFeedback accessibilityRole="button" onPress={onClose}>
+      <PressableFeedback accessibilityRole="button" onPress={close}>
         <Text
           style={{
             color: ink.action,

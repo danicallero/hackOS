@@ -348,10 +348,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   are the exception: their tinted hero runs to the top edge and content scrolls
   under the status bar with no band, as on iOS. A page under the opaque bar takes
   the bar's color: a wash that starts below it reads as a band.
-- **A dark full-screen surface asks for a light status bar** (H55, #1948). An
+- **A text cut with `numberOfLines` is selectable only on iOS** (H28, #1997).
+  Android draws a selectable text no ellipsis: it shows the top half of the line
+  it should cut. Such a text takes `selectable={SELECTABLE_WHEN_CUT}`
+  (`lib/selectable-text.ts`), or `expanded || SELECTABLE_WHEN_CUT` when it can
+  also be whole.
+- **A dark full-screen surface asks for light bars** (H55, #1948, #1997). An
   Android `Modal` copies the page's, so in light mode the clock was black on the
-  activity creator. `ImmersiveHeader` asks for every form card; a new black or
-  washed `Modal` renders `<StatusBar style="light" />` inside. A mounted
+  activity creator, and Android's three buttons were dark grey on every wash.
+  `ImmersiveHeader` asks for every form card; a new black or washed page or
+  `Modal` renders `<DarkPageBars />` inside, never a `StatusBar` alone. A mounted
   `StatusBar` reaches Android only after the page's first renders settle, so a
   page that opens over a surface of the other tone also calls
   `StatusBar.setStyle` in a layout effect (`ProfilePage`, #2067). `SystemBars`

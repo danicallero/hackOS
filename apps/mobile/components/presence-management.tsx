@@ -41,6 +41,7 @@ import type {
 } from "@/lib/presence-types";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { has } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useScannerSync } from "@/lib/use-scanner";
@@ -558,7 +559,7 @@ function SignalCard({
           }
         >
           <Text
-            selectable
+            selectable={accessibilityText || SELECTABLE_WHEN_CUT}
             numberOfLines={accessibilityText ? undefined : 1}
             style={{ ...type.body, color: colors.label, fontWeight: "600" }}
           >
@@ -578,7 +579,7 @@ function SignalCard({
           ) : null}
           {recordedBy ? (
             <Text
-              selectable
+              selectable={SELECTABLE_WHEN_CUT}
               numberOfLines={1}
               style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
             >
@@ -771,7 +772,7 @@ function ActivityPicker({
         }}
       >
         <Text
-          selectable
+          selectable={accessibilityText || SELECTABLE_WHEN_CUT}
           numberOfLines={accessibilityText ? undefined : 1}
           style={{ ...type.callout, color: colors.label, flex: 1 }}
         >

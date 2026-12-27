@@ -20,6 +20,7 @@ import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
 import { NoticeSurface } from "@/components/status-notice";
+import { DarkPageBars } from "@/components/system-bars";
 import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
@@ -286,7 +287,7 @@ export function RevealOverlay({
               ) : null}
               <AdaptiveFrame background={dark ? "transparent" : undefined}>
                 <View testID={`${testID}-reveal`} style={{ flex: 1 }}>
-                  <StatusBar style={dark ? "light" : "auto"} />
+                  {dark ? <DarkPageBars /> : <StatusBar style="auto" />}
                   <InkContext.Provider value={dark ? BACKDROP_INK : PAGE_INK}>
                     <NoticeSurface>{children(chrome.walletContentTop)}</NoticeSurface>
                   </InkContext.Provider>

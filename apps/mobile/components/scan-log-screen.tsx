@@ -14,6 +14,7 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { toError } from "@/lib/to-error";
 import { space, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -269,7 +270,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
           }
         >
           <Text
-            selectable
+            selectable={accessibilityText || SELECTABLE_WHEN_CUT}
             numberOfLines={accessibilityText ? undefined : 1}
             style={{ ...type.callout, color: colors.label, fontWeight: "700" }}
           >
@@ -300,7 +301,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
       {entry.notes ? (
         <Text
           numberOfLines={1}
-          selectable
+          selectable={SELECTABLE_WHEN_CUT}
           style={{ ...type.caption, color: colors.secondaryLabel, paddingLeft: 32 }}
         >
           {entry.notes}

@@ -1,4 +1,3 @@
-import { StatusBar } from "expo-status-bar";
 import { createContext, type ReactNode, useLayoutEffect, useState } from "react";
 import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -9,6 +8,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { DarkPageBars } from "@/components/system-bars";
 import { WindowModal } from "@/components/window-modal";
 
 export const QrCameraClosing = createContext(false);
@@ -31,7 +31,7 @@ export function QrCameraModal({ visible, onClose, children }: Props) {
     <WindowModal visible={visible} animationType="slide" onRequestClose={onClose}>
       {visible ? (
         <>
-          <StatusBar style="light" />
+          <DarkPageBars />
           {children}
         </>
       ) : null}
@@ -109,7 +109,7 @@ function IosCameraModal({ visible, onClose, children }: Props) {
     <WindowModal transparent visible={presented} animationType="none" onRequestClose={onClose}>
       {presented ? (
         <GestureHandlerRootView style={styles.root}>
-          <StatusBar style="light" />
+          <DarkPageBars />
           <GestureDetector gesture={dismiss}>
             <Animated.View
               accessibilityElementsHidden={!visible}

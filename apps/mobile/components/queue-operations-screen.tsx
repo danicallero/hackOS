@@ -25,6 +25,7 @@ import {
   type QueueSearchResult,
   type RoomView,
 } from "@/lib/queue-search";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
 import { canOperateQueues } from "@/lib/tabs";
@@ -397,7 +398,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
       <TitleLine align="flex-start" gap={10} trailing={<QueueStatus status={entry.status} t={t} />}>
         <View style={{ gap: 3 }}>
           <Text
-            selectable
+            selectable={accessibilityText || SELECTABLE_WHEN_CUT}
             numberOfLines={accessibilityText ? undefined : 1}
             style={{ ...type.body, color: colors.label, fontWeight: "700" }}
           >
@@ -505,7 +506,7 @@ function QueueMetric({
         </Text>
       </View>
       <Text
-        selectable
+        selectable={accessibilityText || SELECTABLE_WHEN_CUT}
         numberOfLines={accessibilityText ? undefined : 1}
         style={{ color: colors.label, ...type.headline, fontWeight: "700" }}
       >
@@ -593,14 +594,14 @@ const RoomCard = memo(function RoomCard({
       >
         <View style={{ gap: 3 }}>
           <Text
-            selectable
+            selectable={accessibilityText || SELECTABLE_WHEN_CUT}
             numberOfLines={accessibilityText ? undefined : 1}
             style={{ color: colors.label, ...type.headline, fontWeight: "700" }}
           >
             {room.room.name}
           </Text>
           <Text
-            selectable
+            selectable={SELECTABLE_WHEN_CUT}
             numberOfLines={1}
             style={{ ...type.footnote, color: colors.secondaryLabel }}
           >
@@ -617,7 +618,7 @@ const RoomCard = memo(function RoomCard({
           {t("queueOpsChallenge")}
         </Text>
         <Text
-          selectable
+          selectable={SELECTABLE_WHEN_CUT}
           numberOfLines={2}
           style={{ ...type.subhead, color: colors.label, fontWeight: "600" }}
         >
@@ -677,7 +678,7 @@ const RoomCard = memo(function RoomCard({
                   }}
                 >
                   <Text
-                    selectable
+                    selectable={accessibilityText || SELECTABLE_WHEN_CUT}
                     numberOfLines={accessibilityText ? undefined : 1}
                     style={{ ...type.subhead, color: colors.label, flex: 1, fontWeight: "700" }}
                   >
@@ -772,7 +773,7 @@ function QueueSlot({
         ) : null}
       </View>
       <Text
-        selectable
+        selectable={accessibilityText || SELECTABLE_WHEN_CUT}
         numberOfLines={accessibilityText ? undefined : 1}
         style={{ ...type.callout, color: colors.label, fontWeight: "700" }}
       >

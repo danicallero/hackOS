@@ -20,6 +20,7 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
@@ -309,7 +310,7 @@ function TagRow({ tag, busy, onRemove }: { tag: StandTag; busy: boolean; onRemov
         ) : null}
         <Text
           numberOfLines={accessibilityText ? undefined : 1}
-          selectable
+          selectable={accessibilityText || SELECTABLE_WHEN_CUT}
           style={{
             color: tag.label ? colors.secondaryLabel : colors.label,
             fontFamily: CODE_FONT,
