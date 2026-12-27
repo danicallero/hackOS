@@ -40,12 +40,7 @@ export interface ReviewDetail<Title = string> {
     complete: boolean;
     scores: Record<string, unknown>;
     notes: string | null;
+    total: number | null;
     updatedAt: string;
-  }>;
-  versions: Array<{
-    id: number;
-    authorName: string;
-    changedFields: string[];
-    createdAt: string;
   }>;
 }

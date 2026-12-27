@@ -58,15 +58,10 @@ export function createDemoSource(
       resumeRoom: () => respond(() => engine.setPaused(false)),
       getReview: (entryId) => respond(() => engine.review(entryId)),
       saveReview: (entryId, patch) => respond(() => engine.saveReview(entryId, patch)),
-      getReviewVersions: (entryId) => respond(() => engine.reviewVersions(entryId)),
       openSession: (entryId) => respond(() => engine.openSession(entryId)),
       closeSession: (entryId) => respond(() => engine.closeSession(entryId)),
       getSessions: (entryId) => respond(() => engine.activeSessions(entryId)),
-      getReviewFieldLeases: (entryId) => respond(() => engine.reviewLeases(entryId)),
-      acquireReviewFieldLease: (entryId, field) =>
-        respond(() => engine.acquireLease(entryId, field)),
-      releaseReviewFieldLease: (entryId, field) =>
-        respond(() => engine.releaseLease(entryId, field)),
+      takeOverScoring: () => Promise.reject(new Error("Every judge scores in the demo")),
       getProject: (repoId) =>
         respond(() => {
           const project = buildDemoProject(

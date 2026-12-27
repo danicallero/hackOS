@@ -229,7 +229,11 @@ async function sheetView(client: Queryable, entryId: number, judgeId: number) {
 export type SheetView = Awaited<ReturnType<typeof readSheet>>;
 
 /** H46: every sheet that counts, for whoever may read the whole evaluation. */
-export async function readEvaluationSheets(entryId: number, configured: ScoringMode) {
+export async function readEvaluationSheets(
+  entryId: number,
+  configured: ScoringMode,
+  questions: Question[],
+) {
   await adoptEvaluations(pool, [entryId]);
   const all = await sheetsOf(pool, [entryId]);
   const scoring = scoringOf(configured, all);
@@ -246,6 +250,7 @@ export async function readEvaluationSheets(entryId: number, configured: ScoringM
         complete: sheet.completed_at !== null,
         scores: sheet.scores,
         notes: sheet.notes,
+        total: weightedTotal(questions, sheet.scores),
         updatedAt: sheet.updated_at.toISOString(),
       };
     }),
@@ -593,20 +598,4 @@ export async function recalculateResults(client: Queryable, challengeIds: number
     );
   }
   await writeResults(client, results);
-}
-
-/** Only the changes of the sheet the judge has open: another's would tell their scores. */
-export async function listSheetVersions(entryId: number, judgeId: number) {
-  const { sheet_id: sheetId, scoring } = await readSheet(entryId, judgeId);
-  if (sheetId === null) return [];
-  const { rows } = await pool.query(
-    `SELECT v.*, u.name, u.surname
-       FROM attempt_review_versions v
-       JOIN users u ON u.id = v.author_id AND u.account_state = 'active'
-      WHERE v.sheet_id = $1
-         OR ($3 AND v.attempt_id = $2 AND v.sheet_id IS NULL)
-      ORDER BY v.created_at ASC, v.id ASC`,
-    [sheetId, entryId, scoring === "room_scorer"],
-  );
-  return rows;
 }

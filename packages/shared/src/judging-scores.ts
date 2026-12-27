@@ -1,4 +1,4 @@
-import { type Question, questionSchema } from "./questions.js";
+import type { Question } from "./questions.js";
 
 /** H44: who fills in the evaluation of a team. `none` only runs the queue. */
 export const SCORING_MODES = ["none", "each_judge", "room_scorer"] as const;
@@ -94,24 +94,4 @@ export function teamResult(
     notes: notes.length > 0 ? notes.join("\n\n") : null,
     total: totals.length > 0 ? mean(totals) : null,
   };
-}
-
-/** H44: weights may change once teams are evaluated; nothing else of the form may. */
-export function onlyWeightsDiffer(before: unknown, after: unknown): boolean {
-  if (!Array.isArray(before) || !Array.isArray(after)) return false;
-  // A form saved before a setting existed lacks the default its next save adds.
-  const withDefaults = (question: unknown) => questionSchema.safeParse(question).data ?? question;
-  const bare = (questions: unknown[]) =>
-    JSON.stringify(
-      questions.map((question) =>
-        Object.entries({ ...(withDefaults(question) as Question), weight: undefined }).sort(
-          ([a], [b]) => a.localeCompare(b),
-        ),
-      ),
-      (_key, value) =>
-        value && typeof value === "object" && !Array.isArray(value)
-          ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
-          : value,
-    );
-  return bare(before) === bare(after);
 }

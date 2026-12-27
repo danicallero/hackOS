@@ -44,6 +44,7 @@ import { PendingReviewDrafts } from "./pending-review-drafts";
 import { PresentationPanel } from "./presentation-panel";
 import { QueuePanel } from "./queue-panel";
 import { ReviewForm } from "./review-form";
+import { useFollowedTeam } from "./use-followed-team";
 import { useFocusPreference, useFocusSidebar, useReviewWindow } from "./use-judging-layout";
 
 function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
@@ -307,25 +308,21 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     };
   }, [api, effectiveChallengeId, roomView.data, search, t]);
 
-  // H36: ending a presentation, by any judge, leaves the evaluation open until it is submitted or
-  // closed, also when the next team comes in.
-  const [followedId, setFollowedId] = useState<number | null>(null);
   const inRoom = roomView.data?.active ?? null;
-  const unsubmitted =
-    canJudge && followedId !== null && followedId !== inRoom?.id
-      ? (roomView.data?.evaluated?.find(
-          (entry) => entry.id === followedId && entry.review_status !== "submitted",
-        ) ?? null)
-      : null;
-  const followed = unsubmitted ?? inRoom;
-  if (roomView.data && (followed?.id ?? null) !== followedId) setFollowedId(followed?.id ?? null);
+  const { followed, follow } = useFollowedTeam(roomView.data, canJudge);
 
   // The team in the room is read live, even when its evaluation was opened from the list.
   const openedEntry = selectedReviewEntry?.id === inRoom?.id ? null : selectedReviewEntry;
   const reviewTarget = openedEntry ?? followed;
   const reviewTargetId = reviewTarget?.id ?? null;
   const isPastReview = reviewTarget != null && reviewTargetId !== inRoom?.id;
-  const reviewable = canJudge && activeRoomId != null && reviewTarget != null;
+  // H44: judged without a form, unless this team was evaluated before the choice changed.
+  const hasForm =
+    roomView.data?.challenge?.scoring !== "none" ||
+    roomView.data.evaluated?.some(
+      (entry) => entry.id === reviewTargetId && entry.review_status !== null,
+    ) === true;
+  const reviewable = canJudge && activeRoomId != null && reviewTarget != null && hasForm;
 
   const { windowOnLinks, changeWindowOnLinks } = useCompanionWindowPreference();
   const { windowOpen, moveReviewToWindow } = useReviewWindow(
@@ -372,11 +369,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const resumeRoom = () =>
     activeRoomId && mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed"));
 
-  const showForm = reviewTarget != null && !windowOpen;
+  const showForm = reviewTarget != null && hasForm && !windowOpen;
   const closeReview = async () => {
     if (!(await confirmDiscardUnsavedChanges(reviewEditsAtRisk))) return;
     if (openedEntry) setSelectedReviewEntry(null);
-    else setFollowedId(active?.id ?? null);
+    else follow(active?.id ?? null);
   };
   const entryAction = (
     entry: QueueEntry,
@@ -411,6 +408,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       challenge={activeChallenge}
       panel={view?.challenge?.judging_panel_criteria ?? null}
       roomId={activeRoomId}
+      scorerId={view?.scorer?.id}
       canJudge={reviewable}
       onClose={isPastReview ? closeReview : undefined}
       past={isPastReview}
@@ -429,7 +427,10 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     <div
       className={cn(
         focusing
-          ? "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full xl:grid-cols-2"
+          ? cn(
+              showForm && "xl:grid-cols-2",
+              "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full",
+            )
           : active
             ? "space-y-(--space-within-section)"
             : "xl:h-full",
@@ -473,7 +474,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       canExport={canExport}
       challengeId={effectiveChallengeId}
       judgingForm={
-        view?.challenge
+        view?.challenge && view.challenge.scoring !== "none"
           ? {
               title: view.challenge.title,
               questions: view.challenge.judging_panel_criteria ?? [],

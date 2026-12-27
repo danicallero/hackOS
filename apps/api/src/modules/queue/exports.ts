@@ -1,5 +1,6 @@
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { isWeighted } from "@hackos/shared/judging-scores";
+import type { I18nText } from "@hackos/shared/questions";
 import { pool } from "../../db/pool.js";
 import { toCsv } from "../../lib/csv.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
@@ -125,6 +126,14 @@ export async function exportAllQueuesCsv(fixtureMarker: boolean): Promise<string
 
 const csvAnswer = (value: unknown) => (Array.isArray(value) ? value.join("; ") : (value ?? ""));
 
+/** H40: criteria may be strings or {key} objects. The key is internal, so the column has the name. */
+function csvCriterion(raw: unknown): { key: string; name: string }[] {
+  if (typeof raw === "string") return [{ key: raw, name: raw }];
+  const { key, label } = (raw ?? {}) as { key?: unknown; label?: Partial<I18nText> };
+  if (typeof key !== "string") return [];
+  return [{ key, name: label?.en || label?.es || label?.gl || key }];
+}
+
 export async function exportEvaluationsCsv(
   challengeId: number,
   fixtureMarker: boolean,
@@ -132,17 +141,7 @@ export async function exportEvaluationsCsv(
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
   // H46: the export columns must match the form judges filled.
   const raw: unknown[] = await resolveChallengePanel(pool, challengeId);
-  // H40: criteria may be strings or {key} objects.
-  const criteria = raw
-    .map((c) =>
-      typeof c === "string"
-        ? c
-        : c && typeof c === "object"
-          ? (c as { key?: unknown }).key
-          : undefined,
-    )
-    .filter((k): k is string => typeof k === "string")
-    .map((key) => ({ key }));
+  const criteria = raw.flatMap(csvCriterion);
 
   const { rows } = await pool.query(
     `SELECT r.name AS repo_name, ar.status, ar.notes, ar.scores, ar.total
@@ -155,11 +154,11 @@ export async function exportEvaluationsCsv(
     [challengeId, fixtureMarker],
   );
 
-  const weighted = panelOf(raw).questions.some(isWeighted);
+  const weighted = panelOf(raw).questions.some((question) => isWeighted(question));
   const header = [
     "repo_name",
     "status",
-    ...criteria.map((c) => c.key),
+    ...criteria.map((c) => c.name),
     ...(weighted ? ["total"] : []),
     "notes",
   ];

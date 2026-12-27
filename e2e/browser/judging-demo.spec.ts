@@ -80,8 +80,8 @@ for (const fields of [template, []]) {
     const notes = at(JUDGING_ANCHORS.notes).getByRole("textbox");
     await notes.click();
     await notes.fill("Clear pitch");
-    await next("submit");
-    await at(JUDGING_ANCHORS.submitReview, 1).click();
+    await next("end");
+    await at(JUDGING_ANCHORS.endPresentation, 1).click();
     if (followTour) {
       await expect(tour).toHaveAttribute("data-judging-tour", "next");
       await tour.getByRole("button", { name: "Done" }).click();

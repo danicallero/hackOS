@@ -1,3 +1,4 @@
+import type { ScoringMode } from "@hackos/shared/judging-scores";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { Tone } from "@/lib/tones";
 import type { Language } from "@/lib/types";
@@ -23,6 +24,7 @@ export interface Challenge {
   /** Never public (H71). */
   observations?: string;
   judging_panel_criteria: Question[] | null;
+  scoring: ScoringMode;
   /** H39. */
   target_seconds_per_team: number | null;
   /** H39: its own target, or the one its queue applies while it has none. */
@@ -34,6 +36,8 @@ export interface Challenge {
   mandatory?: boolean;
   visibility: Visibility;
   available_from: string | null;
+  /** H44: only on the single-challenge read. From then on only the weights of the form change. */
+  evaluation_started?: boolean;
   /** Only on the single-challenge read. */
   enterprise?: {
     id: number;
@@ -118,13 +122,7 @@ export function challengeState(
 }
 
 /** H44. */
-type ChallengeNextAction =
-  | "addDescription"
-  | "addCriteria"
-  | "addPrize"
-  | "addJudgingCriterion"
-  | "schedulePublish"
-  | null;
+type ChallengeNextAction = "addDescription" | "addCriteria" | "addPrize" | "schedulePublish" | null;
 
 export function challengeNextAction(
   challenge: Challenge,
@@ -138,9 +136,6 @@ export function challengeNextAction(
   if (contentOpen && !textForDisplay(challenge.description).trim()) return "addDescription";
   if (contentOpen && !textForDisplay(challenge.criteria).trim()) return "addCriteria";
   if (contentOpen && (!challenge.prizes || challenge.prizes.length === 0)) return "addPrize";
-  if (!challenge.judging_panel_criteria || challenge.judging_panel_criteria.length === 0) {
-    return "addJudgingCriterion";
-  }
   if (canPublish && challengeState(challenge) === "draft") return "schedulePublish";
   return null;
 }

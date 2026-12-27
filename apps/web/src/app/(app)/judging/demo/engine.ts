@@ -4,18 +4,17 @@
  */
 
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { sheetComplete, weightedTotal } from "@hackos/shared/judging-scores";
 import { type Question, validateAnswers } from "@hackos/shared/questions";
 import { callEstimates, type EstimateQueue, paceFigures } from "@hackos/shared/queue-estimate";
 import { ApiError } from "@/lib/api";
 import type {
-  AttemptReviewVersion,
+  AttemptReview,
   ChallengeProgress,
   EvaluatedEntry,
-  getReview,
   JudgingSession,
   QueueEntry,
   QueueSearchResult,
-  ReviewFieldLease,
   Room,
   RoomPace,
   RoomView,
@@ -28,13 +27,11 @@ export const DEMO_OTHER_CHALLENGE_ID = 2;
 export const DEMO_QUEUE_GROUP_ID = 1;
 /** Same default as `queue_groups.max_in_waiting_area`. */
 const MAX_IN_WAITING_AREA = 2;
-const LEASE_SECONDS = 30;
 const CALLED_TOO_LONG_MINUTES = 15;
 const JUDGING_WINDOW_MINUTES = 120;
 /** The API leaves the slot these free to the pump's next pass. */
 const REFILLED_BY_TICK = new Set(["skip", "cancel", "disqualify"]);
 
-type AttemptReview = Awaited<ReturnType<typeof getReview>>;
 type EntryStatus =
   | "waiting"
   | "called"
@@ -92,7 +89,7 @@ export type JudgingDemoAction =
   | "pause-room"
   | "resume-room"
   | "review-saved"
-  | "review-submitted";
+  | "review-completed";
 
 export interface JudgingDemoEvent {
   action: JudgingDemoAction;
@@ -109,8 +106,8 @@ export interface JudgingDemoSnapshot {
   calledIds: number[];
   waitingIds: number[];
   completedIds: number[];
-  submittedIds: number[];
-  /** Submitted an evaluation or ended a presentation. */
+  /** With a complete evaluation. */
+  reviewedIds: number[];
   finishedOne: boolean;
 }
 
@@ -120,11 +117,6 @@ interface DemoEntry extends QueueEntry {
   busyUntil: number | null;
 }
 
-interface DemoReview {
-  review: AttemptReview;
-  versions: AttemptReviewVersion[];
-}
-
 function conflict(message: string, details?: Record<string, unknown>): ApiError {
   return new ApiError(409, "conflict", message, details);
 }
@@ -132,9 +124,8 @@ function conflict(message: string, details?: Record<string, unknown>): ApiError 
 export class JudgingDemoEngine {
   readonly teams: ReadonlyMap<number, DemoTeam>;
   private entries: DemoEntry[] = [];
-  private reviews = new Map<number, DemoReview>();
+  private reviews = new Map<number, AttemptReview>();
   private sessions = new Map<number, JudgingSession>();
-  private leases = new Map<string, ReviewFieldLease>();
   private paused = false;
   private readonly targetSeconds = 6 * 60;
   private readonly preparationSeconds = 2 * 60;
@@ -174,9 +165,9 @@ export class JudgingDemoEngine {
       calledIds: this.called().map((entry) => entry.id),
       waitingIds: this.waiting().map((entry) => entry.id),
       completedIds: this.withStatus("completed").map((entry) => entry.id),
-      submittedIds: [...this.reviews.values()]
-        .filter(({ review }) => review.status === "submitted")
-        .map(({ review }) => review.attempt_id),
+      reviewedIds: [...this.reviews.values()]
+        .filter((review) => review.status === "submitted")
+        .map((review) => review.attempt_id),
       finishedOne: this.finishedOne,
     };
     return this.snapshot;
@@ -207,6 +198,7 @@ export class JudgingDemoEngine {
         queue_group_id: DEMO_QUEUE_GROUP_ID,
         challenge_count: 1,
         judging_panel_criteria: this.content.panel,
+        scoring: "each_judge",
       },
       active: this.publicEntry(this.active()),
       called: this.called().map((entry) => ({
@@ -236,13 +228,13 @@ export class JudgingDemoEngine {
     };
   }
 
-  /** Evaluations still to submit first, then the latest team out of the room. */
+  /** Evaluations still to finish first, then the latest team out of the room. */
   private evaluated(): EvaluatedEntry[] {
     const rank = (entry: EvaluatedEntry) => Number(entry.review_status === "submitted");
     return this.withStatus("completed")
       .map((entry) => ({
         ...this.publicEntry(entry),
-        review_status: (this.reviews.get(entry.id)?.review.status ??
+        review_status: (this.reviews.get(entry.id)?.status ??
           null) as EvaluatedEntry["review_status"],
       }))
       .sort(
@@ -302,7 +294,7 @@ export class JudgingDemoEngine {
       .sort(byPosition)
       .filter((entry) => normalizeSearchText(entry.repo_name ?? "").includes(term))
       .map((entry) => {
-        const review = this.reviews.get(entry.id)?.review;
+        const review = this.reviews.get(entry.id);
         const busy = this.isBusy(entry);
         return {
           ...this.publicEntry(entry),
@@ -450,77 +442,62 @@ export class JudgingDemoEngine {
 
   review(entryId: number): AttemptReview {
     this.entry(entryId);
-    const stored = this.reviews.get(entryId)?.review;
-    return stored
-      ? { ...stored, scores: { ...stored.scores } }
-      : { attempt_id: entryId, scores: {}, notes: null, status: "draft" };
+    const stored = this.reviews.get(entryId);
+    return stored ? { ...stored, scores: { ...stored.scores } } : this.blankReview(entryId);
   }
 
-  reviewVersions(entryId: number): AttemptReviewVersion[] {
-    return [...(this.reviews.get(entryId)?.versions ?? [])];
+  private blankReview(entryId: number): AttemptReview {
+    return {
+      attempt_id: entryId,
+      scoring: "each_judge",
+      scorer: null,
+      editable: true,
+      sheet_id: null,
+      scores: {},
+      notes: null,
+      status: "draft",
+      total: null,
+      created_at: null,
+      updated_at: null,
+      private_notes: null,
+      peers: [],
+    };
   }
 
-  /** Submitting a team in the room also ends its presentation (H37). */
   saveReview(entryId: number, patch: Record<string, unknown>): AttemptReview {
-    const entry = this.entry(entryId);
+    this.entry(entryId);
     const { panel } = this.content;
-    const scores = (patch.scores ?? {}) as Record<string, unknown>;
-    const submit = patch.submit === true;
-    const invalid = validateAnswers(panel, scores, { requireAll: false });
+    const answers = Object.entries((patch.scores ?? {}) as Record<string, unknown>);
+    const invalid = validateAnswers(
+      panel,
+      Object.fromEntries(answers.filter(([, value]) => value !== null)),
+      { requireAll: false },
+    );
     if (invalid.length)
       throw new ApiError(400, "bad_request", "Invalid answers", { errors: invalid });
 
     const current = this.review(entryId);
-    const changed: Record<string, [unknown, unknown]> = {};
-    for (const [key, value] of Object.entries(scores)) {
-      if (JSON.stringify(current.scores[key]) !== JSON.stringify(value))
-        changed[`scores.${key}`] = [current.scores[key] ?? null, value];
-    }
-    const merged = { ...current.scores, ...scores };
+    const scores = { ...current.scores, ...Object.fromEntries(answers) };
     const notes = typeof patch.notes === "string" ? patch.notes : current.notes;
-    if (notes !== current.notes) changed.notes = [current.notes, notes];
-    const submitting = submit && current.status !== "submitted";
-    if (submitting) changed.status = [current.status, "submitted"];
-    if (submit) {
-      const missing = validateAnswers(panel, merged, { requireAll: true });
-      if (missing.length)
-        throw new ApiError(400, "bad_request", "Cannot submit", { errors: missing });
-    }
-    if (Object.keys(changed).length === 0) return current;
+    if (notes === current.notes && JSON.stringify(scores) === JSON.stringify(current.scores))
+      return current;
 
     const at = this.iso();
+    const complete = sheetComplete(panel, { scores, notes });
     const review: AttemptReview = {
-      attempt_id: entryId,
-      scores: merged,
+      ...current,
+      scores,
       notes,
-      status: submitting ? "submitted" : current.status,
+      status: complete ? "submitted" : "draft",
+      total: weightedTotal(panel, scores),
       created_at: current.created_at ?? at,
       updated_at: at,
     };
-    this.sequence += 1;
-    const pick = (side: 0 | 1) =>
-      Object.fromEntries(Object.entries(changed).map(([field, pair]) => [field, pair[side]]));
-    this.reviews.set(entryId, {
-      review,
-      versions: [
-        ...this.reviewVersions(entryId),
-        {
-          id: this.sequence,
-          attempt_id: entryId,
-          author_id: this.judge.id,
-          changed_fields: Object.keys(changed),
-          previous: pick(0),
-          new: pick(1),
-          created_at: at,
-          name: this.judge.name,
-          surname: this.judge.surname,
-        },
-      ],
-    });
-    if (submitting && (entry.status === "in_room" || entry.status === "presenting"))
-      this.complete(entry);
-    this.emit(submitting ? "review-submitted" : "review-saved", entryId);
-    this.topUp();
+    this.reviews.set(entryId, review);
+    this.emit(
+      complete && current.status !== "submitted" ? "review-completed" : "review-saved",
+      entryId,
+    );
     return this.review(entryId);
   }
 
@@ -550,29 +527,6 @@ export class JudgingDemoEngine {
   activeSessions(entryId: number): JudgingSession[] {
     const session = this.sessions.get(entryId);
     return session ? [session] : [];
-  }
-
-  reviewLeases(entryId: number): ReviewFieldLease[] {
-    const prefix = `${entryId}:`;
-    return [...this.leases]
-      .filter(([key, lease]) => key.startsWith(prefix) && Date.parse(lease.expiresAt) > this.now())
-      .map(([, lease]) => lease);
-  }
-
-  acquireLease(entryId: number, field: string): ReviewFieldLease {
-    const lease: ReviewFieldLease = {
-      field,
-      judgeId: this.judge.id,
-      name: this.judge.name,
-      surname: this.judge.surname,
-      expiresAt: this.iso(this.now() + LEASE_SECONDS * 1000),
-    };
-    this.leases.set(`${entryId}:${field}`, lease);
-    return lease;
-  }
-
-  releaseLease(entryId: number, field: string): void {
-    this.leases.delete(`${entryId}:${field}`);
   }
 
   private seed(): void {
@@ -610,15 +564,13 @@ export class JudgingDemoEngine {
       const evaluated = this.teams.get(entry.repo_id)?.evaluated;
       if (!evaluated) continue;
       this.reviews.set(entry.id, {
-        review: {
-          attempt_id: entry.id,
-          scores: { ...evaluated.scores },
-          notes: evaluated.notes,
-          status: "submitted",
-          created_at: entry.completed_at ?? at,
-          updated_at: entry.completed_at ?? at,
-        },
-        versions: [],
+        ...this.blankReview(entry.id),
+        scores: { ...evaluated.scores },
+        notes: evaluated.notes,
+        status: "submitted",
+        total: weightedTotal(this.content.panel, evaluated.scores),
+        created_at: entry.completed_at ?? at,
+        updated_at: entry.completed_at ?? at,
       });
     }
     this.topUp();
@@ -837,7 +789,7 @@ export class JudgingDemoEngine {
 
   private emit(action: JudgingDemoAction, entryId: number | null): void {
     const event = { action, entryId };
-    if (action === "review-submitted" || action === "complete") this.finishedOne = true;
+    if (action === "complete") this.finishedOne = true;
     this.snapshot = null;
     for (const listener of [...this.listeners]) listener(event);
   }

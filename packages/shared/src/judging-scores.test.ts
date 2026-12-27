@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { onlyWeightsDiffer, sheetComplete, teamResult, weightedTotal } from "./judging-scores.js";
-import { type Question, questionnaireSchema } from "./questions.js";
+import { sheetComplete, teamResult, weightedTotal } from "./judging-scores.js";
+import { onlyWeightsDiffer, type Question, questionnaireSchema } from "./questions.js";
 
 const label = { en: "x", es: "x", gl: "x" };
 const idea: Question = {

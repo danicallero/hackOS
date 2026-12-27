@@ -77,7 +77,7 @@ const INTERNAL: Record<string, string> = {
   SponsorPageSettings: "edits sponsor pages through the API",
   WalletButtons: "issues wallet passes through the API",
   RsvpAudienceRows: "audience rows bound to the RSVP settings model",
-  BuilderRowMenu: "question actions of the builders; shown through JudgingPanelBuilder",
+  BuilderRowMenu: "question actions of the builders; shown through JudgingFormEditor",
   BuilderRowPreview: "drag copy of BuilderRow; exists only during a drag",
   FaqItemsDisplay: "sponsor FAQ model",
   Dialog: "banned outside Modal and AlertModal, which wrap it and are documented",
@@ -143,6 +143,7 @@ describe("design-system coverage", () => {
     ),
     ...[
       ["components/forms", "questionnaire-builder.tsx"],
+      ["components/forms", "judging-form-editor.tsx"],
       ["components/forms", "sponsor-page-settings.tsx"],
       ["app/(app)/help-desk", "section-header.tsx"],
     ].map(([dir, file]) => ({ dir, file, names: componentExports(join(SRC, dir, file)) })),

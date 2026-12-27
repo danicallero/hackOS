@@ -147,6 +147,7 @@ export function QueuePanel({
         busy={busy}
         canJudge={canJudge}
         canCall={(canOperate || canJudge) && !isPaused}
+        hasForm={view.challenge?.scoring !== "none"}
         onOpen={onOpenReview}
         onCallBack={(entry) => onManualCall(entry, "called")}
       />
@@ -235,12 +236,13 @@ export function QueuePanel({
 
 const EVALUATED_SHOWN = 3;
 
-/** H36, H37: the ones still to submit come first, so an ended presentation is never lost. */
+/** H36, H37: the ones still to finish come first, so an ended presentation is never lost. */
 function EvaluatedTeams({
   entries,
   busy,
   canJudge,
   canCall,
+  hasForm,
   onOpen,
   onCallBack,
 }: {
@@ -248,6 +250,8 @@ function EvaluatedTeams({
   busy: string | null;
   canJudge: boolean;
   canCall: boolean;
+  /** H44: without one there is nothing to finish. */
+  hasForm: boolean;
   onOpen: (entry: QueueEntry) => void;
   onCallBack: (entry: QueueEntry) => void;
 }) {
@@ -268,23 +272,25 @@ function EvaluatedTeams({
       }
       entries={all ? entries : entries.slice(0, EVALUATED_SHOWN)}
       renderMeta={(entry) =>
-        entry.review_status === "submitted" ? (
+        entry.review_status === "submitted" || !hasForm ? (
           entry.completed_at && formatEventClock(entry.completed_at)
         ) : (
-          <span className="text-warning">{t("evaluationNotSubmitted")}</span>
+          <span className="text-warning">{t("evaluationUnfinished")}</span>
         )
       }
       renderTrailing={(entry) => (
         <>
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.openEvaluated, entry.id)}
-            variant="outline"
-            size="xs"
-            disabled={busy != null || !canJudge}
-            onClick={() => onOpen(entry)}
-          >
-            {t("open")}
-          </Button>
+          {(hasForm || entry.review_status) && (
+            <Button
+              {...judgingAnchor(JUDGING_ANCHORS.openEvaluated, entry.id)}
+              variant="outline"
+              size="xs"
+              disabled={busy != null || !canJudge}
+              onClick={() => onOpen(entry)}
+            >
+              {t("open")}
+            </Button>
+          )}
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.callBack, entry.id)}
             variant="ghost"

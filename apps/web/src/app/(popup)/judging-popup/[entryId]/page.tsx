@@ -66,6 +66,7 @@ function JudgingPopupInner() {
       challenge={null}
       panel={view.data.challenge?.judging_panel_criteria ?? null}
       roomId={roomId}
+      scorerId={view.data.scorer?.id}
       canJudge={canJudge && entry.status !== "called"}
       starting={starting}
       onStart={start}

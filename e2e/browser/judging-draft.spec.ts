@@ -38,7 +38,7 @@ test("a draft never replaces a newer evaluation without asking (H36)", async ({ 
   judging.review.scores.score = 9;
   judging.review.status = "submitted";
   await page.goto("/judging");
-  await expect(page.getByText(webEn.evaluationSubmittedElsewhere)).toBeVisible();
+  await expect(page.getByText(webEn.evaluationConflictDescription)).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-draft-conflict.png" });
   await page.getByRole("button", { name: webEn.loadLatestEvaluation }).click();
   await expect(score(page, 9)).toHaveAttribute("aria-pressed", "true");

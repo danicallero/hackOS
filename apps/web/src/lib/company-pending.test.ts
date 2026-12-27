@@ -16,6 +16,7 @@ const challenge = (values: Partial<Challenge> = {}): Challenge => ({
   criteria: "Impact",
   criteria_i18n: null,
   prizes: [{ name: "Drone" }],
+  scoring: "each_judge",
   judging_panel_criteria: [{ key: "impact", label: "Impact", kind: "scale" }] as never,
   target_seconds_per_team: null,
   presentation_seconds: 480,
@@ -68,15 +69,15 @@ describe("companyPending (H73)", () => {
   it("names the missing step with the challenges page deadline", () => {
     const [item] = companyPending(
       input({
-        challenges: [challenge({ judging_panel_criteria: [] })],
+        challenges: [challenge({ prizes: [] })],
         merchCount: 1,
         dueDate: { challenges: "2027-02-01", merch: null, schedule: null },
       }),
     );
     expect(item).toMatchObject({
       done: false,
-      status: "nextActionChallengeJudging",
-      href: "/challenges/3?tab=judging",
+      status: "nextActionChallengePrize",
+      href: "/challenges/3",
       dueDate: "2027-02-01",
     });
   });

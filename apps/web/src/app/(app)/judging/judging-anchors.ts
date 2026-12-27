@@ -25,8 +25,6 @@ export const JUDGING_ANCHORS = {
   review: "review",
   criteria: "criteria",
   notes: "notes",
-  saveDraft: "save-draft",
-  submitReview: "submit-review",
   demoBanner: "demo-banner",
   demoTour: "demo-tour",
   demoReset: "demo-reset",

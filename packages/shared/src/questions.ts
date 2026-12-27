@@ -226,3 +226,23 @@ export function validateAnswers(
   }
   return errors;
 }
+
+/** H44: weights may change once teams are evaluated; nothing else of the form may. */
+export function onlyWeightsDiffer(before: unknown, after: unknown): boolean {
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  // A form saved before a setting existed lacks the default its next save adds.
+  const withDefaults = (question: unknown) => questionSchema.safeParse(question).data ?? question;
+  const bare = (questions: unknown[]) =>
+    JSON.stringify(
+      questions.map((question) =>
+        Object.entries({ ...(withDefaults(question) as Question), weight: undefined }).sort(
+          ([a], [b]) => a.localeCompare(b),
+        ),
+      ),
+      (_key, value) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+          : value,
+    );
+  return bare(before) === bare(after);
+}

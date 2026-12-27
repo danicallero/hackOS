@@ -566,20 +566,6 @@ function reviewMemberView(m: { id: number | null; name: string; email: string | 
   return { id: m.id, name: m.name?.trim() || (m.email ?? ""), email: m.email };
 }
 
-function reviewVersionView(v: {
-  id: number;
-  changed_fields: string[];
-  created_at: Date;
-  author_name: string | null;
-}) {
-  return {
-    id: v.id,
-    authorName: v.author_name?.trim() ?? "",
-    changedFields: v.changed_fields,
-    createdAt: v.created_at.toISOString(),
-  };
-}
-
 export async function getReviewDetail(scope: ReviewScope, entryId: number): Promise<ReviewDetail> {
   await assertEntryInScope(scope, entryId);
 
@@ -615,22 +601,11 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
     [row.repo_id, scope.fixtureMarker],
   );
 
-  const { rows: versionRows } = await pool.query(
-    `SELECT v.id, v.changed_fields, v.created_at, trim(concat(u.name, ' ', u.surname)) AS author_name
-       FROM attempt_review_versions v
-       JOIN users u ON u.id = v.author_id
-          AND u.account_state = 'active'
-          AND u.is_test_account = $2
-      WHERE v.attempt_id = $1
-      ORDER BY v.created_at ASC`,
-    [entryId, scope.fixtureMarker],
-  );
-
   const criteria = Array.isArray(row.judging_panel_criteria)
     ? (row.judging_panel_criteria as Question[])
     : [];
 
-  const evaluation = await readEvaluationSheets(entryId, row.scoring);
+  const evaluation = await readEvaluationSheets(entryId, row.scoring, criteria);
 
   return {
     entryId: row.entry_id,
@@ -670,7 +645,6 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
     },
     scoring: evaluation.scoring,
     sheets: evaluation.sheets,
-    versions: versionRows.map(reviewVersionView),
   };
 }
 

@@ -60,6 +60,7 @@ for (const layout of ["on", "off"]) {
       page.getByRole("link", { name: `GitHub ${webEn.opensInNewTab}`, exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "6", exact: true }).click();
+    await expect(page.getByText(webEn.evaluationComplete, { exact: true })).toBeVisible();
     const edges = await page.evaluate(() => {
       const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();
       const team = [...document.querySelectorAll("h2")].find(
@@ -76,7 +77,7 @@ for (const layout of ["on", "off"]) {
         clock: rect(card.querySelector("[data-judging-anchor='timers']"))?.left,
         fact: rect(text(card, "Members"))?.left,
         link: rect(card.querySelector("a[href='https://github.com/team/repo']"))?.left,
-        reviewFooterRight: rect(review.querySelector("footer button:last-child"))?.right,
+        reviewFooterRight: rect(review.querySelector("footer > :last-child"))?.right,
         reviewHeaderRight: (() => {
           const header = review.querySelector("header") as HTMLElement;
           return (

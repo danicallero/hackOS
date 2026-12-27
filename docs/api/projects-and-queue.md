@@ -81,12 +81,14 @@ the queue group when several challenges share a queue.
 The web panel (`apps/web/src/app/(app)/judging/review-form.tsx`) mounts one form per queue entry.
 Leaving an entry — switching teams or navigating elsewhere in the app — makes one save
 attempt for edits still in the 800 ms autosave window or held after a failed
-save; a field leased by another judge rejects it with an error toast rather
-than retrying. Responses requested for a previous entry are dropped. A failed
+save, and an error toast says when it could not be saved. Responses requested for a previous entry are dropped. A failed
 autosave stays visible with a retry action and pauses autosave until a save
 succeeds; while edits cannot be saved (failed save, conflict, offline),
 switching teams asks for confirmation, and leaving with any unsaved edits
 triggers the shared unsaved-changes guard (#1014).
+
+`/queue/reviews/:entryId` shows every sheet beside the result. An organiser can correct
+one sheet, or add their own if they have none.
 
 ## helpdesk (H61–H67)
 

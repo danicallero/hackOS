@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import type { EvaluatedEntry, RoomView } from "@/lib/queue";
 import { apiFailure, json, type SentRequest } from "@/test/network";
-import { queueEntry, roomView } from "@/test/room-view";
+import { attemptReview, queueEntry, roomView } from "@/test/room-view";
 import { pageText, setupScreen, text } from "@/test/screen";
 import { JudgingWorkspace } from "./judging-workspace";
 
@@ -233,11 +233,12 @@ describe("after the presentation (H33, H36, H37)", () => {
   const criteria = [
     { key: "score", kind: "scale", min: 0, max: 10, required: false, label: { en: "Score" } },
   ];
-  const show = (patch: Partial<RoomView>) => {
+  const show = (patch: Partial<RoomView>, scoring = "each_judge") => {
     const view = roomView(3, patch);
     view.challenge = {
       ...view.challenge,
       judging_panel_criteria: criteria,
+      scoring,
     } as RoomView["challenge"];
     screen.net.reply("GET /api/queue/rooms/3/view", view);
   };
@@ -250,13 +251,8 @@ describe("after the presentation (H33, H36, H37)", () => {
 
   beforeEach(() => {
     for (const id of [20, 30]) {
-      for (const list of ["review/versions", "review/leases", "sessions"])
-        screen.net.reply(`GET /api/queue/entries/${id}/${list}`, []);
-      screen.net.reply(`GET /api/queue/entries/${id}/review`, {
-        scores: {},
-        notes: null,
-        status: "draft",
-      });
+      screen.net.reply(`GET /api/queue/entries/${id}/sessions`, []);
+      screen.net.reply(`GET /api/queue/entries/${id}/review`, attemptReview());
     }
   });
 
@@ -273,7 +269,7 @@ describe("after the presentation (H33, H36, H37)", () => {
       return json({});
     });
     await screen.click("button", text("endPresentation"));
-    await screen.shows(text("evaluationNotSubmitted"));
+    await screen.shows(text("evaluationUnfinished"));
     expect(notes()).toBe(field);
 
     screen.net.reply("POST /api/queue/entries/21/manual-call", () => {
@@ -283,6 +279,37 @@ describe("after the presentation (H33, H36, H37)", () => {
     await screen.click("button", text("call"));
     await screen.shows(text("otherTeamInRoom", { team: "Team 30" }));
     expect(notes()).toBe(field);
+  });
+
+  it("moves on to the next team once the evaluation is complete", async () => {
+    show({ active: queueEntry(20, "presenting") });
+    await open(JUDGE_PANEL);
+    await screen.until(() => expect(notes()).not.toBeNull());
+    screen.net.reply("POST /api/queue/entries/20/complete", () => {
+      show({ next: [queueEntry(21, "waiting")], evaluated: [ended(20, "submitted")] });
+      return json({});
+    });
+    await screen.click("button", text("endPresentation"));
+    await screen.until(() => expect(screen.has("button", text("endPresentation"))).toBe(false));
+    expect(notes()).not.toBeNull();
+
+    screen.net.reply("POST /api/queue/entries/21/manual-call", () => {
+      show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "submitted")] });
+      return json({});
+    });
+    await screen.click("button", text("call"));
+    await screen.shows(text("submitReviewNotStarted"));
+    expect(pageText()).not.toContain(text("otherTeamInRoom", { team: "Team 30" }));
+  });
+
+  it("shows no form, and nothing to finish, where only the queue is used (H44)", async () => {
+    show({ active: queueEntry(20, "presenting"), evaluated: [ended(30, null)] }, "none");
+    await open(JUDGE_PANEL);
+    await screen.shows("Team 30");
+    await screen.find("button", text("endPresentation"));
+    expect(notes()).toBeNull();
+    expect(pageText()).not.toContain(text("evaluationUnfinished"));
+    expect(screen.has("button", text("open"))).toBe(false);
   });
 
   it("names the team in the room when another evaluation is open, and goes to it", async () => {

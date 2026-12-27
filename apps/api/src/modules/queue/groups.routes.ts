@@ -106,7 +106,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: previewMergeBody,
         summary: "Preview a merged judging form",
         description:
-          "The judging form merging this enterprise's challenges would produce, without writing anything: the de-duplicated union of their questions, how many duplicates were folded away, and any question key renamed because two different questions claimed it. Challenges outside the authorized enterprise are refused. Feeds the review step shown before the merge is confirmed.",
+          "The judging form merging this enterprise's challenges would produce, without writing anything: the de-duplicated union of their questions, how many duplicates were folded away, any question key renamed because two different questions claimed it, and the `scoring` the shared queue would take. Challenges outside the authorized enterprise are refused. Feeds the review step shown before the merge is confirmed.",
       },
     },
     async (req) => previewMergedPanel(req.params.id, req.body.challengeIds),

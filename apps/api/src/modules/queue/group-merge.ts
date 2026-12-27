@@ -1,7 +1,8 @@
 import { EVENTS } from "@hackos/shared/events";
-import { onlyWeightsDiffer, type ScoringMode } from "@hackos/shared/judging-scores";
+import type { ScoringMode } from "@hackos/shared/judging-scores";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { Question } from "@hackos/shared/questions";
+import { onlyWeightsDiffer } from "@hackos/shared/questions";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -405,15 +406,14 @@ export async function mergeQueueGroups(
     await client.query(
       `UPDATE queue_groups
           SET display_name = $1, judging_panel_criteria = $2::jsonb, max_in_waiting_area = $4,
-              scoring = (SELECT c.scoring FROM challenges c WHERE c.id = ANY($5::int[])
-                          ORDER BY c.scoring = 'none', c.id LIMIT 1)
+              scoring = $5
         WHERE id = $3`,
       [
         displayName,
         JSON.stringify(merged.questions),
         targetGroupId,
         capacityRows[0]?.highest,
-        unique,
+        await mergedScoring(client, unique),
       ],
     );
     await recalculateResults(client, [primary]);
@@ -771,6 +771,16 @@ export async function assignableRooms(
 }
 
 /** Writes nothing. */
+/** H44: the first challenge's, unless it only runs the queue and another one has a form. */
+async function mergedScoring(client: Queryable, challengeIds: number[]): Promise<ScoringMode> {
+  const { rows } = await client.query<{ scoring: ScoringMode }>(
+    `SELECT scoring FROM challenges WHERE id = ANY($1::int[])
+      ORDER BY scoring = 'none', id LIMIT 1`,
+    [challengeIds],
+  );
+  return rows[0]?.scoring ?? "each_judge";
+}
+
 export async function previewMergedPanel(enterpriseId: number, challengeIds: number[]) {
   return withTransaction(async (client) => {
     await assertEnterpriseChallenges(client, enterpriseId, challengeIds);
@@ -779,6 +789,7 @@ export async function previewMergedPanel(enterpriseId: number, challengeIds: num
       questions: merged.questions,
       duplicatesDropped: merged.duplicatesDropped,
       renamedKeys: merged.renamedKeys,
+      scoring: await mergedScoring(client, challengeIds),
     };
   });
 }

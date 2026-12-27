@@ -33,6 +33,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
           description: "",
           criteria: "",
           prizes: [],
+          scoring: "each_judge",
           judging_panel_criteria: [
             { key: "impact", kind: "scale", label, min: 1, max: 5, required: true },
           ],
@@ -62,8 +63,14 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
   await expect(tryInDemo).toHaveCount(0);
   await page.goto("/challenges/1?tab=judging");
   await expect(tryInDemo).toBeInViewport({ ratio: 1 });
-  await page.getByRole("button", { name: "Add field" }).click();
-  await page.getByRole("menuitem").filter({ hasText: "Yes or no" }).click();
+  await page.getByRole("button", { name: "Add criterion" }).click();
+  const added = page.getByRole("group", { name: "Criterion 2" });
+  await added.getByRole("textbox", { name: /^Criterion/ }).fill("Works live");
+  await page
+    .getByRole("group", { name: "Works live" })
+    .getByRole("combobox", { name: /Works live/ })
+    .click();
+  await page.getByRole("option", { name: "Yes or no" }).click();
   const [demo] = await Promise.all([context.waitForEvent("page"), tryInDemo.click()]);
   const at = (anchor: (typeof JUDGING_ANCHORS)[keyof typeof JUDGING_ANCHORS], id?: number) =>
     demo.locator(judgingAnchorSelector(anchor, id)).filter({ visible: true });
@@ -76,7 +83,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
     await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Best hack");
     const criteria = at(JUDGING_ANCHORS.criteria);
     await expect(criteria).toContainText("Impact");
-    await expect(criteria).toContainText("Yes or no");
+    await expect(criteria).toContainText("Works live");
     await expect(criteria).not.toContainText("Innovation");
     await expect(criteria.getByRole("button", { name: "5", exact: true })).toBeVisible();
     await expect(criteria.getByRole("button", { name: "6", exact: true })).toHaveCount(0);
@@ -93,7 +100,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
       .dispatchEvent("click")
       .catch(() => undefined),
   ]);
-  await expect(page.getByText("Yes or no").first()).toBeVisible();
+  await expect(page.getByRole("group", { name: "Works live" })).toBeVisible();
 
   await page.goto("/judging/demo?form=builder");
   await expect(page.getByText("This form is no longer here")).toBeVisible();

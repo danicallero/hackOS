@@ -32,8 +32,8 @@ beforeEach(async () => {
 });
 
 const CRITERIA = [
-  { key: "innovation", label: "Innovación", max: 10 },
-  { key: "execution", label: "Ejecución", max: 10 },
+  { key: "innovation", label: { es: "Innovación" }, max: 10 },
+  { key: "execution", label: { es: "Ejecución" }, max: 10 },
 ];
 
 async function setupEntry() {
@@ -63,14 +63,16 @@ const read = async (entryId: number, judgeId: number) =>
     })
   ).json();
 
-const versionsOf = async (entryId: number, judgeId: number) =>
-  (
-    await app.inject({
-      method: "GET",
-      url: `/api/queue/entries/${entryId}/review/versions`,
-      headers: asUser(judgeId),
-    })
-  ).json();
+/** The trail H53 keeps of every change. */
+async function versionsOf(entryId: number) {
+  const { pool } = await import("../../src/db/pool.js");
+  const { rows } = await pool.query(
+    `SELECT author_id, changed_fields, previous, new
+       FROM attempt_review_versions WHERE attempt_id = $1 ORDER BY id`,
+    [entryId],
+  );
+  return rows;
+}
 
 async function teamResultOf(entryId: number) {
   const { pool } = await import("../../src/db/pool.js");
@@ -128,7 +130,7 @@ describe("one sheet per judge (H36)", () => {
       notes: "gran demo",
     });
 
-    const versions = await versionsOf(entryId, judgeA);
+    const versions = (await versionsOf(entryId)).filter((change) => change.author_id === judgeA);
     expect(versions).toHaveLength(2);
     expect(versions[1]).toMatchObject({
       author_id: judgeA,
@@ -144,7 +146,6 @@ describe("one sheet per judge (H36)", () => {
     await save(entryId, judgeA, { scores: { idea: 10 } });
     const before = await read(entryId, judgeA);
     expect(before.peers).toMatchObject([{ judge_id: judgeB, complete: true, answers: null }]);
-    expect(await versionsOf(entryId, judgeA)).toHaveLength(1);
 
     const after = (await save(entryId, judgeA, { scores: { demo: 3 } })).json();
     expect(after.peers[0].answers).toEqual({
@@ -235,12 +236,7 @@ describe("one sheet per judge (H36)", () => {
       headers: asUser(judgeA),
       payload: { scores: { innovation: 7 } },
     });
-    const versions = await app.inject({
-      method: "GET",
-      url: `/api/queue/entries/${entryId}/review/versions`,
-      headers: asUser(judgeA),
-    });
-    expect(versions.json()).toHaveLength(1);
+    expect(await versionsOf(entryId)).toHaveLength(1);
   });
 
   it("only one attempt_review can ever exist per queue entry (1:1, invariant 3)", async () => {
@@ -388,7 +384,7 @@ describe("one scorer per room (H36)", () => {
     const noted = await save(entryId, judgeB, { privateNotes: "ask about the API" });
     expect(noted.json().private_notes).toBe("ask about the API");
     expect(JSON.stringify(await read(entryId, judgeA))).not.toContain("ask about");
-    expect(JSON.stringify(await versionsOf(entryId, judgeA))).not.toContain("ask about");
+    expect(JSON.stringify(await versionsOf(entryId))).not.toContain("ask about");
     expect(await teamResultOf(entryId)).toMatchObject({ total: 72, notes: null });
   });
 
@@ -748,7 +744,7 @@ describe("manual search (H37)", () => {
       headers: asUser(syntheticOperator),
     });
     expect(evaluationsCsv.statusCode).toBe(200);
-    expect(evaluationsCsv.body).toContain("repo_name,status,innovation,execution,notes");
+    expect(evaluationsCsv.body).toContain("repo_name,status,Innovación,Ejecución,notes");
   });
 });
 
@@ -845,7 +841,7 @@ describe("CSV export (H40)", () => {
       .replace(/^\uFEFF/, "")
       .trim()
       .split("\r\n");
-    expect(header).toBe("repo_name,status,innovation,execution,notes");
+    expect(header).toBe("repo_name,status,Innovación,Ejecución,notes");
     expect(row1).toBe("Evaluated Team,submitted,9,7,solid");
     expect(row2).toBe("Pending Team,not_evaluated,,,");
   });

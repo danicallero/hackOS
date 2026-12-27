@@ -462,6 +462,23 @@ describe("judging-form merge", () => {
     expect(body.mergedPanel.duplicatesDropped).toBe(1);
   });
 
+  it("keeps a form when only some of the challenges are judged without one (H44)", async () => {
+    const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE challenges SET scoring = 'none' WHERE id = $1`, [challengeIds[0]]);
+    await pool.query(`UPDATE challenges SET scoring = 'room_scorer' WHERE id = $1`, [
+      challengeIds[1],
+    ]);
+    const preview = await app.inject({
+      method: "POST",
+      url: `/api/enterprises/${enterpriseId}/queue-groups/preview-merge`,
+      headers: asUser(adminId),
+      payload: { challengeIds },
+    });
+    expect(preview.json().scoring).toBe("room_scorer");
+    expect((await merge(enterpriseId, challengeIds, "Shared")).json().scoring).toBe("room_scorer");
+  });
+
   it("renames a key claimed by two different questions", async () => {
     const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2, [
       [scale("nota", "Overall score")],

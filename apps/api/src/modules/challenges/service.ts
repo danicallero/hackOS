@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
-import { onlyWeightsDiffer } from "@hackos/shared/judging-scores";
 import type { I18nText, Question } from "@hackos/shared/questions";
+import { onlyWeightsDiffer } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -179,7 +179,10 @@ export async function getChallenge(challengeId: number, fixtureMarker = false) {
     [challengeId, fixtureMarker],
   );
   if (!rows[0]) throw new NotFoundError("Challenge not found", { challengeId });
-  return challengeReadModel(rows[0]);
+  return {
+    ...challengeReadModel(rows[0]),
+    evaluation_started: await evaluationStarted(pool, challengeId),
+  };
 }
 
 /** #856: UNION (not UNION ALL) so someone both planning and entered gets one alert per channel. */

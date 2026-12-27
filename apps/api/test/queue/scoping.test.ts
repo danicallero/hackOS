@@ -142,7 +142,6 @@ describe("by-id queue resources of another edition (H8, H29, H46)", () => {
     const reads = [
       `/api/queue/entries/${entryId}/history`,
       `/api/queue/entries/${entryId}/review`,
-      `/api/queue/entries/${entryId}/review/versions`,
       `/api/queue/entries/${entryId}/sessions`,
       `/api/queue/rooms/${roomE2}`,
       `/api/queue/groups/${groupE2}/queue`,

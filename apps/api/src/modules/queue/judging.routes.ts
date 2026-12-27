@@ -11,7 +11,6 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { subscribe } from "../../lib/sse.js";
 import { readablePhotoUrls } from "../directory/photo-links.js";
 import { actor } from "./actor.js";
-import { broadcastReviewChanged } from "./broadcast.js";
 import {
   requireAllQueuesExport,
   requireChallengeExport,
@@ -49,7 +48,7 @@ import {
   searchQuery,
   sessionJoinBody,
 } from "./schemas.js";
-import { listSheetVersions, readSheet, saveEvaluation, takeOverScoring } from "./sheets.js";
+import { readSheet, saveEvaluation, takeOverScoring } from "./sheets.js";
 
 /** H36, H37, H40 */
 export function registerJudgingRoutes(app: FastifyInstance): void {
@@ -128,27 +127,6 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => saveEvaluation(req.params.entryId, actor(req.userId), req.body),
-  );
-
-  typed.get(
-    "/api/queue/entries/:entryId/review/versions",
-    {
-      preHandler: judgePanel,
-      config: {
-        routeAccessPolicy: {
-          kind: "contextual",
-          policy: "queue-entry-judge",
-          resource: { source: "params", field: "entryId" },
-        },
-      },
-      schema: {
-        summary: "List evaluation versions",
-        description:
-          "Saved versions of the sheet the caller reads: their own, or the shared one (H36).",
-        params: entryIdParam,
-      },
-    },
-    async (req) => listSheetVersions(req.params.entryId, actor(req.userId)),
   );
 
   // H36

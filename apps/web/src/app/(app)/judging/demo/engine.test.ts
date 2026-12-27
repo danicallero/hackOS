@@ -1,5 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { buildDemoContent } from "./content";
 import { JudgingDemoEngine, type JudgingDemoEvent } from "./engine";
@@ -225,35 +225,40 @@ describe("timers (H37, H39)", () => {
 describe("evaluation (H36)", () => {
   const complete = { innovation: 8, execution: 6 };
 
-  it("keeps drafts apart from submitted evaluations", () => {
+  it("completes an evaluation with its last answer and leaves the team presenting", () => {
     present(1);
     engine.saveReview(1, { scores: { innovation: 8 }, notes: "Good" });
     expect(engine.review(1)).toMatchObject({ status: "draft", notes: "Good" });
-    expect(ids().active).toBe(1);
-    const missing = conflictOf(() => engine.saveReview(1, { submit: true }));
-    expect(missing.status).toBe(400);
+    engine.saveReview(1, { scores: complete });
+    expect(engine.review(1).status).toBe("submitted");
+    expect(engine.getSnapshot()).toMatchObject({
+      activeId: 1,
+      reviewedIds: expect.arrayContaining([1]),
+      finishedOne: false,
+    });
+    engine.saveReview(1, { scores: { innovation: null } });
     expect(engine.review(1).status).toBe("draft");
   });
 
-  it("finishes the presentation when the evaluation is submitted", () => {
+  it("finishes the team when its presentation ends", () => {
     present(1);
     now += 4 * MINUTE;
-    engine.saveReview(1, { scores: complete, submit: true });
+    engine.entryAction(1, "complete");
     expect(engine.getSnapshot()).toMatchObject({
       activeId: null,
       completedIds: [1, 8],
-      submittedIds: expect.arrayContaining([1]),
       finishedOne: true,
     });
     expect(engine.progress()).toMatchObject({ evaluated: 2 });
-    expect(engine.reviewVersions(1)).toHaveLength(1);
   });
 
-  it("records nothing when a save changes nothing", () => {
+  it("changes nothing when a save changes nothing", () => {
     present(1);
     engine.saveReview(1, { scores: { innovation: 8 } });
+    const events = vi.fn();
+    engine.subscribe(events);
     engine.saveReview(1, { scores: { innovation: 8 } });
-    expect(engine.reviewVersions(1)).toHaveLength(1);
+    expect(events).not.toHaveBeenCalled();
   });
 
   it("rejects an answer outside the scale", () => {

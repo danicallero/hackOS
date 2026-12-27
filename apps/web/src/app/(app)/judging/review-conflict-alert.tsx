@@ -2,24 +2,23 @@
 
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { useLocale } from "@/lib/i18n";
-import type { ReviewConflict, ReviewEdit } from "@/lib/review-draft";
+import type { ReviewEdit } from "@/lib/review-draft";
 
 const DESCRIPTION = {
   changed: "evaluationConflictDescription",
-  submitted: "evaluationSubmittedElsewhere",
   failed: "couldNotSaveReview",
 } as const;
 
 /** H36: neither version wins until the judge says which. */
 export function ReviewConflictAlert({
-  conflict,
+  problem,
   team,
   disabled,
   onDiscard,
   onKeep,
 }: {
   /** `failed`: nothing newer is known, the save itself was refused. */
-  conflict: ReviewConflict | "failed";
+  problem: keyof typeof DESCRIPTION;
   /** Outside the evaluation's own form. */
   team?: string;
   disabled?: boolean;
@@ -42,7 +41,7 @@ export function ReviewConflictAlert({
         </>
       }
     >
-      {t(DESCRIPTION[conflict])}
+      {t(DESCRIPTION[problem])}
     </Alert>
   );
 }

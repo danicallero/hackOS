@@ -55,6 +55,8 @@ const tableGrids = [
   docSite,
   "apps/web/src/app/(app)/schedule/",
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
+  // Its columns are the judges of one team, not fields of a record.
+  "apps/web/src/components/common/evaluations-table.tsx",
 ];
 // docs/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
 const editableGrids = [
@@ -815,6 +817,8 @@ function scan(file) {
       report(node, "hand-drawn tone marker (Dot, StatusBadge)");
     if (
       !editable &&
+      // Columns draw their cells; a plain module may hold a record with this field.
+      file.endsWith(".tsx") &&
       ts.isPropertyAssignment(node) &&
       node.name.getText(source) === "editable" &&
       node.initializer.kind === ts.SyntaxKind.TrueKeyword
