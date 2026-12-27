@@ -3,17 +3,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LayoutAnimation, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import {
-  AVATAR,
-  EntityAvatar,
-  EntityChoices,
-  type PickerEntity,
-} from "@/components/entity-choices";
+import { EntityAvatar, EntityChoices, type PickerEntity } from "@/components/entity-choices";
 import { type Ink, InkContext, useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { GroupTitle, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchField } from "@/components/search-field";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
@@ -278,9 +274,9 @@ export function EntityPicker({
                   alignItems: "center",
                   backgroundColor: ink.glass,
                   borderRadius: radius.full,
-                  height: AVATAR,
+                  height: PERSON_PHOTO,
                   justifyContent: "center",
-                  width: AVATAR,
+                  width: PERSON_PHOTO,
                 }}
               >
                 <SymbolView accessible={false} name="plus" size={20} tintColor={ink.label} />
@@ -293,7 +289,7 @@ export function EntityPicker({
               keys={items.map((entity) => entity.key)}
               height={rowHeight}
               handleSide="trailing"
-              separatorInset={space.lg + AVATAR + space.md}
+              separatorInset={PERSON_TEXT_INSET}
               onReorder={(order) =>
                 onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
               }
@@ -324,9 +320,7 @@ export function EntityPicker({
             items.map((entity, index) => (
               <View key={entity.key}>
                 {index === 0 ? null : (
-                  <Separator
-                    inset={entity.kind === "plain" ? space.lg : space.lg + AVATAR + space.md}
-                  />
+                  <Separator inset={entity.kind === "plain" ? space.lg : PERSON_TEXT_INSET} />
                 )}
                 {removable(entity, chosenRow(entity), {
                   minHeight: rowHeight,

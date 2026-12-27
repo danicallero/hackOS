@@ -1,15 +1,12 @@
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Platform, Text, useColorScheme, useWindowDimensions, View } from "react-native";
+import { Logo } from "@/components/company-logo";
 import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
-import {
-  StandLinkResult,
-  StandLogo,
-  StandNfcModal,
-  useStandTagLink,
-} from "@/components/stand-tag-link";
+import { StandLinkResult, StandNfcModal, useStandTagLink } from "@/components/stand-tag-link";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { TitledPage } from "@/components/titled-page";
@@ -171,7 +168,7 @@ export function StandDetailScreen() {
                 paddingVertical: 12,
               }}
             >
-              <StandLogo stand={stand} size={40} />
+              <Logo profile={stand} size={PERSON_PHOTO} />
               <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
                 {t("standsScannable")}
               </Text>

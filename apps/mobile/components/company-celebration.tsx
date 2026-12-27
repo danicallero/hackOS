@@ -207,7 +207,7 @@ function CompanyScene({
                   <PulseRing key={index} index={index} pulse={pulse} rgb={[r, g, b]} dark={dark} />
                 ))}
             <Animated.View style={logoStyle}>
-              <Logo profile={sponsor} dark={dark} muted={false} size={LOGO} />
+              <Logo profile={sponsor} size={LOGO} />
             </Animated.View>
           </View>
           <Animated.View

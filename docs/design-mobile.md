@@ -38,7 +38,10 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | A status, a queue stage | `StatusPill` (`native-ui`); the stage's name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
-| People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
+| A person's face | `PersonAvatar` (`person-avatar`); overlapping, `AvatarStack` (`avatar-stack`) |
+| A company | `Logo` (`company-logo`), never a face or initials |
+| People and companies in a list | `ProfileRows`, or `ProfileRow` for one (`profile-rows`); a row with controls of its own builds on `PageRowText` and `PERSON_PHOTO` |
+| Roles | `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
 
 Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from

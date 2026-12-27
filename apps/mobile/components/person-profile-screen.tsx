@@ -14,17 +14,12 @@ import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
-import {
-  PageRow,
-  PageSection,
-  ProminentSectionsProvider,
-  SectionTitle,
-} from "@/components/page-section";
-import { PersonAvatar } from "@/components/person-avatar";
+import { PageSection, ProminentSectionsProvider, SectionTitle } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard } from "@/components/profile-card";
 import { BareAction, QuietAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
+import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
 import { ScreenState } from "@/components/screen-state";
@@ -456,21 +451,15 @@ function PersonProfile({
               <>
                 {(person?.enterprises ?? []).length > 0 ? (
                   <PageSection title={t("scheduleCompanies")}>
-                    {(person?.enterprises ?? []).map((company) => (
-                      <PageRow
-                        key={company.id}
-                        title={company.name}
-                        href={`/companies/${company.id}`}
-                        leading={
-                          <PersonAvatar
-                            size={MIN_TARGET}
-                            name={company.name}
-                            uri={company.logoUrl}
-                            kind="sponsor"
-                          />
-                        }
-                      />
-                    ))}
+                    <ProfileRows
+                      kind="company"
+                      items={(person?.enterprises ?? []).map((company) => ({
+                        key: String(company.id),
+                        name: company.name,
+                        uri: company.logoUrl,
+                        href: `/companies/${company.id}`,
+                      }))}
+                    />
                   </PageSection>
                 ) : null}
 

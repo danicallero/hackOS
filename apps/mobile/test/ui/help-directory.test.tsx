@@ -62,7 +62,7 @@ jest.mock("@/components/help-desk/rows", () => ({
     </>
   ),
 }));
-jest.mock("@/components/help-desk/avatar-stack", () => ({ AvatarStack: () => null }));
+jest.mock("@/components/avatar-stack", () => ({ AvatarStack: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
 jest.mock("@/components/project-ui", () => ({ CircleButton: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));

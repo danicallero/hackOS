@@ -11,8 +11,7 @@ import { HeaderActions, type HeaderButton } from "@/components/header-actions";
 import { AndroidHeaderButton } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
 import { PageTitle } from "@/components/page-title";
-import { PersonAvatar } from "@/components/person-avatar";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { ProfileRow } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
@@ -299,15 +298,17 @@ export function HelpRequestScreen() {
           </DetailSection>
 
           <DetailSection title={t("helpRequestedBy")}>
-            <PersonLine
-              userId={request.requesterProfile?.userId ?? request.requester?.userId}
-              name={
-                request.requesterProfile?.displayName ??
-                request.requester?.displayName ??
-                t("helpRequester")
-              }
-              photoUrl={requesterPhoto}
-              subtitle={request.requesterProfile?.headline ?? null}
+            <ProfileRow
+              subtitleColor={colors.washSecondaryLabel}
+              item={{
+                userId: request.requesterProfile?.userId ?? request.requester?.userId,
+                name:
+                  request.requesterProfile?.displayName ??
+                  request.requester?.displayName ??
+                  t("helpRequester"),
+                uri: requesterPhoto,
+                subtitle: request.requesterProfile?.headline,
+              }}
               onPress={
                 request.requesterProfile
                   ? () => {
@@ -345,15 +346,16 @@ export function HelpRequestScreen() {
 
           {request.claim ? (
             <DetailSection title={t("helpHelper")}>
-              <PersonLine
-                userId={helper?.userId}
-                name={helper?.displayName ?? t("helpHelper")}
-                photoUrl={helper?.photoUrl ?? null}
-                subtitle={
-                  helper
+              <ProfileRow
+                subtitleColor={colors.washSecondaryLabel}
+                item={{
+                  userId: helper?.userId,
+                  name: helper?.displayName ?? t("helpHelper"),
+                  uri: helper?.photoUrl ?? null,
+                  subtitle: helper
                     ? [helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ")
-                    : null
-                }
+                    : null,
+                }}
                 onPress={
                   helper
                     ? () => {
@@ -489,65 +491,6 @@ function RequestHead({ title, children }: { title: string; children: ReactNode }
     <View style={{ gap: space.sm }}>
       <PageTitle page={page} title={title} kind="name" />
       <Animated.View style={fade}>{children}</Animated.View>
-    </View>
-  );
-}
-
-function PersonLine({
-  userId,
-  name,
-  subtitle,
-  photoUrl,
-  onPress,
-}: {
-  userId?: number;
-  name: string;
-  subtitle?: string | null;
-  photoUrl: string | null;
-  onPress?: () => void;
-}) {
-  const body = (
-    <>
-      <PersonAvatar userId={userId} size={40} name={name} uri={photoUrl} />
-      <View style={{ flex: 1, gap: space.hair }}>
-        <Text style={{ ...type.body, color: colors.label }}>{name}</Text>
-        {subtitle ? (
-          <Text numberOfLines={1} style={{ ...type.footnote, color: colors.label }}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {onPress ? (
-        <SymbolView
-          name="chevron.right"
-          tintColor={colors.washTertiaryLabel}
-          size={12}
-          weight="semibold"
-          accessible={false}
-        />
-      ) : null}
-    </>
-  );
-  const style = {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: space.md,
-    minHeight: 64,
-    paddingVertical: space.row,
-  } as const;
-  return onPress ? (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      onPress={onPress}
-      style={style}
-    >
-      {body}
-    </PressableFeedback>
-  ) : (
-    <View accessible accessibilityLabel={name} style={style}>
-      {body}
     </View>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { Desaturate } from "@/components/company-logo";
 import { FavouriteStar } from "@/components/favourite-star";
 import { EmptyState } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -147,27 +148,6 @@ export function AlbumProgress({ collected, total }: { collected: number; total: 
         </Text>
       </View>
     </View>
-  );
-}
-
-/**
- * Drains the color from whatever sits under it (the parent must `isolation: "isolate"`).
- * React Native's `filter` has no grayscale on iOS, and expo-image has no such prop.
- */
-export function Desaturate() {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        backgroundColor: "gray",
-        bottom: 0,
-        left: 0,
-        mixBlendMode: "saturation",
-        position: "absolute",
-        right: 0,
-        top: 0,
-      }}
-    />
   );
 }
 

@@ -285,7 +285,7 @@ export function CompanyProfileScreen() {
                 color={nameColor}
                 art={
                   <Link.AppleZoomTarget>
-                    <Logo profile={header} dark={dark} muted={uncollected} size={DETAIL_ART} />
+                    <Logo profile={header} muted={uncollected} size={DETAIL_ART} />
                   </Link.AppleZoomTarget>
                 }
                 actions={
@@ -358,8 +358,6 @@ export function CompanyProfileScreen() {
                           key: String(person.userId),
                           userId: person.userId,
                           name: person.name,
-                          firstName: person.firstName,
-                          surname: person.surname,
                           uri: person.avatarUrl,
                           href: `/people/${person.userId}`,
                         }))}

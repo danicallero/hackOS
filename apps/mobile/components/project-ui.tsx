@@ -2,11 +2,11 @@ import { type ReactNode, useMemo } from "react";
 import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
+import { AvatarStack } from "@/components/avatar-stack";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
 import { Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { QueuePlaceLine } from "@/components/queue-place";
@@ -457,7 +457,6 @@ export function ProjectThumb({
   /** H60: a winner wears its medal instead of a capsule. */
   won?: boolean;
 }) {
-  const dark = useColorScheme() === "dark";
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
   if (won) {
@@ -466,7 +465,7 @@ export function ProjectThumb({
       <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
         <GoldFrame width={size} height={size} radius={radius.control} thickness={WIN_FRAME}>
           {face === "logo" && sponsor ? (
-            <Logo profile={sponsor} dark={dark} muted={false} size={inner} flat />
+            <Logo profile={sponsor} size={inner} flat />
           ) : (
             <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
           )}
@@ -483,21 +482,7 @@ export function ProjectThumb({
   return (
     <Badged badge={badge} size={size}>
       {face === "logo" && sponsor ? (
-        <View style={{ height: size, width: size }}>
-          <Logo profile={sponsor} dark={dark} muted={false} size={size} flat />
-          <View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                borderColor: colors.separator,
-                borderCurve: "continuous",
-                borderRadius: radius.control,
-                borderWidth: StyleSheet.hairlineWidth,
-              },
-            ]}
-          />
-        </View>
+        <Logo profile={sponsor} size={size} flat />
       ) : (
         <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={size} />
       )}
@@ -686,42 +671,21 @@ export function TeamStack({
   const { t } = useLocale();
   // H18: members without a public profile have no name; the count must not hide one who has it.
   const team = [...members].sort((a, b) => Number(!a.name) - Number(!b.name));
-  const shown = team.slice(0, 4);
-  const extra = team.length - shown.length;
+  const extra = team.length - 4;
   const namesOf = (people: typeof members) =>
     people.flatMap((member) => member.name?.split(" ")[0] || []).join(", ");
-  const written = [namesOf(shown), extra > 0 ? `+${extra}` : ""].filter(Boolean).join(" ");
+  const written = [namesOf(team.slice(0, 4)), extra > 0 ? `+${extra}` : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <View
-      accessible
-      accessibilityLabel={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
-      style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
-    >
-      <View style={{ flexDirection: "row" }}>
-        {shown.map((member, index) => (
-          <View
-            key={member.userId}
-            style={{
-              borderColor: colors.background,
-              borderRadius: radius.full,
-              borderWidth: 2,
-              marginLeft: index > 0 ? -space.sm : 0,
-            }}
-          >
-            <PersonAvatar
-              userId={member.userId}
-              size={28}
-              name={member.name ?? "?"}
-              uri={member.photoUrl ?? null}
-            />
-          </View>
-        ))}
-      </View>
-      {written ? (
-        <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
-          {written}
-        </Text>
-      ) : null}
-    </View>
+    <AvatarStack
+      label={[t("projectTeam"), namesOf(team)].filter(Boolean).join(": ")}
+      caption={written}
+      people={team.map((member) => ({
+        userId: member.userId,
+        name: member.name,
+        photoUrl: member.photoUrl ?? null,
+      }))}
+    />
   );
 }

@@ -1,6 +1,6 @@
 import { type Href, Link } from "expo-router";
 import { Children, createContext, type ReactNode, useContext } from "react";
-import { type ColorValue, Text, View } from "react-native";
+import { type ColorValue, Text, View, type ViewStyle } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -90,6 +90,61 @@ export function PageSection({
   );
 }
 
+/** The words of a row: its name, the lines under it and whatever else belongs to it. */
+export function PageRowText({
+  title,
+  lines = [],
+  titleColor,
+  lineColor,
+  titleLines,
+  lineLimit,
+  compact = false,
+  selectable = false,
+  style,
+  children,
+}: {
+  title: string;
+  lines?: (string | null | undefined)[];
+  titleColor?: ColorValue;
+  lineColor?: ColorValue;
+  titleLines?: number;
+  lineLimit?: number;
+  compact?: boolean;
+  selectable?: boolean;
+  style?: ViewStyle;
+  children?: ReactNode;
+}) {
+  const ink = useInk();
+  return (
+    <View style={[{ gap: space.hair, minWidth: 0 }, style]}>
+      <Text
+        selectable={selectable}
+        numberOfLines={titleLines}
+        style={[
+          noTextShadow,
+          compact ? type.subhead : type.body,
+          { color: titleColor ?? colors.label },
+        ]}
+      >
+        {title}
+      </Text>
+      {lines.map((line) =>
+        line ? (
+          <Text
+            key={line}
+            selectable={selectable}
+            numberOfLines={lineLimit}
+            style={[noTextShadow, type.footnote, { color: lineColor ?? ink.secondaryLabel }]}
+          >
+            {line}
+          </Text>
+        ) : null,
+      )}
+      {children}
+    </View>
+  );
+}
+
 /** `href` navigates with a zoom into the destination, else `onPress`. */
 export function PageRow({
   leading,
@@ -97,6 +152,9 @@ export function PageRow({
   subtitle,
   subtitleColor,
   compact = false,
+  inset = false,
+  selectable = false,
+  trailing,
   role = "button",
   href,
   onPress,
@@ -106,6 +164,11 @@ export function PageRow({
   subtitle?: string | null;
   subtitleColor?: ColorValue;
   compact?: boolean;
+  /** Inside a card, whose edges the row keeps clear of. */
+  inset?: boolean;
+  selectable?: boolean;
+  /** Keeps its own width beside the name; a control here stays reachable on its own. */
+  trailing?: ReactNode;
   role?: "button" | "link";
   href?: Href;
   onPress?: () => void;
@@ -117,9 +180,22 @@ export function PageRow({
     flexDirection: "row",
     gap: compact ? space.sm : space.md,
     minHeight: MIN_TARGET,
+    paddingHorizontal: inset ? space.lg : 0,
     paddingVertical: compact ? 0 : space.sm,
   } as const;
   const label = [title, subtitle].filter(Boolean).join(", ");
+  const text = (
+    <PageRowText
+      title={title}
+      lines={[subtitle]}
+      lineColor={subtitleColor}
+      titleLines={compact ? 1 : 2}
+      lineLimit={compact ? 1 : 2}
+      compact={compact}
+      selectable={selectable}
+      style={trailing ? undefined : { ...rowShare(!compact), flexShrink: 1 }}
+    />
+  );
   const content = (
     <>
       {leading && href ? (
@@ -129,28 +205,19 @@ export function PageRow({
       ) : (
         leading
       )}
-      <View style={{ ...rowShare(!compact), flexShrink: 1, gap: space.hair }}>
-        <Text
-          numberOfLines={compact ? 1 : 2}
-          style={[noTextShadow, compact ? type.subhead : type.body, { color: colors.label }]}
-        >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text
-            numberOfLines={compact ? 1 : 2}
-            style={[noTextShadow, type.footnote, { color: subtitleColor ?? ink.secondaryLabel }]}
-          >
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
+      {trailing ? (
+        <TitleLine gap={space.md} style={{ flex: 1 }} trailing={trailing}>
+          {text}
+        </TitleLine>
+      ) : (
+        text
+      )}
     </>
   );
   // Not a disabled button: that would dim the row.
   if (!href && !onPress)
     return (
-      <View accessible accessibilityLabel={label} style={layout}>
+      <View accessible={!trailing} accessibilityLabel={label} style={layout}>
         {content}
       </View>
     );

@@ -35,8 +35,7 @@ import { safeBack } from "@/components/navigation";
 import { SectionTitle } from "@/components/page-section";
 import { usePageTop } from "@/components/page-title";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
-import { PersonAvatar } from "@/components/person-avatar";
-import { ProfileRows } from "@/components/profile-rows";
+import { ProfileRow, ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useSavedTranslationReview } from "@/components/saved-translation-review";
 import {
@@ -93,7 +92,6 @@ const DETAIL_COLUMN: ReadingColumn = {
   content: { alignSelf: "flex-start", maxWidth: 760, paddingHorizontal: 20, width: "100%" },
   lead: 20,
 };
-const OWNER_AVATAR = 36;
 const TITLE_HYSTERESIS = 8;
 
 /** `embedded` (two-pane Schedule) has no back. */
@@ -508,7 +506,7 @@ export function ScheduleDetailScreen({
         <View style={{ gap: 24 }}>
           <View>
             {companyItems.length === 1 ? (
-              <ProfileRows compact kind="sponsor" items={companyItems} />
+              <ProfileRows compact kind="company" items={companyItems} />
             ) : null}
             {startsAt && endsAt && date ? (
               <View
@@ -591,8 +589,6 @@ export function ScheduleDetailScreen({
                     key: String(speaker.userId),
                     userId: speaker.userId,
                     name: speaker.name,
-                    firstName: speaker.firstName,
-                    surname: speaker.surname,
                     uri: speaker.avatarUrl,
                     subtitle: speaker.enterprises.map((company) => company.name).join(", ") || null,
                     href: `/people/${speaker.userId}` as const,
@@ -610,7 +606,7 @@ export function ScheduleDetailScreen({
           {companyItems.length > 1 ? (
             <View style={{ gap: space.xs }}>
               <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
-              <ProfileRows kind="sponsor" items={companyItems} />
+              <ProfileRows kind="company" items={companyItems} />
             </View>
           ) : null}
         </View>
@@ -886,34 +882,16 @@ function LocationSection({ heading, location }: { heading: string; location: str
 function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   const name = ownerDisplayName(owner);
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        paddingVertical: space.md,
+    <ProfileRow
+      selectable
+      subtitleColor={colors.washSecondaryLabel}
+      item={{
+        userId: owner.userId ?? undefined,
+        name,
+        uri: owner.userId !== null ? `/api/users/${owner.userId}/photo` : null,
+        subtitle: owner.email !== name ? owner.email : null,
       }}
-    >
-      <PersonAvatar
-        size={OWNER_AVATAR}
-        userId={owner.userId ?? undefined}
-        name={name}
-        uri={owner.userId !== null ? `/api/users/${owner.userId}/photo` : null}
-      />
-      <View style={{ flex: 1, gap: space.hair }}>
-        <Text selectable style={[noTextShadow, { ...type.body, color: colors.label }]}>
-          {name}
-        </Text>
-        {owner.email && owner.email !== name ? (
-          <Text
-            selectable
-            style={[noTextShadow, { ...type.compact, color: colors.washSecondaryLabel }]}
-          >
-            {owner.email}
-          </Text>
-        ) : null}
-      </View>
-    </View>
+    />
   );
 }
 

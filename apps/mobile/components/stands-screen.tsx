@@ -2,17 +2,14 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { Logo } from "@/components/company-logo";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
-import {
-  StandLinkResult,
-  StandLogo,
-  StandNfcModal,
-  useStandTagLink,
-} from "@/components/stand-tag-link";
+import { StandLinkResult, StandNfcModal, useStandTagLink } from "@/components/stand-tag-link";
 import { SymbolView } from "@/components/symbol";
 import { TitledPage } from "@/components/titled-page";
 import { apiFetch } from "@/lib/api";
@@ -25,8 +22,6 @@ import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { type } from "@/theme/tokens";
-
-const LOGO_SIZE = 40;
 
 /** #935, R008: `sponsors:manage` only, like the web Company tags page. */
 export function StandsScreen() {
@@ -153,7 +148,7 @@ export function StandsScreen() {
         <Section>
           {visible.map((stand, index) => (
             <View key={stand.enterpriseId}>
-              {index > 0 ? <Separator inset={16 + LOGO_SIZE + 12} /> : null}
+              {index > 0 ? <Separator inset={PERSON_TEXT_INSET} /> : null}
               <StandRow
                 stand={stand}
                 busy={active?.enterpriseId === stand.enterpriseId}
@@ -219,7 +214,7 @@ function StandRow({
           paddingVertical: 12,
         }}
       >
-        <StandLogo stand={stand} size={LOGO_SIZE} />
+        <Logo profile={stand} size={PERSON_PHOTO} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text
             numberOfLines={accessibilityText ? undefined : 1}

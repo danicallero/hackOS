@@ -10,6 +10,7 @@ import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
@@ -248,7 +249,7 @@ export function InviteTeammatesScreen() {
                       {recipient.contact ? (
                         <PersonAvatar
                           userId={recipient.contact.userId}
-                          size={28}
+                          size={PERSON_PHOTO}
                           name={recipient.contact.displayName}
                           uri={recipient.contact.photoUrl}
                         />

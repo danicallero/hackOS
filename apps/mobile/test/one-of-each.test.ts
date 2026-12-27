@@ -199,3 +199,68 @@ it("the title of a page is PageTitle (H55)", () => {
     "components/reveal-overlay.tsx": 1,
   });
 });
+
+/** A company is `Logo`: a face would give it initials or a mascot instead of the building. */
+function companiesAsFaces(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText() === "PersonAvatar" &&
+      /logo|company|sponsor|enterprise|affiliation/i.test(node.attributes.getText())
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("no company is drawn as a person (H44, H55)", () => {
+  expect(countIn(["app", "components"], companiesAsFaces)).toEqual({});
+});
+
+/** A face of another size is a list of people drawn by hand, unless it is not in a list. */
+function facesOfTheirOwnSize(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText() === "PersonAvatar") {
+      const size = node.attributes.properties.find(
+        (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === "size",
+      );
+      if (!size?.getText().includes("PERSON_PHOTO")) total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("every face in a list is one size (H55)", () => {
+  expect(countIn(["app", "components"], facesOfTheirOwnSize)).toEqual({
+    "components/activity-scanner-screen.tsx": 1,
+    "components/avatar-stack.tsx": 1,
+    "components/connection-celebration.tsx": 2,
+    // The account in the tab bar and behind Others.
+    "components/opaque-router-tabs.tsx": 2,
+    "components/onboarding-share-step.tsx": 1,
+    "components/person-hero-page.tsx": 1,
+    "components/profile-photo-menu.tsx": 1,
+    // `ProfileRow`, smaller in its compact form.
+    "components/profile-rows.tsx": 1,
+  });
+});
+
+function overlappedFaces(tree: ts.SourceFile) {
+  const text = tree.getText();
+  return /<PersonAvatar\b/.test(text) && /marginLeft:[^,}\n]*-(OVERLAP|space|\d)/.test(text)
+    ? 1
+    : 0;
+}
+
+it("overlapping faces are AvatarStack (H55)", () => {
+  expect(countIn(["app", "components"], overlappedFaces)).toEqual({
+    "components/avatar-stack.tsx": 1,
+  });
+});

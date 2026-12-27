@@ -27,6 +27,7 @@ import {
   StatusPill,
 } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { ProfileRow } from "@/components/profile-rows";
 import { QueueCalledBanner } from "@/components/queue-called-banner";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -534,32 +535,17 @@ export function TeamOperationsScreen() {
                   : undefined
               }
             >
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 44,
-                  paddingHorizontal: 16,
-                  paddingVertical: 8,
-                }}
-              >
-                <View style={{ flex: 1, justifyContent: "center" }}>
-                  <Text
-                    selectable
-                    numberOfLines={accessibilityText ? undefined : 1}
-                    style={{ ...type.body, color: colors.label }}
-                  >
-                    {memberDisplayName(member)}
-                  </Text>
-                  <Text
-                    selectable
-                    numberOfLines={1}
-                    style={{ ...type.subhead, color: colors.secondaryLabel }}
-                  >
-                    {member.email}
-                  </Text>
-                </View>
+              <View style={{ backgroundColor: colors.surface }}>
+                <ProfileRow
+                  inset
+                  selectable
+                  item={{
+                    userId: member.userId ?? undefined,
+                    name: memberDisplayName(member),
+                    uri: member.userId === null ? null : `/api/users/${member.userId}/photo`,
+                    subtitle: member.email,
+                  }}
+                />
               </View>
             </SwipeActionRow>
           </View>
@@ -594,51 +580,31 @@ export function TeamOperationsScreen() {
               {memberSearch.candidates.map((candidate) => (
                 <View key={candidate.id}>
                   <Separator inset={0} />
-                  <View
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: 12,
-                      minHeight: 44,
-                      paddingVertical: 6,
+                  <ProfileRow
+                    selectable
+                    item={{
+                      userId: candidate.id,
+                      name: memberCandidateName(candidate),
+                      uri: `/api/users/${candidate.id}/photo`,
+                      subtitle: candidate.email,
                     }}
-                  >
-                    <TitleLine
-                      gap={12}
-                      style={{ flex: 1 }}
-                      trailing={
-                        memberMutation === `add:${candidate.id}` ? (
-                          <AppActivityIndicator size="small" color={colors.accent} />
-                        ) : (
-                          <ActionButton
-                            size="compact"
-                            label={t("add")}
-                            accessibilityLabel={t("teamDetailAddCandidate", {
-                              name: memberCandidateName(candidate),
-                            })}
-                            disabled={memberMutation !== null}
-                            onPress={() => void addMember(candidate.id)}
-                            style={{ paddingHorizontal: 0 }}
-                          />
-                        )
-                      }
-                    >
-                      <Text
-                        selectable
-                        numberOfLines={accessibilityText ? undefined : 1}
-                        style={{ ...type.body, color: colors.label }}
-                      >
-                        {memberCandidateName(candidate)}
-                      </Text>
-                      <Text
-                        selectable
-                        numberOfLines={1}
-                        style={{ ...type.subhead, color: colors.secondaryLabel }}
-                      >
-                        {candidate.email}
-                      </Text>
-                    </TitleLine>
-                  </View>
+                    trailing={
+                      memberMutation === `add:${candidate.id}` ? (
+                        <AppActivityIndicator size="small" color={colors.accent} />
+                      ) : (
+                        <ActionButton
+                          size="compact"
+                          label={t("add")}
+                          accessibilityLabel={t("teamDetailAddCandidate", {
+                            name: memberCandidateName(candidate),
+                          })}
+                          disabled={memberMutation !== null}
+                          onPress={() => void addMember(candidate.id)}
+                          style={{ paddingHorizontal: 0 }}
+                        />
+                      )
+                    }
+                  />
                 </View>
               ))}
               {!memberSearch.loading &&

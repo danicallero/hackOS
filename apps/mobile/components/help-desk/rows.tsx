@@ -19,9 +19,12 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { Logo } from "@/components/company-logo";
 import { Section } from "@/components/native-ui";
+import { PageRowText } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { type MetaSegment, ProjectRow } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import type { HelperCard, HelpRequest } from "@/lib/help-desk";
@@ -127,7 +130,7 @@ export function RequestRow({
         own || !request.requester ? undefined : (
           <PersonAvatar
             userId={request.requester.userId}
-            size={40}
+            size={PERSON_PHOTO}
             name={owner}
             uri={`/api/users/${request.requester.userId}/photo`}
           />
@@ -153,12 +156,7 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
       <View
         style={{ alignItems: "center", flexDirection: "row", gap: space.md, padding: space.lg }}
       >
-        <PersonAvatar
-          size={40}
-          name={helper.affiliation}
-          uri={helper.affiliationLogoUrl}
-          kind="sponsor"
-        />
+        <Logo profile={{ logoUrl: helper.affiliationLogoUrl }} size={PERSON_PHOTO} />
         <Text selectable style={{ ...type.body, color: colors.label, flex: 1 }}>
           {helper.affiliation}
         </Text>
@@ -428,23 +426,20 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
           alignItems: "center",
           flexDirection: "row",
           gap: space.md,
-          paddingVertical: space.md,
+          paddingVertical: space.sm,
         }}
       >
         <Link.AppleZoom>
           <View>
             <PersonAvatar
               userId={helper.userId}
-              size={44}
+              size={PERSON_PHOTO}
               name={helper.displayName}
               uri={helper.photoUrl}
             />
           </View>
         </Link.AppleZoom>
-        <View style={{ flex: 1, gap: space.xxs }}>
-          <Text numberOfLines={2} style={{ ...type.body, fontWeight: "500", color: colors.label }}>
-            {helper.displayName}
-          </Text>
+        <PageRowText title={helper.displayName} titleLines={2} style={{ flex: 1 }}>
           <View
             style={{
               alignItems: "center",
@@ -456,7 +451,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
             <HelperPresence helper={helper} />
             {identity ? <Meta icon="briefcase" text={identity} /> : null}
           </View>
-        </View>
+        </PageRowText>
         <Chevron />
       </PressableFeedback>
     </Link>

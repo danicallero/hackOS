@@ -6,8 +6,10 @@ import { GroupHeader } from "@/components/help-desk/rows";
 import { EmptyState, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
+import { PageRowText } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
@@ -355,7 +357,7 @@ export function PeopleDirectoryScreen({
             keyExtractor={(row) => ("header" in row ? `role:${row.header}` : String(row.userId))}
             ItemSeparatorComponent={({ leadingItem, trailingItem }) =>
               isHeaderRow(leadingItem) || isHeaderRow(trailingItem) ? null : (
-                <Separator inset={gutter + 52} />
+                <Separator inset={gutter + PERSON_PHOTO + space.md} />
               )
             }
             initialNumToRender={12}
@@ -474,7 +476,7 @@ const PersonRow = memo(function PersonRow({
         alignItems: "center",
         backgroundColor: colors.background,
         flexDirection: "row",
-        gap: 12,
+        gap: space.md,
         minHeight: participantWarning ? 98 : 84,
         paddingHorizontal: gutter,
         paddingVertical: 9,
@@ -482,35 +484,20 @@ const PersonRow = memo(function PersonRow({
     >
       <PersonAvatar
         userId={person.userId}
-        size={40}
+        size={PERSON_PHOTO}
         name={displayName}
         uri={person.photoUrl ?? null}
       />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
-        >
-          {displayName}
-        </Text>
-        {showEmailLine ? (
-          <Text
-            numberOfLines={1}
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.footnote.fontSize,
-              fontWeight: "400",
-            }}
-          >
-            {person.email}
-          </Text>
-        ) : null}
-        <Text
-          numberOfLines={1}
-          style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
-        >
-          {roleDisplayName(person.role, t)}, {person.badgeId ?? t("scannerNoBadge")}
-        </Text>
+      <PageRowText
+        title={displayName}
+        lines={[
+          showEmailLine ? person.email : null,
+          `${roleDisplayName(person.role, t)}, ${person.badgeId ?? t("scannerNoBadge")}`,
+        ]}
+        titleLines={accessibilityText ? undefined : 1}
+        lineLimit={1}
+        style={{ flex: 1 }}
+      >
         {participantWarning ? (
           <View style={{ alignItems: "center", flexDirection: "row", gap: 5 }}>
             <SymbolView
@@ -531,7 +518,7 @@ const PersonRow = memo(function PersonRow({
             </Text>
           </View>
         ) : null}
-      </View>
+      </PageRowText>
       <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={14} />
     </Row>
   );

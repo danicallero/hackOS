@@ -160,11 +160,7 @@ export function ChallengeDetailScreen() {
             <DetailHeading
               title={challenge.title}
               color={titleColor}
-              art={
-                company ? (
-                  <Logo profile={company} dark={dark} muted={false} size={DETAIL_ART} />
-                ) : undefined
-              }
+              art={company ? <Logo profile={company} size={DETAIL_ART} /> : undefined}
               actions={site ? <WebsiteAction site={site} /> : undefined}
             >
               {company ? (

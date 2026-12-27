@@ -34,7 +34,11 @@ jest.mock("expo-router", () => ({
   useScrollToTop: () => {},
 }));
 
-jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), ApiError: class ApiError extends Error {} }));
+jest.mock("@/lib/api", () => ({
+  apiFetch: jest.fn(),
+  ApiError: class ApiError extends Error {},
+  getCurrentSessionCookie: () => "",
+}));
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { capabilities: mockCapabilities } }),
 }));

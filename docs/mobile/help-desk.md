@@ -206,7 +206,7 @@ transparent *sheet* bar, `HelpPage` pads sheets by `HeaderHeightContext`.
 
 **Building blocks (`components/help-desk/primitives.tsx`, `rows.tsx`,
 `components/searchable-picker.tsx`).** Inset-grouped `Section`s, `NavRow` /
-`InfoRow`, `PersonAvatar` rows and `EmptyState`. Request and helper rows are
+`InfoRow`, `ProfileRow` for one person and `EmptyState`. Request and helper rows are
 Contacts-style rows (avatar or status symbol, title, secondary line, chevron);
 status is a symbol plus label, not a pill. Catalog selection (`TopicField`)
 is one row that opens `app/help-topics.tsx`, built on the same

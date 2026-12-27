@@ -18,8 +18,8 @@ import { EmptyArt } from "@/components/empty-art";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { ActionButton, InfoRow, Section, SectionFooter, Separator } from "@/components/native-ui";
 import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_TEXT_INSET, ProfileRow } from "@/components/profile-rows";
 import { ProjectGithubLink } from "@/components/project-github";
 import { ProjectJudgingWish } from "@/components/project-judging-wish";
 import {
@@ -456,57 +456,28 @@ function ProjectMembers({ project }: { project: NativeProject }) {
     <>
       {project.members.map((member, index) => (
         <View key={member.userId}>
-          {index > 0 ? <Separator inset={72} trailingInset={space.lg} /> : null}
-          <PressableFeedback
-            feedback="opacity"
-            // Not disabled: a member outside the contacts is still readable, only not a link.
-            accessibilityRole={contacts.has(member.userId) ? "button" : undefined}
+          {index > 0 ? <Separator inset={PERSON_TEXT_INSET} trailingInset={space.lg} /> : null}
+          <ProfileRow
+            inset
+            item={{
+              userId: member.userId,
+              name: member.name ?? "",
+              uri: member.photoUrl ?? null,
+            }}
+            // A member outside the contacts is still readable, only not a link.
             onPress={
               contacts.has(member.userId)
                 ? () => router.push(`/people/${member.userId}`)
                 : undefined
             }
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 12,
-              minHeight: 60,
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-            }}
-          >
-            <PersonAvatar
-              userId={member.userId}
-              size={40}
-              name={member.name ?? "?"}
-              uri={member.photoUrl ?? null}
-            />
-            <TitleLine
-              gap={12}
-              style={{ flex: 1 }}
-              trailing={
-                member.status && member.status !== "active" ? (
-                  <Text
-                    style={{ color: colors.washSecondaryLabel, fontSize: type.subhead.fontSize }}
-                  >
-                    {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
-                  </Text>
-                ) : null
-              }
-            >
-              <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>
-                {member.name}
-              </Text>
-            </TitleLine>
-            {contacts.has(member.userId) ? (
-              <SymbolView
-                accessible={false}
-                name="chevron.right"
-                size={14}
-                tintColor={colors.washTertiaryLabel}
-              />
-            ) : null}
-          </PressableFeedback>
+            trailing={
+              member.status && member.status !== "active" ? (
+                <Text style={{ color: colors.washSecondaryLabel, fontSize: type.subhead.fontSize }}>
+                  {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
+                </Text>
+              ) : null
+            }
+          />
         </View>
       ))}
       {error ? <RequestFeedback error={error} onRetry={reload} /> : null}

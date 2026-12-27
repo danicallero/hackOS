@@ -1,15 +1,16 @@
 import { type Href, Link } from "expo-router";
-import { Text, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { FavouriteStar } from "@/components/favourite-star";
 import { MenuTriggerIcon } from "@/components/native-ui";
+import { PageRowText } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { useLocale } from "@/lib/i18n";
-import { colors, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-export const PERSON_ROW_TEXT_INSET = 76;
 /** Star + menu; a row with only the menu needs one target. */
 const TRAILING_WIDTH = 92;
 const MENU_ONLY_WIDTH = 44;
@@ -58,48 +59,38 @@ export function DiaryPersonRow({
       {href ? (
         <Link.AppleZoom>
           <View>
-            <PersonAvatar userId={userId} size={48} name={available ? name : null} uri={photoUrl} />
+            <PersonAvatar
+              userId={userId}
+              size={PERSON_PHOTO}
+              name={available ? name : null}
+              uri={photoUrl}
+            />
           </View>
         </Link.AppleZoom>
       ) : (
-        <PersonAvatar userId={userId} size={48} name={available ? name : null} uri={photoUrl} />
+        <PersonAvatar
+          userId={userId}
+          size={PERSON_PHOTO}
+          name={available ? name : null}
+          uri={photoUrl}
+        />
       )}
-      <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-        <Text
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{
-            color: available ? colors.label : colors.secondaryLabel,
-            fontSize: type.body.fontSize,
-            fontWeight: available ? "600" : "400",
-          }}
-        >
-          {name}
-        </Text>
-        {headline ? (
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
-          >
-            {headline}
-          </Text>
-        ) : null}
-        {detail ? (
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
-          >
-            {detail}
-          </Text>
-        ) : null}
-      </View>
+      <PageRowText
+        title={name}
+        lines={lines}
+        titleColor={available ? colors.label : colors.secondaryLabel}
+        titleLines={accessibilityText ? undefined : 1}
+        lineLimit={1}
+        style={{ flex: 1 }}
+      />
     </>
   );
   const rowStyle = {
     alignItems: "center" as const,
     flexDirection: "row" as const,
-    gap: 12,
+    gap: space.md,
     minHeight: 72,
-    paddingLeft: 16,
+    paddingLeft: space.lg,
     paddingRight: trailingWidth + 4,
     paddingVertical: 10,
   };
