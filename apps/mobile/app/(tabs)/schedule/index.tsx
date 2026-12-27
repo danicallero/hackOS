@@ -82,6 +82,7 @@ import { useScheduleListPrefs } from "@/lib/schedule-list-prefs";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { showFailure } from "@/lib/show-failure";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
+import { reminderSymbol } from "@/lib/symbol-names";
 import { canManageSchedule, canScanActivities } from "@/lib/tabs";
 import { timeColumnWidth } from "@/lib/time-column";
 import { toError } from "@/lib/to-error";
@@ -1143,7 +1144,7 @@ function ScheduleRow({
             }}
           >
             <SymbolView
-              name={reminderOn ? "bell.fill" : "bell"}
+              name={reminderSymbol(reminderOn)}
               tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
               size={19}
             />

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { render, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { SymbolView } from "@/components/symbol";
-import { ANDROID_SYMBOL_NAMES, type SymbolName } from "@/lib/symbol-names";
+import { ANDROID_SYMBOL_NAMES, reminderSymbol, type SymbolName } from "@/lib/symbol-names";
 import { glyphOutline } from "../font-glyphs";
 
 interface Drawing {
@@ -63,6 +63,12 @@ describe("H55: a symbol that says a state differs from its plain one on Android"
 
   it.each(pairs)("%s and %s are different drawings", async (plain, fill) => {
     expect(await drawnOutline(fill)).not.toEqual(await drawnOutline(plain));
+  });
+
+  it("a reminder that is on is not drawn like one that is off, nor like a plain filled bell (H48)", async () => {
+    const on = await drawnOutline(reminderSymbol(true));
+    expect(on).not.toEqual(await drawnOutline(reminderSymbol(false)));
+    expect(on).not.toEqual(await drawnOutline("bell.fill"));
   });
 
   it("has a glyph for every filled name", async () => {
