@@ -9,6 +9,7 @@ import { noticeTemplate } from "./notice.js";
 import { placesLeftTemplate } from "./places-left.js";
 import { sampleTemplate } from "./sample.js";
 import { sponsorTemplate } from "./sponsor.js";
+import { sponsorsTemplate } from "./sponsors.js";
 import type { CampaignTemplate } from "./template.js";
 import { winnersTemplate } from "./winners.js";
 
@@ -17,6 +18,7 @@ const byId = {
   "brand-sheet": brandSheetTemplate,
   announcement: announcementTemplate,
   sponsor: sponsorTemplate,
+  sponsors: sponsorsTemplate,
   notice: noticeTemplate,
   winners: winnersTemplate,
   information: informationTemplate,
