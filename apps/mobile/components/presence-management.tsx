@@ -16,22 +16,22 @@ import {
   StatusPill,
 } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
+import { PickerSheet } from "@/components/picker-sheet";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SearchField } from "@/components/search-field";
 import { SegmentedControl } from "@/components/segmented-control";
-import { ModalSheet } from "@/components/sheet-scaffold";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
-import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
+import { scanFailureText } from "@/lib/api-error-reason";
+import { showError } from "@/lib/error-toast";
 import { eventDayKey, formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { isTransientError } from "@/lib/offline-error";
 import { durationMinutes, guaranteedMinutesTotal } from "@/lib/presence-timeline";
 import type {
   CertaintyWindow,
@@ -233,7 +233,7 @@ export function PresenceManagement({
       ) : null}
 
       <View style={{ gap: 16 }}>
-        {error && timeline ? (
+        {error ? (
           <RequestFeedback
             error={error}
             message={t("presenceCouldNotLoad")}
@@ -255,26 +255,7 @@ export function PresenceManagement({
                 <AppActivityIndicator color={colors.accent} />
               </View>
             </>
-          ) : error && !timeline ? (
-            <>
-              <Separator />
-              <InfoRow
-                icon="exclamationmark.triangle"
-                label={apiErrorText(error, t, t("presenceCouldNotLoad"))}
-                value=""
-              />
-              {isTransientError(error) ? (
-                <>
-                  <Separator />
-                  <ActionButton
-                    icon="arrow.clockwise"
-                    label={t("retry")}
-                    onPress={() => void load()}
-                  />
-                </>
-              ) : null}
-            </>
-          ) : rows.length === 0 ? (
+          ) : !timeline ? null : rows.length === 0 ? (
             <>
               <Separator />
               <EmptyState
@@ -746,26 +727,17 @@ function ActivityPicker({
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
 
   const activityLabel = ({ name, category }: (typeof activities)[number]) =>
     [name, scheduleTypeMeta(category, t)].filter(Boolean).join(", ");
   const selected = activities.find((activity) => activity.id === selectedId);
-  const needle = query.trim().toLocaleLowerCase();
-  const filtered = needle
-    ? activities.filter((activity) => activityLabel(activity).toLocaleLowerCase().includes(needle))
-    : activities;
-
   return (
     <>
       <PressableFeedback
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={t("presenceChooseActivity")}
-        onPress={() => {
-          setQuery("");
-          setOpen(true);
-        }}
+        onPress={() => setOpen(true)}
         style={{
           alignItems: "center",
           flexDirection: "row",
@@ -784,34 +756,40 @@ function ActivityPicker({
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
 
-      <ModalSheet title={t("activityOrMeal")} onClose={() => setOpen(false)} visible={open}>
-        <SearchField
-          onChange={setQuery}
-          placeholder={t("scannerActivitiesSearchPlaceholder")}
-          value={query}
-        />
-
-        {filtered.length === 0 ? (
-          <NoResultsState inline />
-        ) : (
-          <Section>
-            {filtered.map((activity, index) => (
-              <View key={activity.id}>
-                {index > 0 ? <Separator /> : null}
-                <CheckRow
-                  label={activityLabel(activity)}
-                  selected={activity.id === selectedId}
-                  onPress={() => {
-                    void haptic("light");
-                    onSelect(activity.id);
-                    setOpen(false);
-                  }}
-                />
-              </View>
-            ))}
-          </Section>
-        )}
-      </ModalSheet>
+      {open ? (
+        <PickerSheet
+          title={t("activityOrMeal")}
+          searchPlaceholder={t("scannerActivitiesSearchPlaceholder")}
+          onClose={() => setOpen(false)}
+        >
+          {(query) => {
+            const needle = query.trim().toLocaleLowerCase();
+            const filtered = activities.filter((activity) =>
+              activityLabel(activity).toLocaleLowerCase().includes(needle),
+            );
+            return filtered.length === 0 ? (
+              <NoResultsState inline />
+            ) : (
+              <Section>
+                {filtered.map((activity, index) => (
+                  <View key={activity.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <CheckRow
+                      label={activityLabel(activity)}
+                      selected={activity.id === selectedId}
+                      onPress={() => {
+                        void haptic("light");
+                        onSelect(activity.id);
+                        setOpen(false);
+                      }}
+                    />
+                  </View>
+                ))}
+              </Section>
+            );
+          }}
+        </PickerSheet>
+      ) : null}
     </>
   );
 }
@@ -838,17 +816,15 @@ function SignalEditor({
   useColorScheme();
   const { t } = useLocale();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function save() {
     if (saving) return;
     if (draft.kind === "activity" && draft.activityId == null) {
-      setError(t("presenceActivityRequired"));
+      showError(t("presenceActivityRequired"));
       return;
     }
     if (ownerUserId === undefined) return;
     setSaving(true);
-    setError(null);
     const notes = draft.notes.trim() || null;
     try {
       const scanId = await enqueueLocalScan(buildDraftPayload(draft, userId, notes), ownerUserId);
@@ -865,7 +841,7 @@ function SignalEditor({
       })().catch(() => alert(t("presenceCouldNotSave")));
       await onSaved();
     } catch {
-      setError(t("presenceCouldNotSave"));
+      showError(t("presenceCouldNotSave"));
     } finally {
       setSaving(false);
     }
@@ -882,17 +858,12 @@ function SignalEditor({
   };
 
   return (
-    <ModalSheet
+    <TitledGlassSheet
       title={draft.signal ? t("presenceEditSignal") : t("presenceAddSignal")}
       closes="cancel"
+      fullHeight
       onClose={onClose}
-      action={{
-        icon: "checkmark",
-        label: t("save"),
-        prominent: true,
-        busy: saving,
-        onPress: () => void save(),
-      }}
+      confirm={{ label: t("save"), busy: saving, onPress: () => void save() }}
     >
       {isLockedToActivity ? null : (
         <SegmentedControl
@@ -949,16 +920,7 @@ function SignalEditor({
           value={draft.notes}
         />
       </Section>
-
-      {error ? (
-        <Text
-          selectable
-          style={{ ...type.compact, color: colors.destructiveText, textAlign: "center" }}
-        >
-          {error}
-        </Text>
-      ) : null}
-    </ModalSheet>
+    </TitledGlassSheet>
   );
 }
 

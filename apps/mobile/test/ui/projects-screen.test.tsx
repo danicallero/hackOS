@@ -118,6 +118,30 @@ jest.mock("@/lib/api", () => ({
   },
 }));
 jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
+// The sheet is a route of its own, which this tree does not draw.
+jest.mock("@/components/picker-sheet", () => ({
+  PickerSheet: ({
+    searchPlaceholder,
+    children,
+  }: {
+    searchPlaceholder: string;
+    children: (query: string, clearQuery: () => void) => unknown;
+  }) => {
+    const ReactLib = require("react");
+    const Native = require("react-native");
+    const [query, setQuery] = ReactLib.useState("");
+    return ReactLib.createElement(
+      Native.View,
+      null,
+      ReactLib.createElement(Native.TextInput, {
+        accessibilityLabel: searchPlaceholder,
+        onChangeText: setQuery,
+        value: query,
+      }),
+      children(query, () => setQuery("")),
+    );
+  },
+}));
 let mockGlass = false;
 let mockNativePanes = false;
 jest.mock("@/components/pane-native-stack", () => ({

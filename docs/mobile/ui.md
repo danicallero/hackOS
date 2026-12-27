@@ -24,7 +24,7 @@ and navigation labels shrink to fit.
 
 Failed actions (save, send, cancel, delete, join) report through
 `showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
-`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
+`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal`, `SheetScaffold` and
 `FormModalShell` draws it (the most recently mounted host wins, since a native
 modal covers the root one). The pill is Liquid Glass tinted `colors.destructiveGlassTint` (opaque red without glass), leaves after 5 s, or 8 s with an action,
 pauses while touched, and a tap or a swipe up (a gesture-handler pan) dismisses it. `showFailure(cause,

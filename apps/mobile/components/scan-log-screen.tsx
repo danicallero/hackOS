@@ -1,9 +1,11 @@
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { deviceTimeZone } from "@hackos/shared/event-time";
+import type { ScanLogPage } from "@hackos/shared/scan-log";
 import { type Href, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
-import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
+import { ListFooter } from "@/components/list-footer";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -15,11 +17,13 @@ import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
 import { toError } from "@/lib/to-error";
+import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-const PAGE_SIZE = 30;
+const fetchPage = (offset: number, limit: number) => fetchScanLog(limit, offset);
+const entryKey = (entry: ScanLogEntry) => `${entry.source}-${entry.id}`;
 
 const SOURCE_ICON: Record<ScanLogEntry["source"], SymbolViewProps["name"]> = {
   accreditation: "person.badge.key.fill",
@@ -46,12 +50,18 @@ export function ScanLogScreen() {
   const router = useRouter();
   const { language, t } = useLocale();
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<ScanLogEntry[]>([]);
-  const [total, setTotal] = useState(0);
+  const [data, setData] = useState<ScanLogPage | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [failedOffset, setFailedOffset] = useState(0);
   const [error, setError] = useState<Error | null>(null);
+  const items = data?.items ?? [];
+  const pages = usePageWindow(fetchPage);
+  const list = useInfiniteList({
+    window: pages,
+    resource: { data, setData },
+    keyOf: entryKey,
+    // The search only reads what is loaded.
+    exhaust: query.trim() !== "",
+  });
 
   const origin = Array.isArray(from) ? from[0] : from;
   const fallbackRoute: Href =
@@ -61,42 +71,22 @@ export function ScanLogScreen() {
         ? "/(tabs)/scan"
         : "/(tabs)/others/account";
 
-  const load = useCallback(async (offset: number) => {
-    const page = await fetchScanLog(PAGE_SIZE, offset);
-    setTotal(page.total);
-    setItems((prev) => (offset === 0 ? page.items : [...prev, ...page.items]));
-  }, []);
-
+  const { fetcher } = pages;
   const reload = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      await load(0);
+      setData(await fetcher());
     } catch (cause) {
-      setFailedOffset(0);
       setError(toError(cause));
     } finally {
       setLoading(false);
     }
-  }, [load]);
+  }, [fetcher]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
-
-  async function loadMore() {
-    if (loadingMore || items.length >= total) return;
-    setLoadingMore(true);
-    setError(null);
-    try {
-      await load(items.length);
-    } catch (cause) {
-      setFailedOffset(items.length);
-      setError(toError(cause));
-    } finally {
-      setLoadingMore(false);
-    }
-  }
 
   const filteredItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -140,6 +130,7 @@ export function ScanLogScreen() {
       back={fallbackRoute}
       gap={space.xl}
       onRefresh={reload}
+      onEndReached={list.onEndReached}
       search={{
         label: t("scheduleSearch"),
         placeholder: t("scanLogSearchPlaceholder"),
@@ -157,13 +148,10 @@ export function ScanLogScreen() {
           title={t("statisticsNoScans")}
         />
       )}
-      {error ? (
-        <RequestFeedback
-          error={error}
-          onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
-        />
+      {error ? <RequestFeedback error={error} onRetry={() => void reload()} /> : null}
+      {items.length > 0 && filteredItems.length === 0 && !error && !list.hasMore ? (
+        <NoResultsState />
       ) : null}
-      {items.length > 0 && filteredItems.length === 0 && !error ? <NoResultsState /> : null}
       {groups.map((group) => (
         <Section
           key={group.heading}
@@ -183,14 +171,11 @@ export function ScanLogScreen() {
           ))}
         </Section>
       ))}
-      {items.length < total ? (
-        <ActionButton
-          label={t("scanLogLoadMore")}
-          icon="arrow.down.circle"
-          busy={loadingMore}
-          onPress={() => void loadMore()}
-        />
-      ) : null}
+      <ListFooter
+        loading={list.loadingMore}
+        error={list.moreError}
+        onRetry={() => void list.loadMore()}
+      />
     </TitledPage>
   );
 }

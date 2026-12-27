@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetGround, SheetModal, useOnSheetSurface, useSheetScroll } from "@/components/app-sheet";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { InkContext, PAGE_INK, useInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent, useGlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -155,6 +156,8 @@ export function SheetScaffold({
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <SheetBar {...bar} />
         {footer}
+        {/* A route sheet covers the root host, so a failed action reports here. */}
+        <ErrorToastHost top={SHEET_BAR_HEIGHT} />
       </View>
     </GlassBackdrop>
   );

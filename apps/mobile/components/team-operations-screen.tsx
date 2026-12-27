@@ -26,6 +26,7 @@ import {
   Separator,
   StatusPill,
 } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileRow } from "@/components/profile-rows";
 import { QueueCalledBanner } from "@/components/queue-called-banner";
@@ -610,18 +611,7 @@ export function TeamOperationsScreen() {
               {!memberSearch.loading &&
               memberSearch.searched &&
               memberSearch.candidates.length === 0 ? (
-                <Text
-                  selectable
-                  style={{
-                    ...type.footnote,
-                    color: colors.secondaryLabel,
-
-                    paddingTop: 4,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("teamDetailNoMemberCandidates")}
-                </Text>
+                <NoResultsState inline />
               ) : null}
             </View>
           </>

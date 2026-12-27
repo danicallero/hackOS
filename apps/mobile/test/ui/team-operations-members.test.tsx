@@ -18,7 +18,7 @@ const mockT = (key: string, params?: Record<string, string>) =>
     teamDetailAddMemberHint: "Search for an account.",
     teamDetailMemberSearch: "Search accounts",
     teamDetailMemberSearchPlaceholder: "Name or email",
-    teamDetailNoMemberCandidates: "No accounts match that search.",
+    scannerNoResults: "No accounts match that search.",
     teamDetailMemberCandidateCount: `${params?.count} account candidates`,
     teamDetailAddCandidate: `Add ${params?.name}`,
     teamDetailRemoveMember: "Remove member",

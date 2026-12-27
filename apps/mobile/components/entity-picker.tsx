@@ -1,19 +1,15 @@
-import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LayoutAnimation, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { EntityAvatar, EntityChoices, type PickerEntity } from "@/components/entity-choices";
-import { type Ink, InkContext, useInk } from "@/components/form-ink";
+import { useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
-import { NativeFormSheet } from "@/components/native-form-sheet";
 import { GroupTitle, Section, Separator } from "@/components/native-ui";
+import { PickerSheet } from "@/components/picker-sheet";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_PHOTO, PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SearchField } from "@/components/search-field";
-import { SearchablePickerSheet } from "@/components/searchable-picker";
-import { ModalSheet } from "@/components/sheet-scaffold";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
@@ -345,82 +341,40 @@ export function EntityPicker({
         </Section>
       </View>
       {open ? (
-        <EntityPickerSheet
+        <PickerSheet
           title={title}
           searchPlaceholder={searchPlaceholder}
-          items={items}
-          source={source}
           onClose={() => setOpen(false)}
-          onToggle={(entity, chosen) =>
-            run(`${chosen ? "remove" : "add"}:${entity.key}`, () =>
-              chosen ? onRemove(entity) : onAdd(entity),
-            )
-          }
-          onAddText={onAddText ? (name) => run(`text:${name}`, () => onAddText(name)) : undefined}
-        />
+        >
+          {(query, clearQuery) => (
+            <SearchedChoices
+              items={items}
+              source={source}
+              query={query}
+              onClearQuery={clearQuery}
+              onToggle={(entity, chosen) =>
+                run(`${chosen ? "remove" : "add"}:${entity.key}`, () =>
+                  chosen ? onRemove(entity) : onAdd(entity),
+                )
+              }
+              onAddText={
+                onAddText ? (name) => run(`text:${name}`, () => onAddText(name)) : undefined
+              }
+            />
+          )}
+        </PickerSheet>
       ) : null}
     </>
   );
 }
 
-interface PickerSheetProps {
-  title: string;
-  searchPlaceholder: string;
+interface SearchedChoicesProps {
   items: PickerEntity[];
   source: PickerSource;
-  onClose: () => void;
   onToggle: (entity: PickerEntity, chosen: boolean) => Promise<void>;
   onAddText?: (name: string) => Promise<void>;
-}
-
-/**
- * On iOS a native sheet route, so the system search sits above the keyboard. Android's editor is
- * itself a modal, so the picker is one too.
- */
-function EntityPickerSheet(props: PickerSheetProps) {
-  // The route is drawn outside this tree, so the form's ink travels with its content.
-  const ink: Ink = useInk();
-  if (process.env.EXPO_OS === "ios") {
-    return (
-      <NativeFormSheet
-        content={
-          <InkContext.Provider value={ink}>
-            <EntityPickerRoute {...props} />
-          </InkContext.Provider>
-        }
-        onClose={props.onClose}
-        route={ink.sheetTint ? "/glass-sheet" : "/form-sheet"}
-      />
-    );
-  }
-  return <EntityPickerModal {...props} />;
-}
-
-function EntityPickerRoute(props: PickerSheetProps) {
-  const router = useRouter();
-  const [query, setQuery] = useState("");
-  return (
-    <SearchablePickerSheet
-      title={props.title}
-      searchPlaceholder={props.searchPlaceholder}
-      query={query}
-      onQuery={setQuery}
-      hideClose
-      onConfirm={() => router.back()}
-    >
-      <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
-    </SearchablePickerSheet>
-  );
-}
-
-function EntityPickerModal(props: PickerSheetProps) {
-  const [query, setQuery] = useState("");
-  return (
-    <ModalSheet title={props.title} done onClose={props.onClose} resizable>
-      <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
-      <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
-    </ModalSheet>
-  );
+  query: string;
+  onClearQuery: () => void;
 }
 
 function SearchedChoices({
@@ -430,7 +384,7 @@ function SearchedChoices({
   onAddText,
   query,
   onClearQuery,
-}: PickerSheetProps & { query: string; onClearQuery: () => void }) {
+}: SearchedChoicesProps) {
   const { t } = useLocale();
   const [found, setFound] = useState<PickerEntity[]>([]);
   const [searching, setSearching] = useState(false);

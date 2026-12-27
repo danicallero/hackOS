@@ -29,6 +29,8 @@ import {
   fetchAnnouncementTargetingOptions,
   fetchFoodIntolerances,
 } from "@/lib/announcements-admin";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { showError } from "@/lib/error-toast";
 import { useLocale } from "@/lib/i18n";
 import { toError } from "@/lib/to-error";
 import { fetchTranslationAvailability, type ReviewedText, useTextEdits } from "@/lib/translations";
@@ -130,7 +132,6 @@ export function AnnouncementFormModal({
   const [targetingLoading, setTargetingLoading] = useState(false);
   const [targetingAttempt, setTargetingAttempt] = useState(0);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [offering, setOffering] = useState(false);
@@ -172,7 +173,6 @@ export function AnnouncementFormModal({
     setTranslationsOpen(false);
     setReviewing(false);
     setOffering(false);
-    setError(null);
   }, [ready]);
 
   const translateRead = useRead(
@@ -280,7 +280,7 @@ export function AnnouncementFormModal({
       return hasContent && !isComplete;
     });
     if (completeLanguages.length === 0 || incompleteLanguage) {
-      setError(t("announcementTranslationsRequired"));
+      showError(t("announcementTranslationsRequired"));
       return null;
     }
     const translations = Object.fromEntries(
@@ -289,10 +289,9 @@ export function AnnouncementFormModal({
     const primaryLanguage = completeLanguages[0];
     const primary = values.translations[primaryLanguage];
     if (!primary) {
-      setError(t("announcementSaveError"));
+      showError(t("announcementSaveError"));
       return null;
     }
-    setError(null);
     return {
       ...values,
       title: primary.title.trim(),
@@ -307,8 +306,8 @@ export function AnnouncementFormModal({
     setPending(true);
     try {
       await onSubmit(input);
-    } catch {
-      setError(t("announcementSaveError"));
+    } catch (cause) {
+      showError(apiErrorText(cause, t, t("announcementSaveError")));
     } finally {
       setPending(false);
     }
@@ -713,21 +712,6 @@ export function AnnouncementFormModal({
               </View>
             ) : null}
           </Section>
-        ) : null}
-
-        {error ? (
-          <Text
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            selectable
-            style={{
-              color: colors.destructiveText,
-              fontSize: type.compact.fontSize,
-              textAlign: "center",
-            }}
-          >
-            {error}
-          </Text>
         ) : null}
       </FormModalShell>
       {visible && reviewing ? (

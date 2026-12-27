@@ -33,7 +33,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `ModalSheet` (`sheet-scaffold`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu` (one press when it has a single option, nothing when it has none), `SegmentedControl` (a button beside it is `SEGMENTED_HEIGHT` tall, so both stand level) |
-| Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
+| Pickers | `EntityPicker`, `PickerSheet` (a searchable `SearchablePickerSheet` opened from a page or form), `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
@@ -140,7 +140,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   rests at half height (`tint` for the colour of its form); `SheetModal` is only for the shells (`test/sheet-header.test.ts`).
   `closes="cancel"` when closing drops what was typed. `done` when each choice applies as it is
   made: a check on the right is then the only way out. A sheet is neutral over a colour page unless
-  that page sets `sheetTint`.
+  that page sets `sheetTint`. A list with a search is `PickerSheet` (`components/picker-sheet.tsx`),
+  never a `ModalSheet` with a `SearchField`. On iOS it is a route, which cannot be drawn over a
+  `ModalSheet`: what opens a picker is a page, `TitledGlassSheet` or `FormModalShell`
+  (`test/shared-states.test.ts`).
+- **A long list loads by itself (H55).** The next page is read when the end is reached
+  (`useInfiniteList`, `useEndReached`) and the list ends in `ListFooter`. No "Load more" button and
+  no gesture of its own.
 - **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
   (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
   (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
