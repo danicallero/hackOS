@@ -13,7 +13,7 @@ async function markEnterpriseSynthetic(enterpriseId: number): Promise<void> {
   );
   await pool.query(
     `UPDATE challenges SET is_test_account = true
-      WHERE author IN (SELECT id FROM sponsors WHERE enterprise_id = $1)`,
+      WHERE enterprise_id = $1`,
     [enterpriseId],
   );
 }

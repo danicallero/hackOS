@@ -32,7 +32,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `ModalSheet` (`sheet-scaffold`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
-| Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
+| Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu` (one press when it has a single option, nothing when it has none), `SegmentedControl` (a button beside it is `SEGMENTED_HEIGHT` tall, so both stand level) |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
@@ -330,8 +330,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **A dark full-screen surface asks for a light status bar** (H55, #1948). An
   Android `Modal` copies the page's, so in light mode the clock was black on the
   activity creator. `ImmersiveHeader` asks for every form card; a new black or
-  washed `Modal` renders `<StatusBar style="light" />` inside. `SystemBars` in the
-  root layout keeps both bars on the appearance for every other route.
+  washed `Modal` renders `<StatusBar style="light" />` inside. A mounted
+  `StatusBar` reaches Android only after the page's first renders settle, so a
+  page that opens over a surface of the other tone also calls
+  `StatusBar.setStyle` in a layout effect (`ProfilePage`, #2067). `SystemBars`
+  in the root layout keeps both bars on the appearance for every other route.
 - **A creator is a route on iOS and a `Modal` on Android** (H19, #1948). Opening
   what it created replaces the route on iOS and pushes on Android, where
   `router.replace` would take the tabs away and Back would leave the app.
@@ -595,15 +598,25 @@ dialog only the text scrolls and the buttons stay in view.
   description is always Markdown: `MarkdownText` on its detail, its `compact` form
   inside a card, `plainText` for the system calendar.
 
+## Texts in several languages (H50)
+
+A field stored per language shows `LanguageMenu`: the code of the language being
+written and, while one is missing, a dot. The menu names the missing languages,
+translates everything and moves a misfiled text. Every field of the form shows
+the same menu, because the language belongs to the whole form, and its label for
+VoiceOver starts with the field. After an edit, a sparkle button appears beside
+the menu of that field. After saving, `useSavedTranslationReview` offers what is
+missing ([Translations](./translations.md#where-it-appears)).
+
 ## Activity fields (H48, H59)
 
 In the mobile editor, top to bottom:
 
 | Field | Decision |
 | --- | --- |
-| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and opens the translation review sheet; after an edit, a sparkle button beside it does too. |
+| Title | Large, multiline, first. Its language menu works as described below. |
 | Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
-| Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
+| Location, description | One card. The location has its language menu at the end of the row; the description row previews plain text and opens a full-screen Markdown editor, with the menu in its bar. |
 | Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |
 | Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. It does not restrict scanning. |
 | Publishing | Draft, Scheduled or Shown. The "Publish at" date sits under Scheduled. The Live Activity switch lives here. |

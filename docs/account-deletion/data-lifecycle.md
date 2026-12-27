@@ -53,7 +53,7 @@ synthetic identity-shaped `users` row.
 | `user_roles`: user/assigned_by | Access grant | Staff/role access | Delete subject's role assignments; null subject assigner on unrelated grants | No | Capability access is not audit data. |
 | `user_role_removals`: user/removed_by/time | Role taken away by hand | Keeps automatic grants from giving it back | Delete with the subject; null subject remover | No | Only means something while the account exists. |
 | `enterprise_judges`: user/added_by | Staff/judge roster | Judging operation | Delete subject roster; detach subject adder | No | Identity-dependent judging role. |
-| `sponsors`: user FK/enterprise | Sponsor contact | Sponsor operation | Delete subject row unless needed anchor, then null user FK | No | Preserve organization challenge anchor only. |
+| `sponsors`: user FK/enterprise | Sponsor contact | Sponsor operation | Delete subject row | No | The company and its challenges do not depend on it. |
 | `enterprises`: director ID/name/config | Shared organization | Sponsor operations | Null subject director | No | Organization survives; person link does not. |
 | `food_intolerances`: label/proposer | Shared catalog | Food option catalog | Null subject proposer | No | Labels survive; authorship does not. |
 | `universities`: name/proposer | Shared catalog | Demographic lookup | Null subject proposer | University text copied to anonymous subject if required | Catalog is not a person record. |
@@ -76,7 +76,7 @@ synthetic identity-shaped `users` row.
 | `content_reports`: reporter/target/reason/details/status | Content moderation | Reports (H18) | Delete rows filed by or about the subject in the removal transaction; user FKs cascade on delete; H54 trigger rejects new reports by or about a pending account | No | A report is moderation context, not a participation record; the reported content is read live and never copied, so nothing else retains it. |
 | `project_files`: repo/uploader/object key/thumbnail key | Native project uploads | Projects (H54) | Original and thumbnail objects uploaded by the subject are inventoried and deleted from storage in the removal flow; rows for the subject's solo projects cascade | No | Uploaded files can carry identity. |
 | `submissions`: repo/user/inviter | Team/project relation | Judging | Delete subject membership; null subject inviter | No | No individual submission relationship needed. |
-| `challenges`: sponsor author anchor | Shared challenge | Judging | Survive; sponsor user link is severed | No | Organization-owned challenge needs FK anchor. |
+| `challenges` | Shared challenge | Judging | Survive | No | They belong to the company, not to a person. |
 | `challenge_versions`: editor/snapshot | Content history | Challenge operations | Null subject editor; inspect free-text snapshots | No | Subject authorship not audit requirement. |
 | `challenge_winners`: setter/repo | Judging result | Judging | Null subject setter; shared result may survive | No | Result is shared, actor identity is not required. |
 | `queue_entries`: repo/challenge/room/status/times | No row or team row | Judging queue | Delete with solo orphan; shared entry survives without subject member | No | Queue state is team/project operational data. |

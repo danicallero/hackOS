@@ -22,7 +22,7 @@ async function markSyntheticChallenge(challengeId: number): Promise<void> {
   await pool.query(`UPDATE challenges SET is_test_account = true WHERE id = $1`, [challengeId]);
   await pool.query(
     `UPDATE users u SET is_test_account = true FROM sponsors s
-      WHERE s.user_id = u.id AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+      WHERE s.user_id = u.id AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
     [challengeId],
   );
 }

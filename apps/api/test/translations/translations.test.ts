@@ -189,6 +189,16 @@ describe("POST /api/translations/suggest", () => {
     const machine = await suggest(staff, { es: "Cena", gl: "Cea", en: "" });
     expect(machine.json().texts[0].suggestions.en).toBe("en:Cena");
     expect((await record(staff, "Supper")).statusCode).toBe(200);
+    // H53: approving it again adds nothing, and the text itself stays out.
+    expect((await record(staff, "Supper")).statusCode).toBe(200);
+    const { rows: entries } = await pool.query(
+      "SELECT actor_id, action, after FROM audit_log WHERE entity_type = 'translation' ORDER BY id",
+    );
+    const after = { count: 1, languages: ["en"] };
+    expect(entries).toEqual([
+      { actor_id: rep, action: "reviewed", after },
+      { actor_id: staff, action: "reviewed", after },
+    ]);
     const reviewed = await suggest(staff, { es: "Cena", gl: "Cea", en: "" });
     expect(reviewed.json().texts[0].suggestions.en).toBe("Supper");
   });
@@ -326,17 +336,17 @@ describe("every kind of content survives a review", () => {
       `INSERT INTO enterprises (name, description, description_i18n) VALUES ('Acme', 'Texto', $1) RETURNING id`,
       [es],
     );
-    const { rows: sponsor } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [company[0].id, await createUser()],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      company[0].id,
+      await createUser(),
+    ]);
     const panel = {
       version: 1,
       questions: [{ key: "q1", kind: "short_text", label: es, required: false }],
     };
     await pool.query(
-      `INSERT INTO challenges (author, title, title_i18n, judging_panel_criteria) VALUES ($1, 'Texto', $2, $3)`,
-      [sponsor[0].id, es, panel],
+      `INSERT INTO challenges (enterprise_id, title, title_i18n, judging_panel_criteria) VALUES ($1, 'Texto', $2, $3)`,
+      [company[0].id, es, panel],
     );
     await pool.query(
       `INSERT INTO sponsor_activities (enterprise_id, title, primary_language) VALUES ($1, 'Texto', 'es')`,

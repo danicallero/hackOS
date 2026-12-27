@@ -5,16 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
-import {
-  DialogProperty,
-  NumberProperty,
-  Property,
-  PropertyList,
-} from "@/components/common/property-list";
+import { DialogProperty, Property, PropertyList } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { ChallengeTimes, useConfiguredTimes } from "@/components/queue/queue-times";
+import { useConfiguredTimes } from "@/components/queue/queue-times";
 import { FieldError } from "@/components/ui/field-error";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import {
@@ -31,17 +26,15 @@ import { toast } from "@/lib/toast";
 
 type Patch = (body: Record<string, unknown>) => Promise<void>;
 
-/** H39, H44, H45 */
+/** H39, H44, H45, H46 */
 export function ChallengeProperties({
   challenge,
   canAdmin,
-  canEditTiming,
   canOpenQueue,
   onSaved,
 }: {
   challenge: Challenge;
   canAdmin: boolean;
-  canEditTiming: boolean;
   canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
@@ -51,6 +44,7 @@ export function ChallengeProperties({
     await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
     await onSaved();
   };
+  const { queue } = challenge;
   const times = {
     presentationSeconds: challenge.presentation_seconds,
     preparationSeconds: challenge.preparation_seconds,
@@ -80,54 +74,29 @@ export function ChallengeProperties({
         )
       )}
       {canAdmin && <MandatoryProperty challenge={challenge} onSave={patch} />}
-      {canEditTiming ? (
-        <ChallengeTimes times={times} challengeId={challenge.id} onSaved={onSaved} />
-      ) : (
-        configured(times).map(({ id, label, value, hint }) => (
-          <Property key={id} label={label} hint={hint}>
-            {value}
-          </Property>
-        ))
+      {queue && (
+        <Property label={t("columnQueue")} hint={t("hintChallengeQueue")}>
+          {canOpenQueue ? (
+            <Link href={`/queue/queues/${queue.id}`} className="underline underline-offset-2">
+              {queue.name}
+            </Link>
+          ) : (
+            queue.name
+          )}
+        </Property>
       )}
-      <WaitingCapacityProperty challenge={challenge} canOpenQueue={canOpenQueue} onSave={patch} />
-    </PropertyList>
-  );
-}
-
-/** H46: a shared queue has one value for all its challenges, so it is only edited there. */
-function WaitingCapacityProperty({
-  challenge,
-  canOpenQueue,
-  onSave,
-}: {
-  challenge: Challenge;
-  canOpenQueue: boolean;
-  onSave: Patch;
-}) {
-  const { t } = useLocale();
-  const { max_in_waiting_area: capacity, queue } = challenge;
-  const label = t("waitingRoomCapacity");
-  if (queue?.shared) {
-    return (
-      <Property label={label} hint={t("hintWaitingCapacityShared")}>
-        <span>{capacity}</span>
-        {canOpenQueue && (
-          <Link href={`/queue/queues/${queue.id}`} className="underline underline-offset-2">
-            {t("waitingCapacityChangeInQueue")}
-          </Link>
-        )}
+      {configured(times).map(({ id, label, value, hint }) => (
+        <Property key={id} label={label} hint={hint}>
+          {value}
+        </Property>
+      ))}
+      <Property
+        label={t("waitingRoomCapacity")}
+        hint={t(queue?.shared ? "hintWaitingCapacityShared" : "hintWaitingCapacity")}
+      >
+        {challenge.max_in_waiting_area}
       </Property>
-    );
-  }
-  return (
-    <NumberProperty
-      label={label}
-      hint={t("hintWaitingCapacity")}
-      value={capacity}
-      min={0}
-      required
-      onSave={(maxInWaitingArea) => onSave({ maxInWaitingArea })}
-    />
+    </PropertyList>
   );
 }
 

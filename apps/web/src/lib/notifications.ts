@@ -101,7 +101,7 @@ export interface AuditEntry extends AuditRow {
   nearby: AuditRow[];
 }
 
-interface AuditFilters {
+export interface AuditFilters {
   requestId?: string;
   entityType?: string;
   entityId?: string;
@@ -109,14 +109,22 @@ interface AuditFilters {
   subjectUserId?: number;
   userId?: number;
   search?: string;
+  /** The history of one thing: "role:3", or "settings". */
+  about?: string;
   area?: AuditArea;
   /** Comma-separated `entityType:action` pairs. */
   events?: string;
   action?: string;
   dateFrom?: string;
   dateTo?: string;
-  limit: number;
-  offset: number;
+  /** Permissions, exports, deletions and edition changes. */
+  sensitive?: "true";
+}
+
+export interface AuditPage {
+  items: AuditRow[];
+  names: AuditNames;
+  total: number;
 }
 
 export interface AuditVocabularyEntry {
@@ -158,10 +166,10 @@ export const notificationsApi = {
       preferences: items,
     }),
 
-  queryAudit: (filters: AuditFilters) =>
-    api.get<{ items: AuditRow[]; names: AuditNames; total: number }>("/api/audit", {
-      query: { ...filters },
-    }),
+  queryAudit: (query: AuditFilters & { limit: number; offset: number }) =>
+    api.get<AuditPage>("/api/audit", { query: { ...query } }),
+  /** The newest entries that match, up to the API's limit. Leaves an entry of its own. */
+  exportAudit: (filters: AuditFilters) => api.post<AuditPage>("/api/audit/export", { ...filters }),
   getAuditActions: () => api.get<{ items: AuditVocabularyEntry[] }>("/api/audit/actions"),
   getAuditEntry: (id: number) => api.get<AuditEntry>(`/api/audit/${id}`),
 };
