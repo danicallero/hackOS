@@ -203,8 +203,9 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   // the text nor the provider's words get to the audit.
   campaign_delivery: ["post", "schedule", "reason", "outcome", "acceptedRisk"],
   certificate_type: ["name", "title", "body", "name_i18n", "title_i18n", "body_i18n"],
-  university: ["name"],
-  university_degree: ["name"],
+  form_library: ["name", "names"],
+  university: ["name", "names"],
+  university_degree: ["name", "names"],
   food_intolerance: ["label"],
   role: ["name"],
   edition: ["name"],

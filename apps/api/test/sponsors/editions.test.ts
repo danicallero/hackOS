@@ -51,12 +51,8 @@ describe("enterprises per edition", () => {
     const app = await getApp();
     await enterprise("Current Co", "e2026");
     const e2Id = await enterprise("Second Co", "e2");
-    const sponsor = await pool.query(
-      "INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id",
-      [e2Id],
-    );
-    await pool.query("INSERT INTO challenges (author, title) VALUES ($1, 'E2 challenge')", [
-      sponsor.rows[0].id,
+    await pool.query("INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'E2 challenge')", [
+      e2Id,
     ]);
 
     const names = async (edition?: string) =>

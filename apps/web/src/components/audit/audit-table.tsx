@@ -28,10 +28,10 @@ import { relativeTime } from "@/lib/relative-time";
 
 const NO_NAMES: AuditNames = {};
 
-function useColumns(reader: AuditReader): Column<AuditGroup>[] {
+function useColumns(reader: AuditReader, showArea: boolean): Column<AuditGroup>[] {
   const { t, language } = useLocale();
   const now = useNow(60_000);
-  return [
+  const columns: Column<AuditGroup>[] = [
     {
       id: "when",
       width: "w-44",
@@ -65,6 +65,7 @@ function useColumns(reader: AuditReader): Column<AuditGroup>[] {
       cell: ({ row }) => auditAreaLabel(row, reader),
     },
   ];
+  return showArea ? columns : columns.filter(({ id }) => id !== "area");
 }
 
 function MobileRow({ group, reader }: { group: AuditGroup; reader: AuditReader }) {
@@ -97,6 +98,7 @@ export function AuditTable({
   limit,
   onOffsetChange,
   stateKey,
+  showArea = true,
   loading,
   error,
   onRetry,
@@ -109,7 +111,9 @@ export function AuditTable({
   offset: number;
   limit: number;
   onOffsetChange: (offset: number) => void;
-  stateKey: string;
+  stateKey?: string;
+  /** Off when every entry is about the same thing. */
+  showArea?: boolean;
   loading: boolean;
   error: unknown;
   onRetry: () => Promise<unknown>;
@@ -118,7 +122,7 @@ export function AuditTable({
 }) {
   const { t } = useLocale();
   const reader = useAuditReader(names);
-  const columns = useColumns(reader);
+  const columns = useColumns(reader, showArea);
   const groups = useMemo(() => groupAuditRows(items), [items]);
   return (
     <>

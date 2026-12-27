@@ -6,6 +6,7 @@ import { resolveRoom } from "@hackos/shared/localized-text";
 import { placeToForm } from "@hackos/shared/schedule-form";
 import { DoorIcon } from "@phosphor-icons/react/dist/csr/Door";
 import { useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -173,6 +174,7 @@ export function RoomFormPanel({
           {queueHint && <Hint id="room-form-enterprise-hint">{queueHint}</Hint>}
         </div>
       </form>
+      {room && <AuditHistory kind="room" id={room.id} className="pt-(--space-within-section)" />}
     </SidePanelEditor>
   );
 }

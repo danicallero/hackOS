@@ -77,9 +77,8 @@ async function countWhere(
 
 async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
   const { rows: challenges } = await client.query(
-    `SELECT c.id, c.title, s.enterprise_id
+    `SELECT c.id, c.title, c.enterprise_id
        FROM challenges c
-       JOIN sponsors s ON s.id = c.author
       WHERE c.event_key = current_edition()
       ORDER BY c.id
       FOR UPDATE OF c`,
@@ -90,10 +89,9 @@ async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
   // Ids are pre-allocated so one statement creates every group and its link.
   await client.query(
     `WITH src AS (
-       SELECT c.id AS challenge_id, c.title, s.enterprise_id,
+       SELECT c.id AS challenge_id, c.title, c.enterprise_id,
               nextval(pg_get_serial_sequence('queue_groups', 'id'))::int AS group_id
          FROM challenges c
-         JOIN sponsors s ON s.id = c.author
         WHERE c.id = ANY($1::int[])
      ), created AS (
        INSERT INTO queue_groups (id, enterprise_id, display_name) OVERRIDING SYSTEM VALUE
