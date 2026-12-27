@@ -14,11 +14,13 @@ export function ScheduleField({
   value,
   onChange,
   problem,
+  note,
   hint,
 }: {
   value: string;
   onChange: (value: string) => void;
   problem: string | null;
+  note: string | null;
   hint?: string;
 }) {
   const { t } = useLocale();
@@ -41,7 +43,7 @@ export function ScheduleField({
       {problem ? (
         <FieldError id={`${id}-status`}>{problem}</FieldError>
       ) : (
-        hint && <Hint id={`${id}-status`}>{hint}</Hint>
+        (note ?? hint) && <Hint id={`${id}-status`}>{note ?? hint}</Hint>
       )}
     </div>
   );

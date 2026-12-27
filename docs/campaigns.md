@@ -1078,7 +1078,9 @@ shows stays.
 - **Schedule** asks for the day and time on the event's clock and confirms the number in the same way.
   Until its time the email only reads, the page and the list say when it goes out, and whoever has
   `campaigns:send` can change the time or cancel the schedule. When the time comes the page reads the
-  delivery again. If it did not go out, the page says why and offers to send or schedule it again.
+  delivery again. If it did not go out, the list says so and the page says why, until somebody
+  approves the email again. A time that a clock change skips or repeats says when it goes out before
+  it is confirmed, and one that cannot be read is never sent.
 - **Results** show what the mail service reported about the accepted messages. Without reports the
   page says so instead of showing zeros.
 

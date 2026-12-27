@@ -501,8 +501,12 @@ describe("a scheduled email (#1420)", () => {
     ...changes,
   });
   const goesOut = (at: string) => `campaignGoesOut ${formatEventDate(at, "en", "dateTime")}`;
-  const writeTime = async (at: string) => {
-    const [day = "", time = ""] = toDatetimeLocal(at).split("T");
+  const writeTime = (at: string) => writeClock(...splitClock(toDatetimeLocal(at)));
+  const splitClock = (local: string): [string, string] => {
+    const [day = "", time = ""] = local.split("T");
+    return [day, time];
+  };
+  const writeClock = async (day: string, time: string) => {
     const panel = getByRole(document.body, "dialog");
     const [dayBox, timeBox] = panel.querySelectorAll<HTMLInputElement>("input[type=text]");
     for (const [box, written] of [
@@ -512,7 +516,7 @@ describe("a scheduled email (#1420)", () => {
       if (!box) throw new Error("The dialog has no date and time");
       await act(async () => {
         fireEvent.change(box, { target: { value: written } });
-        fireEvent.blur(box);
+        fireEvent.focusOut(box);
       });
     }
   };
@@ -560,6 +564,30 @@ describe("a scheduled email (#1420)", () => {
       { recipients: 121, schedule: { at, timeZone } },
     ]);
     shows(goesOut(at));
+  });
+
+  it("never takes the old time under one that cannot be read", async () => {
+    const delivery = waiting();
+    stored.delivery = delivery;
+    await open();
+    await press("campaignReschedule");
+    const [day] = splitClock(toDatetimeLocal(delivery.scheduledSend?.schedule.at ?? ""));
+    await writeClock(day, "25:00");
+    await press("campaignScheduleTo 121");
+    expect(posts("/reschedule")).toHaveLength(0);
+    button("campaignScheduleTo 121");
+  });
+
+  it("no longer says why it failed once it is approved again", async () => {
+    const failed = scheduled({
+      status: "failed",
+      error: "campaign_schedule_unauthorized",
+      finishedAt: "2026-11-30T10:00:00.000Z",
+    });
+    stored.delivery = approved(undefined, { scheduledSend: failed });
+    await open();
+    hides("apiError_campaign_schedule_unauthorized");
+    button("campaignSchedule");
   });
 
   it("can be sent or edited again once the schedule is canceled", async () => {
