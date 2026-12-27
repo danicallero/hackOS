@@ -409,6 +409,8 @@ describe("publishing in Discord (#1420)", () => {
 
 describe("the Discord server of an edition (#1420)", () => {
   let organizer: number;
+  const roles = { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] };
+  const choose = (serverId: string | null, user?: number) => call("PUT", { serverId, roles }, user);
   const call = async (method: "GET" | "PUT", payload?: object, user = organizer) =>
     (await getApp()).inject({
       ...{ method, url: "/api/campaigns/discord", headers: asUser(user) },
@@ -439,9 +441,9 @@ describe("the Discord server of an edition (#1420)", () => {
   });
 
   it("saves the choice once, with who made it (H53)", async () => {
-    const res = await call("PUT", { serverId: FAKE_GUILD.id });
+    const res = await choose(FAKE_GUILD.id);
     expect(res.json().serverId).toBe(FAKE_GUILD.id);
-    await call("PUT", { serverId: FAKE_GUILD.id });
+    await choose(FAKE_GUILD.id);
     expect((await call("GET")).json().serverId).toBe(FAKE_GUILD.id);
     expect(await audits()).toHaveLength(1);
     const noRoles = {
@@ -452,19 +454,19 @@ describe("the Discord server of an edition (#1420)", () => {
       before: { discordServer: null, ...noRoles },
       after: { discordServer: FAKE_GUILD.name, ...noRoles },
     });
-    expect((await call("PUT", { serverId: null })).json().serverId).toBeNull();
+    expect((await choose(null)).json().serverId).toBeNull();
     expect(await audits()).toHaveLength(2);
   });
 
   it("refuses a server the bot is not in, and saves nothing", async () => {
-    const res = await call("PUT", { serverId: "100000000000000099" });
+    const res = await choose("100000000000000099");
     expect(res.statusCode).toBe(400);
     expect(res.json().error.details.code).toBe("discord_server_unknown");
     expect(await audits()).toHaveLength(0);
   });
 
   it("belongs to its edition", async () => {
-    await call("PUT", { serverId: FAKE_GUILD.id });
+    await choose(FAKE_GUILD.id);
     await pool.query(
       `UPDATE editions SET is_current = false;
        INSERT INTO editions (event_key, name, status, is_current) VALUES ('next', 'Next', 'active', true)`,
@@ -488,6 +490,6 @@ describe("the Discord server of an edition (#1420)", () => {
   it("needs the capability to manage the event", async () => {
     const other = await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_WRITE]);
     expect((await call("GET", undefined, other)).statusCode).toBe(403);
-    expect((await call("PUT", { serverId: null }, other)).statusCode).toBe(403);
+    expect((await choose(null, other)).statusCode).toBe(403);
   });
 });

@@ -18,7 +18,7 @@ export interface DiscordEditionSettings {
   roles: DiscordRoleSettings;
 }
 
-export const NO_ROLES: DiscordRoleSettings = {
+const NO_ROLES: DiscordRoleSettings = {
   sponsorRoleId: null,
   organizerRoleId: null,
   organizerFrom: [],

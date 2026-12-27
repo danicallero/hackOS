@@ -6,7 +6,6 @@ import { requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
-import { NO_ROLES } from "./discord-roles/settings.js";
 import { actorOf } from "./route-access.js";
 import { discordPeopleQuery } from "./schemas.js";
 import { searchDiscordPeople } from "./social/discord-people.js";
@@ -25,8 +24,7 @@ const discordServerBody = z
         organizerRoleId: discordId.nullable(),
         organizerFrom: z.array(z.number().int().positive()).max(50),
       })
-      .strict()
-      .default(NO_ROLES),
+      .strict(),
   })
   .strict();
 
