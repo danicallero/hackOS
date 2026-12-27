@@ -7,7 +7,9 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { campaignsTopicForFixture } from "../../lib/active-broadcast.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
+import { renderFilesPrefix } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
+import { deletePrefix } from "../../lib/storage.js";
 
 /**
  * #1420: every change of a render's state. A worker holds a render through its lease: the token
@@ -98,21 +100,42 @@ export async function cancelRendersOfClosedEditions(): Promise<void> {
 
 /** The last try allowed ends the render. */
 const brokenTry = (
-  reason: "$1" | "$3",
+  reason: "$2" | "$3",
 ) => `attempts = attempts + 1, error = ${reason}, progress = 0,
   status = CASE WHEN attempts + 1 >= ${RENDER_MAX_ATTEMPTS} THEN 'failed' ELSE 'queued' END,
   finished_at = CASE WHEN attempts + 1 >= ${RENDER_MAX_ATTEMPTS} THEN now() END,
   next_attempt_at = now() + interval '${RETRY_BASE_SECONDS} seconds' * power(2, attempts)`;
 
+const LOST = `status = 'running' AND leased_until < now() AND event_key NOT IN ${CLOSED_EDITIONS}`;
+
+/**
+ * The lost worker may have died between storing its file and recording it. With the row locked it
+ * cannot be recording it now, so whatever is in the render's folder belongs to nobody.
+ */
+async function recoverLostRender(id: number): Promise<boolean> {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<{ campaign_id: number }>(
+      `SELECT campaign_id FROM campaign_renders WHERE id = $1 AND ${LOST} FOR UPDATE SKIP LOCKED`,
+      [id],
+    );
+    if (!rows[0]) return false;
+    await deletePrefix(renderFilesPrefix(rows[0].campaign_id, id));
+    await client.query(
+      `UPDATE campaign_renders SET ${brokenTry("$2")}, ${RELEASED} WHERE id = $1`,
+      [id, ERROR_REASONS.CAMPAIGN_RENDER_FAILED],
+    );
+    return true;
+  });
+}
+
 /** Its worker died: a render that had started spends a try, in case it is what killed it. */
 export async function recoverLostRenders(): Promise<void> {
   const { rows } = await pool.query<{ id: number }>(
-    `UPDATE campaign_renders SET ${brokenTry("$1")}, ${RELEASED}
-      WHERE status = 'running' AND leased_until < now() AND event_key NOT IN ${CLOSED_EDITIONS}
-      RETURNING id`,
-    [ERROR_REASONS.CAMPAIGN_RENDER_FAILED],
+    `SELECT id FROM campaign_renders WHERE ${LOST} ORDER BY id`,
   );
-  await announceRenders(idsOf(rows));
+  for (const { id } of rows) {
+    if (await recoverLostRender(id)) await announceRenders([id]);
+  }
 }
 
 /**

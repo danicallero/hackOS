@@ -5,7 +5,7 @@ import { AppError, NotFoundError } from "../../runtime/errors.js";
 import { getRequestContext, runWithRequestContext } from "../../runtime/request-context.js";
 import { sendRenderedEmail } from "../notifications/channels/email.js";
 import type { MailMessage } from "../notifications/channels/email-types.js";
-import { registerEmailSender } from "../notifications/email-senders.js";
+import { EMAIL_TEST_CATEGORY, registerEmailSender } from "../notifications/email-senders.js";
 import { SupersededDispatchError } from "../notifications/errors.js";
 import { type EmailPayload, normalizeLanguage } from "../notifications/templates.js";
 import { findAsset } from "./assets.js";
@@ -16,7 +16,7 @@ import { findTestReader } from "./email-test-readers.js";
 import { assertEditionOpen } from "./renders.js";
 
 /** The outbox row says only which delivery and language, never what they say or to which address. */
-export const CAMPAIGN_TEST_TEMPLATE = "campaign.test";
+export const CAMPAIGN_TEST_TEMPLATE = EMAIL_TEST_CATEGORY;
 
 export const campaignTestPayload = (deliveryId: number, language: string): EmailPayload => ({
   template: CAMPAIGN_TEST_TEMPLATE,

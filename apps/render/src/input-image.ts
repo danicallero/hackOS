@@ -71,13 +71,40 @@ function webpHeader(bytes: Buffer): ImageHeader | null {
 const isFrame = (marker: number) =>
   marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
 
+const ORIENTATION_TAG = 0x0112;
+
+/** Cameras save a portrait on its side and say so in the EXIF block; Chrome draws it upright. */
+function isOnItsSide(segment: Buffer): boolean {
+  if (segment.toString("latin1", 0, 6) !== "Exif\0\0") return false;
+  const tiff = segment.subarray(6);
+  if (tiff.length < 8) return false;
+  const little = tiff.toString("latin1", 0, 2) === "II";
+  const short = (at: number) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
+  const directory = little ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4);
+  if (directory + 2 > tiff.length) return false;
+  const entries = short(directory);
+  for (let index = 0; index < entries; index += 1) {
+    const entry = directory + 2 + index * 12;
+    if (entry + 12 > tiff.length) return false;
+    if (short(entry) === ORIENTATION_TAG) return short(entry + 8) >= 5 && short(entry + 8) <= 8;
+  }
+  return false;
+}
+
 function jpegHeader(bytes: Buffer): ImageHeader | null {
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return null;
   let at = 2;
+  let sideways = false;
   while (at + 9 <= bytes.length && bytes[at] === 0xff) {
     const marker = bytes[at + 1] ?? 0;
     if (isFrame(marker)) {
-      return { type: "jpg", width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+      const [height, width] = [bytes.readUInt16BE(at + 5), bytes.readUInt16BE(at + 7)];
+      return sideways
+        ? { type: "jpg", width: height, height: width }
+        : { type: "jpg", width, height };
+    }
+    if (marker === 0xe1) {
+      sideways ||= isOnItsSide(bytes.subarray(at + 4, at + 2 + bytes.readUInt16BE(at + 2)));
     }
     // 0xFF may pad a marker; every other segment states its length after it.
     at += marker === 0xff ? 1 : 2 + bytes.readUInt16BE(at + 2);

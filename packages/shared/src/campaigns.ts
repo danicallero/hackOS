@@ -1,8 +1,11 @@
-import type { CampaignAudience, CampaignAudienceLeftOutReason } from "./campaign-audience.js";
-import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
-import type { CampaignInputProblem } from "./campaign-templates.js";
-import type { EmailContentFormat, EmailContentWarning } from "./email-content.js";
-import { LANGS, type Language } from "./locale.js";
+import type {
+  CampaignAudience,
+  CampaignAudienceLeftOutReason,
+} from "@hackos/shared/campaign-audience";
+import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
+import type { EmailContentFormat, EmailContentWarning } from "@hackos/shared/email-content";
+import { LANGS, type Language } from "@hackos/shared/locale";
 
 /** #1420: the campaign contract shared by the API and the web. */
 export const CAMPAIGN_STATUSES = ["active", "archived"] as const;
@@ -195,7 +198,12 @@ export interface CampaignDelivery {
   revision: number;
   author: CampaignAuthor | null;
   /** Null unless it is approved; `by` is null once that account is removed (H54). */
-  approval: { by: CampaignAuthor | null; at: string } | null;
+  approval: {
+    by: CampaignAuthor | null;
+    at: string;
+    /** The approver confirmed it goes out although it tells a result that was not public (H60). */
+    unpublishedResult: boolean;
+  } | null;
   createdAt: string;
   updatedAt: string;
   /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
@@ -279,8 +287,10 @@ export interface CampaignDeliveryProblem {
     | "piece_archived"
     /** A rendered file whose version is not known any more, so nobody can tell what it shows. */
     | "source_unknown"
-    /** It shows a result or a name that is not public (H18, H60). */
-    | "not_public"
+    /** It shows a name its owner does not share (H18). */
+    | "name_not_public"
+    /** It tells a result that is not public, and no approval confirmed that (H60). */
+    | "result_not_public"
     /** A file that some mail clients cannot show: an email takes PNG and JPEG images. */
     | "unsupported_in_email"
     | "subject_missing"
@@ -289,6 +299,8 @@ export interface CampaignDeliveryProblem {
     | "body_invalid"
     /** The body shows an image that is not a file of this delivery. */
     | "image_not_attached"
+    /** The body has an image without a description, which the email leaves out. */
+    | "image_without_alt"
     /** An email has to say who it is for. */
     | "audience_missing"
     /** Its audience names a form or role that is gone. */
@@ -420,7 +432,7 @@ export interface CampaignRenderProblem {
     /** It was rendered from a piece, which could reveal what this one does not declare. */
     | "not_uploaded"
     | "too_many_pixels"
-    /** It tells a result or a name that is not public (H18, H60). */
+    /** It tells a name its owner does not share (H18). */
     | "not_public";
   max?: number;
   allowed?: readonly string[];

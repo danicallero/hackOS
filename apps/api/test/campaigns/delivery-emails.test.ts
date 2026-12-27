@@ -160,6 +160,37 @@ describe("approving an email (H52, H53, #1420)", () => {
     expect(attached.json()).toMatchObject({ revision: revision + 1, problems: [] });
   });
 
+  it("refuses an image without a description, which the email would leave out", async () => {
+    const { headers, approverHeaders, path } = await withEmail();
+    const [item] = (await detail(headers, path)).items;
+    const reference = `asset:${item?.asset.id}`;
+    let revision = 2;
+    for (const [format, body, reasons] of [
+      ["markdown", `Hi\n\n![](${reference})`, ["image_without_alt"]],
+      ["html", `<p>Hi</p><img src="${reference}">`, ["image_without_alt"]],
+      ["html", `<p>Hi</p><img src="${reference}" alt=" ">`, ["image_without_alt"]],
+      [
+        "markdown",
+        `Hi\n\n![](${reference})\n\n![Logo](https://tracker.example.com/open.gif)`,
+        ["image_not_attached", "image_without_alt"],
+      ],
+    ] as const) {
+      const saved = await save(headers, path, { es: mail({ format, body }) }, revision);
+      revision += 1;
+      const expected = reasons.map((reason) => ({ assetId: null, language: "es", reason }));
+      expect(saved.json().problems, body).toEqual(expected);
+      const refused = await approve(approverHeaders, path, revision);
+      expect(refused.json().error.details.code, body).toBe("campaign_delivery_not_ready");
+    }
+    const described = await save(
+      headers,
+      path,
+      { es: mail({ body: `![Poster](${reference})` }) },
+      revision,
+    );
+    expect(described.json().problems).toEqual([]);
+  });
+
   it("refuses a file that some mail clients cannot show", async () => {
     const { headers, id, path } = await withEmail();
     const webp = await sharp(Buffer.alloc(300, 9), { raw: { width: 10, height: 10, channels: 3 } })

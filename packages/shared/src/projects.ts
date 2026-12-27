@@ -1,5 +1,5 @@
+import { libraryDeletionsSchema, sectionsSchema, templateSchema } from "@hackos/shared/forms";
 import { z } from "zod";
-import { libraryDeletionsSchema, sectionsSchema, templateSchema } from "./forms.js";
 
 /** #1006-#1009 */
 export const PROJECT_STATUSES = ["draft", "submitted"] as const;

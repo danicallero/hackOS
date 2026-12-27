@@ -18,4 +18,12 @@ describe("intentKey (#995)", () => {
     expect(intentKey("POST /x {}")).not.toBe(first);
     expect(intentKey("POST /x {1}")).not.toBe(intentKey("POST /x {2}"));
   });
+
+  it("keeps the key on a 409 only while the first request is still running", () => {
+    const first = intentKey("PATCH /c {}");
+    settleIntentKey("PATCH /c {}", 409, { code: "idempotency_in_flight" });
+    expect(intentKey("PATCH /c {}")).toBe(first);
+    settleIntentKey("PATCH /c {}", 409, { code: "campaign_archived" });
+    expect(intentKey("PATCH /c {}")).not.toBe(first);
+  });
 });

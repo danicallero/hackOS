@@ -1,6 +1,6 @@
+import { LANGS } from "@hackos/shared/locale";
+import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
 import { z } from "zod";
-import { LANGS } from "./locale.js";
-import { ATTENDANCE_KINDS } from "./onboarding.js";
 
 /** #1420: who a campaign email is for, as filters over one edition's data. */
 export const CAMPAIGN_AUDIENCE_VERSION = 1;
@@ -104,6 +104,8 @@ export interface CampaignAudienceCount {
 }
 
 export interface CampaignAudienceOptions {
+  /** H54: a group by application state needs `applications:review`. */
+  canUseApplications: boolean;
   applications: { id: number; name: string }[];
   roles: { id: number; name: string }[];
 }
