@@ -556,6 +556,13 @@
       "updated": "{actor} edited the campaign {thing}",
       "archived": "{actor} archived the campaign {thing}",
       "restored": "{actor} restored the campaign {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} created the piece {thing}",
+      "updated": "{actor} edited the piece {thing}",
+      "version_saved": "{actor} saved a version of the piece {thing}",
+      "archived": "{actor} archived the piece {thing}",
+      "restored": "{actor} restored the piece {thing}"
     }
   },
   "self": {
@@ -1036,7 +1043,9 @@
     "mode": "View",
     "languages": "Languages",
     "campaignId": "Campaign",
-    "objective": "Objective"
+    "objective": "Objective",
+    "pieceId": "Piece",
+    "version": "Version"
   },
   "values": {
     "draft": "draft",

@@ -71,7 +71,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Account deletion](./account-deletion.md) | Data inventory, retention boundary and anonymization flows (H54) |
 | Account removal detail | [data lifecycle by table](./account-deletion/data-lifecycle.md), [assumptions ledger](./account-deletion/assumptions.md) |
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
-| [Campaigns](./campaigns.md) | Campaigns per edition, their permissions and the model that pieces, assets and deliveries will follow (#1420) |
+| [Campaigns](./campaigns.md) | Campaigns per edition, their versioned pieces, permissions and the model that assets and deliveries will follow (#1420) |
 | [Campaign rendering](./campaign-render.md) | The render contract, the six formats and the HyperFrames command line (#1420) |
 | [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, exclusions and headcounts |
 | [Content reports](./content-reports.md) | Reports of projects and profiles, and the organizer inbox (H18) |

@@ -556,6 +556,13 @@
       "updated": "{actor} editou a campaña {thing}",
       "archived": "{actor} arquivou a campaña {thing}",
       "restored": "{actor} restaurou a campaña {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} creou a peza {thing}",
+      "updated": "{actor} editou a peza {thing}",
+      "version_saved": "{actor} gardou unha versión da peza {thing}",
+      "archived": "{actor} arquivou a peza {thing}",
+      "restored": "{actor} restaurou a peza {thing}"
     }
   },
   "self": {
@@ -1036,7 +1043,9 @@
     "mode": "Vista",
     "languages": "Idiomas",
     "campaignId": "Campaña",
-    "objective": "Obxectivo"
+    "objective": "Obxectivo",
+    "pieceId": "Peza",
+    "version": "Versión"
   },
   "values": {
     "draft": "borrador",
