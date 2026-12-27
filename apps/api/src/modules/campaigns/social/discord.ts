@@ -1,4 +1,3 @@
-import { buffer } from "node:stream/consumers";
 import { createDiscordApi, type DiscordSettings, discordAnswers } from "./discord-api.js";
 import { readDiscordChannels } from "./discord-channels.js";
 import {
@@ -31,13 +30,13 @@ const visible = (text: string) =>
   text.replace(/<a?(:\w+:)\d+>/g, "$1").replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
 
 /** The names are neutral: ours may say what is about to be announced. */
-async function messageBody({ key, text, media }: PublishInput): Promise<FormData> {
+function messageBody({ key, text, media }: PublishInput): FormData {
   const form = new FormData();
   const attachments: { id: number; filename: string; description?: string }[] = [];
-  for (const [id, { type, altText, open }] of media.entries()) {
+  for (const [id, { type, altText, bytes }] of media.entries()) {
+    if (!bytes) throw new Error("A file for Discord came without its bytes");
     const filename = `media-${id + 1}.${MEDIA_EXTENSIONS[type]}`;
     attachments.push({ id, filename, ...(altText && { description: altText }) });
-    const bytes = await buffer(await open());
     form.append(`files[${id}]`, new Blob([new Uint8Array(bytes)], { type }), filename);
   }
   const message = {
@@ -73,7 +72,7 @@ export function createDiscordProvider(
   async function send(input: PublishInput): Promise<PublishedPost> {
     const { channelId } = input;
     if (!(await connectedBot(channelId))) throw new SocialProviderError("channel_disconnected");
-    const { id } = await api.createMessage(channelId, await messageBody(input));
+    const { id } = await api.createMessage(channelId, messageBody(input));
     return publishedPost(id, urlOf(channelId, id));
   }
 
@@ -113,6 +112,8 @@ export function createDiscordProvider(
   }
 
   return {
+    filesTravelWithPost: true,
+
     listChannels: async () => (await readDiscordChannels(api, guildId)).channels,
 
     /** Discord has no upload apart: the files travel inside the message. */

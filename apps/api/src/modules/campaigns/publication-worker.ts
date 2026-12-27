@@ -1,4 +1,5 @@
-import type { Readable } from "node:stream";
+import { addAbortSignal, type Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   CAMPAIGN_PUBLICATION_WINDOW_MINUTES,
@@ -49,6 +50,9 @@ const TICK_MS = 5_000;
 const AT_ONCE = 3;
 /** One file, with the two short calls around it: more than the connector's own limits. */
 const UPLOAD_LEASE_SECONDS = 6 * 60;
+/** Every file of a post, 25 MB at most, and what is asked between reading them and the call. */
+const READ_TIMEOUT_MS = 30_000;
+const READ_LEASE_SECONDS = 90;
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -123,12 +127,12 @@ async function proceed(
   });
 }
 
-async function openFile(assetId: number): Promise<Readable> {
+async function openFile(assetId: number, signal?: AbortSignal): Promise<Readable> {
   const { rows } = await pool.query<{ storage_key: string }>(
     "SELECT storage_key FROM campaign_assets WHERE id = $1",
     [assetId],
   );
-  const { Body } = await getObject(rows[0]?.storage_key ?? "");
+  const { Body } = await getObject(rows[0]?.storage_key ?? "", undefined, signal);
   return Body as Readable;
 }
 
@@ -154,16 +158,36 @@ async function upload(
   return { ...post, files };
 }
 
+/**
+ * Before `proceed` says that the provider is called: storage that fails or stalls then leaves a post
+ * that certainly did not go out. Null when the publication stopped being this worker's.
+ */
+async function readFiles(
+  { filesTravelWithPost }: SocialProvider,
+  claim: PublicationClaim,
+  { files }: SavedContent,
+): Promise<Buffer[] | null> {
+  if (!filesTravelWithPost) return [];
+  if (!(await extendLease(claim, READ_LEASE_SECONDS))) return null;
+  const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+  const read: Buffer[] = [];
+  for (const { assetId } of files) {
+    read.push(await buffer(addAbortSignal(signal, await openFile(assetId, signal))));
+  }
+  return read;
+}
+
 /** Right after `proceed` saved this same content. */
 async function call(
   provider: SocialProvider,
   claim: PublicationClaim,
   { channel, placement, text, files }: SavedContent,
+  bytes: readonly Buffer[],
 ): Promise<void> {
   const post = await provider.publish({
     ...{ key: claim.key, channelId: channel.id, placement, text },
-    media: files.map(({ assetId, mimeType: type, reference, altText }) => ({
-      ...{ type, reference, open: () => openFile(assetId) },
+    media: files.map(({ mimeType: type, reference, altText }, index) => ({
+      ...{ type, reference, bytes: bytes[index] },
       ...(altText && { altText }),
     })),
     inDoubt: claim.calledAt !== null,
@@ -211,6 +235,16 @@ function afterError(
   }
 }
 
+/** The same key and the same content, so a provider answers a repeated call with the post it has. */
+async function send(
+  provider: SocialProvider,
+  claim: PublicationClaim,
+  content: SavedContent,
+): Promise<void> {
+  const bytes = await readFiles(provider, claim, content);
+  if (bytes && (await proceed(claim, content))) await call(provider, claim, content, bytes);
+}
+
 async function publish(claim: PublicationClaim): Promise<void> {
   if (isMissed(claim)) {
     await settle(claim, failed(ERROR_REASONS.CAMPAIGN_PUBLICATION_MISSED));
@@ -222,7 +256,7 @@ async function publish(claim: PublicationClaim): Promise<void> {
     if (!delivery) return;
     // A try that never reached the provider keeps its files there.
     const content = claim.content ?? (await upload(provider, claim, delivery));
-    if (content && (await proceed(claim, content))) await call(provider, claim, content);
+    if (content) await send(provider, claim, content);
   } catch (error) {
     if (!(error instanceof SocialProviderError)) throw error;
     await settle(claim, afterError(claim, error));
@@ -255,12 +289,6 @@ function learned(
   return { ...stillInDoubt({ ...claim, status }), providerPostId, url };
 }
 
-/** The same key and the same content, so the provider answers with the post it may already have. */
-async function sendAgain(provider: SocialProvider, claim: PublicationClaim): Promise<void> {
-  const { content } = claim;
-  if (content && (await proceed(claim, content))) await call(provider, claim, content);
-}
-
 /** Only when the provider had time to find it, has no post of ours and the time is still right. */
 const canSendAgain = ({ calledAt, providerPostId, ...claim }: PublicationClaim) =>
   calledAt !== null &&
@@ -283,8 +311,8 @@ async function reconcile(claim: PublicationClaim): Promise<void> {
     const result = await provider.findPost({ key, providerPostId, sent: lastCall(claim) });
     if (result.outcome === "found") {
       await settle(claim, learned(claim, result.post));
-    } else if (result.outcome === "not_found" && canSendAgain(claim)) {
-      await sendAgain(provider, claim);
+    } else if (result.outcome === "not_found" && claim.content && canSendAgain(claim)) {
+      await send(provider, claim, claim.content);
     } else {
       await settle(claim, stillInDoubt(claim));
     }

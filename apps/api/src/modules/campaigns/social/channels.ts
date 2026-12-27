@@ -143,8 +143,12 @@ export async function listCampaignChannels(actorId: number): Promise<CampaignCha
     if ("failure" in outcome) failures.push({ ...outcome.failure, networks });
     else items.push(...outcome.channels.filter(({ network }) => networks.includes(network)));
   }
-  const [first] = failures;
-  if (first && failures.length === relevant.length) throw unavailable(first);
+  if (failures.length === relevant.length) {
+    // One with its variables set is closer to working than one that nobody has set up.
+    const isSetUp = ({ configuration }: ListFailure) => configuration?.problem !== "missing";
+    const failure = failures.find(isSetUp) ?? failures[0];
+    if (failure) throw unavailable(failure);
+  }
   return {
     items,
     unavailable: failures.map((failure) => ({ networks: failure.networks, ...detailsOf(failure) })),
