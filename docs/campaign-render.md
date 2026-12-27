@@ -305,16 +305,18 @@ confetti and the trophy close their own cycles, so a screen can loop it.
 
 ## What a piece reveals
 
-No campaign or screen may show a winner before its publication (H60), or a member's name
+No campaign or screen may show the public a winner before its publication (H60), or a member's name
 that person chose not to show (H18). A template declares it in the contract: `reveals` for
 what it always tells, `fieldReveals` for what one field tells. The render refuses the piece,
-before the engine starts, unless the request states in `confirmedPublic` that each of those
-facts is already public. The result keeps the request, so the statement stays with the file. A
-statement about something the piece does not show is refused too.
+before the engine starts, unless the request states each of those facts: in `confirmedPublic`
+that it is already public, or in `notPublicYet` that it is not and the caller keeps the file to
+itself until then. `notPublicYet` only takes `winners`: a name nobody may show is never drawn.
+The result keeps the request, so the statement stays with the file. One about something the
+piece does not show, or the two at once, are refused too.
 
 **This is a statement, not a check.** The render command has no database and cannot know
-whether it is true. The API that asks for renders does not take `confirmedPublic` from the
-browser: it fills it in after looking these up
+whether it is true. The API that asks for renders does not take either from the
+browser: it fills them in after looking these up
 ([campaigns](./campaigns.md#results-and-names-h60-h18)):
 
 | Fact | What makes it true | Where that lives today |
@@ -323,7 +325,7 @@ browser: it fills it in after looking these up
 | `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts`, on `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
-too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed
+too, because a person can withdraw their name in between and a result can still be hidden. Free text is outside this guard: a winner typed
 into a `notice`, a person's name used as `team` or a face in the project's photo is for
 whoever approves the piece to catch.
 

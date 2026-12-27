@@ -193,7 +193,7 @@
   "apiError_campaign_asset_not_found": "Este archivo ya no existe.",
   "apiError_campaign_asset_unsupported": "Este archivo no se puede usar. Sube una imagen PNG, JPEG o WebP, o un vídeo MP4.",
   "apiError_campaign_asset_in_use": "Una pieza usa este archivo. Archívalo en lugar de eliminarlo.",
-  "apiError_campaign_result_not_public": "Este resultado, o un nombre de la pieza, todavía no es público.",
+  "apiError_campaign_name_not_public": "Alguien de esta pieza ya no muestra su nombre.",
   "apiError_campaign_template_changed": "La plantilla ha cambiado desde que se guardó esta versión. Guarda una nueva para generarla.",
   "apiError_campaign_template_unknown": "La plantilla de esta pieza ya no existe.",
   "apiError_campaign_render_invalid": "Faltan datos o hay alguno que no vale para esta plantilla.",

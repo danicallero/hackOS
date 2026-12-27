@@ -210,8 +210,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
   /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
-  /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
-  CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
+  /** 409: the file shows a name its owner does not share now (H18, #1420). */
+  CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
   /** 400: no template has the id this piece names (#1420). */

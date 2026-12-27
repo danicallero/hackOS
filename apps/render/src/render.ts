@@ -28,7 +28,7 @@ import type { CampaignTemplate } from "./templates/template.js";
 
 /** The parts of a request an error is about, so a form can show it beside them. */
 export type RequestParts = Partial<
-  Record<"fields" | "images" | "confirmedPublic", readonly string[]>
+  Record<"fields" | "images" | "confirmedPublic" | "notPublicYet", readonly string[]>
 >;
 
 /** A request that can never render as given; retrying it is pointless. */
@@ -116,7 +116,7 @@ export async function composePiece(
   const template = TEMPLATES.get(request.template);
   if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
   refuse(template, "field", campaignFieldProblems(template, request.fields));
-  checkConfirmedPublic(template, request.fields, request.confirmedPublic ?? []);
+  checkReveals(template, request);
   const images = await readImages(template, imagePaths ?? {});
 
   const format = CAMPAIGN_FORMATS[request.format];
@@ -250,28 +250,36 @@ function refuse(
 }
 
 /**
- * H60: no piece may reveal a result or a name that is not public yet. This layer has no
- * database, so it cannot know; it refuses to guess and asks the caller to say so, and the
- * result keeps that statement. Whoever calls it with real data checks it first
+ * H60: a piece may not reveal a result or a name before its time. This layer has no database, so
+ * it cannot know; it refuses to guess and asks the caller to say so, and the result keeps that
+ * statement. Whoever calls it with real data checks it first
  * (docs/campaign-render.md § What a piece reveals).
  */
-function checkConfirmedPublic(
+function checkReveals(
   template: CampaignTemplate,
-  fields: Record<string, string>,
-  confirmed: readonly CampaignPublicFact[],
+  { fields, confirmedPublic = [], notPublicYet = [] }: CampaignRenderRequest,
 ) {
   const revealed = campaignRevealedFacts(template, fields);
-  const unconfirmed = revealed.filter((fact) => !confirmed.includes(fact));
-  if (unconfirmed.length > 0) {
+  const stated: CampaignPublicFact[] = [...confirmedPublic, ...notPublicYet];
+  const unstated = revealed.filter((fact) => !stated.includes(fact));
+  if (unstated.length > 0) {
     throw new RenderRequestError(
-      `Template "${template.id}" reveals ${unconfirmed.join(", ")}; the request must confirm it is already public (confirmedPublic)`,
-      { confirmedPublic: unconfirmed },
+      `Template "${template.id}" reveals ${unstated.join(", ")}; the request must say whether it is already public (confirmedPublic, notPublicYet)`,
+      { confirmedPublic: unstated },
     );
   }
-  const unrelated = confirmed.filter((fact) => !revealed.includes(fact));
-  if (unrelated.length > 0) {
-    throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`, {
-      confirmedPublic: unrelated,
+  for (const [part, facts] of Object.entries({ confirmedPublic, notPublicYet })) {
+    const unrelated = facts.filter((fact) => !revealed.includes(fact));
+    if (unrelated.length > 0) {
+      throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`, {
+        [part]: unrelated,
+      });
+    }
+  }
+  const both = notPublicYet.filter((fact) => confirmedPublic.includes(fact));
+  if (both.length > 0) {
+    throw new RenderRequestError(`The request says ${both.join(", ")} is public and is not`, {
+      notPublicYet: both,
     });
   }
 }
