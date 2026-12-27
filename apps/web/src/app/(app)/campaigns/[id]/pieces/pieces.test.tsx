@@ -50,7 +50,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismi
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const at = "2026-12-01T10:00:00.000Z";
-const { announcement, sponsor } = CAMPAIGN_TEMPLATES;
+const { announcement, information, sponsor } = CAMPAIGN_TEMPLATES;
 const newerSponsor = sponsor.version + 1;
 const text = (fields: Record<string, string>, images: Record<string, number> = {}) => ({
   fields,
@@ -298,6 +298,22 @@ describe("writing a piece (#1420)", () => {
     expect(number.getAttribute("inputmode")).toBe("numeric");
     hides("campaignPieceTextLength 1 500");
     shows("campaignPieceTextLength 4 16");
+  });
+
+  it("asks for each point together with its detail and its figure", async () => {
+    stored.piece = piece(
+      { en: text({}) },
+      { templateId: "information", template: information.version },
+    );
+    await open(<CampaignPiecePage />);
+    const labels = [...document.querySelectorAll("label")].map(({ textContent }) => textContent);
+    const points = labels.flatMap(
+      (label) => /campaignField_(item\w+)/.exec(label ?? "")?.[1] ?? [],
+    );
+    expect(points.slice(0, 7)).toEqual([
+      ...["item1", "item1Detail", "item1Figure", "item2", "item2Detail", "item2Figure", "item3"],
+    ]);
+    expect(points).toHaveLength(18);
   });
 
   it("adds a language from another one, with what is still missing beside the field", async () => {
