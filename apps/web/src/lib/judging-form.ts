@@ -18,7 +18,7 @@ export function judgingFormKind(
   chosen: JudgingFormKind | null,
 ): JudgingFormKind {
   if (scoring === "none") return "queue";
-  if (questions.some(isWeighted)) return "weighted";
+  if (questions.some((question) => isWeighted(question))) return "weighted";
   if (chosen === "weighted" || chosen === "sheet") return chosen;
   return questions.length > 0 ? "sheet" : "notes";
 }

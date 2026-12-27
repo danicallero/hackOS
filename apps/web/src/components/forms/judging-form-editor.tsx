@@ -107,7 +107,9 @@ export function JudgingFormEditor({
         queue: questions,
         notes: [],
         sheet: withoutWeights(criteria),
-        weighted: criteria.some(isWeighted) ? criteria : withEqualWeights(criteria),
+        weighted: criteria.some((question) => isWeighted(question))
+          ? criteria
+          : withEqualWeights(criteria),
       }[next],
     });
   };
