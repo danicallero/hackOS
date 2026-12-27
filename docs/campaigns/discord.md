@@ -61,7 +61,8 @@ The [reconciliation rule](./social-provider.md#reconciliation-rule) has two nets
    2026-12-27 it held after 4 minutes and not after 5.
 2. So before repeating anything, hackOS reads the channel from the time of the call and looks for a message of the
    bot with the same text and number of files. Invisible characters and accents do not count, because
-   Discord drops some of them. One is ours. None, having read everything, means that it
+   Discord drops some of them, and an emoji of another server counts by its name, which is all that
+   Discord keeps. One is ours. None, having read everything, means that it
    was not published. Two alike, more than 100 messages or a channel the bot cannot read leave it in
    doubt, and a person decides.
 

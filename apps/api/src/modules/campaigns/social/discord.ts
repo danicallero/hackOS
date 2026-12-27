@@ -23,8 +23,12 @@ const firstIdOf = (time: number) => (BigInt(time - DISCORD_EPOCH_MS) << 22n).toS
 /** Discord takes up to 25 characters, and the 36 of a UUID are 22 in base64. */
 const nonceOf = (key: string) => Buffer.from(key.replaceAll("-", ""), "hex").toString("base64url");
 
-/** Discord drops some invisible characters and piled up accents, so what it keeps is compared without. */
-const visible = (text: string) => text.replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
+/**
+ * What can be compared with what Discord kept: it drops some invisible characters and piled up
+ * accents, and leaves only the name of an emoji that the bot cannot use.
+ */
+const visible = (text: string) =>
+  text.replace(/<a?(:\w+:)\d+>/g, "$1").replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
 
 /** The names are neutral: ours may say what is about to be announced. */
 async function messageBody({ key, text, media }: PublishInput): Promise<FormData> {

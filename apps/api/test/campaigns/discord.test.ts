@@ -200,6 +200,7 @@ describe("publishing in Discord (#1420)", () => {
   it.each([
     ["an invisible character", "Doors\u202e open", "Doors open"],
     ["the accents over the fifth", `Z${"\u0335".repeat(9)}`, `Z${"\u0335".repeat(5)}`],
+    ["all but the name of an emoji", "Doors <a:open:123456789012345678>", "Doors :open:"],
   ])("finds one from which Discord dropped %s, instead of sending it twice", async (_what, text, kept) => {
     const at = new Date();
     const { id } = fake.say(channelId, kept);
