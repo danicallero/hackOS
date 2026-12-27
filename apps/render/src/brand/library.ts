@@ -37,6 +37,8 @@ export interface BrandLibrary {
   mark: BrandAsset;
   characters: Readonly<Record<string, BrandAsset>>;
   illustrations: Readonly<Record<string, BrandAsset>>;
+  /** Organizer, partner and league logos, used as published. */
+  partners: Readonly<Record<string, BrandAsset>>;
 }
 
 export interface BrandRoots {
@@ -109,6 +111,11 @@ export class BrandStage {
         ),
       )
       .join("\n");
+  }
+
+  /** What the composition uses so far, in the order it asked for it. */
+  sources(): string[] {
+    return [...this.staged.values()].map(({ source }) => describeSource(source));
   }
 
   async copyTo(projectDir: string): Promise<UsedAsset[]> {

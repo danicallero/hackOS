@@ -79,15 +79,21 @@ export const HACKUDC_2027: BrandLibrary = {
   },
   logos,
   mark: repo("apps/web/public/icons/brand-mark.svg", 431.4, 378),
+  /**
+   * Emilia is the 2027 gull; the scallop, octopus, laptop crab and shrimp are the mascots of
+   * 2023 to 2026 (Rosalía, Manuel, Arsenio and Castelao on hackudc.com). Files are trimmed
+   * to the drawing, so a box of the declared size holds no empty margin.
+   */
   characters: {
-    emilia: brandDir("characters/emilia.png", 1600, 1359),
-    emiliaKick: brandDir("characters/emilia-kick.png", 1364, 1600),
+    emilia: brandDir("characters/emilia.png", 559, 1331),
+    emiliaKick: brandDir("characters/emilia-kick.png", 1363, 1600),
     emiliaWave: brandDir("characters/emilia-wave.png", 700, 821),
     emiliaStanding: repo("apps/web/public/errors/emilia-404.png", 310, 720),
-    crab: brandDir("characters/crab.png", 1424, 571),
-    crabLaptop: brandDir("characters/crab-laptop.png", 1244, 920),
-    shrimp: brandDir("characters/shrimp.png", 642, 465),
-    scallop: brandDir("characters/scallop.png", 1600, 535),
+    crab: brandDir("characters/crab.png", 1145, 554),
+    crabLaptop: brandDir("characters/crab-laptop.png", 730, 901),
+    shrimp: brandDir("characters/shrimp.png", 642, 359),
+    scallop: brandDir("characters/scallop.png", 531, 486),
+    octopus: brandDir("characters/octopus.png", 946, 996),
   },
   illustrations: {
     cloud: brandDir("illustrations/cloud.png", 900, 457),
@@ -101,5 +107,15 @@ export const HACKUDC_2027: BrandLibrary = {
     gallery3: brandDir("illustrations/gallery-3.svg", 989.94, 458.94),
     gallery4: brandDir("illustrations/gallery-4.svg", 960.3, 291.43),
     gallery5: brandDir("illustrations/gallery-5.svg", 969.33, 216.87),
+  },
+  /**
+   * As on the 2027 registration poster: GPUL organizes, UDC and AMTEGA collaborate, and the
+   * MLH 2027 season badge from hackudc.com. UDC and AMTEGA are cut from the poster's SVG.
+   */
+  partners: {
+    gpul: brandDir("partners/gpul.svg", 414, 417),
+    udc: brandDir("partners/udc.svg", 255, 46.5),
+    amtega: brandDir("partners/amtega.svg", 264, 64.5),
+    mlh: brandDir("partners/mlh-trust-badge-2027.svg", 392.79, 688),
   },
 };
