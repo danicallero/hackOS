@@ -105,7 +105,7 @@ async function lockScheduledSend(
   { id, deliveryId, scheduledSendId }: ScheduledSendParams,
 ) {
   await lockActiveCampaign(client, actorId, id);
-  const delivery = await findDelivery(client, { id, deliveryId });
+  const delivery = await findDelivery(client, { id, deliveryId }, null);
   const scheduled = await findScheduledSend(client, { deliveryId, scheduledSendId });
   return { delivery, scheduled };
 }
