@@ -181,6 +181,8 @@
   "apiError_queue_capacity_shared": "Esta cola la comparten varios retos: la capacidad de su sala de espera se cambia en la cola.",
   "apiError_room_without_queue": "Esta sala no atiende ninguna cola. Asígnale una primero.",
   "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",
+  "apiError_campaign_not_found": "Esta campaña ya no existe.",
+  "apiError_campaign_archived": "Esta campaña está archivada. Restáurala para hacer cambios.",
   "apiError_translation_unavailable": "La traducción automática no está configurada en este servidor.",
   "apiError_translation_failed": "El servicio de traducción no ha respondido. Vuelve a intentarlo o escribe el texto a mano.",
   "apiError_translation_changed": "Este texto ha cambiado desde que lo abriste. Ciérralo y vuelve a abrirlo para revisar la versión actual.",
