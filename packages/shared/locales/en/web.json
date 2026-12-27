@@ -6705,7 +6705,7 @@
   "dsFoundationTypographyPurpose": "Five sizes and a few named styles for all the text. Choose the style by what the text is, not by how big it should look.",
   "dsFoundationOpacityPurpose": "How much of what is behind shows through. If there is text on top, it must stay readable in both themes.",
   "dsFoundationMotionPurpose": "Everything that moves in hackOS except the drawings, to try here. What is not on this list does not move.",
-  "dsFoundationArtPurpose": "One drawing goes with an empty state, a result or a turn in the queue. The mascot belongs to the brand, so other deployments see generic drawings. With reduced motion they all stay still.",
+  "dsFoundationArtPurpose": "One drawing goes with an empty state, a result or a turn in the queue. The mascot belongs to the brand, so other deployments see generic drawings. Each mascot drawing makes a short gesture as it appears, and again under the mouse. With reduced motion they all stay still.",
   "dsPrincipleLayoutTitle": "Layout",
   "dsPrincipleCopyTitle": "Text",
   "dsPrincipleActionsTitle": "Actions",

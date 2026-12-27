@@ -1,6 +1,6 @@
 /**
  * How the parts of the mascot drawings move, by the class that marks each in `mascot-art` (H55).
- * The app plays these; the web plays the keyframes of its `globals.css`, and
+ * The app plays these; the web plays the keyframes of its `styles/drawings.css`, and
  * `mascot-motion.test.ts` there fails when the two differ.
  */
 export type MotionPose = {
@@ -95,6 +95,19 @@ const flag = (x: number, delay: number): PartMotion =>
     ],
     [x, 0],
     { duration: 800, turns: 5, delay },
+  );
+const pop = (delay: number): PartMotion =>
+  gesture(
+    [
+      [0, {}],
+      [20, {}],
+      [34, { scaleX: 1.35, scaleY: 1.35 }],
+      [46, { scaleX: 0.9, scaleY: 0.9 }],
+      [58, {}],
+      [100, {}],
+    ],
+    [0, 0],
+    { delay },
   );
 const bar = (start: number, peak: number, end: number): PartMotion =>
   gesture(
@@ -324,4 +337,101 @@ export const MASCOT_MOTION: Readonly<Record<string, PartMotion>> = {
     [80, { y: -5, rotate: -7 }],
     [100, {}],
   ]),
+  "turn-pop": pop(0),
+  "turn-bob": gesture(
+    [
+      [0, {}],
+      [20, { y: -6 }],
+      [40, {}],
+      [55, { y: -3 }],
+      [70, {}],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-rattle": gesture(
+    [
+      [0, {}],
+      [20, {}],
+      [28, { x: -3 }],
+      [36, { x: 3 }],
+      [44, { x: -3 }],
+      [52, { x: 2 }],
+      [60, {}],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-doze": gesture(
+    [
+      [0, {}],
+      [25, { x: 3, y: -5, opacity: 0.2 }],
+      [50, {}],
+      [75, { x: 3, y: -5, opacity: 0.2 }],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-spin": gesture(
+    [
+      [0, {}],
+      [30, { rotate: 50 }],
+      [65, { rotate: -25 }],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-deliver": gesture(
+    [
+      [0, { x: -14, y: -6 }],
+      [15, { x: -14, y: -6 }],
+      [45, { x: 3, y: 1 }],
+      [60, {}],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-peek": gesture(
+    [
+      [0, {}],
+      [25, {}],
+      [40, { y: 5 }],
+      [70, { y: 5 }],
+      [85, {}],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-toss": gesture(
+    [
+      [0, {}],
+      [15, { y: 1 }],
+      [40, { y: -7, rotate: -14 }],
+      [65, { y: 1 }],
+      [75, {}],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-tear": gesture(
+    [
+      [0, {}],
+      [35, { y: 10, opacity: 0 }],
+      [36, { opacity: 0 }],
+      [55, {}],
+      [100, {}],
+    ],
+    [0, 0],
+  ),
+  "turn-rain": gesture(
+    [
+      [0, {}],
+      [45, { x: -3, y: 7, opacity: 0 }],
+      [55, { opacity: 0 }],
+      [100, {}],
+    ],
+    [0, 0],
+    { duration: 1600, turns: 2 },
+  ),
+  "turn-pop-second": pop(300),
 };

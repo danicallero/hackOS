@@ -515,6 +515,242 @@
   }
 }
 
+/* H55: the gestures of the drawings that are not tied to one step or one screen. */
+@keyframes turn-bob {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: translate(0, -6px);
+  }
+  40% {
+    transform: none;
+  }
+  55% {
+    transform: translate(0, -3px);
+  }
+  70% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-rattle {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: none;
+  }
+  28% {
+    transform: translate(-3px, 0);
+  }
+  36% {
+    transform: translate(3px, 0);
+  }
+  44% {
+    transform: translate(-3px, 0);
+  }
+  52% {
+    transform: translate(2px, 0);
+  }
+  60% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-pop {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: none;
+  }
+  34% {
+    transform: scale(1.35);
+  }
+  46% {
+    transform: scale(0.9);
+  }
+  58% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-doze {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  25% {
+    transform: translate(3px, -5px);
+    opacity: 0.2;
+  }
+  50% {
+    transform: none;
+    opacity: 1;
+  }
+  75% {
+    transform: translate(3px, -5px);
+    opacity: 0.2;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes turn-spin {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: rotate(50deg);
+  }
+  65% {
+    transform: rotate(-25deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-deliver {
+  0% {
+    transform: translate(-14px, -6px);
+  }
+  15% {
+    transform: translate(-14px, -6px);
+  }
+  45% {
+    transform: translate(3px, 1px);
+  }
+  60% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-peek {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: none;
+  }
+  40% {
+    transform: translate(0, 5px);
+  }
+  70% {
+    transform: translate(0, 5px);
+  }
+  85% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-toss {
+  0% {
+    transform: none;
+  }
+  15% {
+    transform: translate(0, 1px);
+  }
+  40% {
+    transform: translate(0, -7px) rotate(-14deg);
+  }
+  65% {
+    transform: translate(0, 1px);
+  }
+  75% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-tear {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  35% {
+    transform: translate(0, 10px);
+    opacity: 0;
+  }
+  36% {
+    transform: none;
+    opacity: 0;
+  }
+  55% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes turn-rain {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  45% {
+    transform: translate(-3px, 7px);
+    opacity: 0;
+  }
+  55% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-bob {
+    animation: turn-bob 3.2s ease-in-out;
+  }
+  .turn-rattle {
+    animation: turn-rattle 3.2s ease-in-out;
+  }
+  .turn-pop {
+    animation: turn-pop 3.2s ease-in-out;
+  }
+  .turn-doze {
+    animation: turn-doze 3.2s ease-in-out;
+  }
+  .turn-spin {
+    animation: turn-spin 3.2s ease-in-out;
+  }
+  .turn-deliver {
+    animation: turn-deliver 3.2s ease-in-out;
+  }
+  .turn-peek {
+    animation: turn-peek 3.2s ease-in-out;
+  }
+  .turn-toss {
+    animation: turn-toss 3.2s ease-in-out;
+  }
+  .turn-tear {
+    animation: turn-tear 3.2s ease-in-out;
+  }
+  .turn-rain {
+    animation: turn-rain 1.6s ease-in-out 2;
+  }
+  .turn-pop-second {
+    animation-delay: 0.3s;
+  }
+}
+
 /* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
 @keyframes celebration {
   0%,

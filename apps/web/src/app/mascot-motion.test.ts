@@ -77,6 +77,20 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
     expect(Object.keys(MASCOT_MOTION).filter((name) => !drawn.includes(name))).toEqual([]);
   });
 
+  it("leaves no drawing still", () => {
+    const still = Object.entries(EMILIA_ART).flatMap(([kind, drawings]) =>
+      drawings.flatMap((markup, variant) =>
+        [...markup.matchAll(/class="([^"]+)"/g)].some(
+          ([, names]) =>
+            (names.split(" ").at(-1) as string) in MASCOT_MOTION && !names.endsWith(BLINK_CLASS),
+        )
+          ? []
+          : [`${kind} ${variant}`],
+      ),
+    );
+    expect(still).toEqual([]);
+  });
+
   it.each(parts.filter((name) => name !== BLINK_CLASS))("%s", (part) => {
     const classes = part.split(" ");
     const motion = MASCOT_MOTION[classes.at(-1) as string] as PartMotion;
