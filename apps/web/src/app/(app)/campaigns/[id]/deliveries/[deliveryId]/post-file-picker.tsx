@@ -18,7 +18,7 @@ import {
 } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { AssetPreview } from "../../asset-preview";
+import { AssetPreview, RetryPreview, useAssetPreview } from "../../asset-preview";
 
 const ACTIVE: CampaignAssetFilters = { status: "active", kind: "all", origin: "all", q: "" };
 
@@ -60,23 +60,13 @@ export function PostFilePicker({
           {assets.map((asset) => {
             const isChosen = chosen.includes(asset.id);
             return (
-              <li key={asset.id} className="min-w-0">
-                <PlainButton
-                  type="button"
-                  aria-pressed={isChosen}
-                  disabled={full && !isChosen}
-                  onClick={() => (isChosen ? onRemove(asset.id) : onAdd(asset))}
-                  className={cn(
-                    "button-interaction block w-full rounded-control p-1 text-left hover:bg-muted disabled:opacity-50",
-                    isChosen && "bg-primary/10 ring-1 ring-primary",
-                  )}
-                >
-                  <span className="block aspect-square overflow-hidden rounded-control bg-muted">
-                    <AssetPreview asset={asset} />
-                  </span>
-                  <span className="mt-1 block truncate text-xs">{asset.fileName}</span>
-                </PlainButton>
-              </li>
+              <FileChoice
+                key={asset.id}
+                asset={asset}
+                chosen={isChosen}
+                disabled={full && !isChosen}
+                onToggle={() => (isChosen ? onRemove(asset.id) : onAdd(asset))}
+              />
             );
           })}
         </ul>
@@ -96,5 +86,39 @@ export function PostFilePicker({
         {t("done")}
       </Button>
     </div>
+  );
+}
+
+function FileChoice({
+  asset,
+  chosen,
+  disabled,
+  onToggle,
+}: {
+  asset: CampaignAsset;
+  chosen: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const preview = useAssetPreview(asset);
+  return (
+    <li className="min-w-0 space-y-1">
+      <PlainButton
+        type="button"
+        aria-pressed={chosen}
+        disabled={disabled}
+        onClick={onToggle}
+        className={cn(
+          "button-interaction block w-full rounded-control p-1 text-left hover:bg-muted disabled:opacity-50",
+          chosen && "bg-primary/10 ring-1 ring-primary",
+        )}
+      >
+        <span className="block aspect-square overflow-hidden rounded-control bg-muted">
+          <AssetPreview asset={asset} preview={preview} />
+        </span>
+        <span className="mt-1 block truncate text-xs">{asset.fileName}</span>
+      </PlainButton>
+      <RetryPreview asset={asset} preview={preview} className="w-full" />
+    </li>
   );
 }

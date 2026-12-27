@@ -34,10 +34,33 @@ function scopedKey(key: ServerStateKey): string {
 export function setServerStateIdentity(nextIdentity: string | number | null): void {
   if (identity === nextIdentity) return;
   identity = nextIdentity;
+  accountLanguage = null;
   epoch += 1;
   for (const entry of entries.values()) entry.controller?.abort();
   entries.clear();
   for (const listener of identityListeners) listener();
+}
+
+let accountLanguage: string | null = null;
+const languageListeners = new Set<() => void>();
+
+/**
+ * H50: the API names some records in the account's language, so what is stored stays paintable but
+ * is read again after a change. Only the session boundary calls this.
+ */
+export function setServerStateLanguage(next: string): void {
+  const changed = accountLanguage !== null && accountLanguage !== next;
+  accountLanguage = next;
+  if (!changed) return;
+  for (const entry of entries.values()) expire(entry);
+  for (const listener of languageListeners) listener();
+}
+
+export function subscribeServerStateLanguage(listener: () => void): () => void {
+  languageListeners.add(listener);
+  return () => {
+    languageListeners.delete(listener);
+  };
 }
 
 /** For edition switches and lifecycle changes. */
@@ -82,15 +105,18 @@ export function invalidateServerState(key: ServerStateKey): void {
   entries.delete(scopedKey(key));
 }
 
+function expire(entry: Entry): void {
+  if (entry.request) entry.outdated = true;
+  if (entry.at !== undefined) entry.at = Math.min(entry.at, Date.now() - DATA_TTL_MS);
+}
+
 /**
  * For realtime signals. Aborting on every event would starve a read slower than the gap between
  * events, so the read in flight finishes and later readers get a newer one (H55).
  */
 export function expireServerState(key: ServerStateKey): void {
   const entry = entries.get(scopedKey(key));
-  if (!entry) return;
-  if (entry.request) entry.outdated = true;
-  if (entry.at !== undefined) entry.at = Math.min(entry.at, Date.now() - DATA_TTL_MS);
+  if (entry) expire(entry);
 }
 
 /** Unlike `invalidateServerState`, data stays paintable and in-flight reads continue: for unmounted views. */
@@ -182,5 +208,6 @@ export function resetServerStateForTests(): void {
   for (const entry of entries.values()) entry.controller?.abort();
   entries.clear();
   identity = null;
+  accountLanguage = null;
   epoch = 0;
 }

@@ -8,7 +8,9 @@ import { CountChip } from "@/components/common/count-chip";
 import { DataTable } from "@/components/common/data-table";
 import { EMPTY_ART_KINDS, type EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
+import { MobileFacts } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
+import { PartOfTotal } from "@/components/common/part-of-total";
 import { PublicationCell, VisibilityBadge } from "@/components/common/publication-status";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -338,6 +340,9 @@ function CountVariants() {
           <CountHeading key={count} count={count} />
         ))}
       </MatrixRow>
+      <MatrixRow label="PartOfTotal">
+        <EvaluatedSample />
+      </MatrixRow>
       <MatrixRow label="UnderlineNav">
         <div className="w-full min-w-0">
           <UnderlineNav
@@ -350,6 +355,29 @@ function CountVariants() {
         </div>
       </MatrixRow>
     </Preview>
+  );
+}
+
+function EvaluatedSample({ bare = false }: { bare?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <MobileFacts
+      items={[
+        {
+          id: "teams",
+          label: t("queueTeams"),
+          value: bare ? (
+            12
+          ) : (
+            <PartOfTotal
+              part={3}
+              total={12}
+              label={t("judgingEvaluatedOf", { done: 3, total: 12 })}
+            />
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -377,11 +405,18 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
   props: [
     prop("children", "ReactNode", "dsPropCountChipChildren"),
     prop("className", "string", "dsPropClassName"),
+    requiredProp("PartOfTotal part / total", "number", "dsPropPartOfTotalNumbers"),
+    requiredProp("PartOfTotal label", "string", "dsPropPartOfTotalLabel"),
   ],
   guidelines: [
     {
       do: { text: "dsDocCountChipDo1", demo: <CountGuideline /> },
       dont: { text: "dsDocCountChipDont1", demo: <CountGuideline sentence /> },
+    },
+    {
+      rule: "dsRulePartOfTotal",
+      do: { text: "dsRulePartOfTotalDo", demo: <EvaluatedSample /> },
+      dont: { text: "dsRulePartOfTotalDont", demo: <EvaluatedSample bare /> },
     },
   ],
 };

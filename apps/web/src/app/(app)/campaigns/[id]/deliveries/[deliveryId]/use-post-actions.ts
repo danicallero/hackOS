@@ -16,9 +16,9 @@ export function usePostActions(
   const copy = useRef<CampaignDeliveryDetail | null>(null);
 
   return useDeliveryActions(delivery, draft, onStale, {
-    save: async (basedOn) => {
+    save: async (onto) => {
       const sent = draft.content;
-      const saved = await deliveriesApi.save(delivery, basedOn, draft.changes());
+      const saved = await deliveriesApi.save(delivery, onto.revision, draft.changes(onto));
       draft.saved(saved, sent);
       return saved;
     },
@@ -36,9 +36,11 @@ export function usePostActions(
         items: postItems(content.files),
       });
       const { post } = postChanges({ post: null, files: content.files }, content);
-      return post
-        ? await deliveriesApi.save(copy.current, copy.current.revision, { post })
-        : copy.current;
+      return {
+        created: post
+          ? await deliveriesApi.save(copy.current, copy.current.revision, { post })
+          : copy.current,
+      };
     },
   });
 }

@@ -362,8 +362,8 @@ export interface ScheduleInput {
   /** Replace-all; order is display order. */
   speakerUserIds?: number[];
   enterpriseIds?: number[];
-  /** For a single-language entry not in the editor's own language. */
-  titleLanguage?: Language;
+  /** H50: what the text is written in, never left for the API to guess. */
+  titleLanguage: Language;
   rsvp?: { enabled: boolean; kinds: RsvpKind[]; roleIds?: number[] };
   /** H69. */
   guestSpeakers?: string[];
@@ -373,9 +373,21 @@ export interface ScheduleInput {
   sponsorReference?: boolean;
 }
 
+type Untitled = { title?: undefined; description?: undefined; titleLanguage?: undefined };
+/** H50: a new text always says its language. */
+export type SchedulePatch = Partial<Omit<ScheduleInput, keyof Untitled>> &
+  (Pick<ScheduleInput, keyof Untitled> | Untitled) & {
+    location?: string | null;
+    translations?: ScheduleTranslationChanges;
+  };
+
 export type { ScheduleTranslations } from "@hackos/shared/schedule-form";
 
-import type { ScheduleAudience, ScheduleTranslations } from "@hackos/shared/schedule-form";
+import type {
+  ScheduleAudience,
+  ScheduleTranslationChanges,
+  ScheduleTranslations,
+} from "@hackos/shared/schedule-form";
 
 /** H50. */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
@@ -459,7 +471,7 @@ export const logisticsApi = {
   schedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/schedule"),
   createSchedule: (body: ScheduleInput) =>
     api.post<PublicScheduleItem>("/api/schedule", { ...body }),
-  updateSchedule: (id: number, body: Partial<ScheduleInput> & { location?: string | null }) =>
+  updateSchedule: (id: number, body: SchedulePatch) =>
     api.patch<PublicScheduleItem>(`/api/schedule/${id}`, { ...body }),
   deleteSchedule: (id: number) => api.delete<{ deleted: true }>(`/api/schedule/${id}`),
   saveScheduleTranslations: (id: number, translations: ScheduleTranslations) =>

@@ -64,7 +64,16 @@ export const sameFiles = (left: readonly PostFile[], right: readonly PostFile[])
 export const samePostDraft = (left: PostDraftContent, right: PostDraftContent): boolean =>
   samePost(left.post, right.post) && sameFiles(left.files, right.files);
 
-/** Only the part the person changed, so it does not replace what someone else did in the other. */
+/** What the person changed since `from`, on top of `latest`: the part they left alone is theirs. */
+export const rebasePost = (
+  from: PostDraftContent,
+  to: PostDraftContent,
+  latest: PostDraftContent,
+): PostDraftContent => ({
+  post: (samePost(from.post, to.post) ? latest : to).post,
+  files: (sameFiles(from.files, to.files) ? latest : to).files,
+});
+
 export function postChanges(from: PostDraftContent, to: PostDraftContent): PostChanges {
   return {
     ...(!sameFiles(from.files, to.files) && { items: postItems(to.files) }),
@@ -91,7 +100,8 @@ const ABOUT_FILE: readonly Reason[] = [
   "file_archived",
   "piece_archived",
   "source_unknown",
-  "not_public",
+  "name_not_public",
+  "result_not_public",
   "may_carry_location",
 ];
 

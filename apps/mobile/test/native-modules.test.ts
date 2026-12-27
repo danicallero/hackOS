@@ -30,9 +30,15 @@ describe("our own iOS modules", () => {
   });
 });
 
-it("the back button keeps its name in iPhone Duo's side bar (H55, #1974)", () => {
-  const [patch] = globSync("react-native-screens@*.patch", { cwd: PATCHES });
-  expect(readFileSync(join(PATCHES, patch as string), "utf8")).toContain(
-    "+      backBarButtonItem.accessibilityLabel = resolvedBackTitle;",
-  );
+describe("the native back button (H55, #1974)", () => {
+  const [file] = globSync("react-native-screens@*.patch", { cwd: PATCHES });
+  const patch = readFileSync(join(PATCHES, file as string), "utf8");
+
+  it("keeps its name in iPhone Duo's side bar", () => {
+    expect(patch).toContain("+      backBarButtonItem.accessibilityLabel = resolvedBackTitle;");
+  });
+
+  it("never gets a title, which UIKit would draw beside the chevron over the page's own", () => {
+    expect(patch).toContain("+      backBarButtonItem = [UIBarButtonItem new];");
+  });
 });

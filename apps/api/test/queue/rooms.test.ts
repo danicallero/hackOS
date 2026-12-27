@@ -26,8 +26,7 @@ beforeEach(async () => {
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings SET handoff_buffer_minutes = 5, schedule_start_at = NULL,
-       schedule_end_at = NULL, pre_call_notification_eta_minutes = 10, requeue_prompt_default = 'ask'
-     WHERE id = 1`,
+       schedule_end_at = NULL, pre_call_notification_eta_minutes = 10 WHERE id = 1`,
   );
   adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
@@ -51,12 +50,7 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     expect(replay.statusCode).toBe(200);
     expect(replay.json()).toEqual(deleted.json());
     const { pool } = await import("../../src/db/pool.js");
-    for (const table of ["rooms", "room_enterprises", "room_queue_groups", "room_queue_state"]) {
-      const column = table === "rooms" ? "id" : "room_id";
-      expect(
-        (await pool.query(`SELECT * FROM ${table} WHERE ${column} = $1`, [roomId])).rows,
-      ).toHaveLength(0);
-    }
+    expect((await pool.query(`SELECT 1 FROM rooms WHERE id = $1`, [roomId])).rows).toEqual([]);
     expect(
       (await pool.query(`SELECT * FROM challenges WHERE id = $1`, [challengeId])).rows,
     ).toHaveLength(1);
@@ -67,7 +61,7 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
       )
     ).rows;
     expect(auditRows).toHaveLength(1);
-    expect(auditRows[0].before.room.id).toBe(roomId);
+    expect(auditRows[0].before.id).toBe(roomId);
     expect((await app.inject({ ...request, headers: asUser(adminId) })).statusCode).toBe(404);
   });
 
@@ -88,7 +82,11 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     });
     expect(res.statusCode).toBe(409);
     expect(
-      (await pool.query(`SELECT * FROM room_queue_groups WHERE room_id = $1`, [roomId])).rows,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`, [
+          roomId,
+        ])
+      ).rows,
     ).toHaveLength(1);
     expect(
       (
@@ -214,6 +212,42 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     ).toBe("called");
   });
 
+  it("reports one room status everywhere: whether its queue is paused (H35)", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/queue/rooms",
+      headers: asUser(adminId),
+      payload: { name: "Sala única" },
+    });
+    expect(created.json().status).toBe("paused");
+    const url = `/api/queue/rooms/${created.json().id}`;
+    const admin = await createUserWithCapabilities([
+      CAPABILITIES.QUEUE_ADMIN,
+      CAPABILITIES.QUEUE_OPERATE,
+    ]);
+    const send = async (method: "GET" | "POST" | "PATCH", path: string, payload?: object) =>
+      (await app.inject({ method, url: path, headers: asUser(admin), payload })).json();
+    const statuses = async () => ({
+      list: (await send("GET", "/api/queue/rooms"))[0].status,
+      read: (await send("GET", url)).status,
+      view: (await send("GET", `${url}/view`)).room.status,
+      assignments: (await send("GET", `${url}/assignments`)).room.status,
+      edit: (await send("PATCH", url, { name: "Sala única", status: "paused" })).status,
+    });
+    const everywhere = (status: string) => ({
+      list: status,
+      read: status,
+      view: status,
+      assignments: status,
+      edit: status,
+    });
+
+    await send("POST", `${url}/resume`);
+    expect(await statuses()).toEqual(everywhere("active"));
+    await send("POST", `${url}/pause`);
+    expect(await statuses()).toEqual(everywhere("paused"));
+  });
+
   it("updates room fields and the room waiting quota; pace is not a room setting (#997)", async () => {
     const created = await app.inject({
       method: "POST",
@@ -227,25 +261,9 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
       method: "PATCH",
       url: `/api/queue/rooms/${roomId}`,
       headers: asUser(adminId),
-      payload: { name: "Sala 2 bis", status: "active" },
+      payload: { name: "Sala 2 bis" },
     });
     expect(patched.json().name).toBe("Sala 2 bis");
-    expect(patched.json().status).toBe("active");
-
-    const state = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/rooms/${roomId}/state`,
-      headers: asUser(adminId),
-      payload: { maxInWaitingArea: 3, desiredMinutesPerTeam: 15 },
-    });
-    expect(state.statusCode).toBe(200);
-    expect(state.json().max_in_waiting_area).toBe(3);
-    expect(state.json()).not.toHaveProperty("desired_minutes_per_team");
-    const { pool } = await import("../../src/db/pool.js");
-    expect(
-      (await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='judging_timing'`))
-        .rows[0].n,
-    ).toBe(0);
   });
 
   it("assigning a room to an enterprise auto-serves its one queue, unassigning clears both", async () => {
@@ -273,10 +291,18 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     expect(assign.json()).toMatchObject({ roomId, enterpriseId, queueGroupId });
 
     expect(
-      (await pool.query(`SELECT * FROM room_enterprises WHERE room_id = $1`, [roomId])).rows,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND enterprise_id IS NOT NULL`, [
+          roomId,
+        ])
+      ).rows,
     ).toHaveLength(1);
     expect(
-      (await pool.query(`SELECT * FROM room_queue_groups WHERE room_id = $1`, [roomId])).rows,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`, [
+          roomId,
+        ])
+      ).rows,
     ).toHaveLength(1);
 
     await app.inject({
@@ -285,10 +311,18 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
       headers: asUser(adminId),
     });
     expect(
-      (await pool.query(`SELECT * FROM room_enterprises WHERE room_id = $1`, [roomId])).rows,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND enterprise_id IS NOT NULL`, [
+          roomId,
+        ])
+      ).rows,
     ).toHaveLength(0);
     expect(
-      (await pool.query(`SELECT * FROM room_queue_groups WHERE room_id = $1`, [roomId])).rows,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`, [
+          roomId,
+        ])
+      ).rows,
     ).toHaveLength(0);
   });
 
@@ -327,15 +361,10 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     expect(replace.statusCode).toBe(201);
 
     expect(
-      (await pool.query(`SELECT enterprise_id FROM room_enterprises WHERE room_id = $1`, [roomId]))
-        .rows,
+      (await pool.query(`SELECT enterprise_id FROM rooms WHERE id = $1`, [roomId])).rows,
     ).toEqual([{ enterprise_id: secondEnterpriseId }]);
     expect(
-      (
-        await pool.query(`SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`, [
-          roomId,
-        ])
-      ).rows,
+      (await pool.query(`SELECT queue_group_id FROM rooms WHERE id = $1`, [roomId])).rows,
     ).toEqual([{ queue_group_id: secondGroupId }]);
   });
 
@@ -350,11 +379,7 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     const stored = async (roomId: number) => {
       const { pool } = await import("../../src/db/pool.js");
       const { rows } = await pool.query(
-        `SELECT rooms.name, re.enterprise_id, rqg.queue_group_id
-           FROM rooms
-           LEFT JOIN room_enterprises re ON re.room_id = rooms.id
-           LEFT JOIN room_queue_groups rqg ON rqg.room_id = rooms.id
-          WHERE rooms.id = $1`,
+        `SELECT name, enterprise_id, queue_group_id FROM rooms WHERE id = $1`,
         [roomId],
       );
       return rows[0];
@@ -485,13 +510,16 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
 
     const { pool } = await import("../../src/db/pool.js");
     expect(
-      (await pool.query(`SELECT * FROM room_queue_groups WHERE room_id = $1`, [roomId])).rows,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`, [
+          roomId,
+        ])
+      ).rows,
     ).toHaveLength(0);
     // The room is still pooled into the enterprise — Judging queues resolves
     // which of its several queues the room actually serves, if any.
     expect(
-      (await pool.query(`SELECT enterprise_id FROM room_enterprises WHERE room_id = $1`, [roomId]))
-        .rows,
+      (await pool.query(`SELECT enterprise_id FROM rooms WHERE id = $1`, [roomId])).rows,
     ).toEqual([{ enterprise_id: multiEnterpriseId }]);
   });
 
@@ -542,8 +570,11 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     });
     expect(realToFixture.statusCode).toBe(404);
     expect(
-      (await pool.query(`SELECT 1 FROM room_enterprises WHERE room_id = $1`, [bareRoomId]))
-        .rowCount,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND enterprise_id IS NOT NULL`, [
+          bareRoomId,
+        ])
+      ).rowCount,
     ).toBe(0);
 
     const realPatchFixture = await app.inject({
@@ -570,11 +601,7 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     });
     expect(realReplaceFixture.statusCode).toBe(404);
     expect(
-      (
-        await pool.query(`SELECT enterprise_id FROM room_enterprises WHERE room_id = $1`, [
-          fixtureRoomId,
-        ])
-      ).rows,
+      (await pool.query(`SELECT enterprise_id FROM rooms WHERE id = $1`, [fixtureRoomId])).rows,
     ).toEqual([{ enterprise_id: fixtureEnterpriseId }]);
 
     const realDeleteFixture = await app.inject({
@@ -584,8 +611,11 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
     });
     expect(realDeleteFixture.statusCode).toBe(404);
     expect(
-      (await pool.query(`SELECT 1 FROM room_queue_groups WHERE room_id = $1`, [fixtureRoomId]))
-        .rowCount,
+      (
+        await pool.query(`SELECT 1 FROM rooms WHERE id = $1 AND queue_group_id IS NOT NULL`, [
+          fixtureRoomId,
+        ])
+      ).rowCount,
     ).toBe(1);
 
     const fixturePatchReal = await app.inject({

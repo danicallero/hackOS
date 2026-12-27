@@ -151,7 +151,7 @@ function Conflict({ delivery, draft, actions, canWrite, onSeeTheirs, onDiscard }
           label: t("campaignPieceKeepMine"),
           loading: saving,
           disabled: !draft.fits,
-          onClick: () => void actions.save(delivery.revision),
+          onClick: () => void actions.save(delivery),
         }),
         { label: t("campaignPieceSeeTheirs"), onClick: onSeeTheirs },
         { label: t("campaignPieceUseTheirs"), disabled: saving, onClick: onDiscard },

@@ -61,6 +61,12 @@ export async function dispatchCampaign(signal?: AbortSignal) {
   return { ...(await drainPromotionalOnce(signal)) };
 }
 
+/** One turn of the lane of the tests. */
+export async function dispatchTests() {
+  const { drainEmailTestsOnce } = await import("../../src/modules/notifications/dispatcher.js");
+  return { ...(await drainEmailTestsOnce()) };
+}
+
 export async function outbox() {
   const { rows } = await pool.query(
     `SELECT user_id, category, channel, status, attempts, last_error, payload
@@ -73,12 +79,13 @@ export const makeMailDue = () =>
   pool.query("UPDATE notification_outbox SET next_attempt_at = now() WHERE status = 'queued'");
 
 /** A notice about a delivery called "Launch" has its own text in each language, with no gaps. */
-export function expectEveryLanguage(template: string): void {
-  const payload = { template, vars: { deliveryName: "Launch" } };
+export function expectEveryLanguage(template: string, reasonCode?: string): void {
+  const payload = { template, vars: { deliveryName: "Launch", reasonCode } };
   const subjects = LANGS.map((language) => {
     const { subject, text } = renderEmailTemplate(payload, language);
     expect(subject).toContain("Launch");
-    expect(`${subject}${text}`).not.toContain("{{");
+    expect(`${subject}${text}`).not.toMatch(/\{\{|apiError|undefined/);
+    expect(text).toBe(text.trim());
     return subject;
   });
   expect(new Set(subjects).size).toBe(LANGS.length);

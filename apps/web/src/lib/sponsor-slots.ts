@@ -54,6 +54,9 @@ export interface SponsorActivityInput {
   scheduleId?: number;
 }
 
+/** H50: a new talk says what it is written in; an edited one keeps its language. */
+export type NewSponsorActivity = SponsorActivityInput & { titleLanguage: Language };
+
 export interface SponsorWorkspace {
   enterpriseId: number;
   representatives: Speaker[];
@@ -127,7 +130,7 @@ export const sponsorSlotsApi = {
     api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`),
   release: (enterpriseId: number, slotId: number) =>
     api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`),
-  createActivity: (enterpriseId: number, input: SponsorActivityInput) =>
+  createActivity: (enterpriseId: number, input: NewSponsorActivity) =>
     api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }),
   updateActivity: (enterpriseId: number, id: number, input: SponsorActivityInput) =>
     api.patch<{ id: number }>(`/api/enterprises/${enterpriseId}/activities/${id}`, { ...input }),

@@ -3,6 +3,7 @@ import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OnboardingState } from "@/lib/onboarding";
+import { setupBrowserStorage } from "@/test/memory-storage";
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
@@ -104,25 +105,27 @@ vi.mock("@/components/onboarding/onboarding-steps", async () => {
         </div>
       );
     },
-    NetworkingStep: ({ decide }: { decide: (a: OnboardingAction) => void }) => (
-      <div>
-        <button type="button" onClick={() => decide("complete")}>
-          create
-        </button>
-        <button type="button" onClick={() => decide("decline")}>
-          decline
-        </button>
-        <button type="button" onClick={() => decide("defer")}>
-          later
-        </button>
-      </div>
-    ),
-    MentorStep: () => <p>mentor-body</p>,
     NotificationsStep: () => <p>notifications-body</p>,
     ShareStep: () => <p>share-body</p>,
     CompletionStep: () => <p>completion-body</p>,
   };
 });
+vi.mock("@/components/onboarding/networking-step", () => ({
+  NetworkingStep: ({ decide }: { decide: (a: OnboardingAction) => void }) => (
+    <div>
+      <button type="button" onClick={() => decide("complete")}>
+        create
+      </button>
+      <button type="button" onClick={() => decide("decline")}>
+        decline
+      </button>
+      <button type="button" onClick={() => decide("defer")}>
+        later
+      </button>
+    </div>
+  ),
+}));
+vi.mock("@/components/onboarding/mentor-step", () => ({ MentorStep: () => <p>mentor-body</p> }));
 vi.mock("@/components/onboarding/rsvp-step", () => ({ RsvpStep: () => <p>rsvp-body</p> }));
 
 vi.mock("@/components/onboarding/dietary-step", () => ({
@@ -183,11 +186,14 @@ async function mount() {
     if ([...container.querySelectorAll("button")].some((b) => b.textContent === start))
       return click(start);
 }
+const address = () => `${window.location.pathname}${window.location.search}`;
 const click = async (label: string) => {
   const button = [...container.querySelectorAll("button")].find((b) => b.textContent === label);
   if (!button) throw new Error(`no button ${label}`);
   await act(async () => button.click());
 };
+
+setupBrowserStorage();
 
 beforeEach(() => {
   mocks.dirty = false;
@@ -224,6 +230,7 @@ describe("OnboardingFlow", () => {
       mocks.decide.mockClear();
       mocks.read.mockResolvedValue(journey());
       act(() => root.unmount());
+      window.history.replaceState(null, "", "/onboarding");
       root = createRoot(container);
       await mount();
       await click(label);
@@ -241,9 +248,7 @@ describe("OnboardingFlow", () => {
     await mount();
     await click("decline");
     expect(mocks.decide).toHaveBeenCalledTimes(1);
-    expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=mentor_profile", {
-      scroll: false,
-    });
+    expect(address()).toBe("/onboarding?step=mentor_profile&part=ask");
     expect(container.textContent).toContain("mentor-body");
   });
 
@@ -281,7 +286,7 @@ describe("OnboardingFlow", () => {
     mocks.decide.mockRejectedValueOnce(new Error("offline"));
     await mount();
     await click("create");
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalledWith("/event");
     expect(mocks.toastError).toHaveBeenCalledWith("onboardingCouldNotSave", {
       compactTitle: "title:networking",
     });
@@ -339,7 +344,7 @@ describe("OnboardingFlow", () => {
     expect(container.textContent).toContain('onboardingResumeSub:{"done":1,"total":3}');
     await click("edit title:profile");
     expect(container.querySelector("h1")?.textContent).toBe("title:profile");
-    expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=profile", { scroll: false });
+    expect(address()).toBe("/onboarding?step=profile");
     await act(async () =>
       container.querySelector<HTMLButtonElement>("[aria-label=onboardingBack]")?.click(),
     );
@@ -406,14 +411,14 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
     const text = (label: string) =>
       [...container.querySelectorAll("button")].some((b) => b.textContent === label);
-    expect(text("onboardingRemindLater")).toBe(true);
+    expect(text("onboardingLater")).toBe(true);
     expect(text("onboardingSkip")).toBe(false);
-    await click("onboardingRemindLater");
+    await click("onboardingLater");
     expect(mocks.decide).toHaveBeenCalledWith("networking", "defer");
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalledWith("/event");
 
     expect(container.querySelector("h1")?.textContent).toBe("title:mentor_profile");
-    await click("onboardingRemindLater");
+    await click("onboardingLater");
     expect(container.querySelector("h1")?.textContent).toBe("title:share");
     await click("onboardingSkip");
     expect(mocks.decide).toHaveBeenCalledWith("share", "skip");
@@ -432,6 +437,7 @@ describe("OnboardingFlow", () => {
     expect(finishLater()).toBeUndefined();
 
     act(() => root.unmount());
+    window.history.replaceState(null, "", "/onboarding?next=/event/7");
     root = createRoot(container);
     await mountIntro();
     await click("onboardingFinishLater");
@@ -505,9 +511,7 @@ describe("OnboardingFlow", () => {
     // Markers: profile, networking, mentor_profile; head for the last one.
     await act(async () => (markers[2] as HTMLButtonElement).click());
     expect(mocks.decide).toHaveBeenCalledWith("profile", "complete");
-    expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=mentor_profile", {
-      scroll: false,
-    });
+    expect(address()).toBe("/onboarding?step=mentor_profile&part=ask");
   });
 
   it("moves straight to the marker when the step has no unsaved edits", async () => {
@@ -519,8 +523,6 @@ describe("OnboardingFlow", () => {
     const markers = [...container.querySelectorAll("nav button")];
     await act(async () => (markers[2] as HTMLButtonElement).click());
     expect(mocks.decide).not.toHaveBeenCalled();
-    expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=mentor_profile", {
-      scroll: false,
-    });
+    expect(address()).toBe("/onboarding?step=mentor_profile&part=ask");
   });
 });

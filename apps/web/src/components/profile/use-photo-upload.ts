@@ -9,9 +9,14 @@ import { toast } from "@/lib/toast";
 
 /**
  * #934; H8 for user staff. Only formats the browser cannot read as an image are refused. `onShown`
- * also turns on the public profile's photo switch, after both are stored.
+ * also turns on the public profile's photo switch, after both are stored; with `savesSwitch` the page
+ * saves that switch itself, with its other answers (H55).
  */
-export function usePhotoUpload(endpoint: string, onChanged: () => unknown, onShown?: () => void) {
+export function usePhotoUpload(
+  endpoint: string,
+  onChanged: () => unknown,
+  { onShown, savesSwitch = false }: { onShown?: () => void; savesSwitch?: boolean } = {},
+) {
   const { t } = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<"upload" | "remove" | null>(null);
@@ -28,7 +33,7 @@ export function usePhotoUpload(endpoint: string, onChanged: () => unknown, onSho
     try {
       const body = new FormData();
       body.append("file", await compressPhoto(file));
-      await apiUpload(onShown ? `${endpoint}?showOnProfile=true` : endpoint, body);
+      await apiUpload(onShown && !savesSwitch ? `${endpoint}?showOnProfile=true` : endpoint, body);
       onShown?.();
       await onChanged();
       toast.success(t("photoUpdated"), { compactTitle: t("toastUploadPhoto") });

@@ -30,6 +30,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { problemsOfField, sameEmail } from "@/lib/campaign-deliveries";
 import { EMAIL_FORMAT } from "@/lib/campaign-delivery-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
+import { focusTabPanel } from "../../focus-tab-panel";
 import { MissingLanguage } from "../../missing-language";
 import { TextLength } from "../../text-length";
 import { EmailBodyField } from "./email-body-field";
@@ -70,7 +71,7 @@ export function EmailForm({
         })}
       />
       <TabsContent value={language} className="pt-4">
-        <LanguagePanel key={language} {...props} language={language} />
+        <LanguagePanel key={`${language}-${props.draft.round}`} {...props} language={language} />
       </TabsContent>
     </Tabs>
   );
@@ -183,7 +184,14 @@ function LanguageFields({
       </div>
       {!readOnly && (
         <div>
-          <Button type="button" variant="outline" onClick={() => draft.removeLanguage(language)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={(event) => {
+              focusTabPanel(event.currentTarget);
+              draft.removeLanguage(language);
+            }}
+          >
             {t("campaignPieceRemoveLanguage", { language: languageName(language) })}
           </Button>
         </div>

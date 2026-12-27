@@ -5,7 +5,7 @@ const PRIVATE_VALUE = "[private]";
 const PRIVATE_KEY =
   /password|secret|token|credential|email|phone|surname|first.?name|last.?name|\bname\b|notes?|message|description|headline|bio|address|location|diet|intolerance|birthday|birth_date|dni|photo|avatar|cv|url|storage.?key|deviceLibraryIdentifier|badge.?id|serialNumber|googleObjectId|translations|template|criteria|answers|responses|payload|body|title|subject|items/i;
 const SAFE_TEXT_KEY =
-  /^(audit_audience|status|statuses|state|capability|kind|type|mode|platform|visibility|source|decision|role|purpose|method|format|language|primaryLanguage|tvLanguage|slot|variant|position|target|triggerEvent|fieldKey|field_key|dimension|retention_mode|retentionMode|panel_key|scope|attendance_policy|attendancePolicy|identity_policy|identityPolicy|demo_requirement|demoRequirement|edit_session_id|last_edited_at|wifiSsid|wifi_ssid|timezone|step)$/;
+  /^(audit_audience|status|statuses|state|capability|kind|type|mode|platform|visibility|source|decision|role|purpose|method|format|language|primaryLanguage|languages|tvLanguage|slot|variant|position|target|triggerEvent|fieldKey|field_key|dimension|retention_mode|retentionMode|panel_key|scope|attendance_policy|attendancePolicy|identity_policy|identityPolicy|demo_requirement|demoRequirement|edit_session_id|last_edited_at|wifiSsid|wifi_ssid|timezone|step|seed)$/;
 const FIELD_LIST_KEY =
   /^(fields|changed_fields|changedFields|retainedFields|retainedRoles|fixtureKeys)$/;
 // H53: operational identifiers are evidence, not secret authentication material.
@@ -203,10 +203,15 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   // the text nor the provider's words get to the audit.
   campaign_delivery: ["post", "schedule", "reason", "outcome", "acceptedRisk"],
   certificate_type: ["name", "title", "body", "name_i18n", "title_i18n", "body_i18n"],
-  university: ["name"],
-  university_degree: ["name"],
+  form_library: ["name", "names"],
+  university: ["name", "names"],
+  university_degree: ["name", "names"],
   food_intolerance: ["label"],
   role: ["name"],
+  edition: ["name"],
+  help_topic: ["name", "names"],
+  queue_group: ["display_name", "displayName"],
+  sponsor_activity: ["title", "title_i18n"],
 };
 const PRIVATE_CONTENT_KEY =
   /password|secret|token|credential|email|phone|dni|notes?|answers|responses|serial|badge|device|storage/i;

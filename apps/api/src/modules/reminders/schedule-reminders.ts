@@ -5,6 +5,7 @@ import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { translateEmail } from "../../lib/i18n.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
@@ -70,12 +71,12 @@ async function dueAudiences(
      )
      SELECT p.id AS schedule_id, p.user_id
        FROM item_pref p JOIN users u ON u.id = p.user_id
-      WHERE p.item_enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE p.item_enabled AND u.account_state = 'active'
      UNION
      SELECT d.id AS schedule_id, p.user_id
        FROM due d JOIN notification_preferences p ON p.category = d.kind_category
        JOIN users u ON u.id = p.user_id
-      WHERE p.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE p.enabled AND u.account_state = 'active'
         AND NOT EXISTS (SELECT 1 FROM item_pref i WHERE i.id = d.id AND i.user_id = p.user_id)`,
     [
       items.map((item) => item.id),
@@ -108,10 +109,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
 
     let notified = 0;
     if (rows.length > 0) {
-      const { rows: eventRows } = await client.query(
-        `SELECT timezone FROM event_config WHERE id = 1`,
-      );
-      const timezone: string = eventRows[0]?.timezone || "UTC";
+      const timezone = await getEventTimezone(client);
 
       const items = rows as DueScheduleRow[];
       const candidates = await dueAudiences(client, items);

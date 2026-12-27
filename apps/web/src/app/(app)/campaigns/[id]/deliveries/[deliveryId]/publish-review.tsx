@@ -3,7 +3,6 @@
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { storeDelivery } from "@/lib/campaign-deliveries";
@@ -38,7 +37,7 @@ export function PublishReview({
   const isLater = moment === "later";
   const waiting = waitingPublication(delivery);
   const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule?.at ?? null));
-  const { schedule, problem } = readSchedule(written, zone, t);
+  const { schedule, problem, note } = readSchedule(written, zone, t, language);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const { post, files } = postContentOf(delivery);
@@ -87,9 +86,13 @@ export function PublishReview({
       pending={pending}
       onConfirm={confirm}
       onClose={onClose}
+      failure={failure === null ? null : apiErrorText(failure, t, failed)}
+      fields={
+        isLater && (
+          <ScheduleField value={written} onChange={setWritten} problem={problem} note={note} />
+        )
+      }
     >
-      {failure !== null && <ContextualError message={apiErrorText(failure, t, failed)} />}
-      {isLater && <ScheduleField value={written} onChange={setWritten} problem={problem} />}
       <PostContent post={post} />
       <PostFiles campaignId={delivery.campaignId} post={post} files={files} problems={[]} />
     </ReviewModal>

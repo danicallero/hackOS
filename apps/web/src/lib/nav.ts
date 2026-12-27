@@ -345,7 +345,9 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
       "countdownToStartLabel",
     ] as const
   ).map(eventDate(CAPABILITIES.EVENT_MANAGE)),
-  ...(["judgingStartsLabel", "judgingEndsLabel"] as const).map(eventDate(CAPABILITIES.QUEUE_ADMIN)),
+  ...(["judgingStartsLabel", "judgingEndsLabel", "judgingRestMinutes"] as const).map(
+    eventDate(CAPABILITIES.QUEUE_ADMIN),
+  ),
   eventDate(CAPABILITIES.PRESENCE_MANAGE)("automaticEntryTime"),
   deep(inEventTab("event"), "name"),
   deep(inEventTab("event"), "taglineLabel"),
@@ -533,8 +535,8 @@ export const WORKSPACES: Workspace[] = [
         href: "/queue",
         icon: ListNumbersIcon,
         subItems: [
-          sub("allRoomsOverview", "/queue?tab=rooms", ListNumbersIcon),
-          sub("judgingQueues", "/queue?tab=queues", ListNumbersIcon),
+          sub("rooms", "/queue?tab=rooms", ListNumbersIcon),
+          sub("queueTeamQueues", "/queue?tab=queues", ListNumbersIcon),
           sub("roomConfigurationTitle", "/queue?tab=configuration", ListNumbersIcon, {
             capability: CAPABILITIES.QUEUE_ADMIN,
           }),

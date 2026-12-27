@@ -1,7 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Modal } from "@/components/common/modal";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
@@ -14,6 +16,8 @@ export function ReviewModal({
   pending,
   onConfirm,
   onClose,
+  failure,
+  fields,
   children,
 }: {
   title: string;
@@ -23,9 +27,13 @@ export function ReviewModal({
   pending: boolean;
   onConfirm: () => Promise<void>;
   onClose: () => void;
+  failure: string | null;
+  /** A form of its own: Enter in anything below it must not confirm. */
+  fields?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useLocale();
+  const formId = useId();
   return (
     <Modal
       open
@@ -39,18 +47,27 @@ export function ReviewModal({
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button
-            type="button"
-            loading={pending}
-            disabled={!canConfirm}
-            onClick={() => void onConfirm()}
-          >
+          <SubmitButton form={formId} pending={pending} disabled={!canConfirm}>
             {confirmLabel}
-          </Button>
+          </SubmitButton>
         </>
       }
     >
-      <div className="space-y-(--page-section-gap)">{children}</div>
+      <div className="space-y-(--page-section-gap)">
+        {failure !== null && <ContextualError message={failure} />}
+        <form
+          id={formId}
+          noValidate
+          hidden={!fields}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onConfirm();
+          }}
+        >
+          {fields}
+        </form>
+        {children}
+      </div>
     </Modal>
   );
 }

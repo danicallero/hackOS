@@ -23,7 +23,7 @@ export interface NameCatalog {
   table: string;
   fieldKind: string;
   noun: string;
-  auditEntityType: string;
+  auditEntityType: "university" | "university_degree";
   plural: "universities" | "degrees";
   proposalRateLimitName: string;
 }
@@ -144,7 +144,11 @@ async function mergeEntries(
       entityType: catalog.auditEntityType,
       entityId: targetId,
       action: "merged",
-      after: { mergedIds, moved: result.answersMoved },
+      after: {
+        names: sources.map((source) => source.name),
+        mergedIds,
+        moved: result.answersMoved,
+      },
     });
     return { [catalog.noun]: target, ...result };
   });
@@ -152,6 +156,10 @@ async function mergeEntries(
 
 async function renameEntry(catalog: NameCatalog, actorId: number, id: number, name: string) {
   return withTransaction(async (client) => {
+    const { rows: current } = await client.query<{ name: string }>(
+      `SELECT name FROM ${catalog.table} WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
     const { rows } = await client.query(
       `UPDATE ${catalog.table} SET name = $2 WHERE id = $1 RETURNING ${COLUMNS}`,
       [id, normalizeName(name)],
@@ -162,6 +170,7 @@ async function renameEntry(catalog: NameCatalog, actorId: number, id: number, na
       entityType: catalog.auditEntityType,
       entityId: id,
       action: "updated",
+      before: { name: current[0]?.name },
       after: { name: rows[0].name },
     });
     return rows[0];
@@ -171,11 +180,11 @@ async function renameEntry(catalog: NameCatalog, actorId: number, id: number, na
 async function deleteEntry(catalog: NameCatalog, actorId: number, id: number) {
   await withTransaction(async (client) => {
     // Locked first: a merge into this entry may be moving answers to it right now.
-    const { rowCount } = await client.query(
-      `SELECT 1 FROM ${catalog.table} WHERE id = $1 FOR UPDATE`,
+    const { rows: current } = await client.query<{ name: string }>(
+      `SELECT name FROM ${catalog.table} WHERE id = $1 FOR UPDATE`,
       [id],
     );
-    if (!rowCount) throw new NotFoundError(`${capitalize(catalog.noun)} not found`, { id });
+    if (!current[0]) throw new NotFoundError(`${capitalize(catalog.noun)} not found`, { id });
     // The answer lives in application responses, not on a profile, so no FK
     // protects it: refuse while any stored answer still points at the row.
     const { rowCount: answers } = await client.query(
@@ -196,6 +205,7 @@ async function deleteEntry(catalog: NameCatalog, actorId: number, id: number) {
       entityType: catalog.auditEntityType,
       entityId: id,
       action: "deleted",
+      before: { name: current[0].name },
     });
   });
 }

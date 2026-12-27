@@ -484,7 +484,8 @@ function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpd
   // Waiting: "when am I up?" — the ETA leads, never an empty placeholder.
   const eta = etaMinutes(props);
   const position = props.position === null ? null : `#${props.position}`;
-  const wait = eta !== null ? `~${eta} ${labels.minutes}` : (labels.estimating ?? null);
+  const soon = props.etaMinutes === 0 ? labels.soon : undefined;
+  const wait = soon ?? (eta !== null ? `~${eta} ${labels.minutes}` : (labels.estimating ?? null));
   const title = [wait, position].filter(Boolean).join(", ");
   const both = position && eta !== null ? `${position} ${eta}m` : null;
   return {

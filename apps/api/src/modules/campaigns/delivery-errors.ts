@@ -2,7 +2,7 @@ import type { CampaignDeliveryDetail, CampaignDeliveryProblem } from "@hackos/sh
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { BadRequestError, ConflictError } from "../../runtime/errors.js";
 
-export const deliveryNotReady = (problems: CampaignDeliveryProblem[]) =>
+export const deliveryNotReady = (problems: readonly CampaignDeliveryProblem[]) =>
   new ConflictError("The delivery cannot go out as it is", {
     code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
     problems,

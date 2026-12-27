@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type PostFile, placementRule } from "@/lib/campaign-posts";
 import { useLocale } from "@/lib/i18n";
-import { AssetPreview } from "../../asset-preview";
+import { AssetPreview, PreviewFailure, useAssetPreview } from "../../asset-preview";
 import { TextLength } from "../../text-length";
 import { FieldProblems } from "./field-problems";
 import { PostFilePicker } from "./post-file-picker";
@@ -131,14 +131,16 @@ function FileRow({
 }) {
   const { t } = useLocale();
   const id = useId();
+  const preview = useAssetPreview(asset);
   const length = altText.trim().length;
   return (
     <div className="flex items-start gap-3 px-1 py-2.5">
       <span className="block size-20 shrink-0 overflow-hidden rounded-control border bg-muted p-1">
-        <AssetPreview asset={asset} />
+        {!preview.failure && <AssetPreview asset={asset} preview={preview} />}
       </span>
       <div className="min-w-0 flex-1 space-y-2">
         <p className="type-subheading wrap-anywhere">{asset.fileName}</p>
+        <PreviewFailure asset={asset} preview={preview} />
         {onDescribe ? (
           <div className="grid gap-1">
             <Label htmlFor={id}>{t("campaignPostAltText")}</Label>

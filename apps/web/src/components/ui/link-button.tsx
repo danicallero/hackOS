@@ -9,7 +9,7 @@ import { useLocale } from "@/lib/i18n";
 
 type Look = Pick<
   ComponentProps<typeof Button>,
-  "variant" | "size" | "flush" | "loading" | "disabled" | "className"
+  "variant" | "size" | "flush" | "iconOnly" | "loading" | "disabled" | "className"
 >;
 type Destination = Omit<ComponentProps<typeof Link>, "target" | "rel" | "className"> & {
   /** Drawn after the text and said to screen readers. */
@@ -38,6 +38,7 @@ export function LinkButton({
   variant,
   size,
   flush,
+  iconOnly,
   loading,
   disabled,
   className,
@@ -54,6 +55,7 @@ export function LinkButton({
       variant={variant}
       size={size}
       flush={flush}
+      iconOnly={iconOnly}
       loading={loading}
       disabled={disabled}
       className={className}
@@ -81,7 +83,7 @@ export function LinkIconButton({
   disabled,
   className,
   ...destination
-}: Look & Omit<Destination, "aria-label"> & { label: string }) {
+}: Omit<Look, "iconOnly"> & Omit<Destination, "aria-label"> & { label: string }) {
   const { t } = useLocale();
   return (
     <IconButton

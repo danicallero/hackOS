@@ -11,7 +11,7 @@ export async function assertVerifiedPrimaryEmail(
 ): Promise<void> {
   const { rows } = await db.query(
     `SELECT email_verified FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL${forUpdate ? " FOR UPDATE" : ""}`,
+      WHERE id = $1 AND account_state = 'active'${forUpdate ? " FOR UPDATE" : ""}`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found", { userId });

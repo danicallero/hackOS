@@ -288,8 +288,7 @@ export async function visibleSponsorCards(
             COALESCE((
               SELECT jsonb_agg(jsonb_build_object('id', c.id, 'name', c.title) ORDER BY c.title, c.id)
                 FROM challenges c
-                JOIN sponsors s ON s.id = c.author
-               WHERE s.enterprise_id = e.id
+               WHERE c.enterprise_id = e.id
                  AND c.visibility = 'visible'
                  AND c.is_test_account = false
             ), '[]'::jsonb) AS challenges

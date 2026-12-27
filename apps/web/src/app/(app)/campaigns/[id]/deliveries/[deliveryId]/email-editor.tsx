@@ -53,7 +53,10 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
 
 function approvalBlocked(delivery: CampaignDeliveryDetail, draft: EmailDraft): MessageKey | null {
   if (draft.dirty) return "campaignEmailApproveSaveFirst";
-  const reasons = delivery.problems.map(({ reason }) => reason);
+  const reasons = delivery.problems
+    .map(({ reason }) => reason)
+    // The approver can accept it, and the API asks for that.
+    .filter((reason) => reason !== "result_not_public");
   if (reasons.includes("empty")) return "campaignDeliveryProblem_empty";
   if (reasons.length === 1 && reasons[0] === "audience_missing") {
     return "campaignDeliveryProblem_audience_missing";

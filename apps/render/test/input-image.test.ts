@@ -49,6 +49,37 @@ describe("input images", () => {
   });
 
   it.each([
+    [1, 1920, 1080],
+    [3, 1920, 1080],
+    [6, 1080, 1920],
+    [8, 1080, 1920],
+  ])("reads a photo with EXIF orientation %i as it is seen", (orientation, width, height) => {
+    for (const little of [true, false]) {
+      const tiff = Buffer.alloc(26);
+      tiff.write(little ? "II" : "MM", 0, "latin1");
+      const short = (value: number, at: number) =>
+        little ? tiff.writeUInt16LE(value, at) : tiff.writeUInt16BE(value, at);
+      const long = (value: number, at: number) =>
+        little ? tiff.writeUInt32LE(value, at) : tiff.writeUInt32BE(value, at);
+      short(42, 2);
+      long(8, 4);
+      short(1, 8);
+      short(0x0112, 10);
+      short(3, 12);
+      long(1, 14);
+      short(orientation, 18);
+      const exif = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]);
+      const head = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2]);
+      const photo = Buffer.concat([
+        head,
+        exif,
+        jpeg.subarray(jpeg.indexOf(Buffer.from("ffc2", "hex"))),
+      ]);
+      expect(imageHeader(photo)).toEqual({ type: "jpg", width, height });
+    }
+  });
+
+  it.each([
     ["an SVG", Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>")],
     ["an empty file", Buffer.alloc(0)],
     ["a cut JPEG", jpeg.subarray(0, 12)],

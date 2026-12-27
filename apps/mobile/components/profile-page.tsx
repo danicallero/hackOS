@@ -2,9 +2,17 @@ import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import MaskedView from "@react-native-masked-view/masked-view";
 import * as Device from "expo-device";
 import { Image } from "expo-image";
-import { useFocusEffect } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type LayoutChangeEvent,
   PixelRatio,
@@ -53,6 +61,7 @@ import {
   PROFILE_NAME_LINE,
   PROFILE_NAME_SIZE,
   PROFILE_PHOTO_FOOT_BLUR,
+  PROFILE_PHOTO_FOOT_SHADE,
   PROFILE_PULL_COLLAPSE,
   PROFILE_PULL_EXPAND,
   PROFILE_PULL_GALLERY,
@@ -98,7 +107,19 @@ const DRAWN_COPY = {
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 100%)";
-const FOOT_SHADE = "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 100%)";
+const FOOT =
+  Platform.OS === "android"
+    ? PROFILE_PHOTO_FOOT_SHADE
+    : {
+        height: PROFILE_PHOTO_FOOT_BLUR,
+        stops: [
+          [0, 0],
+          [1, 0.28],
+        ],
+      };
+const FOOT_SHADE = `linear-gradient(to bottom, ${FOOT.stops
+  .map(([at, alpha]) => `rgba(0,0,0,${alpha}) ${at * 100}%`)
+  .join(", ")})`;
 /** UIScrollView deceleration: a release at v pt/ms comes to rest about 500v further. */
 const GLIDE_PROJECTION = 500;
 /** In pt/ms of page offset: iOS reports it so, Android reports the finger's in px/ms, reversed. */
@@ -544,15 +565,6 @@ export function ProfilePage({
     opacity: galleryShown.value ? 0 : 1,
     transform: [{ translateY: pull.value }],
   }));
-  // Android's status bar would sit over the header's photo and title: the page goes without it.
-  // Rendered, not set once: any other status bar style on the screen would otherwise bring it back.
-  const [focused, setFocused] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      return () => setFocused(false);
-    }, []),
-  );
   return (
     <View
       ref={rootRef}
@@ -561,7 +573,6 @@ export function ProfilePage({
       onLayout={onViewport}
       testID={testID}
     >
-      {Platform.OS === "android" && focused ? <StatusBar hidden animated /> : null}
       {/* The titles are drawn over the scroll view, so the system's edge never blurs them. */}
       <ScrollEdge enabled={systemEdge} active={underBar}>
         <GestureDetector gesture={scrollGesture}>
@@ -633,6 +644,23 @@ export function ProfilePage({
       </Animated.View>
     </View>
   );
+}
+
+/**
+ * H55: Android's icons would sit on the open photo, so the bar goes while it shows. The page's tint
+ * stays light or dark with the appearance, so `auto` reads on it at rest and under the docked title.
+ */
+function ProfileStatusBar({ open, overPhoto }: { open: boolean; overPhoto: boolean }) {
+  const focused = useIsFocused();
+  // A mounted StatusBar reaches Android only once the page's other renders have settled, so one
+  // opened from a dark surface slid in with its white icons.
+  useLayoutEffect(() => {
+    if (Platform.OS === "android" && focused) StatusBar.setStyle("auto");
+  }, [focused]);
+  if (Platform.OS === "android") {
+    return focused ? <StatusBar style="auto" hidden={open || overPhoto} animated /> : null;
+  }
+  return open && overPhoto ? <StatusBar style="light" animated /> : null;
 }
 
 type PhotoPose = ReturnType<typeof profilePhotoPose>;
@@ -843,9 +871,7 @@ function ProfileHeader({
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: zIndex.overlay }]}>
-      {open && overPhoto ? (
-        <StatusBar style="light" hidden={Platform.OS === "android"} animated />
-      ) : null}
+      <ProfileStatusBar open={open} overPhoto={overPhoto} />
       <Animated.View
         pointerEvents="none"
         style={[
@@ -1013,7 +1039,7 @@ function ProfileHeader({
             style={[
               {
                 bottom: 0,
-                height: PROFILE_PHOTO_FOOT_BLUR,
+                height: FOOT.height,
                 left: 0,
                 position: "absolute",
                 right: 0,
@@ -1023,7 +1049,7 @@ function ProfileHeader({
           >
             <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
           </Animated.View>
-          {footShown ? (
+          {footShown && Platform.OS !== "android" ? (
             <TopEdgeBlur
               edge="bottom"
               dark
@@ -1032,20 +1058,23 @@ function ProfileHeader({
               progress={footBlur}
             />
           ) : null}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              {
-                experimental_backgroundImage: TOP_SCRIM,
-                height: insets.top + 64,
-                left: 0,
-                position: "absolute",
-                right: 0,
-                top: 0,
-              },
-              scrim,
-            ]}
-          />
+          {/* Under iOS's status bar; Android hides its own over the photo. */}
+          {Platform.OS === "android" ? null : (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  experimental_backgroundImage: TOP_SCRIM,
+                  height: insets.top + 64,
+                  left: 0,
+                  position: "absolute",
+                  right: 0,
+                  top: 0,
+                },
+                scrim,
+              ]}
+            />
+          )}
           <TapSurface
             testID="profile-photo-press"
             accessible={false}
@@ -1232,7 +1261,6 @@ function ProfileTitles({
         <Animated.View pointerEvents="none" style={[band, { alignItems: "center" }, statusStyle]}>
           <View style={{ maxWidth: layout.bandWidth - 48 }}>
             <Animated.Text
-              numberOfLines={largeText ? undefined : 1}
               {...statusEvents}
               style={[
                 {
@@ -1248,7 +1276,6 @@ function ProfileTitles({
             </Animated.Text>
             <Animated.Text
               {...DRAWN_COPY}
-              numberOfLines={largeText ? undefined : 1}
               style={[
                 {
                   color: ON_PHOTO_STATUS,

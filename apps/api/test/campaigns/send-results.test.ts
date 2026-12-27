@@ -194,15 +194,19 @@ describe("somebody who does not want or cannot get more (H51, #1420)", () => {
     expect(await consentOf(first)).toMatchObject({ enabled: true });
   });
 
-  it("changes nothing for somebody who had already unsubscribed", async () => {
+  it("leaves no way back through a link for somebody who had already unsubscribed", async () => {
     const { about, first, results } = await accepted(1);
-    const { stopPromotionalMail } = await import(
+    const { stopPromotionalMail, undoPromotionalStop } = await import(
       "../../src/modules/notifications/promotional-consent.js"
     );
     await withTransaction((client) => stopPromotionalMail(client, first, "one_click"));
     await report("Complaint", { ...about(0), complaint: COMPLAINT });
-    expect(await consentOf(first)).toMatchObject({ enabled: false, decided_via: "one_click" });
-    expect(await auditOfPerson(first)).toHaveLength(1);
+    expect(await consentOf(first)).toMatchObject({ enabled: false, decided_via: "complaint" });
+    expect(await withTransaction((client) => undoPromotionalStop(client, first))).toBe(false);
+    expect((await auditOfPerson(first)).map(({ after }) => after.method)).toEqual([
+      "one_click",
+      "complaint",
+    ]);
     expect(await results()).toEqual({ ...NOTHING, complained: 1 });
   });
 

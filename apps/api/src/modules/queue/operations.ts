@@ -36,6 +36,7 @@ import {
   placeEntryBehindHead,
   type RequeuePosition,
 } from "./ordering.js";
+import { findTeamRest, type TeamRest } from "./rest.js";
 import type { QueueEntryRow } from "./types.js";
 
 const RE_ENTER_FROM = ["completed", "cancelled", "disqualified"];
@@ -293,34 +294,27 @@ export function cancelEntry(
 
 // H37
 
-/** Locked so a concurrent reassignment cannot interleave. */
-async function lockTargetRoom(
+/**
+ * The caller holds the lock of the entry's queue, which every change of the rooms that serve it takes
+ * first. Locking the room here, after the entries, could deadlock with a call.
+ */
+async function targetRoom(
   client: PoolClient,
   entry: QueueEntryRow,
   roomId: number,
 ): Promise<LocalizedRoom> {
-  const entryGroup = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id
-       FROM queue_group_challenges
-      WHERE challenge_id = $1
-      FOR SHARE`,
-    [entry.challenge_id],
+  const { rows } = await client.query<
+    LocalizedRoom & { queue_group_id: number | null; entry_group_id: number | null }
+  >(
+    `SELECT name, name_i18n, location, location_i18n, queue_group_id,
+            (SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $2)
+              AS entry_group_id
+       FROM rooms WHERE id = $1`,
+    [roomId, entry.challenge_id],
   );
-  const targetRoom = await client.query<LocalizedRoom>(
-    `SELECT name, name_i18n, location, location_i18n FROM rooms WHERE id = $1 FOR UPDATE`,
-    [roomId],
-  );
-  const room = targetRoom.rows[0];
-  if (!room) throw new NotFoundError("Room not found", { roomId });
-  const lockedMapping = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id
-       FROM room_queue_groups
-      WHERE room_id = $1
-      FOR UPDATE`,
-    [roomId],
-  );
-  const entryGroupId = entryGroup.rows[0]?.queue_group_id ?? null;
-  if (entryGroupId == null || lockedMapping.rows[0]?.queue_group_id !== entryGroupId) {
+  if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
+  const { queue_group_id: roomGroupId, entry_group_id: entryGroupId, ...room } = rows[0];
+  if (entryGroupId === null || roomGroupId !== entryGroupId) {
     throw new ConflictError("Room does not serve this queue", {
       entryId: entry.id,
       roomId,
@@ -387,6 +381,24 @@ async function assertTeamCanTakeRoom(
   }
 }
 
+/** A team already called had its rest decided then. */
+async function teamRestOnCall(
+  client: PoolClient,
+  entry: QueueEntryRow,
+  restConfirmed: boolean | undefined,
+): Promise<TeamRest | null> {
+  if (entry.status !== "waiting") return null;
+  const rest = await findTeamRest(client, entry.repo_id);
+  if (rest && restConfirmed === false) {
+    throw new ConflictError("Team is resting after its last presentation", {
+      entryId: entry.id,
+      code: ERROR_REASONS.TEAM_RESTING,
+      ...rest,
+    });
+  }
+  return rest;
+}
+
 async function placeEntryInRoom(
   client: PoolClient,
   entryId: number,
@@ -418,6 +430,8 @@ export async function manualCall(
   targetStatus: "called" | "in_room",
   roomId: number,
   reason: string | undefined,
+  /** false asks for the rest warning; absent, from a release without it, calls straight away. */
+  restConfirmed?: boolean,
 ): Promise<QueueEntryRow> {
   let publishCalled: (() => Promise<void>) | null = null;
   let scopedMarker: boolean | null = null;
@@ -429,9 +443,10 @@ export async function manualCall(
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
     scopedMarker = fixtureMarker;
     await assertQueueRoomScope(client, actorId, roomId);
-    const room = await lockTargetRoom(client, entry, roomId);
+    const room = await targetRoom(client, entry, roomId);
     assertManualCallTransition(entry, targetStatus, roomId);
     await assertTeamCanTakeRoom(client, entry, fixtureMarker);
+    const skippedRest = await teamRestOnCall(client, entry, restConfirmed);
     const updated = await placeEntryInRoom(client, entryId, roomId, targetStatus);
 
     await clearWaitingSiblingPrecall(client, entry);
@@ -444,7 +459,11 @@ export async function manualCall(
       newStatus: targetStatus,
       action: "manual_call",
       reason,
-      metadata: { roomId, manual: true },
+      metadata: {
+        roomId,
+        manual: true,
+        ...(skippedRest ? { restMinutesSkipped: skippedRest.minutesLeft } : {}),
+      },
     });
     await audit(client, {
       actorId,

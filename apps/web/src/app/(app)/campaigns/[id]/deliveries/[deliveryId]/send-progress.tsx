@@ -62,8 +62,14 @@ export function SendProgress({
   async function stop() {
     setPending(true);
     try {
-      mutate(await sendsApi.stop(delivery));
-      toast.success(t("campaignSendWasStopped"), { compactTitle: t("campaignSendStop") });
+      const answered = await sendsApi.stop(delivery);
+      mutate(answered);
+      const compactTitle = t("campaignSendStop");
+      if (answered.status === "stopped") {
+        toast.success(t("campaignSendWasStopped"), { compactTitle });
+      } else {
+        toast.info(t("campaignSendHadFinished"), { compactTitle });
+      }
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotStopCampaignSend")), t("campaignSendStop"));
     } finally {

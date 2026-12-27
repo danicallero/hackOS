@@ -15,7 +15,10 @@ vi.mock("@/lib/i18n", async (importOriginal) => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
-  api: { get: vi.fn().mockResolvedValue({ available: false }), patch: vi.fn() },
+  api: {
+    get: vi.fn().mockResolvedValue({ available: false }),
+    patch: vi.fn().mockResolvedValue({}),
+  },
 }));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({
   useUnsavedChangesGuard: () => {},
@@ -47,7 +50,7 @@ describe("Challenge title (H44)", () => {
         <ChallengeProperties
           challenge={challenge}
           canAdmin={canAdmin}
-          canEditTiming={false}
+          canOpenQueue={false}
           onSaved={() => {}}
         />,
       ),
@@ -88,5 +91,40 @@ describe("Challenge title (H44)", () => {
     await render(false);
     expect(dom.container.querySelector("button[aria-label^='titleLabel']")).toBeNull();
     expect(dom.container.textContent).toContain("Open data");
+  });
+});
+
+describe("What the queue of a challenge decides (H39, H46)", () => {
+  const dom = setupReactRoot();
+  const render = (canOpenQueue: boolean) =>
+    act(async () =>
+      dom.root.render(
+        <ChallengeProperties
+          challenge={{
+            ...challenge,
+            presentation_seconds: 450,
+            preparation_seconds: 60,
+            max_in_waiting_area: 3,
+            queue: { id: 8, name: "Harbour", shared: false },
+          }}
+          canAdmin
+          canOpenQueue={canOpenQueue}
+          onSaved={() => {}}
+        />,
+      ),
+    );
+  const row = (label: string) =>
+    [...dom.container.querySelectorAll("dt")].find((term) => term.textContent?.startsWith(label))
+      ?.nextElementSibling;
+
+  it("is shown here and changed on the queue", async () => {
+    await render(true);
+    expect(row("waitingRoomCapacity")?.textContent).toBe("3");
+    for (const label of ["presentationTime", "preparationTime", "waitingRoomCapacity"])
+      expect(row(label)?.querySelector("button, input"), label).toBeNull();
+    expect(row("columnQueue")?.querySelector("a")?.getAttribute("href")).toBe("/queue/queues/8");
+    await render(false);
+    expect(row("columnQueue")?.textContent).toBe("Harbour");
+    expect(row("columnQueue")?.querySelector("a")).toBeNull();
   });
 });

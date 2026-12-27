@@ -25,6 +25,7 @@ import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -39,6 +40,7 @@ import { CampaignFiles } from "./campaign-files";
 import { DeliveriesSection } from "./deliveries-section";
 import { PiecesSection } from "./pieces-section";
 import { UploadButton } from "./upload-button";
+import { useAssetDownloads } from "./use-asset-downloads";
 import { useCampaignUploads } from "./use-campaign-uploads";
 
 export default function CampaignPage() {
@@ -90,7 +92,12 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
     expireCampaignAssets(campaign.id);
     setFilesRevision((current) => current + 1);
   };
-  const uploads = useCampaignUploads(campaign, { onUploaded: filesChanged, onArchived: onStale });
+  // Here, so that changing the view does not cancel them.
+  const uploads = useCampaignUploads(campaign, { onChanged: filesChanged, onArchived: onStale });
+  const downloads = useAssetDownloads(campaign.id);
+  useUnsavedChangesGuard(uploads.transfers.busy || downloads.transfers.busy, {
+    guardBrowserBack: true,
+  });
 
   async function save(patch: Parameters<typeof campaignsApi.update>[1]) {
     try {
@@ -185,6 +192,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
             revision={filesRevision}
             onChanged={filesChanged}
             uploads={uploads.transfers}
+            downloads={downloads}
             uploadAction={!locked && <UploadButton variant="outline" onFiles={uploads.start} />}
           />
         </TabsContent>

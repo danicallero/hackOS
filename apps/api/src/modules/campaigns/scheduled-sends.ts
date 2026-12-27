@@ -126,7 +126,7 @@ export async function rescheduleSend(
   return withTransaction(async (client) => {
     const { delivery, scheduled } = await lockScheduledSend(client, actorId, params);
     if (scheduled.status !== "scheduled") throw notScheduled(scheduled);
-    await assertCanGoOut(client, delivery);
+    await assertCanGoOut(client, delivery.problems);
     assertAcceptable(schedule);
     await assertReaches(client, delivery, recipients);
     await client.query(

@@ -79,7 +79,9 @@ describe("when the time comes (H51, H52, H53, #1420)", () => {
   it("works in the edition of the delivery, whatever the current one is", async () => {
     const { deliveryId } = await due();
     const { rows } = await pool.query("SELECT event_key FROM campaigns");
-    await pool.query("INSERT INTO event_config (id, event_key, name) VALUES (1, 'next', 'Next')");
+    await pool.query(
+      "INSERT INTO editions (event_key, name, status) VALUES ('next', 'Next', 'active')",
+    );
     await work();
     const sends = await pool.query("SELECT event_key, delivery_id FROM campaign_sends");
     expect(sends.rows).toEqual([{ event_key: rows[0].event_key, delivery_id: deliveryId }]);
@@ -187,8 +189,9 @@ describe("a schedule that cannot start (H52, H53, H54, #1420)", () => {
     const [row] = await outbox();
     expect(row).toMatchObject({
       payload: {
-        ...{ template: "campaign.scheduleFailed", vars: { deliveryName: "Post" } },
         ...{ campaignId: context.id, deliveryId: context.deliveryId },
+        template: "campaign.scheduleFailed",
+        vars: { deliveryName: "Post", reasonCode: "campaign_delivery_not_ready" },
       },
     });
   });
@@ -285,8 +288,11 @@ describe("a schedule that cannot start (H52, H53, H54, #1420)", () => {
     await expectFailure(context, "campaign_schedule_unauthorized", [reviewer]);
   });
 
-  it("writes the notice in every language", () => {
-    expectEveryLanguage("campaign.scheduleFailed");
+  it.each([
+    "campaign_schedule_missed",
+    "a_code_without_copy",
+  ])("writes the notice in every language with its reason: %s", (reasonCode) => {
+    expectEveryLanguage("campaign.scheduleFailed", reasonCode);
   });
 });
 
@@ -307,11 +313,13 @@ describe("an audience that is not the confirmed one (H51, #1420)", () => {
     await expectFailure(empty, "campaign_send_recipients_changed", [empty.sender]);
   });
 
-  it("is more than a half and more than 50 people away", () => {
+  it("is more than a half and more than 5 people away", () => {
     const usual = [
       ...[
-        [1, 51],
-        [51, 1],
+        [1, 6],
+        [6, 1],
+        [40, 60],
+        [40, 20],
         [100, 150],
         [100, 50],
         [1000, 1500],
@@ -320,8 +328,10 @@ describe("an audience that is not the confirmed one (H51, #1420)", () => {
     ] as const;
     const surprising = [
       ...[
-        [1, 52],
-        [52, 1],
+        [1, 7],
+        [7, 1],
+        [40, 61],
+        [40, 19],
         [100, 151],
         [100, 49],
         [1000, 1501],

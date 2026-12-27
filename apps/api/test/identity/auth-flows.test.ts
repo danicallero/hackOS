@@ -112,6 +112,21 @@ describe("H1 sign-up", () => {
     expect(accounts[0].password).not.toContain(SIGNUP.password);
   });
 
+  it("stores the name without the space a phone keyboard leaves at its end (H1)", async () => {
+    const a = await getApp();
+    const res = await a.inject({
+      method: "POST",
+      url: "/api/auth/sign-up/email",
+      payload: { ...SIGNUP, name: "Ada ", surname: " Lovelace King " },
+    });
+    expect(res.statusCode).toBe(200);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(`SELECT name, surname FROM users WHERE email = $1`, [
+      SIGNUP.email,
+    ]);
+    expect(rows).toEqual([{ name: "Ada", surname: "Lovelace King" }]);
+  });
+
   it("queues the verification email into notification_outbox instead of sending (H1)", async () => {
     const a = await getApp();
     await signUp(a);

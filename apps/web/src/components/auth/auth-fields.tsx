@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useLanguageChoice } from "@/hooks/use-language-choice";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 
 import type { Language } from "@/lib/types";
@@ -144,14 +145,15 @@ export function AuthNameFields<T extends FieldValues>({
  * H7/H10: account creation saves the locale itself as the preference, so it is not a form value.
  */
 export function AuthLanguageSelect() {
-  const { t, language, setLanguage } = useLocale();
+  const { t } = useLocale();
+  const { language, chooseLanguage } = useLanguageChoice();
   const id = useId();
   return (
     <div className="grid gap-2 pb-3">
       <Label htmlFor={id} required>
         {t("language")}
       </Label>
-      <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
+      <Select value={language} onValueChange={(value) => chooseLanguage(value as Language)}>
         <SelectTrigger id={id} aria-required className="w-full">
           <SelectValue />
         </SelectTrigger>

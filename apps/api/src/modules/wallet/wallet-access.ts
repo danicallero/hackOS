@@ -29,7 +29,7 @@ export async function issueWalletAccessToken(
   // revocation.
   const active = await client.query(
     `SELECT 1 FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR SHARE`,
     [userId],
   );
@@ -57,7 +57,7 @@ export async function resolveWalletAccessToken(
     `SELECT wat.user_id FROM wallet_access_tokens wat
        JOIN users u ON u.id = wat.user_id
       WHERE wat.token = $1 AND wat.purpose = $2 AND wat.expires_at > now()
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
     [token, purpose],
   );
   if (!rows[0]) throw new UnauthorizedError("Wallet link is invalid or has expired");

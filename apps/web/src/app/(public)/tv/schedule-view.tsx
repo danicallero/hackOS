@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { useMemo } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
@@ -28,13 +29,16 @@ function focusTitleSize(title: string, together: number): string {
 function useScheduleTimes(timezone: string) {
   const { language } = useLocale();
   return useMemo(() => {
-    const time = new Intl.DateTimeFormat(language, {
+    const time = dateFormat(language, {
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
       timeZone: timezone,
     });
-    const weekday = new Intl.DateTimeFormat(language, { weekday: "long", timeZone: timezone });
+    const weekday = dateFormat(language, {
+      weekday: "long",
+      timeZone: timezone,
+    });
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
     return {
       time: (iso: string) => time.format(new Date(iso)),

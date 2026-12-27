@@ -55,6 +55,7 @@ function status(overrides: Partial<Status>): Status {
     status: "waiting",
     position: 3,
     etaMinutes: 24,
+    queueStep: 24,
     queueTotal: 5,
     calledAhead: null,
     calledAt: null,
@@ -67,17 +68,24 @@ function status(overrides: Partial<Status>): Status {
 describe("selectQueueLiveProps (H38)", () => {
   it("picks the waiting entry with the smallest ETA and counts the other live queues", async () => {
     const { selectQueueLiveProps } = await import("../../src/modules/live-activities/state.js");
-    const props = selectQueueLiveProps(
+    const selected = selectQueueLiveProps(
       [
-        status({ entryId: 1, challengeTitle: "Far", position: 6, etaMinutes: 48 }),
-        status({ entryId: 2, challengeTitle: "Near", position: 2, etaMinutes: 16, queueTotal: 7 }),
+        status({ entryId: 1, challengeTitle: "Far", position: 6, etaMinutes: 48, queueStep: 48 }),
+        status({
+          entryId: 2,
+          challengeTitle: "Near",
+          position: 2,
+          etaMinutes: 16,
+          queueStep: 16,
+          queueTotal: 7,
+        }),
         status({ entryId: 3, challengeTitle: "Done", status: "completed", etaMinutes: null }),
         status({ entryId: 4, challengeTitle: "On stage", status: "presenting", etaMinutes: null }),
       ],
       "en",
       new Date("2026-10-11T10:00:00Z"),
     );
-    expect(props).toMatchObject({
+    expect(selected?.props).toMatchObject({
       kind: "queue",
       phase: "waiting",
       entryId: 2,
@@ -92,12 +100,12 @@ describe("selectQueueLiveProps (H38)", () => {
       url: "hackos://queue",
       updatedAt: "2026-10-11T10:00:00.000Z",
     });
-    expect(props?.labels.moreQueues).toBe("+1 more queues");
+    expect(selected?.props.labels.moreQueues).toBe("+1 more queues");
   });
 
   it("prefers a called entry over any waiting one and shows its room only then", async () => {
     const { selectQueueLiveProps } = await import("../../src/modules/live-activities/state.js");
-    const props = selectQueueLiveProps(
+    const selected = selectQueueLiveProps(
       [
         status({ entryId: 1, position: 1, etaMinutes: 1 }),
         status({
@@ -121,7 +129,7 @@ describe("selectQueueLiveProps (H38)", () => {
       "es",
       new Date(),
     );
-    expect(props).toMatchObject({
+    expect(selected?.props).toMatchObject({
       phase: "called",
       entryId: 2,
       position: null,
@@ -133,14 +141,14 @@ describe("selectQueueLiveProps (H38)", () => {
       calledAhead: 2,
       otherQueues: 1,
     });
-    expect(props?.labels.goTo).toBe("Ve a");
-    expect(props?.labels.stageCalled).toBe("Llamados");
+    expect(selected?.props.labels.goTo).toBe("Ve a");
+    expect(selected?.props.labels.stageCalled).toBe("Llamados");
   });
 
   it("orders simultaneous calls by instant, as pg returns them (Date), not by weekday name", async () => {
     const { selectQueueLiveProps } = await import("../../src/modules/live-activities/state.js");
     // String(Date) starts with the weekday.
-    const props = selectQueueLiveProps(
+    const selected = selectQueueLiveProps(
       [
         status({
           entryId: 1,
@@ -158,7 +166,7 @@ describe("selectQueueLiveProps (H38)", () => {
       "en",
       new Date(),
     );
-    expect(props?.challengeTitle).toBe("Earlier call");
+    expect(selected?.props.challengeTitle).toBe("Earlier call");
   });
 
   it("returns null when nothing is live", async () => {
@@ -207,7 +215,8 @@ describe("myLiveActivities", () => {
       roomLocation: null,
       otherQueues: 0,
     });
-    expect(waiting.queue?.etaMinutes).toBeGreaterThan(0);
+    expect(waiting.queue?.etaMinutes).toBe(0);
+    expect(waiting.queue).not.toHaveProperty("queueStep");
     expect(waiting.queue?.calledAt).toBeNull();
     expect(waiting.queue).toMatchObject({ queueTotal: 3, calledAhead: null });
 

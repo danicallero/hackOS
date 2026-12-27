@@ -48,12 +48,15 @@ export function SendReview({
   const isLater = moment === "later";
   const waiting = waitingSchedule(delivery);
   const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule.at ?? null));
-  const { schedule, problem } = readSchedule(written, zone, t);
+  const { schedule, problem, note } = readSchedule(written, zone, t, language);
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const page = useServerResource(recipientsKey(delivery.id, delivery.revision, offset), (signal) =>
-    sendsApi.recipients(delivery, offset, signal),
+  // Pages read before the number changed must not put the old one back on the button.
+  const [round, setRound] = useState(0);
+  const page = useServerResource(
+    recipientsKey(delivery.id, delivery.revision, round, offset),
+    (signal) => sendsApi.recipients(delivery, offset, signal),
   );
   // The number stays on the button while another page of names loads.
   const [seen, setSeen] = useState<CampaignRecipientPage | null>(null);
@@ -108,8 +111,9 @@ export function SendReview({
         return;
       }
       if (reason === ERROR_REASONS.CAMPAIGN_SEND_RECIPIENTS_CHANGED) {
+        setRound(round + 1);
         setOffset(0);
-        await page.reload();
+        setSeen(null);
       }
       setFailure(error);
     } finally {
@@ -126,16 +130,19 @@ export function SendReview({
       pending={pending}
       onConfirm={confirm}
       onClose={onClose}
+      failure={failure === null ? null : apiErrorText(failure, t, failed)}
+      fields={
+        isLater && (
+          <ScheduleField
+            value={written}
+            onChange={setWritten}
+            problem={problem}
+            note={note}
+            hint={t("campaignScheduleHint")}
+          />
+        )
+      }
     >
-      {failure !== null && <ContextualError message={apiErrorText(failure, t, failed)} />}
-      {isLater && (
-        <ScheduleField
-          value={written}
-          onChange={setWritten}
-          problem={problem}
-          hint={t("campaignScheduleHint")}
-        />
-      )}
       {page.error !== null && (
         <ContextualError
           message={apiErrorText(page.error, t, t("couldNotLoadCampaignRecipients"))}

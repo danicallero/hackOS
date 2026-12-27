@@ -74,7 +74,10 @@ export function PostEditor({
     if (draft.dirty) return "campaignPostApproveSaveFirst";
     if (!post) return "campaignPostChannelFirst";
     if (problems.some(({ reason }) => reason === "empty")) return "campaignPostEmpty";
-    return problems.length > 0 ? "campaignPostApproveFixFirst" : null;
+    // The approver can accept a result that is not public, and the API asks for that.
+    return problems.some(({ reason }) => reason !== "result_not_public")
+      ? "campaignPostApproveFixFirst"
+      : null;
   }
 
   return (

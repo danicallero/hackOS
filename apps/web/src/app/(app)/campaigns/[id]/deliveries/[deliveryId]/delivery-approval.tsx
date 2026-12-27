@@ -2,6 +2,7 @@
 
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
+import { AlertModal } from "@/components/common/alert-modal";
 import { Button } from "@/components/ui/button";
 import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -32,6 +33,17 @@ export function DeliveryApproval({
         <SealCheckIcon aria-hidden="true" />
         {t(copy.approve)}
       </Button>
+      <AlertModal
+        open={actions.confirmingResult}
+        onOpenChange={(open) => !open && actions.stopConfirming()}
+        title={t("campaignEmailApproveResultTitle")}
+        description={t(copy.approveResultDesc)}
+        cancelLabel={t("cancel")}
+        confirmLabel={t(copy.approve)}
+        warning
+        pending={actions.pending === "approve"}
+        onConfirm={() => void actions.approve(true)}
+      />
     </div>
   );
 }

@@ -454,7 +454,7 @@ function PreparationTimer({
           / {secondsLabel(scheduledSeconds)}
         </span>
       )}
-      <span className="text-muted-foreground text-sm">{t("presentationPreparationTime")}</span>
+      <span className="text-muted-foreground text-sm">{t("preparationTime")}</span>
     </p>
   );
 }

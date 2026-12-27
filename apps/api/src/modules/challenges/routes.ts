@@ -174,7 +174,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         body: updateChallengeBody,
         summary: "Update a challenge",
         description:
-          "Partially updates challenge content, prizes, judging configuration, timing and visibility. A null waiting-area cap restores the default of two for the challenge and its serving rooms. Organization admins with sponsors:manage, queue:admin, challenges:manage, or the admin wildcard may update any editable field; a sponsor representative may edit only their own challenge, public content is locked after reveal, and only staff may set mandatory, visibility or the scheduled reveal. Judging panel criteria remain locked after the first submitted evaluation or completed queue entry in the challenge's queue group. Every successful edit is versioned and audited (H8, H44, H45, H53).",
+          "Partially updates challenge content, prizes, judging configuration, timing and visibility. `maxInWaitingArea` is the waiting room capacity of the challenge's own queue (null restores the default of two); in a queue shared with other challenges it is refused with 409 and changes on the queue instead (`PATCH /api/queue/groups/:queueGroupId`). Organization admins with sponsors:manage, queue:admin, challenges:manage, or the admin wildcard may update any editable field; a sponsor representative may edit only their own challenge, public content is locked after reveal, and only staff may set mandatory, visibility or the scheduled reveal. Judging panel criteria remain locked after the first submitted evaluation or completed queue entry in the challenge's queue group. Every successful edit is versioned and audited (H8, H44, H45, H53).",
       },
     },
     async (req) => {
@@ -292,7 +292,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         params: challengeIdParam,
         summary: "Delete a challenge",
         description:
-          "Permanently deletes a challenge, along with its judging queue when no other challenge shares it. Blocked if it has queue entries, recorded winners, or an active room assignment — unpublish it instead (H44).",
+          "Permanently deletes a challenge, along with its judging queue when no other challenge shares it. Blocked if it has queue entries, recorded winners, or an active room assignment — unpublish it instead (H44). Also blocked while a certificate requires it: 409 `challenge_required_by_certificate`, with the names in `details.certificates` (#1083).",
       },
     },
     async (req, reply) => {

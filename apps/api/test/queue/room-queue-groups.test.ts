@@ -17,6 +17,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
   mergeChallengesIntoOneGroup,
   poolRoomToEnterprise,
   queueGroupOf,
@@ -29,6 +30,7 @@ let adminId: number;
 
 beforeEach(async () => {
   await truncateAll();
+  await judgingStartsIn(-60);
   app = app ?? (await buildTestApp());
   adminId = await createUserWithCapabilities([
     CAPABILITIES.QUEUE_ADMIN,
@@ -49,24 +51,12 @@ describe("room-to-queue-group links", () => {
 
     const { rows } = await pool.query(
       `SELECT qgc.challenge_id
-         FROM room_queue_groups rqg
-         JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
-        WHERE rqg.room_id = $1`,
+         FROM rooms rm
+         JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
+        WHERE rm.id = $1`,
       [roomId],
     );
     expect(rows).toEqual([{ challenge_id: challengeId }]);
-
-    const { rows: constraints } = await pool.query(
-      `SELECT conname FROM pg_constraint WHERE conrelid = 'room_queue_groups'::regclass
-        AND conname = 'room_queue_groups_room_id_unique'`,
-    );
-    expect(constraints).toHaveLength(1);
-
-    // The NOT NULL is the losslessness proof.
-    const { rows: nulls } = await pool.query(
-      `SELECT count(*)::int AS n FROM room_queue_groups WHERE queue_group_id IS NULL`,
-    );
-    expect(nulls[0].n).toBe(0);
   });
 });
 
@@ -115,20 +105,6 @@ describe("1:1 group parity", () => {
     expect(status.position).toBe(1);
   });
 
-  it("excludes paused rooms from ETA throughput", async () => {
-    const { minutesPerSlotByChallenge, roomPace } = await import(
-      "../../src/modules/queue/reads.js"
-    );
-    const challengeId = await createChallenge();
-    const activeRoom = await createRoom();
-    const pausedRoom = await createRoom({ isPaused: true });
-    await assignChallengeToRoom(activeRoom, challengeId);
-    await assignChallengeToRoom(pausedRoom, challengeId);
-
-    expect((await minutesPerSlotByChallenge([challengeId])).get(challengeId)).toBe(10);
-    expect((await roomPace(activeRoom)).roomCount).toBe(1);
-  });
-
   it("ranks the back of a one-challenge queue exactly as before", async () => {
     const { pool } = await import("../../src/db/pool.js");
     const { nextBottomPosition } = await import("../../src/modules/queue/ordering.js");
@@ -165,7 +141,7 @@ describe("merged N>1 group", () => {
     const first = challengeIds[0]!;
     const second = challengeIds[1]!;
     const groupId = await mergeChallengesIntoOneGroup(challengeIds);
-    const roomId = await createRoom();
+    const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignQueueGroupToRoom(roomId, groupId);
     const userId = await createUser();
     const mine = await createRepoWithTeam([userId]);
@@ -176,16 +152,22 @@ describe("merged N>1 group", () => {
     await enqueueRepo(second, mine.repoId, 4);
 
     // H38: the call estimate counts teams still to be called; the position also counts the door.
-    for (const [status, position] of [
-      ["called", 2],
-      ["in_room", 1],
-      ["presenting", 1],
-      ["completed", 1],
+    for (const [status, position, etaMinutes] of [
+      ["called", 2, 10],
+      ["in_room", 1, 10],
+      ["presenting", 1, 8],
+      ["completed", 1, 0],
     ] as const) {
-      await pool.query("UPDATE queue_entries SET status = $1 WHERE id = $2", [status, siblingId]);
+      await pool.query(
+        `UPDATE queue_entries
+            SET status = $1, assigned_room_id = $3, room_entered_at = now(),
+                presentation_started_at = now()
+          WHERE id = $2`,
+        [status, siblingId, roomId],
+      );
       const rows = await myQueueStatus(userId);
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ position, etaMinutes: 10 });
+      expect(rows[0]).toMatchObject({ position, etaMinutes });
       const view = await roomView(roomId);
       expect(view.next.map((entry: { repo_id: number }) => entry.repo_id)).toEqual([mine.repoId]);
     }

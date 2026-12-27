@@ -71,7 +71,7 @@ const render = (visibility: "visible" | "hidden", canAdmin = false) =>
       <EditCard
         challenge={challenge(visibility)}
         canAdmin={canAdmin}
-        canEditTiming={false}
+        canOpenQueue={false}
         showJudgingRecord={false}
         onSaved={vi.fn()}
         renderHeader={() => null}

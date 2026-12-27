@@ -144,7 +144,7 @@ function clean(map: Record<string, string> | null): Record<string, string> | nul
 export async function putRsvpSettings(
   actorId: number,
   scheduleId: number,
-  input: RsvpSettingsInput,
+  body: Omit<RsvpSettingsInput, "roleIds"> & { roleIds?: number[] },
 ): Promise<RsvpSettings> {
   const activityId = await withTransaction(async (client) => {
     const eventKey = await currentEventKey(client);
@@ -155,14 +155,14 @@ export async function putRsvpSettings(
     );
     const activity = activities[0];
     if (!activity) throw new NotFoundError("Schedule entry has no activity", { scheduleId });
-    validateRsvpSettings(input, activity.is_meal);
-    await assertRsvpRoles(client, input.roleIds);
-
-    const { rows: previous } = await client.query(
+    const { rows: previous } = await client.query<{ role_ids: number[] }>(
       `SELECT enabled, kinds, role_ids, name_i18n, description_i18n, rsvp_date, closes_at
          FROM activity_rsvp_settings WHERE activity_id = $1 AND event_key = $2 FOR UPDATE`,
       [activity.id, eventKey],
     );
+    const input = { ...body, roleIds: body.roleIds ?? previous[0]?.role_ids ?? [] };
+    validateRsvpSettings(input, activity.is_meal);
+    await assertRsvpRoles(client, input.roleIds);
     const next = {
       enabled: input.enabled,
       kinds: [...input.kinds].sort((a, b) => a.localeCompare(b)),

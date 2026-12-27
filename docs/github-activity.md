@@ -70,8 +70,8 @@ the App so saving its settings also returns to hackOS. Uninstalling the App from
 GitHub to authorize the App (`POST /api/me/github/authorize`, then the same
 `/api/github/callback`, with a state that carries no project). The GitHub login
 is stored in `github_accounts` (one GitHub account per member). The ranking
-shows the member's hackOS name for commits and pull requests authored by that
-login, and the bare GitHub login for anyone who has not linked. This also works
+shows the member's hackOS name only while their public profile is on (see
+[Ranking](#ranking)), and the GitHub username otherwise. Linking also works
 for teammates who never link a repository. Add the callback URL to the App's
 redirect URIs; it is the same one used for repository linking.
 
@@ -118,6 +118,12 @@ which the stock-board view draws as a trend line and a change arrow. `challenges
 (up to 8, from `project_challenges`) carry their project count, commits and the
 same `series` and `delta`; a project in several challenges counts in each, and mandatory challenges (the
 ones for everyone) are left out of the ranking.
+A person's `name` follows their public profile, by the same rule as the project
+gallery (`src/lib/shared-identity.ts`): with the profile on, the first
+name, plus the surname only if the profile shows the full one; otherwise the
+GitHub username. A hidden name or surname never travels in the response, and the
+ranking carries no photo. A profile change reaches an open screen within 30 s:
+up to 15 s of shared cache plus up to 15 s until the screen asks again.
 Every project and person row carries an `id`, because names are not unique.
 Fixture projects are excluded. Select it on `/tv/control` as **GitHub activity**.
 

@@ -89,7 +89,7 @@ export function DeliveryEditor({
       >
         <DeliveryNotice campaign={campaign} {...notice} />
         {progress}
-        {actions.failure && !draft.conflict && <ContextualError message={actions.failure} />}
+        {actions.failure && <ContextualError message={actions.failure} />}
         {fields}
         <ContextualSaveBar
           dirty={draft.dirty}

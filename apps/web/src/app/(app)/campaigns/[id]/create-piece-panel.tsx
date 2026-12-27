@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useMounted } from "@/hooks/use-mounted";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { piecesApi, storePiece } from "@/lib/campaign-pieces";
@@ -40,6 +41,7 @@ export function CreatePiecePanel({
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
+  const mounted = useMounted();
   const id = useId();
   const [name, setName] = useState("");
   const [templateId, setTemplateId] = useState<string>("");
@@ -74,7 +76,7 @@ export function CreatePiecePanel({
       setName("");
       setTemplateId("");
       setAsked(false);
-      router.push(`/campaigns/${campaignId}/pieces/${piece.id}`);
+      if (mounted.current) router.push(`/campaigns/${campaignId}/pieces/${piece.id}`);
     } catch (err) {
       setFailure(err);
     } finally {

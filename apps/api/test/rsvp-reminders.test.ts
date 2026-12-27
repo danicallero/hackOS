@@ -33,12 +33,12 @@ async function staff() {
 describe("RSVP self reminders", () => {
   it("only includes each person's due, offered, unanswered items and never repeats", async () => {
     await getApp();
-    await pool.query("INSERT INTO event_config (id, timezone) VALUES (1, 'Europe/Madrid')");
+    await pool.query("UPDATE editions SET timezone = 'Europe/Madrid' WHERE is_current");
     const alice = await staff();
     const bob = await staff();
     const participant = await createUser();
-    await assignRole(participant, await createRole([], { name: "Participant" }));
-    const due = await activity("Due", "1 hour", ["staff", "participant"]);
+    await assignRole(participant, await createRole([], { name: "Hacker", seedKey: "participant" }));
+    const due = await activity("Due", "1 hour");
     const also = await activity("Also due", "2 hours");
     const unsure = await activity("Unsure", "3 hours");
     const yes = await activity("Answered", "3 hours");
@@ -80,7 +80,6 @@ describe("RSVP self reminders", () => {
 
   it("claims once across concurrent ticks and respects channel preferences", async () => {
     await getApp();
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     const user = await staff();
     await activity("Workshop", "1 hour");
     await pool.query(
@@ -114,7 +113,6 @@ describe("RSVP self reminders", () => {
 
   it("does not run while the edition is closed", async () => {
     await getApp();
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     await staff();
     await activity("Workshop", "1 hour");
     await pool.query(

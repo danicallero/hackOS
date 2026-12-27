@@ -16,7 +16,7 @@ import type {
 import type { Icon } from "@phosphor-icons/react";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { authorName } from "@/lib/campaign-pieces";
-import { waitingSchedule } from "@/lib/campaign-schedule";
+import { failedSchedule, waitingSchedule } from "@/lib/campaign-schedule";
 import { SEND_STATUS } from "@/lib/campaign-send-copy";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
@@ -68,6 +68,7 @@ export function deliveryState(delivery: CampaignDelivery): CampaignState {
   if (delivery.send) return SEND_STATUS[delivery.send.status];
   if (waitingSchedule(delivery))
     return { tone: "info", label: "campaignScheduled", icon: ClockIcon };
+  if (failedSchedule(delivery)) return { tone: "danger", label: "campaignScheduleNotSent" };
   const publication = publicationThatCounts(delivery);
   if (publication) return publicationState(publication);
   return (delivery.kind === "social" ? POST_STATUS : DELIVERY_STATUS)[delivery.status];
@@ -95,6 +96,7 @@ const COPY = {
   approveAgain: ["campaignEmailApproveAgain", "campaignPostApproveAgain"],
   wasApproved: ["campaignEmailWasApproved", "campaignPostWasApproved"],
   approveFailed: ["couldNotApproveCampaignEmail", "couldNotApproveCampaignPost"],
+  approveResultDesc: ["campaignEmailApproveResultDesc", "campaignPostApproveResultDesc"],
   approvedBy: ["campaignEmailApprovedBy", "campaignPostApprovedBy"],
   editingApproved: ["campaignEmailEditingApproved", "campaignPostEditingApproved"],
   keepApproval: ["campaignEmailKeepApproval", "campaignPostKeepApproval"],

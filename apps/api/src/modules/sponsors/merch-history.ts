@@ -51,7 +51,12 @@ async function restoreMerchVersion(
     const snapshot = version.rows[0]?.snapshot;
     if (!snapshot) throw new NotFoundError("Version not found", { versionId });
     const values = [id, enterpriseId, snapshot.location, snapshot.item, snapshot.observations];
-    const entry = { actorId, entityType: "sponsor_merch", entityId: id, action: "restored" };
+    const entry = {
+      actorId,
+      entityType: "sponsor_merch",
+      entityId: id,
+      action: "restored",
+    } as const;
 
     let before = await lockRow(client, id, enterpriseId);
     if (!before) {
@@ -126,7 +131,7 @@ export function registerMerchHistoryRoutes(app: FastifyInstance): void {
            FROM history v
            LEFT JOIN sponsor_merch m ON m.id = v.merch_id
            LEFT JOIN users u ON u.id = v.editor_id
-                AND u.account_state = 'active' AND u.anonymized_at IS NULL
+                AND u.account_state = 'active'
           ORDER BY v.id DESC
           LIMIT $2 OFFSET $3`,
         [

@@ -28,9 +28,9 @@ const mix = (from: number, to: number, progress: number) => {
 /** Offsets from the bar's button row centre, for the 100 pt avatar they were measured with. */
 const AVATAR_BELOW_ROW = 40;
 const REFERENCE_AVATAR = 100;
-const NAME_TOP_BELOW_ROW = 99;
-/** The two lines' boxes overlap by this much, which their own leading absorbs. */
-const STATUS_TUCK = 1;
+/** The name starts `space.md` under the avatar, and the status `space.xxs` under the name. */
+const NAME_TOP_BELOW_ROW = 102;
+const STATUS_BELOW_NAME = 4;
 /** The page's own content begins this far under the header's last line (status, else name). */
 const CONTENT_BELOW_HEADER = 20;
 /** The name shrinks into the bar's title over the last 36 pt before it docks. */
@@ -103,7 +103,7 @@ export function profilePageLayout({
   const avatarCentreY = row + AVATAR_BELOW_ROW + grow / 2;
   const nameTop = row + NAME_TOP_BELOW_ROW + grow;
   const nameCentreY = nameTop + nameHeight / 2;
-  const statusCentreY = nameTop + nameHeight - STATUS_TUCK + statusHeight / 2;
+  const statusCentreY = nameTop + nameHeight + STATUS_BELOW_NAME + statusHeight / 2;
   const headerFoot = hasStatus ? statusCentreY + statusHeight / 2 : nameTop + nameHeight;
   const contentTop = headerFoot + CONTENT_BELOW_HEADER;
   return {
@@ -206,6 +206,21 @@ export function profilePhotoGrowthAt(expand: number) {
 export const PROFILE_PHOTO_FOOT = 60;
 /** The blur and shade at the open photo's foot, under the titles. */
 export const PROFILE_PHOTO_FOOT_BLUR = 88;
+/**
+ * Android has no blur to quiet the photo under the titles. Its shade starts higher and eases in, so
+ * no edge shows, and stays translucent; white titles still read on a white photo.
+ */
+export const PROFILE_PHOTO_FOOT_SHADE = {
+  height: 168,
+  stops: [
+    [0, 0],
+    [0.2, 0.05],
+    [0.4, 0.19],
+    [0.6, 0.41],
+    [0.82, 0.63],
+    [1, 0.7],
+  ],
+} as const;
 /** On the open photo the name and status sit at its foot, from its leading edge. */
 const ON_PHOTO_INSET = 16;
 const ON_PHOTO_NAME_ABOVE_BOTTOM = 44;

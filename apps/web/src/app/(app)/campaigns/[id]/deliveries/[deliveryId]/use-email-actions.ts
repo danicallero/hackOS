@@ -1,13 +1,26 @@
 "use client";
 
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRef } from "react";
+import { apiErrorReason } from "@/lib/api-error-reason";
 import { audienceFits } from "@/lib/campaign-audience";
-import { deliveriesApi, deliveryItems, emailChanges } from "@/lib/campaign-deliveries";
+import {
+  deliveriesApi,
+  deliveryItems,
+  type EmailDraftContent,
+  emailChanges,
+} from "@/lib/campaign-deliveries";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { sendsApi } from "@/lib/campaign-sends";
 import { useDeliveryActions } from "./use-delivery-actions";
 import type { EmailDraft } from "./use-email-draft";
+
+/** The audience can stop being usable after it was saved, and the API then refuses the whole copy. */
+const AUDIENCE_REFUSED: readonly (string | null)[] = [
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+];
 
 export function useEmailActions(
   delivery: CampaignDeliveryDetail,
@@ -18,9 +31,9 @@ export function useEmailActions(
   const copy = useRef<CampaignDeliveryDetail | null>(null);
 
   return useDeliveryActions(delivery, draft, onStale, {
-    save: async (basedOn) => {
+    save: async (onto) => {
       const sent = draft.content;
-      const saved = await deliveriesApi.save(delivery, basedOn, draft.changes());
+      const saved = await deliveriesApi.save(delivery, onto.revision, draft.changes(onto));
       draft.saved(saved, sent);
       return saved;
     },
@@ -37,13 +50,22 @@ export function useEmailActions(
         name,
         items: deliveryItems(content.files),
       });
-      const changes = emailChanges(
-        { email: {}, files: content.files, audience: null },
-        audienceFits(content.audience) ? content : { ...content, audience: null },
-      );
-      return Object.keys(changes).length > 0
-        ? await deliveriesApi.save(copy.current, copy.current.revision, changes)
-        : copy.current;
+      const target = copy.current;
+      const fill = async (audience: EmailDraftContent["audience"]) => {
+        const changes = emailChanges(
+          { email: {}, files: content.files, audience: null },
+          { ...content, audience },
+        );
+        return Object.keys(changes).length > 0
+          ? deliveriesApi.save(target, target.revision, changes)
+          : target;
+      };
+      try {
+        return { created: await fill(audienceFits(content.audience) ? content.audience : null) };
+      } catch (error) {
+        if (!AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
+        return { created: await fill(null), lost: "campaignEmailCreatedWithoutAudience" };
+      }
     },
   });
 }

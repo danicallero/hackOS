@@ -6,7 +6,6 @@
 import { REALTIME_SCOPES, reviewScope } from "@hackos/shared/events";
 import { createContext, useContext } from "react";
 import { useProjectGithubActivity } from "@/components/projects/github-activity";
-import { liveTrackTiming, type TrackTimingSource } from "@/components/projects/track-timing";
 import { api } from "@/lib/api";
 import type { Challenge } from "@/lib/challenges";
 import type { NativeProject } from "@/lib/native-projects";
@@ -15,13 +14,13 @@ import * as queue from "@/lib/queue";
 type QueueApi = Pick<
   typeof queue,
   | "listRooms"
+  | "listQueueGroups"
   | "getRoomView"
   | "getRoomPace"
   | "getChallengeProgress"
   | "searchTeams"
   | "moveQueueEntryToPosition"
   | "pauseRoom"
-  | "setRoomWaitingQuota"
   | "resumeRoom"
   | "getReview"
   | "saveReview"
@@ -48,7 +47,6 @@ export interface JudgingApi extends QueueApi {
   ) => Promise<unknown>;
   getProject: (repoId: number, signal?: AbortSignal) => Promise<NativeProject>;
   getProjectQueues: (repoId: number) => Promise<ProjectQueue[]>;
-  timing: TrackTimingSource;
 }
 
 export interface JudgingSource {
@@ -75,6 +73,7 @@ export const liveJudgingSource: JudgingSource = {
   reviewScope,
   api: {
     listRooms: () => queue.listRooms(),
+    listQueueGroups: () => queue.listQueueGroups(),
     listChallenges: () =>
       api.get<{ challenges: Challenge[] }>("/api/challenges").then((body) => body.challenges),
     getRoomView: (...args) => queue.getRoomView(...args),
@@ -84,7 +83,6 @@ export const liveJudgingSource: JudgingSource = {
     entryAction: (...args) => queue.entryAction(...args),
     moveQueueEntryToPosition: (...args) => queue.moveQueueEntryToPosition(...args),
     pauseRoom: (...args) => queue.pauseRoom(...args),
-    setRoomWaitingQuota: (...args) => queue.setRoomWaitingQuota(...args),
     resumeRoom: (...args) => queue.resumeRoom(...args),
     getReview: (...args) => queue.getReview(...args),
     saveReview: (...args) => queue.saveReview(...args),
@@ -97,7 +95,6 @@ export const liveJudgingSource: JudgingSource = {
     releaseReviewFieldLease: (...args) => queue.releaseReviewFieldLease(...args),
     getProject: (repoId, signal) => api.get<NativeProject>(`/api/repos/${repoId}`, { signal }),
     getProjectQueues: (...args) => queue.getRepoChallenges(...args),
-    timing: liveTrackTiming,
   },
   useProjectActivity: (repoId) => useProjectGithubActivity(repoId)?.totals ?? null,
   projectHref: (repoId) => `/projects/${repoId}`,

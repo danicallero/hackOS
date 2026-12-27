@@ -23,6 +23,25 @@ const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
 const ROSTER_KEY_NAME = "scanner-roster-key";
 const queueKeyName = (userId: number) => `scanner-queue-key-${userId}`;
 
+const keys = new Map<string, Promise<AESEncryptionKey>>();
+
+/** A failed read is not remembered: a locked phone's Keychain answers once it is unlocked. */
+function keyNamed(name: string): Promise<AESEncryptionKey> {
+  const known = keys.get(name);
+  if (known) return known;
+  const key = loadOrCreateKey(name);
+  keys.set(name, key);
+  key.catch(() => {
+    if (keys.get(name) === key) keys.delete(name);
+  });
+  return key;
+}
+
+async function forgetKey(name: string): Promise<void> {
+  keys.delete(name);
+  await SecureStore.deleteItemAsync(name, SECURE_STORE_OPTIONS);
+}
+
 async function loadOrCreateKey(name: string): Promise<AESEncryptionKey> {
   const stored = await SecureStore.getItemAsync(name, SECURE_STORE_OPTIONS);
   if (stored) return AESEncryptionKey.import(stored, "base64");
@@ -32,20 +51,14 @@ async function loadOrCreateKey(name: string): Promise<AESEncryptionKey> {
   return key;
 }
 
-let rosterKey: Promise<AESEncryptionKey> | null = null;
-
 /** Roster key is regenerated every time the roster is wiped (see resetRosterKey). */
 export function getRosterKey(): Promise<AESEncryptionKey> {
-  if (!rosterKey) rosterKey = loadOrCreateKey(ROSTER_KEY_NAME);
-  return rosterKey;
+  return keyNamed(ROSTER_KEY_NAME);
 }
 
-export async function resetRosterKey(): Promise<void> {
-  rosterKey = null;
-  await SecureStore.deleteItemAsync(ROSTER_KEY_NAME, SECURE_STORE_OPTIONS);
+export function resetRosterKey(): Promise<void> {
+  return forgetKey(ROSTER_KEY_NAME);
 }
-
-const queueKeys = new Map<number, Promise<AESEncryptionKey>>();
 
 /**
  * Each signed-in user's offline scan queue is encrypted with its own key, so
@@ -56,12 +69,7 @@ const queueKeys = new Map<number, Promise<AESEncryptionKey>>();
  * queued conflicts.
  */
 export function getQueueKey(userId: number): Promise<AESEncryptionKey> {
-  let key = queueKeys.get(userId);
-  if (!key) {
-    key = loadOrCreateKey(queueKeyName(userId));
-    queueKeys.set(userId, key);
-  }
-  return key;
+  return keyNamed(queueKeyName(userId));
 }
 
 /**
@@ -69,9 +77,8 @@ export function getQueueKey(userId: number): Promise<AESEncryptionKey> {
  * The database rows are removed by scanner-db; deleting the Keychain/Keystore
  * material makes any abandoned encrypted copy unreadable as well.
  */
-export async function resetQueueKey(userId: number): Promise<void> {
-  queueKeys.delete(userId);
-  await SecureStore.deleteItemAsync(queueKeyName(userId), SECURE_STORE_OPTIONS);
+export function resetQueueKey(userId: number): Promise<void> {
+  return forgetKey(queueKeyName(userId));
 }
 
 const BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

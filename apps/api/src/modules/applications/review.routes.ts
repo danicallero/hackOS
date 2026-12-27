@@ -221,7 +221,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         pool.query(
           `SELECT COALESCE(r.decision_wave, 1)::int AS wave, count(*)::int AS n
            ${from}
-           WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+           WHERE u.account_state = 'active'
              AND u.is_test_account = false AND r.application_id = $1
              AND r.status::text = ANY($2::text[])
            GROUP BY 1 ORDER BY 1`,
@@ -689,7 +689,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Edit a response's form data",
         description:
-          "Staff correction of a response's submitted form answers. Validation uses the form's current field types and rules, matching the editor staff see.",
+          "Staff correction of a response's submitted form answers; without `responses` they stay as they are. Validation uses the form's current field types and rules, matching the editor staff see.",
         params: responseIdParamSchema,
         body: saveDraftSchema,
       },

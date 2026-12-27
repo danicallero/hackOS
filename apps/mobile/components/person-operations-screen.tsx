@@ -68,27 +68,14 @@ type PersonLoadState = "loading" | "ready" | "missing" | "error";
 function personRolePill(
   person: ScannerPerson,
   t: ReturnType<typeof useLocale>["t"],
-): { icon: SymbolViewProps["name"]; label: string; tone: "accent" | "warning" } | null {
-  const normalizedRole = person.role?.toLocaleLowerCase() ?? null;
+): { icon: SymbolViewProps["name"]; label: string; tone: "accent" | "warning" } {
   if (!person.eventAccess)
     return {
       icon: "exclamationmark.circle.fill",
       label: t("scannerNoEventAccess"),
       tone: "warning",
     };
-  if (person.hasCapabilities || person.isEnterpriseJudge) {
-    return {
-      icon: iconForRole(person.role),
-      label: roleDisplayName(person.role, t),
-      tone: "accent",
-    };
-  }
-  if (normalizedRole === "sponsor" || normalizedRole === "mentor") {
-    return { icon: iconForRole(person.role), label: person.role as string, tone: "accent" };
-  }
-  return normalizedRole === "participant" && person.confirmed
-    ? null
-    : { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
+  return { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
 }
 
 /** `embedded` (two-pane Scanner) takes the person as props and leaves the header to the host. */
@@ -809,7 +796,7 @@ export function PersonOperationsScreen({
           </>
         }
         headerAccessory={
-          rolePill && (sideRegion.edge || embedded) ? (
+          sideRegion.edge || embedded ? (
             // The overlay below would cover the name beside a side column.
             <View style={{ alignSelf: "center", marginTop: 6 }}>
               <RolePill {...rolePill} />
@@ -931,7 +918,7 @@ export function PersonOperationsScreen({
         </SideBleed>
       ) : null}
 
-      {rolePill && !sideRegion.edge && !embedded ? (
+      {!sideRegion.edge && !embedded ? (
         <View
           pointerEvents="none"
           style={{

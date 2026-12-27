@@ -33,7 +33,9 @@ vi.mock("@/lib/session", () => ({
   useCan: (capability: string) => view.caps.has(capability),
   useMe: () => ({ email: "alba@example.com" }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND } = CAPABILITIES;
@@ -307,6 +309,28 @@ describe("sending an email (#1420)", () => {
     expect(posts("/send").at(-1)?.[1]).toEqual({ revision: 4, recipients: 122 });
   });
 
+  it("never offers the old number again when it changes on another page", async () => {
+    await openReview();
+    await press("next");
+    answerPost = () => {
+      stored.recipients = recipients(122);
+      throw refusal("campaign_send_recipients_changed");
+    };
+    let answerPages = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      answerPages = resolve;
+    });
+    get.mockImplementation((async (path: string) => {
+      if (path.endsWith("/recipients")) await waiting;
+      return answer(path);
+    }) as typeof api.get);
+    await press("campaignSendTo 121");
+    noButton("campaignSendTo 121");
+    await act(async () => answerPages());
+    button("campaignSendTo 122");
+    expect(get.mock.calls.at(-1)?.[1]).toMatchObject({ query: { offset: 0 } });
+  });
+
   it("cannot be sent to nobody", async () => {
     stored.recipients = recipients(0);
     await openReview();
@@ -385,6 +409,34 @@ describe("a send under way (#1420)", () => {
     shows("campaignSendStop_requested");
   });
 
+  it("does not say it was stopped when the last message had already gone out", async () => {
+    stored.delivery = underWay();
+    await open();
+    await press("campaignSendStop");
+    answerPost = () => sendOf({ status: "finished", waiting: 0, accepted: 121 });
+    await press("campaignSendStop");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.info).mock.calls[0]?.[0]).toBe("campaignSendHadFinished");
+    expect(row("campaignSendAccepted")).toBe("121");
+  });
+
+  it.each([
+    "campaign_audience_group_unavailable",
+    "campaign_audience_application_forbidden",
+  ])("keeps the text in the copy when its audience is refused: %s", async (reason) => {
+    stored.delivery = underWay();
+    await open();
+    answerPost = () => delivery({}, { id: 9, revision: 1, audience: null });
+    patch
+      .mockRejectedValueOnce(refusal(reason))
+      .mockResolvedValue(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    expect(lastChanges()).toEqual({ basedOn: 1, email: { en: text() } });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning).mock.calls[0]?.[0]).toBe("campaignEmailCreatedWithoutAudience");
+    expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/9");
+  });
+
   it("takes its content to another email, with its audience", async () => {
     stored.delivery = underWay();
     await open();
@@ -449,8 +501,12 @@ describe("a scheduled email (#1420)", () => {
     ...changes,
   });
   const goesOut = (at: string) => `campaignGoesOut ${formatEventDate(at, "en", "dateTime")}`;
-  const writeTime = async (at: string) => {
-    const [day = "", time = ""] = toDatetimeLocal(at).split("T");
+  const writeTime = (at: string) => writeClock(...splitClock(toDatetimeLocal(at)));
+  const splitClock = (local: string): [string, string] => {
+    const [day = "", time = ""] = local.split("T");
+    return [day, time];
+  };
+  const writeClock = async (day: string, time: string) => {
     const panel = getByRole(document.body, "dialog");
     const [dayBox, timeBox] = panel.querySelectorAll<HTMLInputElement>("input[type=text]");
     for (const [box, written] of [
@@ -460,7 +516,7 @@ describe("a scheduled email (#1420)", () => {
       if (!box) throw new Error("The dialog has no date and time");
       await act(async () => {
         fireEvent.change(box, { target: { value: written } });
-        fireEvent.blur(box);
+        fireEvent.focusOut(box);
       });
     }
   };
@@ -508,6 +564,30 @@ describe("a scheduled email (#1420)", () => {
       { recipients: 121, schedule: { at, timeZone } },
     ]);
     shows(goesOut(at));
+  });
+
+  it("never takes the old time under one that cannot be read", async () => {
+    const delivery = waiting();
+    stored.delivery = delivery;
+    await open();
+    await press("campaignReschedule");
+    const [day] = splitClock(toDatetimeLocal(delivery.scheduledSend?.schedule.at ?? ""));
+    await writeClock(day, "25:00");
+    await press("campaignScheduleTo 121");
+    expect(posts("/reschedule")).toHaveLength(0);
+    button("campaignScheduleTo 121");
+  });
+
+  it("no longer says why it failed once it is approved again", async () => {
+    const failed = scheduled({
+      status: "failed",
+      error: "campaign_schedule_unauthorized",
+      finishedAt: "2026-11-30T10:00:00.000Z",
+    });
+    stored.delivery = approved(undefined, { scheduledSend: failed });
+    await open();
+    hides("apiError_campaign_schedule_unauthorized");
+    button("campaignSchedule");
   });
 
   it("can be sent or edited again once the schedule is canceled", async () => {

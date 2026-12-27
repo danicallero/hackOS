@@ -5,6 +5,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
@@ -31,17 +32,18 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
 
 /** What each kind of delivery does in its own way. */
 export interface DeliveryTasks {
-  /** Stores what is on screen over that revision. */
-  save: (basedOn: number) => Promise<CampaignDeliveryDetail>;
+  /** Stores what is on screen over that one, which is newer than the draft's after a conflict. */
+  save: (onto: CampaignDeliveryDetail) => Promise<CampaignDeliveryDetail>;
   unschedule: () => Promise<CampaignDeliveryDetail>;
-  /** Another delivery with what is on screen. */
-  copy: () => Promise<CampaignDeliveryDetail>;
+  /** Another delivery with what is on screen. `lost` says what the API no longer accepts. */
+  copy: () => Promise<{ created: CampaignDeliveryDetail; lost?: MessageKey }>;
 }
 
 export function useDeliveryActions(
   delivery: CampaignDeliveryDetail,
   draft: {
     base: CampaignDeliveryDetail;
+    conflict: boolean;
     startFrom: (delivery: CampaignDeliveryDetail) => void;
   },
   onStale: () => void,
@@ -49,11 +51,13 @@ export function useDeliveryActions(
 ) {
   const { t } = useLocale();
   const router = useRouter();
+  const mounted = useMounted();
   const copy = DELIVERY_COPY[delivery.kind];
   const [pending, setPending] = useState<Action | null>(null);
   const [failure, setFailure] = useState<{ action: Action; error: unknown } | null>(null);
   // Two presses of the shortcut can both arrive before the button renders as disabled.
   const running = useRef(false);
+  const [confirmingResult, setConfirmingResult] = useState(false);
   const failed: Record<Action, MessageKey> = {
     save: copy.saveFailed,
     approve: copy.approveFailed,
@@ -92,13 +96,22 @@ export function useDeliveryActions(
     toast.success(t(message), { compactTitle: t(title) });
   }
 
-  const save = (basedOn = draft.base.revision) =>
-    run("save", async () => done(await tasks.save(basedOn), copy.saved, "saveChanges"));
+  const save = (onto = draft.base) =>
+    run("save", async () => done(await tasks.save(onto), copy.saved, "saveChanges"));
 
-  const approve = () =>
+  /** H60: a result that is not public yet only goes out if the approver says so. */
+  const approve = (confirmed = false) =>
     run("approve", async () => {
-      const approved = await deliveriesApi.approve(delivery, draft.base.revision);
-      done(approved, copy.wasApproved, copy.approve);
+      try {
+        const approved = await deliveriesApi.approve(delivery, draft.base.revision, confirmed);
+        done(approved, copy.wasApproved, copy.approve);
+      } catch (error) {
+        if (apiErrorReason(error) !== ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC) throw error;
+        setConfirmingResult(true);
+        return;
+      } finally {
+        if (confirmed) setConfirmingResult(false);
+      }
     });
 
   const withdraw = () =>
@@ -115,8 +128,14 @@ export function useDeliveryActions(
   /** The way out of one that nothing reopens. */
   const copyToNew = () =>
     run("copy", async () => {
-      const created = await tasks.copy();
-      done(created, copy.created, "campaignEmailCopy");
+      const { created, lost } = await tasks.copy();
+      if (lost) {
+        storeDelivery(created);
+        toast.warning(t(lost), { compactTitle: t("campaignEmailCopy") });
+      } else {
+        done(created, copy.created, "campaignEmailCopy");
+      }
+      if (!mounted.current) return;
       // The text is in the copy: leaving must not ask about unsaved changes.
       flushSync(() => draft.startFrom(delivery));
       router.push(`/campaigns/${created.campaignId}/deliveries/${created.id}`);
@@ -136,7 +155,8 @@ export function useDeliveryActions(
     const { action, error } = failure;
     const again = changed[action];
     if (again && apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED) {
-      return t(again);
+      // The notice of the conflict already says it, with every way out.
+      return draft.conflict ? null : t(again);
     }
     return apiErrorText(error, t, t(failed[action]));
   }
@@ -144,6 +164,8 @@ export function useDeliveryActions(
   return {
     pending,
     failure: failureText(),
+    confirmingResult,
+    stopConfirming: () => setConfirmingResult(false),
     clearFailure: () => setFailure(null),
     save,
     approve,

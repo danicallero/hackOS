@@ -20,7 +20,7 @@ const getApp = useTestApp();
 let app: App;
 beforeEach(async () => {
   await pool.query(
-    "INSERT INTO event_config (id, name, timezone, event_starts_at) VALUES (1, 'HackUDC 2027', 'Europe/Madrid', now() + interval '7 days')",
+    "UPDATE editions SET name = 'HackUDC 2027', timezone = 'Europe/Madrid', starts_at = now() + interval '7 days', name_is_placeholder = false WHERE is_current",
   );
 });
 async function request(userId: number, scheduledAt: string | null, key = crypto.randomUUID()) {
@@ -47,11 +47,11 @@ describe("scheduled event-access reminder (H45,H52)", () => {
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
     // H45/H52, #894: the database clock may lag the host.
     const { rows } = await pool.query(
-      "SELECT clock_timestamp() - interval '1 second' AS past, event_starts_at + interval '1 day' AS after_open FROM event_config WHERE id = 1",
+      "SELECT clock_timestamp() - interval '1 second' AS past, event_starts_at + interval '1 day' AS after_open FROM edition_settings WHERE is_current",
     );
     for (const time of [rows[0].past, rows[0].after_open])
       expect((await request(manager, time.toISOString())).statusCode).toBe(400);
-    await pool.query("UPDATE event_config SET event_starts_at = NULL");
+    await pool.query("UPDATE editions SET starts_at = NULL WHERE is_current");
     expect((await request(manager, new Date(Date.now() + 86400000).toISOString())).statusCode).toBe(
       400,
     );
@@ -71,9 +71,9 @@ describe("scheduled event-access reminder (H45,H52)", () => {
       },
     });
     expect(invalid.statusCode).toBe(400);
-    expect((await pool.query("SELECT name FROM event_config WHERE id = 1")).rows[0].name).toBe(
-      "HackUDC 2027",
-    );
+    expect(
+      (await pool.query("SELECT name FROM edition_settings WHERE is_current")).rows[0].name,
+    ).toBe("HackUDC 2027");
     expect(
       (await pool.query("SELECT id FROM audit_log WHERE entity_type = 'event_config'")).rowCount,
     ).toBe(0);
@@ -135,7 +135,9 @@ describe("scheduled event-access reminder (H45,H52)", () => {
     );
     expect(await runEventRemindersOnce()).toBe(0);
     await pool.query("UPDATE event_email_reminders SET scheduled_at = now() - interval '1 minute'");
-    await pool.query("UPDATE event_config SET event_starts_at = now() - interval '1 minute'");
+    await pool.query(
+      "UPDATE editions SET starts_at = now() - interval '1 minute' WHERE is_current",
+    );
     expect(await runEventRemindersOnce()).toBe(0);
     expect((await pool.query("SELECT status FROM event_email_reminders")).rows[0].status).toBe(
       "expired",
@@ -148,7 +150,7 @@ describe("scheduled event-access reminder (H45,H52)", () => {
   ])("renders %s locally with official badges and a permanent ticket QR", async (language) => {
     const userId = await createUser({ name: "Ada" });
     await assignRole(userId, await createRole([], { eventAccess: true }));
-    await pool.query("UPDATE event_config SET event_starts_at = '2027-02-19T17:00:00Z'");
+    await pool.query("UPDATE editions SET starts_at = '2027-02-19T17:00:00Z' WHERE is_current");
     const mail = await withTransaction((db) =>
       prepareEventReminder(db, userId, language, { template: "event.reminder" }),
     );

@@ -8,8 +8,7 @@ import {
   postChanges,
   postContentOf,
   postFits,
-  sameFiles,
-  samePost,
+  rebasePost,
   samePostDraft,
 } from "@/lib/campaign-posts";
 import { type DraftRules, useRevisionDraft } from "./use-revision-draft";
@@ -17,21 +16,18 @@ import { type DraftRules, useRevisionDraft } from "./use-revision-draft";
 const RULES: DraftRules<PostDraftContent> = {
   contentOf: postContentOf,
   same: samePostDraft,
-  afterSave: (now, sent, saved) => ({
-    post: samePost(now.post, sent.post) ? saved.post : now.post,
-    files: sameFiles(now.files, sent.files) ? saved.files : now.files,
-  }),
+  rebase: rebasePost,
 };
 
 export function usePostDraft(latest: CampaignDeliveryDetail) {
-  const { change, ...draft } = useRevisionDraft(latest, RULES);
-  const { content, base } = draft;
+  const { change, over, ...draft } = useRevisionDraft(latest, RULES);
+  const { content } = draft;
 
   return {
     ...draft,
     /** Whether the API would store it. */
     fits: postFits(content),
-    changes: () => postChanges(postContentOf(base), content),
+    changes: (onto: CampaignDeliveryDetail) => postChanges(postContentOf(onto), over(onto)),
     /** Keeps the text: it is what takes the longest to write. */
     postOn: (channel: CampaignPost["channel"], language: Language) =>
       change(({ post }) => {
