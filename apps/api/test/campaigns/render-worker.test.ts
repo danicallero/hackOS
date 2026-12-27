@@ -98,7 +98,9 @@ describe("rendering in the background (H53, #1420)", () => {
     expect(await auditRows(render.assetId as number, "campaign_asset")).toMatchObject([
       { actor_id: null, action: "generated" },
     ]);
-    expect(await storedKeys(id)).toEqual([`campaigns/${id}/render-${renderId}`]);
+    expect(await storedKeys(id)).toEqual([
+      expect.stringMatching(new RegExp(`^campaigns/${id}/render-${renderId}/`)),
+    ]);
   });
 
   it("stores a video with its duration and the size of its format", async () => {
@@ -396,7 +398,9 @@ describe("restarts and races (H53, #1420)", () => {
     await expect(storeRender(lost, task, made, (async function* () {})())).rejects.toThrow(
       RenderLost,
     );
-    const stored = await getObjectIfPresent(`campaigns/${id}/render-${renderId}`);
+    const { rows } = await pool.query("SELECT storage_key FROM campaign_assets");
+    expect(rows).toHaveLength(1);
+    const stored = await getObjectIfPresent(rows[0].storage_key);
     expect(await stored?.Body?.transformToString()).toBe(FILE.toString());
   });
 

@@ -153,8 +153,9 @@ If the upload fails or is cut at any point, the parts are discarded and the same
 `Idempotency-Key` can be used again. If completing or committing fails, the object
 is deleted unless its row was saved. A process that dies halfway leaves unfinished
 parts, which MinIO deletes after a day. If it dies between completing the object
-and the commit, the object stays without a row, private, until the same request is
-retried or the campaign is deleted.
+and the commit, the object stays without a row, private, until the campaign is
+deleted. Each attempt has its own address in storage, under a folder shared by the
+request and its retries, so a retry never touches what the first one stored.
 
 Any proxy in front of the API must accept a body slightly over 100 MB. The Caddy
 service in `deploy/docker-compose.yml` sets no limit.
