@@ -245,15 +245,22 @@ test("the header's wash fills the window and stays under the sidebar (H55)", asy
   const layers = await bar.evaluate((element) => {
     const wash = getComputedStyle(element, "::before");
     const sidebar = document.querySelector("[data-slot=sidebar-container]") as HTMLElement;
+    const box = element.getBoundingClientRect();
+    const px = Number.parseFloat;
     return {
-      left: wash.left,
-      right: wash.right,
-      top: wash.top,
       position: wash.position,
+      fillsWidth: box.left + px(wash.left) <= 0 && box.right - px(wash.right) >= window.innerWidth,
+      reachesTop: box.top + px(wash.top) <= 0,
+      scrollsSideways: document.documentElement.scrollWidth > window.innerWidth,
       bar: Number(getComputedStyle(element).zIndex),
       sidebar: Number(getComputedStyle(sidebar).zIndex),
     };
   });
-  expect(layers).toMatchObject({ position: "fixed", left: "0px", right: "0px", top: "0px" });
+  expect(layers).toMatchObject({
+    position: "absolute",
+    fillsWidth: true,
+    reachesTop: true,
+    scrollsSideways: false,
+  });
   expect(layers.sidebar).toBeGreaterThan(layers.bar);
 });
