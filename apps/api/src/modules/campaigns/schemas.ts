@@ -46,6 +46,9 @@ export const updateCampaignBody = createCampaignBody
   });
 export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
 
+export const assetParams = campaignParams.extend({ assetId: campaignParams.shape.id });
+export type AssetParams = z.infer<typeof assetParams>;
+
 /**
  * Storage limits, wider than what any template takes: which names, lengths and images are
  * valid is checked against the template when the piece is rendered.
