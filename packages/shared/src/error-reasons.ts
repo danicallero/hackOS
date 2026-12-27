@@ -188,6 +188,12 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
@@ -243,12 +249,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
   /** 409: the images of a test are over `details.maxMb` together (#1420). */
   CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
-  /** 400: the email source has no text, image or button left to send (H52). */
-  EMAIL_CONTENT_EMPTY: "email_content_empty",
-  /** 400: the email source, or the email it makes, is over a size limit (H52). */
-  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
-  /** 400: the email source is nested too deeply or has too many elements (H52). */
-  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
+  /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
+  CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
   /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
   /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */

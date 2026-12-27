@@ -125,7 +125,7 @@ export async function composePiece(
     formatId: request.format,
     format,
     locale: request.locale,
-    fields: request.fields,
+    fields: withoutBlanks(request.fields),
     images,
     brand: stage,
   });
@@ -214,6 +214,10 @@ async function renderInTime(
   }
 }
 
+/** A blank field is one left out: a template would draw an empty shape for it. */
+const withoutBlanks = (fields: Record<string, string>) =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
+
 const PROBLEM_TEXTS: Record<
   CampaignInputProblem["reason"],
   (kind: "field" | "image", problems: readonly CampaignInputProblem[]) => string
@@ -225,6 +229,8 @@ const PROBLEM_TEXTS: Record<
     `allows fewer characters in ${problems.map(({ name, max }) => `${name} (${max})`).join(", ")}`,
   not_allowed: (_kind, problems) =>
     `takes ${problems.map(({ name, allowed = [] }) => `${allowed.join(" or ")} in ${name}`).join(", ")}`,
+  not_number: (_kind, problems) =>
+    `takes ${problems.map(({ name, max }) => `a whole number from 1 to ${max} in ${name}`).join(", ")}`,
 };
 
 const namesOf = (problems: readonly CampaignInputProblem[]) => problems.map(({ name }) => name);

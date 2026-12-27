@@ -5,7 +5,9 @@ videos, screens and email. The epic is #1420; it has no story of its own. The
 audit follows H53 and account removal follows H54.
 
 Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
-`packages/shared/src/campaigns.ts` and, for audiences, `campaign-audience.ts`. Tests: `apps/api/test/campaigns/`.
+`packages/shared/src/campaigns.ts` and, for audiences, `campaign-audience.ts`.
+Tests: `apps/api/test/campaigns/`. Web:
+`apps/web/src/app/(app)/campaigns/`.
 
 ## Shared model
 
@@ -569,6 +571,11 @@ which the count, the recipients and the last check before each message share.
 `POST /api/campaigns/:id/audience/count` stores nothing and gives no names or
 addresses. So that it says nothing about one person:
 
+- Choosing or excluding people by the state of their application also needs
+  `applications:review`; without it the count answers 403
+  `campaign_audience_application_forbidden`. Two counts of overlapping groups can
+  differ in one person, so no range or minimum hides a decision from someone who
+  compares them.
 - Every number is a range of five, such as 120 to 124. Zero and four look the
   same: 0 to 4.
 - A single choice (one kind, one role, one state of one form) with fewer than
@@ -736,8 +743,8 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/:id/deliveries/:deliveryId/send` | `campaigns:send` | The send with its counts |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/send/stop` | `campaigns:send` | The stopped send |
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
-| `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name |
-| `POST /api/campaigns/:id/audience/count` | `campaigns:read` | Ranges of recipients and of people left out, by reason. Writes nothing |
+| `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name, and whether the person may choose by application (`canUseApplications`) |
+| `POST /api/campaigns/:id/audience/count` | `campaigns:read`, and `applications:review` for a group by application | Ranges of recipients and of people left out, by reason. Writes nothing |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -771,6 +778,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_sent` | 409 | Changing, approving, canceling or sending a delivery whose send started, or listing who would receive it |
 | `campaign_send_recipients_changed` | 409 | The send would not reach the confirmed number of people; `recipients` has the current one |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
+| `campaign_audience_application_forbidden` | 403 | An audience has a group by application state and the person cannot read applications |
 | `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
 
 ## Permissions (H8)
@@ -788,6 +796,23 @@ of writing, because it only reaches people who can already see the draft.
 only the Event Director's by default too: it reaches real people and cannot be taken back. It
 includes no other capability, and approving does not include it, so an organization can ask two
 people for the two steps.
+
+## Web
+
+Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
+campaigns a page, newest first, in two views: Active and Archived
+(`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
+the side panel, the objective in the main column. Pieces, files and deliveries
+go in that column, as sections under the objective or as views of the record.
+
+`campaigns:write` adds New campaign, the edits in place, Archive and Restore.
+Archiving runs at once with Undo. An archived campaign and a closed edition only
+read. If someone archives a campaign while another person edits it, the save is
+refused, the text stays in the editor and Restore appears so it can be saved.
+
+There is no search: the API does not have one, and the web would only search the
+page on screen. Changes made in another browser appear when the page is opened
+again; campaigns send no realtime event.
 
 ## Concurrency and retries
 
