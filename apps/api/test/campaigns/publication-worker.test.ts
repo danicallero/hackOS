@@ -168,17 +168,24 @@ describe("publishing (#1420)", () => {
       expect(await told()).toHaveLength(1);
     });
 
-    it("says once that a post is still in doubt, and not at the first look", async () => {
-      const { sender } = await inDoubt(true);
-      expect(await told("campaign.postInDoubt")).toEqual([]);
+    it("says once that a post is still in doubt", async () => {
+      const { sender, now } = await accepted();
       for (const _look of [1, 2]) {
-        await letTimePass("20 minutes");
-        await makeDue();
+        await letTimePass("25 hours");
         await work();
+        expect(await now()).toMatchObject({ status: "unknown" });
       }
       const notices = await told("campaign.postInDoubt");
       expect(notices).toEqual([expect.objectContaining({ id: sender, times: 1 })]);
     });
+  });
+
+  it("keeps quiet about a doubt that the next look can settle", async () => {
+    await inDoubt(true);
+    expect(await told("campaign.postInDoubt")).toEqual([]);
+    await makeDue();
+    await work();
+    expect(await told("campaign.postInDoubt")).toEqual([]);
   });
 
   describe("when whoever scheduled it cannot publish any more (H53)", () => {
