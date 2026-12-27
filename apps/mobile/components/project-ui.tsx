@@ -3,6 +3,7 @@ import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "re
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { Logo } from "@/components/company-logo";
+import { EmptyArt } from "@/components/empty-art";
 import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
 import { Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
@@ -16,6 +17,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
@@ -339,6 +341,36 @@ export function LockedMark({ label }: { label: string }) {
       <Text numberOfLines={1} style={[type.footnote, { color: colors.washSecondaryLabel }]}>
         {label}
       </Text>
+    </View>
+  );
+}
+
+/** H20: the state under its drawing, as on the web, with what no longer changes in the corner. */
+export function ProjectStatus({
+  art,
+  label,
+  detail,
+  locked,
+}: {
+  art: EmptyArtKind;
+  label: string;
+  detail?: string;
+  locked?: string;
+}) {
+  return (
+    <View style={{ alignItems: "center", gap: space.xs }}>
+      {locked ? (
+        <View style={{ alignSelf: "flex-end" }}>
+          <LockedMark label={locked} />
+        </View>
+      ) : null}
+      <EmptyArt kind={art} />
+      <Text style={[type.title2, { color: colors.label, textAlign: "center" }]}>{label}</Text>
+      {detail ? (
+        <Text style={[type.footnote, { color: colors.washSecondaryLabel, textAlign: "center" }]}>
+          {detail}
+        </Text>
+      ) : null}
     </View>
   );
 }
