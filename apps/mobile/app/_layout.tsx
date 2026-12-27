@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { AppState, InteractionManager, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WindowBackdrop } from "@/components/glass-backdrop";
 import { SignInReveal } from "@/components/sign-in-reveal";
 import "react-native-reanimated";
 
@@ -187,20 +188,22 @@ function RootLayoutSessionContents() {
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
-      <AdaptiveFrame padSides={false}>
-        <AppBackGesture>
-          <RootLayoutNav
-            authenticated={authenticated}
-            helperAccess={helperAccess}
-            pending={initialSessionPending}
-            me={me}
-            loading={loading}
-            error={error}
-            offlineEntryAvailable={offlineEntryAvailable}
-            enterOffline={enterOffline}
-          />
-        </AppBackGesture>
-      </AdaptiveFrame>
+      <WindowBackdrop>
+        <AdaptiveFrame padSides={false}>
+          <AppBackGesture>
+            <RootLayoutNav
+              authenticated={authenticated}
+              helperAccess={helperAccess}
+              pending={initialSessionPending}
+              me={me}
+              loading={loading}
+              error={error}
+              offlineEntryAvailable={offlineEntryAvailable}
+              enterOffline={enterOffline}
+            />
+          </AppBackGesture>
+        </AdaptiveFrame>
+      </WindowBackdrop>
       {mode === "development" ? <DevelopmentIndicator /> : null}
     </View>
   );

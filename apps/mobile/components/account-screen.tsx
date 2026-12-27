@@ -29,6 +29,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { ActionButton, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
@@ -246,275 +247,288 @@ function Account() {
     dietaryLabels || (me.dietaryConfirmedAt ? t("noRestrictions") : t("accountNoneDeclared"));
 
   return (
-    <View style={{ flex: 1 }}>
-      <ProfilePage
-        testID="account-scroll"
-        controller={page}
-        image={me.image}
-        name={fullName}
-        status={[
-          roleDisplayName(me.visibleRoleName, t),
-          me.badgeId ? t("accountAccredited") : t("accountNotAccredited"),
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        userId={me.id}
-        persist
-        titleRoom={{
-          left: 0,
-          // Beside a side column the native ticket item stands in it, outside the band.
-          right: side.edge
-            ? 0
-            : ACCOUNT_WALLET_BUTTON_INSET + ticketWidth + ACCOUNT_WALLET_BUTTON_GAP,
-        }}
-        avatarControl={
-          <ProfilePhotoMenu
-            bare
-            userId={me.id}
-            testID="account-avatar"
-            name={fullName}
+    <GlassBackdrop>
+      <View style={{ flex: 1 }}>
+        <GlassBackdropContent>
+          <ProfilePage
+            testID="account-scroll"
+            controller={page}
             image={me.image}
-            size={avatarSize}
-            onEnlarge={page.expandable ? () => page.setExpanded(true) : undefined}
-          />
-        }
-        photoEditControl={
-          <ProfilePhotoMenu
-            userId={me.id}
             name={fullName}
-            image={me.image}
-            size={44}
-            trigger={
-              <GlassCircle
-                colorScheme="dark"
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={t("profilePhotoChange")}
-              >
-                <SymbolView
-                  accessible={false}
-                  name="pencil"
-                  size={19}
-                  tintColor={colors.onStage}
-                  weight="semibold"
-                />
-              </GlassCircle>
+            status={[
+              roleDisplayName(me.visibleRoleName, t),
+              me.badgeId ? t("accountAccredited") : t("accountNotAccredited"),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            userId={me.id}
+            persist
+            titleRoom={{
+              left: 0,
+              // Beside a side column the native ticket item stands in it, outside the band.
+              right: side.edge
+                ? 0
+                : ACCOUNT_WALLET_BUTTON_INSET + ticketWidth + ACCOUNT_WALLET_BUTTON_GAP,
+            }}
+            avatarControl={
+              <ProfilePhotoMenu
+                bare
+                userId={me.id}
+                testID="account-avatar"
+                name={fullName}
+                image={me.image}
+                size={avatarSize}
+                onEnlarge={page.expandable ? () => page.setExpanded(true) : undefined}
+              />
             }
-          />
-        }
-      >
-        <View
-          style={{
-            alignSelf: readable.content.alignSelf,
-            gap: 20,
-            maxWidth: readable.content.maxWidth,
-            // The page is no scroll view: on iOS nothing adds the home indicator's inset for it.
-            paddingBottom:
-              Math.max(32, tabBarBottomInset + 24) + (Platform.OS === "ios" ? safeArea.bottom : 0),
-            paddingLeft: readable.content.paddingHorizontal + rowInsets.left,
-            paddingRight: readable.content.paddingHorizontal + rowInsets.right,
-            width: readable.content.width,
-          }}
-        >
-          {intolerancesError ? (
-            <RequestFeedback error={intolerancesError} onRetry={() => void loadSupportingData()} />
-          ) : null}
-          {offline ? (
-            <StaleDataBanner updatedAt={staleSince} />
-          ) : error ? (
-            <RequestFeedback error={error} onRetry={() => void refetch()} />
-          ) : null}
-
-          <EditionClosedNotice />
-
-          <Section title={t("accountProfile")}>
-            <InfoRow label={t("accountName")} value={fullName} icon="person" />
-            <Separator inset={ROW_ICON_INSET} />
-            <LanguageRow
-              language={me.language}
-              saving={savingLanguage}
-              onChange={(next) => void changeLanguage(next)}
-            />
-            <EditionRow />
-          </Section>
-
-          <Section title={t("accountContact")}>
-            <InfoRow
-              label={t("accountEmail")}
-              value={me.email}
-              icon="envelope"
-              accessoryIcon={
-                me.emailVerified ? "checkmark.seal.fill" : "exclamationmark.triangle.fill"
-              }
-              accessoryColor={me.emailVerified ? colors.success : colors.warning}
-              accessoryLabel={me.emailVerified ? t("accountVerified") : t("accountNotVerified")}
-            />
-          </Section>
-
-          <Section title={t("accountEventDetails")}>
-            <InfoRow
-              label={t("accountBadge")}
-              value={me.badgeId ?? t("accountNoBadge")}
-              icon="key.card"
-              iconColor={colors.warning}
-            />
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              label={t("accountShirtSize")}
-              value={me.shirtSize || t("accountNotSet")}
-              icon="tshirt"
-              iconColor={colors.purple}
-            />
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              label={t("accountFoodIntolerances")}
-              value={dietaryValue}
-              icon="fork.knife"
-              iconColor={colors.success}
-              onPress={canEditDietary ? () => router.push("/others/dietary") : undefined}
-            />
-            {/* #934, #935: always available, not tied to the event window. */}
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              label={t("accountMyApplications")}
-              icon="doc.text"
-              external
-              onPress={() => void openApplications()}
-            />
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              label={t("accountNetworkingProfile")}
-              icon="person.crop.circle"
-              onPress={() => router.push(NETWORKING_PROFILE_PATH)}
-            />
-            {me.foodIntoleranceNotes ? (
-              <>
-                <Separator inset={ROW_ICON_INSET} />
-                <View style={{ gap: 5, padding: 16 }}>
-                  <Text
-                    selectable
-                    style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+            photoEditControl={
+              <ProfilePhotoMenu
+                userId={me.id}
+                name={fullName}
+                image={me.image}
+                size={44}
+                trigger={
+                  <GlassCircle
+                    colorScheme="dark"
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={t("profilePhotoChange")}
                   >
-                    {t("accountDietaryNotes")}
-                  </Text>
-                  <Text selectable style={{ color: colors.label, fontSize: type.callout.fontSize }}>
-                    {me.foodIntoleranceNotes}
-                  </Text>
-                </View>
-              </>
-            ) : null}
-            {rsvps.items.length > 0 ? (
-              <>
-                <Separator inset={ROW_ICON_INSET} />
-                <InfoRow
-                  label={t("onboardingStepRsvp")}
-                  icon="calendar.badge.checkmark"
-                  iconColor={colors.success}
-                  onPress={() => router.push("/others/rsvps")}
-                />
-              </>
-            ) : null}
-          </Section>
-
-          {/* H51: every notification setting lives here; the Schedule bell only shows the inbox. */}
-          <View testID="account-notifications" onLayout={highlight.onRowLayout}>
-            <Section title={t("alertsNotifications")}>
-              <View>
-                <InfoRow
-                  label={t("notificationsPreferences")}
-                  icon="bell"
-                  iconColor={colors.destructive}
-                  onPress={() => router.push("/others/notification-settings")}
-                />
-                <Animated.View
-                  pointerEvents="none"
-                  testID="account-notifications-highlight"
-                  style={[
-                    {
-                      backgroundColor: colors.accent,
-                      bottom: 0,
-                      left: 0,
-                      position: "absolute",
-                      right: 0,
-                      top: 0,
-                    },
-                    highlight.style,
-                  ]}
-                />
-              </View>
-            </Section>
-          </View>
-
-          {canViewStaffStatistics(me.capabilities) || canManageStands(me.capabilities) ? (
-            <Section title={t("accountStaff")}>
-              {canViewStaffStatistics(me.capabilities) ? (
-                <InfoRow
-                  label={t("accountStatistics")}
-                  icon="chart.bar.xaxis"
-                  iconColor={colors.purple}
-                  onPress={() => router.push("/others/statistics")}
-                />
-              ) : null}
-              {canViewStaffStatistics(me.capabilities) && canManageStands(me.capabilities) ? (
-                <Separator inset={ROW_ICON_INSET} />
-              ) : null}
-              {canManageStands(me.capabilities) ? (
-                <InfoRow
-                  label={t("accountStands")}
-                  icon="wave.3.right"
-                  onPress={() => router.push("/others/stands")}
-                />
-              ) : null}
-            </Section>
-          ) : null}
-
-          <Section title={t("accountApp")}>
-            <InfoRow
-              label={t("storageTitle")}
-              icon="internaldrive.fill"
-              iconColor={colors.iconTile}
-              onPress={() => router.push("/others/storage")}
-            />
-          </Section>
-
-          <Section title={t("accountAccount")}>
-            <InfoRow
-              label={t("accountLegalTitle")}
-              icon="doc.text"
-              iconColor={colors.iconTile}
-              onPress={() => router.push("/others/legal")}
-            />
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              label={t("accountDeleteSection")}
-              icon="trash"
-              iconColor={colors.destructive}
-              onPress={() => router.push("/others/delete-account")}
-            />
-          </Section>
-
-          {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
-          <Section title={t("sessionTitle")}>
-            <ActionButton
-              label={t("signOut")}
-              icon="rectangle.portrait.and.arrow.right"
-              destructive
-              busy={signingOut}
-              onPress={confirmSignOut}
-            />
-          </Section>
-          <TapSurface
-            accessibilityLabel={appVersionLabel}
-            onPress={revealDeveloperMode}
-            style={{ alignSelf: "center", padding: 8 }}
+                    <SymbolView
+                      accessible={false}
+                      name="pencil"
+                      size={19}
+                      tintColor={colors.onStage}
+                      weight="semibold"
+                    />
+                  </GlassCircle>
+                }
+              />
+            }
           >
-            <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
-          </TapSurface>
-        </View>
-      </ProfilePage>
-      <AccountWalletButton wallet={wallet} />
-      <WalletReveal wallet={wallet} />
-    </View>
+            <View
+              style={{
+                alignSelf: readable.content.alignSelf,
+                gap: 20,
+                maxWidth: readable.content.maxWidth,
+                // The page is no scroll view: on iOS nothing adds the home indicator's inset for it.
+                paddingBottom:
+                  Math.max(32, tabBarBottomInset + 24) +
+                  (Platform.OS === "ios" ? safeArea.bottom : 0),
+                paddingLeft: readable.content.paddingHorizontal + rowInsets.left,
+                paddingRight: readable.content.paddingHorizontal + rowInsets.right,
+                width: readable.content.width,
+              }}
+            >
+              {intolerancesError ? (
+                <RequestFeedback
+                  error={intolerancesError}
+                  onRetry={() => void loadSupportingData()}
+                />
+              ) : null}
+              {offline ? (
+                <StaleDataBanner updatedAt={staleSince} />
+              ) : error ? (
+                <RequestFeedback error={error} onRetry={() => void refetch()} />
+              ) : null}
+
+              <EditionClosedNotice />
+
+              <Section title={t("accountProfile")}>
+                <InfoRow label={t("accountName")} value={fullName} icon="person" />
+                <Separator inset={ROW_ICON_INSET} />
+                <LanguageRow
+                  language={me.language}
+                  saving={savingLanguage}
+                  onChange={(next) => void changeLanguage(next)}
+                />
+                <EditionRow />
+              </Section>
+
+              <Section title={t("accountContact")}>
+                <InfoRow
+                  label={t("accountEmail")}
+                  value={me.email}
+                  icon="envelope"
+                  accessoryIcon={
+                    me.emailVerified ? "checkmark.seal.fill" : "exclamationmark.triangle.fill"
+                  }
+                  accessoryColor={me.emailVerified ? colors.success : colors.warning}
+                  accessoryLabel={me.emailVerified ? t("accountVerified") : t("accountNotVerified")}
+                />
+              </Section>
+
+              <Section title={t("accountEventDetails")}>
+                <InfoRow
+                  label={t("accountBadge")}
+                  value={me.badgeId ?? t("accountNoBadge")}
+                  icon="key.card"
+                  iconColor={colors.warning}
+                />
+                <Separator inset={ROW_ICON_INSET} />
+                <InfoRow
+                  label={t("accountShirtSize")}
+                  value={me.shirtSize || t("accountNotSet")}
+                  icon="tshirt"
+                  iconColor={colors.purple}
+                />
+                <Separator inset={ROW_ICON_INSET} />
+                <InfoRow
+                  label={t("accountFoodIntolerances")}
+                  value={dietaryValue}
+                  icon="fork.knife"
+                  iconColor={colors.success}
+                  onPress={canEditDietary ? () => router.push("/others/dietary") : undefined}
+                />
+                {/* #934, #935: always available, not tied to the event window. */}
+                <Separator inset={ROW_ICON_INSET} />
+                <InfoRow
+                  label={t("accountMyApplications")}
+                  icon="doc.text"
+                  external
+                  onPress={() => void openApplications()}
+                />
+                <Separator inset={ROW_ICON_INSET} />
+                <InfoRow
+                  label={t("accountNetworkingProfile")}
+                  icon="person.crop.circle"
+                  onPress={() => router.push(NETWORKING_PROFILE_PATH)}
+                />
+                {me.foodIntoleranceNotes ? (
+                  <>
+                    <Separator inset={ROW_ICON_INSET} />
+                    <View style={{ gap: 5, padding: 16 }}>
+                      <Text
+                        selectable
+                        style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                      >
+                        {t("accountDietaryNotes")}
+                      </Text>
+                      <Text
+                        selectable
+                        style={{ color: colors.label, fontSize: type.callout.fontSize }}
+                      >
+                        {me.foodIntoleranceNotes}
+                      </Text>
+                    </View>
+                  </>
+                ) : null}
+                {rsvps.items.length > 0 ? (
+                  <>
+                    <Separator inset={ROW_ICON_INSET} />
+                    <InfoRow
+                      label={t("onboardingStepRsvp")}
+                      icon="calendar.badge.checkmark"
+                      iconColor={colors.success}
+                      onPress={() => router.push("/others/rsvps")}
+                    />
+                  </>
+                ) : null}
+              </Section>
+
+              {/* H51: every notification setting lives here; the Schedule bell only shows the inbox. */}
+              <View testID="account-notifications" onLayout={highlight.onRowLayout}>
+                <Section title={t("alertsNotifications")}>
+                  <View>
+                    <InfoRow
+                      label={t("notificationsPreferences")}
+                      icon="bell"
+                      iconColor={colors.destructive}
+                      onPress={() => router.push("/others/notification-settings")}
+                    />
+                    <Animated.View
+                      pointerEvents="none"
+                      testID="account-notifications-highlight"
+                      style={[
+                        {
+                          backgroundColor: colors.accent,
+                          bottom: 0,
+                          left: 0,
+                          position: "absolute",
+                          right: 0,
+                          top: 0,
+                        },
+                        highlight.style,
+                      ]}
+                    />
+                  </View>
+                </Section>
+              </View>
+
+              {canViewStaffStatistics(me.capabilities) || canManageStands(me.capabilities) ? (
+                <Section title={t("accountStaff")}>
+                  {canViewStaffStatistics(me.capabilities) ? (
+                    <InfoRow
+                      label={t("accountStatistics")}
+                      icon="chart.bar.xaxis"
+                      iconColor={colors.purple}
+                      onPress={() => router.push("/others/statistics")}
+                    />
+                  ) : null}
+                  {canViewStaffStatistics(me.capabilities) && canManageStands(me.capabilities) ? (
+                    <Separator inset={ROW_ICON_INSET} />
+                  ) : null}
+                  {canManageStands(me.capabilities) ? (
+                    <InfoRow
+                      label={t("accountStands")}
+                      icon="wave.3.right"
+                      onPress={() => router.push("/others/stands")}
+                    />
+                  ) : null}
+                </Section>
+              ) : null}
+
+              <Section title={t("accountApp")}>
+                <InfoRow
+                  label={t("storageTitle")}
+                  icon="internaldrive.fill"
+                  iconColor={colors.iconTile}
+                  onPress={() => router.push("/others/storage")}
+                />
+              </Section>
+
+              <Section title={t("accountAccount")}>
+                <InfoRow
+                  label={t("accountLegalTitle")}
+                  icon="doc.text"
+                  iconColor={colors.iconTile}
+                  onPress={() => router.push("/others/legal")}
+                />
+                <Separator inset={ROW_ICON_INSET} />
+                <InfoRow
+                  label={t("accountDeleteSection")}
+                  icon="trash"
+                  iconColor={colors.destructive}
+                  onPress={() => router.push("/others/delete-account")}
+                />
+              </Section>
+
+              {signOutFailed ? (
+                <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} />
+              ) : null}
+              <Section title={t("sessionTitle")}>
+                <ActionButton
+                  label={t("signOut")}
+                  icon="rectangle.portrait.and.arrow.right"
+                  destructive
+                  busy={signingOut}
+                  onPress={confirmSignOut}
+                />
+              </Section>
+              <TapSurface
+                accessibilityLabel={appVersionLabel}
+                onPress={revealDeveloperMode}
+                style={{ alignSelf: "center", padding: 8 }}
+              >
+                <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
+              </TapSurface>
+            </View>
+          </ProfilePage>
+        </GlassBackdropContent>
+        <AccountWalletButton wallet={wallet} />
+        <WalletReveal wallet={wallet} />
+      </View>
+    </GlassBackdrop>
   );
 }
 

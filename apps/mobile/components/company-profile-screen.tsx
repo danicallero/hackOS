@@ -15,6 +15,7 @@ import {
 } from "@/components/detail-page";
 import { ExpandableText } from "@/components/expandable-text";
 import { FavouriteStar } from "@/components/favourite-star";
+import { GlassBackdrop } from "@/components/glass-backdrop";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { PageSection } from "@/components/page-section";
@@ -243,177 +244,179 @@ export function CompanyProfileScreen() {
   const site = profile?.website;
   const description = profile ? companyDescription(profile, language) : null;
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <DetailBar fallback="/" title={name} />
-      <DetailPage
-        testID="company-profile"
-        title={name}
-        barEnd={entry ? 72 : 16}
-        backdrop={header ? <ImageBackdrop uri={heroLogo} dark={dark} /> : null}
-        hero={header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
-        barHero={<ImageHero uri={heroLogo} dark={dark} />}
-        barAccessory={(shown) =>
-          entry ? (
-            <BarStar
-              shown={shown}
-              starred={entry.starred}
-              busy={entryBusy}
-              label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-              onPress={() => patchEntry({ starred: !entry.starred })}
-            />
-          ) : null
-        }
-        onRefresh={load}
-      >
-        {collectionRead.error ? (
-          <RequestFeedback error={collectionRead.error} onRetry={collectionRead.retry} />
-        ) : null}
-        {state.status === "missing" ? (
-          <ScreenState icon="building.2" title={t("companyNotFound")} />
-        ) : !header ? (
-          state.status === "error" ? (
-            <RequestFeedback error={state.error} onRetry={() => load()} />
-          ) : (
-            <DetailSkeleton testID="company-profile-skeleton" header />
-          )
-        ) : (
-          <>
-            <DetailHeading
-              title={header.name}
-              color={nameColor}
-              art={
-                <Link.AppleZoomTarget>
-                  <Logo profile={header} dark={dark} muted={uncollected} size={DETAIL_ART} />
-                </Link.AppleZoomTarget>
-              }
-              actions={
-                <>
-                  {entry ? (
-                    <RoundAction
-                      label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                      selected={entry.starred}
-                      busy={entryBusy}
-                      onPress={() => patchEntry({ starred: !entry.starred })}
-                    >
-                      <FavouriteStar on={entry.starred} size={20} />
-                    </RoundAction>
-                  ) : null}
-                  {site ? <WebsiteAction site={site} /> : null}
-                </>
-              }
-            >
-              {uncollected || entry ? (
-                <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-                  <SymbolView
-                    accessible={false}
-                    name={entry ? "checkmark" : "qrcode.viewfinder"}
-                    size={14}
-                    tintColor={nameColor ?? colors.label}
-                  />
-                  {/* In the name's own colour: secondary grey and the green check sank on
-                          light washes (#935). */}
-                  <Text
-                    style={{
-                      ...type.subhead,
-                      color: nameColor ?? colors.label,
-                      flexShrink: 1,
-                    }}
-                  >
-                    {entry
-                      ? t("diaryCompanyCollectedOn", {
-                          date: formatEventTime(
-                            entry.createdAt,
-                            language,
-                            { day: "numeric", month: "long" },
-                            eventZone,
-                          ),
-                        })
-                      : t("diaryCompanyVisitBooth")}
-                  </Text>
-                </View>
-              ) : null}
-            </DetailHeading>
-
-            {profile ? null : state.status === "error" ? (
-              // Keep the header the list gave us; only the rest failed.
-              <RequestFeedback
-                error={state.error}
-                message={t("profileRestError")}
-                onRetry={() => load()}
+    <GlassBackdrop>
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <DetailBar fallback="/" title={name} />
+        <DetailPage
+          testID="company-profile"
+          title={name}
+          barEnd={entry ? 72 : 16}
+          backdrop={header ? <ImageBackdrop uri={heroLogo} dark={dark} /> : null}
+          hero={header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
+          barHero={<ImageHero uri={heroLogo} dark={dark} />}
+          barAccessory={(shown) =>
+            entry ? (
+              <BarStar
+                shown={shown}
+                starred={entry.starred}
+                busy={entryBusy}
+                label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                onPress={() => patchEntry({ starred: !entry.starred })}
               />
+            ) : null
+          }
+          onRefresh={load}
+        >
+          {collectionRead.error ? (
+            <RequestFeedback error={collectionRead.error} onRetry={collectionRead.retry} />
+          ) : null}
+          {state.status === "missing" ? (
+            <ScreenState icon="building.2" title={t("companyNotFound")} />
+          ) : !header ? (
+            state.status === "error" ? (
+              <RequestFeedback error={state.error} onRetry={() => load()} />
             ) : (
-              <DetailSkeleton testID="company-profile-skeleton" />
-            )}
-
-            {profile ? (
-              <RevealView>
-                {description ? <ExpandableText text={description} /> : null}
-
-                {profile.representatives.length > 0 ? (
-                  <PageSection title={t("companyRepresentatives")}>
-                    <ProfileRows
-                      items={profile.representatives.map((person) => ({
-                        key: String(person.userId),
-                        userId: person.userId,
-                        name: person.name,
-                        firstName: person.firstName,
-                        surname: person.surname,
-                        uri: person.avatarUrl,
-                        href: `/people/${person.userId}`,
-                      }))}
+              <DetailSkeleton testID="company-profile-skeleton" header />
+            )
+          ) : (
+            <>
+              <DetailHeading
+                title={header.name}
+                color={nameColor}
+                art={
+                  <Link.AppleZoomTarget>
+                    <Logo profile={header} dark={dark} muted={uncollected} size={DETAIL_ART} />
+                  </Link.AppleZoomTarget>
+                }
+                actions={
+                  <>
+                    {entry ? (
+                      <RoundAction
+                        label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                        selected={entry.starred}
+                        busy={entryBusy}
+                        onPress={() => patchEntry({ starred: !entry.starred })}
+                      >
+                        <FavouriteStar on={entry.starred} size={20} />
+                      </RoundAction>
+                    ) : null}
+                    {site ? <WebsiteAction site={site} /> : null}
+                  </>
+                }
+              >
+                {uncollected || entry ? (
+                  <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+                    <SymbolView
+                      accessible={false}
+                      name={entry ? "checkmark" : "qrcode.viewfinder"}
+                      size={14}
+                      tintColor={nameColor ?? colors.label}
                     />
-                  </PageSection>
-                ) : null}
-
-                {profile.challenges.length > 0 ? (
-                  <PageSection
-                    title={t(
-                      profile.challenges.length === 1 ? "companyChallenge" : "companyChallenges",
-                    )}
-                  >
-                    {profile.challenges.map((challenge) => (
-                      <ChallengeRow
-                        key={challenge.id}
-                        name={challenge.title}
-                        subtitle={challenge.summary}
-                        company={profile}
-                        onPress={() =>
-                          router.push({
-                            pathname: "/projects/challenge",
-                            params: { challengeId: String(challenge.id) },
+                    {/* In the name's own colour: secondary grey and the green check sank on
+                          light washes (#935). */}
+                    <Text
+                      style={{
+                        ...type.subhead,
+                        color: nameColor ?? colors.label,
+                        flexShrink: 1,
+                      }}
+                    >
+                      {entry
+                        ? t("diaryCompanyCollectedOn", {
+                            date: formatEventTime(
+                              entry.createdAt,
+                              language,
+                              { day: "numeric", month: "long" },
+                              eventZone,
+                            ),
                           })
-                        }
-                      />
-                    ))}
-                  </PageSection>
+                        : t("diaryCompanyVisitBooth")}
+                    </Text>
+                  </View>
                 ) : null}
+              </DetailHeading>
 
-                <ActivityLinkSection
-                  title={t(
-                    profile.activities.length === 1 ? "companyActivity" : "companyActivities",
-                  )}
-                  items={profile.activities.map((item) => ({
-                    id: item.id,
-                    title: resolveScheduleText(item, language).title,
-                    startsAt: item.startsAt,
-                    endsAt: item.endsAt,
-                    location: item.location,
-                    locationI18n: item.locationI18n,
-                  }))}
+              {profile ? null : state.status === "error" ? (
+                // Keep the header the list gave us; only the rest failed.
+                <RequestFeedback
+                  error={state.error}
+                  message={t("profileRestError")}
+                  onRetry={() => load()}
                 />
+              ) : (
+                <DetailSkeleton testID="company-profile-skeleton" />
+              )}
 
-                {entry ? (
-                  <QuietAction
-                    label={t("diaryCompanyRemove")}
-                    disabled={entryBusy}
-                    onPress={removeEntry}
+              {profile ? (
+                <RevealView>
+                  {description ? <ExpandableText text={description} /> : null}
+
+                  {profile.representatives.length > 0 ? (
+                    <PageSection title={t("companyRepresentatives")}>
+                      <ProfileRows
+                        items={profile.representatives.map((person) => ({
+                          key: String(person.userId),
+                          userId: person.userId,
+                          name: person.name,
+                          firstName: person.firstName,
+                          surname: person.surname,
+                          uri: person.avatarUrl,
+                          href: `/people/${person.userId}`,
+                        }))}
+                      />
+                    </PageSection>
+                  ) : null}
+
+                  {profile.challenges.length > 0 ? (
+                    <PageSection
+                      title={t(
+                        profile.challenges.length === 1 ? "companyChallenge" : "companyChallenges",
+                      )}
+                    >
+                      {profile.challenges.map((challenge) => (
+                        <ChallengeRow
+                          key={challenge.id}
+                          name={challenge.title}
+                          subtitle={challenge.summary}
+                          company={profile}
+                          onPress={() =>
+                            router.push({
+                              pathname: "/projects/challenge",
+                              params: { challengeId: String(challenge.id) },
+                            })
+                          }
+                        />
+                      ))}
+                    </PageSection>
+                  ) : null}
+
+                  <ActivityLinkSection
+                    title={t(
+                      profile.activities.length === 1 ? "companyActivity" : "companyActivities",
+                    )}
+                    items={profile.activities.map((item) => ({
+                      id: item.id,
+                      title: resolveScheduleText(item, language).title,
+                      startsAt: item.startsAt,
+                      endsAt: item.endsAt,
+                      location: item.location,
+                      locationI18n: item.locationI18n,
+                    }))}
                   />
-                ) : null}
-              </RevealView>
-            ) : null}
-          </>
-        )}
-      </DetailPage>
-    </View>
+
+                  {entry ? (
+                    <QuietAction
+                      label={t("diaryCompanyRemove")}
+                      disabled={entryBusy}
+                      onPress={removeEntry}
+                    />
+                  ) : null}
+                </RevealView>
+              ) : null}
+            </>
+          )}
+        </DetailPage>
+      </View>
+    </GlassBackdrop>
   );
 }

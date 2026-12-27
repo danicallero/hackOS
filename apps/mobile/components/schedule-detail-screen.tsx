@@ -24,9 +24,10 @@ import {
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
-import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
+import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ActivityStatus } from "@/components/activity-status";
 import { DetailBar, DetailHeading, DetailPage } from "@/components/detail-page";
+import { GlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { MarkdownText } from "@/components/markdown-text";
@@ -618,7 +619,7 @@ export function ScheduleDetailScreen({
   );
 
   const screenView = (
-    <>
+    <GlassBackdrop>
       {!embedded ? (
         <>
           <DetailBar fallback="/(tabs)/schedule" title={shownTitle} />
@@ -761,7 +762,7 @@ export function ScheduleDetailScreen({
         />
       ) : null}
       {translations.review}
-    </>
+    </GlassBackdrop>
   );
   if (!nativePane) return screenView;
   return (
@@ -835,7 +836,7 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
       <SectionTitle>{title}</SectionTitle>
       <View
         style={{
-          backgroundColor: washSurface ?? colors.surface,
+          backgroundColor: colors.washCard,
           borderCurve: "continuous",
           borderRadius: radius.container,
           paddingHorizontal: space.lg,
@@ -928,7 +929,7 @@ function StatTile({
   return (
     <View
       style={{
-        backgroundColor: washSurface ?? colors.surface,
+        backgroundColor: colors.washCard,
         borderCurve: "continuous",
         borderRadius: radius.container,
         flexBasis: "45%",

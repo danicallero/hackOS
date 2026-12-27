@@ -14,7 +14,10 @@ jest.mock("expo-router", () => ({
   useIsFocused: () => mockFocused,
 }));
 jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
-jest.mock("@/components/navigation", () => ({ useBackMenuTitle: () => {} }));
+jest.mock("@/components/navigation", () => ({
+  useBackMenuTitle: () => {},
+  useWashStackBack: () => {},
+}));
 
 function Ink({ testID }: { testID: string }) {
   return <Text testID={testID} style={{ color: useInk().label }} />;

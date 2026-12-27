@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AccessibilityInfo, Modal, Text, View } from "react-native";
+import { AccessibilityInfo, Text, View } from "react-native";
 import Animated, {
   Easing,
   type SharedValue,
@@ -15,6 +15,7 @@ import Animated, {
 import { Logo } from "@/components/company-logo";
 import { TapSurface } from "@/components/pressable-feedback";
 import { useColorScheme } from "@/components/useColorScheme";
+import { WindowModal } from "@/components/window-modal";
 import type { DiarySponsor } from "@/lib/diary";
 import { haptic } from "@/lib/haptics";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
@@ -57,7 +58,7 @@ export function CompanyCelebration({
     ) : null;
   }
   return (
-    <Modal
+    <WindowModal
       visible={target !== null}
       transparent
       animationType="none"
@@ -67,7 +68,7 @@ export function CompanyCelebration({
       {target ? (
         <CompanyScene key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
       ) : null}
-    </Modal>
+    </WindowModal>
   );
 }
 

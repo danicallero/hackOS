@@ -12,6 +12,7 @@ import {
 import { ScrollView, type ScrollViewProps, View, type ViewStyle } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { BAR_ROW_HEIGHT, useBarTitleTop } from "@/components/floating-title";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   DrawnHeaderActions,
@@ -297,99 +298,103 @@ export function TitledPage({
   const ownList = typeof children === "function" ? children(list) : undefined;
   const searching = !searchField && (searchOpen || (nativeBar && Boolean(search?.query)));
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1, paddingTop: band }}>
-      {searchField && fieldOpen ? (
-        <View style={[column.content, { paddingVertical: space.sm }]}>
-          <SearchField
-            autoFocus
-            onChange={searchField.onChange}
-            placeholder={searchField.placeholder}
-            value={searchField.query}
-          />
-        </View>
-      ) : null}
-      {/* UIKit's marker aborts the app when it has no scroll view below it (H4, H55). */}
-      <ScrollEdge
-        enabled={hasNativeScrollEdge() && !solidBar && ownList !== null}
-        active={inset > 0 || page.scrolled}
-      >
-        {ownList !== undefined ? (
-          // biome-ignore lint/complexity/noUselessFragments: a page whose list is not ready yet.
-          (ownList ?? <></>)
-        ) : (
-          <ScrollView
-            ref={(ownRef as RefObject<ScrollView | null> | undefined) ?? scrollView}
-            {...list.scroll}
-            {...scrollProps}
-            onContentSizeChange={end.onContentSizeChange}
-            onLayout={end.onLayout}
-            onScroll={(event) => {
-              list.scroll.onScroll(event);
-              end.onScroll(event);
-            }}
-            contentContainerStyle={{ ...list.contentStyle, gap }}
-            testID={testID}
-          >
-            {list.title}
-            {children as ReactNode}
-          </ScrollView>
-        )}
-      </ScrollEdge>
-      <PageBarTitle
-        page={page}
-        title={title}
-        searching={searching}
-        subtitle={subtitle}
-        backdrop={null}
-        besideBarItems={place.besideBarItems}
-        column={column}
-        back={Boolean(back)}
-        solid={band > 0}
-        // Beside a detail the route's own bar ends over the detail, not over this pane.
-        end={glass && pane === "drawn" ? 0 : barItemsRoom(inBar, nativeBar ? "native" : "drawn")}
-        padded
-      />
-      {nativePane ? null : glass ? (
-        <>
-          {back && typeof back !== "function" ? <EntryBackToolbar fallback={back} /> : null}
-          <HeaderActions
-            right={
-              toggleLabel
-                ? [...actions, { icon: toggleIcon, label: toggleLabel, onPress: toggleSearch }]
-                : actions
-            }
-          />
-        </>
-      ) : (
-        <BarRow column={column}>
-          {search && searchOpen ? (
-            <HeaderSearchRow
-              cancelLabel={t("cancel")}
-              onChange={search.onChange}
-              onClose={() => {
-                setSearchOpen(false);
-                search.onChange("");
-              }}
-              placeholder={search.placeholder}
-              value={search.query}
+    <GlassBackdrop>
+      <View style={{ backgroundColor: colors.background, flex: 1, paddingTop: band }}>
+        {searchField && fieldOpen ? (
+          <View style={[column.content, { paddingVertical: space.sm }]}>
+            <SearchField
+              autoFocus
+              onChange={searchField.onChange}
+              placeholder={searchField.placeholder}
+              value={searchField.query}
             />
-          ) : (
-            <>
-              {goBack ? <LegacyBackButton onPress={goBack} /> : <View />}
-              <DrawnHeaderActions
-                actions={[
-                  ...actions,
-                  search && {
-                    icon: "magnifyingglass",
-                    label: search.label,
-                    onPress: () => setSearchOpen(true),
-                  },
-                ]}
+          </View>
+        ) : null}
+        {/* UIKit's marker aborts the app when it has no scroll view below it (H4, H55). */}
+        <GlassBackdropContent>
+          <ScrollEdge
+            enabled={hasNativeScrollEdge() && !solidBar && ownList !== null}
+            active={inset > 0 || page.scrolled}
+          >
+            {ownList !== undefined ? (
+              // biome-ignore lint/complexity/noUselessFragments: a page whose list is not ready yet.
+              (ownList ?? <></>)
+            ) : (
+              <ScrollView
+                ref={(ownRef as RefObject<ScrollView | null> | undefined) ?? scrollView}
+                {...list.scroll}
+                {...scrollProps}
+                onContentSizeChange={end.onContentSizeChange}
+                onLayout={end.onLayout}
+                onScroll={(event) => {
+                  list.scroll.onScroll(event);
+                  end.onScroll(event);
+                }}
+                contentContainerStyle={{ ...list.contentStyle, gap }}
+                testID={testID}
+              >
+                {list.title}
+                {children as ReactNode}
+              </ScrollView>
+            )}
+          </ScrollEdge>
+        </GlassBackdropContent>
+        <PageBarTitle
+          page={page}
+          title={title}
+          searching={searching}
+          subtitle={subtitle}
+          backdrop={null}
+          besideBarItems={place.besideBarItems}
+          column={column}
+          back={Boolean(back)}
+          solid={band > 0}
+          // Beside a detail the route's own bar ends over the detail, not over this pane.
+          end={glass && pane === "drawn" ? 0 : barItemsRoom(inBar, nativeBar ? "native" : "drawn")}
+          padded
+        />
+        {nativePane ? null : glass ? (
+          <>
+            {back && typeof back !== "function" ? <EntryBackToolbar fallback={back} /> : null}
+            <HeaderActions
+              right={
+                toggleLabel
+                  ? [...actions, { icon: toggleIcon, label: toggleLabel, onPress: toggleSearch }]
+                  : actions
+              }
+            />
+          </>
+        ) : (
+          <BarRow column={column}>
+            {search && searchOpen ? (
+              <HeaderSearchRow
+                cancelLabel={t("cancel")}
+                onChange={search.onChange}
+                onClose={() => {
+                  setSearchOpen(false);
+                  search.onChange("");
+                }}
+                placeholder={search.placeholder}
+                value={search.query}
               />
-            </>
-          )}
-        </BarRow>
-      )}
-    </View>
+            ) : (
+              <>
+                {goBack ? <LegacyBackButton onPress={goBack} /> : <View />}
+                <DrawnHeaderActions
+                  actions={[
+                    ...actions,
+                    search && {
+                      icon: "magnifyingglass",
+                      label: search.label,
+                      onPress: () => setSearchOpen(true),
+                    },
+                  ]}
+                />
+              </>
+            )}
+          </BarRow>
+        )}
+      </View>
+    </GlassBackdrop>
   );
 }

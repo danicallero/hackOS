@@ -356,8 +356,8 @@ component API reference.
 `apps/mobile/lib/tabs.ts` computes `primaryTabs()`/`overflowTabs()` from
 effective capabilities plus the `/api/me` accreditation and queue-membership
 facts. Every platform uses the custom Expo Router shell in
-`components/router-tabs.tsx`, with iOS 26+ Liquid Glass surfaces and solid
-surfaces on earlier iOS and Android. Five total destinations are rendered
+`components/router-tabs.tsx`, with iOS 26+ Liquid Glass surfaces, a
+live blur on Android 12+ and solid surfaces on earlier versions. Five total destinations are rendered
 directly on compact layouts; tablet-width layouts can fit up to six before the
 separate `Others` circle is needed. The full route registry remains mounted so
 hidden destinations stay routable:

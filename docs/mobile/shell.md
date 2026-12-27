@@ -20,8 +20,8 @@ custom tab bar;
 see `docs/navigation.md` for the
 full model. Every platform uses `components/opaque-router-tabs.tsx` through
 the reusable `components/router-tabs.tsx` shell: iOS 26+ renders Liquid
-Glass surfaces, while earlier iOS and Android use the same geometry with
-solid surfaces. Five total destinations are shown directly on compact
+Glass surfaces, Android 12+ blurs the page behind the same geometry, and
+earlier versions of both use solid surfaces. Five total destinations are shown directly on compact
 layouts; tablet-width layouts can place up to six before using `Others`,
 whose bar surface and circle become 56pt instead of 64pt. With no scan
 capability, Schedule, Diary, and Account are direct; Queue
@@ -140,8 +140,8 @@ Do not re-implement these as plain `push()` calls or stack-style route launches:
 
 The custom tab
 bar is an absolute overlay, so the screen keeps its full-height content and
-the list can pass behind the translucent Liquid Glass surface (opaque on
-Android and earlier iOS). In light mode the hackOS adapter uses the native
+the list can pass behind the translucent Liquid Glass surface (a live
+blur on Android 12+, opaque on earlier versions). In light mode the hackOS adapter uses the native
 interactive `regular` material for the outer tab surface, preserving the
 visible liquid-glass rim used by the app's other floating controls; dark
 mode keeps the clearer material. On iOS 26+ the horizontal bar's direct group is a standalone system `UITabBar`

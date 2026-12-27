@@ -1,6 +1,5 @@
 import { Children, type ReactNode } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
-import { washSurface } from "@/components/activity-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -46,7 +45,7 @@ export function ActionTile({
 }: ActionTileProps) {
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const card = ink.scheme ? ink.card : (washSurface ?? ink.card);
+  const card = ink.scheme ? ink.card : colors.washCard;
   const plain = destructive ? ink.destructive : ink.label;
   const foreground = primary ? colors.primaryActionText : plain;
   return (

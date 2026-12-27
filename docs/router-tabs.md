@@ -6,7 +6,8 @@ available on every platform:
 
 - iOS 26+ uses the real `expo-glass-effect` Liquid Glass material.
 - Earlier iOS versions and Android use the same layout, hit targets, gesture
-  model, and overflow menu with an opaque, color-scheme-aware surface.
+  model, and overflow menu with an opaque, color-scheme-aware surface. On
+  Android 12+ the hackOS adapter blurs the page behind it instead.
 - Four direct tabs and a separate overflow circle are used when navigation is
   crowded. Five direct tabs fit on compact layouts when there is no overflow;
   tablet-width layouts fit six.
@@ -210,6 +211,7 @@ inactive/active rendering.
 | `hidden` | no | Removes the bar while a screen is a task of its own; hackOS hides it on the people finder (`…/people`). |
 | `maxDirectTabs` | no | Direct-cell budget when `overflow` exists. Defaults to 4. |
 | `maxTabsWithoutOverflow` | no | Direct-cell budget when `overflow` is absent. Defaults to 5. |
+| `contentComponent` | no | Wraps the routes but not the bar, for a surface that samples the page behind it (Android's live blur). |
 | `fallbackTheme` | no | Partial theme used only by the opaque fallback when the screen's scheme differs from the system scheme. |
 | `colorScheme` | no | Explicit Liquid Glass appearance; defaults to `auto`. |
 | `surfaceComponent` | no | Custom material renderer. The built-in Expo Glass renderer is used when omitted. |
@@ -492,7 +494,7 @@ the usual cause of lists ending too high.
 | --- | --- | --- | --- |
 | iOS 26+ | Native Liquid Glass: a clear outer surface plus a regular frosted interactive selection pill | Expo Router triggers + native `MenuView` overflow | Keep content edge-to-edge and use the inset hook for reachable endings. |
 | iOS <26 | Opaque color-scheme-aware surface with matching geometry | Same | Supply `fallbackTheme` for screens with an explicit dark surface. |
-| Android | Opaque color-scheme-aware surface with matching geometry | Same trigger contract; hackOS's `OpaqueRouterTabs` adapter renders a hand-rolled card menu here instead of `MenuView`'s Compose `DropdownMenu` fallback, to match the iOS card look (see `navigation.md`) | Ensure the app has Gesture Handler/Reanimated configured; use the inset hook for navigation-bar clearance. |
+| Android | Opaque color-scheme-aware surface with matching geometry; hackOS adds a live blur on Android 12+ | Same trigger contract; hackOS's `OpaqueRouterTabs` adapter renders a hand-rolled card menu here instead of `MenuView`'s Compose `DropdownMenu` fallback, to match the iOS card look (see `navigation.md`) | Ensure the app has Gesture Handler/Reanimated configured; use the inset hook for navigation-bar clearance. |
 | iPad / regular tablet width | Up to six direct cells; thinner horizontal bar in both orientations | Same | Treat window size and orientation as layout policy, preserving the selected route across rotation. |
 
 `expo-glass-effect` is the material seam. The reusable shell checks the same

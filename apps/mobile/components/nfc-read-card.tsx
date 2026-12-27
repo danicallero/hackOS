@@ -1,7 +1,8 @@
-import { Modal, Platform, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
 import { ActionButton } from "@/components/native-ui";
 import { SymbolView } from "@/components/symbol";
+import { WindowModal } from "@/components/window-modal";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, space, type } from "@/theme";
 
@@ -19,7 +20,7 @@ export function NfcReadCard({
 }) {
   const { t } = useLocale();
   return (
-    <Modal
+    <WindowModal
       transparent
       animationType="fade"
       visible={visible && Platform.OS === "android"}
@@ -65,6 +66,6 @@ export function NfcReadCard({
           </InkContext.Provider>
         </View>
       </View>
-    </Modal>
+    </WindowModal>
   );
 }

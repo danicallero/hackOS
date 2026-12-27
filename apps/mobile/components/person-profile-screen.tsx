@@ -10,6 +10,7 @@ import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
@@ -574,82 +575,86 @@ function PersonProfile({
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
-      {preview ? null : <PhotoPullDismissal hasPhoto={Boolean(shown?.photoUrl)} />}
-      {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
-      {cv.viewer}
-      <DiaryNoteEditor
-        visible={!preview && editingNote && entry !== null}
-        initialNote={entry?.note ?? null}
-        photoUrl={shown?.photoUrl}
-        onClose={() => setEditingNote(false)}
-        onSave={(note) => patch({ note }, "note")}
-      />
-      {shown ? (
-        <SideBleed reach="window">
-          <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
-        </SideBleed>
-      ) : null}
-      {shown ? (
-        <ProfilePage
-          controller={page}
-          testID="person-profile"
-          image={shown.photoUrl}
-          name={shown.displayName}
-          status={shown.headline}
-          userId={shown.userId}
-          nameColor={nameColor}
-          titleRoom={titleRoom}
-          barBackdrop={
-            <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
-          }
-          nativeBar={!floatingBack && !preview}
-        >
+    <GlassBackdrop>
+      <View style={{ flex: 1 }}>
+        {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
+        {preview ? null : <PhotoPullDismissal hasPhoto={Boolean(shown?.photoUrl)} />}
+        {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
+        {cv.viewer}
+        <DiaryNoteEditor
+          visible={!preview && editingNote && entry !== null}
+          initialNote={entry?.note ?? null}
+          photoUrl={shown?.photoUrl}
+          onClose={() => setEditingNote(false)}
+          onSave={(note) => patch({ note }, "note")}
+        />
+        <GlassBackdropContent>
+          {shown ? (
+            <SideBleed reach="window">
+              <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
+            </SideBleed>
+          ) : null}
+          {shown ? (
+            <ProfilePage
+              controller={page}
+              testID="person-profile"
+              image={shown.photoUrl}
+              name={shown.displayName}
+              status={shown.headline}
+              userId={shown.userId}
+              nameColor={nameColor}
+              titleRoom={titleRoom}
+              barBackdrop={
+                <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
+              }
+              nativeBar={!floatingBack && !preview}
+            >
+              <View
+                style={{
+                  paddingBottom: Math.max(40, tabBarBottomInset + 24),
+                  paddingLeft: side.left,
+                  paddingRight: side.right,
+                }}
+              >
+                <InkContext.Provider value={ink}>
+                  <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+                </InkContext.Provider>
+              </View>
+            </ProfilePage>
+          ) : (
+            <ScrollView
+              testID="person-profile"
+              contentInsetAdjustmentBehavior="never"
+              contentContainerStyle={{
+                paddingBottom: Math.max(40, tabBarBottomInset + 24),
+                paddingLeft: side.left,
+                paddingRight: side.right,
+                paddingTop: insets.top + 64,
+              }}
+            >
+              {content}
+            </ScrollView>
+          )}
+        </GlassBackdropContent>
+        {roleName ? (
+          // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
+          // take touches, so the floating back circle under it stopped responding.
           <View
+            pointerEvents="none"
             style={{
-              paddingBottom: Math.max(40, tabBarBottomInset + 24),
-              paddingLeft: side.left,
-              paddingRight: side.right,
+              alignItems: "center",
+              height: 44,
+              justifyContent: "center",
+              position: "absolute",
+              right: 16 + side.right,
+              top: barTop,
+              zIndex: zIndex.bandContent,
             }}
           >
-            <InkContext.Provider value={ink}>
-              <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
-            </InkContext.Provider>
+            <RolePill icon={iconForRole(roleName)} label={roleName} />
           </View>
-        </ProfilePage>
-      ) : (
-        <ScrollView
-          testID="person-profile"
-          contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={{
-            paddingBottom: Math.max(40, tabBarBottomInset + 24),
-            paddingLeft: side.left,
-            paddingRight: side.right,
-            paddingTop: insets.top + 64,
-          }}
-        >
-          {content}
-        </ScrollView>
-      )}
-      {roleName ? (
-        // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
-        // take touches, so the floating back circle under it stopped responding.
-        <View
-          pointerEvents="none"
-          style={{
-            alignItems: "center",
-            height: 44,
-            justifyContent: "center",
-            position: "absolute",
-            right: 16 + side.right,
-            top: barTop,
-            zIndex: zIndex.bandContent,
-          }}
-        >
-          <RolePill icon={iconForRole(roleName)} label={roleName} />
-        </View>
-      ) : null}
-    </View>
+        ) : null}
+      </View>
+    </GlassBackdrop>
   );
 }

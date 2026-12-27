@@ -68,12 +68,19 @@ describe.each([
     expect(lowest.mark).toBeGreaterThanOrEqual(3);
   });
 
-  it("reads on the cards of that page", () => {
-    const card = rgb(String(palette.surface));
-    for (const token of ["washSecondaryLabel", "washPlaceholder"] as const) {
-      expect(ratio(painted(palette[token], card), card)).toBeGreaterThanOrEqual(4.5);
+  it.each(ACTIVITY_KINDS)("reads on the cards of the %s wash, which let it through", (type) => {
+    const lowest = { washSecondaryLabel: 21, washPlaceholder: 21, washTertiaryLabel: 21 };
+    for (const page of grounds(type, dark)) {
+      for (const surface of [palette.washCard, palette.glassCard]) {
+        const card = painted(surface, page);
+        for (const token of Object.keys(lowest) as (keyof typeof lowest)[]) {
+          lowest[token] = Math.min(lowest[token], ratio(painted(palette[token], card), card));
+        }
+      }
     }
-    expect(ratio(painted(palette.washTertiaryLabel, card), card)).toBeGreaterThanOrEqual(3);
+    expect(lowest.washSecondaryLabel).toBeGreaterThanOrEqual(4.5);
+    expect(lowest.washPlaceholder).toBeGreaterThanOrEqual(4.5);
+    expect(lowest.washTertiaryLabel).toBeGreaterThanOrEqual(3);
   });
 
   it("is weaker than the label, so the two still differ", () => {

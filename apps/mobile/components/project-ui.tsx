@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo } from "react";
 import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
+import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
@@ -172,7 +172,7 @@ export function WashInk({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the colours resolve per scheme, so the ink is rebuilt when it changes.
   const ink = useMemo<Ink>(() => {
-    const card = washSurface ?? colors.surface;
+    const card = colors.washCard;
     return { ...washInk(), secondaryLabel: colors.label, card, row: card };
   }, [scheme]);
   return <InkContext.Provider value={ink}>{children}</InkContext.Provider>;
