@@ -356,7 +356,7 @@ export function PeopleDirectoryScreen({
             keyExtractor={(row) => ("header" in row ? `role:${row.header}` : String(row.userId))}
             ItemSeparatorComponent={({ leadingItem, trailingItem }) =>
               isHeaderRow(leadingItem) || isHeaderRow(trailingItem) ? null : (
-                <Separator inset={gutter + PERSON_PHOTO + space.md} />
+                <Separator inset={gutter + PERSON_PHOTO + space.md} trailingInset={gutter} />
               )
             }
             initialNumToRender={12}
