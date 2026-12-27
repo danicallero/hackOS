@@ -49,8 +49,6 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/me/notifications/:id/unread",
     "DELETE /api/me/notifications/:id",
     "PUT /api/me/local-reminders",
-    "PUT /api/me/notification-preferences",
-    "POST /api/me/notification-preferences/onboarding",
     "POST /api/me/push-tokens",
     "POST /api/me/push-tokens/unregister",
     "POST /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
