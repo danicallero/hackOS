@@ -534,8 +534,8 @@ export const WORKSPACES: Workspace[] = [
         href: "/queue",
         icon: ListNumbersIcon,
         subItems: [
-          sub("allRoomsOverview", "/queue?tab=rooms", ListNumbersIcon),
-          sub("judgingQueues", "/queue?tab=queues", ListNumbersIcon),
+          sub("rooms", "/queue?tab=rooms", ListNumbersIcon),
+          sub("queueTeamQueues", "/queue?tab=queues", ListNumbersIcon),
           sub("roomConfigurationTitle", "/queue?tab=configuration", ListNumbersIcon, {
             capability: CAPABILITIES.QUEUE_ADMIN,
           }),

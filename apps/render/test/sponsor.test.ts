@@ -219,6 +219,15 @@ describe("sponsor template", () => {
     expect(compose({ ...fields, package: "Admin" }).html).toContain("#tab { fill: #141244; }");
   });
 
+  it.each(FORMATS)("keeps the logo off a tab without a package in %s", (_, format) => {
+    const { folder } = sponsorLayout(format, { headline: "Welcome!", sponsor: "Nimbora" });
+    const { html } = compose({ headline: "Welcome!", sponsor: "Nimbora" }, format);
+    const slope = Number(/<path id="tab" class="plain" d="[^"]*L([\d.]+) /.exec(html)?.[1]);
+    const [above, beside] = folder.logoAreas;
+    expect(above.top + above.height).toBeLessThanOrEqual(folder.cover.open - 80);
+    if (beside.width > 0) expect(beside.left).toBeGreaterThanOrEqual(slope);
+  });
+
   it("gives a package it does not know the red tab, and no tag without one", () => {
     const { html } = compose({ ...fields, package: "amigo" });
     expect(html).toContain("<i>&lt;</i>amigo<i>&gt;</i>");

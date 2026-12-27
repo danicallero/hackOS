@@ -15,6 +15,7 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PageRow, RowList } from "@/components/common/page-section";
 import { RecordLayout } from "@/components/common/record-layout";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TranslateButton } from "@/components/common/translation-review";
@@ -109,7 +110,6 @@ function asQuestions(value: Question[] | null): Question[] {
 export function EditCard({
   challenge,
   canAdmin,
-  canEditTiming,
   canOpenQueue,
   showJudgingRecord,
   onSaved,
@@ -124,7 +124,6 @@ export function EditCard({
     menuItems: React.ReactNode;
   }) => React.ReactNode;
   canAdmin: boolean;
-  canEditTiming: boolean;
   canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
@@ -146,6 +145,7 @@ export function EditCard({
   const ownsData = tab === "winners" || tab === "queue" || tab === "reviews";
   const drafts = useChallengeDrafts(challenge);
   const { description, criteria, prizes, questions, observations } = drafts;
+  const offerTranslations = useOfferTranslations();
   const [saving, setSaving] = useState(false);
   const { saveError, failSave, clearSaveError } = useSaveError(
     JSON.stringify(Object.values(drafts).map((draft) => draft.value)),
@@ -163,7 +163,7 @@ export function EditCard({
     clearSaveError();
     setSaving(true);
     try {
-      await api.patch<Challenge>(`/api/challenges/${challenge.id}`, {
+      const saved = await api.patch<Challenge>(`/api/challenges/${challenge.id}`, {
         ...(description.dirty &&
           (hasI18nText(description.value)
             ? { descriptionI18n: trimmedI18n(description.value) }
@@ -180,6 +180,17 @@ export function EditCard({
       await onSaved();
       discard();
       toast.success(t("challengeUpdated"), { compactTitle: t("toastSaveChallenge") });
+      offerTranslations({
+        type: "challenge",
+        id: challenge.id,
+        // Only what was saved: judging freezes the panel, and one frozen text blocks the approval.
+        content: {
+          ...(description.dirty && { description: saved.description_i18n }),
+          ...(criteria.dirty && { criteria: saved.criteria_i18n }),
+          ...(questions.dirty && { judging: saved.judging_panel_criteria }),
+        },
+        onApproved: () => void onSaved(),
+      });
     } catch (err) {
       failSave(errorText(err, t, t("checkBuilderFields")));
     } finally {
@@ -278,7 +289,6 @@ export function EditCard({
           <ChallengeProperties
             challenge={challenge}
             canAdmin={canAdmin}
-            canEditTiming={canEditTiming}
             canOpenQueue={canOpenQueue}
             onSaved={onSaved}
           />

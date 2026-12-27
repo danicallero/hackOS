@@ -108,6 +108,12 @@ export function formatEventDate(
   return formatInZone(value, timeZone, LOCALE_CODES[language], DATE_PRESETS[preset]);
 }
 
+/** The two halves of "on Sunday 9 at 10:00", in the event's time. */
+export const eventMoment = (language: Language) => ({
+  clock: (instant: string) => formatEventDate(instant, language, "clock"),
+  day: (instant: string) => formatEventDate(instant, language, "weekdayDay"),
+});
+
 /** "" for a non-positive or invalid span. */
 export function formatHoursMinutes(totalMinutes: number): string {
   if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) return "";

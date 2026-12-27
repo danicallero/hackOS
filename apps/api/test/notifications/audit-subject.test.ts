@@ -23,36 +23,46 @@ it("names the person an entry is about, whatever entity it is stored under (H53)
     [person, staff],
   );
   if (!request) throw new Error("data-subject request not created");
-  await audit(pool, { actorId: staff, entityType: "user", entityId: person, action: "a" });
+  await audit(pool, {
+    actorId: staff,
+    entityType: "user",
+    entityId: person,
+    action: "profile_update",
+  });
   await audit(pool, {
     actorId: staff,
     entityType: "role",
     entityId: 1,
-    action: "b",
+    action: "assign_user",
     after: { userId: person },
   });
   await auditMany(pool, [
-    { actorId: staff, entityType: "data_subject_request", entityId: request.id, action: "c" },
-    { actorId: staff, entityType: "onboarding_step_state", entityId: `${person}:x`, action: "d" },
-    { actorId: staff, entityType: "challenge", entityId: person, action: "e" },
+    {
+      actorId: staff,
+      entityType: "data_subject_request",
+      entityId: request.id,
+      action: "requested",
+    },
+    { actorId: staff, entityType: "badge", entityId: person, action: "remove" },
+    { actorId: staff, entityType: "challenge", entityId: person, action: "updated" },
   ]);
   await audit(pool, {
     actorId: null,
     entityType: "user",
     entityId: person,
-    action: "f",
+    action: "staff_notes_updated",
     ip: null,
     userAgent: null,
   });
   expect(await subjects()).toEqual([
-    { action: "a", subject_user_id: person },
-    { action: "b", subject_user_id: person },
-    { action: "c", subject_user_id: person },
-    { action: "d", subject_user_id: person },
+    { action: "profile_update", subject_user_id: person },
+    { action: "assign_user", subject_user_id: person },
+    { action: "requested", subject_user_id: person },
+    { action: "remove", subject_user_id: person },
     // A catalog entity whose id happens to equal a user id is about nobody.
-    { action: "e", subject_user_id: null },
+    { action: "updated", subject_user_id: null },
     // Identity-free events name no person (H54).
-    { action: "f", subject_user_id: null },
+    { action: "staff_notes_updated", subject_user_id: null },
   ]);
 });
 
@@ -69,7 +79,12 @@ it("filters the trail by the person it is about, apart from what they did (H53)"
     after: { userId: person },
   });
   await audit(pool, { actorId: person, entityType: "challenge", entityId: 1, action: "updated" });
-  await audit(pool, { actorId: reader, entityType: "user", entityId: other, action: "x" });
+  await audit(pool, {
+    actorId: reader,
+    entityType: "user",
+    entityId: other,
+    action: "profile_update",
+  });
 
   const about = await app.inject({
     method: "GET",
@@ -101,17 +116,22 @@ it("reads a person's whole trail: about them, by them and initiated by them (H53
   const app = await getApp();
   const reader = await createUserWithCapabilities([CAPABILITIES.AUDIT_READ]);
   const person = await createUser();
-  await audit(pool, { actorId: reader, entityType: "user", entityId: person, action: "about" });
-  await audit(pool, { actorId: person, entityType: "challenge", entityId: 1, action: "by" });
+  await audit(pool, {
+    actorId: reader,
+    entityType: "user",
+    entityId: person,
+    action: "profile_update",
+  });
+  await audit(pool, { actorId: person, entityType: "challenge", entityId: 1, action: "updated" });
   await audit(pool, {
     actorId: null,
     actorKind: "system",
     initiatedBy: person,
     entityType: "challenge",
     entityId: 2,
-    action: "initiated",
+    action: "published",
   });
-  await audit(pool, { actorId: reader, entityType: "challenge", entityId: 3, action: "unrelated" });
+  await audit(pool, { actorId: reader, entityType: "challenge", entityId: 3, action: "deleted" });
 
   const trail = await app.inject({
     method: "GET",
@@ -120,8 +140,8 @@ it("reads a person's whole trail: about them, by them and initiated by them (H53
   });
   expect(trail.statusCode).toBe(200);
   expect(trail.json().items.map((row: { action: string }) => row.action)).toEqual([
-    "initiated",
-    "by",
-    "about",
+    "published",
+    "updated",
+    "profile_update",
   ]);
 });

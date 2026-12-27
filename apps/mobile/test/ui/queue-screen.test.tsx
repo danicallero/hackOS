@@ -114,6 +114,18 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getByText("Position")).toBeTruthy();
   });
 
+  it("says once when the places will be shown, with the challenges but no number or room", async () => {
+    const hidden = { hidden: { startsAt: "2027-01-10T09:00:00.000Z" } };
+    const nothing = { position: null, etaMinutes: null, rooms: [], ...hidden };
+    mockData = [entry(1, "waiting", nothing), entry(2, "waiting", nothing)];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(screen.getAllByText(/^You'll see your turn on Sunday 10 at \d/)).toHaveLength(1);
+    expect(screen.getByText("Challenge 1")).toBeTruthy();
+    expect(screen.getByText("Challenge 2")).toBeTruthy();
+    expect(screen.queryByTestId("queue-position")).toBeNull();
+    expect(screen.queryByText(/~|2\.4/)).toBeNull();
+  });
+
   it("shows one card per project and challenge, the door first and judged teams last", async () => {
     mockData = [
       entry(1, "waiting"),
@@ -364,7 +376,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
     for (const n of ["1", "2", "3"])
       expect(screen.getAllByText(n).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/Estimated time until you go to the door/)).toBeTruthy();
+    expect(screen.getByText(/About how long until you go to the door/)).toBeTruthy();
     expect(screen.getByText(/any of these rooms/)).toBeTruthy();
   });
 
@@ -377,7 +389,7 @@ describe("queue tutorial (H38)", () => {
 
     await next(user);
     await next(user);
-    expect(screen.getByText(/You’ll soon need to wait outside a room/)).toBeTruthy();
+    expect(screen.getByText(/We’ll call you soon/)).toBeTruthy();
     expect(screen.getAllByText("Coming up soon")).toHaveLength(2);
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
 
@@ -385,13 +397,12 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getByText("Wait outside the room")).toBeTruthy();
     expect(screen.getByText("Go to the door")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
-    expect(screen.getByText(/5 to 10 minutes/)).toBeTruthy();
-    expect(screen.getByText(/keep your voice down: another team may be presenting/)).toBeTruthy();
-    expect(screen.getByText(/You won’t be called to another challenge/)).toBeTruthy();
+    expect(screen.getByText(/Keep your voice down, another team may be presenting/)).toBeTruthy();
+    expect(screen.getByText(/you won’t be called to another challenge/)).toBeTruthy();
 
     await next(user);
     expect(screen.getByText("Enter now")).toBeTruthy();
-    expect(screen.getByText(/or someone from the room calls you/)).toBeTruthy();
+    expect(screen.getByText(/or someone inside calls you/)).toBeTruthy();
     expect(screen.getByText("Room 2.4")).toBeTruthy();
 
     await user.press(screen.getByRole("button", { name: "Done" }));

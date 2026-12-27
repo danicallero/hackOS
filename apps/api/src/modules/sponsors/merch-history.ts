@@ -51,7 +51,12 @@ async function restoreMerchVersion(
     const snapshot = version.rows[0]?.snapshot;
     if (!snapshot) throw new NotFoundError("Version not found", { versionId });
     const values = [id, enterpriseId, snapshot.location, snapshot.item, snapshot.observations];
-    const entry = { actorId, entityType: "sponsor_merch", entityId: id, action: "restored" };
+    const entry = {
+      actorId,
+      entityType: "sponsor_merch",
+      entityId: id,
+      action: "restored",
+    } as const;
 
     let before = await lockRow(client, id, enterpriseId);
     if (!before) {

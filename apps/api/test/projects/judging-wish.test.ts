@@ -91,7 +91,6 @@ describe("the hours a team can choose", () => {
       opensAt: null,
       several: false,
       times: hours("08:00", "08:40", "09:20", "10:00"),
-      allBefore: null,
     });
     await pool.query(
       `UPDATE challenges SET target_seconds_per_team = 1080, preparation_seconds = 120 WHERE id = $1`,
@@ -135,7 +134,7 @@ describe("the hours a team can choose", () => {
 
   it("are not offered with less than an hour of teams, and come back when more enter", async () => {
     const challengeId = await challengeWith(5);
-    expect(await wishView()).toMatchObject({ canEdit: true, times: null, allBefore: at("08:50") });
+    expect(await wishView()).toMatchObject({ canEdit: true, times: null });
     const { rows } = await pool.query(
       `INSERT INTO repos (name, submission_status) VALUES ('Sexto', 'submitted') RETURNING id`,
     );
@@ -144,12 +143,12 @@ describe("the hours a team can choose", () => {
   });
 
   it("need a start time and a challenge", async () => {
-    expect(await wishView()).toMatchObject({ canEdit: true, times: null, allBefore: null });
+    expect(await wishView()).toMatchObject({ canEdit: true, times: null });
     await challengeWith(12);
     await pool.query(
       `UPDATE queue_settings SET schedule_start_at = NULL, schedule_end_at = NULL WHERE id = 1`,
     );
-    expect(await wishView()).toMatchObject({ canEdit: true, times: null, allBefore: null });
+    expect(await wishView()).toMatchObject({ canEdit: true, times: null });
   });
 
   it("count the drafts only while they can still be submitted", async () => {
@@ -158,7 +157,7 @@ describe("the hours a team can choose", () => {
     await pool.query(
       `UPDATE editions SET hacking_ends_at = now() - interval '1 minute' WHERE is_current`,
     );
-    expect(await wishView()).toMatchObject({ times: null, allBefore: at("08:10") });
+    expect(await wishView()).toMatchObject({ times: null });
   });
 
   it("are those of the first presentation in several challenges, and keep the wish", async () => {
@@ -303,7 +302,7 @@ describe("the judging time a team asks for", () => {
     // With its places, the team has real times; only which presentation it asked for is left.
     await challengeWith(12);
     await enter(await createChallenge("Otro"), [repoId]);
-    expect(await wishView()).toMatchObject({ several: true, times: null, allBefore: null });
+    expect(await wishView()).toMatchObject({ several: true, times: null });
     const editor = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
     const byStaff = await app.inject({
       method: "PATCH",

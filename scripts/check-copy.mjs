@@ -9,7 +9,7 @@ import ts from "typescript";
  */
 
 const LANGS = ["en", "es", "gl"];
-const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions"];
+const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions", "audit"];
 const LOCALES_DIR = "packages/shared/locales";
 
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
