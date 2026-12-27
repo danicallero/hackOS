@@ -12,6 +12,7 @@ import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
+import { toast } from "@/lib/toast";
 import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignPiecePage from "./[pieceId]/page";
@@ -45,7 +46,7 @@ vi.mock("@/lib/use-event-source", () => ({
     return { connected: true, hasConnected: true };
   },
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const at = "2026-12-01T10:00:00.000Z";
@@ -289,6 +290,16 @@ describe("writing a piece (#1420)", () => {
     ]);
   });
 
+  it("takes a number in one line, without counting its characters", async () => {
+    stored.piece = piece({ en: text({ number: "3", after: "days" }) }, { templateId: "countdown" });
+    await open(<CampaignPiecePage />);
+    const number = input("campaignField_number");
+    expect(number.tagName).toBe("INPUT");
+    expect(number.getAttribute("inputmode")).toBe("numeric");
+    hides("campaignPieceTextLength 1 500");
+    shows("campaignPieceTextLength 4 16");
+  });
+
   it("adds a language from another one, with what is still missing beside the field", async () => {
     await open(<CampaignPiecePage />);
     await choose("tab", /GL/);
@@ -303,6 +314,29 @@ describe("writing a piece (#1420)", () => {
       en: text({ headline: "Hello", sponsor: "Example Labs" }),
       gl: text({ headline: "Ola", sponsor: "Example Labs" }),
     });
+  });
+
+  it("removes a language with an Undo that lasts while it cannot overwrite anything", async () => {
+    stored.piece = piece({ en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) });
+    vi.mocked(toast.success).mockReturnValue("removed");
+    await open(<CampaignPiecePage />);
+    await choose("tab", /GL/);
+    await write("campaignField_headline", "Boas");
+    await press("campaignPieceRemoveLanguage GL");
+    shows("campaignPieceNoLanguage GL");
+    expect(document.activeElement).toBe(button("campaignPieceCopyLanguage EN"));
+
+    const [message, options] = vi.mocked(toast.success).mock.calls[0];
+    expect(message).toBe("campaignPieceLanguageRemoved GL");
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    await act(async () => options?.undo?.());
+    expect(input("campaignField_headline").value).toBe("Boas");
+
+    await press("campaignPieceRemoveLanguage GL");
+    vi.mocked(toast.dismiss).mockClear();
+    await press("campaignPieceBlankLanguage");
+    expect(toast.dismiss).toHaveBeenCalledWith("removed");
+    expect(document.activeElement).toBe(input("campaignField_headline"));
   });
 
   it("keeps as unsaved what is typed while a save is on its way", async () => {
@@ -494,6 +528,64 @@ describe("images of a piece (#1420)", () => {
   });
 });
 
+describe("an upload that ends late (#1420)", () => {
+  let finish = (_asset: CampaignAsset) => {};
+  let signal: AbortSignal | undefined;
+
+  async function uploading(language: string) {
+    vi.mocked(apiUpload).mockImplementation(((
+      _path: string,
+      _body: FormData,
+      options: { signal: AbortSignal },
+    ) => {
+      signal = options.signal;
+      return new Promise((resolve) => (finish = resolve as typeof finish));
+    }) as typeof apiUpload);
+    stored.assets = listOf(image(21));
+    const written = { en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) };
+    stored.piece = piece(written, { number: 2 });
+    stored.versions = { 1: piece(written).version, 2: stored.piece.version };
+    await open(<CampaignPiecePage />);
+    await choose("tab", new RegExp(language));
+    await press("campaignChooseImage");
+    const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () =>
+      person.user.upload(picker, new File(["x"], "a.png", { type: "image/png" })),
+    );
+  }
+  const content = async () => {
+    await act(async () => finish(image(30)));
+    expect(signal?.aborted).toBe(true);
+    post.mockResolvedValue(piece());
+    await save();
+    return lastPost()[1].content;
+  };
+
+  it("does not replace the image chosen meanwhile", async () => {
+    await uploading("EN");
+    await press("logo-21.png");
+    expect(await content()).toMatchObject({ en: { images: { logo: 21 } } });
+  });
+
+  it("does not bring back the language removed meanwhile", async () => {
+    await uploading("GL");
+    await press("campaignPieceRemoveLanguage GL");
+    expect(await content()).toEqual({ en: text({ headline: "Hello" }) });
+  });
+
+  it("does not change the version the piece started from meanwhile", async () => {
+    await uploading("EN");
+    await press("versionHistory");
+    await press(/^campaignPieceVersion 1/);
+    await press("campaignPieceStartFromVersion");
+    await write("campaignField_headline", "Mine");
+    expect(await content()).toEqual({
+      en: text({ headline: "Mine" }),
+      gl: text({ headline: "Ola" }),
+    });
+  });
+});
+
 describe("files of a piece (#1420)", () => {
   const generate = async () => {
     await press("campaignGenerateFiles");
@@ -585,6 +677,33 @@ describe("files of a piece (#1420)", () => {
     expect(getAllByRole(dom.container, "alert")).toHaveLength(1);
   });
 
+  it("takes to the problem that refuses to generate one again, until one is accepted", async () => {
+    stored.renders = listOf(file({ status: "failed", error: "campaign_render_timeout" }));
+    const problem = { language: "en", part: "field", name: "sponsor", reason: "missing" };
+    post.mockRejectedValueOnce(refusal("campaign_render_invalid", { problems: [problem] }, 400));
+    await open(<CampaignPiecePage />);
+    await press(/^campaignGenerateAgain/);
+    expect(document.activeElement).toBe(input("campaignField_sponsor"));
+    expect(getAllByRole(dom.container, "alert")).toHaveLength(1);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    post.mockResolvedValue(listOf(file()));
+    await press(/^campaignGenerateAgain/);
+    expect(queryByRole(dom.container, "alert")).toBeNull();
+  });
+
+  it("says why it cannot generate one again, until it can", async () => {
+    stored.renders = listOf(file({ status: "failed", error: "campaign_render_timeout" }));
+    vi.mocked(toast.error).mockReturnValue("failed");
+    post.mockRejectedValueOnce(refusal("campaign_render_limit"));
+    await open(<CampaignPiecePage />);
+    await press(/^campaignGenerateAgain/);
+    expect(vi.mocked(toast.error).mock.calls[0][0]).toBe("apiError_campaign_render_limit");
+    post.mockResolvedValue(listOf(file()));
+    await press(/^campaignGenerateAgain/);
+    expect(toast.dismiss).toHaveBeenCalledWith("failed");
+  });
+
   it("explains calmly that this server cannot generate files", async () => {
     post.mockRejectedValue(refusal("campaign_render_not_configured", {}, 503));
     await open(<CampaignPiecePage />);
@@ -592,6 +711,19 @@ describe("files of a piece (#1420)", () => {
     shows("campaignRenderNotConfigured");
     expect(queryByRole(document.body, "alert")).toBeNull();
     noButton("campaignGenerateFiles");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      stored.renders = listOf(file());
+      await act(async () => {
+        view.live.notify();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    hides("campaignRenderNotConfigured");
+    expect(button("campaignGenerateFiles")).toBeTruthy();
   });
 
   it("keeps the panel and the choice when there are too many in the queue", async () => {

@@ -14,6 +14,7 @@ import { fieldName, imageName, problemText } from "@/lib/campaign-template-copy"
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { MissingLanguage } from "../../missing-language";
+import { useKeptFocus, useRemoveLanguage } from "../../use-language-removal";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
 import { PieceTextField } from "./piece-text-field";
@@ -35,6 +36,7 @@ export function PieceForm({
 }: LanguageProps & { language: Language; onLanguageChange: (language: Language) => void }) {
   const { t } = useLocale();
   const { content, base, problems } = props.draft;
+  const removeLanguage = useRemoveLanguage(props.draft, content);
   return (
     <Tabs value={language} onValueChange={(next) => onLanguageChange(next as Language)}>
       <UnderlineNav
@@ -54,13 +56,32 @@ export function PieceForm({
         })}
       />
       <TabsContent value={language} className="pt-4">
-        <LanguagePanel key={language} {...props} language={language} />
+        <LanguagePanel
+          key={language}
+          {...props}
+          language={language}
+          onRemove={() => removeLanguage(language)}
+        />
       </TabsContent>
     </Tabs>
   );
 }
 
-function LanguagePanel({ language, ...props }: LanguageProps & { language: Language }) {
+interface LanguagePanelProps extends LanguageProps {
+  language: Language;
+  onRemove: () => void;
+}
+
+function LanguagePanel(props: LanguagePanelProps) {
+  const panel = useKeptFocus(props.draft.content[props.language] !== undefined);
+  return (
+    <div ref={panel}>
+      <LanguageContent {...props} />
+    </div>
+  );
+}
+
+function LanguageContent({ language, onRemove, ...props }: LanguagePanelProps) {
   const { t } = useLocale();
   const { campaignId, templateId, draft, showsForm, readOnly } = props;
   const variant = draft.content[language];
@@ -91,7 +112,7 @@ function LanguagePanel({ language, ...props }: LanguageProps & { language: Langu
     <div className="space-y-(--page-section-gap)">
       <VariantInputs {...props} language={language} template={template} variant={variant} />
       {!isOnly && !readOnly && (
-        <Button type="button" variant="outline" onClick={() => draft.removeLanguage(language)}>
+        <Button type="button" variant="outline" onClick={onRemove}>
           {t("campaignPieceRemoveLanguage", { language: languageName(language) })}
         </Button>
       )}
@@ -137,6 +158,7 @@ function VariantInputs({
       <PieceImageField
         key={`image-${name}`}
         campaignId={campaignId}
+        epoch={draft.epoch}
         input={input}
         assetId={variant.images[name]}
         required={template.requiredImages?.includes(name) ?? false}

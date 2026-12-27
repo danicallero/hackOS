@@ -102,7 +102,7 @@ const approved = (email?: CampaignEmail, changes: Partial<CampaignDeliveryDetail
   delivery(email, {
     status: "approved",
     revision: 4,
-    approval: { by: { name: "Noa", surname: "Lago" }, at },
+    approval: { by: { name: "Noa", surname: "Lago" }, at, unpublishedResult: false },
     ...changes,
   });
 

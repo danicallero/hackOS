@@ -220,7 +220,7 @@ queued or running --cancel, archive, closed edition--> canceled
 Every language, format and output of the request is checked together, and nothing is
 queued unless all of it can be made. `campaign_render_invalid` lists each problem with its
 language, its part (`language`, `field` or `image`), its name and its reason: `missing`,
-`unknown`, `too_long`, `not_allowed`, `not_found`, `not_image`, `not_uploaded` (a rendered
+`unknown`, `too_long`, `not_allowed`, `not_number`, `not_found`, `not_image`, `not_uploaded` (a rendered
 file cannot be the image of another piece), `too_many_pixels` or `not_public`.
 
 What each template takes comes from `packages/shared/src/campaign-templates.ts`, which the
@@ -620,9 +620,13 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
   nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
   on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
   after a `campaign_template_changed`, to save with the new template version.
+- **Removing a language** happens at once, with Undo. The Undo goes away when the language is
+  added again or the form starts from another version.
 - **History** only reads. Starting from an old version loads it in the form, unsaved.
 - **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
   through the API and shown from memory, because `<img>` cannot send the viewed edition.
+  An upload is canceled when another image is chosen, its language is removed or the form
+  starts from another version, so it never replaces a later choice.
 - **Files** follow `campaign.render.changed` and are read again after a reconnection. They
   are made from the saved version, so unsaved changes have to be saved first. Asking and
   canceling need `campaigns:render`; downloading only needs `campaigns:read`.

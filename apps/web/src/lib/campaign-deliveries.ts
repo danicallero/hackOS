@@ -134,6 +134,7 @@ const FIELD_OF: Partial<Record<CampaignDeliveryProblem["reason"], EmailField>> =
   body_missing: "body",
   body_invalid: "body",
   image_not_attached: "body",
+  image_without_alt: "body",
 };
 
 /** `problems` are about what is saved: one goes away as soon as its field is written again. */
