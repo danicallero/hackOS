@@ -13,8 +13,8 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the notice and winners pieces |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the sponsors, notice and winners pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -146,6 +146,30 @@ galleries behind. It takes one image, `logo` (required).
 - **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
+
+### `sponsors`
+
+Thanks to every sponsor at once (H50): the logos fill the piece, one white card each and all the
+same size, in the look of the 2027 poster. Emilia stands on the address card,
+or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
+first two are required and they are drawn by their number, so the order of the sponsors is the
+one of the form.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The thanks, in Arvo capitals as large as their place allows |
+| `lead` | 100 | A short paragraph, shrunk to its box |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+| `logoSurface` | | `light` (white, the default) or `dark` (navy): every card at once |
+
+- **The grid.** As many columns as make the logos largest for their number and the format; a
+  last row that is not full goes centered.
+- **The logos.** Whole and in their proportions, with about the same surface whatever their
+  shape, so a square one does not look bigger than a long one. Give them cropped to the
+  drawing, as in `sponsor`.
+- **8 seconds.** The logos come in one after another by 2.6 s; the still is taken at 4 s and
+  everything has left by 7.4 s, so the last frame is the first.
 
 ### `information`
 
@@ -356,7 +380,7 @@ browser: it fills them in after looking these up
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts`, on `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
+| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
 too, because a person can withdraw their name in between and a result can still be hidden. Free text is outside this guard: a winner typed
@@ -650,7 +674,7 @@ The contract is in `packages/shared/src/campaign-render.ts`; its caller is
 }
 ```
 
-Images travel as bytes, never as a path or an address: up to 4, of 5 MB and 50 million pixels
+Images travel as bytes, never as a path or an address: up to 12, of 5 MB and 50 million pixels
 each. The whole body has 60 s to arrive.
 
 **An accepted render answers 200** at once, and its body is written as the render goes: one
@@ -721,7 +745,10 @@ ships: the brand folder is mounted read-only on `/brand`.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
   took from 4 to 7 s, and `/tmp` never held more than 21 MB. The timeout of 300 s leaves room
-  for a slower host.
+  for a slower host. The largest job, twelve images of 5 MB, fits too: under the same limits, a
+  `sponsors` video at 1920×1080 peaked at 1.4 GB while the worker also answered previews of the
+  same twelve images, without touching the swap. Twelve images of 50 million pixels stayed under
+  1.1 GB.
 - **Chrome's own sandbox is off.** It needs to create user namespaces, which Docker's default
   seccomp profile denies without `CAP_SYS_ADMIN`; its older setuid helper cannot work with
   `no-new-privileges`. Allowing either means a custom seccomp profile on every host and a

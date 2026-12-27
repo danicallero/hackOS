@@ -158,6 +158,8 @@ export const ERROR_REASONS = {
   DUPLICATE_MERGE_NEEDS_STAFF: "duplicate_merge_needs_staff",
   /** 409: a removal needs one accepted application, or both with the same DNI (H13). */
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
+  /** 404: the unsubscribe link was not issued by hackOS (H51). */
+  UNSUBSCRIBE_LINK_INVALID: "unsubscribe_link_invalid",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
   /** 409: a shared queue has one waiting room capacity, edited on the queue (H46). */
@@ -208,10 +210,14 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
   /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
-  /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
+  /** 409: a version of a piece or a delivery uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
+  /** 400: too many files, or too heavy together, for one ZIP (#1420). */
+  CAMPAIGN_DOWNLOAD_LIMIT: "campaign_download_limit",
   /** 409: the file shows a name its owner does not share now (H18, #1420). */
   CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
+  /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
+  CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
   /** 400: no template has the id this piece names (#1420). */
@@ -231,6 +237,32 @@ export const ERROR_REASONS = {
   CAMPAIGN_RENDER_FAILED: "campaign_render_failed",
   CAMPAIGN_RENDER_TIMEOUT: "campaign_render_timeout",
   CAMPAIGN_RENDER_REFUSED: "campaign_render_refused",
+  /** 404: no such delivery in this campaign (#1420). */
+  CAMPAIGN_DELIVERY_NOT_FOUND: "campaign_delivery_not_found",
+  /** 409: it changed since the caller read it; `details.revision` is the current one (#1420). */
+  CAMPAIGN_DELIVERY_CHANGED: "campaign_delivery_changed",
+  /** 409: a canceled delivery is final (#1420). */
+  CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
+  /** 409: only an approved delivery can go out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
+  /** 400: only a delivery of kind `email` has a subject and a body (H52, #1420). */
+  CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
+  /** 409: `details.problems` says what stops it from going out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: `details.refused` has the positions of the addresses a test cannot go to (H54, #1420). */
+  CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
+  /** 409: the images of a test are over `details.maxMb` together (#1420). */
+  CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
+  /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
+  CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
+  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
+  /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
+  CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
+  /** 409: the send would reach `details.recipients` people, not the confirmed ones (#1420). */
+  CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
+  /** 404: this delivery was never sent (#1420). */
+  CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
@@ -277,11 +309,12 @@ export function errorDetailsReason(details: unknown): string | null {
 }
 
 export function errorDetailsValues(details: unknown): Record<string, string> {
-  const { maxMb, certificates } = (details ?? {}) as { maxMb?: unknown; certificates?: unknown };
-  return {
-    ...(typeof maxMb === "number" ? { maxMb: String(maxMb) } : {}),
-    ...(typeof certificates === "string" ? { certificates } : {}),
-  };
+  const values = (details ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    ["maxMb", "maxFiles", "certificates"].flatMap((name) =>
+      ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
+    ),
+  );
 }
 
 /**

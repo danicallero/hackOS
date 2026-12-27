@@ -6,7 +6,7 @@ import type { Language } from "@hackos/shared/locale";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { fieldName, imageName, valueName } from "@/lib/campaign-template-copy";
 import { useLocale } from "@/lib/i18n";
-import { CampaignImage } from "./campaign-image";
+import { CampaignImage } from "../../campaign-image";
 
 /** `item1Detail` says more about `item1`, so they are read together. */
 const subjectOf = (name: string, names: readonly string[]) =>

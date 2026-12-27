@@ -142,20 +142,18 @@ export const piecesApi = {
   ) => api.post<CampaignPiecePreview>(`${piecePath(campaignId, id)}/preview`, body, { signal }),
   cancelRender: (campaignId: number, renderId: number) =>
     api.post<CampaignRender>(`${rendersPath(campaignId)}/${renderId}/cancel`),
-  /** What a piece can use: the API refuses videos and rendered files as its images. */
-  images: async (campaignId: number, signal?: AbortSignal): Promise<CampaignAsset[]> => {
-    const assets = await loadAllPages<CampaignAsset>((page) =>
+  /** The active ones, uploaded and generated: each use leaves out what it cannot take. */
+  images: (campaignId: number, signal?: AbortSignal): Promise<CampaignAsset[]> =>
+    loadAllPages<CampaignAsset>((page) =>
       api.get<CampaignAssetPage>(assetsPath(campaignId), {
         signal,
-        query: { status: "active", ...page },
+        query: { status: "active", kind: "image", ...page },
       }),
-    );
-    return assets.filter(({ kind, origin }) => kind === "image" && origin === "uploaded");
-  },
-  uploadImage: (campaignId: number, file: File, signal: AbortSignal) => {
+    ),
+  uploadImage: (campaignId: number, file: File) => {
     const body = new FormData();
     body.append("file", file);
-    return apiUpload<CampaignAsset>(assetsPath(campaignId), body, { signal });
+    return apiUpload<CampaignAsset>(assetsPath(campaignId), body);
   },
   downloadFile: (campaignId: number, assetId: number, fallbackName: string) =>
     apiDownload(campaignFilePath(campaignId, assetId), fallbackName),

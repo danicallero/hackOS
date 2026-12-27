@@ -3,8 +3,6 @@
 import { type CampaignTemplateSpec, campaignTemplate } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceVariant, CampaignRenderProblem } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
-import { useEffect, useRef, useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
@@ -14,8 +12,9 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { sameVariant } from "@/lib/campaign-pieces";
 import { fieldName, imageName, problemText } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { focusTabPanel } from "../../focus-tab-panel";
+import { MissingLanguage } from "../../missing-language";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
 import { PieceTextField } from "./piece-text-field";
@@ -37,7 +36,6 @@ export function PieceForm({
 }: LanguageProps & { language: Language; onLanguageChange: (language: Language) => void }) {
   const { t } = useLocale();
   const { content, base, problems } = props.draft;
-  const removeLanguage = useRemoveLanguage(props.draft);
   return (
     <Tabs value={language} onValueChange={(next) => onLanguageChange(next as Language)}>
       <UnderlineNav
@@ -57,72 +55,26 @@ export function PieceForm({
         })}
       />
       <TabsContent value={language} className="pt-4">
-        <LanguagePanel
-          key={language}
-          {...props}
-          language={language}
-          onRemove={() => removeLanguage(language)}
-        />
+        <LanguagePanel key={`${language}-${props.draft.round}`} {...props} language={language} />
       </TabsContent>
     </Tabs>
   );
 }
 
-/** Its Undo goes away as soon as it could overwrite something newer. */
-function useRemoveLanguage(draft: PieceDraft) {
-  const { t } = useLocale();
-  const [removed, setRemoved] = useState<{ language: Language; epoch: number; toast: string }>();
-  const undoToast =
-    removed?.epoch === draft.epoch && !draft.content[removed.language] ? removed.toast : undefined;
-  useEffect(() => {
-    if (undoToast) return () => toast.dismiss(undoToast);
-  }, [undoToast]);
-
-  return (language: Language) => {
-    const variant = draft.content[language];
-    draft.removeLanguage(language);
-    const id = toast.success(
-      t("campaignPieceLanguageRemoved", { language: languageName(language) }),
-      { compactTitle: t("remove"), undo: () => draft.addLanguage(language, variant) },
-    );
-    setRemoved({ language, epoch: draft.epoch, toast: id });
-  };
-}
-
-/** Adding or removing the language takes away the button that was pressed. */
-function useKeptFocus(hasVariant: boolean) {
-  const panel = useRef<HTMLDivElement>(null);
-  const shown = useRef(hasVariant);
-  useEffect(() => {
-    if (shown.current === hasVariant) return;
-    shown.current = hasVariant;
-    if (document.activeElement !== document.body) return;
-    panel.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
-  }, [hasVariant]);
-  return panel;
-}
-
-interface LanguagePanelProps extends LanguageProps {
-  language: Language;
-  onRemove: () => void;
-}
-
-function LanguagePanel(props: LanguagePanelProps) {
-  const panel = useKeptFocus(props.draft.content[props.language] !== undefined);
-  return (
-    <div ref={panel}>
-      <LanguageContent {...props} />
-    </div>
-  );
-}
-
-function LanguageContent({ language, onRemove, ...props }: LanguagePanelProps) {
+function LanguagePanel({ language, ...props }: LanguageProps & { language: Language }) {
   const { t } = useLocale();
   const { campaignId, templateId, draft, showsForm, readOnly } = props;
   const variant = draft.content[language];
   const template = campaignTemplate(templateId);
   if (!variant) {
-    return <MissingLanguage language={language} draft={draft} canAdd={showsForm && !readOnly} />;
+    return (
+      <MissingLanguage
+        title={t("campaignPieceNoLanguage", { language: languageName(language) })}
+        written={LANGS.filter((lang) => draft.content[lang])}
+        canAdd={showsForm && !readOnly}
+        onAdd={(from) => draft.addLanguage(language, from && draft.content[from])}
+      />
+    );
   }
   if (!showsForm || !template) {
     return (
@@ -140,50 +92,18 @@ function LanguageContent({ language, onRemove, ...props }: LanguagePanelProps) {
     <div className="space-y-(--page-section-gap)">
       <VariantInputs {...props} language={language} template={template} variant={variant} />
       {!isOnly && !readOnly && (
-        <Button type="button" variant="outline" onClick={onRemove}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={(event) => {
+            focusTabPanel(event.currentTarget);
+            draft.removeLanguage(language);
+          }}
+        >
           {t("campaignPieceRemoveLanguage", { language: languageName(language) })}
         </Button>
       )}
     </div>
-  );
-}
-
-function MissingLanguage({
-  language,
-  draft,
-  canAdd,
-}: {
-  language: Language;
-  draft: PieceDraft;
-  canAdd: boolean;
-}) {
-  const { t } = useLocale();
-  const others = LANGS.filter((lang) => draft.content[lang]);
-  return (
-    <EmptyState
-      inline
-      art="list"
-      title={t("campaignPieceNoLanguage", { language: languageName(language) })}
-      action={
-        canAdd && (
-          <div className="flex flex-wrap justify-center gap-2">
-            {others.map((other) => (
-              <Button
-                key={other}
-                type="button"
-                variant="outline"
-                onClick={() => draft.addLanguage(language, draft.content[other])}
-              >
-                {t("campaignPieceCopyLanguage", { language: languageName(other) })}
-              </Button>
-            ))}
-            <Button type="button" variant="outline" onClick={() => draft.addLanguage(language)}>
-              {t("campaignPieceBlankLanguage")}
-            </Button>
-          </div>
-        )
-      }
-    />
   );
 }
 
@@ -225,7 +145,6 @@ function VariantInputs({
       <PieceImageField
         key={`image-${name}`}
         campaignId={campaignId}
-        epoch={draft.epoch}
         input={input}
         assetId={variant.images[name]}
         required={template.requiredImages?.includes(name) ?? false}

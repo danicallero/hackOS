@@ -1,6 +1,7 @@
 import type {
   CampaignAsset,
   CampaignAssetPage,
+  CampaignAssetSource,
   CampaignAuthor,
   CampaignStatus,
 } from "@hackos/shared/campaigns";
@@ -9,11 +10,12 @@ import type { FastifyRequest } from "fastify";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { likeContains } from "../../lib/like.js";
 import { deleteObject } from "../../lib/storage.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { type FileFacts, type ReceivedFile, receiveCampaignFile } from "./asset-files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
-import type { AssetParams, CampaignListQuery } from "./schemas.js";
+import type { AssetListQuery, AssetParams } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 import { recordStagedFile } from "./staged-files.js";
 
@@ -33,18 +35,26 @@ interface AssetRow extends AuthorRow {
   status: CampaignStatus;
   created_at: Date;
   updated_at: Date;
+  made_from: CampaignAssetSource | null;
 }
 
-interface StoredAsset {
+export interface StoredAsset {
   asset: CampaignAsset;
   storageKey: string;
 }
 
+const FROM_ASSETS = `FROM campaign_assets a ${joinAuthor("a")}
+  LEFT JOIN campaign_renders r ON r.asset_id = a.id
+  LEFT JOIN campaign_piece_versions v ON v.id = r.version_id
+  LEFT JOIN campaign_pieces p ON p.id = v.piece_id
+  WHERE a.event_key = current_edition() AND a.campaign_id = $1`;
+
 const SELECT_ASSET = `SELECT a.id, a.campaign_id, a.origin, a.kind, a.mime_type, a.size_bytes,
     a.width, a.height, a.duration_ms, a.sha256, a.file_name, a.storage_key, a.status,
-    a.created_at, a.updated_at, ${AUTHOR_COLUMNS}
-  FROM campaign_assets a ${joinAuthor("a")}
-  WHERE a.event_key = current_edition() AND a.campaign_id = $1`;
+    a.created_at, a.updated_at, ${AUTHOR_COLUMNS},
+    CASE WHEN p.id IS NOT NULL THEN json_build_object('pieceId', p.id, 'pieceName', p.name,
+      'version', v.number, 'language', r.language, 'format', r.format) END AS made_from
+  ${FROM_ASSETS}`;
 
 function present(row: AssetRow): CampaignAsset {
   const author: CampaignAuthor | null = presentAuthor(row);
@@ -52,6 +62,7 @@ function present(row: AssetRow): CampaignAsset {
     id: row.id,
     campaignId: row.campaign_id,
     origin: row.origin,
+    madeFrom: row.made_from,
     kind: row.kind,
     mimeType: row.mime_type,
     sizeBytes: row.size_bytes,
@@ -67,7 +78,7 @@ function present(row: AssetRow): CampaignAsset {
   };
 }
 
-async function findAsset(
+export async function findAsset(
   db: Queryable,
   { id: campaignId, assetId }: AssetParams,
 ): Promise<StoredAsset> {
@@ -81,22 +92,39 @@ async function findAsset(
 export async function listAssets(
   actorId: number,
   campaignId: number,
-  query: CampaignListQuery,
+  { status, origin, kind, q, limit, offset }: AssetListQuery,
 ): Promise<CampaignAssetPage> {
   await getCampaign(actorId, campaignId);
-  const status = query.status ?? null;
+  const matching = `AND ($2::text IS NULL OR a.status = $2)
+    AND ($3::text IS NULL OR a.origin = $3) AND ($4::text IS NULL OR a.kind = $4)
+    AND ($5::text IS NULL OR unaccent(a.file_name) ILIKE unaccent($5)
+      OR unaccent(p.name) ILIKE unaccent($5))`;
+  const filter = [
+    ...[campaignId, status ?? null, origin ?? null, kind ?? null],
+    q ? likeContains(q) : null,
+  ];
   const { rows } = await pool.query<AssetRow>(
-    `${SELECT_ASSET} AND ($2::text IS NULL OR a.status = $2)
-      ORDER BY a.created_at DESC, a.id DESC LIMIT $3 OFFSET $4`,
-    [campaignId, status, query.limit, query.offset],
+    `${SELECT_ASSET} ${matching} ORDER BY a.created_at DESC, a.id DESC LIMIT $6 OFFSET $7`,
+    [...filter, limit, offset],
   );
   const { rows: counted } = await pool.query<{ total: number }>(
-    `SELECT count(*)::int AS total FROM campaign_assets
-      WHERE event_key = current_edition() AND campaign_id = $1
-        AND ($2::text IS NULL OR status = $2)`,
-    [campaignId, status],
+    `SELECT count(*)::int AS total ${FROM_ASSETS} ${matching}`,
+    filter,
   );
   return { items: rows.map(present), total: counted[0]?.total ?? 0 };
+}
+
+/** Newest first, as the library shows them. An id the campaign does not have is left out. */
+export async function findAssets(
+  db: Queryable,
+  campaignId: number,
+  assetIds: readonly number[],
+): Promise<StoredAsset[]> {
+  const { rows } = await db.query<AssetRow>(
+    `${SELECT_ASSET} AND a.id = ANY($2::int[]) ORDER BY a.created_at DESC, a.id DESC`,
+    [campaignId, assetIds],
+  );
+  return rows.map((row) => ({ asset: present(row), storageKey: row.storage_key }));
 }
 
 export async function getStoredAsset(actorId: number, params: AssetParams): Promise<StoredAsset> {
@@ -218,18 +246,24 @@ export async function setAssetStatus(
   });
 }
 
-/** Any version counts, not only the latest: it must render the same later. */
+/**
+ * Any version counts, not only the latest: it must render the same later. So does any delivery
+ * that can still go out; a canceled one never will, so it does not hold a private file.
+ */
 async function assertUnused(client: PoolClient, { id, assetId }: AssetParams): Promise<void> {
   const { rowCount } = await client.query(
     `SELECT 1 FROM campaign_piece_versions v JOIN campaign_pieces p ON p.id = v.piece_id
       WHERE p.campaign_id = $1
         AND jsonb_path_exists(v.content, '$.*.images.* ? (@ == $asset)',
                               jsonb_build_object('asset', $2::int))
+     UNION ALL
+     SELECT 1 FROM campaign_delivery_items i JOIN campaign_deliveries d ON d.id = i.delivery_id
+      WHERE i.asset_id = $2 AND d.status <> 'canceled'
       LIMIT 1`,
     [id, assetId],
   );
   if (rowCount) {
-    throw new ConflictError("A version of a piece uses this file", {
+    throw new ConflictError("A version of a piece or a delivery uses this file", {
       code: ERROR_REASONS.CAMPAIGN_ASSET_IN_USE,
     });
   }
@@ -241,6 +275,8 @@ export async function deleteAsset(actorId: number, params: AssetParams): Promise
     await lockActiveCampaign(client, actorId, params.id);
     const { asset, storageKey } = await findAsset(client, params);
     await assertUnused(client, params);
+    // Only canceled deliveries are left with it.
+    await client.query("DELETE FROM campaign_delivery_items WHERE asset_id = $1", [params.assetId]);
     await client.query("DELETE FROM campaign_assets WHERE id = $1", [params.assetId]);
     await audit(client, {
       actorId,

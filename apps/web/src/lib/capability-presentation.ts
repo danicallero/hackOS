@@ -157,6 +157,14 @@ const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey
     title: "capabilityDescriptionCampaignsRender",
     name: "capabilityNameCampaignsRender",
   },
+  [CAPABILITIES.CAMPAIGNS_APPROVE]: {
+    title: "capabilityDescriptionCampaignsApprove",
+    name: "capabilityNameCampaignsApprove",
+  },
+  [CAPABILITIES.CAMPAIGNS_SEND]: {
+    title: "capabilityDescriptionCampaignsSend",
+    name: "capabilityNameCampaignsSend",
+  },
   [CAPABILITIES.EVENT_MANAGE]: {
     title: "capabilityDescriptionEventManage",
     name: "capabilityNameEventManage",
@@ -238,6 +246,8 @@ const CAPABILITY_GROUPS = [
       CAPABILITIES.CAMPAIGNS_READ,
       CAPABILITIES.CAMPAIGNS_WRITE,
       CAPABILITIES.CAMPAIGNS_RENDER,
+      CAPABILITIES.CAMPAIGNS_APPROVE,
+      CAPABILITIES.CAMPAIGNS_SEND,
     ],
   },
   {

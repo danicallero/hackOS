@@ -1162,7 +1162,15 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
   related: ["select", "segmented-control", "checkbox", "form-rows"],
 };
 
-function MarkdownDemo({ id, bare = false }: { id: string; bare?: boolean }) {
+function MarkdownDemo({
+  id,
+  bare = false,
+  writeOnly = false,
+}: {
+  id: string;
+  bare?: boolean;
+  writeOnly?: boolean;
+}) {
   const { t } = useLocale();
   return (
     <div className="w-full max-w-xl">
@@ -1174,6 +1182,7 @@ function MarkdownDemo({ id, bare = false }: { id: string; bare?: boolean }) {
             value={value}
             onChange={setValue}
             bare={bare}
+            writeOnly={writeOnly}
           />
         )}
       </Held>
@@ -1225,6 +1234,7 @@ function MarkdownPlayground({ values }: { values: PlaygroundValues }) {
             label={String(values.label)}
             placeholder={String(values.placeholder)}
             bare={values.bare === true}
+            writeOnly={values.writeOnly === true}
             value={value}
             onChange={setValue}
           />
@@ -1281,6 +1291,8 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
     },
     prop("action", "ReactNode", "dsPropMarkdownFieldAction"),
     booleanProp("bare", "dsPropMarkdownFieldBare"),
+    booleanProp("writeOnly", "dsPropMarkdownFieldWriteOnly"),
+    { name: "textBox", type: "Pick<TextareaProps>", description: "dsPropMarkdownFieldTextBox" },
   ],
   guidelines: [
     {
@@ -1288,6 +1300,18 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
       why: "dsRuleMarkdownPreviewWhy",
       do: { text: "dsRuleMarkdownPreviewDo", demo: <MarkdownDemo id="ds-markdown-do" /> },
       dont: { text: "dsRuleMarkdownPreviewDont", demo: <RawMarks /> },
+    },
+    {
+      rule: "dsRuleMarkdownWriteOnly",
+      why: "dsRuleMarkdownWriteOnlyWhy",
+      do: {
+        text: "dsRuleMarkdownWriteOnlyDo",
+        demo: <MarkdownDemo id="ds-markdown-write-only-do" writeOnly />,
+      },
+      dont: {
+        text: "dsRuleMarkdownWriteOnlyDont",
+        demo: <MarkdownDemo id="ds-markdown-write-only-dont" />,
+      },
     },
   ],
   related: ["textarea", "markdown", "writing-language-menu", "multilingual-input"],

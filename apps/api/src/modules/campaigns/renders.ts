@@ -103,9 +103,9 @@ export function assertRenderConfigured(): void {
   );
 }
 
-/** The worker leaves closed editions alone, so not even a superadmin can queue one there. */
-async function assertEditionOpen(client: PoolClient): Promise<void> {
-  const edition = await readScopedEdition(client);
+/** Nothing is made or sent in a closed edition, not even by a superadmin, who can write there. */
+export async function assertEditionOpen(db: Queryable): Promise<void> {
+  const edition = await readScopedEdition(db);
   if (edition?.status === "closed") throw new EditionClosedError(edition.key);
 }
 
