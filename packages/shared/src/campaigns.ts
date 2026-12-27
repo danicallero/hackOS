@@ -1,6 +1,6 @@
-import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
-import type { CampaignInputProblem } from "./campaign-templates.js";
-import { LANGS, type Language } from "./locale.js";
+import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
+import { LANGS, type Language } from "@hackos/shared/locale";
 
 /** #1420: the campaign contract shared by the API and the web. */
 export const CAMPAIGN_STATUSES = ["active", "archived"] as const;
@@ -253,7 +253,7 @@ export interface CampaignRenderProblem {
     /** It was rendered from a piece, which could reveal what this one does not declare. */
     | "not_uploaded"
     | "too_many_pixels"
-    /** It tells a result or a name that is not public (H18, H60). */
+    /** It tells a name its owner does not share (H18). */
     | "not_public";
   max?: number;
   allowed?: readonly string[];

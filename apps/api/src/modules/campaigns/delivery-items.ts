@@ -10,7 +10,7 @@ import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
-import { isStillPublic } from "./renders.js";
+import { unpublishedFactsOf } from "./renders.js";
 
 interface OfDelivery {
   id: number;
@@ -92,7 +92,7 @@ async function problemsOfItem(
   const reasons: CampaignDeliveryProblem["reason"][] = [];
   if (asset.status === "archived") reasons.push("file_archived");
   if (source?.pieceStatus === "archived") reasons.push("piece_archived");
-  if (!(await isStillPublic(db, asset))) reasons.push("not_public");
+  if ((await unpublishedFactsOf(db, asset)).length > 0) reasons.push("not_public");
   return reasons;
 }
 
