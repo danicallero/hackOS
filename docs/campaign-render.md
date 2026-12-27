@@ -8,7 +8,7 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 
 | Where | What |
 |---|---|
-| `packages/shared/src/campaign-render.ts` | The engine-independent contract: the six formats with their safe zones, the request schema and the result shape |
+| `packages/shared/src/campaign-render.ts` | The engine-independent contract: the seven formats with their safe zones, the size of each output, the request schema and the result shape |
 | `packages/shared/src/campaign-templates.ts` | What each template takes, `CAMPAIGN_TEMPLATES`: version, fields and their limits, images and what it reveals. The API checks a piece with it, without Chrome, HyperFrames or the templates' HTML |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
@@ -36,6 +36,12 @@ and a SHA-256, which is what a stored result needs to be reproduced later.
 | `x-landscape` | 1600×900 | 60, 80, 60, 80 |
 | `screen` | 1920×1080 | 54, 96, 54, 96 (5 % title-safe) |
 | `screen-vertical` | 1080×1920 | 96, 54, 96, 54 (5 % title-safe) |
+| `link-preview` | 1200×627 (1.91:1) | 48 on every side: clear of rounded corners and of X's 2:1 trim |
+
+`link-preview` is the image of a shared link (Open Graph) and of a LinkedIn post. An MP4 only
+takes even sides, so its video is 1200×628 (`campaignOutputFormat`), and the result says so.
+It is the shortest format: the templates' canvas is never scaled under `LEAST_SCALE`, so
+there is less room in it and no word goes under 20 px.
 
 Templates lay out each format on their own; nothing crops one image into the others.
 
@@ -55,6 +61,7 @@ git named by `HACKOS_BRAND_DIR`:
 | `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
+| `partners/` | `gpul-cream.svg` | The mark on the laptop of the share images of hackudc.com |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
 `HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
@@ -97,8 +104,17 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 
 A field over its maximum is refused before the engine starts, like an unknown one; a field
 left out is not drawn. The text is the request's, in its language; the template adds no
-copy of its own.
+copy of its own. `link-preview` draws `headline`, `edition` and the four facts; the other
+fields are accepted and not drawn there.
 
+- **Link preview.** `link-preview` is not the poster: it copies the 2027 share images of
+  hackudc.com (`og-es`, `og-es-fechas`) with the navy lockup and its tag over the galleries,
+  the headline in Arvo on one line or two, whichever is larger, and a navy ribbon with the date
+  and the other facts under it, on one row or two. Without a date the next fact leads the
+  ribbon; without facts there is no ribbon and the galleries show whole. It leaves out `lead`,
+  `infoLabel`, `cta`, `qr`, `stamp`, `organizer` and `partners`: the reader is already on the
+  link, the app prints its title and domain beside the image, and that text would be too
+  small to read. GPUL shows on the crab's laptop and MLH on its badge.
 - **Layout per format.** `screen` and `x-landscape` keep the poster's geometry, scaled so
   every block with words fits the safe zone; the sky, the MLH badge hanging from the top
   edge and the streetlight's post still reach the edges. `square` and `instagram-post` stack
@@ -142,7 +158,7 @@ galleries behind. It takes one image, `logo` (required).
   frame on the right, with the crab under the text; the others put the folder across the whole
   piece, with the text under it and the octopus saying the welcome. The choice
   depends on the aspect ratio and the safe zone, not on the format's name. No text goes under
-  20 px in the six formats, even at its maximum length.
+  20 px in the seven formats, even at its maximum length.
 - **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
@@ -196,7 +212,9 @@ with the edition's own art, and a drawing stands on the cornice. It takes one op
   the largest text. Between them change the size of the poster's parts, the height of the
   drawings, the gallery's carved fans and balustrade, one or two columns, and the figure beside
   the text or over it. A short list gives its spare height to the drawings. No text goes under
-  20 px in the six formats with six points at their maximum length.
+  20 px in the seven formats with six points at their maximum length. When the points of a
+  `link-preview` would be smaller, it gives up the drawing over the gallery, and when that is
+  not enough, the details of the points that have a heading.
 - **Layout per shape.** Wide formats put the text on the left and the gallery on the right;
   near-square ones put the drawings beside the headline; taller ones, under it.
 - **The photo** is shown whole, in its proportions; one more extreme than 2:1 or 7:10 gets a mat.
@@ -392,7 +410,12 @@ whoever approves the piece to catch.
 ### Poster parts (`src/blocks/poster.ts`)
 
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
-address card, with their CSS, so every 2027 piece draws them alike.
+address card, with their CSS, so every 2027 piece draws them alike. `LEAST_SCALE` and
+`legible` keep small text readable in the short formats.
+
+### Motion (`src/blocks/motion.ts`)
+
+The entrances and the exit that the pieces share.
 
 ### Scene (`src/blocks/scene.ts`)
 
@@ -553,7 +576,7 @@ pnpm --silent --filter @hackos/render batch --request launch.json --out renders/
 }
 ```
 
-A piece is a render request with `formats` (a list, or `"all"` for the six) and `outputs`
+A piece is a render request with `formats` (a list, or `"all"` for the seven) and `outputs`
 in place of one format and one output. Two keys are optional: `name`, which starts the file
 names and is the template's id when left out, and `images`, the path of each image the
 template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
@@ -787,6 +810,6 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 ## Not done yet
 
 - The worker has not been checked on the ARM64 staging host.
-- A 1.91:1 format for LinkedIn and link previews comes in its own PR; `sample` stays as a neutral smoke test.
+- `sample` stays as a neutral smoke test.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   folder of the host, mounted read-only.

@@ -14,6 +14,7 @@ import {
   headlineSize,
   headlineWidth,
   img,
+  LEAST_SCALE,
   LOCKUP,
   need,
   POSTER,
@@ -333,9 +334,9 @@ function scaleOf(
 ) {
   if (arrangement === "side") return width / 1400;
   const [across, down] = arrangement === "wide" ? [1796, 978] : [1080, 1600];
-  return Math.min(
-    (width - safe.left - safe.right) / across,
-    (height - safe.top - safe.bottom) / down,
+  return Math.max(
+    LEAST_SCALE,
+    Math.min((width - safe.left - safe.right) / across, (height - safe.top - safe.bottom) / down),
   );
 }
 

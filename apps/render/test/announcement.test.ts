@@ -44,6 +44,9 @@ function compose(formatId: CampaignFormatId, input: Record<string, string> = fie
   return { html, brand };
 }
 
+/** The link preview has a composition and tests of its own. */
+const POSTER_FORMAT_IDS = CAMPAIGN_FORMAT_IDS.filter((id) => id !== "link-preview");
+
 const layoutOf = (formatId: CampaignFormatId, input: Record<string, string> = fields) =>
   posterLayout(CAMPAIGN_FORMATS[formatId], input);
 
@@ -84,9 +87,7 @@ describe("announcement template", () => {
     expect(small.qr.left - small.frame.left).toBe(1240);
   });
 
-  it.each(
-    CAMPAIGN_FORMAT_IDS,
-  )("keeps every block with words in the safe zone of %s", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("keeps every block with words in the safe zone of %s", (formatId) => {
     const layout = layoutOf(formatId);
     for (const box of textBlocks(layout)) expect(inside(box, layout.safe)).toBe(true);
     const { x, y, r } = layout.stamp;
@@ -95,7 +96,7 @@ describe("announcement template", () => {
     );
   });
 
-  it.each(CAMPAIGN_FORMAT_IDS)("keeps the blocks of %s apart", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("keeps the blocks of %s apart", (formatId) => {
     const layout = layoutOf(formatId);
     const tag = { left: layout.lockup.left + 650, top: layout.lockup.top, width: 300, height: 100 };
     expect(overlap(tag, layout.badge)).toBe(false);
@@ -108,14 +109,12 @@ describe("announcement template", () => {
     expect(overlap(layout.qr, layout.footer)).toBe(false);
   });
 
-  it.each(CAMPAIGN_FORMAT_IDS)("gives the QR code of %s at least 300 px", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("gives the QR code of %s at least 300 px", (formatId) => {
     const layout = layoutOf(formatId);
     expect(layout.qr.width * layout.scale).toBeGreaterThanOrEqual(300);
   });
 
-  it.each(
-    CAMPAIGN_FORMAT_IDS,
-  )("keeps a lead of one long word inside its line in %s", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("keeps a lead of one long word inside its line in %s", (formatId) => {
     const lead = "m".repeat(60);
     const { lead: box } = layoutOf(formatId, { ...fields, lead });
     expect(textWidth("interRegular", lead) * box.size).toBeLessThanOrEqual(box.width);
@@ -127,7 +126,7 @@ describe("announcement template", () => {
     expect(blank.facts.size).toBe(layoutOf("screen", withoutPlace).facts.size);
   });
 
-  it.each(CAMPAIGN_FORMAT_IDS)("holds the longest texts in %s", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("holds the longest texts in %s", (formatId) => {
     const layout = layoutOf(formatId, {
       ...fields,
       headline: "Últimas plazas para inscribirse en marzo",
@@ -147,7 +146,7 @@ describe("announcement template", () => {
     expect(layout.qr.width * layout.scale).toBeGreaterThan(290);
   });
 
-  it.each(CAMPAIGN_FORMAT_IDS)("ends the edition tag of %s in the safe zone", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("ends the edition tag of %s in the safe zone", (formatId) => {
     for (const edition of ["Quinta edición 2027", "WWWWWWWWWWWWWWWWWWWW"]) {
       const { tag, safe, badge } = layoutOf(formatId, { ...fields, edition });
       expect(inside(tag, safe)).toBe(true);
@@ -157,7 +156,7 @@ describe("announcement template", () => {
     }
   });
 
-  it.each(CAMPAIGN_FORMAT_IDS)("ends the web address of %s before the stamp", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("ends the web address of %s before the stamp", (formatId) => {
     const cta = "hackudc.gpul.org/inscrib";
     const { html } = compose(formatId, { ...fields, cta });
     const { pill, stamp } = layoutOf(formatId, { ...fields, cta });
@@ -229,7 +228,7 @@ describe("announcement template", () => {
     expect(layout.facts.left + layout.facts.width).toBeLessThan(layout.qr.left);
   });
 
-  it.each(CAMPAIGN_FORMAT_IDS)("stands Emilia on the streetlight in %s", (formatId) => {
+  it.each(POSTER_FORMAT_IDS)("stands Emilia on the streetlight in %s", (formatId) => {
     const { emilia, streetlight } = layoutOf(formatId);
     const feet = emilia.top + emilia.height;
     expect(Math.abs(feet - (streetlight.top + streetlight.height * 0.027))).toBeLessThan(6);
@@ -256,6 +255,24 @@ describe("announcement template", () => {
       const words = { left: layout.facts.left, top, width, height: layout.facts.row };
       expect(overlap(layout.emilia, words)).toBe(false);
     }
+  });
+
+  it.each([
+    "square",
+    "story",
+    "screen-vertical",
+  ] as const)("keeps the frame and Emilia of %s where they are with every fact", (formatId) => {
+    const { place: _place, people: _people, duration: _duration, ...few } = fields;
+    const { frame, emilia } = layoutOf(formatId);
+    expect(layoutOf(formatId, few)).toMatchObject({ frame, emilia });
+  });
+
+  it("ends the longest facts of a story before Emilia", () => {
+    const { lead: _, ...words } = fields;
+    const place = "M".repeat(36);
+    const { facts, emilia } = posterLayout(CAMPAIGN_FORMATS.story, { ...words, place }, false);
+    const end = facts.left + 74 + textWidth("arvoBold", place) * facts.size;
+    expect(end).toBeLessThan(emilia.left);
   });
 
   it("sets the headline at the poster's size and shrinks it for a long word", () => {
