@@ -441,8 +441,7 @@ describe("one scorer per room (H36)", () => {
     });
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query(
-      `SELECT before, after FROM audit_log WHERE action = 'take_scoring' AND actor_id = $1`,
-      [judgeB],
+      `SELECT before, after FROM audit_log WHERE action = 'take_scoring'`,
     );
     expect(rows).toEqual([{ before: { scorerId: judgeA }, after: { scorerId: judgeB } }]);
   });

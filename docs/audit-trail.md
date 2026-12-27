@@ -27,8 +27,29 @@ publishing as a helper or mentor, allowing or stopping promotional email, and de
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 
-Approving a translation is audited when it adds something: how many and into which languages,
-never the text. So is every real change of what the venue screens show.
+### What stays out
+
+An entry has to help settle a dispute: somebody decided, changed or saw something that matters to
+another person or to the event. These do not, and would bury the ones that do:
+
+| Not audited | Where it can still be seen |
+| --- | --- |
+| What the venue screens show: view, blocks and language | On the screens; another tap undoes it |
+| Nudging a called team (`notify_enter`, `remind_waiting_room`) | `queue_history` |
+| Each team of a draw, a redraw or a cleared queue | One `queue_draw` or `queue_group.clear` entry, and `queue_history` per team |
+| The first judge to score for a room (taking over from another is audited) | The evaluation |
+| Automatic exits when the event ends | `time_logs`, with their note |
+| Adding a pass to a phone, replacing its Google object, refreshing passes | `wallet_passes`, `wallet_operations` |
+| Files a team uploads to its project | `project_files`; submitting is audited |
+| A value somebody types in a question library (curating it is audited) | The library |
+| Saying two library values are not duplicates, naming a stand tag | The current data |
+| Approving a translation whose text does not change (editing the text is audited) | `translation_memory` |
+| Offering the fixed removal PIN to a test account | Nowhere: it is only for store reviewers |
+
+A new action belongs here when nobody would ever ask who did it. Migration `1049` deleted the entries
+that earlier releases had written of these. When an action stops being audited, move it to
+`RETIRED_AUDIT_EVENTS`: the previous release can still write it during a deploy, and needs its
+sentence.
 
 `apps/api/test/audit-coverage.test.ts` follows the calls of every route that changes something and
 fails when one neither reaches `audit()` nor is in its list of exceptions, each under a reason. It
@@ -112,7 +133,8 @@ The database refuses to change what an entry says, who did it or when (migration
 lets the saves of one edit join within 35 minutes, and a person, an IP, a device or a request be
 cleared. It refuses to delete entries, or to clean their content and reason (migration `1037`),
 unless the scrub of an account is doing it (`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
-disable `h53_protect_audit_entry` for its own transaction and say why.
+disable `h53_protect_audit_entry` for its own transaction and say why; one that must delete them sets
+`hackos.audit_erasure`, as `1049` does.
 
 ## What is kept, and for how long
 

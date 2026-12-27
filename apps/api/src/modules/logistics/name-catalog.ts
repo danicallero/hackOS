@@ -352,7 +352,6 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
     capability: CAPABILITIES.INTOLERANCES_MANAGE,
     library: plural,
     table: catalog.table,
-    auditEntityType: catalog.auditEntityType,
   });
 
   r.patch(

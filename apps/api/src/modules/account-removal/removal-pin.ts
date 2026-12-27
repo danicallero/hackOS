@@ -74,14 +74,6 @@ export async function issueRemovalPin(
   // A static PIN lets App Store reviewers exercise destructive flows without a mailbox; only
   // synthetic users get it.
   if (user.is_test_account && config.REVIEW_FIXTURE_DELETION_PIN) {
-    await audit(client, {
-      actorId: user.id,
-      entityType: "user",
-      entityId: user.id,
-      action: "removal_pin_static_available",
-      source: "self_service",
-      after: { testAccount: true },
-    });
     return { status: "static" };
   }
 

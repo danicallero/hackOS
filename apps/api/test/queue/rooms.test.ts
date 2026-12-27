@@ -989,11 +989,11 @@ describe("enqueue a challenge (H29 admin)", () => {
       ),
     ).toBe(true);
     const clearedAudits = await pool.query(
-      `SELECT entity_id FROM audit_log WHERE entity_type = 'queue_entry' AND action = 'queue_clear' ORDER BY entity_id::int`,
+      `SELECT entity_type, action, after FROM audit_log WHERE action LIKE '%clear'`,
     );
-    expect(clearedAudits.rows.map((row) => Number(row.entity_id))).toEqual(
-      clearedHistory.rows.map((row) => row.queue_entry_id),
-    );
+    expect(clearedAudits.rows).toEqual([
+      { entity_type: "queue_group", action: "queue_group.clear", after: { cleared: 3 } },
+    ]);
     expect(
       (await pool.query(`SELECT count(*)::int AS n FROM queue_entries WHERE status = 'waiting'`))
         .rows[0].n,

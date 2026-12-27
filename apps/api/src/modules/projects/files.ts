@@ -5,7 +5,6 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import sharp from "sharp";
 import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
 import { requireAuth } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import {
@@ -126,13 +125,6 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
             thumbnail,
           ],
         );
-        await audit(db, {
-          actorId: q.userId,
-          entityType: "project",
-          entityId: q.params.id,
-          action: "file_upload",
-          after: { key, fieldKey: q.query.fieldKey },
-        });
         return {
           objectKey: key,
           url: `/api/public/projects/${q.params.id}/files?key=${encodeURIComponent(key)}`,

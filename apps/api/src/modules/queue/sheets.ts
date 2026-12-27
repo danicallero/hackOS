@@ -391,25 +391,12 @@ async function claimScoring(client: Queryable, roomId: number, judgeId: number):
       scorerId: room.scorer_id,
     });
   }
-  await setScorer(client, roomId, judgeId, null);
+  await setScorer(client, roomId, judgeId);
   return true;
 }
 
-async function setScorer(
-  client: Queryable,
-  roomId: number,
-  judgeId: number,
-  previous: number | null,
-): Promise<void> {
+async function setScorer(client: Queryable, roomId: number, judgeId: number): Promise<void> {
   await client.query(`UPDATE rooms SET scorer_id = $2 WHERE id = $1`, [roomId, judgeId]);
-  await audit(client, {
-    actorId: judgeId,
-    entityType: "room",
-    entityId: roomId,
-    action: "take_scoring",
-    before: { scorerId: previous },
-    after: { scorerId: judgeId },
-  });
 }
 
 /** H36: any judge of the room, at any time, so a scorer who leaves never stops the room. */
@@ -418,7 +405,16 @@ export async function takeOverScoring(roomId: number, judgeId: number) {
     await assertQueueRoomScope(client, judgeId, roomId);
     const room = await lockRoom(client, roomId);
     if (room.scorer_id === judgeId) return false;
-    await setScorer(client, roomId, judgeId, room.scorer_id);
+    await setScorer(client, roomId, judgeId);
+    if (room.scorer_id !== null)
+      await audit(client, {
+        actorId: judgeId,
+        entityType: "room",
+        entityId: roomId,
+        action: "take_scoring",
+        before: { scorerId: room.scorer_id },
+        after: { scorerId: judgeId },
+      });
     return true;
   });
   if (changed) await announceScorer(roomId);

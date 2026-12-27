@@ -255,7 +255,7 @@ calls `setLanguage` there, driven by the venue config it already fetches.
 null means "no override", the wall falls back to Spanish) alongside the Wi-Fi
 fields, so it survives control-page reloads and applies even when nobody is
 at the control page. `GET /api/tv/config` serves it publicly; `PATCH
-/api/tv/config` (capability `TV_CONTROL`, audited under `event_config`)
+/api/tv/config` (capability `TV_CONTROL`)
 sets it from the **Display language** section of `/tv/control` and broadcasts
 `tv.config.changed` on the `tv` topic, mirrored to the public wall like every
 other TV change.
