@@ -20,7 +20,7 @@ import { useCan } from "@/lib/session";
 
 const MIN_QUERY = 2;
 
-/** Who these accounts are. An account that is closed or gone is not in the answer. */
+/** Who these accounts are. Only an answer without one tells that it is closed or gone. */
 function useChosenPeople(
   campaignId: number,
   userIds: readonly number[],
@@ -38,7 +38,8 @@ function useChosenPeople(
   const nameOf = (id: number) => {
     const person = find(id);
     if (person) return personName({ ...person, userId: person.id }, t);
-    return t(loading ? "loading" : "campaignAudienceGone");
+    if (data) return t("campaignAudienceGone");
+    return t(error && !loading ? "campaignAudienceNotLoaded" : "loading");
   };
   return { people, nameOf, emailOf: (id: number) => find(id)?.email, error, loading, reload };
 }

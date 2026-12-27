@@ -8,6 +8,7 @@ import { i18nOverLimit } from "@/components/common/character-count";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
@@ -20,6 +21,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
+  type OnboardingSettingsResponse,
   readOnboardingSettings,
   type SettingsForm,
   saveOnboardingSettings,
@@ -27,6 +29,7 @@ import {
   toForm,
 } from "@/lib/onboarding-settings";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts } from "@/lib/translations";
 import { ConfigForm } from "./config-form";
 
 const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
@@ -43,6 +46,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   const settings = useServerResource(["event", "onboarding"], (signal) =>
     readOnboardingSettings(signal),
   );
+  const offerTranslations = useOfferTranslations();
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [baseline, setBaseline] = useState<string>("");
   const [pending, setPending] = useState(false);
@@ -83,6 +87,13 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     });
   }
 
+  function show(fresh: OnboardingSettingsResponse) {
+    settings.mutate(fresh);
+    const next = toForm(fresh.config);
+    setForm(next);
+    setBaseline(JSON.stringify(next));
+  }
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!form || !stored) return;
@@ -96,12 +107,20 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     try {
       await saveOnboardingSettings(toConfig(form, stored.config));
       const fresh = await readOnboardingSettings();
-      settings.mutate(fresh);
-      const next = toForm(fresh.config);
-      setForm(next);
-      setBaseline(JSON.stringify(next));
+      show(fresh);
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("onboardingSettingsTitle") });
+      let welcome = { message: fresh.config.welcome?.message ?? {} };
+      offerTranslations({
+        type: "onboarding",
+        id: 1,
+        content: welcome,
+        onApproved: (approved) => {
+          welcome = applyReviewedTexts(welcome, approved);
+          const message = { ...fresh.config.welcome, ...welcome };
+          show({ ...fresh, config: { ...fresh.config, welcome: message } });
+        },
+      });
     } catch (cause) {
       setSaveState("error");
       failSave(apiErrorText(cause, t, t("couldNotSaveEventSettings")));

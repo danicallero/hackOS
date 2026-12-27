@@ -1,6 +1,7 @@
 "use client";
 
 import { sponsorShareKey } from "@hackos/shared/applications";
+import { dateFormat } from "@hackos/shared/intl";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
@@ -232,7 +233,10 @@ function AnswerValue({
 function formatAnswerDate(value: string, language: Language) {
   const day = new Date(`${value.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(day.getTime())) return value;
-  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(day);
+  return dateFormat(language, {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(day);
 }
 
 function CatalogueName({ catalogue, id }: { catalogue: "degrees" | "universities"; id: string }) {

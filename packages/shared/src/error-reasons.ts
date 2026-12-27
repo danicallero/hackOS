@@ -27,6 +27,8 @@ export const ERROR_REASONS = {
   REVIEW_FIELD_LEASE_REQUIRED: "review_field_lease_required",
   /** 409: a team member is busy in another judging room. */
   TEAM_MEMBER_BUSY: "team_member_busy",
+  /** 409: the team is resting between rooms and nobody confirmed the call (H30, H37). */
+  TEAM_RESTING: "team_resting",
   /** 400: schedule item ends at or before it starts. */
   SCHEDULE_ENDS_BEFORE_STARTS: "schedule_ends_before_starts",
   /** 409: certificates are not offered for this edition (#1083). */
@@ -160,12 +162,38 @@ export const ERROR_REASONS = {
   UNSUBSCRIBE_LINK_INVALID: "unsubscribe_link_invalid",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
+  /** 409: a shared queue has one waiting room capacity, edited on the queue (H46). */
+  QUEUE_CAPACITY_SHARED: "queue_capacity_shared",
+  /** 409: the queues changed each time the places were drawn (H29). */
+  QUEUE_DRAW_CHANGED: "queue_draw_changed",
+  /** 409: another operator drew the places again first (H29). */
+  QUEUE_DRAW_REPLACED: "queue_draw_replaced",
+  /** 409: the places are fixed once a team has been called (H29). */
+  QUEUE_DRAW_STARTED: "queue_draw_started",
+  /** 409: the event is no longer as the judging plan saw it (H29). */
+  JUDGING_PLAN_CHANGED: "judging_plan_changed",
+  /** 409: a room with a team inside or at its door cannot change queue (H29). */
+  JUDGING_PLAN_ROOM_BUSY: "judging_plan_room_busy",
+  /** 409: the judging places were drawn, so the wish no longer counts (H20). */
+  JUDGING_WISH_CLOSED: "judging_wish_closed",
+  JUDGING_WISH_NOT_OPEN: "judging_wish_not_open",
+  JUDGING_WISH_OPENS_TOO_LATE: "judging_wish_opens_too_late",
+  /** 409: the room has no queue to hold teams for (H46). */
+  ROOM_WITHOUT_QUEUE: "room_without_queue",
   /** 403: a company cannot change the public content of a visible challenge (H44). */
   CHALLENGE_VISIBLE_LOCKED: "challenge_visible_locked",
+  /** 409: certificates require the challenge, named in `details.certificates` (H44, #1083). */
+  CHALLENGE_REQUIRED_BY_CERTIFICATE: "challenge_required_by_certificate",
   /** 413: an upload is over its limit, given in `details.maxMb` (H12, H16, H28, H44). */
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
@@ -186,7 +214,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
   /** 400: too many files, or too heavy together, for one ZIP (#1420). */
   CAMPAIGN_DOWNLOAD_LIMIT: "campaign_download_limit",
-  /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
+  /** 409: the file shows a name its owner does not share now (H18, #1420). */
+  CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
+  /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
   CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
@@ -223,13 +253,11 @@ export const ERROR_REASONS = {
   CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
   /** 409: the images of a test are over `details.maxMb` together (#1420). */
   CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
-  /** 400: the email source has no text, image or button left to send (H52). */
-  EMAIL_CONTENT_EMPTY: "email_content_empty",
-  /** 400: the email source, or the email it makes, is over a size limit (H52). */
-  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
-  /** 400: the email source is nested too deeply or has too many elements (H52). */
-  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
-  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
+  CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
+  /** 403: people added by hand to an audience, by someone who cannot send (H51, #1420). */
+  CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN: "campaign_audience_people_forbidden",
+  /** 400: an audience names a form, role or person that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
   /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
   CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
@@ -296,10 +324,10 @@ export function errorDetailsReason(details: unknown): string | null {
 }
 
 export function errorDetailsValues(details: unknown): Record<string, string> {
-  const limits = (details ?? {}) as Record<string, unknown>;
+  const values = (details ?? {}) as Record<string, unknown>;
   return Object.fromEntries(
-    ["maxMb", "maxFiles"].flatMap((name) =>
-      typeof limits[name] === "number" ? [[name, String(limits[name])]] : [],
+    ["maxMb", "maxFiles", "certificates"].flatMap((name) =>
+      ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
     ),
   );
 }

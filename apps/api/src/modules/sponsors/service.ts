@@ -34,7 +34,7 @@ import type {
 
 const COLUMNS = `id, name, website, logo_url,
   COALESCE(logo_negative_url, logo_url) AS logo_negative_url, description, description_i18n, priority, kind, position,
-  visibility, available_from, director_id, stand_scannable, representative_limit, created_at`;
+  visibility, available_from, stand_scannable, representative_limit, created_at`;
 
 const COLUMN_FOR: Record<string, string> = {
   name: "name",
@@ -57,9 +57,8 @@ export const ENTERPRISE_HAS_REAL = `(
     WHERE marker_sponsor.enterprise_id = e.id AND marker_user.is_test_account = false
   )
   OR EXISTS (
-    SELECT 1 FROM sponsors marker_author
-    JOIN challenges marker_challenge ON marker_challenge.author = marker_author.id
-    WHERE marker_author.enterprise_id = e.id AND marker_challenge.is_test_account = false
+    SELECT 1 FROM challenges marker_challenge
+    WHERE marker_challenge.enterprise_id = e.id AND marker_challenge.is_test_account = false
   )
 )`;
 
@@ -171,7 +170,7 @@ export async function getEnterpriseProfile(
                    THEN u.photo_key END AS photo_key
          FROM sponsors sp
          JOIN users u ON u.id = sp.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
          LEFT JOIN user_public_profiles p ON p.user_id = u.id
         WHERE sp.enterprise_id = $1
         ORDER BY sp.id`,
@@ -180,8 +179,7 @@ export async function getEnterpriseProfile(
     pool.query(
       `SELECT c.id, c.title, c.description
          FROM challenges c
-         JOIN sponsors sp ON sp.id = c.author
-        WHERE sp.enterprise_id = $1
+        WHERE c.enterprise_id = $1
           AND ($2::boolean OR (c.visibility = 'visible' AND c.is_test_account = false))
         ORDER BY c.title, c.id`,
       [enterpriseId, seesHiddenChallenges],
@@ -444,7 +442,7 @@ export async function listEnterpriseMembers(
        FROM sponsors s
        JOIN users u ON u.id = s.user_id
       WHERE s.enterprise_id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.name NULLS LAST, u.email`,
     [enterpriseId],
   );
@@ -488,7 +486,7 @@ async function lockActiveUser(client: Parameters<typeof lockRoleGraph>[0], userI
   await lockRoleGraph(client);
   const { rows } = await client.query(
     `SELECT id, name, surname, email FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -571,18 +569,11 @@ export async function removeEnterpriseMember(
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
-    // H43: a row that authors challenges stays as the enterprise's unlinked anchor.
-    const { rowCount: anchored } = await client.query(
-      `UPDATE sponsors SET user_id = NULL
-        WHERE enterprise_id = $1 AND user_id = $2
-          AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
-      [enterpriseId, userId],
-    );
     const { rowCount: deleted } = await client.query(
       `DELETE FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
       [enterpriseId, userId],
     );
-    if (!anchored && !deleted) {
+    if (!deleted) {
       throw new NotFoundError("User is not affiliated with this company", {
         enterpriseId,
         userId,
@@ -662,7 +653,7 @@ export async function listEnterpriseJudges(
        FROM enterprise_judge_links j
        JOIN users u ON u.id = j.user_id
       WHERE j.enterprise_id = $1
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.name NULLS LAST, u.surname NULLS LAST, u.email`,
     [enterpriseId],
   );
@@ -712,7 +703,7 @@ export async function addEnterpriseJudge(
          FROM enterprise_judge_links j
          JOIN users u ON u.id = j.user_id
         WHERE j.enterprise_id = $1 AND j.user_id = $2
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+          AND u.account_state = 'active'`,
       [enterpriseId, userId],
     );
     return { judge: judgeRow(judges[0]), ticketAccess };
@@ -779,7 +770,7 @@ export async function listJudgeCandidates(
   const syntheticOperator = await isSyntheticOperator(pool, actorId);
   const params: unknown[] = [syntheticOperator, search ? likeTokens(search) : null];
   const filter = `FROM users
-      WHERE account_state = 'active' AND anonymized_at IS NULL
+      WHERE account_state = 'active'
         AND is_test_account = $1
         AND ($2::text IS NULL OR ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$2")})`;
   // Unpaged callers keep the 500-row cap.
@@ -923,7 +914,6 @@ export const enterpriseTexts: LocalizedContentSource = {
 
 export const sponsorFaqTexts: LocalizedContentSource = {
   type: "sponsor_faq",
-  currentEditionOnly: true,
   async list(db) {
     const { rows } = await db.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
     return rows.map((row) => ({ id: "1", label: "", content: { items: row.items } }));

@@ -142,7 +142,7 @@ export function EmailEditor({
           onReschedule={() => review("later")}
         />
         {access.canSeeSend && <SendProgress delivery={delivery} canStop={access.canStop} />}
-        {actions.failure && !draft.conflict && <ContextualError message={actions.failure} />}
+        {actions.failure && <ContextualError message={actions.failure} />}
         <EmailForm
           campaignId={campaign.id}
           draft={draft}

@@ -15,10 +15,9 @@ async function seedRoom(name: string): Promise<number> {
 }
 
 async function enterpriseOf(challengeId: number): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT s.enterprise_id FROM challenges c JOIN sponsors s ON s.id = c.author WHERE c.id = $1`,
-    [challengeId],
-  );
+  const { rows } = await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [
+    challengeId,
+  ]);
   return Number(rows[0].enterprise_id);
 }
 
@@ -85,8 +84,8 @@ describe("challenge delete (H44)", () => {
     ids.push(await createOwnedChallenge(await createUser(), "Shared 1"));
     for (const title of ["Shared 2", "Shared 3"]) {
       const { rows } = await pool.query(
-        `INSERT INTO challenges (author, title)
-         SELECT author, $2 FROM challenges WHERE id = $1 RETURNING id`,
+        `INSERT INTO challenges (enterprise_id, title)
+         SELECT enterprise_id, $2 FROM challenges WHERE id = $1 RETURNING id`,
         [ids[0], title],
       );
       ids.push(Number(rows[0].id));
@@ -158,14 +157,14 @@ describe("challenge delete (H44)", () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const challengeId = await createOwnedChallenge(await createUser(), "Deletable Challenge");
     const roomId = await seedRoom("delete-test-room");
-    await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
-      roomId,
-      await enterpriseOf(challengeId),
-    ]);
-    await pool.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
-      roomId,
-      await groupOf(challengeId),
-    ]);
+    await pool.query(
+      `UPDATE rooms SET enterprise_id = $2, enterprise_assigned_at = now() WHERE id = $1`,
+      [roomId, await enterpriseOf(challengeId)],
+    );
+    await pool.query(
+      `UPDATE rooms SET queue_group_id = $2, queue_assigned_at = now() WHERE id = $1`,
+      [roomId, await groupOf(challengeId)],
+    );
 
     const res = await server.inject({
       method: "DELETE",
@@ -174,6 +173,43 @@ describe("challenge delete (H44)", () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.details.assignedToRoom).toBe(true);
+  });
+
+  it("blocks delete while a certificate requires the challenge and names it (#1083)", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    await pool.query(`UPDATE users SET language = 'gl' WHERE id = $1`, [admin]);
+    const challengeId = await createOwnedChallenge(await createUser(), "Required Challenge");
+    const { rows: types } = await pool.query(
+      `UPDATE certificate_types SET demo_requirement = 'challenge', demo_challenge_id = $1
+        WHERE legacy_variant = 'participation' RETURNING id, name_i18n->>'gl' AS name`,
+      [challengeId],
+    );
+    const remove = () =>
+      server.inject({
+        method: "DELETE",
+        url: `/api/challenges/${challengeId}`,
+        headers: asUser(admin),
+      });
+
+    try {
+      const refused = await remove();
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error.details).toEqual({
+        code: "challenge_required_by_certificate",
+        challengeId,
+        certificates: types[0].name,
+      });
+      expect(
+        (await pool.query(`SELECT 1 FROM challenges WHERE id = $1`, [challengeId])).rowCount,
+      ).toBe(1);
+    } finally {
+      await pool.query(
+        `UPDATE certificate_types SET demo_requirement = 'none', demo_challenge_id = NULL WHERE id = $1`,
+        [types[0].id],
+      );
+    }
+    expect((await remove()).statusCode).toBe(204);
   });
 
   it("denies delete to a caller without challenge-management capability, including the owning sponsor rep", async () => {

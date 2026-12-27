@@ -298,7 +298,13 @@ export function filterScheduleItems(
   let list = q
     ? items.filter((item) =>
         normalizeSearchText(
-          `${item.title} ${item.location ?? ""} ${Object.values(item.locationI18n ?? {}).join(" ")} ${ownerNames(item)}`,
+          [
+            item.title,
+            ...Object.values(item.titleI18n ?? {}),
+            item.location,
+            ...Object.values(item.locationI18n ?? {}),
+            ownerNames(item),
+          ].join(" "),
         ).includes(q),
       )
     : items;

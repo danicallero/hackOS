@@ -81,6 +81,8 @@ describe("QR block", () => {
     expect(qrTarget({ cta: "www.hackudc.com" })).toBe("https://www.hackudc.com");
     expect(qrTarget({ cta: "http://gpul.org" })).toBe("http://gpul.org");
     expect(qrTarget({ cta: "mailto:info@gpul.org" })).toBe("mailto:info@gpul.org");
+    expect(qrTarget({ cta: "hackudc.com:8080/r" })).toBe("https://hackudc.com:8080/r");
+    expect(qrTarget({ cta: "tel:981000000" })).toBe("tel:981000000");
     expect(qrTarget({ headline: "HackUDC" })).toBeNull();
   });
 });

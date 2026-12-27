@@ -37,6 +37,7 @@ import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { useSavedTranslationReview } from "@/components/saved-translation-review";
 import {
   ScheduleFormModal,
   scheduleItemToForm,
@@ -65,8 +66,8 @@ import {
   resolveScheduleText,
   SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
-  type ScheduleInput,
   type ScheduleOwner,
+  type ScheduleSubmission,
   scheduleLiveStatus,
   updateScheduleItem,
   upsertScheduleItem,
@@ -233,17 +234,19 @@ export function ScheduleDetailScreen({
   const glassAvailable = isRealLiquidGlassAvailable();
 
   async function saveEdit(
-    values: ScheduleInput,
+    values: ScheduleSubmission,
     _pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ): Promise<AdminScheduleItem> {
     if (!item) throw new Error("No schedule item to edit");
     return updateScheduleItem(item.id, values);
   }
 
+  const translations = useSavedTranslationReview(() => void load());
   function finishEditSave(updated: AdminScheduleItem) {
     setAdminItem((current) => ({ ...updated, owners: current?.owners ?? [] }));
     setData((current) => upsertScheduleItem(current, updated));
     setEditing(false);
+    translations.offer(updated);
   }
   function finishDelete(id: number) {
     setEditing(false);
@@ -757,6 +760,7 @@ export function ScheduleDetailScreen({
           onSubmit={saveEdit}
         />
       ) : null}
+      {translations.review}
     </>
   );
   if (!nativePane) return screenView;

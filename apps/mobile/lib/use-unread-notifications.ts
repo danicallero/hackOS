@@ -1,5 +1,5 @@
 import { EVENTS } from "@hackos/shared/events";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
 import { apiFetch } from "./api";
@@ -20,23 +20,22 @@ export function useUnreadNotificationCount(): number {
   const { me } = useMeContext();
   const [count, setCount] = useState(0);
 
-  const refresh = useCallback(async () => {
-    if (!me) return;
-    try {
-      const inbox = await apiFetch<UnreadInboxResponse>(
-        "/api/me/notifications?unread=true&limit=1&offset=0",
-      );
-      setCount(inbox.total);
-    } catch {
-      // The badge has no room for an error; the inbox it opens shows the failed read.
-    }
-  }, [me]);
+  const userId = me?.id ?? null;
 
   useEffect(() => {
-    if (!me) {
-      setCount(0);
-      return;
-    }
+    setCount(0);
+    if (userId === null) return;
+    let current = true;
+    const refresh = async () => {
+      try {
+        const inbox = await apiFetch<UnreadInboxResponse>(
+          "/api/me/notifications?unread=true&limit=1&offset=0",
+        );
+        if (current) setCount(inbox.total);
+      } catch {
+        // The badge has no room for an error; the inbox it opens shows the failed read.
+      }
+    };
     void refresh();
     const unsubscribeChanges = subscribeToNotificationChanges(() => void refresh());
     const unsubscribeServer = subscribeToServerEvent(EVENTS.USER_NOTIFICATION, () => {
@@ -46,11 +45,12 @@ export function useUnreadNotificationCount(): number {
       if (state === "active") void refresh();
     });
     return () => {
+      current = false;
       unsubscribeChanges();
       unsubscribeServer();
       appStateSubscription.remove();
     };
-  }, [refresh, me]);
+  }, [userId]);
 
   return count;
 }

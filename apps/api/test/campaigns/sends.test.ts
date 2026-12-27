@@ -6,6 +6,7 @@ import { pool, withTransaction } from "../../src/db/pool.js";
 import {
   assignRole,
   asUser,
+  createRole,
   createUser,
   createUserWithCapabilities,
   expectIdempotentReplay,
@@ -49,6 +50,30 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     expect(same.audience).not.toEqual(audience);
   });
 
+  it("needs applications:review to be chosen by application state (H54)", async () => {
+    const { headers, path, producer } = await withEmail();
+    const { rows } = await pool.query(
+      "INSERT INTO applications (name, template, event_key) VALUES ('Form', '[]', current_edition()) RETURNING id",
+    );
+    const audience = {
+      ...{ version: 1, exclude: [] },
+      include: [{ type: "application", applicationIds: [rows[0].id], statuses: ["rejected"] }],
+    };
+    const choose = () => call(headers, "PATCH", path, { basedOn: 2, audience });
+    const refused = await choose();
+    expect(refused.statusCode).toBe(403);
+    expect(reason(refused)).toBe("campaign_audience_application_forbidden");
+    await assignRole(producer, await createRole([CAPABILITIES.APPLICATIONS_REVIEW]));
+    expect((await choose()).json()).toMatchObject({ audience, revision: 3 });
+    // Another change of the email does not choose the audience again.
+    await pool.query(
+      "DELETE FROM user_roles WHERE user_id = $1 AND role_id = (SELECT max(id) FROM roles)",
+      [producer],
+    );
+    const renamed = await call(headers, "PATCH", path, { basedOn: 3, name: "Otro", audience });
+    expect(renamed.statusCode).toBe(200);
+  });
+
   it("is needed to approve an email and only fits in one", async () => {
     const { headers, approverHeaders, path } = await withEmail();
     const cleared = await call(headers, "PATCH", path, { basedOn: 2, audience: null });
@@ -79,7 +104,8 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
   });
 
   it("goes to someone chosen by hand, but is not saved with an account that is closed", async () => {
-    const { headers, path } = await withEmail();
+    const { headers, path, producer } = await withEmail();
+    await assignRole(producer, await createRole([CAPABILITIES.CAMPAIGNS_SEND]));
     const { people } = await reachable(2);
     const [person, closed] = people as [number, number];
     await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = $1", [closed]);
@@ -97,6 +123,37 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     const senderHeaders = asUser(await createSender());
     const seen = await call(senderHeaders, "GET", `${path}/recipients`);
     expect(seen.json()).toMatchObject({ items: [{ name: "Person 0" }], total: 1 });
+  });
+
+  it("needs campaigns:send to add people by hand, and not to keep them or take them out (H51)", async () => {
+    const { headers, path, producer } = await withEmail();
+    const { people } = await reachable(2);
+    const [one, other] = people as [number, number];
+    const byHand = (...userIds: number[]) =>
+      userIds.length > 0 ? [{ type: "people", userIds }] : [];
+    const choose = (basedOn: number, include: number[], exclude: number[]) =>
+      call(headers, "PATCH", path, {
+        basedOn,
+        audience: {
+          version: 1,
+          include: [{ type: "checked_in" }, ...byHand(...include)],
+          exclude: byHand(...exclude),
+        },
+      });
+    const refused = async (...change: Parameters<typeof choose>) => {
+      const res = await choose(...change);
+      expect([res.statusCode, reason(res)]).toEqual([403, "campaign_audience_people_forbidden"]);
+    };
+    await refused(2, [one], []);
+    await refused(2, [], [one]);
+    await assignRole(producer, await createRole([CAPABILITIES.CAMPAIGNS_SEND]));
+    expect((await choose(2, [one], [other])).statusCode).toBe(200);
+    await pool.query(
+      "DELETE FROM user_roles WHERE user_id = $1 AND role_id = (SELECT max(id) FROM roles)",
+      [producer],
+    );
+    await refused(3, [one, other], []);
+    expect((await choose(3, [one], [])).json()).toMatchObject({ revision: 4 });
   });
 
   it("does not change in the database while the email is approved", async () => {

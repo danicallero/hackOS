@@ -5,9 +5,10 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { audienceFits } from "@/lib/campaign-audience";
+import { audienceFits, audienceWithout, peopleRefusedIn } from "@/lib/campaign-audience";
 import {
   deliveriesApi,
   type EmailDraftContent,
@@ -33,6 +34,13 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_SCHEDULED_SEND_NOT_FOUND,
 ];
 
+/** The audience can stop being usable after it was saved, and the API then refuses the whole copy. */
+const AUDIENCE_REFUSED: readonly (string | null)[] = [
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN,
+];
+
 const FAILED: Record<Action, MessageKey> = {
   save: "couldNotSaveCampaignEmail",
   approve: "couldNotApproveCampaignEmail",
@@ -54,12 +62,14 @@ export function useEmailActions(
 ) {
   const { t } = useLocale();
   const router = useRouter();
+  const mounted = useMounted();
   const [pending, setPending] = useState<Action | null>(null);
   const [failure, setFailure] = useState<{ action: Action; error: unknown } | null>(null);
   // Two presses of the shortcut can both arrive before the button renders as disabled.
   const running = useRef(false);
   // A retry goes on with the copy that was already created.
   const copy = useRef<CampaignDeliveryDetail | null>(null);
+  const [confirmingResult, setConfirmingResult] = useState(false);
 
   function refused(error: unknown) {
     if (CHANGED_ELSEWHERE.includes(apiErrorReason(error))) onStale();
@@ -86,18 +96,28 @@ export function useEmailActions(
     toast.success(t(message), { compactTitle: t(title) });
   }
 
-  const save = (basedOn = draft.base.revision) =>
+  const save = (onto = draft.base) =>
     run("save", async () => {
       const sent = draft.content;
-      const saved = await deliveriesApi.save(delivery, basedOn, draft.changes());
+      const saved = await deliveriesApi.save(delivery, onto.revision, draft.changes(onto));
       draft.saved(saved, sent);
       done(saved, "campaignEmailSaved", "saveChanges");
     });
 
-  const approve = () =>
+  /** H60: a result that is not public yet only goes out if the approver says so. */
+  const approve = (confirmed = false) =>
     run("approve", async () => {
-      const approved = await deliveriesApi.approve(delivery, draft.base.revision);
-      done(approved, "campaignEmailWasApproved", "campaignEmailApprove");
+      try {
+        const { revision } = draft.base;
+        const approved = await deliveriesApi.approve(delivery, revision, confirmed);
+        done(approved, "campaignEmailWasApproved", "campaignEmailApprove");
+      } catch (error) {
+        if (apiErrorReason(error) !== ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC) throw error;
+        setConfirmingResult(true);
+        return;
+      } finally {
+        if (confirmed) setConfirmingResult(false);
+      }
     });
 
   const withdraw = () =>
@@ -121,15 +141,35 @@ export function useEmailActions(
         delivery.name,
         content.files,
       );
-      const changes = emailChanges(
-        { email: {}, files: content.files, audience: null },
-        audienceFits(content.audience) ? content : { ...content, audience: null },
-      );
-      const created =
-        Object.keys(changes).length > 0
-          ? await deliveriesApi.save(copy.current, copy.current.revision, changes)
-          : copy.current;
-      done(created, "campaignEmailCreated", "campaignEmailCopy");
+      const target = copy.current;
+      const fill = async (audience: EmailDraftContent["audience"]) => {
+        const changes = emailChanges(
+          { email: {}, files: content.files, audience: null },
+          { ...content, audience },
+        );
+        return Object.keys(changes).length > 0
+          ? deliveriesApi.save(target, target.revision, changes)
+          : target;
+      };
+      const wanted = audienceFits(content.audience) ? content.audience : null;
+      let created: CampaignDeliveryDetail;
+      try {
+        created = await fill(wanted);
+        done(created, "campaignEmailCreated", "campaignEmailCopy");
+      } catch (error) {
+        if (!wanted || !AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
+        const gone = peopleRefusedIn(error);
+        const left = gone.length > 0 ? audienceWithout(wanted, gone) : null;
+        created = await fill(left);
+        storeDelivery(created);
+        toast.warning(
+          left
+            ? t("campaignEmailCreatedWithoutPeople", { count: gone.length })
+            : t("campaignEmailCreatedWithoutAudience"),
+          { compactTitle: t("campaignEmailCopy") },
+        );
+      }
+      if (!mounted.current) return;
       // The text is in the copy: leaving must not ask about unsaved changes.
       flushSync(() => draft.startFrom(delivery));
       router.push(`/campaigns/${created.campaignId}/deliveries/${created.id}`);
@@ -149,7 +189,8 @@ export function useEmailActions(
     const { action, error } = failure;
     const changed = CHANGED[action];
     if (changed && apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED) {
-      return t(changed);
+      // The notice of the conflict already says it, with every way out.
+      return draft.conflict ? null : t(changed);
     }
     return apiErrorText(error, t, t(FAILED[action]));
   }
@@ -157,6 +198,8 @@ export function useEmailActions(
   return {
     pending,
     failure: failureText(),
+    confirmingResult,
+    stopConfirming: () => setConfirmingResult(false),
     clearFailure: () => setFailure(null),
     save,
     approve,

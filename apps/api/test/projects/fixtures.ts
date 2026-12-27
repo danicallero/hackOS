@@ -1,7 +1,6 @@
 import { pool } from "../../src/db/pool.js";
 import { ensureApplicationFormVersion, grantAttendeeRole } from "../helpers.js";
 
-/** challenges.author needs a sponsor -> enterprise chain. */
 export async function createChallenge(title: string): Promise<number> {
   const suffix = crypto.randomUUID();
   const owner = await pool.query(
@@ -11,13 +10,13 @@ export async function createChallenge(title: string): Promise<number> {
   const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `Enterprise ${suffix}`,
   ]);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, owner.rows[0].id],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterprise.rows[0].id,
+    owner.rows[0].id,
+  ]);
   const challenge = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [sponsor.rows[0].id, title],
+    `INSERT INTO challenges (enterprise_id, title) VALUES ($1, $2) RETURNING id`,
+    [enterprise.rows[0].id, title],
   );
   return challenge.rows[0].id;
 }
@@ -50,8 +49,7 @@ export async function setHackingWindow(open: boolean): Promise<void> {
     ? [new Date(Date.now() - 60 * 60 * 1000), new Date(Date.now() + 60 * 60 * 1000)]
     : [null, null];
   await pool.query(
-    `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at) VALUES (1, $1, $2)
-     ON CONFLICT (id) DO UPDATE SET hacking_starts_at = $1, hacking_ends_at = $2`,
+    `UPDATE editions SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE is_current`,
     [startsAt, endsAt],
   );
 }

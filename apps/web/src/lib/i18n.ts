@@ -109,7 +109,10 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     if (isKiosk) return;
     if (isLanguage(me?.language)) setLanguage(me.language);
   }, [me?.language, isKiosk]);
-  useEffect(() => {
+  // In a layout effect, so a page the server renders again already finds the new cookie. The Spanish
+  // shell that hydrates first is not a choice and is never stored.
+  useLayoutEffect(() => {
+    if (document.documentElement.dataset.localeReady !== "true") return;
     try {
       window.localStorage.setItem(LANGUAGE_PREFERENCE_KEY, language);
     } catch {

@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   PublicAnnouncement,
@@ -85,7 +86,7 @@ export function ScheduleBlock({
 
   const timeFormat = useMemo(
     () =>
-      new Intl.DateTimeFormat(language, {
+      dateFormat(language, {
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,
@@ -94,7 +95,7 @@ export function ScheduleBlock({
     [language, timezone],
   );
   const dayFormat = useMemo(
-    () => new Intl.DateTimeFormat(language, { weekday: "short", timeZone: timezone }),
+    () => dateFormat(language, { weekday: "short", timeZone: timezone }),
     [language, timezone],
   );
 

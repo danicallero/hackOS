@@ -12,19 +12,31 @@ jest.mock("react-native", () => ({
 jest.mock("./auth-client", () => ({
   authClient: { getCookie: jest.fn(() => "session=restored") },
 }));
-jest.mock("./env", () => ({ API_URL: "https://api.hackos.test" }));
+jest.mock("./env", () => {
+  const env = {
+    API_URL: "https://api.hackos.test",
+    announceChange: () => {},
+    onApiUrlChange: (listener: () => void) => {
+      env.announceChange = listener;
+    },
+  };
+  return env;
+});
 jest.mock("expo-application", () => ({ nativeBuildVersion: "42" }));
 jest.mock("expo-device", () => ({}));
 
 import { EVENTS } from "@hackos/shared/events";
 import {
+  isServerEventConnected,
   setServerEventIdentity,
   startLogisticsEventStream,
   startPersonalEventStream,
+  startPublicContentEventStream,
   startQueueEventStream,
   subscribeToServerEvent,
 } from "./server-events";
 
+const mockEnv = jest.requireMock<{ API_URL: string; announceChange: () => void }>("./env");
 const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
@@ -193,5 +205,56 @@ describe("multiplexed native events (#892)", () => {
     await settle();
     expect(old).not.toHaveBeenCalled();
     expect(connections[0].signal.aborted).toBe(true);
+  });
+  it("names the stream each recovery belongs to", async () => {
+    const paths: string[] = [];
+    const onResync = ({ path }: { path: string }) => paths.push(path);
+    stops.push(
+      startQueueEventStream({ onResync }),
+      startLogisticsEventStream({ onResync }),
+      startPublicContentEventStream({ onResync }),
+      startPersonalEventStream({ onResync }),
+    );
+    const recovered = jest.fn();
+    for (const scope of ["queue", "logistics", "public-content", "personal"])
+      stops.push(subscribeToServerEvent(EVENTS.REALTIME_RESYNC, recovered, scope));
+    await jest.advanceTimersByTimeAsync(100);
+    for (const scope of ["queue", "logistics", "public-content", "personal"]) {
+      connections[0].emit(scope, 1);
+      connections[0].emit(scope, 3);
+    }
+    await settle();
+    const expected = [
+      "/api/queue/stream",
+      "/api/logistics/stream",
+      "/api/realtime/stream",
+      "/api/queue/me/stream",
+    ];
+    expect(paths).toEqual(expected);
+    expect(recovered.mock.calls.map(([event]) => event.data.path)).toEqual(expected);
+  });
+  it("closes the connection when the app changes server", async () => {
+    stops.push(startPersonalEventStream());
+    await jest.advanceTimersByTimeAsync(100);
+    expect(isServerEventConnected()).toBe(true);
+
+    mockEnv.announceChange();
+
+    expect(connections[0].signal.aborted).toBe(true);
+    expect(isServerEventConnected()).toBe(false);
+  });
+  it("reconnects the same person on the new server", async () => {
+    stops.push(startPersonalEventStream());
+    await jest.advanceTimersByTimeAsync(100);
+    mockEnv.API_URL = "https://other.hackos.test";
+    setServerEventIdentity(101);
+    mockEnv.API_URL = "https://api.hackos.test";
+    expect(connections[0].signal.aborted).toBe(true);
+    stops.push(startPersonalEventStream());
+    await jest.advanceTimersByTimeAsync(100);
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining("https://other.hackos.test/"),
+      expect.anything(),
+    );
   });
 });

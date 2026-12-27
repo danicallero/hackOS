@@ -1,9 +1,11 @@
 import type { CampaignAudience, CampaignAudiencePerson } from "@hackos/shared/campaign-audience";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { pool, type Queryable } from "../../db/pool.js";
+import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
-import { BadRequestError } from "../../runtime/errors.js";
+import { BadRequestError, ForbiddenError } from "../../runtime/errors.js";
 import { type AudienceScope, readScope } from "./audience.js";
 import type { AudiencePeopleQuery } from "./schemas.js";
 import { getCampaign } from "./service.js";
@@ -33,6 +35,25 @@ export async function findAudiencePeople(
   return { items: rows };
 }
 
+const chosenIn = (groups: CampaignAudience["include"]) =>
+  groups.flatMap((group) => (group.type === "people" ? group.userIds : []));
+
+/** Whoever cannot know who receives an email (H51) can keep or take out people, not name them. */
+export async function assertCanAddPeople(
+  auth: AuthorizationContext,
+  saved: CampaignAudience | null,
+  wanted: CampaignAudience,
+): Promise<void> {
+  const adds = (["include", "exclude"] as const).some((side) => {
+    const before = new Set(chosenIn(saved?.[side] ?? []));
+    return chosenIn(wanted[side]).some((id) => !before.has(id));
+  });
+  if (!adds || (await userHasCapability(auth, CAPABILITIES.CAMPAIGNS_SEND))) return;
+  throw new ForbiddenError("Choosing people by hand needs campaigns:send", {
+    code: ERROR_REASONS.CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN,
+  });
+}
+
 /**
  * Only when an audience is saved: an account that is closed later just gets nothing, and there is
  * nobody left to protect in a list of excluded people.
@@ -42,9 +63,7 @@ export async function assertPeopleAvailable(
   { synthetic }: AudienceScope,
   { include, exclude }: CampaignAudience,
 ): Promise<void> {
-  const chosen = [...include, ...exclude].flatMap((group) =>
-    group.type === "people" ? group.userIds : [],
-  );
+  const chosen = chosenIn([...include, ...exclude]);
   if (chosen.length === 0) return;
   const { rows } = await db.query<{ id: number }>(
     `SELECT u.id FROM users u WHERE ${AVAILABLE_SQL} AND u.id = ANY($2::int[])`,

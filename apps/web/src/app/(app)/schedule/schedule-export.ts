@@ -1,7 +1,7 @@
 // H48, H59: values are the ones the table shows, not raw ids.
 
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { resolveLocation } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { buildCsv } from "@/lib/csv";
 import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
@@ -32,15 +32,6 @@ export function defaultExportColumns(config: TableConfig): ColumnId[] {
 export function scheduleCsvFilename(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `schedule-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.csv`;
-}
-
-export function scheduleExportTitle(item: PublicScheduleItem, language: Language): string {
-  if (item.primaryLanguage === language) return item.title;
-  return (
-    item.titleI18n?.[language] ||
-    (item.primaryLanguage === "en" ? item.title : item.titleI18n?.en) ||
-    item.title
-  );
 }
 
 function dateTime(iso: string | null, ctx: ScheduleExportContext): string {
@@ -80,7 +71,7 @@ export function scheduleExportValue(
     case "location":
       return resolveLocation(item, language) ?? "";
     case "item":
-      return scheduleExportTitle(item, language);
+      return resolveScheduleText(item, language).title;
     case "owners":
       return ownerNames(item);
     case "notes":

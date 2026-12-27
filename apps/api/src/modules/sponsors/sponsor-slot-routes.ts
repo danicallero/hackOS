@@ -60,6 +60,10 @@ const activityBody = z
   })
   .strict();
 
+const newActivityBody = activityBody.extend({
+  titleLanguage: scheduleBody.shape.titleLanguage,
+});
+
 function actor(userId: number | null): number {
   if (userId == null) throw new UnauthorizedError();
   return userId;
@@ -335,7 +339,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       preHandler: [enterprise, idempotencyGuard],
       schema: {
         params: enterpriseParams,
-        body: activityBody,
+        body: newActivityBody,
         summary: "Create an activity",
         description:
           "The company's talk or activity. Without `scheduleId` it is a draft: it takes no slot, spends no claim and only the company and the organisation read it. Drafts included, a company has at most as many activities as slots it can hold, its claim limit plus those staff gave it: 409 `sponsor_activity_limit` past that, for staff too. With `scheduleId` it also claims that slot, or uses it if already held, and places the activity there in one step: 409 when the slot is taken or the company has no claims left, and then nothing is created (H68, H69). The limit does not bind a caller holding both `sponsors:manage` and `schedule:manage`. Speakers with an account must belong to the company.",

@@ -356,8 +356,7 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
 
     const enterprise = await client.query<{ id: number }>(
-      `INSERT INTO enterprises (name, director_id) VALUES ('Event-day Load Enterprise', $1) RETURNING id`,
-      [operators[0]],
+      `INSERT INTO enterprises (name) VALUES ('Event-day Load Enterprise') RETURNING id`,
     );
     const enterpriseId = enterprise.rows[0]?.id;
     if (enterpriseId === undefined || operators[0] === undefined) {
@@ -399,11 +398,11 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
     const challengeRows = await client.query<{ id: number; title: string }>(
       `INSERT INTO challenges
-         (author, title, description, judging_panel_criteria, visibility, max_in_waiting_area)
-       SELECT t.author, t.title, 'Issue #544 representative load fixture', NULL, 'visible', 1000
-         FROM unnest($1::int[], $2::text[]) AS t(author, title)
+         (enterprise_id, title, description, judging_panel_criteria, visibility)
+       SELECT $1::int, t.title, 'Issue #544 representative load fixture', NULL, 'visible'
+         FROM unnest($2::text[]) AS t(title)
        RETURNING id, title`,
-      [challengeTitles.map((_, index) => sponsorIds[index % sponsorIds.length]), challengeTitles],
+      [enterpriseId, challengeTitles],
     );
     const challengeIdByTitle = new Map(
       challengeRows.rows.map((row) => [row.title, Number(row.id)]),
@@ -460,6 +459,10 @@ async function prepareFixture(options: Options): Promise<Fixture> {
         [targetGroupIds, donorChallengeIds],
       );
     }
+    await client.query(
+      `UPDATE queue_groups SET max_in_waiting_area = 1000 WHERE id = ANY($1::int[])`,
+      [queueGroupIds],
+    );
     const sharedQueueGroupIds = queueGroupIds.slice(0, options.sharedQueues);
     await client.query(
       `INSERT INTO enterprise_judges (enterprise_id, user_id, added_by)
@@ -468,8 +471,8 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
 
     const roomRows = await client.query<{ id: number }>(
-      `INSERT INTO rooms (name, status)
-       SELECT 'Event-day Room ' || n, 'active'
+      `INSERT INTO rooms (name)
+       SELECT 'Event-day Room ' || n
          FROM generate_series(1, $1::int) AS n RETURNING id`,
       [options.rooms],
     );
@@ -488,20 +491,11 @@ async function prepareFixture(options: Options): Promise<Fixture> {
       ]!;
     });
     await client.query(
-      `INSERT INTO room_queue_state (room_id, is_paused, max_in_waiting_area)
-       SELECT unnest($1::int[]), false, 1000`,
-      [rooms],
-    );
-    await client.query(
-      `INSERT INTO room_enterprises (room_id, enterprise_id)
-       SELECT unnest($1::int[]), $2`,
-      [rooms, enterpriseId],
-    );
-    await client.query(
-      `INSERT INTO room_queue_groups (room_id, queue_group_id)
-       SELECT assignment.room_id, assignment.queue_group_id
-         FROM unnest($1::int[], $2::int[]) AS assignment(room_id, queue_group_id)`,
-      [rooms, roomQueueGroupIds],
+      `UPDATE rooms SET is_paused = false, enterprise_id = $2, enterprise_assigned_at = now(),
+              queue_group_id = assignment.queue_group_id, queue_assigned_at = now()
+         FROM unnest($1::int[], $3::int[]) AS assignment(room_id, queue_group_id)
+        WHERE rooms.id = assignment.room_id`,
+      [rooms, enterpriseId, roomQueueGroupIds],
     );
     await client.query(
       `UPDATE queue_settings

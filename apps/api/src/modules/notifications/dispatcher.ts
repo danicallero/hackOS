@@ -5,7 +5,8 @@ import { withTransaction } from "../../db/pool.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { notificationDispatchTotal } from "../../runtime/metrics.js";
-import { type Delivery, MAX_ATTEMPTS, type OutboxRow, prepareDelivery } from "./channels/index.js";
+import { type Delivery, maxAttemptsOf, type OutboxRow, prepareDelivery } from "./channels/index.js";
+import { EMAIL_TEST_CATEGORY } from "./email-senders.js";
 import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
 
 /**
@@ -15,15 +16,19 @@ import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
  * offer no deduplication, so a process dying between send and commit repeats that row once its lease
  * ends.
  *
- * Failures back off exponentially and are parked as `failed` (never deleted) after MAX_ATTEMPTS or on
+ * Failures back off exponentially and are parked as `failed` (never deleted) after `maxAttemptsOf` or on
  * a PermanentDispatchError; SupersededDispatchError parks as `superseded` (H51).
  *
  * Promotional email has a lane of its own (#1420): another queue and a limited pace. Thousands of
  * campaign rows can wait there for hours while account and event messages leave at once.
+ *
+ * Tests of a campaign email have another one: their images travel inside the message, so a few of
+ * them can hold a relay for minutes.
  */
 
 const QUEUE_NAME = "notifications-outbox";
 const PROMOTIONAL_QUEUE_NAME = "notifications-promotional";
+const TEST_QUEUE_NAME = "notifications-email-tests";
 const BASE_DELAY_MS = 30_000;
 const MAX_DELAY_MS = 30 * 60_000;
 /** Longer than an SMTP send whose every step nears its own timeout (channels/email-adapters/smtp.ts). */
@@ -46,14 +51,15 @@ type RowOutcome = "sent" | "failed" | "parked" | "superseded";
 
 type LeasedRow = OutboxRow & { leased_until: string };
 
-const ACTIVE_USER = "u.account_state = 'active' AND u.anonymized_at IS NULL";
+const ACTIVE_USER = "u.account_state = 'active'";
 
-type Lane = "operational" | "promotional";
+type Lane = "operational" | "promotional" | "tests";
 
-/** The text of the partial indexes of migration 1018. */
+/** The first two start with the text of the partial indexes of migration 1057. */
 const LANE_SQL: Record<Lane, string> = {
-  operational: `o.category <> '${PROMOTIONAL_CATEGORY}'`,
+  operational: `o.category <> '${PROMOTIONAL_CATEGORY}' AND o.category <> '${EMAIL_TEST_CATEGORY}'`,
   promotional: `o.category = '${PROMOTIONAL_CATEGORY}'`,
+  tests: `o.category = '${EMAIL_TEST_CATEGORY}'`,
 };
 
 // Account removal locks the user before deleting its outbox rows, so claiming a row first would
@@ -116,7 +122,7 @@ async function recordDispatchFailure(
   const message = err instanceof Error ? err.message : String(err);
   const attempts = row.attempts + 1;
   const permanent = err instanceof PermanentDispatchError;
-  if (permanent || attempts >= MAX_ATTEMPTS) {
+  if (permanent || attempts >= maxAttemptsOf(row)) {
     await client.query(
       `UPDATE notification_outbox
        SET status = 'failed', attempts = $2, last_error = $3
@@ -201,12 +207,11 @@ const emptyResult = (): DrainResult => ({
   superseded: 0,
 });
 
-/** Exported so tests do not wait on BullMQ repeat timing. */
-export async function drainOutboxOnce(batchSize = 100): Promise<DrainResult> {
+async function drain(lane: Lane, batchSize: number): Promise<DrainResult> {
   const result = emptyResult();
 
   for (let i = 0; i < batchSize; i += 1) {
-    const outcome = await claimAndDispatchOne("operational");
+    const outcome = await claimAndDispatchOne(lane);
     if (!outcome) break;
     result.claimed += 1;
     result[outcome] += 1;
@@ -214,6 +219,11 @@ export async function drainOutboxOnce(batchSize = 100): Promise<DrainResult> {
 
   return result;
 }
+
+/** Exported, like the next one, so tests do not wait on BullMQ repeat timing. */
+export const drainOutboxOnce = (batchSize = 100) => drain("operational", batchSize);
+
+export const drainEmailTestsOnce = (batchSize = 100) => drain("tests", batchSize);
 
 const PACE_WINDOW_SECONDS = 10;
 /** More than what fits in a tick only when most rows have nothing to send, as in a stopped send. */
@@ -251,10 +261,14 @@ registerWorker(PROMOTIONAL_QUEUE_NAME, async (_job, _token, signal) => {
   await drainPromotionalOnce(signal);
 });
 
+registerWorker(TEST_QUEUE_NAME, async () => {
+  await drainEmailTestsOnce(config.NOTIFICATION_OUTBOX_BATCH_SIZE);
+});
+
 /** Not scheduled in tests. */
 export async function scheduleOutboxDispatcher(): Promise<void> {
   if (config.isTest) return;
-  for (const name of [QUEUE_NAME, PROMOTIONAL_QUEUE_NAME]) {
+  for (const name of [QUEUE_NAME, PROMOTIONAL_QUEUE_NAME, TEST_QUEUE_NAME]) {
     await getQueue(name).add(
       name,
       {},

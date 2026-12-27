@@ -47,11 +47,9 @@ const tokenCalls = () => calls.filter((c) => c.url === "https://oauth2.googleapi
 
 async function setEventName(name: string): Promise<void> {
   const { pool } = await import("../../src/db/pool.js");
-  await pool.query(
-    `INSERT INTO event_config (id, name) VALUES (1, $1)
-     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
-    [name],
-  );
+  await pool.query(`UPDATE editions SET name = $1, name_is_placeholder = false WHERE is_current`, [
+    name,
+  ]);
 }
 async function ticketHolder(): Promise<number> {
   const uid = await createUser();

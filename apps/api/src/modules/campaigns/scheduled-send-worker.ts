@@ -152,7 +152,7 @@ async function fail(client: PoolClient, due: DueSend, reason: string): Promise<v
       userId,
       category: "campaigns",
       payload: {
-        ...{ template: "campaign.scheduleFailed", vars: { deliveryName } },
+        ...{ template: "campaign.scheduleFailed", vars: { deliveryName, reasonCode: reason } },
         ...{ kind: "schedule_failed", campaignId, deliveryId },
       },
       fixtureMarker: synthetic,

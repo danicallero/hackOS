@@ -1,7 +1,7 @@
 import { EMAIL_COLUMN_WIDTH } from "@hackos/shared/email-document";
 import { LANGS, type Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
-import { emailTemplateExists, translateEmail } from "../../lib/i18n.js";
+import { emailTemplateExists, translateEmail, translateErrorCode } from "../../lib/i18n.js";
 
 /**
  * H52. `payload.vars` never chooses the language: it is `payload.language` when set, else
@@ -381,6 +381,9 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     rejectionDetails: "",
     ...payload.vars,
   };
+  if (typeof vars.reasonCode === "string") {
+    vars.reason = translateErrorCode(vars.reasonCode, language);
+  }
   if (templateName === "auth.invite") Object.assign(vars, inviteVars(vars, language));
   if (templateName === "project.invite") {
     vars.projectUrl = new URL("/my-project", config.WEB_URL).toString();
@@ -389,7 +392,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
   const heading = emailTemplateExists(`mail.${templateName}.heading`, language)
     ? translateEmail(`mail.${templateName}.heading`, language, vars)
     : subject;
-  const rendered = translateEmail(`mail.${templateName}.body`, language, vars);
+  const rendered = translateEmail(`mail.${templateName}.body`, language, vars).trim();
   const text = bodyToPlainText(rendered);
   const html = brandWrapHtml(
     subject,

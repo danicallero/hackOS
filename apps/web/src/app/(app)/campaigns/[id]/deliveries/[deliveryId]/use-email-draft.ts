@@ -8,36 +8,19 @@ import type {
 } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { useState } from "react";
-import { audienceOrNone, sameAudience } from "@/lib/campaign-audience";
+import { audienceOrNone } from "@/lib/campaign-audience";
 import {
   contentOf,
   draftFits,
   type EmailDraftContent,
   emailChanges,
+  rebaseDraft,
   sameDraft,
-  sameEmail,
-  sameFiles,
 } from "@/lib/campaign-deliveries";
-import { LANGS } from "@/lib/i18n";
+import { showsImage } from "@/lib/campaign-email-body";
+import { useLanguageUndo } from "../../use-language-undo";
 
 const BLANK: CampaignEmailContent = { subject: "", preheader: null, format: "markdown", body: "" };
-
-/** What was sent takes the shape the API gave it; what was written meanwhile stays. */
-function afterSave(
-  now: EmailDraftContent,
-  sent: EmailDraftContent,
-  saved: EmailDraftContent,
-): EmailDraftContent {
-  const email = LANGS.map((language) => [
-    language,
-    (sameEmail(now.email[language], sent.email[language]) ? saved : now).email[language],
-  ]);
-  return {
-    email: Object.fromEntries(email),
-    files: sameFiles(now.files, sent.files) ? saved.files : now.files,
-    audience: sameAudience(now.audience, sent.audience) ? saved.audience : now.audience,
-  };
-}
 
 /**
  * What the person is writing, over the revision they started from. A newer one is taken only while
@@ -45,14 +28,17 @@ function afterSave(
  * Otherwise `conflict` is true and their text stays.
  */
 export function useEmailDraft(latest: CampaignDeliveryDetail) {
-  const [draft, setDraft] = useState({ base: latest, content: contentOf(latest) });
+  const [draft, setDraft] = useState({ base: latest, content: contentOf(latest), round: 0 });
+  const languageUndo = useLanguageUndo();
   const { base, content } = draft;
   const dirty = !sameDraft(content, contentOf(base));
   const isNewer = latest.revision > base.revision;
-  const takesTheirs = !dirty || sameDraft(content, contentOf(latest));
-  if (isNewer && takesTheirs) setDraft({ base: latest, content: contentOf(latest) });
+  const takesTheirs =
+    !dirty ||
+    sameDraft(rebaseDraft(contentOf(base), content, contentOf(latest)), contentOf(latest));
+  if (isNewer && takesTheirs) setDraft({ ...draft, base: latest, content: contentOf(latest) });
   else if (isNewer && sameDraft(contentOf(base), contentOf(latest))) {
-    setDraft({ base: latest, content });
+    setDraft({ ...draft, base: latest });
   }
 
   const change = (next: (current: EmailDraftContent) => Partial<EmailDraftContent>) =>
@@ -63,6 +49,20 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
   const setEmail = (language: Language, own: CampaignEmailContent | undefined) =>
     change(({ email }) => ({ email: { ...email, [language]: own } }));
 
+  function removeLanguage(language: Language) {
+    const own = content.email[language];
+    if (!own) return;
+    const shown = content.files.filter(({ id }) => showsImage(own.body, id));
+    setEmail(language, undefined);
+    languageUndo.offer(language, () =>
+      change(({ email, files }) => {
+        if (email[language]) return {};
+        const detached = shown.filter(({ id }) => !files.some((file) => file.id === id));
+        return { email: { ...email, [language]: own }, files: [...files, ...detached] };
+      }),
+    );
+  }
+
   return {
     content,
     base,
@@ -70,14 +70,20 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
     conflict: isNewer && dirty,
     /** Whether the API would store it. */
     fits: draftFits(content),
-    changes: () => emailChanges(contentOf(base), content),
+    /** Over `onto`, which is `base` unless someone else saved meanwhile. */
+    changes: (onto: CampaignDeliveryDetail) =>
+      emailChanges(contentOf(onto), rebaseDraft(contentOf(base), content, contentOf(onto))),
+    /** Another one each time the text starts again, so nothing half done goes into it. */
+    round: draft.round,
     write: (language: Language, part: Partial<CampaignEmailContent>) =>
       change(({ email }) => ({
         email: { ...email, [language]: { ...(email[language] ?? BLANK), ...part } },
       })),
-    addLanguage: (language: Language, copied: CampaignEmailContent = BLANK) =>
-      setEmail(language, copied),
-    removeLanguage: (language: Language) => setEmail(language, undefined),
+    addLanguage: (language: Language, copied: CampaignEmailContent = BLANK) => {
+      languageUndo.forget();
+      setEmail(language, copied);
+    },
+    removeLanguage,
     attach: (file: CampaignAsset) =>
       change(({ files }) => ({
         files: files.some(({ id }) => id === file.id) ? files : [...files, file],
@@ -85,12 +91,19 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
     detach: (assetId: number) =>
       change(({ files }) => ({ files: files.filter(({ id }) => id !== assetId) })),
     aimAt: (audience: CampaignAudience) => change(() => ({ audience: audienceOrNone(audience) })),
-    startFrom: (delivery: CampaignDeliveryDetail) =>
-      setDraft({ base: delivery, content: contentOf(delivery) }),
+    startFrom: (delivery: CampaignDeliveryDetail) => {
+      languageUndo.forget();
+      setDraft(({ round }) => ({
+        base: delivery,
+        content: contentOf(delivery),
+        round: round + 1,
+      }));
+    },
     saved: (delivery: CampaignDeliveryDetail, sent: EmailDraftContent) =>
       setDraft((current) => ({
+        ...current,
         base: delivery,
-        content: afterSave(current.content, sent, contentOf(delivery)),
+        content: rebaseDraft(sent, current.content, contentOf(delivery)),
       })),
   };
 }

@@ -1,4 +1,8 @@
-import type { CampaignSendStopReason } from "@hackos/shared/campaigns";
+import type {
+  CampaignDeliveryDetail,
+  CampaignDeliveryProblem,
+  CampaignSendStopReason,
+} from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -33,6 +37,13 @@ export const campaignEmailPayload = (sendId: number): EmailPayload => ({
   template: CAMPAIGN_EMAIL_TEMPLATE,
   vars: { sendId },
 });
+
+/** H18, H60: what a file shows that nobody outside may see now. */
+const HIDDEN: readonly CampaignDeliveryProblem["reason"][] = [
+  "name_not_public",
+  "result_not_public",
+  "source_unknown",
+];
 
 interface Recipient {
   id: string;
@@ -115,17 +126,27 @@ async function claim(
   return person;
 }
 
-/** Returns the id the mail service gave to the message, or null when it reports nothing about it. */
-async function deliver(recipient: Recipient): Promise<string | null> {
-  const { userId, messageKey, campaignId, deliveryId, isEditionClosed } = recipient;
+interface Claimed {
+  delivery: CampaignDeliveryDetail;
+  person: { email: string; language: Language };
+}
+
+async function takeTurn(recipient: Recipient): Promise<Claimed> {
+  const { campaignId, deliveryId, isEditionClosed } = recipient;
   if (isEditionClosed) return stopForEveryone(recipient, "edition_closed");
   const delivery = await findDelivery(pool, { id: campaignId, deliveryId });
-  const isHidden = delivery.problems.some(
-    ({ reason }) => reason === "not_public" || reason === "source_unknown",
-  );
-  if (isHidden) return stopForEveryone(recipient, "not_public");
+  if (delivery.problems.some(({ reason }) => HIDDEN.includes(reason)))
+    return stopForEveryone(recipient, "not_public");
   const person = await withTransaction((client) => claim(client, recipient));
   if (typeof person === "string") throw new SupersededDispatchError(person);
+  return { delivery, person };
+}
+
+/** Returns the id the mail service gave to the message, or null when it reports nothing about it. */
+async function contactRelay(
+  { userId, messageKey }: Recipient,
+  { delivery, person }: Claimed,
+): Promise<string | null> {
   const unsubscribeUrl = unsubscribePageUrl(signUnsubscribeToken(userId));
   const { subject, html, text } = emailFor(delivery, person.language, { unsubscribeUrl });
   return sendRenderedEmail(
@@ -166,6 +187,28 @@ async function backToWaiting(client: PoolClient, { id, sendId }: Recipient): Pro
   );
 }
 
+/**
+ * An attempt that broke before its claim knows nothing of an earlier one that was sending, so it
+ * must not say that nobody got the message.
+ */
+const giveUpUnclaimed = (client: PoolClient, { id }: Recipient) =>
+  client.query(
+    `UPDATE campaign_send_recipients
+        SET status = CASE WHEN status = 'sending' THEN 'unconfirmed' ELSE 'failed' END
+      WHERE id = $1 AND status IN ('waiting', 'sending')`,
+    [id],
+  );
+
+async function recordFailure(
+  client: PoolClient,
+  recipient: Recipient,
+  { hasClaimed, isFinal }: { hasClaimed: boolean; isFinal: boolean },
+): Promise<void> {
+  if (hasClaimed && isFinal) await settle(client, recipient.id, "failed");
+  else if (hasClaimed) await backToWaiting(client, recipient);
+  else if (isFinal) await giveUpUnclaimed(client, recipient);
+}
+
 async function sendCampaignEmail(
   userId: number,
   payload: EmailPayload,
@@ -174,9 +217,12 @@ async function sendCampaignEmail(
   const recipient = await findRecipient(userId, payload.vars?.sendId);
   const context = { ...getRequestContext(), edition: recipient.eventKey };
   await runWithRequestContext(context, async () => {
+    let hasClaimed = false;
     let messageId: string | null;
     try {
-      messageId = await deliver(recipient);
+      const claimed = await takeTurn(recipient);
+      hasClaimed = true;
+      messageId = await contactRelay(recipient, claimed);
     } catch (error) {
       if (error instanceof SupersededDispatchError) throw error;
       if (error instanceof UnconfirmedDispatchError) {
@@ -184,9 +230,7 @@ async function sendCampaignEmail(
         throw new PermanentDispatchError(error.message);
       }
       const isFinal = isLast || error instanceof PermanentDispatchError;
-      await record((client) =>
-        isFinal ? settle(client, recipient.id, "failed") : backToWaiting(client, recipient),
-      );
+      await record((client) => recordFailure(client, recipient, { hasClaimed, isFinal }));
       throw error;
     }
     await record((client) => accept(client, recipient.id, messageId));

@@ -14,15 +14,14 @@ import { likeContains } from "../../lib/like.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { repositoryScopeFor, requireRepositoryListAccess } from "./access.js";
 import {
-  decideNativeEdits,
   nativeForm,
   nativeProject,
   nativeProjects,
   projectEstimates,
-  requestNativeEdits,
   saveNativeDraft,
   saveNativeForm,
   submitNativeProject,
+  unlockNativeProject,
   withdrawNativeSubmission,
 } from "./native.js";
 import { assertGalleryVisible, isArchivedEdition, projectPhase, projectViewer } from "./policy.js";
@@ -71,20 +70,6 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
   );
 
   r.post(
-    "/api/me/projects/:id/edit-requests",
-    {
-      ...auth,
-      schema: {
-        params,
-        body: z.object({ reason: z.string().trim().min(1).max(1000) }),
-        summary: "Request project edits",
-        description:
-          "Records an audited exception request without changing the last submitted snapshot (H20,H53).",
-      },
-    },
-    (q) => requestNativeEdits(q.userId as number, q.params.id, q.body.reason),
-  );
-  r.post(
     "/api/projects/:id/unlock",
     {
       ...staff,
@@ -92,14 +77,14 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
         params,
         body: z.object({
           reason: z.string().trim().min(1).max(1000),
-          decision: z.enum(["approve", "deny", "unlock"]),
+          decision: z.literal("unlock"),
         }),
-        summary: "Decide project editing",
+        summary: "Return a project to its team",
         description:
-          "Audited organizer decision reopens the same project for edits with submission history retained and resubmission required (H21,H53).",
+          "Reopens the same project for edits, audited with its reason, with submission history retained and resubmission required (H21,H53).",
       },
     },
-    (q) => decideNativeEdits(q.userId as number, q.params.id, q.body.reason, q.body.decision),
+    (q) => unlockNativeProject(q.userId as number, q.params.id, q.body.reason),
   );
 
   r.put(
@@ -137,7 +122,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
         body: projectFormSchema,
         summary: "Define project form",
         description:
-          "Creates an audited immutable project form version with organizer-defined questions, question-owned libraries and optional YouTube presentation. Removing a library requires its UUID in library_deletions and deletes all catalog values transactionally. Working answers from closed editions are preserved. Existing submission snapshots retain their original version (#1007,H16,H54).",
+          "Creates an audited immutable project form version with organizer-defined questions, question-owned libraries and optional YouTube presentation. Leaving `sections` out keeps the stored ones; every field section must exist in the result. Removing a library requires its UUID in library_deletions and deletes all catalog values transactionally. Working answers from closed editions are preserved. Existing submission snapshots retain their original version (#1007,H16,H54).",
       },
     },
     (q) => saveNativeForm(q.userId as number, q.body),
@@ -219,7 +204,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
         querystring: projectGalleryQuerySchema,
         summary: "List project gallery",
         description:
-          "Paginated no-store project gallery honoring SQL-clock opening, audience, draft visibility and current name/photo consent on every read (#1008,#1009). Its optional project-name search ignores case and accents. Optional winnersOnly=true filters published winners before pagination; with challengeId it matches winners of that challenge (H60). Project staff (PROJECTS_READ) may browse before it opens. Scoped to the viewed edition (X-Edition): the opening, audience and draft rules of event settings apply to the current edition only, while the submitted projects of a closed, past edition are public. Each project carries its `edition` (`eventKey`, `name`). The audience-independent projection is computed once and shared through Valkey (30 s TTL, invalidated by project, public-content and directory changes); the viewer's own projects are always read live. A refusal is 403 with `details.reason` `gallery_closed` (with `details.opensAt`, null while unscheduled, and the event `details.timeZone`) or `gallery_audience` (H18).",
+          "Paginated no-store project gallery honoring SQL-clock opening, audience, draft visibility and each member's public profile, which decides their name, surname and photo, on every read (#1008,#1009). Its optional project-name search ignores case and accents. Optional winnersOnly=true filters published winners before pagination; with challengeId it matches winners of that challenge (H60). Project staff (PROJECTS_READ) may browse before it opens. Scoped to the viewed edition (X-Edition): the opening, audience and draft rules are those of that edition, while the submitted projects of a closed, past edition are public. Each project carries its `edition` (`eventKey`, `name`). The audience-independent projection is computed once and shared through Valkey (30 s TTL, invalidated by project, public-content and directory changes); the viewer's own projects are always read live. A refusal is 403 with `details.reason` `gallery_closed` (with `details.opensAt`, null while unscheduled, and the event `details.timeZone`) or `gallery_audience` (H18).",
       },
     },
     async (q, reply) => {
@@ -227,13 +212,15 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
       await assertGalleryVisible(pool, q.userId);
       const phase = await projectPhase(pool);
       const viewer = await projectViewer(pool, q.userId);
-      // Plan §8.2: gallery rules in event_config govern the current edition only.
+      // Plan §8.2: a closed past edition shows its submitted projects and never its drafts.
       const draftVisibility = (await isArchivedEdition(pool)) ? "team_only" : phase.draftVisibility;
       const { page, pageSize, search, challengeId, winnersOnly } = q.query;
       // H18: the viewer-independent projection is shared per audience.
       const shared = await sharedCache(
         "gallery",
         JSON.stringify([
+          // H18: a release that named members without a public profile may share this cache.
+          "profile-names",
           draftVisibility,
           // H18: synthetic accounts see only fixture projects, everyone else only real ones.
           viewer.fixtureMarker,
@@ -299,7 +286,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
         params,
         summary: "Read gallery project",
         description:
-          "The project's own edition decides, not the viewed one, so shared links keep working across editions; the payload carries `edition` (`eventKey`, `name`). Returns no-store gallery content from the last submitted snapshot, including for the project’s own team, and current consented active member display through the gallery phase policy; names are null when sharing is disabled (#1008,#1009).",
+          "The project's own edition decides, not the viewed one, so shared links keep working across editions; the payload carries `edition` (`eventKey`, `name`). Returns no-store gallery content from the last submitted snapshot, including for the project’s own team, and active members through the gallery phase policy; a member without a public profile has a null name, surname and photo (H18,#1008,#1009).",
       },
     },
     (q, reply) => {

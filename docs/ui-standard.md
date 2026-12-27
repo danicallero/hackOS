@@ -26,7 +26,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
-| **T6 Live console** | Judging desk, rooms overview, TV control | sticky `LiveBar` (scope + connection) → lanes |
+| **T6 Live console** | Judging desk, rooms of the event, TV control | sticky `LiveBar` (scope + connection) → lanes |
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
 
 Common to all:
@@ -57,6 +57,11 @@ Common to all:
   side panels and whole-screen cards (16 below 640 px). The header, body and footer
   of an overlay share one edge.
 - Title row 36 px. The way back is an arrow at the start of the title row.
+- A record's picture, logo or initial in `PageHeader` is never shorter than the title's line
+  plus the line under it: `size-header-mark` (50 px). A company's logo and a person's photo
+  are larger on their own record. The text is centred beside the picture, with or without
+  that second line and when the title wraps, and so are the arrow and the actions from
+  768 px. `e2e/browser/record-header.spec.ts` measures it.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:
   actions never get a row of their own there.
@@ -89,6 +94,15 @@ Common to all:
 | search | 320–400 | `SearchField` in a toolbar; full width only below 768 |
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
+
+**Fields on touch.** Below 16 px drawn, iOS zooms the page into the focused field and
+leaves it cut off. `globals.css` sets every field to `--font-size-touch-field`, over any
+class of its caller, and `usePageZoom` makes up for a Safari page zoom under 100 %. Never
+stop it with `maximum-scale` or `user-scalable`.
+
+**Width of a phone.** No page scrolls sideways from 320 px. A button that keeps only its
+icon there takes `iconOnly="phone"`, not a padding of its own.
+`e2e/browser/phone-width.spec.ts` checks the main routes.
 
 **Height on a phone.** The content starts as high as it can: one title row, one
 view row, one row of controls. Below 768 px:
@@ -135,6 +149,8 @@ status right after it (`state`), the facts on the line under the title (`meta`),
 actions at the trailing edge: one primary (the page's create action lives
 here, never in the toolbar), at most two secondary, the rest in `⋯` (`MoreMenu`). No
 subtitle unless it states a policy or consequence.
+A record whose title is a sentence (an audit entry) passes the same words with links as
+`richTitle`; `title` stays plain text for the browser tab.
 
 **Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never two view
 switcher rows, layouts included (`check:patterns`). Saved subsets of one list
@@ -210,8 +226,13 @@ set, goes to a `SidePanelEditor`.
 | Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
 | `SponsorSheet` detail panel (merchandising) | The record's fields and its company | The panel is the record. The challenges sheet only reads |
 | Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
+| Judging queues while planning (`queue/`, `QueuesTable`) | Teams and number of rooms of each queue | Trying numbers is what a plan is for, and nothing changes in the event until it is applied |
 | Record properties (`PropertyList`: person, role, company, challenge, project, application form) | Every simple field, name included, one at a time | The reader changes what they are looking at |
 | Single settings | Switches, applied at once | No form to submit |
+
+A table that is mostly read and sometimes planned as a whole opens without a field. One button
+turns its numbers into fields in the same place, so no column or figure moves, and
+`ContextualSaveBar` applies, discards or leaves (`QueuesTable`).
 
 Text cells commit with Enter or blur, confirm with one toast and its Undo, and
 revert with Escape (`InlineTextCell`); selects save on selection
@@ -272,7 +293,7 @@ entry, so the phone's back button returns to the list.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 
-**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6. Lanes beside each other go in a `LaneGrid`, which keeps their headings level (`e2e/browser/room-lanes-alignment.spec.ts`).
 
 **Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
 
@@ -424,7 +445,7 @@ In `apps/web/src/app` and domain components (the Retry rule also covers mobile):
 - A type role written by hand (`text-xs text-muted-foreground` for `type-meta`,
   and the other pairs in the script), `leading-*` beside a type size (`leading-none`
   in chips and keys excepted), `uppercase` or `tracking-*` outside TV and the
-  wordmark, a field whose text shrinks by width, and a CSS `font-size` without a
+  wordmark, a field that sets its text by screen size, and a CSS `font-size` without a
   token.
 - A colour outside `styles/theme.css`, or a retired second name for one
   (`bg-shell`, `text-card-foreground`, `bg-sidebar`).

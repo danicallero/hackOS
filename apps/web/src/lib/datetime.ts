@@ -1,10 +1,10 @@
 import {
-  dateLocales,
   formatInZone,
   instantToWallClock,
   wallClockToInstant,
   zoneOffsetMinutes,
 } from "@hackos/shared/event-time";
+import { type DateFormat, dateFormat } from "@hackos/shared/intl";
 import { getEventTimeZone } from "./event-time";
 import type { Translate } from "./i18n";
 import { LOCALE_CODES } from "./locale";
@@ -27,6 +27,26 @@ export function fromDatetimeLocal(
 ): string | null {
   if (!value) return null;
   return wallClockToInstant(value, timeZone);
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * H45: what a clock change does to a written time. `fromDatetimeLocal` moves a skipped one forward
+ * and takes the first of a repeated one, so a form can say so before anyone confirms it.
+ */
+export function clockChangeOf(
+  written: string,
+  at: string,
+  timeZone: string = getEventTimeZone(),
+): "skipped" | "repeated" | null {
+  const wall = written.slice(0, "0000-00-00T00:00".length);
+  if (instantToWallClock(at, timeZone) !== wall) return "skipped";
+  const ms = Date.parse(at);
+  const setBack = zoneOffsetMinutes(ms, timeZone) - zoneOffsetMinutes(ms + DAY_MS, timeZone);
+  if (setBack <= 0) return null;
+  const again = new Date(ms + setBack * 60_000).toISOString();
+  return instantToWallClock(again, timeZone) === wall ? "repeated" : null;
 }
 
 /** So publication-time fields say which clock a scheduled reveal uses (H45, H48). */
@@ -64,6 +84,7 @@ const DATE_PRESETS = {
   weekdayDayMonthText: { weekday: "short", day: "numeric", month: "short" },
   weekdayDayMonthLong: { weekday: "long", day: "numeric", month: "long" },
   weekdayLong: { weekday: "long" },
+  weekdayDay: { weekday: "long", day: "numeric" },
   monthLong: { month: "long" },
   monthYearLong: { month: "long", year: "numeric" },
   dateLong: { day: "numeric", month: "long", year: "numeric" },
@@ -90,8 +111,8 @@ export function eventDateFormat(
   language: Language,
   preset: DatePreset,
   timeZone: string = getEventTimeZone(),
-): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(dateLocales(LOCALE_CODES[language]), {
+): DateFormat {
+  return dateFormat(LOCALE_CODES[language], {
     ...DATE_PRESETS[preset],
     timeZone,
   });
@@ -106,6 +127,12 @@ export function formatEventDate(
 ): string {
   return formatInZone(value, timeZone, LOCALE_CODES[language], DATE_PRESETS[preset]);
 }
+
+/** The two halves of "on Sunday 9 at 10:00", in the event's time. */
+export const eventMoment = (language: Language) => ({
+  clock: (instant: string) => formatEventDate(instant, language, "clock"),
+  day: (instant: string) => formatEventDate(instant, language, "weekdayDay"),
+});
 
 /** "" for a non-positive or invalid span. */
 export function formatHoursMinutes(totalMinutes: number): string {

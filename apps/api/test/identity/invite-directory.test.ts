@@ -102,15 +102,6 @@ async function userLink(
   return rows[0].id;
 }
 
-async function enterpriseLink(token: string, enterpriseId: number, ageMinutes: number) {
-  const { rows } = await (await pool()).query(
-    `INSERT INTO enterprise_invite_links (token, enterprise_id, created_at)
-     VALUES ($1, $2, now() - make_interval(mins => $3)) RETURNING id`,
-    [token, enterpriseId, ageMinutes],
-  );
-  return rows[0].id;
-}
-
 async function list(actor: number, query = ""): Promise<Page> {
   const res = await (await getApp()).inject({
     method: "GET",
@@ -135,7 +126,7 @@ async function seed() {
   await userLink("link-revoked", 25, { revoked: true });
   await userLink("link-sponsor", 15, { enterpriseId: globex });
   await userLink("link-old", 5, { expired: true });
-  await enterpriseLink("elink-acme", acme, 55);
+  await userLink("elink-acme", 55, { enterpriseId: acme });
   await (await pool()).query(
     `INSERT INTO user_invite_link_redemptions (link_id, email, name, redeemed_ip)
      VALUES ($1, 'x@example.com', 'X', '10.0.0.1')`,
@@ -209,7 +200,7 @@ describe("GET /api/invites/directory", () => {
     expect(byToken.items[0]?.status).toBe("withdrawn");
 
     const byEnterprise = await list(admin, "q=acme");
-    expect(byEnterprise.items.map((i) => i.source).sort()).toEqual(["email", "enterprise-link"]);
+    expect(byEnterprise.items.map((i) => i.source).sort()).toEqual(["email", "user-link"]);
     expect(byEnterprise.counts.all).toBe(2);
     expect(byEnterprise.counts.exhausted).toBe(0);
 
@@ -281,11 +272,11 @@ describe("GET /api/invites/directory", () => {
     expect(sponsorEmail?.enterpriseName).toBe("ACME Labs");
   });
 
-  it("shows sponsor managers only sponsor user links and enterprise links", async () => {
+  it("shows sponsor managers only sponsor links", async () => {
     await seed();
     const sponsorManager = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const page = await list(sponsorManager, "limit=200");
-    expect(page.items.map((i) => i.source).sort()).toEqual(["enterprise-link", "user-link"]);
+    expect(page.items.map((i) => i.source).sort()).toEqual(["user-link", "user-link"]);
     expect(page.total).toBe(2);
     expect(page.counts.all).toBe(2);
   });

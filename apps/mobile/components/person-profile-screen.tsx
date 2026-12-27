@@ -1,6 +1,6 @@
 import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
@@ -34,6 +34,7 @@ import {
   SkeletonProfileHeader,
   SkeletonSection,
 } from "@/components/skeleton";
+import { StatusBarRoom } from "@/components/status-bar-room";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
@@ -97,18 +98,27 @@ const seedEntry = (seed: PersonSeed): DirectoryEntry => ({
   challenges: [],
 });
 
+const PREVIEW_ENTRY = { starred: false, note: null } as DiaryEntry;
+
 type State =
   | { status: "loading" }
   | { status: "ready"; person: DirectoryEntry; helper: HelperDetail<DirectoryEntry> | null }
   | { status: "missing" }
   | { status: "error"; error: Error };
 
+export function PersonProfileScreen(props: ComponentProps<typeof PersonProfile>) {
+  return (
+    <StatusBarRoom>
+      <PersonProfile {...props} />
+    </StatusBarRoom>
+  );
+}
+
 /**
  * #934, #935: no Save here, people enter the diary only by a badge scan. The API answers 404 for
  * both a hidden and a forbidden profile.
  */
-
-export function PersonProfileScreen({
+function PersonProfile({
   source = "diary",
   preview,
 }: {
@@ -130,9 +140,13 @@ export function PersonProfileScreen({
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
   const { fontScale } = window;
-  const [state, setState] = useState<State>({ status: "loading" });
+  const previewed = preview?.person;
+  const [loaded, setLoaded] = useState<State>({ status: "loading" });
+  const state: State = previewed ? { status: "ready", person: previewed, helper: null } : loaded;
   const [loadError, setLoadError] = useState<Error | null>(null);
-  const [entry, setEntry] = useState<DiaryEntry | null>(null);
+  const [saved, setEntry] = useState<DiaryEntry | null>(null);
+  // A scan adds the person to the reader's contacts, with its star and note.
+  const entry = previewed ? PREVIEW_ENTRY : saved;
   const [busy, setBusy] = useState<"star" | "remove" | "note" | null>(null);
   const cv = useCvViewer();
   const [editingNote, setEditingNote] = useState(false);
@@ -155,7 +169,7 @@ export function PersonProfileScreen({
   const load = useCallback(async () => {
     const request = ++requestId.current;
     if (!Number.isSafeInteger(userId) || userId <= 0) {
-      setState({ status: "missing" });
+      setLoaded({ status: "missing" });
       return;
     }
     let personId = userId;
@@ -192,12 +206,12 @@ export function PersonProfileScreen({
       if (request !== requestId.current) return;
       personId = profileUserId(value);
       if ("profile" in value) {
-        setState({ status: "ready", person: value.profile, helper: value });
+        setLoaded({ status: "ready", person: value.profile, helper: value });
       } else {
         const helper =
           source === "requester" ? await readHelper(personId) : ((await alongside) ?? null);
         if (request !== requestId.current) return;
-        setState({
+        setLoaded({
           status: "ready",
           person: helper?.profile
             ? { ...helper.profile, ...value, cvUrl: value.cvUrl ?? helper.profile.cvUrl }
@@ -210,7 +224,7 @@ export function PersonProfileScreen({
       if (cause instanceof ApiError && (cause.status === 404 || cause.status === 403)) {
         const helper = await alongside;
         if (request !== requestId.current) return;
-        setState(
+        setLoaded(
           helper?.profile
             ? { status: "ready", person: helper.profile, helper }
             : { status: "missing" },
@@ -218,7 +232,7 @@ export function PersonProfileScreen({
       } else {
         const error = toError(cause);
         setLoadError(error);
-        setState((current) => (current.status === "ready" ? current : { status: "error", error }));
+        setLoaded((current) => (current.status === "ready" ? current : { status: "error", error }));
       }
     }
 
@@ -231,19 +245,14 @@ export function PersonProfileScreen({
     }
   }, [userId, source]);
 
-  const previewed = preview?.person;
+  const isPreview = previewed !== undefined;
   useEffect(() => {
-    if (previewed) {
-      setState({ status: "ready", person: previewed, helper: null });
-      // A scan adds the person to the reader's contacts, with its star and note.
-      setEntry({ starred: false, note: null } as DiaryEntry);
-      return;
-    }
-    setState({ status: "loading" });
+    if (isPreview) return;
+    setLoaded({ status: "loading" });
     setEntry(null);
     setLoadError(null);
     void load();
-  }, [load, previewed]);
+  }, [load, isPreview]);
 
   async function onRefresh() {
     await load();
@@ -339,7 +348,7 @@ export function PersonProfileScreen({
   }, [person]);
 
   const content = (
-    <View style={{ gap: space.lg, ...readable.content }}>
+    <View style={{ gap: space.xl, ...readable.content }}>
       {loadError && state.status === "ready" ? (
         <RequestFeedback error={loadError} onRetry={() => load()} />
       ) : null}
@@ -528,7 +537,14 @@ export function PersonProfileScreen({
 
           {person ? (
             <RevealView>
-              <View>
+              <View
+                style={{
+                  columnGap: space.xxl,
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                }}
+              >
                 {entry ? (
                   <QuietAction
                     label={t("diaryRemoveFromDiary")}

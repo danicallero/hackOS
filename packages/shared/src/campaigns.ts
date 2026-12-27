@@ -218,7 +218,12 @@ export interface CampaignDelivery {
   revision: number;
   author: CampaignAuthor | null;
   /** Null unless it is approved; `by` is null once that account is removed (H54). */
-  approval: { by: CampaignAuthor | null; at: string } | null;
+  approval: {
+    by: CampaignAuthor | null;
+    at: string;
+    /** The approver confirmed it goes out although it tells a result that was not public (H60). */
+    unpublishedResult: boolean;
+  } | null;
   /** Null until its send starts. From then on the delivery does not change any more. */
   send: Pick<CampaignSend, "status" | "startedAt"> | null;
   createdAt: string;
@@ -262,8 +267,8 @@ export interface CampaignScheduledSend {
   finishedAt: string | null;
 }
 
-/** Up to this many people more or fewer is never a surprise, however small the audience. */
-const AUDIENCE_USUAL_CHANGE = 50;
+/** In a handful of people half is one or two, and that many come and go any day. */
+const AUDIENCE_USUAL_CHANGE = 5;
 
 /**
  * Whether so many people is no longer what somebody confirmed when they scheduled an email. People
@@ -304,8 +309,10 @@ export interface CampaignDeliveryProblem {
     | "piece_archived"
     /** A rendered file whose version is not known any more, so nobody can tell what it shows. */
     | "source_unknown"
-    /** It shows a result or a name that is not public (H18, H60). */
-    | "not_public"
+    /** It shows a name its owner does not share (H18). */
+    | "name_not_public"
+    /** It tells a result that is not public, and no approval confirmed that (H60). */
+    | "result_not_public"
     /** A file that some mail clients cannot show: an email takes PNG and JPEG images. */
     | "unsupported_in_email"
     | "subject_missing"
@@ -314,6 +321,8 @@ export interface CampaignDeliveryProblem {
     | "body_invalid"
     /** The body shows an image that is not a file of this delivery. */
     | "image_not_attached"
+    /** The body has an image without a description, which the email leaves out. */
+    | "image_without_alt"
     /** An email has to say who it is for. */
     | "audience_missing"
     /** Its audience names a form or role that is gone. */
@@ -466,7 +475,7 @@ export interface CampaignRenderProblem {
     /** It was rendered from a piece, which could reveal what this one does not declare. */
     | "not_uploaded"
     | "too_many_pixels"
-    /** It tells a result or a name that is not public (H18, H60). */
+    /** It tells a name its owner does not share (H18). */
     | "not_public";
   max?: number;
   allowed?: readonly string[];

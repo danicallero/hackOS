@@ -10,6 +10,7 @@ import type {
 import type { Language } from "@hackos/shared/locale";
 import { useState } from "react";
 import { sameContent } from "@/lib/campaign-pieces";
+import { useLanguageUndo } from "../../use-language-undo";
 
 export type PieceInput = { language: Language; part: "field" | "image"; name: string };
 
@@ -24,17 +25,19 @@ export const pieceInputId = ({ language, part, name }: PieceInput) =>
  * while they have not changed anything; otherwise `conflict` is true and their text stays.
  */
 export function usePieceDraft(latest: CampaignPieceVersion) {
-  const [draft, setDraft] = useState({ base: latest, content: latest.content });
+  const [draft, setDraft] = useState({ base: latest, content: latest.content, round: 0 });
+  const languageUndo = useLanguageUndo();
   const [problems, setProblems] = useState<CampaignRenderProblem[]>([]);
   const dirty = !sameContent(draft.content, draft.base.content);
   const isNewer = latest.number > draft.base.number;
   if (isNewer && (!dirty || sameContent(draft.content, latest.content))) {
-    setDraft({ base: latest, content: latest.content });
+    setDraft({ ...draft, base: latest, content: latest.content });
+    setProblems([]);
   }
 
   function setVariant(language: Language, change: (own: CampaignPieceVariant) => typeof own) {
-    setDraft(({ base, content }) => ({
-      base,
+    setDraft(({ content, ...rest }) => ({
+      ...rest,
       content: { ...content, [language]: change(content[language] ?? EMPTY_VARIANT) },
     }));
   }
@@ -59,28 +62,40 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
     dirty,
     conflict: isNewer && dirty,
     base: draft.base,
+    /** Another one each time the text starts again, so nothing half done goes into it. */
+    round: draft.round,
     problems,
     setProblems,
     setInput,
     addLanguage(language: Language, copied: CampaignPieceVariant = EMPTY_VARIANT) {
+      languageUndo.forget();
       setVariant(language, () => copied);
       setProblems((current) => current.filter((problem) => problem.language !== language));
     },
     removeLanguage(language: Language) {
-      setDraft(({ base, content }) => ({
-        base,
+      const own = draft.content[language];
+      if (!own) return;
+      setDraft(({ content, ...rest }) => ({
+        ...rest,
         content: { ...content, [language]: undefined },
       }));
       setProblems((current) => current.filter((problem) => problem.language !== language));
+      languageUndo.offer(language, () =>
+        setDraft(({ content, ...rest }) => ({
+          ...rest,
+          content: { ...content, [language]: content[language] ?? own },
+        })),
+      );
     },
     /** Starts again from any version; saving it still makes a new one on top of the latest. */
     startFrom(content: CampaignPieceContent) {
-      setDraft({ base: latest, content });
+      languageUndo.forget();
+      setDraft(({ round }) => ({ base: latest, content, round: round + 1 }));
       setProblems([]);
     },
     /** What was typed while the save was on its way stays as unsaved. */
     saved: ({ version }: CampaignPieceDetail) =>
-      setDraft(({ content }) => ({ base: version, content })),
+      setDraft((current) => ({ ...current, base: version })),
   };
 }
 

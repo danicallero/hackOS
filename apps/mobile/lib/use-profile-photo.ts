@@ -10,10 +10,12 @@ import { deletePhoto, preparePhoto, uploadPhoto } from "./profile-photo";
 
 export type ProfilePhotoAction = "camera" | "library" | "remove";
 
-/** The public profile editor: what it uploads is also shown on the profile. */
+/** Where the public profile is edited: what is uploaded there is also shown on the profile. */
 export interface PublicProfilePhoto {
   onShown: () => void;
   onBusyChange: (busy: boolean) => void;
+  /** The page saves the photo's switch itself, with its other answers. */
+  savesSwitch?: boolean;
 }
 
 /**
@@ -61,7 +63,8 @@ export function useProfilePhoto(publicProfile?: PublicProfilePhoto) {
               : await ImagePicker.launchImageLibraryAsync(options);
           const asset = result.canceled ? null : result.assets[0];
           if (!asset) return;
-          await uploadPhoto(await preparePhoto(asset), key, profile.current !== undefined);
+          const { current } = profile;
+          await uploadPhoto(await preparePhoto(asset), key, !!current && !current.savesSwitch);
           profile.current?.onShown();
         }
         await refetch();

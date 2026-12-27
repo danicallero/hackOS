@@ -9,7 +9,7 @@ import {
   type CampaignAudiencePerson,
   campaignAudienceSchema,
 } from "@hackos/shared/campaign-audience";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import type { ServerStateKey } from "@/lib/server-state";
 
 export type AudienceGroupType = CampaignAudienceGroup["type"];
@@ -74,9 +74,35 @@ export function groupFlaw(group: CampaignAudienceGroup): GroupFlaw | null {
 export const chosenByHand = (groups: readonly CampaignAudienceGroup[]): number =>
   groups.reduce((sum, group) => sum + (group.type === "people" ? group.userIds.length : 0), 0);
 
+/** The people an audience was refused for, because their accounts are closed. */
+export function peopleRefusedIn(error: unknown): readonly number[] {
+  const details = error instanceof ApiError ? error.details : null;
+  const { userIds } = (details ?? {}) as { userIds?: number[] };
+  return userIds ?? [];
+}
+
 /** Whether the API would store it. Null is an email that nobody has chosen an audience for. */
 export const audienceFits = (audience: CampaignAudience | null): boolean =>
   audience === null || campaignAudienceSchema.safeParse(audience).success;
+
+/** The same without these people. Null when nobody is left to write to. */
+export function audienceWithout(
+  audience: CampaignAudience,
+  userIds: readonly number[],
+): CampaignAudience | null {
+  const without = (groups: CampaignAudienceGroup[]) =>
+    groups.flatMap((group) => {
+      if (group.type !== "people") return [group];
+      const kept = group.userIds.filter((id) => !userIds.includes(id));
+      return kept.length > 0 ? [{ ...group, userIds: kept }] : [];
+    });
+  const left = {
+    ...audience,
+    include: without(audience.include),
+    exclude: without(audience.exclude),
+  };
+  return audienceFits(left) ? left : null;
+}
 
 /** With nothing chosen it is no audience at all, which is never everyone. */
 export const audienceOrNone = (audience: CampaignAudience): CampaignAudience | null =>

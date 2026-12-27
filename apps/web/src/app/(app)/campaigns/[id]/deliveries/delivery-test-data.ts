@@ -77,10 +77,10 @@ export const approved = (email?: CampaignEmail, changes: Partial<CampaignDeliver
   delivery(email, {
     status: "approved",
     revision: 4,
-    approval: { by: { name: "Noa", surname: "Lago" }, at },
+    approval: { by: { name: "Noa", surname: "Lago" }, at, unpublishedResult: false },
     ...changes,
   });
 
 export const listOf = <Item>(...items: Item[]) => ({ items, total: items.length });
-export const refusal = (code: string, status = 409) =>
-  new ApiError(status, "conflict", "raw", { code });
+export const refusal = (code: string, status = 409, details: object = {}) =>
+  new ApiError(status, "conflict", "raw", { code, ...details });

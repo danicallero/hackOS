@@ -70,7 +70,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Challenge queue progress",
-        description: "Counts of the challenge's queue entries by status (H40).",
+        description:
+          "Teams by status in the queue the challenge is judged in (H40). A team in several challenges of a shared queue counts once, at its furthest status. `other` is the withdrawn teams; those taken out by clearing the queue are not counted.",
         params: challengeIdParam,
       },
     },
@@ -359,7 +360,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         body: tvModeBody,
       },
     },
-    async (req) => setTvMode(req.body.mode, req.body.payload),
+    async (req) => setTvMode(req.body.mode, req.body.payload, req.userId),
   );
 
   typed.delete(
@@ -372,7 +373,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         description: "Clears the manual display selection and returns every screen to rooms.",
       },
     },
-    async () => clearTvMode(),
+    async (req) => clearTvMode(req.userId),
   );
 
   typed.get(

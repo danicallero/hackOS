@@ -31,6 +31,9 @@ beforeEach(async () => {
 
 const createReader = () => createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]);
 
+const createReviewer = () =>
+  createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ, CAPABILITIES.APPLICATIONS_REVIEW]);
+
 /** Same as a campaign created through the API by that person. */
 async function campaignOf(author: number, edition = "default"): Promise<number> {
   const { rows } = await pool.query(
@@ -340,7 +343,7 @@ describe("campaign audience: who is left out (H51, H54, #1420)", () => {
 
 describe("campaign audience: what a count tells (H54, #1420)", () => {
   it("answers the same whether or not the one person of a small group is in the audience", async () => {
-    const reader = await createReader();
+    const reader = await createReviewer();
     const campaign = await campaignOf(reader);
     const form = await createForm("Hackers");
     const only = await createRole();
@@ -368,6 +371,26 @@ describe("campaign audience: what a count tells (H54, #1420)", () => {
     const nobody = await ask(audienceOf([{ type: "role", roleIds: [await createRole()] }]));
     expect(alone).toEqual(nobody);
     expect(alone).toMatchObject({ recipients: none, smallGroups: 1 });
+  });
+
+  it("needs applications:review to choose or exclude by application state", async () => {
+    const [reader, reviewer] = [await createReader(), await createReviewer()];
+    const campaign = await campaignOf(reader);
+    const form = await createForm("Hackers");
+    const group: CampaignAudienceGroup = {
+      type: "application",
+      applicationIds: [form],
+      statuses: ["rejected"],
+    };
+    const everyone: CampaignAudienceGroup = { type: "checked_in" };
+    for (const audience of [audienceOf([group]), audienceOf([everyone], { exclude: [group] })]) {
+      const res = await count(asUser(reader), campaign, audience);
+      expect(res.statusCode).toBe(403);
+      expect(reason(res)).toBe("campaign_audience_application_forbidden");
+      expect((await count(asUser(reviewer), campaign, audience)).statusCode).toBe(200);
+    }
+    expect((await options(asUser(reader), campaign)).json().canUseApplications).toBe(false);
+    expect((await options(asUser(reviewer), campaign)).json().canUseApplications).toBe(true);
   });
 
   it("measures each choice of a group on its own, so a big one cannot hide a small one", async () => {

@@ -40,9 +40,8 @@ async function judgesChallenge(userId: number, challengeId: number): Promise<boo
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE c.id = $2
       LIMIT 1`,
     [userId, challengeId],
@@ -54,11 +53,10 @@ async function judgesChallenge(userId: number, challengeId: number): Promise<boo
 async function judgesRoomEnterprise(userId: number, roomId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
-       FROM room_queue_groups rqg
-       JOIN queue_groups qg ON qg.id = rqg.queue_group_id
+       FROM rooms rm
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = qg.enterprise_id AND j.user_id = $1
-      WHERE rqg.room_id = $2
+         ON j.enterprise_id = rm.enterprise_id AND j.user_id = $1
+      WHERE rm.id = $2 AND rm.queue_group_id IS NOT NULL
       LIMIT 1`,
     [userId, roomId],
   );
@@ -66,15 +64,15 @@ async function judgesRoomEnterprise(userId: number, roomId: number): Promise<boo
 }
 
 /**
- * Sponsor ownership follows the room's pool (`room_enterprises`), not its serving queue:
+ * Sponsor ownership follows the room's pool, not its serving queue:
  * a room belongs to an enterprise even while serving none of its queues.
  */
 async function ownsRoomEnterprise(userId: number, roomId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
-       FROM room_enterprises re
-       JOIN sponsors mine ON mine.enterprise_id = re.enterprise_id
-      WHERE re.room_id = $2 AND mine.user_id = $1
+       FROM rooms rm
+       JOIN sponsors mine ON mine.enterprise_id = rm.enterprise_id
+      WHERE rm.id = $2 AND mine.user_id = $1
       LIMIT 1`,
     [userId, roomId],
   );
@@ -86,9 +84,8 @@ async function judgesEntry(userId: number, entryId: number): Promise<boolean> {
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE qe.id = $2
       LIMIT 1`,
     [userId, entryId],
@@ -101,9 +98,8 @@ async function judgesRepoChallenge(userId: number, repoId: number): Promise<bool
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE qe.repo_id = $2
       LIMIT 1`,
     [userId, repoId],
@@ -233,13 +229,12 @@ async function loadAccessibleRoomIdsAnyEdition(req: FastifyRequest): Promise<num
   if (isOperator || isAdmin) return scopedRoomIds;
   if (scopedRoomIds.length === 0) return [];
   const { rows } = await pool.query(
-    `SELECT DISTINCT rqg.room_id
-       FROM room_queue_groups rqg
-       JOIN queue_groups qg ON qg.id = rqg.queue_group_id
+    `SELECT DISTINCT rm.id AS room_id
+       FROM rooms rm
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = qg.enterprise_id AND j.user_id = $1
-      WHERE rqg.room_id = ANY($2::int[])
-      ORDER BY rqg.room_id ASC`,
+         ON j.enterprise_id = rm.enterprise_id AND j.user_id = $1
+      WHERE rm.id = ANY($2::int[]) AND rm.queue_group_id IS NOT NULL
+      ORDER BY rm.id ASC`,
     [userId, scopedRoomIds],
   );
   return rows.map((row: { room_id: number }) => row.room_id);
@@ -259,6 +254,16 @@ export const requireRoomListAccess: preHandlerHookHandler = async (req) => {
     }
     denied("queue rooms");
   }
+};
+
+/** H40: whoever may export any challenge, whatever they judge. */
+export const requireAllQueuesExport: preHandlerHookHandler = async (req) => {
+  await requireUser(req);
+  if (
+    !(await hasAnyCapability(req, [CAPABILITIES.JUDGING_EXPORT])) ||
+    !(await hasAnyCapability(req, [CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.PROJECTS_READ]))
+  )
+    denied("queue export", { capability: CAPABILITIES.JUDGING_EXPORT });
 };
 
 /** H40 */

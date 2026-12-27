@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -206,7 +207,7 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
     fullPage: true,
     animations: "disabled",
   });
-  await dialog.getByRole("button", { name: webEn.saveChanges, exact: true }).click();
+  await dialog.getByRole("button", { name: commonEn.saveChanges, exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(saved).toMatchObject({
     revision: 1,

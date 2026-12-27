@@ -125,7 +125,7 @@ export function Pager({
         )}
         <Button
           variant="outline"
-          className="max-sm:w-control max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0"
+          iconOnly="phone"
           aria-disabled={atStart}
           onClick={() => onOffsetChange(Math.max(0, offset - pageSize))}
         >
@@ -134,7 +134,7 @@ export function Pager({
         </Button>
         <Button
           variant="outline"
-          className="max-sm:w-control max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0"
+          iconOnly="phone"
           aria-disabled={atEnd}
           onClick={() => onOffsetChange(offset + pageSize)}
         >

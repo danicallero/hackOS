@@ -168,7 +168,7 @@ export function ScheduleTimeline({
   const now = useNow(30_000);
   const [view, setView] = useState<"day" | "week">("day");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [selectedItem, setSelectedItem] = useState<PublicScheduleItem | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [fitHeight, setFitHeight] = useState(0);
@@ -188,6 +188,8 @@ export function ScheduleTimeline({
   }, []);
   const today = instantToWallClock(new Date(now).toISOString(), timezone).slice(0, 10);
   const source = rangeItems ?? items;
+  const selectedItem =
+    selectedId === null ? null : (source.find((item) => item.id === selectedId) ?? null);
   const visibleIds = new Set(items.map((item) => item.id));
   // Red marks what is on right now (like the time marker); primary marks what comes next.
   const { liveIds, nextIds } = useMemo(() => {
@@ -261,8 +263,7 @@ export function ScheduleTimeline({
   );
   const axis = timeAxis(windows, hourPx);
   const nowHour = hour(new Date(now).toISOString());
-  const openItem = (item: PublicScheduleItem) =>
-    setSelectedItem(items.find((original) => original.id === item.id) ?? item);
+  const openItem = (item: PublicScheduleItem) => setSelectedId(item.id);
   // `/timetable?activity=ID` (company and person pages) opens that activity once.
   const deepLinked = useRef(false);
   useEffect(() => {
@@ -272,7 +273,7 @@ export function ScheduleTimeline({
     const target = source.find((item) => item.id === id);
     if (!target) return;
     setSelectedDay(instantToWallClock(target.startsAt, timezone).slice(0, 10));
-    setSelectedItem(target);
+    setSelectedId(target.id);
   }, [source, timezone]);
   function goToNow() {
     setSelectedDay(today);
@@ -504,7 +505,7 @@ export function ScheduleTimeline({
       <SidePanelEditor
         open={selectedItem !== null}
         onOpenChange={(open) => {
-          if (!open) setSelectedItem(null);
+          if (!open) setSelectedId(null);
         }}
         title={selectedItem?.title ?? ""}
         description={

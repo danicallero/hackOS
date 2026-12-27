@@ -3,8 +3,9 @@ import type { CampaignAudience } from "@hackos/shared/campaign-audience";
 import type { CampaignDelivery, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
-import { assertGroupsAvailable, readScope } from "./audience.js";
-import { assertPeopleAvailable } from "./audience-people.js";
+import type { AuthorizationContext } from "../../lib/capabilities.js";
+import { assertCanUseAudience, assertGroupsAvailable, readScope } from "./audience.js";
+import { assertCanAddPeople, assertPeopleAvailable } from "./audience-people.js";
 import { deliveryNotEmail } from "./delivery-errors.js";
 
 export async function readAudience(
@@ -30,10 +31,13 @@ export function audienceChanges(
 
 export async function saveAudience(
   client: PoolClient,
-  { id, campaignId }: CampaignDelivery,
+  auth: AuthorizationContext,
+  { id, campaignId, audience: saved = null }: CampaignDeliveryDetail,
   audience: CampaignAudience | null,
 ): Promise<void> {
   if (audience) {
+    await assertCanUseAudience(auth, audience);
+    await assertCanAddPeople(auth, saved, audience);
     const scope = await readScope(client, campaignId);
     await assertGroupsAvailable(client, scope, audience);
     await assertPeopleAvailable(client, scope, audience);

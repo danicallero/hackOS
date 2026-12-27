@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { scheduleAnnouncementsPublisher } from "./announcements-publisher.js";
+import { scheduleAuditOriginPurger } from "./audit-retention.js";
 import { scheduleOutboxDispatcher } from "./dispatcher.js";
 import { scheduleExpiredSessionsPurger } from "./expired-sessions.js";
 import { registerAnnouncementRoutes } from "./routes/announcements.js";
@@ -27,4 +28,5 @@ export async function registerNotificationsModule(app: FastifyInstance): Promise
   await scheduleOutboxDispatcher();
   await scheduleAnnouncementsPublisher();
   await scheduleExpiredSessionsPurger();
+  await scheduleAuditOriginPurger();
 }

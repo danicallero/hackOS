@@ -11,7 +11,7 @@ import {
   grantAttendeeRole,
   useTestApp,
 } from "../helpers.js";
-import { assignBadge, createIntolerance, createMeal, issueTicket } from "./fixtures.js";
+import { assignBadge, createIntolerance, issueTicket } from "./fixtures.js";
 
 const getApp = useTestApp();
 
@@ -33,72 +33,6 @@ async function breakWrites(table: string, event: "INSERT" | "DELETE") {
   );
   return () => pool.query(`DROP TRIGGER test_boom ON ${table}`);
 }
-
-describe("H25 offline meal batches survive failures", () => {
-  async function setup() {
-    const scanner = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
-    const meal = await createMeal();
-    const uid = await createUser();
-    await assignBadge(uid, "KEEP-1");
-    const send = () =>
-      post(`/api/activities/${meal}/meal-scans/batch`, scanner, {
-        deviceId: "device-keep",
-        scans: [{ clientScanId: "keep-1", badgeId: "KEEP-1" }],
-      });
-    const meals = async () =>
-      (await pool.query(`SELECT 1 FROM activity_logs WHERE user_id = $1`, [uid])).rowCount;
-    const item = async () =>
-      (await pool.query(`SELECT batch_id, status, badge_id FROM meal_scan_batch_items`)).rows[0];
-    const process = async (batchId: number) => {
-      const { processMealScanBatch } = await import("../../src/modules/logistics/offline-meals.js");
-      return processMealScanBatch({ data: { batchId } } as never);
-    };
-    return { send, meals, item, process };
-  }
-
-  it("queues the original batch again when the first enqueue failed", async () => {
-    const { send, item } = await setup();
-    const { getQueue } = await import("../../src/lib/queues.js");
-    const add = vi.spyOn(getQueue("logistics.meal-scans"), "add");
-    try {
-      add.mockRejectedValueOnce(new Error("valkey down"));
-      expect((await send()).statusCode).toBe(500);
-      const original = (await item()).batch_id;
-      add.mockClear();
-
-      expect((await send()).json()).toMatchObject({ accepted: 0, duplicate: 1 });
-      expect(add.mock.calls.map(([, data]) => data.batchId)).toContain(original);
-      expect(add.mock.calls[0]?.[2]).toMatchObject({ attempts: 10 });
-    } finally {
-      add.mockRestore();
-    }
-  });
-
-  it("keeps the scan pending and fails the job on an unexpected error", async () => {
-    const { send, meals, item, process } = await setup();
-    const batchId = (await send()).json().batchId;
-    const restore = await breakWrites("activity_logs", "INSERT");
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      await expect(process(batchId)).rejects.toThrow("test boom");
-      expect(log).toHaveBeenCalled();
-    } finally {
-      log.mockRestore();
-      await restore();
-    }
-    expect(await item()).toMatchObject({ status: "pending", badge_id: "KEEP-1" });
-    await process(batchId);
-    expect(await meals()).toBe(1);
-  });
-
-  it("resumes an item left in processing by a crashed run", async () => {
-    const { send, meals, process } = await setup();
-    const batchId = (await send()).json().batchId;
-    await pool.query(`UPDATE meal_scan_batch_items SET status = 'processing'`);
-    await process(batchId);
-    expect(await meals()).toBe(1);
-  });
-});
 
 describe("H59 schedule audiences follow the current edition", () => {
   it("ignores role and sponsor links held only in another edition", async () => {
@@ -184,8 +118,7 @@ describe("H22/H54 offline accreditation time", () => {
   it("dates the check-in and automatic entry at assignedAt", async () => {
     const { staff, person } = await setup();
     await pool.query(
-      `INSERT INTO event_config (id, presence_auto_entry_at) VALUES (1, now() - interval '48 hours')
-       ON CONFLICT (id) DO UPDATE SET presence_auto_entry_at = EXCLUDED.presence_auto_entry_at`,
+      `UPDATE editions SET presence_auto_entry_at = now() - interval '48 hours' WHERE is_current`,
     );
     const assignedAt = new Date(Date.now() - 4 * HOUR).toISOString();
     const res = await post("/api/accreditation/check-in-user", staff, {

@@ -6,13 +6,14 @@ import type {
   CampaignSchedule,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRows } from "@/components/common/skeletons";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorReason } from "@/lib/api-error-reason";
@@ -45,16 +46,20 @@ export function SendReview({
   onStale: () => void;
 }) {
   const { t, language } = useLocale();
+  const formId = useId();
   const zone = useEventTimeZone();
   const isLater = moment === "later";
   const waiting = waitingSchedule(delivery);
   const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule.at ?? null));
-  const { schedule, problem } = readSchedule(written, zone, t);
+  const { schedule, problem, note } = readSchedule(written, zone, t, language);
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const page = useServerResource(recipientsKey(delivery.id, delivery.revision, offset), (signal) =>
-    sendsApi.recipients(delivery, offset, signal),
+  // Pages read before the number changed must not put the old one back on the button.
+  const [round, setRound] = useState(0);
+  const page = useServerResource(
+    recipientsKey(delivery.id, delivery.revision, round, offset),
+    (signal) => sendsApi.recipients(delivery, offset, signal),
   );
   // The number stays on the button while another page of names loads.
   const [seen, setSeen] = useState<CampaignRecipientPage | null>(null);
@@ -86,7 +91,8 @@ export function SendReview({
     toast.success(t("campaignGoesOut", { date }), { compactTitle: t("campaignSchedule") });
   }
 
-  async function confirm() {
+  async function confirm(event: React.FormEvent) {
+    event.preventDefault();
     if (pending || !canConfirm) return;
     setPending(true);
     setFailure(null);
@@ -109,8 +115,9 @@ export function SendReview({
         return;
       }
       if (reason === ERROR_REASONS.CAMPAIGN_SEND_RECIPIENTS_CHANGED) {
+        setRound(round + 1);
         setOffset(0);
-        await page.reload();
+        setSeen(null);
       }
       setFailure(error);
     } finally {
@@ -131,27 +138,26 @@ export function SendReview({
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button
-            type="button"
-            loading={pending}
-            disabled={!canConfirm}
-            onClick={() => void confirm()}
-          >
+          <SubmitButton form={formId} pending={pending} disabled={!canConfirm}>
             {confirmLabel}
-          </Button>
+          </SubmitButton>
         </>
       }
     >
       <div className="space-y-(--page-section-gap)">
         {failure !== null && <ContextualError message={apiErrorText(failure, t, failed)} />}
-        {isLater && (
-          <ScheduleField
-            value={written}
-            onChange={setWritten}
-            problem={problem}
-            hint={t("campaignScheduleHint")}
-          />
-        )}
+        {/* The page number below is outside: its Enter must not send. */}
+        <form id={formId} noValidate hidden={!isLater} onSubmit={(event) => void confirm(event)}>
+          {isLater && (
+            <ScheduleField
+              value={written}
+              onChange={setWritten}
+              problem={problem}
+              note={note}
+              hint={t("campaignScheduleHint")}
+            />
+          )}
+        </form>
         {page.error !== null && (
           <ContextualError
             message={apiErrorText(page.error, t, t("couldNotLoadCampaignRecipients"))}

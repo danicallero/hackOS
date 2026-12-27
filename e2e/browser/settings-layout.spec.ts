@@ -318,9 +318,9 @@ for (const tab of [
         expect(Math.abs(labels[0] - labels[1])).toBeLessThanOrEqual(1);
       }
       await panel.getByLabel("Network name", { exact: true }).fill("HackUDC guests");
-      await expect(page.getByRole("button", { name: webEn.saveChanges, exact: true })).toHaveCount(
-        1,
-      );
+      await expect(
+        page.getByRole("button", { name: commonEn.saveChanges, exact: true }),
+      ).toHaveCount(1);
     }
     if (tab === "wallet") {
       await panel.getByRole("button", { name: webEn.walletAdvancedFieldsToggle }).click();
@@ -333,7 +333,9 @@ for (const tab of [
     if (tab === "dates") {
       await panel.getByRole("button", { name: "Project submissions close" }).click();
       await panel.getByText("Choose date and time", { exact: true }).click();
-      await expect(panel.locator("input[data-part=time]")).toHaveValue("09:00");
+      await expect(
+        panel.getByRole("textbox", { name: "Project submissions close, time" }),
+      ).toHaveValue("09:00");
     }
     if (tab === "notifications") {
       await panel

@@ -1,9 +1,11 @@
 import "./env.js";
 import { get } from "node:http";
+import { S3Client } from "@aws-sdk/client-s3";
 import type { CampaignRender } from "@hackos/shared/campaigns";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { getObjectIfPresent } from "../../src/lib/storage.js";
+import { renderFilesPrefix } from "../../src/lib/profile-files.js";
+import { getObjectIfPresent, putObject } from "../../src/lib/storage.js";
 import type { MadeFile } from "../../src/modules/campaigns/render-client.js";
 import {
   RenderLost,
@@ -98,7 +100,9 @@ describe("rendering in the background (H53, #1420)", () => {
     expect(await auditRows(render.assetId as number, "campaign_asset")).toMatchObject([
       { actor_id: null, action: "generated" },
     ]);
-    expect(await storedKeys(id)).toEqual([`campaigns/${id}/render-${renderId}`]);
+    expect(await storedKeys(id)).toEqual([
+      expect.stringMatching(new RegExp(`^campaigns/${id}/render-${renderId}/`)),
+    ]);
   });
 
   it("stores a video with its duration and the size of its format", async () => {
@@ -180,6 +184,11 @@ describe("rendering in the background (H53, #1420)", () => {
   });
 });
 
+const page =
+  (status: number): Answer =>
+  (res) =>
+    res.writeHead(status, { "content-type": "text/html" }).end("<html></html>");
+
 describe("when the render worker cannot (H53, #1420)", () => {
   it.each([
     ["is rendering something else", refuses(503, "busy", { "retry-after": "7" }), null, 7],
@@ -191,6 +200,15 @@ describe("when the render worker cannot (H53, #1420)", () => {
     ],
     ["knows another secret", refuses(401, "unauthorized"), "campaign_render_unavailable", 30],
     ["is stopping", refuses(503, "stopping"), "campaign_render_unavailable", 10],
+    ["is at another path", refuses(404, "not_found"), "campaign_render_unavailable", 30],
+    ["is behind a broken proxy", page(502), "campaign_render_unavailable", 30],
+    ["is not what answers", page(200), "campaign_render_unavailable", 30],
+    [
+      "sends it somewhere else",
+      ((res) => res.writeHead(302, { location: "/login" }).end()) as Answer,
+      "campaign_render_unavailable",
+      30,
+    ],
     [
       "stops halfway",
       sends(progress(30), line({ type: "failed", code: "stopping", message: "" })),
@@ -224,6 +242,50 @@ describe("when the render worker cannot (H53, #1420)", () => {
     });
   });
 
+  /** The storage fails for these operations until the test restores it. */
+  function breakStorage(...operations: string[]) {
+    const send = S3Client.prototype.send as (...args: unknown[]) => Promise<unknown>;
+    return vi.spyOn(S3Client.prototype, "send").mockImplementation(function (
+      this: S3Client,
+      ...args: unknown[]
+    ) {
+      const { name } = (args[0] as object).constructor;
+      if (operations.includes(name)) return Promise.reject(new Error("storage is down"));
+      return send.apply(this, args);
+    } as never);
+  }
+
+  it.each([
+    ["an image cannot be read", "GetObjectCommand", 0],
+    ["the file cannot be uploaded", "UploadPartCommand", 1],
+    ["the file cannot be completed", "CompleteMultipartUploadCommand", 1],
+  ])("waits without spending a try when %s", async (_case, operation, calls) => {
+    const { headers, id } = await producerWithPiece();
+    const logo = await uploaded(headers, id);
+    const fields = { headline: "Gracias", sponsor: "Acme" };
+    const piece = await createPiece(headers, id, {
+      template: "sponsor",
+      content: { es: { fields, images: { logo: logo.id } } },
+    });
+    const [render] = await asked(headers, piece, { ...ONE_PNG, outputs: ["png", "mp4"] });
+    const renderId = render?.id as number;
+    const storage = breakStorage(operation);
+    for (let tick = 1; tick <= 4; tick += 1) {
+      await work();
+      expect(server().jobs).toHaveLength(calls * tick);
+      expect(await renderState(renderId)).toMatchObject({
+        ...{ status: "queued", attempts: 0, error: "campaign_render_unavailable" },
+        ...{ isLeased: false, hasFile: false },
+      });
+      await pool.query("UPDATE campaign_renders SET next_attempt_at = now() WHERE id = $1", [
+        renderId,
+      ]);
+    }
+    storage.mockRestore();
+    await work();
+    expect(await renderState(renderId)).toMatchObject({ status: "succeeded", attempts: 0 });
+  });
+
   it.each([
     ["the template refuses it", refuses(422, "invalid_request"), "campaign_render_refused"],
     ["it is too large", refuses(413, "too_large"), "campaign_render_refused"],
@@ -246,7 +308,7 @@ describe("when the render worker cannot (H53, #1420)", () => {
   it("does not store what another version of the template drew", async () => {
     const { id, renderId } = await producerWithRender();
     server().next((res, job) => {
-      const template = { id: "notice", version: 2 };
+      const template = { id: "notice", version: 99 };
       res.write(line({ type: "rendered", result: resultOf(job, { template }) }));
     });
     await work();
@@ -396,8 +458,23 @@ describe("restarts and races (H53, #1420)", () => {
     await expect(storeRender(lost, task, made, (async function* () {})())).rejects.toThrow(
       RenderLost,
     );
-    const stored = await getObjectIfPresent(`campaigns/${id}/render-${renderId}`);
+    const { rows } = await pool.query("SELECT storage_key FROM campaign_assets");
+    expect(rows).toHaveLength(1);
+    const stored = await getObjectIfPresent(rows[0].storage_key);
     expect(await stored?.Body?.transformToString()).toBe(FILE.toString());
+  });
+
+  it("removes the file a worker stored without living to record it", async () => {
+    const { id, renderId } = await producerWithRender();
+    await renewLease((await claimNextRender()) as RenderLease, 90);
+    await putObject(`${renderFilesPrefix(id, renderId)}orphan`, FILE, "image/png");
+    await putObject(`${renderFilesPrefix(id, renderId * 10)}other`, FILE, "image/png");
+    await work();
+    expect(await storedKeys(id)).toHaveLength(2);
+    await expire();
+    await work();
+    expect(await storedKeys(id)).toEqual([`${renderFilesPrefix(id, renderId * 10)}other`]);
+    expect(await renderState(renderId)).toMatchObject({ status: "queued", attempts: 1 });
   });
 
   it("does not count a try for a worker lost before the render started", async () => {
