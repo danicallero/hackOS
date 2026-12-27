@@ -45,11 +45,11 @@ const singleLine = (max: number) =>
 const visibleLine = (max: number) =>
   singleLine(max).refine((value) => value.trim() !== "", "Must not be blank");
 
-const linkUrlSchema = z
+export const emailLinkUrlSchema = z
   .string()
   .max(LIMITS.urlLength)
   .refine(isLinkUrl, "Must be an absolute http, https or mailto URL");
-const imageUrlSchema = z
+export const emailImageUrlSchema = z
   .string()
   .max(LIMITS.urlLength)
   .refine(isWebUrl, "Must be an absolute http or https URL");
@@ -64,7 +64,7 @@ export type EmailText = z.infer<typeof textSchema>;
 
 const linkSchema = z.strictObject({
   type: z.literal("link"),
-  href: linkUrlSchema,
+  href: emailLinkUrlSchema,
   content: z
     .array(textSchema)
     .min(1)
@@ -117,7 +117,7 @@ const blockSchema = z.discriminatedUnion("type", [
   listSchema,
   z.strictObject({
     type: z.literal("image"),
-    src: imageUrlSchema,
+    src: emailImageUrlSchema,
     alt: visibleLine(LIMITS.altLength),
     /** Displayed width; the whole column when absent. */
     width: z.number().int().min(1).max(EMAIL_COLUMN_WIDTH).optional(),
@@ -125,7 +125,7 @@ const blockSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("button"),
     label: visibleLine(LIMITS.buttonLabelLength),
-    href: linkUrlSchema,
+    href: emailLinkUrlSchema,
   }),
 ]);
 export type EmailBlock = z.infer<typeof blockSchema>;
