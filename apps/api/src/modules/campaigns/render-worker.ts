@@ -10,7 +10,6 @@ import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { editionClosedFromDatabase } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
-import { getObjectIfPresent } from "../../lib/storage.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
@@ -22,7 +21,7 @@ import {
   UNREACHABLE_WAIT_SECONDS,
   unavailable,
 } from "./render-client.js";
-import { RenderLost, type RenderTask, storeRender } from "./render-files.js";
+import { RenderLost, type RenderTask, readImages, storeRender } from "./render-files.js";
 import {
   announceRenders,
   cancelRendersOfClosedEditions,
@@ -85,25 +84,6 @@ async function assertStillRenderable(
   throw isHidden
     ? giveUp(ERROR_REASONS.CAMPAIGN_NAME_NOT_PUBLIC, "It tells a name that is not public")
     : giveUp(ERROR_REASONS.CAMPAIGN_RENDER_REFUSED, "The version is not valid any more");
-}
-
-async function readImages(images: CampaignPieceVariant["images"]): Promise<Record<string, string>> {
-  const { rows } = await pool.query<{ id: number; storage_key: string }>(
-    "SELECT id, storage_key FROM campaign_assets WHERE id = ANY($1::int[])",
-    [Object.values(images)],
-  );
-  const read: Record<string, string> = {};
-  for (const [name, assetId] of Object.entries(images)) {
-    const key = rows.find(({ id }) => id === assetId)?.storage_key;
-    const object = key ? await getObjectIfPresent(key) : null;
-    if (!object?.Body) {
-      throw giveUp(ERROR_REASONS.CAMPAIGN_ASSET_NOT_FOUND, `The image ${name} is not stored`);
-    }
-    read[name] = await object.Body.transformToString("base64").catch((error: unknown) => {
-      throw new ServiceUnavailableError(`The image ${name} was cut halfway: ${String(error)}`);
-    });
-  }
-  return read;
 }
 
 /** The render keeps with the file whether its result was public when it was made (H60). */

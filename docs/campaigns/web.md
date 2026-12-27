@@ -50,6 +50,11 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
 with the required ones first; a field named after another one, as `item1Detail` after `item1`,
 comes right after it.
 
+- **The preview** draws what is being written, saved or not, in the format chosen, 0.8 s after the
+  last key. It is the moment of the image; the video is only seen in its file. While something
+  required is missing the last one stays, faded. A name that its owner does not share can be
+  previewed, because the page only shows what its author typed, but not made into a file (H18). A
+  result that is not public yet can be both, and approving it asks first (H60).
 - **Saving is not rendering.** A text over its limit, or a required one that is missing, can
   be saved. When a render is refused, each problem appears in its language, beside its field.
 - **What was written is never lost.** The page only takes a newer version by itself when

@@ -84,6 +84,20 @@ export async function variantProblems(
 ): Promise<Problem[]> {
   const unpublished = await unpublishedFields(db, template, fields);
   return [
+    ...(await drawingProblems(db, { campaignId, template }, { fields, images })),
+    ...unpublished
+      .filter(({ fact }) => fact === "member-names")
+      .map(({ name }) => ({ part: "field" as const, name, reason: "not_public" as const })),
+  ];
+}
+
+/** What stops the piece from being drawn at all, whoever is going to see it. */
+export async function drawingProblems(
+  db: Queryable,
+  { campaignId, template }: Checked,
+  { fields, images }: CampaignPieceVariant,
+): Promise<Problem[]> {
+  return [
     ...campaignFieldProblems(template, fields).map((problem) => ({
       part: "field" as const,
       ...problem,
@@ -93,9 +107,6 @@ export async function variantProblems(
       ...problem,
     })),
     ...(await assetProblems(db, campaignId, images)),
-    ...unpublished
-      .filter(({ fact }) => fact === "member-names")
-      .map(({ name }) => ({ part: "field" as const, name, reason: "not_public" as const })),
   ];
 }
 
@@ -113,10 +124,13 @@ export async function assertRenderable(
       : [{ part: "language", name: null, reason: "missing" }];
     problems.push(...found.map((problem) => ({ language, ...problem })));
   }
-  if (problems.length > 0) {
-    throw new BadRequestError("This version cannot be rendered as it is", {
-      code: ERROR_REASONS.CAMPAIGN_RENDER_INVALID,
-      problems,
-    });
-  }
+  refuseProblems(problems);
+}
+
+export function refuseProblems(problems: readonly CampaignRenderProblem[]): void {
+  if (problems.length === 0) return;
+  throw new BadRequestError("This version cannot be rendered as it is", {
+    code: ERROR_REASONS.CAMPAIGN_RENDER_INVALID,
+    problems,
+  });
 }
