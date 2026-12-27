@@ -35,7 +35,7 @@ interface AssetRow extends AuthorRow {
   updated_at: Date;
 }
 
-interface StoredAsset {
+export interface StoredAsset {
   asset: CampaignAsset;
   storageKey: string;
 }
@@ -67,7 +67,7 @@ function present(row: AssetRow): CampaignAsset {
   };
 }
 
-async function findAsset(
+export async function findAsset(
   db: Queryable,
   { id: campaignId, assetId }: AssetParams,
 ): Promise<StoredAsset> {

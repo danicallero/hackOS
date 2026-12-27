@@ -556,6 +556,7 @@ erDiagram
 | `campaign_renders` | A file asked for from a version, in one language, format and output. It is also the job the render worker leases | campaigns; the render worker |
 | `campaign_deliveries` | What goes out to one destination, `email` or `social`: `draft`, `approved` or `canceled` | campaigns |
 | `campaign_delivery_items` | A file of a delivery, in order, pinned to the version it came from | campaigns |
+| `campaign_delivery_emails` | The subject and body of an email delivery in one language | campaigns |
 
 - **Editing an approved delivery takes the approval away.** `revision` counts the
   edits, and what goes out names the revision that was approved.

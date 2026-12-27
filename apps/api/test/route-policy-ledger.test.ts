@@ -59,6 +59,7 @@ describe("final route-policy ledger", () => {
     expect(routesOfKind("token")).toEqual([
       "DELETE /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
       "GET /api/invites/lookup",
+      "GET /api/public/campaign-images/:token",
       "GET /api/unverified-account-removal",
       "GET /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier",
       "GET /api/wallet/apple/v1/passes/:passTypeIdentifier/:serialNumber",

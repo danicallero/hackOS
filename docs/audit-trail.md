@@ -112,7 +112,8 @@ file name. Render requests and cancels (`campaign_render`) keep the campaign, th
 piece, the version, the language, the format and the output. Delivery changes and
 approvals (`campaign_delivery`) keep the campaign, the kind, the status, the
 revision, the ids of the files and whether the approver confirmed a result that was not
-public, never the name.
+public, never the name; an edit of an email names the languages it changed, never their
+text.
 
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.
